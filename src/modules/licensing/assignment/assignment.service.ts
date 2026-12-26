@@ -412,7 +412,14 @@ export class AssignmentService {
     const [next] = await this.periods.getPeriods([period.renewedById], tx);
     const startDate = nextPeriodStart(next, input.today);
     const carried = seatsToCarry(
-      [{ validFrom: seat.effectiveFrom, validUntil: seat.validUntil, expectedEndDate: seat.expectedEndDate }],
+      [
+        {
+          validFrom: seat.effectiveFrom,
+          validUntil: seat.validUntil,
+          expectedEndDate: seat.expectedEndDate,
+          grantedOn: seat.grantedOn,
+        },
+      ],
       startDate ?? seat.effectiveFrom,
     );
     if (startDate === null || next === undefined || carried.length === 0) return;

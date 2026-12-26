@@ -139,7 +139,7 @@ describe('the seats carried to the new period (QĐ-35c, US-11-03 AC-2)', () => {
       '2027-01-01',
     );
 
-    expect(carried.map((s) => s.assignmentId)).toEqual(['open', 'ends-later', 'expected-on']);
+    expect(carried.map((s) => s.assignmentId)).toEqual(['open', 'ends-later', 'expected-on', 'starts-on']);
   });
 });
 
@@ -222,7 +222,7 @@ it('keeps an in-place switch in the old period when it ends on its actual grant 
   expect(seatsToCarry([inPlace], '2027-01-06')).toEqual([]);
 });
 
-it('VD-36c carries an ordinary assignment from period start even if it was granted afterward', () => {
+it('VD-36c keeps an ordinary right that ended before its grant-based carry date in the old period', () => {
   const ordinary = {
     switchSourceAssignmentId: null,
     grantedOn: '2027-01-08',
@@ -230,8 +230,8 @@ it('VD-36c carries an ordinary assignment from period start even if it was grant
     validUntil: '2027-01-07',
     expectedEndDate: null,
   };
-  expect(carryStartOf(ordinary, '2027-01-06')).toBe('2027-01-06');
-  expect(seatsToCarry([ordinary], '2027-01-06')).toEqual([ordinary]);
+  expect(carryStartOf(ordinary, '2027-01-06')).toBe('2027-01-08');
+  expect(seatsToCarry([ordinary], '2027-01-06')).toEqual([]);
 });
 
 it('VD-36d compares the expected end with the actual carry date of an in-place switch', () => {

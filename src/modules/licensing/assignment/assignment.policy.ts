@@ -81,28 +81,26 @@ export interface CarriableSeat {
   validFrom: BusinessDate;
   validUntil: BusinessDate | null;
   expectedEndDate: BusinessDate | null;
-  switchSourceAssignmentId?: string | null;
   grantedOn?: BusinessDate | null;
 }
 
 export function carryStartOf(
-  seat: Pick<CarriableSeat, 'switchSourceAssignmentId' | 'grantedOn'>,
+  seat: Pick<CarriableSeat, 'validFrom' | 'grantedOn'>,
   startDate: BusinessDate,
 ): BusinessDate {
-  return seat.switchSourceAssignmentId && seat.grantedOn && seat.grantedOn > startDate ? seat.grantedOn : startDate;
+  const firstDay = seat.validFrom > startDate ? seat.validFrom : startDate;
+  return seat.grantedOn && seat.grantedOn > firstDay ? seat.grantedOn : firstDay;
 }
 
 /**
- * The seats that go on into the new period (`QĐ-35c`): those held on its first day — begun before it, not ended by it, and not
- * expected to end before it. A seat that ends before the new period stays where it is and is never carried. The one rule for the
- * seats held when a renewal is recorded and for a seat granted after it was.
+ * The seats that go on into the new period. An open seat may start on or after the period start; a seat with a recorded end
+ * is carried only if it started in the old period and will still be held on its carry day.
  */
 export function seatsToCarry<T extends CarriableSeat>(seats: readonly T[], startDate: BusinessDate): T[] {
   return seats.filter((seat) => {
     const carryStart = carryStartOf(seat, startDate);
     return (
-      seat.validFrom < startDate &&
-      (seat.validUntil === null || seat.validUntil > carryStart) &&
+      (seat.validUntil === null || (seat.validFrom < startDate && seat.validUntil > carryStart)) &&
       (seat.expectedEndDate === null || seat.expectedEndDate >= carryStart)
     );
   });
