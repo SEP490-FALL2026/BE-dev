@@ -191,6 +191,18 @@ export class RenewalHoldHook extends Hook<RenewalHold> {
   }
 }
 
+/** The open departure cases that qualify for the case reminder on a working day. */
+export interface DepartureReminder {
+  remindedByCase(employeeIds: readonly string[], today: BusinessDate): Promise<ReadonlySet<string>>;
+}
+
+@Injectable()
+export class DepartureReminderHook extends Hook<DepartureReminder> {
+  constructor() {
+    super('licensing.departure-reminder');
+  }
+}
+
 /**
  * What closing the seat baseline (step 4 of the installation) tells the modules that act on it, in the transaction of the closing
  *, once, after the closing is written and audited. `holders` are only the people who hold a seat on a subscription owned by

@@ -44,6 +44,19 @@ Các ca tính ngày, mở tác vụ, đổi ngày và hủy chạy trong `offboa
 | MUT-G2 dùng điều kiện mở thu hồi cho khóa thư thủ công hoặc bỏ điều kiện chặn ở khóa thư hệ thống | VD-G1c trả sai mã. VD-G2 ghi khóa thư sớm.                                                     |
 | MUT-G2b chỉ rút khi đã chặn, chỉ đọc quyền hiện hành hoặc không nhắc khi mới ghi khóa             | VD-G3 sai cả ba số đếm hoặc thiếu một tác vụ đã xong. VD-G3c thiếu thông báo mở lại tài khoản. |
 
+## G4 — hạn và nhắc thu hồi từ bảng G2
+
+Năm ca VD-G6, G6b, G6c và G6d trong `ghost-seat-departure-timing.integration-spec.ts` đều đỏ trên mã cũ vì lý do thu hồi không có hạn. Các ca chạy cả hai lượt nhắc trên cùng dữ liệu, lặp lại để kiểm tra gửi đúng một lần.
+
+| Đột biến                                               | Kết quả                                           |
+| ------------------------------------------------------ | ------------------------------------------------- |
+| MUT-G8 luôn dùng hạn thường                            | VD-G6 mất hạn 03/12 của hồ sơ.                    |
+| MUT-G8 bỏ nhắc khi không có hồ sơ                      | VD-G6b thiếu thông báo `REVOCATION_TASK_OVERDUE`. |
+| MUT-G8 cả tác vụ lẫn hồ sơ cùng nhắc                   | VD-G6 có thêm thông báo từ lượt theo tác vụ.      |
+| MUT-G8 nhường ngay cả khi hồ sơ chưa đủ điều kiện nhắc | VD-G6d thiếu thông báo trước hạn hồ sơ.           |
+
+Đã qua 17 unit test, 8 integration test G4 và hồi quy nhắc tác vụ cũ, 29 test sơ đồ hook, typecheck và lint. Chạy lại sau đột biến, G1 và G4 xanh 23/23 integration test.
+
 ## GAP
 
 | Mã  | Mục và tệp | Kết quả quan sát   | Xử lý |

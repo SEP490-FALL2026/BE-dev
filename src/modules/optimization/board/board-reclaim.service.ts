@@ -26,8 +26,8 @@ export const RECLAIM_REFERENCE_KIND = 'GHOST_SEAT_RECOMMENDATION';
 /**
  * The IT Admin opens the reclaim of a `G2` (`US-10-05` AC-5, AC-8; `QĐ-58b`: any IT Admin may, the audit says whether it was the one in
  * charge): the recommendation is locked `FOR UPDATE` first (`DA6-23`), then the revocation is opened through the one gate of licensing
- * (`SBF-18`, source `ABRUPT_DEPARTURE`, `Q-83` a `TẠM CHỌN`) with no timing and no notice (`US-10-07` AC-18: a person who left has no
- * grace), and the recommendation holds the task. Nothing is revoked here: the task is the IT Admin's work.
+ * (`SBF-18`, source `ABRUPT_DEPARTURE`, `Q-83` a `TẠM CHỌN`) with a deadline and no grace or notice (`US-10-07` AC-18).
+ * The recommendation holds the task; the IT Admin completes the revocation.
  * Throws GhostSeatNotFoundError, GhostSeatNotReclaimableError and, from the gate, RevocationRefusedError, AssignmentNotFoundError,
  * AssignmentNotOpenError and SeatTargetNotFoundError.
  */
@@ -56,9 +56,11 @@ export class BoardReclaimService {
       const bySubstitute = acting.substitute === actor.employeeId;
       if (isReopenableDecided(record)) return this.reopen(tx, actor, record, bySubstitute);
       if (!isReclaimable(record) || record.assignmentId === null) throw new GhostSeatNotReclaimableError();
+      const today = await this.organizationReads.businessToday(undefined, tx);
       const opened = await this.licensing.openRevocation(tx, actor, {
         assignmentId: record.assignmentId,
         source: 'ABRUPT_DEPARTURE',
+        timing: await this.normalReclaims.departureTiming(tx, record.employeeId, today),
         decision: {
           decidedByEmployeeId: actor.employeeId,
           decidedRole: RECLAIM_DECIDED_ROLE,

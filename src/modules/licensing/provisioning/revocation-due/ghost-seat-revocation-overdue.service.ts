@@ -3,17 +3,15 @@ import type { BusinessDate } from '../../../../core/business-date';
 import { isWorkingDay } from '../../../../core/working-days';
 import { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../../audit/public/audit.api';
-import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../../notifications/public/notifications.api';
 import { OperatingParametersApi } from '../../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { licensingAuditEvent } from '../../licensing-audit-event.mapper';
-import { GhostSeatRevocationOverdueRepo } from './ghost-seat-revocation-overdue.repo';
-import { overdueRecipientsOf } from './revocation-overdue-recipient.policy';
+import { GhostSeatRevocationOverdueRepo, type OverdueRevocationTask } from './ghost-seat-revocation-overdue.repo';
+import { RevocationOverduePeopleService } from './revocation-overdue-people.service';
 
 const PAGE = 200;
-type OverdueTask = Awaited<ReturnType<GhostSeatRevocationOverdueRepo['page']>>[number];
 type OverdueCode = 'GHOST_SEAT_REVOCATION_OVERDUE' | 'REVOCATION_TASK_OVERDUE';
 
 /** Reminds IT about late revocation tasks across sources, with departures handled by the departure case reminder. */
@@ -22,7 +20,7 @@ export class GhostSeatRevocationOverdueService {
   constructor(
     private readonly repo: GhostSeatRevocationOverdueRepo,
     private readonly runner: TransactionRunner,
-    private readonly catalog: CatalogApi,
+    private readonly people: RevocationOverduePeopleService,
     private readonly access: IdentityAccessApi,
     private readonly notifications: NotificationsApi,
     private readonly parameters: OperatingParametersApi,
@@ -52,32 +50,15 @@ export class GhostSeatRevocationOverdueService {
   private async tellPage(
     organizationId: string,
     today: BusinessDate,
-    tasks: readonly OverdueTask[],
+    tasks: readonly OverdueRevocationTask[],
     usableItAdmins: ReadonlySet<string>,
   ): Promise<number> {
-    const plans = await this.catalog.getPlanSummaries([...new Set(tasks.map((task) => task.assignment.planId))]);
-    const applications = new Map(plans.map((plan) => [plan.planId, plan.applicationId]));
-    const claimers = await this.access.employeeIdsOfAccounts([
-      ...new Set(tasks.flatMap((task) => task.claimedByAppUserId ?? [])),
-    ]);
-    const departments = await this.organization.workDepartmentsOf(
-      [...new Set(tasks.map((task) => task.assignment.employeeId))],
-      today,
-    );
-    const acting = await this.organization.itAdminsActingFor([...new Set(departments.values())], (ids) =>
-      Promise.resolve(new Set(ids.filter((id) => usableItAdmins.has(id)))),
-    );
+    const people = await this.people.pageRecipients(today, tasks, usableItAdmins);
     let told = 0;
     for (const task of tasks) {
-      const applicationId = applications.get(task.assignment.planId);
-      if (!applicationId || task.dueOn === null) continue;
-      const departmentId = departments.get(task.assignment.employeeId);
-      const responsibleEmployeeId = departmentId ? (acting.get(departmentId)?.defaultAssignee ?? null) : null;
-      const recipients = overdueRecipientsOf({
-        claimerEmployeeId: task.claimedByAppUserId ? (claimers.get(task.claimedByAppUserId) ?? null) : null,
-        responsibleEmployeeId,
-        usableItAdmins,
-      });
+      const routed = people.get(task.id);
+      if (!routed || task.dueOn === null) continue;
+      const { applicationId, recipients } = routed;
       const params = {
         taskId: task.id,
         assignmentId: task.assignmentId,
@@ -85,7 +66,10 @@ export class GhostSeatRevocationOverdueService {
         applicationId,
         dueOn: task.dueOn,
       };
-      const code = task.hasOverdueGhostSeat ? 'GHOST_SEAT_REVOCATION_OVERDUE' : 'REVOCATION_TASK_OVERDUE';
+      const code =
+        task.hasOverdueGhostSeat && !task.hasGhostSeatDeparture
+          ? 'GHOST_SEAT_REVOCATION_OVERDUE'
+          : 'REVOCATION_TASK_OVERDUE';
       if (await this.tell(organizationId, today, recipients, params, code)) told += 1;
     }
     return told;
