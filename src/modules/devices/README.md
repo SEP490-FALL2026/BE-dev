@@ -21,7 +21,8 @@ notifications. Được dùng bởi: personnel, onboarding, dashboards; gốc `s
     collector theo credential (`usage`).
   - `deviceExists`, `holderRegistrationIds` — máy có trong sổ (kể cả đã ngừng dùng) và mọi đăng ký của máy mà người đó từng giữ
     (`FR-10.1`).
-  - `registrationsOfDevice`, `registrationHolders` — mọi đăng ký của máy kèm người giữ và khoảng thời gian giữ máy.
+  - `registrationsOfDevice`, `registrationHolders`, `registrationIdsOfHolders` — mọi đăng ký của máy kèm người giữ và khoảng thời gian giữ máy; và mọi đăng ký mà một tập nhân viên từng giữ (kể cả đã kết thúc) cho nhánh xóa dữ liệu collector người nghỉ việc (`usage`).
+  - Thông báo giám sát (`monitoring_notice_versions`) có thêm cờ `includes_account_identity` (bật từ `false` → `true` bắt buộc `requiresReacknowledgement = true`; `GET /device-session` trả `accountIdentityAcknowledged` trong cùng snapshot `RepeatableRead` với trạng thái phiên).
 - `CollectorAllowlistHook` ([public/devices.extension-points.ts](public/devices.extension-points.ts)) — điểm mở cho `usage` cung cấp
   allowlist của collector. `DEVICE_CREDENTIAL_VERIFIER` — cổng xác thực credential của máy cho guard hạ tầng.
 - `public/devices.errors.ts` — `DeviceNotFoundError`, chủ duy nhất của 404 `DEVICE.NOT_FOUND`.

@@ -14,7 +14,7 @@ operating-parameters, notifications, audit. Được dùng bởi: `dashboards` (
 
 ## Bảng sở hữu
 
-- `ghost_seat_recommendations` (bằng chứng `evidence` bất biến — trigger; partial UNIQUE cổng 8: một khuyến nghị chưa đóng cho mỗi thuê bao
+- `ghost_seat_recommendations` (bằng chứng `evidence` bất biến — trigger; cột `other_account_days` ghi số ngày chỉ dùng tài khoản ngoài công ty trên máy công ty cho `G3`/`G4` mà không đổi khuôn JSON `evidence`; nhãn `OTHER_ACCOUNT` thêm vào `evidence.labels` khi `> 0`; API trả `otherAccountDays` trong `evidence` của chi tiết và hàng đợi cho cả IT và trưởng phòng; partial UNIQUE cổng 8: một khuyến nghị chưa đóng cho mỗi thuê bao
   `G1` và cho mỗi chuỗi seat), `ghost_seat_rule_runs` (UNIQUE `(tổ chức, bộ luật, kỳ)`), `ghost_seat_rule_skips` (chỉ ghi thêm — trigger)
   (`prisma/models/optimization.prisma`), `ghost_seat_escalations` (mỗi `Idempotency-Key` của một người một dòng: dấu vân tay yêu cầu, ghi chú, kết quả đã trả). Mọi `*_id` sang module khác là giá trị, không FK (Prisma buộc model của module kia nhắc tới module này).
 

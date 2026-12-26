@@ -30,3 +30,32 @@ export async function queryVdA27TransferPhases(ctx: HttpTestApp): Promise<string
 
   return issues;
 }
+
+/** B14 demo check: verifies NV-FIN1 ChatGPT recommendation is G4 REVIEW, 75 inactive days, otherAccountDays = 5, with OTHER_ACCOUNT. */
+export async function queryB14Fin1DemoIssues(ctx: HttpTestApp): Promise<string[]> {
+  const { rows } = await ctx.sql.query<{
+    group: string;
+    tier: string | null;
+    state: string;
+    inactive_days: number | null;
+    other_account_days: number | null;
+    labels: string[];
+  }>(
+    `SELECT r."group"::text, r.tier::text, r.state::text, r.inactive_days, r.other_account_days,
+            ARRAY(SELECT jsonb_array_elements_text(r.evidence->'labels')) AS labels
+       FROM ghost_seat_recommendations r
+       JOIN employees e ON e.id = r.employee_id
+       JOIN applications a ON a.id = r.application_id
+      WHERE e.employee_code = 'NV-FIN1' AND a.name = 'ChatGPT'`,
+  );
+  if (rows.length !== 1) return [`count=${rows.length}`];
+  const r = rows[0];
+  const issues: string[] = [];
+  if (r.group !== 'G4' || r.tier !== 'REVIEW' || r.state !== 'AWAITING_DECISION')
+    issues.push(`shape=${r.group}/${r.tier}/${r.state}`);
+  if (r.inactive_days !== 75 || r.other_account_days !== 5)
+    issues.push(`days=${r.inactive_days}/${r.other_account_days}`);
+  if (!r.labels.includes('P-05') || !r.labels.includes('OTHER_ACCOUNT')) issues.push(`labels=${r.labels.join(',')}`);
+
+  return issues;
+}

@@ -6,6 +6,21 @@ import type { ApiAccount } from '../../support/api-accounts';
 import { DevicesHarness, type NoticeWire } from '../../support/devices-harness';
 
 const refAt = (n: number) => n.toString(16).padStart(64, '0');
+const acct = (n: number, email: string | null, responses: number, totalTokens = responses * 100) => ({
+  ref: refAt(n),
+  email,
+  responses,
+  totalTokens,
+});
+const codexDay = (
+  date: string,
+  responses: number,
+  accounts?: Array<{ ref: string; email: string | null; responses: number; totalTokens: number }>,
+  totalTokens = responses * 100,
+) => ({
+  date,
+  tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses, totalTokens, ...(accounts ? { accounts } : {}) }],
+});
 
 describe('UsageEvidenceService per-account collector evidence (B9, real PostgreSQL)', () => {
   const h = new DevicesHarness();
@@ -31,33 +46,6 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     return h.account(code, id, 'EMPLOYEE');
   };
 
-  const mkPlanAndSub = async (applicationId: string): Promise<{ planId: string; subscriptionId: string }> => {
-    const planId = randomUUID();
-    const planName = `B9Plan-${++seq}`;
-    await h.ctx.sql.query(
-      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, tier)
-       VALUES ($1, $2, $3, $4, $5, 'K2', 'PER_SEAT', 'FULL', 'Team')`,
-      [planId, h.seed.organizationId, applicationId, planName, planName.toLowerCase()],
-    );
-    const subscriptionId = await mkSubscription(planId);
-
-    return { planId, subscriptionId };
-  };
-
-  const setupApp = async () => {
-    const apps = await h.allowlisted(['CODEX']);
-    await h.ctx.sql.query(`ALTER TABLE collector_allowlist_versions DISABLE TRIGGER USER`);
-    try {
-      await h.ctx.sql.query(`UPDATE collector_allowlist_versions SET published_at = now() - interval '60 days'`);
-    } finally {
-      await h.ctx.sql.query(`ALTER TABLE collector_allowlist_versions ENABLE TRIGGER USER`);
-    }
-    const applicationId = apps.CODEX;
-    const { planId, subscriptionId } = await mkPlanAndSub(applicationId);
-
-    return { applicationId, planId, subscriptionId };
-  };
-
   const mkSubscription = async (planId: string): Promise<string> => {
     const subId = randomUUID();
     await h.ctx.sql.query(
@@ -75,6 +63,32 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     );
 
     return subId;
+  };
+
+  const mkPlanAndSub = async (applicationId: string): Promise<{ planId: string; subscriptionId: string }> => {
+    const planId = randomUUID();
+    const planName = `B9Plan-${++seq}`;
+    await h.ctx.sql.query(
+      `INSERT INTO plans (id, organization_id, application_id, name, normalized_name, provisioning_type, pricing_model, control_level, tier)
+       VALUES ($1, $2, $3, $4, $5, 'K2', 'PER_SEAT', 'FULL', 'Team')`,
+      [planId, h.seed.organizationId, applicationId, planName, planName.toLowerCase()],
+    );
+
+    return { planId, subscriptionId: await mkSubscription(planId) };
+  };
+
+  const setupApp = async () => {
+    const apps = await h.allowlisted(['CODEX']);
+    await h.ctx.sql.query(`ALTER TABLE collector_allowlist_versions DISABLE TRIGGER USER`);
+    try {
+      await h.ctx.sql.query(`UPDATE collector_allowlist_versions SET published_at = now() - interval '60 days'`);
+    } finally {
+      await h.ctx.sql.query(`ALTER TABLE collector_allowlist_versions ENABLE TRIGGER USER`);
+    }
+    const applicationId = apps.CODEX;
+    const { planId, subscriptionId } = await mkPlanAndSub(applicationId);
+
+    return { applicationId, planId, subscriptionId };
   };
 
   const grantSeat = async (input: {
@@ -119,7 +133,6 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
   };
 
   const insertMapping = async (applicationId: string, email: string, employeeId: string, ended = false) => {
-    const id = randomUUID();
     await h.ctx.sql.query(
       `INSERT INTO usage_identity_mappings (
          id, organization_id, application_id, identifier_type, normalized_identifier,
@@ -127,7 +140,7 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
          ended_at, ended_by_app_user_id, end_reason
        ) VALUES ($1, $2, $3, 'EMAIL', $4, $4, $5, 'MANUAL', 'HIGH', $6, $7, $8, $9)`,
       [
-        id,
+        randomUUID(),
         h.seed.organizationId,
         applicationId,
         email,
@@ -138,8 +151,6 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
         ended ? 'Reassigned' : null,
       ],
     );
-
-    return id;
   };
 
   const backdateRegistration = async (registrationId: string, days = 40) => {
@@ -165,6 +176,19 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
 
     return { device, registrationId, token, acceptFromAt };
   };
+
+  const postDays = (
+    machine: { token: string; acceptFromAt: string },
+    days: ReturnType<typeof codexDay>[],
+    offsetMs = 20_000,
+  ) =>
+    h
+      .sendUsage(machine.token, {
+        generatedAt: new Date(Date.now() - offsetMs).toISOString(),
+        acceptFromAt: machine.acceptFromAt,
+        days,
+      })
+      .expect(200);
 
   const collectorEmp = async (
     applicationId: string,
@@ -196,167 +220,47 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
   });
 
   it('VD-1, VD-2a, VD-3, VD-4, VD-8b, VD-8c, VD-8f, VD-8h: credited vs OTHER vs unattributed vs legacy 5A write', async () => {
-    const { applicationId, planId } = await setupApp();
-    const subId = await mkSubscription(planId);
+    const { applicationId, planId, subscriptionId } = await setupApp();
     const lan = await mkEmployee('B9A-L', 'lan.b9a@saoviet.example');
     const lanAi = 'lan.ai.b9a@saoviet.example';
-    await grantSeat({ planId, subscriptionId: subId, employeeId: lan.employeeId, email: lanAi });
-    const { registrationId, token, acceptFromAt } = await setupMachine(lan);
+    await grantSeat({ planId, subscriptionId, employeeId: lan.employeeId, email: lanAi });
+    const m = await setupMachine(lan);
 
-    const d1 = daysAgo(10); // VD-1: OWN + OTHER + ref(null) + 1 unattributed -> active
-    const d2 = daysAgo(9); // VD-2a: OTHER only -> otherAccountDates, NOT active
-    const d3 = daysAgo(8); // VD-3: OTHER 10 + 1 unattributed -> active, NOT other
-    const d4 = daysAgo(7); // VD-4: 4 no accounts -> active; d5: 0 no accounts -> nothing
-    const d5 = daysAgo(6);
-    const d6 = daysAgo(5); // VD-8b: two batches each 5 attributed + 5 unattributed -> active
-    const d7 = daysAgo(4); // VD-8c: first no accounts, then all OTHER -> still active (unattributed stays 8)
-    const d8 = daysAgo(3); // VD-8f: 5 OTHER + 5 ref(null) -> active (unattributed 0, ref null is UNKNOWN)
-    const d9 = daysAgo(2); // VD-8h: 5B 8 OTHER -> 5A bumps responses to 12 -> 5B sends 8 OTHER -> unattributed 4 -> active
+    const [d1, d2, d3, d4, d5, d6, d7, d8, d9] = [10, 9, 8, 7, 6, 5, 4, 3, 2].map(daysAgo);
 
-    await h
-      .sendUsage(token, {
-        generatedAt: new Date(Date.now() - 30_000).toISOString(),
-        acceptFromAt,
-        days: [
-          {
-            date: d1,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 13,
-                totalTokens: 1300,
-                accounts: [
-                  { ref: refAt(1), email: lanAi, responses: 2, totalTokens: 200 },
-                  { ref: refAt(2), email: 'x@gmail.com', responses: 8, totalTokens: 800 },
-                  { ref: refAt(3), email: null, responses: 2, totalTokens: 200 },
-                ],
-              },
-            ],
-          },
-          {
-            date: d2,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 10,
-                totalTokens: 1000,
-                accounts: [{ ref: refAt(4), email: 'x@gmail.com', responses: 10, totalTokens: 1000 }],
-              },
-            ],
-          },
-          {
-            date: d3,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 11,
-                totalTokens: 1100,
-                accounts: [{ ref: refAt(5), email: 'x@gmail.com', responses: 10, totalTokens: 1000 }],
-              },
-            ],
-          },
-          { date: d4, tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 4, totalTokens: 400 }] },
-          { date: d5, tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 0, totalTokens: 0 }] },
-          {
-            date: d6,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 10,
-                totalTokens: 1000,
-                accounts: [{ ref: refAt(6), email: 'x@gmail.com', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          { date: d7, tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 8, totalTokens: 800 }] },
-          {
-            date: d8,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 10,
-                totalTokens: 1000,
-                accounts: [
-                  { ref: refAt(7), email: 'x@gmail.com', responses: 5, totalTokens: 500 },
-                  { ref: refAt(8), email: null, responses: 5, totalTokens: 500 },
-                ],
-              },
-            ],
-          },
-          {
-            date: d9,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 8,
-                totalTokens: 800,
-                accounts: [{ ref: refAt(9), email: 'x@gmail.com', responses: 8, totalTokens: 800 }],
-              },
-            ],
-          },
-        ],
-      })
-      .expect(200);
+    await postDays(
+      m,
+      [
+        codexDay(d1, 13, [acct(1, lanAi, 2), acct(2, 'x@gmail.com', 8), acct(3, null, 2)]),
+        codexDay(d2, 10, [acct(4, 'x@gmail.com', 10)]),
+        codexDay(d3, 11, [acct(5, 'x@gmail.com', 10)]),
+        codexDay(d4, 4),
+        codexDay(d5, 0),
+        codexDay(d6, 10, [acct(6, 'x@gmail.com', 5)]),
+        codexDay(d7, 8),
+        codexDay(d8, 10, [acct(7, 'x@gmail.com', 5), acct(8, null, 5)]),
+        codexDay(d9, 8, [acct(9, 'x@gmail.com', 8)]),
+      ],
+      30_000,
+    );
 
     // Simulate BE 5A bumping d9 responses to 12 without touching attributed_responses (still 8)
     await h.ctx.sql.query(
       `UPDATE ai_usage_days SET responses = 12 WHERE registration_id = $1 AND tool = 'CODEX' AND usage_date = $2::date`,
-      [registrationId, d9],
+      [m.registrationId, d9],
     );
 
-    await h
-      .sendUsage(token, {
-        generatedAt: new Date(Date.now() - 10_000).toISOString(),
-        acceptFromAt,
-        days: [
-          {
-            date: d6,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 10,
-                totalTokens: 1000,
-                accounts: [{ ref: refAt(10), email: 'y@gmail.com', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          {
-            date: d7,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 8,
-                totalTokens: 800,
-                accounts: [{ ref: refAt(11), email: 'x@gmail.com', responses: 8, totalTokens: 800 }],
-              },
-            ],
-          },
-          {
-            date: d9,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 8,
-                totalTokens: 800,
-                accounts: [{ ref: refAt(9), email: 'x@gmail.com', responses: 8, totalTokens: 800 }],
-              },
-            ],
-          },
-        ],
-      })
-      .expect(200);
+    await postDays(
+      m,
+      [
+        codexDay(d6, 10, [acct(10, 'y@gmail.com', 5)]),
+        codexDay(d7, 8, [acct(11, 'x@gmail.com', 8)]),
+        codexDay(d9, 8, [acct(9, 'x@gmail.com', 8)]),
+      ],
+      10_000,
+    );
 
-    const res = await collectorEmp(applicationId, [lan.employeeId], h.today());
-    const ev = res.get(lan.employeeId)!;
+    const ev = (await collectorEmp(applicationId, [lan.employeeId], h.today())).get(lan.employeeId)!;
     expect(ev.appeared).toBe(true);
     expect(ev.activeDates).toEqual([d1, d3, d4, d6, d7, d8, d9]);
     expect(ev.otherAccountDates).toEqual([d2]);
@@ -364,10 +268,12 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
 
   it('VD-5..5l, VD-7b, PLAN §1.4: colleague cross-device attribution, ownership priority, ended mapping, conflicted email, 2 own rights', async () => {
     const { applicationId } = await setupApp();
-    const s1 = await mkPlanAndSub(applicationId);
-    const s2 = await mkPlanAndSub(applicationId);
-    const s3 = await mkPlanAndSub(applicationId);
-    const s4 = await mkPlanAndSub(applicationId);
+    const [s1, s2, s3, s4] = [
+      await mkPlanAndSub(applicationId),
+      await mkPlanAndSub(applicationId),
+      await mkPlanAndSub(applicationId),
+      await mkPlanAndSub(applicationId),
+    ];
 
     const lan = await mkEmployee('B9B-L', 'lan.b9b@saoviet.example');
     const lan2 = await mkEmployee('B9B-L2', 'lan2.b9b@saoviet.example');
@@ -376,14 +282,11 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     const an = await mkEmployee('B9B-A', 'an.b9b@gmail.com'); // VD-5i
 
     await grantSeat({ ...s1, employeeId: lan.employeeId, email: 'lan.ai.b9b@saoviet.example' });
-    await grantSeat({ ...s2, employeeId: lan.employeeId, email: 'lan.ai2.b9b@saoviet.example' }); // §1.4 two own rights
+    await grantSeat({ ...s2, employeeId: lan.employeeId, email: 'lan.ai2.b9b@saoviet.example' });
     await grantSeat({ ...s1, employeeId: minh.employeeId, email: 'minh.ai.b9b@saoviet.example' });
-    // VD-5b: Minh holds seat with Lan's work email
-    await grantSeat({ ...s2, employeeId: minh.employeeId, email: 'lan.b9b@saoviet.example' });
-    // VD-5c: shared seat email across 2 subs for Minh and Ha
-    await grantSeat({ ...s3, employeeId: minh.employeeId, email: 'shared.mh@saoviet.example' });
+    await grantSeat({ ...s2, employeeId: minh.employeeId, email: 'lan.b9b@saoviet.example' }); // VD-5b
+    await grantSeat({ ...s3, employeeId: minh.employeeId, email: 'shared.mh@saoviet.example' }); // VD-5c
     await grantSeat({ ...s2, employeeId: ha.employeeId, email: 'shared.mh@saoviet.example' });
-    // VD-5d: machine right held by Ha, plus second email with personal right for Minh on another sub
     await grantSeat({
       ...s1,
       employeeId: ha.employeeId,
@@ -397,283 +300,50 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
       isMachineAccount: true,
     });
     await grantSeat({ ...s4, employeeId: minh.employeeId, email: 'machine.plus@saoviet.example' });
-    // VD-5e: shared email between Lan (holder) and Ha -> credits ONLY Lan
-    await grantSeat({ ...s3, employeeId: lan.employeeId, email: 'shared.lh@saoviet.example' });
+    await grantSeat({ ...s3, employeeId: lan.employeeId, email: 'shared.lh@saoviet.example' }); // VD-5e
     await grantSeat({ ...s4, employeeId: ha.employeeId, email: 'shared.lh@saoviet.example' });
-    // VD-5g: active mapping vs ended mapping
-    await insertMapping(applicationId, 'minh.partner@doitac.vn', minh.employeeId, false);
-    await insertMapping(applicationId, 'minh.ended@doitac.vn', minh.employeeId, true);
-    // VD-5j: ended mapping on Ha's work email (no seat) -> on Lan's machine becomes UNKNOWN -> Lan
-    await insertMapping(applicationId, 'ha.b9b@saoviet.example', ha.employeeId, true);
-    // VD-5l: Lan holds right for lan.ai.b9b@, while mapping points to Minh -> right wins (Lan, not Minh)
-    await insertMapping(applicationId, 'lan.ai.b9b@saoviet.example', minh.employeeId, false);
+    await insertMapping(applicationId, 'minh.partner@doitac.vn', minh.employeeId, false); // VD-5g active
+    await insertMapping(applicationId, 'minh.ended@doitac.vn', minh.employeeId, true); // VD-5g ended
+    await insertMapping(applicationId, 'ha.b9b@saoviet.example', ha.employeeId, true); // VD-5j
+    await insertMapping(applicationId, 'lan.ai.b9b@saoviet.example', minh.employeeId, false); // VD-5l
 
-    const { token, acceptFromAt } = await setupMachine(lan);
-    const { token: token2, acceptFromAt: acceptFromAt2 } = await setupMachine(lan2);
+    const mLan = await setupMachine(lan);
+    const mLan2 = await setupMachine(lan2);
     const d = (offset: number) => daysAgo(offset);
+
+    await postDays(mLan2, [codexDay(d(5), 5, [acct(30, 'stranger@gmail.com', 5)])]);
+    await postDays(mLan, [
+      codexDay(d(13), 5, [acct(20, 'minh.ai.b9b@saoviet.example', 5)]), // VD-5
+      codexDay(d(12), 5, [acct(21, 'lan.b9b@saoviet.example', 5)]), // VD-5b
+      codexDay(d(11), 5, [acct(22, 'shared.mh@saoviet.example', 5)]), // VD-5c
+      codexDay(d(10), 5, [acct(23, 'machine.only@saoviet.example', 5)]), // VD-5d(1)
+      codexDay(d(9), 5, [acct(24, 'machine.plus@saoviet.example', 5)]), // VD-5d(2)
+      codexDay(d(8), 5, [acct(25, 'shared.lh@saoviet.example', 5)]), // VD-5e
+      codexDay(d(7), 5, [acct(26, 'unknown.person@saoviet.example', 5)]), // VD-5f
+      codexDay(d(6), 5, [acct(27, 'minh.partner@doitac.vn', 5)]), // VD-5g active
+      codexDay(d(5), 5, [acct(28, 'minh.ended@doitac.vn', 5)]), // VD-5g ended
+      codexDay(d(4), 5, [acct(29, 'minh.b9b@saoviet.example', 5)]), // VD-5h
+      codexDay(d(3), 5, [acct(31, 'ha.b9b@saoviet.example', 5)]), // VD-5j
+      codexDay(d(2), 10, [acct(32, 'x@gmail.com', 10), acct(33, 'minh.ai.b9b@saoviet.example', 0, 5)], 1005), // VD-5k
+      codexDay(d(1), 6, [acct(34, 'lan.ai.b9b@saoviet.example', 3), acct(35, 'lan.ai2.b9b@saoviet.example', 3)]), // VD-5l
+      codexDay(d(0), 5, [acct(36, 'minh.ai.b9b@saoviet.example', 5)]), // VD-7b batch 1
+    ]);
+    await postDays(mLan, [codexDay(d(0), 5, [acct(36, 'other@gmail.com', 5)])], 5_000); // VD-7b conflict
+
     const allEmps = [lan.employeeId, lan2.employeeId, minh.employeeId, ha.employeeId, an.employeeId];
-
-    // VD-5i on lan2's machine: Gmail work email on `an` does NOT turn gmail.com into a company domain -> OTHER
-    await h
-      .sendUsage(token2, {
-        generatedAt: new Date(Date.now() - 20_000).toISOString(),
-        acceptFromAt: acceptFromAt2,
-        days: [
-          {
-            date: d(5),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(30), email: 'stranger@gmail.com', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-        ],
-      })
-      .expect(200);
-
-    await h
-      .sendUsage(token, {
-        generatedAt: new Date(Date.now() - 20_000).toISOString(),
-        acceptFromAt,
-        days: [
-          // VD-5: colleague only -> Minh active, Lan neither active nor other
-          {
-            date: d(13),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(20), email: 'minh.ai.b9b@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5b: seat for Minh matching Lan's work email -> Minh active, not Lan
-          {
-            date: d(12),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(21), email: 'lan.b9b@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5c: shared seat Minh & Ha -> both active, not Lan
-          {
-            date: d(11),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(22), email: 'shared.mh@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5d(1): machine account only -> nobody active, not other
-          {
-            date: d(10),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(23), email: 'machine.only@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5d(2): machine + personal right for Minh -> Minh active, Ha not
-          {
-            date: d(9),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(24), email: 'machine.plus@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5e: shared Lan (holder) & Ha -> ONLY Lan active
-          {
-            date: d(8),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(25), email: 'shared.lh@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5f: unknown company domain email -> Lan active
-          {
-            date: d(7),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(26), email: 'unknown.person@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5g(active): active mapping -> Minh active; VD-5g(ended) on d(5) -> OTHER for Lan
-          {
-            date: d(6),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(27), email: 'minh.partner@doitac.vn', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          {
-            date: d(5),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(28), email: 'minh.ended@doitac.vn', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5h: Minh's work email (unmapped, seat uses minh.ai@) -> Minh active
-          {
-            date: d(4),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(29), email: 'minh.b9b@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5j: ended mapping on Ha's work email -> UNKNOWN -> Lan active, not Ha
-          {
-            date: d(3),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(31), email: 'ha.b9b@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-5k: 10 OTHER + 0-response Minh -> Minh NOT active, Lan OTHER
-          {
-            date: d(2),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 10,
-                totalTokens: 1005,
-                accounts: [
-                  { ref: refAt(32), email: 'x@gmail.com', responses: 10, totalTokens: 1000 },
-                  { ref: refAt(33), email: 'minh.ai.b9b@saoviet.example', responses: 0, totalTokens: 5 },
-                ],
-              },
-            ],
-          },
-          // VD-5l + §1.4 two own rights on same day -> Lan active once, Minh NOT active
-          {
-            date: d(1),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 6,
-                totalTokens: 600,
-                accounts: [
-                  { ref: refAt(34), email: 'lan.ai.b9b@saoviet.example', responses: 3, totalTokens: 300 },
-                  { ref: refAt(35), email: 'lan.ai2.b9b@saoviet.example', responses: 3, totalTokens: 300 },
-                ],
-              },
-            ],
-          },
-          // VD-7b + §1.4 conflicted email containing Minh's email -> batch 1 sends Minh's email
-          {
-            date: d(0),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(36), email: 'minh.ai.b9b@saoviet.example', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-        ],
-      })
-      .expect(200);
-
-    // Trigger conflict on refAt(36) on d(0): now email_conflicted=true, email=NULL -> UNKNOWN -> Lan, NOT Minh
-    await h
-      .sendUsage(token, {
-        generatedAt: new Date(Date.now() - 5_000).toISOString(),
-        acceptFromAt,
-        days: [
-          {
-            date: d(0),
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(36), email: 'other@gmail.com', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-        ],
-      })
-      .expect(200);
-
     const res = await collectorEmp(applicationId, allEmps, h.today());
     expect(res.get(lan.employeeId)).toMatchObject({
       appeared: true,
       activeDates: [d(8), d(7), d(3), d(1), d(0)],
       otherAccountDates: [d(5), d(2)],
     });
-    expect(res.get(lan2.employeeId)).toMatchObject({
-      appeared: false,
-      activeDates: [],
-      otherAccountDates: [d(5)],
-    });
+    expect(res.get(lan2.employeeId)).toMatchObject({ appeared: false, activeDates: [], otherAccountDates: [d(5)] });
     expect(res.get(minh.employeeId)).toMatchObject({
       appeared: true,
       activeDates: [d(13), d(12), d(11), d(9), d(6), d(4)],
       otherAccountDates: [],
     });
-    expect(res.get(ha.employeeId)).toMatchObject({
-      appeared: true,
-      activeDates: [d(11)],
-      otherAccountDates: [],
-    });
+    expect(res.get(ha.employeeId)).toMatchObject({ appeared: true, activeDates: [d(11)], otherAccountDates: [] });
     expect(res.get(an.employeeId)).toBeNull();
   });
 
@@ -686,16 +356,8 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     const lan = await mkEmployee('B9C-L', 'lan.b9c@saoviet.example');
     const minh = await mkEmployee('B9C-M', 'minh.b9c@saoviet.example');
 
-    const d9 = daysAgo(12);
-    const d10 = daysAgo(11);
-    const d11 = daysAgo(10);
-    const d13 = daysAgo(8);
-    const d14 = daysAgo(7);
-    const d15 = daysAgo(6);
-    const d18 = daysAgo(3);
-    const d19 = daysAgo(2);
+    const [d9, d10, d11, d13, d14, d15, d18, d19] = [12, 11, 10, 8, 7, 6, 3, 2].map(daysAgo);
 
-    // VD-6b: seat valid [d10, d15) for Lan, [d15, null) for Minh
     await grantSeat({
       ...sSwitch,
       employeeId: lan.employeeId,
@@ -703,13 +365,7 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
       validFrom: d10,
       validUntil: d15,
     });
-    await grantSeat({
-      ...sSwitch,
-      employeeId: minh.employeeId,
-      email: 'switch.acct@saoviet.example',
-      validFrom: d15,
-    });
-    // VD-6d: in-place switch (has switchSourceAssignmentId) with validFrom=d10, grantedOn=d13
+    await grantSeat({ ...sSwitch, employeeId: minh.employeeId, email: 'switch.acct@saoviet.example', validFrom: d15 });
     const oldSeatId = await grantSeat({
       ...sInPlace,
       employeeId: lan.employeeId,
@@ -725,7 +381,6 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
       grantedOn: null,
       switchSourceAssignmentId: oldSeatId,
     });
-    // VD-6f: Minh newly granted seat from d10 (grantedOn still NULL)
     await grantSeat({
       ...sMinhPending,
       employeeId: minh.employeeId,
@@ -744,198 +399,33 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     const m2 = await setupMachine(lan);
     const mMinh = await setupMachine(minh);
 
-    await h
-      .sendUsage(m1.token, {
-        generatedAt: new Date(Date.now() - 20_000).toISOString(),
-        acceptFromAt: m1.acceptFromAt,
-        days: [
-          // VD-6b: d14 -> Lan, d15 -> Minh
-          {
-            date: d14,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 3,
-                totalTokens: 300,
-                accounts: [{ ref: refAt(40), email: 'switch.acct@saoviet.example', responses: 3, totalTokens: 300 }],
-              },
-            ],
-          },
-          {
-            date: d15,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 3,
-                totalTokens: 300,
-                accounts: [{ ref: refAt(40), email: 'switch.acct@saoviet.example', responses: 3, totalTokens: 300 }],
-              },
-            ],
-          },
-          // VD-6f: Minh's pending new seat used on Lan's machine at d11 -> credits Minh, NOT Lan
-          {
-            date: d11,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 3,
-                totalTokens: 300,
-                accounts: [{ ref: refAt(41), email: 'chung.b9c@saoviet.example', responses: 3, totalTokens: 300 }],
-              },
-            ],
-          },
-          // VD-16: d18 m1 OTHER while m2 OWN -> Lan active once, otherAccountDates excludes d18
-          {
-            date: d18,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(42), email: 'x@gmail.com', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          // VD-16c: d19 both m1 and m2 OTHER -> 1 day; d9 OTHER + COLLEAGUE -> 1 day
-          {
-            date: d19,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 5,
-                totalTokens: 500,
-                accounts: [{ ref: refAt(42), email: 'x@gmail.com', responses: 5, totalTokens: 500 }],
-              },
-            ],
-          },
-          {
-            date: d9,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 6,
-                totalTokens: 600,
-                accounts: [
-                  { ref: refAt(42), email: 'x@gmail.com', responses: 3, totalTokens: 300 },
-                  { ref: refAt(43), email: 'minh.b9c@saoviet.example', responses: 3, totalTokens: 300 },
-                ],
-              },
-            ],
-          },
-        ],
-      })
-      .expect(200);
+    await postDays(m1, [
+      codexDay(d14, 3, [acct(40, 'switch.acct@saoviet.example', 3)]),
+      codexDay(d15, 3, [acct(40, 'switch.acct@saoviet.example', 3)]),
+      codexDay(d11, 3, [acct(41, 'chung.b9c@saoviet.example', 3)]),
+      codexDay(d18, 5, [acct(42, 'x@gmail.com', 5)]),
+      codexDay(d19, 5, [acct(42, 'x@gmail.com', 5)]),
+      codexDay(d9, 6, [acct(42, 'x@gmail.com', 3), acct(43, 'minh.b9c@saoviet.example', 3)]),
+    ]);
+    await postDays(m2, [
+      codexDay(d18, 4, [acct(44, 'lan.own.b9c@saoviet.example', 4)]),
+      codexDay(d19, 4, [acct(45, 'y@gmail.com', 4)]),
+    ]);
+    await postDays(mMinh, [
+      codexDay(d15, 2, [acct(46, 'switch.acct@saoviet.example', 2)]),
+      codexDay(d11, 2, [acct(47, 'lan.new@saoviet.example', 2)]),
+      codexDay(d13, 2, [acct(47, 'lan.new@saoviet.example', 2)]),
+    ]);
 
-    await h
-      .sendUsage(m2.token, {
-        generatedAt: new Date(Date.now() - 20_000).toISOString(),
-        acceptFromAt: m2.acceptFromAt,
-        days: [
-          {
-            date: d18,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 4,
-                totalTokens: 400,
-                accounts: [{ ref: refAt(44), email: 'lan.own.b9c@saoviet.example', responses: 4, totalTokens: 400 }],
-              },
-            ],
-          },
-          {
-            date: d19,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 4,
-                totalTokens: 400,
-                accounts: [{ ref: refAt(45), email: 'y@gmail.com', responses: 4, totalTokens: 400 }],
-              },
-            ],
-          },
-        ],
-      })
-      .expect(200);
-
-    // VD-16b: Minh also uses own account on Minh's own machine on d15 (same day as on Lan's machine) -> deduped to 1 day
-    await h
-      .sendUsage(mMinh.token, {
-        generatedAt: new Date(Date.now() - 20_000).toISOString(),
-        acceptFromAt: mMinh.acceptFromAt,
-        days: [
-          {
-            date: d15,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 2,
-                totalTokens: 200,
-                accounts: [{ ref: refAt(46), email: 'switch.acct@saoviet.example', responses: 2, totalTokens: 200 }],
-              },
-            ],
-          },
-          // VD-6d: Minh's machine uses Lan's in-place-switch new email on d11 & d13
-          {
-            date: d11,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 2,
-                totalTokens: 200,
-                accounts: [{ ref: refAt(47), email: 'lan.new@saoviet.example', responses: 2, totalTokens: 200 }],
-              },
-            ],
-          },
-          {
-            date: d13,
-            tools: [
-              {
-                tool: 'CODEX',
-                coverage: 'PARTIAL',
-                responses: 2,
-                totalTokens: 200,
-                accounts: [{ ref: refAt(47), email: 'lan.new@saoviet.example', responses: 2, totalTokens: 200 }],
-              },
-            ],
-          },
-        ],
-      })
-      .expect(200);
-
-    // Before in-place switch finishes (grantedOn IS NULL): lan.new@ on Minh's machine is UNKNOWN -> credits Minh (not Lan)
     const before = await collectorEmp(applicationId, [lan.employeeId, minh.employeeId], h.today());
-    expect(before.get(lan.employeeId)).toMatchObject({
-      activeDates: [d14, d18],
-      otherAccountDates: [d9, d19],
-    });
-    expect(before.get(minh.employeeId)).toMatchObject({
-      activeDates: [d9, d11, d13, d15],
-      otherAccountDates: [],
-    });
+    expect(before.get(lan.employeeId)).toMatchObject({ activeDates: [d14, d18], otherAccountDates: [d9, d19] });
+    expect(before.get(minh.employeeId)).toMatchObject({ activeDates: [d9, d11, d13, d15], otherAccountDates: [] });
 
-    // Complete in-place switch with grantedOn = d13: now d13 belongs to Lan, d11 still UNKNOWN (Minh)
     await h.ctx.sql.query(`UPDATE license_assignments SET granted_on = $1::date WHERE id = $2`, [d13, newSeatId]);
     const after = await collectorEmp(applicationId, [lan.employeeId, minh.employeeId], h.today());
-    expect(after.get(lan.employeeId)).toMatchObject({
-      activeDates: [d13, d14, d18],
-      otherAccountDates: [d9, d19],
-    });
-    expect(after.get(minh.employeeId)).toMatchObject({
-      activeDates: [d9, d11, d15],
-      otherAccountDates: [],
-    });
+    expect(after.get(lan.employeeId)).toMatchObject({ activeDates: [d13, d14, d18], otherAccountDates: [d9, d19] });
+    expect(after.get(minh.employeeId)).toMatchObject({ activeDates: [d9, d11, d15], otherAccountDates: [] });
 
-    // VD-16d: chainEvidenceOf subtracts vendor active dates and filters by usableOn
     const fullEv = await svc().evidenceFor({ applicationId, employeeIds: [lan.employeeId], asOf: h.today() });
     const fakeVendor = {
       kind: 'VENDOR' as const,
@@ -962,38 +452,27 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
         },
       ],
     };
-    const chained = chainEvidenceOf([...fullEv.sources, fakeVendor], lan.employeeId, d9);
-    expect(chained.otherAccountDates).toEqual([d9]);
+    expect(chainEvidenceOf([...fullEv.sources, fakeVendor], lan.employeeId, d9).otherAccountDates).toEqual([d9]);
   });
 
   it('VD-6e: handover on same day credits both registrations for unattributed usage', async () => {
     const { applicationId } = await setupApp();
     const lan = await mkEmployee('B9D-L', 'lan.b9d@saoviet.example');
     const minh = await mkEmployee('B9D-M', 'minh.b9d@saoviet.example');
-    const { device, token: t1, acceptFromAt: a1 } = await setupMachine(lan);
+    const m1 = await setupMachine(lan);
     const dDay = h.today();
 
-    await h
-      .sendUsage(t1, {
-        generatedAt: new Date(Date.now() - 20_000).toISOString(),
-        acceptFromAt: a1,
-        days: [{ date: dDay, tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 1, totalTokens: 100 }] }],
-      })
-      .expect(200);
+    await postDays(m1, [codexDay(dDay, 1)]);
 
-    const changed = h.dataOf<{ registrationId: string }>(await h.changeHolder(device.id, minh.employeeId).expect(201));
+    const changed = h.dataOf<{ registrationId: string }>(
+      await h.changeHolder(m1.device.id, minh.employeeId).expect(201),
+    );
     await h.signed(changed.registrationId, notice.id);
     await h.acknowledge(minh, changed.registrationId, notice.id).expect(201);
     const { token: t2 } = await h.enrolled(changed.registrationId);
     const a2 = await h.sessionAcceptFromAt(t2);
 
-    await h
-      .sendUsage(t2, {
-        generatedAt: new Date(Date.now() - 10_000).toISOString(),
-        acceptFromAt: a2,
-        days: [{ date: dDay, tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 1, totalTokens: 100 }] }],
-      })
-      .expect(200);
+    await postDays({ token: t2, acceptFromAt: a2 }, [codexDay(dDay, 1)], 10_000);
 
     const res = await collectorEmp(applicationId, [lan.employeeId, minh.employeeId], h.today());
     expect(res.get(lan.employeeId)?.activeDates).toEqual([dDay]);

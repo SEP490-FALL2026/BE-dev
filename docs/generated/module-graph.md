@@ -129,7 +129,7 @@ flowchart BT
   optimization -->|27| organization
   optimization -->|8| personnel
   optimization -->|9| policies
-  optimization -->|11| usage
+  optimization -->|12| usage
   organization -->|17| audit
   organization -->|12| notifications
   personnel -->|24| audit
@@ -159,7 +159,7 @@ flowchart BT
   usage -->|13| audit
   usage -->|3| budgets
   usage -->|20| catalog
-  usage -->|17| devices
+  usage -->|18| devices
   usage -->|3| finance
   usage -->|4| identity_access
   usage -->|14| licensing

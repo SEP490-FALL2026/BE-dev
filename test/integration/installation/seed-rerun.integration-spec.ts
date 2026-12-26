@@ -36,7 +36,7 @@ import {
   queryVd16DemoMapMismatches,
   queryVd1718TierNaming,
 } from '../../support/seed-v6-queries';
-import { queryVdA27TransferPhases } from '../../support/seed-d2-queries';
+import { queryB14Fin1DemoIssues, queryVdA27TransferPhases } from '../../support/seed-d2-queries';
 
 /**
  * A-04 (RA-08): `ops:seed` run again and again while its own database connections are slow, as through the SSH
@@ -739,7 +739,6 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
           WHERE d.source = 'NO_ASSIGNMENT' AND d.state = 'OPEN' ORDER BY e.employee_code`,
       );
       expect(noAssign.map((r) => r.employee_code)).toEqual(['NV-ENG1', 'NV-ENG3']);
-
       const { rows: findings } = await ctx.sql.query<{ code: string; act: boolean; mem: boolean }>(
         `SELECT e.employee_code AS code, f.activity_seen AS act, (f.member_on IS NOT NULL) AS mem
            FROM usage_no_assignment_findings f JOIN employees e ON e.id = f.employee_id JOIN applications a ON a.id = f.application_id
@@ -755,7 +754,6 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
           WHERE a.name = 'ChatGPT' AND e.employee_code = 'NV-ITA2' AND i.status = 'COMPLETED'`,
       );
       expect(Number(ita2[0].n)).toBeGreaterThanOrEqual(4);
-
       const { rows: trapRecs } = await ctx.sql.query<{ n: string }>(
         `SELECT count(*) AS n FROM ghost_seat_recommendations r JOIN license_assignments la ON la.id = r.assignment_id
            JOIN employees e ON e.id = la.employee_id JOIN plans p ON p.id = la.plan_id JOIN applications a ON a.id = p.application_id
@@ -771,7 +769,6 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         `SELECT count(*) AS n FROM (SELECT hire_date FROM employees GROUP BY hire_date HAVING count(*) > 3) t`,
       );
       expect(Number(crowded[0].n)).toBe(0);
-
       const { rows: untitled } = await ctx.sql.query<{ n: string }>(
         `SELECT count(*) AS n FROM employees WHERE employee_code <> 'NV-SA' AND (job_title IS NULL OR btrim(job_title) = '')`,
       );
@@ -795,30 +792,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     });
 
     it('B14 demo: NV-FIN1 ChatGPT recommendation is G4 REVIEW, 75 inactive days, otherAccountDays = 5, with OTHER_ACCOUNT label', async () => {
-      const { rows } = await ctx.sql.query<{
-        group: string;
-        tier: string | null;
-        state: string;
-        inactive_days: number | null;
-        other_account_days: number | null;
-        labels: string[];
-      }>(
-        `SELECT r."group"::text, r.tier::text, r.state::text, r.inactive_days, r.other_account_days,
-                ARRAY(SELECT jsonb_array_elements_text(r.evidence->'labels')) AS labels
-           FROM ghost_seat_recommendations r
-           JOIN employees e ON e.id = r.employee_id
-           JOIN applications a ON a.id = r.application_id
-          WHERE e.employee_code = 'NV-FIN1' AND a.name = 'ChatGPT'`,
-      );
-      expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({
-        group: 'G4',
-        tier: 'REVIEW',
-        state: 'AWAITING_DECISION',
-        inactive_days: 75,
-        other_account_days: 5,
-      });
-      expect(rows[0].labels).toEqual(expect.arrayContaining(['P-05', 'OTHER_ACCOUNT']));
+      expect(await queryB14Fin1DemoIssues(ctx)).toEqual([]);
     });
   });
 });
