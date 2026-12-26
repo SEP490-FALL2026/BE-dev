@@ -50,6 +50,16 @@ export class AssignmentCarryRepo {
     return inserted;
   }
 
+  /** Ends the open interval for rights left in the old period by automatic renewal. */
+  async endUncarriedOn(tx: DbTx, assignmentIds: readonly string[], day: BusinessDate): Promise<void> {
+    if (assignmentIds.length === 0) return;
+    await tx.$executeRaw`
+      UPDATE license_assignments SET valid_until = ${day}::date
+       WHERE id = ANY(${[...assignmentIds]}::uuid[]) AND valid_from < ${day}::date
+         AND (valid_until IS NULL OR valid_until > ${day}::date)
+         AND failed_at IS NULL AND cancelled_at IS NULL`;
+  }
+
   /**
    * `carry` behind a savepoint, for a caller that can answer a refusal of the database (INV-01, the next period holds no free seat) by changing the
    * seats and trying again: a statement the database refuses aborts the whole transaction, so what it wrote is undone to the savepoint and the

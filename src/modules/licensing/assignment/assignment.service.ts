@@ -379,6 +379,10 @@ export class AssignmentService {
   }
 
   /** Carries these seats of a subscription to its next period from the first day of it, and ends them that day (the renewal recorded); returns how many. */
+  endUncarriedOn(tx: DbTx, assignmentIds: readonly string[], day: BusinessDate): Promise<void> {
+    return this.carrying.endUncarriedOn(tx, assignmentIds, day);
+  }
+
   carry(
     tx: DbTx,
     input: {
