@@ -148,7 +148,7 @@ describe('the check and the confirmation of the reserve (integration, PostgreSQL
   describe('the year of a check (US-06-12 AC-5, BR-MF1-06e)', () => {
     const year = (checkId: string, over: Record<string, unknown> = {}) => ({
       check_id: checkId,
-      year: 2026,
+      year: h.year,
       cost_minor: 100,
       code: 'BUDGET_OK',
       version_id: randomUUID(),
@@ -179,13 +179,13 @@ describe('the check and the confirmation of the reserve (integration, PostgreSQL
 
     it('takes a year with an approved version and both levels of what is left, and a year with none', async () => {
       const { row } = await made();
-      const version = await h.budgetFor(unit, { total: 1_000_000, year: 2026 });
+      const version = await h.budgetFor(unit, { total: 1_000_000, year: h.year });
 
       expect(await insert('request_budget_check_years', year(row.id, { version_id: version.id }), years)).toBeNull();
       expect(
         await insert(
           'request_budget_check_years',
-          year(row.id, { year: 2027, code: 'NO_ACTIVE_BUDGET', ...nothing }),
+          year(row.id, { year: h.next, code: 'NO_ACTIVE_BUDGET', ...nothing }),
           years,
         ),
       ).toBeNull();
@@ -213,11 +213,11 @@ describe('the check and the confirmation of the reserve (integration, PostgreSQL
 
     it('takes one row for a year of a check, and is never changed', async () => {
       const { row } = await made();
-      const version = await h.budgetFor(unit, { total: 1_000_000, year: 2028 });
-      await insert('request_budget_check_years', year(row.id, { year: 2028, version_id: version.id }), years);
+      const version = await h.budgetFor(unit, { total: 1_000_000, year: h.next + 1 });
+      await insert('request_budget_check_years', year(row.id, { year: h.next + 1, version_id: version.id }), years);
 
       expect(
-        await insert('request_budget_check_years', year(row.id, { year: 2028, version_id: version.id }), years),
+        await insert('request_budget_check_years', year(row.id, { year: h.next + 1, version_id: version.id }), years),
       ).toBe(UNIQUE);
       expect(await sqlState(`UPDATE request_budget_check_years SET cost_minor = 1 WHERE check_id = $1`, [row.id])).toBe(
         RESTRICT,

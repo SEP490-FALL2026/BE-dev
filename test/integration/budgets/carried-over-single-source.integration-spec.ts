@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { CarriedOverContributions } from '../../../src/modules/budgets/public/budgets.extension-points';
 import { GroupHarness } from '../../support/group-harness';
-import { pretendBusinessToday } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 
 const h = new GroupHarness();
 
@@ -73,7 +73,7 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
   };
 
   const submitK2NineMonthsPending = async (unit: Awaited<ReturnType<typeof makeUnit>>) => {
-    setDay('2026-06-01');
+    setDay(dayOfTestYear('06-01', h.year));
     const sent = await h.sent(unit.member, planId, { termMonths: 9 });
     await h.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
     await h.sendOn([sent.id], unit.head.account).expect(201);
@@ -86,15 +86,15 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
     const requestId = await submitK2NineMonthsPending(unit);
     await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
 
-    const committed2026 = (
+    const committedThisYear = (
       await h.ctx.sql.query<{ total: string }>(
-        `SELECT COALESCE(sum(amount_minor), 0)::text AS total FROM budget_commitments WHERE request_id = $1 AND year = 2026`,
-        [requestId],
+        `SELECT COALESCE(sum(amount_minor), 0)::text AS total FROM budget_commitments WHERE request_id = $1 AND year = $2`,
+        [requestId, h.year],
       )
     ).rows[0].total;
-    expect(committed2026).toBe('7000000');
+    expect(committedThisYear).toBe('7000000');
 
-    const rows = (await carried().rowsOf(2027)).filter((row) => row.costCenterId === unit.department.unitId);
+    const rows = (await carried().rowsOf(h.next)).filter((row) => row.costCenterId === unit.department.unitId);
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ requestId, group: 'APPROVED', amountMinor: 2_000_000n });
 
@@ -108,7 +108,7 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
     const requestId = await submitK2NineMonthsPending(unit);
 
     // VD-9: waiting for spending approver -> PENDING_SPEND 2M, APPROVED 0 (baseline + version)
-    const pendingRows = (await carried().rowsOf(2027)).filter((row) => row.costCenterId === unit.department.unitId);
+    const pendingRows = (await carried().rowsOf(h.next)).filter((row) => row.costCenterId === unit.department.unitId);
     expect(pendingRows).toEqual([
       expect.objectContaining({ requestId, group: 'PENDING_SPEND', amountMinor: 2_000_000n }),
     ]);
@@ -117,7 +117,7 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
     expect(baselinePending.carriedOverNextYear.amount).toBe('0');
     expect(baselinePending.pendingCarriedOver.amount).toBe('2000000');
 
-    const proposal = await h.budgetProposed(unit.head, unit.department.unitId, 10_000_000, 2027);
+    const proposal = await h.budgetProposed(unit.head, unit.department.unitId, 10_000_000, h.next);
     const created = h.dataOf<{ version: VersionViewWire & { id: string } }>(
       await h.createVersion({ proposalId: proposal.id, base: h.money(10_000_000), reserve: h.money(0) }).expect(201),
     ).version;
@@ -127,7 +127,7 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
     // VD-10: approve spend -> moves from PENDING_SPEND to APPROVED
     await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
 
-    const approvedRows = (await carried().rowsOf(2027)).filter((row) => row.costCenterId === unit.department.unitId);
+    const approvedRows = (await carried().rowsOf(h.next)).filter((row) => row.costCenterId === unit.department.unitId);
     expect(approvedRows).toEqual([expect.objectContaining({ requestId, group: 'APPROVED', amountMinor: 2_000_000n })]);
 
     const baselineAfter = await baselineRowOf(unit.department.unitId);
@@ -178,7 +178,7 @@ describe('single-source carried-over rows & pendingCarriedOver (SPEC §4.2.1–4
       [oldAssignmentId, nextAssignmentId, fin.department.id],
     );
 
-    const rows = (await carried().rowsOf(2027)).filter((row) => row.requestId === requestId);
+    const rows = (await carried().rowsOf(h.next)).filter((row) => row.requestId === requestId);
     expect(rows).toEqual([
       expect.objectContaining({
         requestId,

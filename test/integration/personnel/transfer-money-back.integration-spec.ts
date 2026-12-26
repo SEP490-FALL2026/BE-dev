@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { k1Checklist } from '../../support/k1-checklist';
 import { OffboardingHarness } from '../../support/offboarding-harness';
-import { pretendBusinessToday } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
 
 const h = new OffboardingHarness();
@@ -53,8 +53,8 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
     counter += 1;
     const u = await h.departmentWithHead(`${prefix}-${counter}`);
     await h.setItAdminInCharge(u.department, { employeeId: h.it1.employeeId, account: h.it1 });
-    await h.budgetFor(u, { total: 500 * M, year: 2026 });
-    await h.budgetFor(u, { total: 500 * M, year: 2027 });
+    await h.budgetFor(u, { total: 500 * M, year: h.year });
+    await h.budgetFor(u, { total: 500 * M, year: h.next });
     await h.ctx.sql.query(`UPDATE employees SET hire_date = '2025-01-01' WHERE id = ANY($1::uuid[])`, [
       [u.head.employeeId, u.member.employeeId],
     ]);
@@ -72,8 +72,8 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
     if (kind === 'K4') return { subscriptionId: null as string | null, planId: await h.plan('K4') };
     const subscriptionId = await h.subscription(40, kind);
     await h.ctx.sql.query(
-      `UPDATE subscriptions SET start_date = '2026-01-01', end_date = '2027-12-31', unit_price_minor = $2, monthly_unit_price_minor = $2, price_reporting_minor = $2 WHERE id = $1`,
-      [subscriptionId, monthlyMinor],
+      `UPDATE subscriptions SET start_date = $3::date, end_date = $4::date, unit_price_minor = $2, monthly_unit_price_minor = $2, price_reporting_minor = $2 WHERE id = $1`,
+      [subscriptionId, monthlyMinor, dayOfTestYear('01-01', h.year), dayOfTestYear('12-31', h.next)],
     );
     await h.ctx.sql.query(`UPDATE subscription_lines SET monthly_unit_price_minor = $2 WHERE subscription_id = $1`, [
       subscriptionId,
@@ -128,7 +128,7 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
     h.dataOf<TransferDetailWire>(await h.readTransfer(id, account).expect(200));
 
   it('VD-1, VD-2, VD-3 (MUT-3): preview matches effective history to the dong, is idempotent/read-only, and writes 2 REQUEST_CANCELLED + 3 TRANSFER_EFFECTIVE releases', async () => {
-    setDay('2026-12-01');
+    setDay(dayOfTestYear('12-01', h.year));
     const u = await makeUnit('TMB-VD1');
     const dest = await makeUnit('TMB-VD1-DEST');
 
@@ -147,7 +147,7 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
     const openReq2 = await approveRequest(u, open2.planId, 1);
 
     // VD-3: preview twice on 2026-12-06 for effectiveOn 2026-12-07 writes nothing.
-    setDay('2026-12-06');
+    setDay(dayOfTestYear('12-06', h.year));
     const countsOf = async () => {
       const [rel, aud, not, states] = await Promise.all([
         h.ctx.sql.query<{ n: string }>('SELECT count(*)::text AS n FROM budget_commitment_releases'),
@@ -161,8 +161,8 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
       return { rel: rel.rows[0].n, aud: aud.rows[0].n, not: not.rows[0].n, states: states.rows };
     };
     const beforePreview = await countsOf();
-    const first = await previewTransfer(u.member.employeeId, dest.department.id, '2026-12-07');
-    const second = await previewTransfer(u.member.employeeId, dest.department.id, '2026-12-07');
+    const first = await previewTransfer(u.member.employeeId, dest.department.id, dayOfTestYear('12-07', h.year));
+    const second = await previewTransfer(u.member.employeeId, dest.department.id, dayOfTestYear('12-07', h.year));
 
     expect(first).toEqual(second);
     expect(await countsOf()).toEqual(beforePreview);
@@ -174,11 +174,11 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
     expect(first.commitmentToRelease).toEqual([{ currency: 'VND', amountMinor: '1000000' }]);
 
     // VD-2: make transfer effective on 2026-12-07 and check history + ledger rows.
-    setDay('2026-12-07');
+    setDay(dayOfTestYear('12-07', h.year));
     const recorded = await h.recorded({
       employeeId: u.member.employeeId,
       toDepartmentId: dest.department.id,
-      effectiveOn: '2026-12-07',
+      effectiveOn: dayOfTestYear('12-07', h.year),
       groundsNote: h.groundsNote,
     });
     const detail = await readTransfer(recorded.id);
@@ -205,7 +205,7 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
   }, 240_000);
 
   it('VD-1b & VD-7d (MUT-4): includes approved group line (300k) in transfer preview, departure preview, and effective history', async () => {
-    setDay('2026-12-01');
+    setDay(dayOfTestYear('12-01', h.year));
     const u = await makeUnit('TMB-VD1B');
     const dest = await makeUnit('TMB-VD1B-DEST');
     const colleague = await h.staff(u.department, 'TMB-VD1B-COL');
@@ -242,19 +242,19 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
       })
       .expect(200);
 
-    setDay('2026-12-06');
-    const tPrev = await previewTransfer(u.member.employeeId, dest.department.id, '2026-12-07');
+    setDay(dayOfTestYear('12-06', h.year));
+    const tPrev = await previewTransfer(u.member.employeeId, dest.department.id, dayOfTestYear('12-07', h.year));
     expect(tPrev.moneyBack.cancelledRequests).toEqual([{ currency: 'VND', amountMinor: '1300000' }]);
 
     // VD-7d: departure preview shares cancelRefundOf and includes the 300k group line.
-    const dPrev = await previewDeparture(u.member.employeeId, '2026-12-07');
+    const dPrev = await previewDeparture(u.member.employeeId, dayOfTestYear('12-07', h.year));
     expect(dPrev.commitmentToRelease).toEqual([{ currency: 'VND', amountMinor: '1300000' }]);
 
-    setDay('2026-12-07');
+    setDay(dayOfTestYear('12-07', h.year));
     const recorded = await h.recorded({
       employeeId: u.member.employeeId,
       toDepartmentId: dest.department.id,
-      effectiveOn: '2026-12-07',
+      effectiveOn: dayOfTestYear('12-07', h.year),
       groundsNote: h.groundsNote,
     });
     const detail = await readTransfer(recorded.id);
@@ -262,25 +262,25 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
   }, 240_000);
 
   it('VD-4, VD-5, VD-6, VD-7 (pending), VD-7f: empty K4/K5, K1-12m skip, legacy snapshot nulls, pending null, and legacy COMPLETED long-term seat', async () => {
-    setDay('2026-12-06');
+    setDay(dayOfTestYear('12-06', h.year));
     const u4 = await makeUnit('TMB-VD4');
     const dest = await makeUnit('TMB-VD4-DEST');
 
     // VD-4: no paid requests, no monthly rights -> three empty arrays.
-    const p4 = await previewTransfer(u4.member.employeeId, dest.department.id, '2026-12-07');
+    const p4 = await previewTransfer(u4.member.employeeId, dest.department.id, dayOfTestYear('12-07', h.year));
     expect(p4.moneyBack).toEqual({ cancelledRequests: [], unusedRightMonths: [], total: [] });
 
     // VD-7 (pending): future effectiveOn -> moneyBack is null.
     const pending = await h.recorded({
       employeeId: u4.member.employeeId,
       toDepartmentId: dest.department.id,
-      effectiveOn: '2026-12-20',
+      effectiveOn: dayOfTestYear('12-20', h.year),
       groundsNote: h.groundsNote,
     });
     expect((await readTransfer(pending.id)).moneyBack).toBeNull();
 
     // VD-5: K1 12-month right -> unusedRightMonths empty in preview and history.
-    setDay('2026-12-01');
+    setDay(dayOfTestYear('12-01', h.year));
     const u5 = await makeUnit('TMB-VD5');
     const k1Plan = await makePlanAt('K1', 500_000);
     await h.ctx.sql.query(`UPDATE plans SET reference_commitment_months = 12 WHERE id = $1`, [k1Plan.planId]);
@@ -291,15 +291,15 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
     await h.claim(k1Task.id).expect(200);
     await h.complete(k1Task.id, { k1Checklist: k1Checklist('GRANT', 'K1 annual granted') }).expect(200);
 
-    setDay('2026-12-06');
-    const p5 = await previewTransfer(u5.member.employeeId, dest.department.id, '2026-12-07');
+    setDay(dayOfTestYear('12-06', h.year));
+    const p5 = await previewTransfer(u5.member.employeeId, dest.department.id, dayOfTestYear('12-07', h.year));
     expect(p5.moneyBack.unusedRightMonths).toEqual([]);
 
-    setDay('2026-12-07');
+    setDay(dayOfTestYear('12-07', h.year));
     const rec5 = await h.recorded({
       employeeId: u5.member.employeeId,
       toDepartmentId: dest.department.id,
-      effectiveOn: '2026-12-07',
+      effectiveOn: dayOfTestYear('12-07', h.year),
       groundsNote: h.groundsNote,
     });
     expect((await readTransfer(rec5.id)).moneyBack?.unusedRightMonths).toEqual([]);
@@ -328,7 +328,7 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
     });
 
     // VD-7f: legacy COMPLETED long-term request (term_months NULL) whose seat got migrated expected_end_date = 2026-12-31.
-    setDay('2026-12-01');
+    setDay(dayOfTestYear('12-01', h.year));
     const u7f = await makeUnit('TMB-VD7F');
     const p7f = await makePlanAt('K2', 600_000);
     const req7f = await approveRequest(u7f, p7f.planId, 1);
@@ -339,13 +339,16 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
     );
     await h.ctx.sql.query(`ALTER TABLE license_assignments DISABLE TRIGGER license_assignments_immutable`);
     try {
-      await h.ctx.sql.query(`UPDATE license_assignments SET expected_end_date = '2026-12-31' WHERE id = $1`, [asgn7f]);
+      await h.ctx.sql.query(`UPDATE license_assignments SET expected_end_date = $2::date WHERE id = $1`, [
+        asgn7f,
+        dayOfTestYear('12-31', h.year),
+      ]);
     } finally {
       await h.ctx.sql.query(`ALTER TABLE license_assignments ENABLE TRIGGER license_assignments_immutable`);
     }
 
-    setDay('2026-12-06');
-    const prev7f = await previewTransfer(u7f.member.employeeId, dest.department.id, '2026-12-07');
+    setDay(dayOfTestYear('12-06', h.year));
+    const prev7f = await previewTransfer(u7f.member.employeeId, dest.department.id, dayOfTestYear('12-07', h.year));
     // 6/31 used = round(600000*6/31) = 116129 -> unused = 600000 - 116129 = 483871 (same as pre-D1 open-ended right).
     expect(prev7f.moneyBack.unusedRightMonths).toEqual([{ currency: 'VND', amountMinor: '483871' }]);
   }, 240_000);

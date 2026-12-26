@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { GroupHarness } from '../../support/group-harness';
-import { pretendBusinessToday } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 
 const h = new GroupHarness();
 const M = 1_000_000;
@@ -54,7 +54,7 @@ describe('next-year ceiling warning & post-LOCKED ceiling raise (SPEC §4.2.5, V
   };
 
   const pendingNineMonth = async (unit: Awaited<ReturnType<typeof makeUnit>>, monthly: number) => {
-    setDay('2026-06-01');
+    setDay(dayOfTestYear('06-01', h.year));
     const planId = await planAtMonthly(monthly);
     const sent = await h.sent(unit.member, planId, { termMonths: 9 });
     await h.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
@@ -88,7 +88,7 @@ describe('next-year ceiling warning & post-LOCKED ceiling raise (SPEC §4.2.5, V
     // Set 2027 cycle: ceiling 1,000,000,000, reserve 100,000,000
     await h.ctx.sql.query(
       `UPDATE budget_cycles SET annual_ceiling_minor = $2, shared_pool_reserve_minor = $3 WHERE year = $1`,
-      [2027, 1_000 * M, 100 * M],
+      [h.next, 1_000 * M, 100 * M],
     );
 
     // Approve 9-month K2 request (440M/mo -> 2 months in 2027 = 880,000,000 APPROVED)
@@ -102,7 +102,7 @@ describe('next-year ceiling warning & post-LOCKED ceiling raise (SPEC §4.2.5, V
     ).spendApproval.nextYearBudget;
 
     expect(view).toMatchObject({
-      year: 2027,
+      year: h.next,
       ceilingWarning: true,
       ceilingRemainingAfter: { amount: '-10000000', currency: 'VND' },
     });
@@ -115,18 +115,19 @@ describe('next-year ceiling warning & post-LOCKED ceiling raise (SPEC §4.2.5, V
     await h.decideSpend(req40, { decision: 'APPROVE' }, h.boss.account).expect(200);
 
     // VD-17d: lock cycle 2027 with all active departments approved (submissionDeadline < today)
-    await approveAllActiveDepartmentsFor(2027);
+    await approveAllActiveDepartmentsFor(h.next);
     await h.ctx.sql.query(
       `UPDATE budget_cycles
           SET opened_at = COALESCE(opened_at, now()),
-              submission_deadline = DATE '2026-05-31',
-              decision_deadline = DATE '2026-06-10'
-        WHERE year = 2027`,
+              submission_deadline = $1::date,
+              decision_deadline = $2::date
+        WHERE year = $3`,
+      [dayOfTestYear('05-31', h.year), dayOfTestYear('06-10', h.year), h.next],
     );
-    setDay('2026-06-01');
+    setDay(dayOfTestYear('06-01', h.year));
 
     const patchCycle = (body: object) =>
-      request(h.server()).patch('/api/v1/budget-cycles/2027').set(h.as(h.finance)).send(body);
+      request(h.server()).patch(`/api/v1/budget-cycles/${h.next}`).set(h.as(h.finance)).send(body);
 
     // Attempt 1: raise ceiling alone to 1,050,000,000 (= 950M + 100M) with reason -> 200 + audit BUDGET_CYCLE.UPDATED
     const ok = await patchCycle({
@@ -153,14 +154,14 @@ describe('next-year ceiling warning & post-LOCKED ceiling raise (SPEC §4.2.5, V
 
     // Attempt 2 (MUT-15): raise ceiling above 1,050,000,000 to 1,060,000,000 -> 409 BUDGET_CYCLE.LOCKED
     // Reset ceiling to 1,000M first so ceiling < 1,050M still holds while newCeiling 1,060M exceeds upper bound 1,050M!
-    await h.ctx.sql.query(`UPDATE budget_cycles SET annual_ceiling_minor = $1 WHERE year = 2027`, [1_000 * M]);
+    await h.ctx.sql.query(`UPDATE budget_cycles SET annual_ceiling_minor = $1 WHERE year = $2`, [1_000 * M, h.next]);
     const tooHigh = await patchCycle({ annualCeiling: h.money(1_060 * M), reason: 'Above floor' }).expect(409);
     expect(h.codeOf(tooHigh)).toBe('BUDGET_CYCLE.LOCKED');
 
     // Attempt 3 (MUT-24): change ceiling AND submissionDeadline together -> 409 BUDGET_CYCLE.LOCKED
     const mixed = await patchCycle({
       annualCeiling: h.money(1_050 * M),
-      submissionDeadline: '2026-06-20',
+      submissionDeadline: dayOfTestYear('06-20', h.year),
       reason: 'Ceiling plus deadline',
     }).expect(409);
     expect(h.codeOf(mixed)).toBe('BUDGET_CYCLE.LOCKED');
