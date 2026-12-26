@@ -555,4 +555,9 @@ export class OrganizationReadApi {
       })),
     };
   }
+
+  /** `TERMINATED` employees whose `EMPLOYEE_LEFT` announcement has `effective_on <= day` (`SPEC-DOT-5 §4.1`). */
+  employeesLeftBy(day: BusinessDate, tx?: DbTx): Promise<string[]> {
+    return this.changes.employeesLeftBy(day, tx);
+  }
 }

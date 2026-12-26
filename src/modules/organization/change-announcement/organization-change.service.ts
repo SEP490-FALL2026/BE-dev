@@ -92,4 +92,9 @@ export class OrganizationChangeService {
 
     return result;
   }
+
+  /** `TERMINATED` employees whose `EMPLOYEE_LEFT` announcement has `effective_on <= day`. */
+  employeesLeftBy(day: BusinessDate, tx?: DbTx): Promise<string[]> {
+    return this.announcements.employeesLeftBy(day, tx);
+  }
 }
