@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { LicensingApi } from '../../licensing/public/licensing.api';
+import type { PersonalSeat } from '../../licensing/public/licensing.types';
 import { userActor } from '../public/personnel.types';
 import { RevocationRefusedError, AssignmentNotOpenError } from '../../licensing/public/licensing.errors';
 import { OffboardingAuditService } from './offboarding-audit.service';
@@ -11,7 +12,7 @@ import { OffboardingRefusedError } from './offboarding.errors';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import {
   departureRevocationSource,
-  isBlocked,
+  mayTakeRightsAway,
   ownBlock,
   revocationSelection,
   type RightFacts,
@@ -51,18 +52,13 @@ export class OffboardingRevocationService {
   /** Opens the revocations the IT Admin chose. Throws OffboardingRefusedError. */
   openRevocations(actor: AuthenticatedPrincipal, id: string, input: OpenRevocationsInput): Promise<RevocationsOpened> {
     return this.frame.runTechnical(actor, id, {}, async (tx, { held, today, bySubstitute }) => {
-      const blocked = isBlocked(
+      const blocked = mayTakeRightsAway(
         held,
         ownBlock(await this.identity.findDepartureBlock(held.employeeId, tx), held.id),
         today,
       );
       const seats = blocked ? await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx) : [];
-      const rights: RightFacts[] = seats.map((seat) => ({
-        assignmentId: seat.assignmentId,
-        subscriptionId: seat.subscriptionId,
-        revocable: isRevocableType(seat.provisioningType),
-        provisioningType: seat.provisioningType,
-      }));
+      const rights = await this.rightsOf(tx, held.employeeId, seats);
       const { refusal, selected } = revocationSelection({
         blocked,
         closed: held.closedAt !== null,
@@ -109,6 +105,29 @@ export class OffboardingRevocationService {
       });
 
       return { record: (await this.repo.find(held.id, tx)) ?? held, created, reasonAdded };
+    });
+  }
+
+  private async rightsOf(tx: DbTx, employeeId: string, seats: readonly PersonalSeat[]): Promise<RightFacts[]> {
+    const endedIds = seats.filter((seat) => seat.validUntil !== null).map((seat) => seat.assignmentId);
+    const openIds = new Set(seats.filter((seat) => seat.validUntil === null).map((seat) => seat.assignmentId));
+    const chains =
+      endedIds.length > 0
+        ? await this.licensing.renewalCarryChainsOf(tx, endedIds, employeeId)
+        : new Map<string, string[]>();
+
+    return seats.map((seat) => {
+      const successors = (chains.get(seat.assignmentId) ?? []).filter(
+        (id) => id !== seat.assignmentId && openIds.has(id),
+      );
+      return {
+        assignmentId: seat.assignmentId,
+        subscriptionId: seat.subscriptionId,
+        revocable: isRevocableType(seat.provisioningType),
+        provisioningType: seat.provisioningType,
+        validUntil: seat.validUntil,
+        openInRenewalChain: successors.length === 1 ? successors[0] : null,
+      };
     });
   }
 

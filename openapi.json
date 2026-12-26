@@ -12898,7 +12898,7 @@
             }
           },
           "409": {
-            "description": "The person has left (OFFBOARDING_CASE.CASE_LEFT), the handover is not under way (NOT_HANDING_OVER), the case was blocked now and its last working day, the day it was recorded, does not move (BLOCK_NOW_LAST_DAY_FIXED), the last working day has passed (LAST_DAY_ALREADY_PASSED), the case cancelled a first placement and the new day is on or after the day it would take effect (PLACEMENT_OVERLAP, details.reason FIRST_PLACEMENT_PENDING with validFrom), or the person or the case was changed meanwhile (CONCURRENT_CHANGE).",
+            "description": "The person has left (OFFBOARDING_CASE.CASE_LEFT), the handover is not under way (NOT_HANDING_OVER), the case was blocked now and its last working day does not move (BLOCK_NOW_LAST_DAY_FIXED), the last working day has passed (LAST_DAY_ALREADY_PASSED), revocation has started (REVOCATION_STARTED, details.accountLocked and details.revocationCount), the case cancelled a first placement and the new day is on or after the day it would take effect (PLACEMENT_OVERLAP, details.reason FIRST_PLACEMENT_PENDING with validFrom), or the person or the case was changed meanwhile (CONCURRENT_CHANGE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -12944,6 +12944,18 @@
                         "code": "OFFBOARDING_CASE.LAST_DAY_ALREADY_PASSED",
                         "message": "The last working day has passed: cancel the handover or record that the employee has left.",
                         "details": { "lastWorkingDay": "2026-01-01" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "OFFBOARDING_CASE.REVOCATION_STARTED": {
+                    "summary": "Revocation has started. Cancel this handover before recording a new last working day.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "OFFBOARDING_CASE.REVOCATION_STARTED",
+                        "message": "Revocation has started. Cancel this handover before recording a new last working day.",
+                        "details": { "accountLocked": true, "revocationCount": 1 },
                         "requestId": "req_example"
                       }
                     }
@@ -14690,7 +14702,7 @@
             }
           },
           "409": {
-            "description": "The person has not started working in a department yet (EMPLOYEE.NOT_STARTED), is not blocked yet (OFFBOARDING_CASE.CASE_NOT_BLOCKED: the last working day has not passed and they have not left), or the lock was recorded already (ALREADY_RECORDED).",
+            "description": "The person has not started working in a department yet (EMPLOYEE.NOT_STARTED), their last working day and access block are both still ahead (OFFBOARDING_CASE.CASE_NOT_BLOCKED), or the lock was recorded already (ALREADY_RECORDED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -14895,7 +14907,7 @@
         },
         "responses": {
           "200": {
-            "description": "A task of the queue was made for each right chosen (all revocable seats held when none is named), after the lock of the company account is recorded or together with it, with the standard reason of a departure (and the note the IT Admin adds); the server counts the rights. The seats stay whole until each task is done; nothing is transferred to anyone. A seat that already has an open revocation task gets the departure reason added to that task instead of opening a second task.",
+            "description": "IT can open tasks from the last working day, after recording the company account lock or together with it. Each task records the standard departure reason and any IT Admin note. If none is named, only revocable seats with no recorded end are selected. Naming a seat with a recorded end selects the sole open seat in its subscription renewal chain, when one is available. An existing open task receives the departure reason.",
             "content": {
               "application/json": {
                 "schema": {

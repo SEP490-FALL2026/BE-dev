@@ -10,7 +10,7 @@ import { TransferGuardService } from '../transfer/transfer-guard.service';
 import { OffboardingAuditService } from './offboarding-audit.service';
 import { OffboardingRefusedError } from './offboarding.errors';
 import { OffboardingFrame } from './offboarding-frame.service';
-import { accountLockRefusal, isBlocked, markLeftRefusal, ownBlock } from './offboarding.policy';
+import { accountLockRefusal, markLeftRefusal, mayTakeRightsAway, ownBlock } from './offboarding.policy';
 import { OffboardingRepo } from './offboarding.repo';
 import type { AccountLockInput, OffboardingRecord } from './offboarding.types';
 
@@ -98,7 +98,7 @@ export class OffboardingLeftService {
     return this.frame.runTechnical(actor, id, {}, async (tx, { held, today, bySubstitute }) => {
       const block = await this.identity.findDepartureBlock(held.employeeId, tx);
       const refusal = accountLockRefusal({
-        blocked: isBlocked(held, ownBlock(block, held.id), today),
+        blocked: mayTakeRightsAway(held, ownBlock(block, held.id), today),
         locked: held.accountLockAt !== null,
       });
       if (refusal) throw new OffboardingRefusedError(refusal.code, refusal.details);

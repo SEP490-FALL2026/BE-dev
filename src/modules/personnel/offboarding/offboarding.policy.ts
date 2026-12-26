@@ -187,6 +187,8 @@ export interface ChangeLastDayFacts extends LastDayFacts {
   newLastWorkingDay: BusinessDate;
   reason: string;
   successor: OffboardingRefusal | null;
+  accountLocked: boolean;
+  revocationCount: number;
 }
 
 /** The refusal that is the same for every command that only a handover under way takes: the case is the wrong state. */
@@ -210,6 +212,9 @@ export function changeLastDayRefusal(facts: ChangeLastDayFacts): OffboardingRefu
   if (state) return state;
   if (facts.today > facts.currentLastWorkingDay)
     return { code: 'LAST_DAY_ALREADY_PASSED', details: { lastWorkingDay: facts.currentLastWorkingDay } };
+  const { accountLocked, revocationCount } = facts;
+  if (accountLocked || revocationCount > 0)
+    return { code: 'REVOCATION_STARTED', details: { accountLocked, revocationCount } };
   if (facts.reason.trim() === '') return { code: 'REASON_REQUIRED' };
   const basis = groundsFault(facts.groundsNote);
   if (basis) return basis;
@@ -284,6 +289,21 @@ export function isBlocked(
   return facts.state === 'LEFT' || (facts.state === 'HANDING_OVER' && block !== null && block.blockedFrom <= today);
 }
 
+/** IT may remove company access on the last working day, before the login block takes effect. */
+export function mayTakeRightsAway(
+  facts: { state: OffboardingState; accessBlockMode: AccessBlockMode; lastWorkingDay: BusinessDate | null },
+  block: DepartureBlock | null,
+  today: BusinessDate,
+): boolean {
+  return (
+    isBlocked(facts, block, today) ||
+    (facts.state === 'HANDING_OVER' &&
+      facts.accessBlockMode === 'WITH_LAST_DAY' &&
+      facts.lastWorkingDay !== null &&
+      today >= facts.lastWorkingDay)
+  );
+}
+
 /**
  * The first day the departure refuses the person, or null when it does not. A departed person is refused from the day they left
  * or from the block, whichever was first. A cancelled case refuses nobody: the block it left in force belongs to the account (it is lifted
@@ -315,6 +335,8 @@ export interface RightFacts {
   /** K1, K2 and K5 have a revocation; K3 and K4 do not (yet). */
   revocable: boolean;
   provisioningType: string;
+  validUntil: BusinessDate | null;
+  openInRenewalChain: string | null;
 }
 
 export interface RevocationFacts {
@@ -334,6 +356,9 @@ export function namedRightsRefusal(named: readonly string[], rights: readonly Ri
   for (const id of named) {
     const right = byId.get(id);
     if (!right) return { code: 'ASSIGNMENT_NOT_AVAILABLE', details: { assignmentId: id } };
+    if (right.validUntil !== null && right.openInRenewalChain === null) {
+      return { code: 'ASSIGNMENT_NOT_AVAILABLE', details: { assignmentId: id } };
+    }
     if (!right.revocable)
       return {
         code: 'REVOCATION_NOT_SUPPORTED',
@@ -356,11 +381,20 @@ export function revocationSelection(facts: RevocationFacts): {
   const byId = new Map(facts.rights.map((right) => [right.assignmentId, right]));
   let selected: string[];
   if (facts.named === undefined) {
-    selected = facts.rights.filter((right) => right.revocable).map((right) => right.assignmentId);
+    selected = facts.rights
+      .filter((right) => right.revocable && right.validUntil === null)
+      .map((right) => right.assignmentId);
   } else {
-    selected = [...new Set(facts.named)];
-    const named = namedRightsRefusal(selected, facts.rights);
+    const named = namedRightsRefusal(facts.named, facts.rights);
     if (named) return none(named);
+    selected = [
+      ...new Set(
+        facts.named.map((id) => {
+          const right = byId.get(id);
+          return right?.validUntil === null ? id : (right?.openInRenewalChain ?? id);
+        }),
+      ),
+    ];
   }
   if (selected.length === 0) return none({ code: 'NOTHING_TO_REVOKE' });
   if (!facts.lockRecorded && !facts.lockGiven) return none({ code: 'ACCOUNT_LOCK_NOT_RECORDED' });

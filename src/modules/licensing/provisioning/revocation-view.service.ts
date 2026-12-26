@@ -30,6 +30,10 @@ export class RevocationViewService {
     private readonly chains: AssignmentChainRepo,
   ) {}
 
+  listRevocationsOfReference(tx: DbTx, input: { source: RevocationSource; referenceId: string }) {
+    return this.reads.listRevocationsOfReference(tx, input);
+  }
+
   async personalSeatsOf(employeeId: string, onDate: BusinessDate, tx?: DbTx): Promise<PersonalSeat[]> {
     const rows = await this.reads.personalSeatsOf(employeeId, onDate, tx);
     const plans = new Map(
@@ -118,13 +122,19 @@ export class RevocationViewService {
   }
 
   /** How many personal seats of one kind of provisioning a person holds on `onDate` or will without a completed task of revocation. */
-  countPersonalSeatsOfKindWithoutCompletedTask(
+  async countPersonalSeatsOfKindWithoutCompletedTask(
     employeeId: string,
     kind: ProvisioningKind,
     onDate: BusinessDate,
     tx?: DbTx,
   ): Promise<number> {
-    return this.reads.countPersonalSeatsOfKindWithoutCompletedTask(employeeId, kind, onDate, tx);
+    const counts = await this.reads.countPersonalSeatsByPlanWithoutCompletedTask(employeeId, onDate, tx);
+    if (counts.size === 0) return 0;
+    const plans = await this.catalog.getPlanRevocationInfo([...counts.keys()], tx);
+    return plans.reduce(
+      (count, plan) => count + (plan.provisioningType === kind ? (counts.get(plan.planId) ?? 0) : 0),
+      0,
+    );
   }
 
   /** Which of these people have a completed K1 revocation that ticked the lock of the mailbox of a departure, in one statement. */

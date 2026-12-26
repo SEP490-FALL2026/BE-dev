@@ -103,13 +103,13 @@ flowchart BT
   installation -->|10| organization
   installation -->|2| policies
   installation -->|2| requests
-  licensing -->|42| audit
-  licensing -->|153| catalog
+  licensing -->|43| audit
+  licensing -->|155| catalog
   licensing -->|2| finance
-  licensing -->|24| identity_access
+  licensing -->|25| identity_access
   licensing -->|15| notifications
   licensing -->|8| operating_parameters
-  licensing -->|84| organization
+  licensing -->|85| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import
@@ -127,7 +127,7 @@ flowchart BT
   optimization -->|7| notifications
   optimization -->|6| operating_parameters
   optimization -->|27| organization
-  optimization -->|8| personnel
+  optimization -->|9| personnel
   optimization -->|9| policies
   optimization -->|11| usage
   organization -->|17| audit
@@ -136,7 +136,7 @@ flowchart BT
   personnel -->|14| catalog
   personnel -->|4| devices
   personnel -->|24| identity_access
-  personnel -->|34| licensing
+  personnel -->|37| licensing
   personnel -->|6| notifications
   personnel -->|6| operating_parameters
   personnel -->|104| organization
