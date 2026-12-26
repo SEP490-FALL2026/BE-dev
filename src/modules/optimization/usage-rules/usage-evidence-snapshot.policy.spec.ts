@@ -57,6 +57,7 @@ describe('the evidence of a G3/G4 (TC-3, FR-4.14, QĐ-101i)', () => {
       },
       thresholds: thresholdsOf(null, null),
       confidence: { level: 'MEDIUM', reasons: ['x'] },
+      otherAccountDays: 0,
       expectedEndDate: null,
       potentialSaving: null,
       previousDecision: null,
@@ -65,5 +66,32 @@ describe('the evidence of a G3/G4 (TC-3, FR-4.14, QĐ-101i)', () => {
     expect(ghostSeatEvidenceJson.decode(ghostSeatEvidenceJson.encode(evidence))).toEqual(evidence);
     expect(evidence.labels).toEqual(['P-05']);
     expect(JSON.stringify(evidence)).not.toMatch(/tokens|sessions|events|volume|responses|employees|activeDates/);
+  });
+
+  it('VD-18(a): adds OTHER_ACCOUNT label when otherAccountDays > 0 without adding any key to the evidence JSON', () => {
+    const evidence = snapshotOf({
+      group: 'G3',
+      employeeId: '2f8c2b6c-7a64-4a35-9d0b-0f3f6f2f6a11',
+      planId: '8d9b1f6e-4a52-4c8e-8f43-6c0d7b9d4f20',
+      sources: [source],
+      matchMethod: null,
+      assessment: {
+        status: 'NEVER_ACTIVE',
+        lastActiveDate: null,
+        inactiveDays: null,
+        coverageDays: 91,
+        tier: 'ACTION',
+      },
+      thresholds: thresholdsOf(null, null),
+      confidence: { level: 'HIGH', reasons: [] },
+      otherAccountDays: 5,
+      expectedEndDate: null,
+      potentialSaving: null,
+      previousDecision: null,
+    });
+
+    expect(evidence.labels).toEqual(['OTHER_ACCOUNT']);
+    expect('otherAccountDays' in evidence).toBe(false);
+    expect(ghostSeatEvidenceJson.decode(ghostSeatEvidenceJson.encode(evidence))).toEqual(evidence);
   });
 });

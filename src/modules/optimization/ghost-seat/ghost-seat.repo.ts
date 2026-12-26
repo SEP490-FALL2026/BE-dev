@@ -40,6 +40,7 @@ export interface GhostSeatPatch {
   confidence?: GhostSeatConfidence;
   inactiveDays?: number | null;
   lastActiveDate?: BusinessDate | null;
+  otherAccountDays?: number | null;
   activityAfterDecisionOn?: BusinessDate | null;
 }
 
@@ -99,6 +100,7 @@ const toRecord = (row: Row): GhostSeatRecord => ({
           activityStatus: row.activityStatus,
           inactiveDays: row.inactiveDays,
           lastActiveDate: row.lastActiveDate ? fromDateColumn(row.lastActiveDate) : null,
+          otherAccountDays: row.otherAccountDays,
           previousRecommendationId: row.previousRecommendationId,
         }
       : null,
@@ -175,6 +177,7 @@ export class GhostSeatRepo {
               activityStatus: input.usage.activityStatus,
               inactiveDays: input.usage.inactiveDays,
               lastActiveDate: input.usage.lastActiveDate ? toDateColumn(input.usage.lastActiveDate) : null,
+              otherAccountDays: input.usage.otherAccountDays,
               previousRecommendationId: input.usage.previousRecommendationId,
             }
           : {}),

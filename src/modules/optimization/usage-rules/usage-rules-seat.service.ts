@@ -303,6 +303,7 @@ export class UsageRulesSeatService {
           confidence: finding.confidence.level,
           inactiveDays: finding.assessment.inactiveDays,
           lastActiveDate: finding.assessment.lastActiveDate,
+          otherAccountDays: finding.person.otherAccountDates.length,
         },
         SYSTEM,
       );
@@ -345,6 +346,7 @@ export class UsageRulesSeatService {
         activityStatus: finding.group === 'G3' ? 'NEVER_ACTIVE' : 'INACTIVE',
         inactiveDays: finding.assessment.inactiveDays,
         lastActiveDate: finding.assessment.lastActiveDate,
+        otherAccountDays: finding.person.otherAccountDates.length,
         previousRecommendationId: previous?.id ?? null,
       },
       ...(transfer ? { pause: { at: run.now, transferId: transfer.transferId } } : {}),
@@ -383,6 +385,7 @@ export class UsageRulesSeatService {
       assessment: finding.assessment,
       thresholds: c.app.thresholds,
       confidence: finding.confidence,
+      otherAccountDays: finding.person.otherAccountDates.length,
       expectedEndDate: c.seat.expectedEndDate,
       potentialSaving: potentialSavingOf({
         provisioningType: c.seat.provisioningType,

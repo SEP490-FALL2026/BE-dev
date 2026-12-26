@@ -173,6 +173,7 @@ describe('DecisionQueueService — Task 1 (SoD-2): ghost-seat-queue returns shor
       activityStatus: 'INACTIVE',
       inactiveDays: 70,
       lastActiveDate: '2026-09-20',
+      otherAccountDays: null,
       previousRecommendationId: null,
     },
     activityAfterDecisionOn: null,
