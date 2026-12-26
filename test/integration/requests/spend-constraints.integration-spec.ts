@@ -440,7 +440,7 @@ describe('the check and the confirmation of the reserve (integration, PostgreSQL
 
   describe('the threshold of a version (G5-03, RV-15: retired with the high-value lines)', () => {
     it('keeps none, and refuses any amount written again', async () => {
-      const version = await h.budgetFor(unit, { total: 1_000_000, year: 2029 });
+      const version = await h.budgetFor(unit, { total: 1_000_000, year: h.next + 2 });
 
       expect(
         await sqlState(`UPDATE budget_versions SET high_value_amount_minor = NULL WHERE id = $1`, [version.id]),

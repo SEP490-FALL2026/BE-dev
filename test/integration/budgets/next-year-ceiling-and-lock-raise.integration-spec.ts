@@ -17,7 +17,10 @@ interface NextYearBudgetView {
  * - Finance may PATCH annualCeiling alone (with reason) even when cycle is LOCKED (all departments approved), up to Σ APPROVED + sharedPoolReserve.
  */
 describe('next-year ceiling warning & post-LOCKED ceiling raise (SPEC §4.2.5, VD-17c, VD-17d)', () => {
-  const setDay = (day: string) => pretendBusinessToday(h.ctx.app, day);
+  const setDay = (day: string) => {
+    pretendBusinessToday(h.ctx.app, day);
+    jest.spyOn(h, 'today').mockReturnValue(day);
+  };
 
   beforeAll(async () => {
     await h.start();
