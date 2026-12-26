@@ -4,7 +4,7 @@ import { fiscalYearOf } from '../../../core/fiscal-year';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SeatLedgerApi } from '../../catalog/public/seat-ledger.api';
-import { isLineServingOn, SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
+import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import { OrganizationHistoryApi } from '../../organization/public/organization-history.api';
 import { lineMonthPrice } from './line-month-price.policy';
@@ -26,22 +26,10 @@ export class RunningMonthPoolEstimateService {
     const subscriptions = (await this.catalog.getSubscriptionsGrantingOn(today, tx)).filter(
       (subscription) => subscription.provisioningType === 'K2',
     );
-    const periods = await this.periods.getPurchaseFacts(
+    const lines = await this.periods.linesServingOn(
       subscriptions.map((row) => row.subscriptionId),
+      today,
       tx,
-    );
-    const serving = periods.filter(
-      (period) =>
-        (period.startDate === null || period.startDate <= today) &&
-        (period.endExclusive === null || today < period.endExclusive),
-    );
-    if (serving.length === 0) return 0n;
-    const bySubscription = await this.periods.linesOfSubscriptions(
-      serving.map((period) => period.subscriptionId),
-      tx,
-    );
-    const lines = serving.flatMap((period) =>
-      (bySubscription.get(period.subscriptionId) ?? []).filter((line) => isLineServingOn(line, today, period)),
     );
     if (lines.length === 0) return 0n;
 
