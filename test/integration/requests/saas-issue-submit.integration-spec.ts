@@ -1,6 +1,7 @@
 import request from 'supertest';
 import { randomUUID } from 'node:crypto';
 import { PgRelay } from '../../support/pg-relay';
+import { dayOfTestYear } from '../../support/pretend-today';
 import { dataStatements, QueryCounter } from '../../support/query-count';
 import type { Person } from '../../support/request-harness';
 import { MONDAY, SaasIssueHarness, type IssueWire, type OptionsWire } from '../../support/saas-issue-harness';
@@ -344,6 +345,8 @@ describe('reporting an error in a SaaS right (integration, real PostgreSQL)', ()
   });
 
   describe('the code of a report is numbered again every year (F48, spec K)', () => {
+    const firstUnusedYear = Number(dayOfTestYear('01-01').slice(0, 4)) + 1;
+
     /** Reports one more right on `day` (a day of its own year, so no other test of the suite shares the counter). */
     const reportedOn = async (day: string) => {
       restoreToday?.();
@@ -368,44 +371,47 @@ describe('reporting an error in a SaaS right (integration, real PostgreSQL)', ()
       );
 
     it('starts at 1 in a new year and keeps the counter of each year apart', async () => {
-      const first = await reportedOn('2027-02-01');
-      const second = await reportedOn('2027-02-02');
-      const next = await reportedOn('2028-02-01');
+      const year = firstUnusedYear;
+      const first = await reportedOn(dayOfTestYear('02-01', year));
+      const second = await reportedOn(dayOfTestYear('02-02', year));
+      const next = await reportedOn(dayOfTestYear('02-01', year + 1));
 
-      expect([first.code, second.code]).toEqual(['BM11-2027-000001', 'BM11-2027-000002']);
-      expect(next.code).toBe('BM11-2028-000001');
-      expect([await counterOf(2027), await counterOf(2028)]).toEqual([2, 1]);
+      expect([first.code, second.code]).toEqual([`BM11-${year}-000001`, `BM11-${year}-000002`]);
+      expect(next.code).toBe(`BM11-${year + 1}-000001`);
+      expect([await counterOf(year), await counterOf(year + 1)]).toEqual([2, 1]);
     });
 
     it('never issues again a number that is already in a code of its year, even when the counter does not know it (the compatibility image drew it)', async () => {
-      const first = await reportedOn('2029-02-01');
-      expect(first.code).toBe('BM11-2029-000001');
+      const year = firstUnusedYear + 2;
+      const first = await reportedOn(dayOfTestYear('02-01', year));
+      expect(first.code).toBe(`BM11-${year}-000001`);
       // The image before this one draws its numbers from the old sequence and knows nothing of the counter: the counter is behind the codes.
-      await h.ctx.sql.query(`UPDATE saas_issue_counters SET last_value = 0 WHERE year = 2029`);
+      await h.ctx.sql.query(`UPDATE saas_issue_counters SET last_value = 0 WHERE year = $1`, [year]);
 
-      const again = await reportedOn('2029-02-02');
+      const again = await reportedOn(dayOfTestYear('02-02', year));
 
-      expect(again.code).toBe('BM11-2029-000002');
-      expect(await counterOf(2029)).toBe(2);
+      expect(again.code).toBe(`BM11-${year}-000002`);
+      expect(await counterOf(year)).toBe(2);
     });
 
     it('lifts the old sequence to the number it issued and never lowers it, so the compatibility image never draws a number the counter issued', async () => {
-      const issued = await reportedOn('2030-02-01');
-      expect(issued.code).toBe('BM11-2030-000001');
+      const year = firstUnusedYear + 3;
+      const issued = await reportedOn(dayOfTestYear('02-01', year));
+      expect(issued.code).toBe(`BM11-${year}-000001`);
       expect(await sequence()).toBeGreaterThanOrEqual(1);
 
       // A sequence that is already far ahead stays where it is when a small number is issued.
       await h.ctx.sql.query(`SELECT setval('saas_issue_seq', 5000, true)`);
-      const later = await reportedOn('2030-02-02');
+      const later = await reportedOn(dayOfTestYear('02-02', year));
 
-      expect(later.code).toBe('BM11-2030-000002');
+      expect(later.code).toBe(`BM11-${year}-000002`);
       expect(await sequence()).toBe(5000);
       // And a counter that gets ahead of the sequence lifts it: the next draw of the old image is above every issued number.
       await h.ctx.sql.query(`SELECT setval('saas_issue_seq', 1, false)`);
-      await h.ctx.sql.query(`UPDATE saas_issue_counters SET last_value = 41 WHERE year = 2030`);
-      const lifted = await reportedOn('2030-02-03');
+      await h.ctx.sql.query(`UPDATE saas_issue_counters SET last_value = 41 WHERE year = $1`, [year]);
+      const lifted = await reportedOn(dayOfTestYear('02-03', year));
 
-      expect(lifted.code).toBe('BM11-2030-000042');
+      expect(lifted.code).toBe(`BM11-${year}-000042`);
       expect(await sequence()).toBeGreaterThanOrEqual(42);
     });
   });

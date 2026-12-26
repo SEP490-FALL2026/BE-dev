@@ -2,6 +2,7 @@ import request from 'supertest';
 import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
 import { createDepartment, enterEmployee } from '../../support/builders/organization.builder';
 import { GroupHarness } from '../../support/group-harness';
+import { dayOfTestYear } from '../../support/pretend-today';
 import type { AccessRequestWire } from '../../support/request-harness';
 import { buildTicketWorld, type TicketWorld } from '../../support/request-ticket-harness';
 
@@ -42,7 +43,7 @@ describe('single requests on the Wave 3 baseline', () => {
     await request(h.server())
       .post(`/api/v1/employees/${future.employeeId}/first-placements`)
       .set(admin())
-      .send({ departmentId: w.pDes.id, effectiveFrom: '2026-06-02' })
+      .send({ departmentId: w.pDes.id, effectiveFrom: dayOfTestYear('06-02', w.year) })
       .expect(201);
     const form = h.form(w.plans.k5Internal);
     const withoutPlacement = await h.submit(form, unplaced.account).expect(422);
@@ -59,14 +60,14 @@ describe('single requests on the Wave 3 baseline', () => {
         fullName: code,
         workEmail: `${code.toLowerCase()}@acme.vn`,
         employmentType: 'INTERN',
-        hireDate: '2026-05-01',
+        hireDate: dayOfTestYear('05-01', w.year),
         contractEndDate,
         departmentCode: w.pDes.code,
       });
       return h.account(code, id);
     };
-    const intern = await timedStaff('REQ-INTERN', '2026-10-01');
-    const ended = await timedStaff('REQ-ENDED', '2026-05-31');
+    const intern = await timedStaff('REQ-INTERN', dayOfTestYear('10-01', w.year));
+    const ended = await timedStaff('REQ-ENDED', dayOfTestYear('05-31', w.year));
     const accountKey = await h.plan('K4');
     const monthlyK1 = await h.planOf(await h.subscription(10, 'K1'));
     const cases = [
@@ -105,7 +106,7 @@ describe('single requests on the Wave 3 baseline', () => {
 
   it('opens one-step spend within base and reserve, and accepts resubmission after an automatic budget block', async () => {
     const initialBudget = h.dataOf<{ budget: { runningUncommitted: { amount: string } } }>(
-      await request(h.server()).get('/api/v1/budgets/mine').query({ year: 2026 }).set(h.as(w.h1.account)).expect(200),
+      await request(h.server()).get('/api/v1/budgets/mine').query({ year: w.year }).set(h.as(w.h1.account)).expect(200),
     );
     expect(initialBudget.budget.runningUncommitted.amount).toBe('0');
     const passed = await h.sent(w.h1, w.plans.slack, { termMonths: 2 });

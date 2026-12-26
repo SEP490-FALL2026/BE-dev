@@ -2,7 +2,7 @@ import request from 'supertest';
 import { adjustmentCalls } from '../../support/adjustment-calls';
 import { issueVersions } from '../../support/budget-issuance';
 import { InvoiceHarness } from '../../support/invoice-harness';
-import { pretendBusinessToday } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 
 const h = new InvoiceHarness();
 const adj = adjustmentCalls(h);
@@ -33,7 +33,10 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
   let planId: string;
   let plan300kId: string;
 
-  const setDay = (day: string) => pretendBusinessToday(h.ctx.app, day);
+  const setDay = (day: string) => {
+    pretendBusinessToday(h.ctx.app, day);
+    jest.spyOn(h, 'today').mockReturnValue(day);
+  };
 
   beforeAll(async () => {
     await h.start();
@@ -72,7 +75,7 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
     requester = unit.member,
     targetPlanId = planId,
   ) => {
-    setDay('2026-06-01');
+    setDay(dayOfTestYear('06-01', h.year));
     const sent = await h.sent(requester, targetPlanId, { termMonths: 9 });
     await h.decide(sent.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
     await h.sendOn([sent.id], unit.head.account).expect(201);
@@ -94,7 +97,7 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
   it('VD-11 & VD-13: refuses version below carriedOver with 422 and fills omitted base with carriedOver (2,000,000)', async () => {
     const unit = await makeUnit('BCO-11');
     const requestId = await approveNineMonthK2(unit);
-    const proposal = await h.budgetProposed(unit.head, unit.department.unitId, 10 * M, 2027);
+    const proposal = await h.budgetProposed(unit.head, unit.department.unitId, 10 * M, h.next);
 
     // VD-11: base 1,500,000 + reserve 0 < 2,000,000 -> 422 BUDGET.BELOW_CARRIED_OVER; nothing written
     const refused = await h
@@ -106,7 +109,7 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
       totalMinor: '1500000',
       shortfallMinor: '500000',
     });
-    expect(await versionCountOf(unit.department.unitId, 2027)).toBe(0);
+    expect(await versionCountOf(unit.department.unitId, h.next)).toBe(0);
 
     // VD-13: omit base -> auto-filled to carriedOver (2,000,000)
     const created = h.dataOf<{ version: VersionWire }>(
@@ -119,7 +122,7 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
     // Reconciliation route totals match carriedOverNextYear
     const page = h.dataOf<CarriedOverPageWire>(
       await request(h.server())
-        .get(`/api/v1/budget-cycles/2027/carried-over?costCenterId=${unit.department.unitId}`)
+        .get(`/api/v1/budget-cycles/${h.next}/carried-over?costCenterId=${unit.department.unitId}`)
         .set(h.as(h.finance))
         .expect(200),
     );
@@ -133,18 +136,19 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
   it('VD-14 & VD-15: red flag rises when carriedOver grows after approval; editing draft below new 2,600,000 is refused with 422', async () => {
     const unit = await makeUnit('BCO-14');
     await approveNineMonthK2(unit);
-    const proposal = await h.budgetProposed(unit.head, unit.department.unitId, 10 * M, 2027);
+    const proposal = await h.budgetProposed(unit.head, unit.department.unitId, 10 * M, h.next);
     const v1 = h.dataOf<{ version: VersionWire }>(
       await h.createVersion({ proposalId: proposal.id, base: h.money(2_000_000), reserve: h.money(0) }).expect(201),
     ).version;
     await h.ctx.sql.query(
-      `UPDATE budget_cycles SET submission_deadline = DATE '2026-05-31', decision_deadline = DATE '2026-06-30' WHERE year = 2027`,
+      `UPDATE budget_cycles SET submission_deadline = $1::date, decision_deadline = $2::date WHERE year = $3`,
+      [dayOfTestYear('05-31', h.year), dayOfTestYear('06-30', h.year), h.next],
     );
     await h.sendVersion(v1.id).expect(200);
     await h.decideVersion(v1.id, { decision: 'APPROVE' }, h.boss.account).expect(200);
     await issueVersions(h.ctx, h.finance, [v1.id]);
 
-    // Second request adds 600,000 carried over into 2027 (300k/mo * 2 months in 2027) -> not blocked; red flag rises
+    // Second request adds 600,000 carried over into next year (300k/mo * 2 months next year) -> not blocked; red flag rises
     const colleague = await h.staff(unit.department, 'BCO-14-C2');
     await h.ctx.sql.query(`UPDATE employees SET hire_date = '2020-01-01' WHERE id = $1`, [colleague.employeeId]);
     await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = '2020-01-01' WHERE employee_id = $1`, [
@@ -159,7 +163,8 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
 
     // VD-15: a new draft for another Cost Center with carriedOver 2,600,000 cannot be patched down to 2,400,000
     await h.ctx.sql.query(
-      `UPDATE budget_cycles SET submission_deadline = DATE '2026-11-30', decision_deadline = DATE '2026-12-15' WHERE year = 2027`,
+      `UPDATE budget_cycles SET submission_deadline = $1::date, decision_deadline = $2::date WHERE year = $3`,
+      [dayOfTestYear('11-30', h.year), dayOfTestYear('12-15', h.year), h.next],
     );
     const draftUnit = await makeUnit('BCO-15');
     await approveNineMonthK2(draftUnit);
@@ -170,7 +175,7 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
     ]);
     await approveNineMonthK2(draftUnit, c2, plan300kId);
 
-    const draftProp = await h.budgetProposed(draftUnit.head, draftUnit.department.unitId, 10 * M, 2027);
+    const draftProp = await h.budgetProposed(draftUnit.head, draftUnit.department.unitId, 10 * M, h.next);
     const draft = h.dataOf<{ version: VersionWire }>(
       await h.createVersion({ proposalId: draftProp.id, base: h.money(3_000_000), reserve: h.money(0) }).expect(201),
     ).version;
@@ -186,26 +191,31 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
     });
   });
 
-  it('VD-15b (MUT-8): TRANSFER adjustment creating first 2027 version for FIN with 400k < 600k carriedOver returns 422 and writes nothing', async () => {
-    setDay('2026-06-01');
+  it('VD-15b (MUT-8): TRANSFER adjustment creating first next-year version for FIN with 400k < 600k carriedOver returns 422 and writes nothing', async () => {
+    setDay(dayOfTestYear('06-01', h.year));
     await h.ctx.sql.query(
-      `UPDATE budget_cycles SET submission_deadline = DATE '2026-11-30', decision_deadline = DATE '2026-12-15' WHERE year = 2027`,
+      `UPDATE budget_cycles SET submission_deadline = $1::date, decision_deadline = $2::date WHERE year = $3`,
+      [dayOfTestYear('11-30', h.year), dayOfTestYear('12-15', h.year), h.next],
     );
     const giver = await makeUnit('BCO-GV15');
     const fin = await makeUnit('BCO-FN15');
-    // Give `giver` an approved 2027 budget of 10M; `fin` has NO 2027 version yet, but 600,000 carried over into 2027.
-    await h.budgetFor(giver, { total: 10 * M, year: 2027 });
+    // Give `giver` an approved next-year budget of 10M; `fin` has NO next-year version yet, but 600,000 carried over into next year.
+    await h.budgetFor(giver, { total: 10 * M, year: h.next });
     await approveNineMonthK2(fin, fin.member, plan300kId);
     await h.ctx.sql.query(
-      `UPDATE budget_cycles SET submission_deadline = DATE '2026-05-31', decision_deadline = DATE '2026-06-30' WHERE year = 2027`,
+      `UPDATE budget_cycles SET submission_deadline = $1::date, decision_deadline = $2::date WHERE year = $3`,
+      [dayOfTestYear('05-31', h.year), dayOfTestYear('06-30', h.year), h.next],
     );
 
     const beforeAdj = Number(
-      (await h.ctx.sql.query<{ n: string }>(`SELECT count(*)::text AS n FROM budget_adjustments WHERE year = 2027`))
-        .rows[0].n,
+      (
+        await h.ctx.sql.query<{ n: string }>(`SELECT count(*)::text AS n FROM budget_adjustments WHERE year = $1`, [
+          h.next,
+        ])
+      ).rows[0].n,
     );
 
-    const refused = await adj.transfer(giver, fin, 0.4, { year: 2027 });
+    const refused = await adj.transfer(giver, fin, 0.4, { year: h.next });
     expect(refused.status).toBe(422);
     expect(h.codeOf(refused)).toBe('BUDGET.BELOW_CARRIED_OVER');
     expect(h.detailsOf(refused)).toEqual({
@@ -213,10 +223,13 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
       totalMinor: '400000',
       shortfallMinor: '200000',
     });
-    expect(await versionCountOf(fin.department.unitId, 2027)).toBe(0);
+    expect(await versionCountOf(fin.department.unitId, h.next)).toBe(0);
     const afterAdj = Number(
-      (await h.ctx.sql.query<{ n: string }>(`SELECT count(*)::text AS n FROM budget_adjustments WHERE year = 2027`))
-        .rows[0].n,
+      (
+        await h.ctx.sql.query<{ n: string }>(`SELECT count(*)::text AS n FROM budget_adjustments WHERE year = $1`, [
+          h.next,
+        ])
+      ).rows[0].n,
     );
     expect(afterAdj).toBe(beforeAdj);
   });
