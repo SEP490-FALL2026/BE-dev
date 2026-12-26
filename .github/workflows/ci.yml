@@ -261,6 +261,15 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Set disposable runner clock to January 2, 2027
+        run: |
+          date +%s > "$RUNNER_TEMP/d6-clock-original"
+          cut -d. -f1 /proc/uptime > "$RUNNER_TEMP/d6-clock-uptime"
+          sudo timedatectl set-ntp false
+          sudo date -u -s '2027-01-02 05:00:00'
+          test "$(date -u +%F)" = '2027-01-02'
+          docker exec "${{ job.services.postgres.id }}" date -u +%FT%TZ
+
       - name: Run integration tests (parallel files)
         env:
           PATHS: ${{ needs.select.outputs.paths }}
@@ -269,6 +278,17 @@ jobs:
           TEST_CLI_RUNTIME: dist
         run: |
           if [ "$PATHS" = "ALL" ]; then pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests; else pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests $PATHS; fi
+
+      - name: Restore disposable runner clock
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/d6-clock-uptime" ]; then
+            original=$(cat "$RUNNER_TEMP/d6-clock-original")
+            started=$(cat "$RUNNER_TEMP/d6-clock-uptime")
+            now=$(cut -d. -f1 /proc/uptime)
+            sudo date -u -s "@$((original + now - started))"
+            sudo timedatectl set-ntp true
+          fi
 
       - name: Keep test timings
         if: always()
@@ -304,6 +324,15 @@ jobs:
         run: pnpm build
 
       # The same modules' *.timing-spec.ts: their wall-clock bounds hold only with no other file running.
+      - name: Set disposable runner clock to January 2, 2027
+        run: |
+          date +%s > "$RUNNER_TEMP/d6-clock-original"
+          cut -d. -f1 /proc/uptime > "$RUNNER_TEMP/d6-clock-uptime"
+          sudo timedatectl set-ntp false
+          sudo date -u -s '2027-01-02 05:00:00'
+          test "$(date -u +%F)" = '2027-01-02'
+          docker exec "${{ job.services.postgres.id }}" date -u +%FT%TZ
+
       - name: Run integration tests that bound wall-clock time (in band)
         if: needs.select.outputs.timing == 'TIMING'
         env:
@@ -322,6 +351,17 @@ jobs:
           # H7: the role-separation suites play the cluster administrator of the disposable service container only.
           TEST_DATABASE_BOOTSTRAP_URL: postgresql://ci_bootstrap:ci-bootstrap-only@127.0.0.1:5432/postgres
         run: pnpm test:integration:serial
+
+      - name: Restore disposable runner clock
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/d6-clock-uptime" ]; then
+            original=$(cat "$RUNNER_TEMP/d6-clock-original")
+            started=$(cat "$RUNNER_TEMP/d6-clock-uptime")
+            now=$(cut -d. -f1 /proc/uptime)
+            sudo date -u -s "@$((original + now - started))"
+            sudo timedatectl set-ntp true
+          fi
 
       - name: Keep test timings
         if: always()
