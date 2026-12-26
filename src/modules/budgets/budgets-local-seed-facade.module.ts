@@ -9,7 +9,7 @@ import { NotificationsInAppFacadeModule } from '../notifications/notifications-i
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
 import { BudgetFactsService } from './budget/budget-facts.service';
-import { BudgetsPersistenceModule } from './budgets-persistence.module';
+import { BudgetsPersistenceFacadeModule } from './budgets-persistence-facade.module';
 import { CommitmentMonthFacadeService } from './commitment/commitment-month-facade.service';
 import { CommitmentMonthRepo } from './commitment/month/commitment-month.repo';
 import { CommitmentMonthService } from './commitment/month/commitment-month.service';
@@ -33,7 +33,7 @@ import { ThresholdRepo } from './threshold/threshold.repo';
   imports: [
     DatabaseModule,
     AuditModule,
-    BudgetsPersistenceModule,
+    BudgetsPersistenceFacadeModule,
     CatalogPricingFacadeModule,
     FinanceModule,
     IdentityAccessFacadeModule,
