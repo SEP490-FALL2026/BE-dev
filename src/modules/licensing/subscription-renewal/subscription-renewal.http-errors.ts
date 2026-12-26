@@ -158,8 +158,8 @@ export const RENEWAL_ERROR_EXAMPLES = {
   SEATS_HAVE_OPEN_TASKS: renewal('SEATS_HAVE_OPEN_TASKS', { seats: 1 }),
   PERIOD_REFUSED: renewal('PERIOD_REFUSED', { reason: 'ALREADY_RENEWED' }),
   PLAN_ALREADY_SERVED: renewal('PLAN_ALREADY_SERVED', {
-    planId: 'c8d4ea0f-802a-4b20-9954-3cf8e20085d0',
-    subscriptionId: 'a1c8ee86-712f-4853-a9ce-f875bb1bbdc8',
+    planId: '<plan-id>',
+    subscriptionId: '<subscription-id>',
   }),
   NEXT_PERIOD_REQUIRED: renewal('NEXT_PERIOD_REQUIRED'),
   LINE_QUANTITY_NOT_TARGET: renewal('LINE_QUANTITY_NOT_TARGET', {

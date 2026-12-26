@@ -51196,10 +51196,7 @@
                       "error": {
                         "code": "SUBSCRIPTION_RENEWAL.PLAN_ALREADY_SERVED",
                         "message": "Another subscription already serves this plan in the workspace.",
-                        "details": {
-                          "planId": "c8d4ea0f-802a-4b20-9954-3cf8e20085d0",
-                          "subscriptionId": "a1c8ee86-712f-4853-a9ce-f875bb1bbdc8"
-                        },
+                        "details": { "planId": "<plan-id>", "subscriptionId": "<subscription-id>" },
                         "requestId": "req_example"
                       }
                     }
@@ -52257,10 +52254,7 @@
                       "error": {
                         "code": "SUBSCRIPTION_RENEWAL.PLAN_ALREADY_SERVED",
                         "message": "Another subscription already serves this plan in the workspace.",
-                        "details": {
-                          "planId": "c8d4ea0f-802a-4b20-9954-3cf8e20085d0",
-                          "subscriptionId": "a1c8ee86-712f-4853-a9ce-f875bb1bbdc8"
-                        },
+                        "details": { "planId": "<plan-id>", "subscriptionId": "<subscription-id>" },
                         "requestId": "req_example"
                       }
                     }
