@@ -78,8 +78,7 @@ export class OffboardingRevocationService {
             evidenceField: 'accountLock.evidenceDocumentIds',
           });
         }
-        const note = input.note?.trim();
-        const reason = note ? `${DEPARTURE_REVOCATION}: ${note}` : DEPARTURE_REVOCATION;
+        const reason = [DEPARTURE_REVOCATION, input.note?.trim()].filter(Boolean).join(': ');
         let created = 0;
         let reasonAdded = 0;
         // Process seats in (subscriptionId, assignmentId) order to match the cross-seat revocation lock order.

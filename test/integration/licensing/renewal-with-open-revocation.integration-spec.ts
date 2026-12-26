@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { SubscriptionRenewalSweepService } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal-sweep.service';
 import { OffboardingHarness, type CaseWire } from '../../support/offboarding-harness';
 import { nextPeriod } from '../../support/subscription-periods';
@@ -218,6 +219,41 @@ describe('automatic renewal with open revocations (PostgreSQL)', () => {
     expect(releases.rows).toEqual([{ reason: 'REVOKED', amount: '310000', reference: `revocationTask:${taskId}` }]);
     await h.departureClosurePass();
     expect((await h.caseRow(departure.id)).closed_at).not.toBeNull();
+  });
+
+  it('VD-G8e keeps refusing a manual result while a revocation is open', async () => {
+    const { person, subscriptionId } = await fixture();
+    await recordDeparture(person);
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET billing_cycle = 'ANNUAL', commitment_term_months = 12, renewal_date = $2,
+         notice_deadline = '2026-12-25' WHERE id = $1`,
+      [subscriptionId, oldEnd],
+    );
+    const {
+      rows: [line],
+    } = await h.ctx.sql.query('SELECT id FROM subscription_lines WHERE subscription_id = $1', [subscriptionId]);
+    const answer = await request(h.server())
+      .post('/api/v1/subscription-renewals')
+      .set(h.as(h.it1))
+      .send({
+        subscriptionId,
+        lines: [{ subscriptionLineId: line.id, quantity: 5 }],
+        outcome: 'AS_DECIDED',
+        nextPeriod: {
+          lines: [
+            { subscriptionLineId: line.id, quantity: 5, monthlyUnitPrice: { amount: '375000', currency: 'VND' } },
+          ],
+          billingCycle: 'ANNUAL',
+          startDate: newStart,
+          endDate: '2027-12-31',
+          noticeDeadline: '2027-12-25',
+          autoRenew: true,
+          allowsMidTermReduction: false,
+        },
+      });
+    expect([answer.status, answer.body]).toEqual([409, expect.anything()]);
+    expect(h.codeOf(answer)).toBe('SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS');
+    expect(await renewedFrom(subscriptionId)).toEqual([]);
   });
 
   it.each([false, true])('VD-G8g withdraws a reason without reviving the old seat (claimed = %s)', async (claimed) => {

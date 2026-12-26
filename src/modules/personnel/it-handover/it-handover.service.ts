@@ -95,20 +95,14 @@ export class ItHandoverService {
         await this.telling.tell(tx, actor, facts.organizationId, source, {
           employeeId,
           toEmployeeId,
-          subscriptions: moved.subscriptions,
-          applications: moved.applications,
-          workspaces: moved.workspaces,
-          licenseLots: moved.licenseLots,
+          ...moved,
         });
 
         return {
           source,
           fromEmployeeId: employeeId,
           toEmployeeId,
-          subscriptions: moved.subscriptions,
-          applications: moved.applications,
-          workspaces: moved.workspaces,
-          licenseLots: moved.licenseLots,
+          ...moved,
           at,
         };
       });
