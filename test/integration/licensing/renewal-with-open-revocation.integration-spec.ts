@@ -235,7 +235,9 @@ describe('automatic renewal with open revocations (PostgreSQL)', () => {
     );
     const {
       rows: [line],
-    } = await h.ctx.sql.query('SELECT id FROM subscription_lines WHERE subscription_id = $1', [subscriptionId]);
+    } = await h.ctx.sql.query<{ id: string }>('SELECT id FROM subscription_lines WHERE subscription_id = $1', [
+      subscriptionId,
+    ]);
     const answer = await request(h.server())
       .post('/api/v1/subscription-renewals')
       .set(h.as(h.it1))

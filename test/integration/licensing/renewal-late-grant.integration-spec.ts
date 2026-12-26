@@ -131,7 +131,13 @@ function record(subscriptionId: string, subscriptionLineId: string) {
 
 async function carried(assignmentId: string) {
   return (
-    await h.ctx.sql.query(
+    await h.ctx.sql.query<{
+      ended: string;
+      cancelled: boolean;
+      successor: string;
+      starts: string;
+      subscription: string;
+    }>(
       `SELECT a.valid_until::text AS ended, a.cancelled_at IS NOT NULL AS cancelled, n.id AS successor,
             n.valid_from::text AS starts, n.subscription_id AS subscription
        FROM license_assignments a JOIN license_assignments n ON n.predecessor_id = a.id
@@ -157,7 +163,8 @@ describe('late subscription renewal with a December grant (PostgreSQL)', () => {
     pretendBusinessToday(h.ctx.app, '2026-12-15');
     await record(subscriptionId, line).expect(201);
     const right = await carried(assignmentId);
-    expect(right).toMatchObject({ ended: grantedOn, cancelled, successor: expect.any(String), starts: grantedOn });
+    expect(right).toMatchObject({ ended: grantedOn, cancelled, starts: grantedOn });
+    expect(typeof right.successor).toBe('string');
     const chain = h.ctx.app.get(AssignmentChainRepo);
     const grant = await h.ctx.app.get(TransactionRunner).run((tx) => chain.grantOfChain(tx, right.successor));
     expect(grant?.requestId).toBe(requestId);
