@@ -20,6 +20,14 @@
 
 | GAP-4 | L-1, `test/integration/requests/access-request-preview.integration-spec.ts` | Ngày 02/01, API tính 7 tháng cho yêu cầu 6 tháng và 11 tháng cho yêu cầu 10 tháng, kéo theo sai khác tiền và thuế. | Kỳ vọng hiện kiểm theo số tháng bắt đầu trong năm. Đề xuất kiểm lại chính sách về phần tháng đầu và tháng cuối trong lát F trước khi sửa số tiền hoặc cách đếm. |
 
+## Đối chứng migration tại mốc phát hành
+
+CI thử nghiệm ở SHA `3600f2439` dùng cùng mã test và cùng các tệp migration với `cca6af558`. Lượt chạy đặt runner và PostgreSQL vào 31/12/2026, xác nhận ngày nghiệp vụ `Asia/Ho_Chi_Minh` từ PostgreSQL, và triển khai lịch sử bằng `prisma migrate deploy`. Cả 10 suite nâng cấp xanh, 78/78 test. [CI 51888852499](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51888852499)
+
+Giữ nguyên guard `P0001` cùng checksum của migration đã phát hành. Kết quả này kiểm chứng nâng cấp tại mốc phát hành. Lượt kiểm thử ngày 02/01/2027 vẫn còn các GAP về seed và tính tiền ghi ở trên.
+
+CI chính của `cca6af558` xanh toàn bộ job kiểm thử. [CI 51884152579](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51884152579)
+
 ## Đối chứng cục bộ
 
 Đối chứng ngày 26/12/2026 trên PostgreSQL 17 và Redis cục bộ. Lệnh `pnpm test:integration:serial --runTestsByPath test/integration/_serial/seed-check-runtime.integration-spec.ts` xanh 3/3 test, gồm mã thoát `0` khi seed lần đầu và `2` khi chạy lại.
