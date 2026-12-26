@@ -49,6 +49,7 @@ const build = (seats: SeatOfMonth[]) => {
   const service = new SharedPoolLineFactsService(
     {
       invoiceVariancesBySubscriptionMonth: jest.fn().mockResolvedValue([]),
+      subscriptionIdsWithRunsForMonth: jest.fn().mockResolvedValue([]),
       seatMonthTotalsBySubscriptionMonth: jest.fn().mockResolvedValue([]),
       monthlyFigures: jest.fn().mockResolvedValue([]),
     } as unknown as SharedPoolLineRepo,
@@ -73,6 +74,7 @@ const build = (seats: SeatOfMonth[]) => {
     } as unknown as SeatLedgerApi,
     {} as unknown as LicenseLotCostService,
     { emergencySeatIntervals: jest.fn().mockResolvedValue([]) } as never,
+    { allocationsInMonth: jest.fn().mockResolvedValue(new Map()) } as never,
   );
 
   return service;

@@ -13,3 +13,15 @@ Chuẩn bị trên nhánh `feat/d6-f1-money`, từ `int/d6-dev` tại `4d033aef0
 Ca cũ Q-1 trong `seat-month-recorded-price.integration-spec.ts` vẫn kiểm 500.000 đ đã ghi và 450.000 đ cho quyền chưa có dòng. Fixture đặt hai lần đổi giá vào đúng tháng được tính. Trước đó fixture dùng tháng hiện hành để đổi giá dù tính lại tháng 6. Giữ nguyên kỳ vọng tiền và giá của ca cũ.
 
 Đã qua 30 unit test và 5 integration test liên quan. MUT-F1 dùng giá hiện tại làm VD-F1 và VD-F1b báo 360.000 đ. Bỏ giá đã ghi làm VD-F1c báo 300.000 đ thay vì 290.000 đ.
+
+## F2 — chi phí seat chưa phân bổ
+
+| Ca     | Kết quả                                                                                                                                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-F2  | Sau tính tháng 10, báo cáo ghi 210.000 đ cho phòng và 100.000 đ chưa phân bổ. Trước khi tính tháng, khoản chưa phân bổ bằng 0.                          |
+| VD-F2b | Unit xác nhận tháng chưa có dấu đã tính trả 0 và không đọc các dòng tiền của quyền.                                                                     |
+| VD-F2c | Quyền theo vai không có phòng góp 310.000 đ vào mục quyền theo vai, 0 đ vào chưa phân bổ.                                                               |
+| VD-F2d | Một seat có hai người giữ nối tiếp. Phòng chịu 150.000 đ, chưa phân bổ 160.000 đ, seat trống 0 đ. Hai trường hợp đi qua báo cáo tháng và tổng quan năm. |
+| VD-F2e | Hai quyền có một ngày chưa phân bổ cho mỗi quyền, làm tròn riêng thành 20.002 đ.                                                                        |
+
+Biến thể MUT-F2 đưa quyền theo vai vào chưa phân bổ làm VD-F2c ghi sai 310.000 đ. Biến thể cộng ngày rồi mới làm tròn làm VD-F2e trả 20.001 đ. Báo cáo theo năm cộng khoản chưa phân bổ vào tổng kho cùng các khoản đã có.

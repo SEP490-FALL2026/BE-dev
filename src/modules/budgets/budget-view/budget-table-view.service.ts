@@ -134,6 +134,7 @@ export class BudgetTableViewService {
         ? {
             idleCost: money(lines.idleCostMinor),
             roleRight: money(lines.roleRightMinor),
+            unplaced: money(lines.unplacedMinor),
             emergencySeat: money(lines.emergencySeatMinor),
             invoiceVariance: money(lines.invoiceVarianceMinor),
             invoiceVarianceInReview: money(lines.invoiceVarianceInReviewMinor),

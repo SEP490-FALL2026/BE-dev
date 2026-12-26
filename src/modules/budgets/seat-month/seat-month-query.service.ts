@@ -84,6 +84,9 @@ export class SeatMonthQueryService {
       allocated: money(line.allocatedMinor),
       paid: line.paidMinor === null ? null : money(line.paidMinor),
       idleCost: line.idleCostMinor === null ? null : money(line.idleCostMinor),
+      roleRight: line.roleRightMinor === null ? null : money(line.roleRightMinor),
+      emergencySeat: line.emergencySeatMinor === null ? null : money(line.emergencySeatMinor),
+      unplaced: money(line.unplacedMinor),
       idleCostByLabel: {
         missedAdjustment: money(line.idleCostByLabel.missedAdjustmentMinor),
         reducible: money(line.idleCostByLabel.reducibleMinor),

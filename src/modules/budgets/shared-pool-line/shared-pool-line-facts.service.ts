@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { addDays, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
@@ -8,10 +8,18 @@ import type { PoolAdjustmentWindows, SubscriptionPurchaseFacts } from '../../cat
 import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import type { PriorLineLockedTarget, SeatOfMonth } from '../../licensing/public/licensing-seat-month.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { SeatMonthRepo } from '../seat-month/seat-month.repo';
 import { LicenseLotCostService } from './license-lot-cost.service';
 import type { IdleCostByLabel } from './shared-pool-line-label.policy';
-import { evaluatePeriodCosts, vacancyOf, type PeriodCostInput } from './shared-pool-line-cost.policy';
+import { lineMonthPrice } from './line-month-price.policy';
 import {
+  evaluatePeriodCosts,
+  unplacedForPeriod,
+  vacancyOf,
+  type PeriodCostInput,
+} from './shared-pool-line-cost.policy';
+import {
+  activeMonthDates,
   isEligiblePoolPeriod,
   unallocatedMinorOf,
   type HeldSeatInterval,
@@ -32,6 +40,7 @@ export interface SharedPoolLineDetail {
   idleCostMinor: bigint | null;
   roleRightMinor: bigint | null;
   emergencySeatMinor: bigint | null;
+  unplacedMinor: bigint;
   idleCostByLabel: IdleCostByLabel;
   invoiceVarianceMinor: bigint;
   invoiceVarianceInReviewMinor: bigint;
@@ -62,6 +71,7 @@ export interface YearSharedPoolFigures {
   idleCostMinor: bigint;
   roleRightMinor: bigint;
   emergencySeatMinor: bigint;
+  unplacedMinor: bigint;
   invoiceVarianceMinor: bigint;
   invoiceVarianceInReviewMinor: bigint;
   deviceLotPurchasesMinor: bigint;
@@ -102,6 +112,7 @@ function buildLineDetail(
     figure: { invoicedMinor: bigint; allocatedMinor: bigint; withoutCostCenterMinor: bigint } | undefined;
     variance: SubscriptionInvoiceVariance | undefined;
     today: BusinessDate;
+    unplacedMinor: bigint;
   },
 ): SharedPoolReviewLine {
   const { fact, figure, variance } = input;
@@ -124,6 +135,7 @@ function buildLineDetail(
     idleCostMinor: evaluated.idleCostMinor,
     roleRightMinor: evaluated.roleRightMinor,
     emergencySeatMinor: evaluated.emergencySeatMinor,
+    unplacedMinor: input.unplacedMinor,
     idleCostByLabel: evaluated.label.byLabel,
     invoiceVarianceMinor,
     invoiceVarianceInReviewMinor,
@@ -133,6 +145,7 @@ function buildLineDetail(
       idleCostMinor: evaluated.idleCostMinor,
       roleRightMinor: evaluated.roleRightMinor,
       emergencySeatMinor: evaluated.emergencySeatMinor,
+      unplacedMinor: input.unplacedMinor,
       invoicedMinor,
       allocatedMinor,
       invoiceVarianceMinor,
@@ -153,6 +166,7 @@ function buildLineDetail(
  */
 @Injectable()
 export class SharedPoolLineFactsService {
+  private readonly logger = new Logger(SharedPoolLineFactsService.name);
   constructor(
     private readonly poolRepo: SharedPoolLineRepo,
     private readonly periods: SubscriptionPeriodApi,
@@ -161,6 +175,7 @@ export class SharedPoolLineFactsService {
     private readonly seatLedger: SeatLedgerApi,
     private readonly lotCosts: LicenseLotCostService,
     private readonly catalog: CatalogApi,
+    private readonly seatMonths: SeatMonthRepo,
   ) {}
 
   /** Shared-pool lines for `month`, sorted by subscription id, up to `limit`. */
@@ -176,7 +191,11 @@ export class SharedPoolLineFactsService {
     tx?: DbTx,
   ): Promise<SharedPoolReviewLine[]> {
     const { start, nextStart } = monthBoundsOf(month);
-    const { candidateIds, seatsOfMonth, emergencySeatsByLine, variances } = await this.monthSources(month, only, tx);
+    const { candidateIds, seatsOfMonth, emergencySeatsByLine, variances, organizationId } = await this.monthSources(
+      month,
+      only,
+      tx,
+    );
     if (candidateIds.length === 0) return [];
 
     const eligible = await this.eligibleFacts(candidateIds, only, limit, tx);
@@ -200,6 +219,10 @@ export class SharedPoolLineFactsService {
       tx,
     );
     const seatsBySub = groupSeatsBySubscription(seatsOfMonth);
+    const unplaced = await this.unplacedBySubscription(
+      { organizationId, month, eligible, seatsBySub, linesMap, monthPrices },
+      tx,
+    );
     const figureBySub = new Map(figures.map((row) => [row.subscriptionId, row]));
     const varianceBySub = new Map(variances.map((row) => [row.subscriptionId, row]));
     const today = await this.organizationReads.businessToday(new Date(), tx);
@@ -220,6 +243,7 @@ export class SharedPoolLineFactsService {
         priorTargets,
         nextLineQNextMap,
         today,
+        unplacedMinor: unplaced.get(fact.subscriptionId) ?? 0n,
       }),
     );
   }
@@ -249,7 +273,52 @@ export class SharedPoolLineFactsService {
       : [];
     const variances = org ? await this.poolRepo.invoiceVariancesBySubscriptionMonth(org.id, month, tx) : [];
     const candidateIds = collectCandidateIds([...seatsOfMonth, ...emergencySeats], chargeTotals, variances, only);
-    return { candidateIds, seatsOfMonth, emergencySeatsByLine, variances };
+    return { candidateIds, seatsOfMonth, emergencySeatsByLine, variances, organizationId: org?.id };
+  }
+
+  private async unplacedBySubscription(
+    input: {
+      organizationId: string | undefined;
+      month: BusinessDate;
+      eligible: readonly SubscriptionPurchaseFacts[];
+      seatsBySub: ReadonlyMap<string, readonly SeatOfMonth[]>;
+      linesMap: ReadonlyMap<string, readonly SubscriptionLineRecord[]>;
+      monthPrices: ReadonlyMap<string, bigint>;
+    },
+    tx?: DbTx,
+  ): Promise<Map<string, bigint>> {
+    const result = new Map<string, bigint>();
+    const { organizationId, month, eligible, seatsBySub, linesMap, monthPrices } = input;
+    if (organizationId === undefined || seatsBySub.size === 0) return result;
+    const completed = new Set(await this.poolRepo.subscriptionIdsWithRunsForMonth(organizationId, month, tx));
+    const subscriptions = eligible.filter(
+      (fact) => completed.has(fact.subscriptionId) && seatsBySub.has(fact.subscriptionId),
+    );
+    if (subscriptions.length === 0) return result;
+    const allocations = await this.seatMonths.allocationsInMonth(
+      month,
+      subscriptions.map((fact) => fact.subscriptionId),
+      tx,
+    );
+    const daysInMonth = activeMonthDates(month, null, null).length;
+
+    for (const fact of subscriptions) {
+      const subscriptionId = fact.subscriptionId;
+      const lines = (linesMap.get(subscriptionId) ?? []).filter((line) => line.closedReason !== 'REMOVED');
+      const prices = new Map(lines.map((line) => [line.planId, lineMonthPrice(line, monthPrices)]));
+      const { minor, mismatch } = unplacedForPeriod({
+        seats: seatsBySub.get(subscriptionId) ?? [],
+        month,
+        daysInMonth,
+        allocations,
+        prices,
+        fallbackPrice: prices.size === 0 ? fact.monthlyPriceMinor : null,
+      });
+      if (mismatch) this.logger.warn(`More days charged than held for subscription ${subscriptionId} in ${month}`);
+      result.set(subscriptionId, minor);
+    }
+
+    return result;
   }
 
   /** The purchase facts of the candidates that belong in the pool lines, by subscription id, up to `limit`. */
@@ -323,32 +392,8 @@ export class SharedPoolLineFactsService {
     const endedMonths = this.endedMonthsInYear(year, throughMonth, todayStart);
     if (endedMonths.length === 0) return emptyYearFigures();
 
-    let idleCostMinor = 0n;
-    let roleRightMinor = 0n;
-    let emergencySeatMinor = 0n;
-    let onlyVarianceMinor = 0n;
-    let onlyVarianceInReviewMinor = 0n;
-    for (const month of endedMonths) {
-      for (const line of await this.linesOfMonth(month, only, MAX_YEAR_SUBSCRIPTIONS, tx)) {
-        idleCostMinor += line.idleCostMinor ?? 0n;
-        roleRightMinor += line.roleRightMinor ?? 0n;
-        emergencySeatMinor += line.emergencySeatMinor ?? 0n;
-        onlyVarianceMinor += line.invoiceVarianceMinor;
-        onlyVarianceInReviewMinor += line.invoiceVarianceInReviewMinor;
-      }
-    }
-    if (only !== undefined) {
-      return {
-        ...emptyYearFigures(),
-        idleCostMinor,
-        roleRightMinor,
-        emergencySeatMinor,
-        invoiceVarianceMinor: onlyVarianceMinor,
-        invoiceVarianceInReviewMinor: onlyVarianceInReviewMinor,
-        unallocatedMinor:
-          idleCostMinor + roleRightMinor + emergencySeatMinor + onlyVarianceMinor + onlyVarianceInReviewMinor,
-      };
-    }
+    const monthly = await this.sumMonthlyLines(endedMonths, only, tx);
+    if (only !== undefined) return { ...monthly, unallocatedMinor: unallocatedMinorOf(monthly) };
 
     const org = await this.organizationReads.getOrganization(tx);
     const { nextStart } = monthBoundsOf(endedMonths[endedMonths.length - 1]);
@@ -361,25 +406,31 @@ export class SharedPoolLineFactsService {
     const lotPool = org
       ? await this.lotCosts.poolTotalsInRange(org.id, `${year}-01-01`, nextStart, tx)
       : { lotIdleNetMinor: 0n, deviceLotPurchasesMinor: 0n, replacementKeysMinor: 0n };
-    const totalIdleMinor = idleCostMinor + lotPool.lotIdleNetMinor;
-
-    return {
-      idleCostMinor: totalIdleMinor,
-      roleRightMinor,
-      emergencySeatMinor,
+    const company = {
+      ...monthly,
+      idleCostMinor: monthly.idleCostMinor + lotPool.lotIdleNetMinor,
       invoiceVarianceMinor: totals.varianceMinor,
       invoiceVarianceInReviewMinor: totals.varianceInReviewMinor,
       deviceLotPurchasesMinor: lotPool.deviceLotPurchasesMinor,
       replacementKeysMinor: lotPool.replacementKeysMinor,
-      unallocatedMinor:
-        totalIdleMinor +
-        roleRightMinor +
-        emergencySeatMinor +
-        totals.varianceMinor +
-        totals.varianceInReviewMinor +
-        lotPool.deviceLotPurchasesMinor +
-        lotPool.replacementKeysMinor,
     };
+
+    return { ...company, unallocatedMinor: unallocatedMinorOf(company) };
+  }
+
+  private async sumMonthlyLines(months: readonly BusinessDate[], only: string | undefined, tx?: DbTx) {
+    const totals = emptyYearFigures();
+    for (const month of months) {
+      for (const line of await this.linesOfMonth(month, only, MAX_YEAR_SUBSCRIPTIONS, tx)) {
+        totals.idleCostMinor += line.idleCostMinor ?? 0n;
+        totals.roleRightMinor += line.roleRightMinor ?? 0n;
+        totals.emergencySeatMinor += line.emergencySeatMinor ?? 0n;
+        totals.unplacedMinor += line.unplacedMinor;
+        totals.invoiceVarianceMinor += line.invoiceVarianceMinor;
+        totals.invoiceVarianceInReviewMinor += line.invoiceVarianceInReviewMinor;
+      }
+    }
+    return totals;
   }
 
   private endedMonthsInYear(year: number, throughMonth: number, todayStart: BusinessDate): BusinessDate[] {
@@ -399,6 +450,7 @@ function emptyYearFigures(): YearSharedPoolFigures {
     idleCostMinor: 0n,
     roleRightMinor: 0n,
     emergencySeatMinor: 0n,
+    unplacedMinor: 0n,
     invoiceVarianceMinor: 0n,
     invoiceVarianceInReviewMinor: 0n,
     deviceLotPurchasesMinor: 0n,

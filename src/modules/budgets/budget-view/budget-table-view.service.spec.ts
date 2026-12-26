@@ -74,6 +74,7 @@ function serviceOver({
       yearFigures: jest.fn().mockResolvedValue({
         idleCostMinor: 0n,
         roleRightMinor: 0n,
+        unplacedMinor: 0n,
         emergencySeatMinor: 0n,
         invoiceVarianceMinor: pool,
         invoiceVarianceInReviewMinor: 0n,

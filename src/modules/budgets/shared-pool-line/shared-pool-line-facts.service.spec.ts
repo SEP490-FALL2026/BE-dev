@@ -50,6 +50,7 @@ describe('SharedPoolLineFactsService', () => {
   const build = () => {
     const poolRepo = {
       invoiceVariancesBySubscriptionMonth: jest.fn().mockResolvedValue([]),
+      subscriptionIdsWithRunsForMonth: jest.fn().mockResolvedValue([]),
       invoiceVariancesTotals: jest.fn().mockResolvedValue({ varianceMinor: 0n, varianceInReviewMinor: 0n }),
       seatMonthTotalsBySubscriptionMonth: jest.fn().mockResolvedValue([]),
       monthlyFigures: jest.fn().mockResolvedValue([]),
@@ -78,6 +79,7 @@ describe('SharedPoolLineFactsService', () => {
         .fn()
         .mockResolvedValue({ lotIdleNetMinor: 0n, deviceLotPurchasesMinor: 0n, replacementKeysMinor: 0n }),
     };
+    const seatMonths = { allocationsInMonth: jest.fn().mockResolvedValue(new Map()) };
     const service = new SharedPoolLineFactsService(
       poolRepo as unknown as SharedPoolLineRepo,
       periods as unknown as SubscriptionPeriodApi,
@@ -86,10 +88,34 @@ describe('SharedPoolLineFactsService', () => {
       seatLedger as unknown as SeatLedgerApi,
       lotCosts as unknown as LicenseLotCostService,
       { emergencySeatIntervals: jest.fn().mockResolvedValue([]) } as never,
+      seatMonths as never,
     );
 
-    return { service, poolRepo, periods, licensing, organizationReads };
+    return { service, poolRepo, periods, licensing, organizationReads, seatMonths };
   };
+
+  it('VD-F2b reports zero unplaced cost and reads no allocations before the month is charged', async () => {
+    const { service, poolRepo, periods, licensing, seatMonths } = build();
+    licensing.getSeatsOfMonth.mockResolvedValue([seat('sub-1', '2026-11-01')]);
+    periods.getPurchaseFacts.mockResolvedValue([fact({ subscriptionId: 'sub-1' })]);
+    const [line] = await service.linesOfMonth('2026-11-01', 'sub-1');
+    expect(poolRepo.subscriptionIdsWithRunsForMonth).toHaveBeenCalledWith('org-1', '2026-11-01', undefined);
+    expect(seatMonths.allocationsInMonth).not.toHaveBeenCalled();
+    expect(line.unplacedMinor).toBe(0n);
+  });
+
+  it('VD-F2e rounds two unplaced days on different rights independently', async () => {
+    const { service, poolRepo, periods, licensing } = build();
+    poolRepo.subscriptionIdsWithRunsForMonth.mockResolvedValue(['sub-1']);
+    periods.getPurchaseFacts.mockResolvedValue([fact({ subscriptionId: 'sub-1', monthlyPriceMinor: 310_016n })]);
+    licensing.getSeatsOfMonth.mockResolvedValue([
+      seat('sub-1', '2026-10-01', '2026-10-02'),
+      { ...seat('sub-1', '2026-10-02', '2026-10-03'), assignmentId: 'a-2' },
+    ]);
+
+    const [line] = await service.linesOfMonth('2026-10-01', 'sub-1');
+    expect(line.unplacedMinor).toBe(20_002n);
+  });
 
   it('filters month periods to active K2 TERM with seats or charges and omits DRAFT or non-K2', async () => {
     const { service, periods, licensing, poolRepo } = build();
@@ -253,12 +279,13 @@ describe('SharedPoolLineFactsService', () => {
                 idleCostMinor: 8_100_000n,
                 roleRightMinor: 500_000n,
                 emergencySeatMinor: 0n,
+                unplacedMinor: 100_000n,
                 idleCostByLabel: { missedAdjustmentMinor: 0n, reducibleMinor: 0n, lockedUntil: {} },
                 invoiceVarianceMinor: 0n,
                 invoiceVarianceInReviewMinor: 0n,
                 deviceLotPurchasesMinor: 0n,
                 replacementKeysMinor: 0n,
-                unallocatedMinor: 8_600_000n,
+                unallocatedMinor: 8_700_000n,
                 flags: [],
                 ratioPercent: '0.00',
                 exceedsIdleRatioThreshold: false,
@@ -276,11 +303,12 @@ describe('SharedPoolLineFactsService', () => {
       idleCostMinor: 8_100_000n,
       roleRightMinor: 500_000n,
       emergencySeatMinor: 0n,
+      unplacedMinor: 100_000n,
       invoiceVarianceMinor: 3_500_000n,
       invoiceVarianceInReviewMinor: 500_000n,
       deviceLotPurchasesMinor: 0n,
       replacementKeysMinor: 0n,
-      unallocatedMinor: 12_600_000n,
+      unallocatedMinor: 12_700_000n,
     });
   });
 

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
 import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-facts.service';
@@ -53,13 +54,15 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
     planId: string,
     employeeId: string,
     validFrom: string,
+    { until = null, roleRight = false }: { until?: string | null; roleRight?: boolean } = {},
   ): Promise<void> => {
     const id = randomUUID();
     await h.ctx.sql.query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
          account_identifier, normalized_account_identifier, valid_from, valid_until, valid_from_basis, created_by_app_user_id,
-         granted_on)
-       VALUES ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, $6, $6, $7::date, NULL, 'ACTUAL', $8, $7::date)`,
+         granted_on, role_right, role_right_origin_id)
+       VALUES ($1, $2, 'PERSONAL', CASE WHEN $10::bool THEN 'ROLE_RIGHT'::"AssignmentSource" ELSE 'REQUEST' END,
+         $3, $4, $5, $6, $6, $7::date, $9::date, 'ACTUAL', $8, $7::date, $10, CASE WHEN $10 THEN $1::uuid END)`,
       [
         id,
         h.seed.organizationId,
@@ -69,6 +72,8 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
         `${id.slice(0, 8)}@acme.vn`,
         validFrom,
         h.it1.appUserId,
+        until,
+        roleRight,
       ],
     );
   };
@@ -112,6 +117,90 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
     } finally {
       clock.mockRestore();
     }
+  });
+
+  async function octoberPool(name: string) {
+    const month = '2026-10-01';
+    const world = await lineWorld(h.ctx.sql);
+    const { vendorId, workspaceId } = await world.vendor(name);
+    const plan = await world.plan(vendorId, name);
+    const subscription = await world.period(plan, workspaceId, {
+      quantity: 1,
+      startDate: month,
+      endDate: '2027-09-30',
+    });
+    const line = await world.line(subscription, workspaceId, plan, { ledgerOpenedOn: month });
+    await world.adjust(line, month, 1);
+    await h.ctx.sql.query('UPDATE subscription_lines SET monthly_unit_price_minor = 310000 WHERE id = $1', [line]);
+
+    return { month, plan, subscription };
+  }
+
+  it('VD-F2 counts the ten days Lan held a seat before joining a department, once the month is charged', async () => {
+    const { month, plan, subscription } = await octoberPool('F2 one holder');
+    const unit = await h.departmentWithHead('F2-LAN');
+    const employeeId = await insertEmployeeWithoutPlacement(h.ctx, h.seed, { code: 'F2-LAN', hireDate: month });
+    await h.ctx.sql.query(
+      `INSERT INTO employee_placements (id, organization_id, employee_id, department_id, valid_from)
+       VALUES (gen_random_uuid(), $1, $2, $3, '2026-10-11')`,
+      [h.seed.organizationId, employeeId, unit.department.id],
+    );
+    await insertSeat(subscription, plan, employeeId, month);
+    const [before] = await poolFacts().linesOfMonth(month, subscription);
+    expect(before).toMatchObject({ unplacedMinor: 0n });
+    await seatMonthService().chargeMonth(month);
+    const [after] = await poolFacts().linesOfMonth(month, subscription);
+    expect(after).toMatchObject({
+      allocatedMinor: 210_000n,
+      unplacedMinor: 100_000n,
+      idleCostMinor: 0n,
+      paidMinor: 310_000n,
+    });
+  });
+
+  it('VD-F2c books a right held by role without a department only to role rights', async () => {
+    const { month, plan, subscription } = await octoberPool('F2 role right');
+    const employeeId = await insertEmployeeWithoutPlacement(h.ctx, h.seed, { code: 'F2-ROLE', hireDate: month });
+    await insertSeat(subscription, plan, employeeId, month, { roleRight: true });
+    await seatMonthService().chargeMonth(month);
+    const [line] = await poolFacts().linesOfMonth(month, subscription);
+    expect(line).toMatchObject({
+      allocatedMinor: 0n,
+      unplacedMinor: 0n,
+      roleRightMinor: 310_000n,
+      paidMinor: 310_000n,
+    });
+  });
+
+  it('VD-F2d splits one paid seat between the department and unplaced days in both reports', async () => {
+    const { month, plan, subscription } = await octoberPool('F2 two holders');
+    const unit = await h.departmentWithHead('F2-SPLIT');
+    const lan = await placeEmployee('F2-SPLIT-LAN', unit.department.id, month);
+    const minh = await insertEmployeeWithoutPlacement(h.ctx, h.seed, { code: 'F2-SPLIT-MINH', hireDate: month });
+    await insertSeat(subscription, plan, lan, month, { until: '2026-10-16' });
+    await insertSeat(subscription, plan, minh, '2026-10-16');
+    await seatMonthService().chargeMonth(month);
+    const monthly = await request(h.server())
+      .get('/api/v1/seat-month-charges')
+      .query({ year: 2026, month: 10, subscriptionId: subscription })
+      .set(h.as(h.finance))
+      .expect(200);
+    expect(h.dataOf<{ poolLines: unknown[] }>(monthly).poolLines).toMatchObject([
+      {
+        allocated: { amount: '150000' },
+        unplaced: { amount: '160000' },
+        roleRight: { amount: '0' },
+        emergencySeat: { amount: '0' },
+        idleCost: { amount: '0' },
+        paid: { amount: '310000' },
+      },
+    ]);
+    const year = await poolFacts().yearFigures(2026, 10, subscription);
+    expect(year).toMatchObject({ unplacedMinor: 160_000n, roleRightMinor: 0n, idleCostMinor: 0n });
+    const summary = await request(h.server()).get('/api/v1/budgets/summary?year=2026').set(h.as(h.finance)).expect(200);
+    expect(h.dataOf<{ sharedPoolLines: unknown }>(summary).sharedPoolLines).toMatchObject({
+      unplaced: { amount: '260000', currency: 'VND' },
+    });
   });
 
   it('balances department charges + unplaced held cost + idleCost against paidSeatDays * monthly / D on 11/2026', async () => {

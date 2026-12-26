@@ -144551,6 +144551,12 @@
                     "required": ["amount", "currency"],
                     "additionalProperties": false
                   },
+                  "unplaced": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
                   "emergencySeat": {
                     "type": "object",
                     "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -144599,6 +144605,7 @@
                 "required": [
                   "idleCost",
                   "roleRight",
+                  "unplaced",
                   "emergencySeat",
                   "invoiceVariance",
                   "invoiceVarianceInReview",
@@ -147258,6 +147265,27 @@
                       "description": "The cost of idle paid seats for the month; null when monthly price or purchased quantity is not known.",
                       "nullable": true
                     },
+                    "roleRight": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "emergencySeat": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
+                    "unplaced": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false,
+                      "description": "The price of ordinary seat days held without placement in a charged month."
+                    },
                     "idleCostByLabel": {
                       "type": "object",
                       "properties": {
@@ -147343,6 +147371,9 @@
                     "invoiced",
                     "allocated",
                     "idleCost",
+                    "roleRight",
+                    "emergencySeat",
+                    "unplaced",
                     "idleCostByLabel",
                     "invoiceVariance",
                     "invoiceVarianceInReview",
