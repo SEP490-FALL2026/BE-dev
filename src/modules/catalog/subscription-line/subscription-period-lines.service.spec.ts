@@ -32,6 +32,7 @@ describe('SubscriptionPeriodLinesService (P18 renewal close & continuation lines
     lockMany: jest.fn(),
     close: jest.fn(),
     insert: jest.fn(),
+    findLive: jest.fn(),
     update: jest.fn(),
   };
   const seatLedger = { openNextPeriod: jest.fn(), openLines: jest.fn() };
@@ -45,6 +46,7 @@ describe('SubscriptionPeriodLinesService (P18 renewal close & continuation lines
 
   beforeEach(() => {
     jest.resetAllMocks();
+    lines.findLive.mockResolvedValue(null);
   });
 
   it('closeLines locks lines and closes only live ones with the given reason', async () => {

@@ -104,7 +104,7 @@ flowchart BT
   installation -->|2| policies
   installation -->|2| requests
   licensing -->|43| audit
-  licensing -->|155| catalog
+  licensing -->|156| catalog
   licensing -->|2| finance
   licensing -->|25| identity_access
   licensing -->|15| notifications

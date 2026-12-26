@@ -53,7 +53,12 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
     const lockAssignment = jest.fn().mockImplementation(() => {
       order.push('assignment');
 
-      return Promise.resolve({ id: 'asg-1', subscriptionId: 'sub-slack', effectiveFrom: '2026-11-01' });
+      return Promise.resolve({
+        id: 'asg-1',
+        subscriptionId: 'sub-slack',
+        effectiveFrom: '2026-11-01',
+        validUntil: null,
+      });
     });
     const seatLedger = {
       findLineWithPeriodByPlan: jest.fn().mockResolvedValue({
@@ -85,6 +90,7 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
       {} as never,
       { lock: lockAssignment, end: jest.fn() } as never,
       seatLedger,
+      {} as never,
       {} as never,
       {} as never,
     );

@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { addDays, type BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { PlanAlreadyServedError } from '../public/subscription-period.errors';
 import type { EmergencySeatCarryInput, RenewedLine } from '../public/subscription-period.types';
 import { WorkspaceForSubscriptionService } from '../workspace/workspace-for-subscription.service';
 import { SeatLedgerService } from './ledger/seat-ledger.service';
-import { SubscriptionLinePeriodStillDraftError } from './subscription-line.errors';
+import { SubscriptionLineLiveTakenError, SubscriptionLinePeriodStillDraftError } from './subscription-line.errors';
 import { compareLineOrder } from './subscription-line.policy';
 import { SubscriptionLineRepo } from './subscription-line.repo';
 import type { SubscriptionLineClosedReason, SubscriptionLineRecord } from './subscription-line.types';
@@ -148,7 +149,7 @@ export class SubscriptionPeriodLinesService {
       .sort((a, b) => compareLineOrder(a.oldLine, b.oldLine));
     const created: RenewedLine[] = [];
     for (const entry of kept) {
-      const line = await this.lines.insert(tx, {
+      const line = await this.insertRenewedLine(tx, {
         organizationId: input.organizationId,
         subscriptionId: input.nextSubscriptionId,
         workspaceId: input.workspaceId,
@@ -177,6 +178,20 @@ export class SubscriptionPeriodLinesService {
       })),
     });
     return created;
+  }
+
+  private async insertRenewedLine(
+    tx: DbTx,
+    input: Parameters<SubscriptionLineRepo['insert']>[1],
+  ): Promise<SubscriptionLineRecord> {
+    const serving = await this.lines.findLive(input.workspaceId, input.planId, tx);
+    if (serving) throw new PlanAlreadyServedError(input.planId, serving.subscriptionId);
+    try {
+      return await this.lines.insert(tx, input);
+    } catch (error) {
+      if (error instanceof SubscriptionLineLiveTakenError) throw new PlanAlreadyServedError(input.planId, null);
+      throw error;
+    }
   }
 
   async createForPeriod(

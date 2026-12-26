@@ -236,6 +236,7 @@ describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
       'substitute',
     ],
     SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+      'leftRevokingCount',
       'subscriptionId',
       'baseDate',
       'renewalId',

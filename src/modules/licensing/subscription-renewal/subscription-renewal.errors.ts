@@ -31,6 +31,8 @@ export type RenewalProblem =
   | 'SEATS_HAVE_OPEN_TASKS'
   /** The new period cannot be recorded as the continuation of this one. */
   | 'PERIOD_REFUSED'
+  /** Another subscription already serves the plan in the same workspace. */
+  | 'PLAN_ALREADY_SERVED'
   /** A result with no new period leaves the period with no way to be recorded: a renewal, a reduction or an increase carries it (`A1C-03`). */
   | 'NEXT_PERIOD_REQUIRED'
   /** Per-line proposed quantity does not match the line target before deadline. */

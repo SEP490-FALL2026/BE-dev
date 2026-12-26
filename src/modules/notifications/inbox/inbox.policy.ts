@@ -249,6 +249,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ],
   // `renewalId` is the case that chose a smaller period when the vendor renewed more (`QĐ-106i`(4)); null when the sweep found it.
   SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+    'leftRevokingCount',
     'subscriptionId',
     'baseDate',
     'renewalId',

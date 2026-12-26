@@ -1,3 +1,4 @@
+import { carryCases, carryPeriodStart } from '../../../../test/support/d6-carry-cases';
 import type { AssignmentRecord, AssignmentView } from '../public/licensing.types';
 import { assignmentSchema } from './assignment.dto';
 import { toAssignmentWire } from './assignment.mapper';
@@ -139,7 +140,7 @@ describe('the seats carried to the new period (QĐ-35c, US-11-03 AC-2)', () => {
       '2027-01-01',
     );
 
-    expect(carried.map((s) => s.assignmentId)).toEqual(['open', 'ends-later', 'expected-on']);
+    expect(carried.map((s) => s.assignmentId)).toEqual(['open', 'ends-later', 'expected-on', 'starts-on']);
   });
 });
 
@@ -222,7 +223,7 @@ it('keeps an in-place switch in the old period when it ends on its actual grant 
   expect(seatsToCarry([inPlace], '2027-01-06')).toEqual([]);
 });
 
-it('VD-36c carries an ordinary assignment from period start even if it was granted afterward', () => {
+it('VD-36c keeps an ordinary right that ended before its grant-based carry date in the old period', () => {
   const ordinary = {
     switchSourceAssignmentId: null,
     grantedOn: '2027-01-08',
@@ -230,8 +231,8 @@ it('VD-36c carries an ordinary assignment from period start even if it was grant
     validUntil: '2027-01-07',
     expectedEndDate: null,
   };
-  expect(carryStartOf(ordinary, '2027-01-06')).toBe('2027-01-06');
-  expect(seatsToCarry([ordinary], '2027-01-06')).toEqual([ordinary]);
+  expect(carryStartOf(ordinary, '2027-01-06')).toBe('2027-01-08');
+  expect(seatsToCarry([ordinary], '2027-01-06')).toEqual([]);
 });
 
 it('VD-36d compares the expected end with the actual carry date of an in-place switch', () => {
@@ -244,4 +245,18 @@ it('VD-36d compares the expected end with the actual carry date of an in-place s
   };
   const endsAtCarry = { ...assignment, expectedEndDate: '2027-01-08' };
   expect(seatsToCarry([assignment, endsAtCarry], '2027-01-06')).toEqual([endsAtCarry]);
+});
+
+describe('VD-G7c policy for renewal carry dates', () => {
+  it.each(carryCases.map((row, index) => [index + 1, row] as const))('checks case %s', (_index, row) => {
+    const seat = {
+      validFrom: row.validFrom,
+      grantedOn: row.grantedOn,
+      validUntil: row.validUntil,
+      expectedEndDate: null,
+    };
+    const held = seatsToCarry([seat], carryPeriodStart);
+    expect(held).toEqual(row.nextFrom === null ? [] : [seat]);
+    if (row.nextFrom !== null) expect(carryStartOf(seat, carryPeriodStart)).toBe(row.nextFrom);
+  });
 });

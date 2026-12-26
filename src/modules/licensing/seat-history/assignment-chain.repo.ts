@@ -138,6 +138,17 @@ export class AssignmentChainRepo {
       FROM chain ORDER BY depth`;
   }
 
+  /** Whether a right is continued by an assignment that was not failed or cancelled. */
+  async hasLiveSuccessor(tx: DbTx, assignmentId: string): Promise<boolean> {
+    const [row] = await tx.$queryRaw<{ found: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM license_assignments
+         WHERE (predecessor_id = ${assignmentId}::uuid OR switch_source_assignment_id = ${assignmentId}::uuid)
+           AND failed_at IS NULL AND cancelled_at IS NULL
+      ) AS found`;
+    return row.found;
+  }
+
   /** The assignments that continued each snapshot right by renewal for the same holder, including the snapshot right itself. */
   async renewalCarryChainsOf(
     tx: DbTx | undefined,

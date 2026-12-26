@@ -223,13 +223,20 @@ export class RevocationReadRepo {
       SELECT 1 FROM provisioning_tasks t WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND t.status = 'COMPLETED'
     )`
       : Prisma.empty;
+    const stillRevoking = filter.withoutCompletedTask
+      ? Prisma.sql`OR EXISTS (
+        SELECT 1 FROM provisioning_tasks t JOIN provisioning_task_reasons r ON r.task_id = t.id
+         WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND r.withdrawn_at IS NULL
+           AND t.status IN ('QUEUED', 'RETRY_SCHEDULED', 'IN_PROGRESS', 'FAILED')
+      )`
+      : Prisma.empty;
     const group = filter.groupBy === 'plan' ? Prisma.sql`a.plan_id` : Prisma.sql`a.employee_id`;
     const rows = await (tx ?? this.prisma).$queryRaw<{ group_id: string; total: number }[]>`
       SELECT ${group}::text AS group_id, count(*)::int AS total
         FROM license_assignments a
        WHERE a.employee_id = ANY(${[...employeeIds]}::uuid[])
          AND a.kind = 'PERSONAL' AND a.failed_at IS NULL AND a.cancelled_at IS NULL
-         AND (a.valid_until IS NULL OR a.valid_until > ${day}::date)
+         AND (a.valid_until IS NULL OR a.valid_until > ${day}::date ${stillRevoking})
          AND ${SQL_NOT_PENDING_IN_PLACE}
          AND NOT EXISTS (
            SELECT 1 FROM license_assignments successor
