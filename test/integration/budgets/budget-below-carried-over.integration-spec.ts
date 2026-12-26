@@ -33,7 +33,10 @@ describe('BUDGET.BELOW_CARRIED_OVER & reconciliation route (SPEC §4.2.3–4.2.4
   let planId: string;
   let plan300kId: string;
 
-  const setDay = (day: string) => pretendBusinessToday(h.ctx.app, day);
+  const setDay = (day: string) => {
+    pretendBusinessToday(h.ctx.app, day);
+    jest.spyOn(h, 'today').mockReturnValue(day);
+  };
 
   beforeAll(async () => {
     await h.start();
