@@ -149935,6 +149935,7 @@
           "retention": { "type": "string", "minLength": 1, "maxLength": 4000 },
           "stopRight": { "type": "string", "minLength": 1, "maxLength": 4000 },
           "includesToolStatus": { "type": "boolean" },
+          "includesAccountIdentity": { "default": false, "type": "boolean" },
           "requiresReacknowledgement": { "type": "boolean" }
         },
         "required": [
@@ -149970,6 +149971,7 @@
               "retention": { "type": "string" },
               "stopRight": { "type": "string" },
               "includesToolStatus": { "type": "boolean" },
+              "includesAccountIdentity": { "type": "boolean" },
               "requiresReacknowledgement": { "type": "boolean" },
               "publishedAt": { "type": "string", "format": "date-time" }
             },
@@ -149982,6 +149984,7 @@
               "retention",
               "stopRight",
               "includesToolStatus",
+              "includesAccountIdentity",
               "requiresReacknowledgement",
               "publishedAt"
             ],

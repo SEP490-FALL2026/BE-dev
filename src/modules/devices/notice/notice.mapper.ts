@@ -10,6 +10,7 @@ export function toMonitoringNotice(notice: NoticeRecord) {
     retention: notice.retention,
     stopRight: notice.stopRight,
     includesToolStatus: notice.includesToolStatus,
+    includesAccountIdentity: notice.includesAccountIdentity,
     requiresReacknowledgement: notice.requiresReacknowledgement,
     publishedAt: notice.publishedAt.toISOString(),
   };

@@ -4,7 +4,7 @@ import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
 const text = (max: number) => z.string().trim().min(1).max(max);
 
-/** The five sections of the notice and the two flags; the organization, the publisher and the time are the server's. */
+/** The five sections of the notice and the collection flags; the organization, the publisher and the time are the server's. */
 export const noticeVersionBodySchema = z.strictObject({
   collected: text(4000),
   notCollected: text(4000),
@@ -12,6 +12,7 @@ export const noticeVersionBodySchema = z.strictObject({
   retention: text(4000),
   stopRight: text(4000),
   includesToolStatus: z.boolean(),
+  includesAccountIdentity: z.boolean().default(false),
   requiresReacknowledgement: z.boolean(),
 });
 
@@ -24,6 +25,7 @@ export const monitoringNoticeSchema = z.strictObject({
   retention: z.string(),
   stopRight: z.string(),
   includesToolStatus: z.boolean(),
+  includesAccountIdentity: z.boolean(),
   requiresReacknowledgement: z.boolean(),
   publishedAt: z.iso.datetime(),
 });

@@ -536,6 +536,7 @@ describe('company machine routes (http contract, no database)', () => {
           'retention',
           'stopRight',
           'includesToolStatus',
+          'includesAccountIdentity',
           'requiresReacknowledgement',
         ],
         [
