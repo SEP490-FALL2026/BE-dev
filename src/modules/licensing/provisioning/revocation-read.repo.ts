@@ -4,12 +4,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { NOT_PENDING_IN_PLACE, SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
-import type {
-  HeldSoftware,
-  ProvisioningKind,
-  ProvisioningTaskStatus,
-  RevocationSource,
-} from '../public/licensing.types';
+import type { HeldSoftware, ProvisioningTaskStatus, RevocationSource } from '../public/licensing.types';
 
 export interface PersonalSeatRow {
   assignmentId: string;
@@ -206,26 +201,20 @@ export class RevocationReadRepo {
     return this.countDepartureRights(employeeIds, day, { withoutCompletedTask: true }, tx);
   }
 
-  /**
-   * How many personal seats of one kind of provisioning a person holds on `day` or will that have **no task of revocation completed**: the
-   * seats counted by {@link countPersonalSeatsWithoutCompletedTask}, narrowed to a kind. What tells that a person still uses the mailbox
-   * (K1) while their departure waits to lock it for good (`B-1`, `QĐ-110e`).
-   */
-  async countPersonalSeatsOfKindWithoutCompletedTask(
+  /** Counts the personal rights still to revoke for one employee, grouped by their plan. */
+  countPersonalSeatsByPlanWithoutCompletedTask(
     employeeId: string,
-    kind: ProvisioningKind,
     day: BusinessDate,
     tx?: DbTx,
-  ): Promise<number> {
-    const counts = await this.countDepartureRights([employeeId], day, { withoutCompletedTask: true, kind }, tx);
-    return counts.get(employeeId) ?? 0;
+  ): Promise<Map<string, number>> {
+    return this.countDepartureRights([employeeId], day, { withoutCompletedTask: true, groupBy: 'plan' }, tx);
   }
 
   /** Count only the last held assignment of each contiguous same-holder subscription renewal chain. */
   private async countDepartureRights(
     employeeIds: readonly string[],
     day: BusinessDate,
-    filter: { withoutCompletedTask: boolean; kind?: ProvisioningKind },
+    filter: { withoutCompletedTask: boolean; groupBy?: 'plan' },
     tx?: DbTx,
   ): Promise<Map<string, number>> {
     if (employeeIds.length === 0) return new Map();
@@ -234,13 +223,9 @@ export class RevocationReadRepo {
       SELECT 1 FROM provisioning_tasks t WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND t.status = 'COMPLETED'
     )`
       : Prisma.empty;
-    const planKind = filter.kind
-      ? Prisma.sql`AND EXISTS (
-      SELECT 1 FROM plans p WHERE p.id = a.plan_id AND p.provisioning_type = ${filter.kind}::"ProvisioningType"
-    )`
-      : Prisma.empty;
-    const rows = await (tx ?? this.prisma).$queryRaw<{ employee_id: string; total: number }[]>`
-      SELECT a.employee_id::text, count(*)::int AS total
+    const group = filter.groupBy === 'plan' ? Prisma.sql`a.plan_id` : Prisma.sql`a.employee_id`;
+    const rows = await (tx ?? this.prisma).$queryRaw<{ group_id: string; total: number }[]>`
+      SELECT ${group}::text AS group_id, count(*)::int AS total
         FROM license_assignments a
        WHERE a.employee_id = ANY(${[...employeeIds]}::uuid[])
          AND a.kind = 'PERSONAL' AND a.failed_at IS NULL AND a.cancelled_at IS NULL
@@ -252,10 +237,10 @@ export class RevocationReadRepo {
               AND successor.employee_id = a.employee_id AND successor.kind = 'PERSONAL'
               AND successor.source = 'RENEWAL_CARRY' AND successor.failed_at IS NULL AND successor.cancelled_at IS NULL
          )
-         ${incomplete} ${planKind}
-       GROUP BY a.employee_id`;
+         ${incomplete}
+       GROUP BY ${group}`;
 
-    return new Map(rows.map((row) => [row.employee_id, row.total]));
+    return new Map(rows.map((row) => [row.group_id, row.total]));
   }
 
   /**

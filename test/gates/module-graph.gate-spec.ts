@@ -152,6 +152,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'LicensingModule: GrantRequestGateHook',
   'LicensingModule: RevocationListeners',
   'LicensingModule: RenewalHoldHook',
+  'LicensingModule: DepartureReminderHook',
   'LicensingModule: RenewalFinancialContributions',
   'LicensingModule: RenewalUsageContributions',
   'LicensingModule: SeatBaselineClosedListeners',
