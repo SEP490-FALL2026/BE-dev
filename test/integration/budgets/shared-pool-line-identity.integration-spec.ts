@@ -6,6 +6,7 @@ import { OrganizationApi } from '../../../src/modules/organization/public/organi
 import { insertEmployeeWithoutPlacement } from '../../support/builders/account.builder';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
+import { lineWorld } from '../../support/w3-lines-world';
 
 const h = new InvoiceHarness();
 const M = 1_000_000;
@@ -71,6 +72,47 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
       ],
     );
   };
+
+  it.each([
+    ['VD-F1', 1, 0n],
+    ['VD-F1b', 2, 300_000n],
+  ])('%s charges October at its October price when calculated in December', async (_case, quantity, idle) => {
+    const month = '2026-10-01';
+    const world = await lineWorld(h.ctx.sql);
+    const { vendorId, workspaceId } = await world.vendor('Figma');
+    const plan = await world.plan(vendorId, 'Professional');
+    const subscription = await world.period(plan, workspaceId, {
+      quantity,
+      startDate: month,
+      endDate: '2027-09-30',
+    });
+    const lineId = await world.line(subscription, workspaceId, plan, { ledgerOpenedOn: month });
+    await world.adjust(lineId, month, quantity);
+    await h.ctx.sql.query('UPDATE subscription_lines SET monthly_unit_price_minor = 360000 WHERE id = $1', [lineId]);
+    await h.ctx.sql.query(
+      `INSERT INTO subscription_line_prices (id, line_id, effective_month, monthly_unit_price_minor)
+       VALUES (gen_random_uuid(), $1, '2026-10-01', 300000), (gen_random_uuid(), $1, '2026-11-01', 360000)`,
+      [lineId],
+    );
+    const unit = await h.departmentWithHead(`P-HIST-PRICE-${quantity}`);
+    const employeeId = await placeEmployee(`LAN-${quantity}`, unit.department.id, month);
+    await insertSeat(subscription, plan, employeeId, month);
+
+    const clock = pretendBusinessToday(h.ctx.app, '2026-12-05');
+    try {
+      await seatMonthService().chargeMonth(month);
+      const { rows } = await h.ctx.sql.query(
+        `SELECT department_id, monthly_price_minor::text AS price, days, amount_minor::text AS amount
+         FROM seat_month_charges WHERE subscription_id = $1 AND month = $2`,
+        [subscription, month],
+      );
+      expect(rows).toEqual([{ department_id: unit.department.id, price: '300000', days: 31, amount: '300000' }]);
+      const [line] = await poolFacts().linesOfMonth(month, subscription, 10);
+      expect(line).toMatchObject({ allocatedMinor: 300_000n, idleCostMinor: idle, paidMinor: 300_000n + idle });
+    } finally {
+      clock.mockRestore();
+    }
+  });
 
   it('balances department charges + unplaced held cost + idleCost against paidSeatDays * monthly / D on 11/2026', async () => {
     const month = '2026-11-01';

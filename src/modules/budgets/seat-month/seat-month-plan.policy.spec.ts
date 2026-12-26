@@ -148,6 +148,18 @@ describe('the plan of a month of a subscription (SM-1.4; T-SM1)', () => {
     ]);
   });
 
+  it('VD-F1c keeps the saved 290,000 price when the October line price is 300,000', () => {
+    const { rows } = plan({
+      month: '2026-10-01',
+      seats: [seat({ monthlyPriceMinor: 300_000n, placements: [{ departmentId: A, from: '2026-01-01', to: null }] })],
+      prior: [
+        { assignmentId: 'seat-1', departmentId: A, appliedMinor: 0n, commitmentId: null, monthlyPriceMinor: 290_000n },
+      ],
+    });
+
+    expect(rows).toMatchObject([{ monthlyPriceMinor: 290_000n, amountMinor: 290_000n }]);
+  });
+
   it('Q-1: the recorded price also holds when the line price of the seat is read again (line price of the plan is not applied to an existing row)', () => {
     const prior: PriorRow[] = [
       { assignmentId: 'seat-1', departmentId: A, appliedMinor: 0n, commitmentId: null, monthlyPriceMinor: 500_000n },

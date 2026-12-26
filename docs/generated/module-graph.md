@@ -52,7 +52,7 @@ flowchart BT
   ai_assist -->|4| organization
   ai_assist -->|13| requests
   budgets -->|33| audit
-  budgets -->|33| catalog
+  budgets -->|34| catalog
   budgets -->|2| finance
   budgets -->|20| identity_access
   budgets -->|12| licensing

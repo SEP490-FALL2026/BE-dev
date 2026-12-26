@@ -145,8 +145,7 @@ export class SeatMonthSubscriptionService {
           (line) => line.closedReason !== 'REMOVED',
         )
       : [];
-    const linePriceByPlan =
-      lines.length > 0 ? new Map(lines.map((line) => [line.planId, line.monthlyUnitPriceMinor])) : undefined;
+    const linePriceByPlan = await this.seats.linePricesOfMonth(tx, lines, input.month);
     const monthlySliceByCommitment = sliceCapsForMonth(input.slicesByCommitment, input.month);
     const toCharge = await this.seats.toCharge(
       tx,

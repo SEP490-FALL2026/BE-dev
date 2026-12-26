@@ -31,6 +31,7 @@ describe('SeatMonthSeatFactsService', () => {
     const service = new SeatMonthSeatFactsService(
       {} as unknown as LicensingSeatMonthApi,
       history as unknown as OrganizationHistoryApi,
+      {} as never,
     );
 
     const result = await service.toCharge(
