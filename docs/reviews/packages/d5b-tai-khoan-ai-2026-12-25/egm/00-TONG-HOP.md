@@ -186,3 +186,138 @@ Codex `gpt-6.2-sol` high. Xử lý ở SPEC 0.11, PLAN B 3.3, PLAN T 1.3.
 ## Readiness lượt 2 trên bản 0.11: chưa có kết quả
 
 25/12: Codex hết credit giữa lượt, không có báo cáo. Phiên chính tự kiểm: chạy mô phỏng thuật toán mốc đổi tài khoản cho VD-33, 33b, 33e, 33g, 33i, 33j, 33k và ba ca biên, phép gộp của VD-32c(a), tất cả đúng kỳ vọng; đối chiếu bằng script mọi VD và từng vế MUT đều có task nhận. Owner chọn giao **làn B** trước. Lượt 2 chạy lại khi Codex có credit, **trước khi giao làn T**.
+
+## Readiness lượt 2 trên bản 0.11 bằng Opus (09)
+
+Opus `medium` thay Codex đang hết credit, theo lời Owner ngày 25/12. 0 Critical, 4 Required; phiên chính kiểm trên mã, cả bốn đều đúng. Xử lý ở SPEC 0.12, PLAN B 3.4, PLAN T 1.4.
+
+| Mã | Xử lý |
+| --- | --- |
+| RY-1 | Nhận: Owner chọn trả đủ mọi tài khoản của ngày, không trần (`D25-25`). Khai vào sổ của gate |
+| RY-2 | Nhận: email công việc chuẩn hóa bằng `normalizeEmail`, khớp cột DB |
+| RY-3 | Nhận: `AiUsageRepo` mở giao dịch `RepeatableRead` nhận `work(tx)` |
+| RY-4 | Nhận: Tool dùng đúng mẫu email của `openapi.json`. Đã chạy `z.email()`: `rd/lan@…`, `lan&minh@…`, `a..b@…` đều bị từ chối |
+
+Phần sửa sau lượt này do phiên chính tự kiểm, chưa có lượt độc lập thứ ba.
+
+## Gộp thành một bộ (25/12, `D25-26`)
+
+Owner muốn một SPEC, một PLAN cho mọi việc còn lại của Đợt 5. Các báo cáo ở trên nhắc tên tệp cũ:
+
+| Tệp cũ | Nay ở |
+| --- | --- |
+| `SPEC-5B.md` 0.12 | `SPEC-DOT-5.md` §0 → §11 |
+| gói T3 của `SPEC-5A` §3.5 | `SPEC-DOT-5.md` §12 |
+| `PLAN-5B.md`, `PLAN-5B-T.md` | `PLAN-DOT-5.md` Phần 1, Phần 3; Phần 2 viết mới |
+| `PROMPT-5B-B.md`, `PROMPT-5B-T.md` | `PROMPT-DOT-5.md` |
+
+§12 và Phần 2 của PLAN phiên chính viết theo mã `98e45fe` (luật gốc đã qua EGM của `SPEC-5A`), soát độc lập ở mục dưới.
+
+## Soát độc lập phần lịch, tự gửi trên bản 1.0 (10)
+
+Opus `medium` thay Codex. 2 Critical, 8 Required; phiên chính kiểm trên mã `98e45fe`, nhận cả mười. Xử lý ở SPEC 1.1, PLAN 1.1.
+
+| Mã | Xử lý |
+| --- | --- |
+| LX-1 | Bỏ tự gửi không đi qua cổng quyền thu, làm được cả khi mất mạng. VD-52b |
+| LX-2 | Định nghĩa phép so cho từng loại lượt; lượt tự gửi còn xem `autoSend`. Bỏ giữa lượt thì dừng trước lô kế. VD-53d |
+| LX-3, LX-4 | Ô chờ riêng, tự duyệt ở `tick()`, dấu `scheduled` đi trọn đường, tệp trạng thái theo yêu cầu của lịch |
+| LX-5 | Chỉ đòi công cụ của lượt sẵn sàng. VD-53 |
+| LX-6 | Chép lại định nghĩa tập công cụ của lượt; truyền công cụ người dùng đã chọn, không phải tập đã lọc. VD-51(b) |
+| LX-7 | Chọn ô tự gửi thì hợp với `tools` cũ. VD-53(b) |
+| LX-8 | Chạy lại sau khi gắn bản cài giữ nguyên lời đồng ý. VD-53e |
+| LX-9 | Thêm danh sách ngày định gửi; mã 6 thì app nhận báo cáo mới. VD-54 |
+| LX-10 | Thêm câu email được đọc và lưu tại máy; thêm màn ghi danh vào L4 |
+| Nút _Tạm dừng lịch_ | Owner chọn: tạm dừng thì không tự gửi (`D25-27`) |
+| Bản nguồn, công cụ mới | Bỏ qua và ghi vào tệp trạng thái, theo đúng hướng _không hỏi được thì không gửi_ của khoản 4 |
+
+## Soát lại phần lịch, tự gửi trên bản 1.1 (11)
+
+Opus `medium` thay Codex (`D25-24`). **Chưa sẵn sàng:** 2 Critical, 10 Required, 8 Nit. Phiên chính kiểm trên mã `98e45fe` hai Critical và RD-3, RD-5, RD-10(a)(d): đúng cả. Phần còn lại nhận theo lập luận của báo cáo. Xử lý ở SPEC 1.2, PLAN 1.2.
+
+| Mã | Xử lý |
+| --- | --- |
+| RD-1 | Tách phép kiểm trước khi chạy và trong khi chạy; trong khi chạy không so `epoch`; so với tập đã đồng ý. VD-51b, 51c |
+| RD-2, RD-3 | Thêm phạm vi hỏi `scope` và chỗ chờ thứ ba. VD-53f |
+| RD-4 | Lý do dừng riêng `auto_send_off`, `paused`, không bật hộp hỏi. VD-53d |
+| RD-5 | Tạo lại tối đa một lần. VD-53g |
+| RD-6 | Tách `from_schedule` và `auto` |
+| RD-7 | Bảng `result`, mã thoát, `awaitingTools` |
+| RD-8 | `on` hỏi phiên trước; bản EXE chỉ nhận `off`; ô chỉ ở lượt gửi (`D25-28`) |
+| RD-9 | Ngày bị từ chối luôn nằm trong _ngày chưa_. VD-54(e) |
+| RD-10 | Đúng thư mục trạng thái; làm xong mới lưu câu trả lời; gỡ ghi danh xóa lịch (`D25-29`); `_ready()` theo tập |
+| RD-11, RD-12 | Nguồn của _tạm dừng_; chữ của VD-50 |
+| RD-N1 → N8 | Vào PLAN L1 → L4 và SPEC khoản 4, 7 |
+
+## Soát prompt, PLAN, SPEC bản 1.2 và bản vá R10 (12)
+
+Opus `medium` thay Codex (`D25-24`). **Chưa sẵn sàng:** 1 Critical, 18 Required, 8 Nit. Phiên chính đối chiếu từng điểm trên mã `98e45fe`: nhận cả 27. N-02 còn chạy lại trên đường thật; N-03 đo lại khi dựng bản vá mới. Xử lý ở SPEC 1.3, PLAN 1.3, `SPEC-5A` 0.9.19.
+
+| Mã | Xử lý |
+| --- | --- |
+| N-01, N-27 | Kiểm lại đúng một lần, không bao giờ chờ người đăng nhập; công cụ chưa sẵn sàng bị loại khỏi lượt, công cụ còn lại vẫn gửi (`D25-33`). Thêm hạn chờ 10 phút, báo cáo không nêu: cửa sổ đăng nhập không có giới hạn giờ nên lượt vẫn có thể treo. VD-53g, 53i |
+| N-02 | VD-118b dựng có `desktop-agents.json`, ra `tool_not_allowed`. Phát hiện thêm: nạp `desktop_agents` sai chỗ làm test đọc nhầm thư mục, ghi thành bẫy ở §10.11 |
+| N-03, N-04 | Bước đổi về CRLF và lệnh kiểm ở F3; mã lỗi mới vào cả `WORKER_ERRORS` |
+| N-05, N-08, N-16 | L3b: dựng lại cấu hình tạm; `refresh` theo tập đã đồng ý; `epoch` khác vé thì dựng lại. VD-51b(c), 51c, 51d |
+| N-06, N-07 | `consume` trả lý do; quyền chạy lại mang dấu `resumed`. VD-53d, 53e |
+| N-09 | `on_days_planned([])`, câu báo cáo dùng chung. VD-54(f) |
+| N-10 | Khác đề xuất: sửa ngay trong `rebind_if_needed`, nơi mọi đường gắn lại đi qua. VD-53j |
+| N-11 | `schedule_root`; thêm: `_load_preferences` đang bỏ mọi khóa lạ nên phải sửa cả ở đó. VD-55b |
+| N-12 | Một nơi duy nhất gọi PowerShell cho lịch, bộ chặn trong `_profile_guard` làm trước tiên |
+| N-13, N-15, N-17, N-26 | Thứ tự kiểm ở bản nguồn, bảng kết quả, VD-53h; `D25-34` |
+| N-14 | Lượt có `scope` không gộp, chỉ đòi công cụ của nó. VD-53k |
+| N-18, N-20 | Tách L3a → L3d; task Phần 1 đổi tên thành B1 → B15 |
+| N-19 | Gắn lại trong cùng lần ghi danh ghi giờ mất lịch sử. VD-33l |
+| N-21 → N-25 | SPEC §9, khoản 7; prompt |
+
+## Soát bản 1.3 (13)
+
+Opus `medium`, chỉ đọc (`D25-35`). **0 Critical, 12 Required, 6 Nit**; 27 điểm của lượt 12: 24 đóng, ba điểm (N-10, N-11, N-13) chưa đóng hẳn. Phiên chính kiểm trên mã, nhận cả 18. Xử lý ở SPEC 1.4, PLAN 1.4, `SPEC-5A` 0.9.20 và bản vá R10.
+
+| Mã | Xử lý |
+| --- | --- |
+| S-01 | `RunConsent.excluded`; cách viết payload |
+| S-02 | Bước `latest_upload` chuyển lên L3a, chỉ chặn lượt có `scope` |
+| S-03 | Mã `binding_mismatch`, không xếp lại |
+| S-04 | Nói rõ hàm cổng của bản nguồn và cách đọc từng kết quả |
+| S-05, S-10 | Tệp hỏng ⟹ app coi là đang dừng; app mở lúc tạm dừng không tự hỏi |
+| S-06 | `install(previous_root)` |
+| S-07, S-08, S-09, S-16 | Nêu đích danh test cũ được đụng tới và phạm vi được đổi |
+| S-11 | Lượt tự gửi không bị `selection_pending` chặn |
+| S-12, S-17 | Sửa trong bản vá, có test: VD-115d, 119(b2) |
+| S-13, S-14, S-15, S-18 | Sửa chữ |
+
+Đã qua bốn lượt soát. **Không soát thêm**; các chỗ sửa ở 1.4 phiên chính tự đối chiếu với mã, chưa có người khác đọc.
+
+## Lượt 14 — readiness bản 1.4, Codex `gpt-6.2-sol` high, 25/12/2026
+
+[Báo cáo](14-readiness-1.4-codex-sol-2026-12-25.md): 2 Critical, 14 Required. 18 điểm của lượt 13: 17 đóng hoặc đóng phần chính. Phiên chính kiểm từng điểm trên mã.
+
+| Điểm | Kết quả kiểm | Xử lý ở 1.5 |
+| --- | --- | --- |
+| S2-5 Critical | Đúng: `_save()` nuốt lỗi; gắn lại xóa tệp rồi mới ghi | Ghi dấu dừng **trước** khi xóa và chừa tệp đó; ghi lỗi thì chưa gắn lại. `_save` báo lỗi, thử lại mỗi nhịp |
+| S2-13 Critical | **Hạ xuống Required.** Bộ test EXE chỉ xóa lịch trỏ đúng thư mục tạm, nên không đụng lịch thật. Đúng ở chỗ khác: prompt chưa cho sẵn khối hồ sơ giả, và EXE hỏi Windows thư mục hồ sơ | Khối lệnh đặt hồ sơ giả ở đầu mục An toàn; so mã băm cấu hình thật trước và sau mỗi lượt test EXE |
+| S2-1, S2-16 | Đúng. Nguồn gốc là cho công cụ được thêm vào lượt đang chạy | Đơn giản hóa: tập của lượt chỉ thu hẹp; công cụ có thêm thì lịch kế gửi bù |
+| S2-2, S2-10 | Đúng | L3a dùng worker giả, phần gửi thật sang L3b; app ghép `skippedTools` |
+| S2-3 | Đúng: `may_record` từ chối khi ghi danh đã đổi | Chỉ trả cho người gọi, không ghi tệp của lần ghi danh mới |
+| S2-4 | Một nửa. Bản nguồn vốn không kiểm tài khoản, giữ nguyên | Ghi rõ; EXE in đúng lý do khi bị từ chối trước lúc xếp hàng |
+| S2-6 → S2-9 | Đúng | Bước chuyển lịch khi mở app; cờ `--scheduled`; `check_only`; bộ đếm 10 phút |
+| S2-11, S2-12 | Đúng, có test tái hiện | Sửa bản vá, VD-115f, VD-119(d) |
+| S2-14 | Không phải lỗi: tài liệu có trên `origin/dev` sau khi merge #328, prompt đã bắt kiểm trước khi làm. SHA của máy chủ thì cũ thật | Đổi SHA |
+| S2-15 | Đúng | Ghi rõ chỗ được merge, VD mức W/E, đường dẫn skill |
+
+## Lượt 15 — soát hẹp bản 1.5, Codex `gpt-6.2-sol` high, 25/12/2026
+
+[Báo cáo](15-readiness-1.5-codex-sol-2026-12-25.md): 2 Critical, 7 Required. Bảy điểm S2 đóng, chín điểm còn sót một phần. Đã sửa ngay trong 1.5.
+
+| Điểm | Kết quả kiểm | Xử lý |
+| --- | --- | --- |
+| S3-1 Critical | Đúng về mâu thuẫn, **không mất dữ liệu**: từng lô đã ghi checkpoint trước khi tiến trình bị đóng | VD cho phép `days` trống; hàm dừng riêng, không gọi `close()` |
+| S3-2 Critical | **Không nhận mức.** Bộ gỡ chỉ đọc danh sách lịch, chỉ xóa lịch trỏ đúng thư mục tạm. Bộ test này đã chạy như vậy suốt 5A. Không có máy Windows thử riêng | Ghi rõ là có liệt kê lịch; thêm `GEMINI_CLI_HOME`; vẫn so mã băm |
+| S3-3 | Đúng | Mọi lần tính lại đều giao với tập đã đồng ý và `autoSend.tools` đang lưu |
+| S3-4 | Giữ cách kiểm chung của app, chỉ kết quả xét theo lượt; `check_only` được khẳng định trong VD | Sửa câu ở SPEC cho khớp PLAN |
+| S3-5, S3-6 | Đúng | Thêm ba mã; tách kết quả gắn lại và kết quả của lịch |
+| S3-7, S3-8 | Đúng, có test tái hiện | Sửa bản vá: cắt hai đầu cửa sổ; `rebuild_failed` chỉ trong lúc dựng lại |
+| S3-9 | Như S2-14: đúng sau khi merge #328 | Không đổi |
+
+Dừng soát ở đây: ba lượt gần nhất chỉ còn ca hiếm, và mỗi lần sửa chữ lại mở ra câu chữ mới. Các chỗ sửa sau lượt 15 chỉ có phiên chính đọc; `PATCH-R10.diff` có test và đột biến.

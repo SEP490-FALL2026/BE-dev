@@ -1,6 +1,6 @@
 # PLAN 3.1 — Dọn code thừa: A1 · A2 · pha B
 
-> Theo [SPEC 3.1](SPEC.md). Ba PR, ba prompt: [A1](PROMPT-NEON-A1.md) · [A2](PROMPT-NEON-A2.md) · [pha B](PROMPT-NEON-PHA-B.md). Mỗi PR một nhánh từ
+> Theo [SPEC 3.1](SPEC.md). Ba PR, ba prompt: `A1` (đã dọn, còn trong lịch sử Git) · `A2` (đã dọn, còn trong lịch sử Git) · `pha B` (đã dọn, còn trong lịch sử Git). Mỗi PR một nhánh từ
 > `origin/dev`, một phiên Neon, làm **tuần tự**. Vòng mỗi task: viết/sửa test của `VD-n` (nếu có) ⟹ xóa ⟹ đọc diff ⟹ lệnh SPEC §7 ⟹ commit (thân commit
 > liệt kê thứ đã xóa và tên test đã xóa) ⟹ một dòng `PROGRESS.md`. Xử lý lỗi theo SPEC §8.
 

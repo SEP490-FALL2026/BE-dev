@@ -1,8 +1,8 @@
-# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.17 — 25/12/2026
+# SPEC Đợt 5A — Tool ↔ BE chạy đầu–cuối cho MF-5 bằng dữ liệu theo máy — bản 0.9.21 — 25/12/2026
 
 | Mục | Nội dung |
 | --- | --- |
-| Trạng thái | **0.9.17 — thêm §10.10 cho lượt sửa R9 làn T, sau review T2 (`D25-12`, `D25-13`).** Trước đó: **0.9.16 — thêm §10.9 cho lượt sửa R8 làn T.** Trước đó: **0.9.15 — thêm §10.8 cho lượt sửa R7 làn T (`D25-1`).** Trước đó: **0.9.14 — thêm §10.7 cho lượt sửa R6 làn T (`D24-54`).** Trước đó: **0.9.12 — thêm §10.5 cho lượt sửa R4 làn T.** Trước đó: **0.9.11 — thêm §10.4 cho lượt sửa R3 làn T.** Trước đó: **0.9.10 — thêm §10.3 cho lượt sửa R2 làn T (`D23-7` → `D23-9`).** Trước đó: **0.9.9 — sau review mã làn B và T1c, thêm §10 (làm rõ và ví dụ cho lượt sửa R1); hành vi A1–A12 không đổi.** Trước đó: **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
+| Trạng thái | **0.9.21 — §10.11: ngày không đếm được cắt theo cửa sổ (VD-115f), ca phiên dài bản mới (VD-115e), lỗi lạ không do 409 có mã riêng.** Trước đó: **0.9.20 — sửa §10.11 khoản 1, 5, 7 sau lượt soát độc lập (egm/13 của gói `d5b`).** Trước đó: **0.9.19 — sửa §10.11 sau khi thử lại bản vá R10: công cụ không dùng, tệp đang ghi, `missing` sau 409.** Trước đó: **0.9.18 — thêm §10.11 cho lượt sửa R10 làn T, sau review R9.** Trước đó: **0.9.17 — thêm §10.10 cho lượt sửa R9 làn T, sau review T2 (`D25-12`, `D25-13`).** Trước đó: **0.9.16 — thêm §10.9 cho lượt sửa R8 làn T.** Trước đó: **0.9.15 — thêm §10.8 cho lượt sửa R7 làn T (`D25-1`).** Trước đó: **0.9.14 — thêm §10.7 cho lượt sửa R6 làn T (`D24-54`).** Trước đó: **0.9.12 — thêm §10.5 cho lượt sửa R4 làn T.** Trước đó: **0.9.11 — thêm §10.4 cho lượt sửa R3 làn T.** Trước đó: **0.9.10 — thêm §10.3 cho lượt sửa R2 làn T (`D23-7` → `D23-9`).** Trước đó: **0.9.9 — sau review mã làn B và T1c, thêm §10 (làm rõ và ví dụ cho lượt sửa R1); hành vi A1–A12 không đổi.** Trước đó: **0.9.8 — thiết kế Owner đã duyệt (`D22-44`), thêm P21 (`D22-47`), tắt lệnh theo dõi cũ (`D22-50`).** Kế hoạch code: `PLAN-5A.md` 1.7. Các bản 0.9.4 → 0.9.8 sửa cơ chế xóa dữ liệu và phạm vi đọc theo `egm/11` → `egm/15`; hành vi A1–A12 đã duyệt giữ nguyên. **Làn B (§4) không đổi từ 0.9.7. Làn T (§3) sẵn sàng giao** sau readiness lượt 4 (`egm/15`: 0 Critical, 5 Required đã sửa). Coder: **Neon**, cả hai làn (`D22-45`). |
 | Phạm vi | `D21-16`: 5A = kênh theo máy; 5B (kênh theo tài khoản AI) chỉ nghiên cứu. **Hợp đồng API chỉ đổi một chỗ** (`D22-36`): `POST /ai-usage-batches` thêm trường bắt buộc `acceptFromAt` và mã 409 `DEVICE.ACCEPT_WINDOW_CHANGED` (§4.3); các route sau giữ nguyên (`POST /device-enrollments`, `GET /device-session`, `POST /device-session/rotations`, `POST /ai-usage-batches`, `POST /ai-tool-status-snapshots`); không thêm email / workspace / creator / session vào payload. Không migration DB |
 | Căn cứ | Owner `D21-9`, `D22-15`, `D22-16`, `D22-25`, `D22-26`; `QĐ-101c`, `QĐ-119b`, `QĐ-74`, `QĐ-131h`, `QĐ-131i`, `QĐ-131l`; nghiên cứu `research/01-research-astra.md`, `research/02-tool-flows-astra.md` |
 | Mã đối chiếu | Tool-SEP `origin/main` `8d6283879917bfb5762a82c20b37335b99b05891`; BE `origin/dev` `b254d92d6ec6ecceeecc7bb10ae0ea92dcb847d4` |
@@ -493,6 +493,10 @@ Kênh usage theo tài khoản AI, xác định tài khoản thuộc workspace c�
 | 0.9.11 | 23/12 | Sau review mã `49111f1` (`review/REVIEW-5A-T-R2-2026-12-23.md`): thêm §10.4, VD-63 → VD-72, MUT-48 → MUT-57 |
 | 0.9.13 | 24/12 | Sau review mã `fdceac02` (`review/REVIEW-5A-T-R4-2026-12-24.md`): thêm §10.6, VD-82 → VD-85, MUT-67 → MUT-69; §3.4 nhận thêm `VALUE_OUT_OF_RANGE` cho T2, VD-14c. Khoản 1 → 3 của §10.6 đã chạy thử trên bản sửa của điều phối, chưa có lượt soát độc lập |
 | 0.9.14 | 24/12 | Sau review mã `f7ed757f` và phản biện Opus: thêm §10.7 (ba luật kiểm cuối), VD-86 → VD-94, MUT-70 → MUT-75; bác lý do `GAP-25` |
+| 0.9.18 | 25/12 | Sau review mã `98e45fe` và phản biện Opus (`review/REVIEW-5A-T-R9-2026-12-25.md`): thêm §10.11, VD-115 → VD-121, MUT-92 → MUT-98; bác cách xử lý ở `GAP-38` |
+| 0.9.19 | 25/12 | Thử lại bản vá R10 bằng test phản biện: khoản 1 cũ làm Codex bản cũ và tệp cụt đuôi của ngày cũ thành _0 lượt, đủ dữ liệu_. Sửa khoản 1, 3, 4, 5; VD-106, 107, 115 → 119; MUT-92, 95, 96; thêm VD-115c, 116b, 117b, 118d, MUT-99. `PATCH-R10.diff` thay bản mới |
+| 0.9.21 | 25/12 | VD-115e, 115f, 119(d); `desktop_refresh_failed` cho lỗi lạ khi chưa gặp 409 |
+| 0.9.20 | 25/12 | Ngày dùng bằng bản Codex cũ không còn là `COVERED` 0 dù kho có lượt khác đếm được (VD-115d); thu lại lỗi ở lô 1 cũng ra `rebuild_failed`; một kiểu ghi khoảng ngày |
 | 0.9.15 | 25/12 | Sau review mã `a72b91d3` và phản biện Opus: thêm §10.8 (đóng cổng bằng cờ trong binding trước tiên, không đọc được thì không coi là của máy khác, test quét tổ hợp) |
 | 0.9.16 | 25/12 | Sau review mã `db6d883a`: thêm §10.9 (không đụng bản cài khác, dấu cũ không quyết định chủ thư mục) |
 | 0.9.17 | 25/12 | Sau review mã `52abe45` (T2) và phản biện Opus: thêm §10.10 (dựng lại sau 409 qua worker thật, đọc trọn cửa sổ, giữ `days` và `missing`, truyền kết quả tới khay và lịch) |
@@ -1080,3 +1084,68 @@ Review mã `52abe45` (`review/REVIEW-5A-T-T2-2026-12-25.md`, T-01 → T-10). Kh�
 | MUT-91 | nuốt lỗi ghi checkpoint | VD-113 |
 
 Bảng MUT-9 → MUT-13b của T2 trong `PROGRESS-5A-T.md` ghi nội dung khác SPEC ở năm mã (9, 10, 10g, 10h, 10i) và thiếu 10c. R9 chạy lại **đúng chữ** §6. Riêng ba biến thể cuối của 10i thuộc T3.
+
+### 10.11. Làn T, lượt sửa R10 (sau review R9)
+
+Review mã `98e45fe` (`review/REVIEW-5A-T-R9-2026-12-25.md`, R-01 → R-08). Khác chữ với §3.4 và §10.10 thì theo mục này.
+
+1. **Công cụ không dùng khác với thiếu dữ liệu.** Ngày trọn trước hôm nay, từ mốc sớm nhất của kho trở đi, là `COVERED` kể cả khi 0 lượt, nếu nguồn được **đọc trọn**. Nguồn đọc trọn khi trạng thái là `ready`, hoặc khi **mọi** lý do chưa kết luận đều thuộc hai nhóm sau và đạt điều kiện của nhóm:
+   - _không có sự kiện trong cửa sổ_: luôn đạt;
+   - _nguồn đổi lúc đọc_, _đuôi tệp chưa ghi xong_: đạt khi thay đổi chỉ nằm ở **tệp hôm nay**: tệp dài thêm hoặc mới tạo trong lúc đọc, hoặc tệp sửa trong hôm nay còn đúng một dòng dở ở cuối. Tệp của ngày cũ bị cụt đuôi, tệp biến mất hoặc ngắn lại lúc đọc, phần chưa đọc còn dòng trọn vẹn ⟹ không đạt.
+
+   Có thêm bất kỳ lý do nào khác (tệp hỏng, không mở được, quá số tệp, dạng dữ liệu lạ, Antigravity có bước đang chạy) ⟹ `PARTIAL`, lượt sau tự gửi lại. Kho rỗng không có mốc sớm nhất ⟹ `PARTIAL`. Hôm nay luôn `PARTIAL`.
+
+   **Có dùng mà không đếm được thì không nói 0 lượt**, kể cả khi trạng thái là `ready`: một tệp sửa từ `since` trở đi mà Tool thấy lượt dùng nhưng cố ý không đếm (vd. Codex bản cũ chỉ ghi `token_count`), và **cả tệp** không có lượt nào đếm được ⟹ mọi ngày **trong cửa sổ** (cắt cả hai đầu) từ ngày trong tên tệp tới ngày sửa của tệp là `PARTIAL` nếu ngày đó 0 lượt. Tệp Codex bản mới có cả hai loại dòng nên không bị luật này.
+2. **Mốc sớm nhất:** ngày sửa được xét cho mọi tệp có giờ sửa **trước `since`**, gồm cả tệp nằm trong 5 phút dung sai trước `since`.
+3. **409 làm ảnh chụp mất hiệu lực ngay**, dù sau đó lượt đi hướng nào:
+   - dựng lại được ⟹ HTML từ ảnh chụp mới;
+   - mốc mới muộn hơn giờ chạy, không còn gì để dựng, mà mã là 0 hoặc 7 ⟹ dựng HTML bằng đường cập nhật tại máy với vé mới, như `empty_window`;
+   - **mọi** công cụ người dùng chọn đều bị rút ⟹ `tool_not_allowed`, mã 2, **không** có HTML mới. Chỉ bị rút một phần ⟹ dựng lại với công cụ còn được phép;
+   - lượt dừng với mã khác trước khi dựng lại xong (hỏi lại phiên gặp 503, 409 lần hai) ⟹ **không** có HTML mới. Câu _mã 6 vẫn ghi HTML_ ở §3.1 chỉ áp khi lượt không gặp 409, hoặc đã dựng lại xong sau 409.
+4. **`missing` cũng mất hiệu lực khi gặp 409:** phần của các ngày **đã được nhận** trong lượt giữ lại, phần còn lại bỏ. Dựng lại được thì cộng thêm phần của lần dựng mới. Lượt lỗi mà **không** gặp 409 thì `missing` giữ nguyên, gồm cả ngày chưa gửi.
+5. **Mọi lỗi sau khi có lô được nhận đều trả `days`, `missing` và lý do**, kể cả lỗi không phải do máy chủ: không ghi được `collection-state.json` ⟹ `state_write_failed`; thu lại sau 409 mà lỗi, **bất kể kiểu lỗi**, kể cả khi chưa lô nào được nhận ⟹ `rebuild_failed` (mã mới, mã thoát 2). Lỗi lạ ở chỗ khác, khi đã có lô được nhận hoặc đã gặp 409 ⟹ `desktop_refresh_failed` (mã có sẵn), kể cả sau khi dựng lại đã xong: câu của `rebuild_failed` nói _chưa dựng lại được_. `rebuild_failed` phải có ở **cả** `WORKER_ERRORS` và `REASON_LABELS_VI` của `desktop_errors.py`: thiếu ở danh sách đầu thì app đổi nó thành `collector_exit_2` và màn ghi _Lỗi chưa rõ_.
+6. **Không ghi checkpoint lần cuối khi đã có lô được nhận:** từng lô đã ghi `lastRunAt`, `lastResult`. Lỗi ở lần ghi thừa này không được biến một lượt gửi đủ thành lượt lỗi.
+7. **Tóm tắt lượt gửi phải đọc được trọn trên màn điều khiển.** Ô trạng thái hiện chỉ một dòng, 880 điểm ảnh, nên danh sách ngày bị cắt. Tóm tắt có ô riêng, nhiều dòng; ngày liền nhau gộp thành khoảng, luôn ghi đủ hai đầu (_05/12–17/12_, _30/11–02/12_); công cụ gộp theo khoảng. Vẫn quá dài thì hiện số ngày và chỉ sang báo cáo, không cắt giữa chữ.
+8. **Đường thật của `scheduled-run` bản EXE:** kết quả do broker ghi vào `scheduled-upload-status.json`. Phần `desktop_cli.py` tự ghi chỉ dùng khi không có broker trả lời. Test đi qua `ControlBroker` thật rồi đọc tệp.
+9. **Xuống dòng:** `validation.py` và `be_batch.py` ở `98e45fe` lẫn hai kiểu xuống dòng. Đưa về đúng kiểu gốc CRLF của hai tệp, trong một commit riêng.
+
+| VD | Mức | Cho | Thì |
+| --- | --- | --- | --- |
+| VD-115 | C | kho Codex chỉ có **một** tệp, sửa lần cuối 01/12; cửa sổ từ 05/12 00:00 (giờ của phiên) tới 18/12; hai ca: tên tệp có ngày, tên không có ngày | 05 → 17/12 `COVERED` 0, `missing` rỗng, `COMPLETE`; lượt hôm sau chỉ gửi 18 và 19/12 |
+| VD-115b | C | (a) thư mục phiên rỗng; (b) kho như VD-115 và thêm một tệp sửa 12/12, ba ca: có dòng không phải JSON, có bản ghi usage sai dạng, chỉ có một dòng cụt không xuống dòng | mọi ngày trước hôm nay `PARTIAL` 0 và trong `missing` |
+| VD-115c | C | Codex bản cũ: 05 → 17/12 mỗi ngày một tệp, trong tệp chỉ có `session_meta` và `event_msg` loại `token_count` | không ngày nào `COVERED`; 05 → 17/12 trong `missing` |
+| VD-115d | C | Codex: 05 → 10/12 mỗi ngày một tệp bản cũ như VD-115c; 11/12 đã nâng cấp, có lượt đếm được và có cả dòng `token_count` | 05 → 10/12 `PARTIAL` 0, có trong `missing`; 11/12 `COVERED` có lượt; 12 → 17/12 `COVERED` 0 |
+| VD-115e | C | Codex bản mới: một tệp mở 05/12, dùng lại và sửa cuối 08/12, có lượt đếm được ngày 05/12, có dòng `token_count` ở 05 và 08/12 | `missing` rỗng; 05/12 `COVERED` có lượt; 06 → 17/12 `COVERED` 0 |
+| VD-115f | C | Codex bản cũ: một tệp mở từ 01/10/2025, dùng lại và sửa cuối 16/12/2026; thêm một tệp bản mới có lượt ngày 05/12. Ca hai: giờ sửa của tệp nằm ở năm 2400 (đồng hồ máy từng sai) | 06 → 16/12 `PARTIAL` 0, có trong `missing`; 05/12 có lượt; 17/12 `COVERED` 0. Ca hai: mọi ngày từ ngày mở tới hôm qua `PARTIAL`, không chậm, không lỗi |
+| VD-116 | C | 05/12 và 17/12 có lượt; tệp phiên hôm nay được ghi thêm đúng lúc Tool đang đọc, hai ca: thêm một dòng trọn, thêm nửa dòng. Ca ba: tệp của ngày 12/12 được dùng tiếp, ghi thêm lúc đang đọc | 05 → 17/12 `COVERED`, `missing` rỗng; lượt sau không gửi lại các ngày này |
+| VD-116b | C | (a) tệp 12/12 cụt đuôi, sửa lần cuối 12/12, đồng thời tệp hôm nay đang được ghi; (b) tệp 12/12 biến mất sau khi Tool chụp danh sách, **trước** khi đọc tới tệp đó; (c) tệp 12/12 bị ghi ngắn lại lúc đang đọc | (a), (b): 12/12 là `PARTIAL`, có trong `missing`. (c): 08/12, ngày không có tệp nào, là `PARTIAL` và trong `missing` |
+| VD-117 | C | Claude: tệp cũ sửa lần cuối 23:58 đêm trước `since`, một phiên mới 18/12 | các ngày ở giữa `COVERED` 0, `missing` rỗng |
+| VD-117b | C | Codex: tệp duy nhất của ngày 04/12, sửa lần cuối 23:58 đêm trước `since`, có cả bản ghi usage lẫn dòng `token_count` như tệp thật | 05 → 17/12 `COVERED` 0, `missing` rỗng |
+| VD-118 | C | lô 1 được nhận, lô 2 nhận 409, mốc mới muộn hơn giờ chạy; số token của ngày trước mốc mới là số nhận biết được | `COMPLETE`, `days` 7 ngày; HTML mới **không** chứa số đó; `missing` không có ngày chưa gửi |
+| VD-118b | C | `desktop-agents.json` chỉ có Codex, có lượt Codex 14/12; giữa lượt phiên chỉ còn cho Claude, 409 ở (a) lô 1, (b) lô 2 | mã 2, `tool_not_allowed`, không có HTML mới; (a) `days`, `missing` rỗng; (b) `days` 7 ngày, `missing` đúng 05 → 11/12 |
+| VD-118c | C | (a) 409 rồi hỏi lại phiên gặp 503; (b) 409 hai lần, sau khi lô 1 được nhận | mã 6, `days` 7 ngày, không có HTML mới |
+| VD-118d | C | người dùng chọn Codex và Claude, cả hai có lượt 05/12; sau lô 1 phiên chỉ còn cho Claude, 409 ở lô 2 | `COMPLETE`, 14 ngày; lô cuối chỉ có Claude; HTML không có số Codex |
+| VD-119 | C | lô 1 được nhận, rồi (a) lô 2 nhận 403 `COLLECTION_STOPPED` và `collection-state.json` không ghi được; (b) 409, thu lại gặp lỗi, ba ca: `ReportError`, `sqlite3.OperationalError`, `KeyError`; (b2) 409 ngay ở lô 1 rồi thu lại gặp lỗi; (c) cả hai lô được nhận, lần ghi checkpoint kế tiếp sẽ lỗi; (d) lô 1 được nhận, rồi gặp lỗi lạ (`KeyError`), hai ca: ở lô 2, không có 409; lô 2 gặp 409, dựng lại xong, lô kế gặp lỗi | (a) mã 2 `state_write_failed`, `days` 7; (b) mã 2 `rebuild_failed`, `days` 7, qua app khay thì `scheduled-upload-status.json` ghi đúng `rebuild_failed` và màn hiện câu của mã đó; (b2) mã 2 `rebuild_failed`, `days` rỗng; (c) `COMPLETE`, mã 0, có HTML; (d) mã 2 `desktop_refresh_failed`, `days` 7 |
+| VD-120 | C | lượt có ngày bị từ chối và ngày thiếu, chạy `scheduled-run` bản EXE qua `ControlBroker` thật; và qua app khay | đọc `scheduled-upload-status.json` sau mỗi đường: mã 7, `result`, `days` kèm lý do, `missing` |
+| VD-121 | W | cửa sổ điều khiển thật với ba lượt: (a) thiếu 13 ngày của hai công cụ, (b) hai ngày bị từ chối, (c) dừng giữa chừng sau 7 ngày | đọc được trọn: khoảng ngày, tên công cụ, **lý do** từ chối. Lưu ảnh chụp vào `PROGRESS` |
+
+Bổ sung cho các VD của §10.10, viết đúng dữ kiện dưới đây:
+
+- **VD-106:** `be-upload`, kho Codex chỉ có lượt 08/12, cửa sổ 05 → 18/12: `missing` in ra đúng 05, 06, 07/12. `missing` rỗng thì khóa này không được in.
+- **VD-107:** lượt 08/12, mốc cũ `2026-12-05T00:00:00Z`. Mốc mới `2026-12-11T17:00:00Z` (00:00 ngày 12/12 giờ Việt Nam) ⟹ `missing` **bằng** 05, 06, 07/12. Mốc mới `2026-12-12T00:00:00.123Z` (07:00 sáng 12/12) ⟹ thêm 12/12, vì ngày đó chỉ thu được một phần. Ca ba: mốc mới vẫn trước mọi ngày của lô 1 ⟹ lần dựng lại không gửi lại ngày đã nhận.
+- **VD-109:** thêm ca chạy lại khi ngày cũ của công cụ đã xong rồi kho bị xóa ⟹ `missing` chỉ có cặp còn cần gửi.
+- **VD-112b (a):** kiểm cả lý do từ chối.
+- **VD-113:** thêm ca khóa trạng thái bận: trước POST ⟹ mã 6, không POST; sau lô 1 ⟹ mã 6, `days` 7.
+
+**Bẫy khi viết test:** `desktop_agents.py` giữ `runtime_root` lúc được nạp lần đầu. Nạp nó lần đầu **bên trong** đoạn đang thay `runtime_root` thì mọi ca sau đọc nhầm thư mục của ca đầu, `desktop-agents.json` coi như không có và VD-118b ra sai mà không báo lỗi. Đặt `import ai_collector.desktop_agents` ở đầu tệp test.
+
+| MUT | Đột biến | Phải đỏ |
+| --- | --- | --- |
+| MUT-92 | (1) chỉ coi `ready` là đọc trọn / (2) coi mọi `inconclusive` là đọc trọn / (3) bỏ hai lý do _đang ghi_ / (4) hai lý do đó không xét tệp thuộc ngày nào / (5) bỏ luật _có dùng mà không đếm được_ / (6) luật đó xét cả tệp có lượt đếm được / (7) luật đó chỉ tính ngày sửa cuối của tệp / (8) đếm từ ngày mở tệp với trần số ngày thay vì cắt theo cửa sổ | VD-115 / VD-115b(b), ca dòng cụt / VD-116 / VD-116b / VD-115c, 115d / VD-115e / test mức U: tệp bản cũ mở 05/12, sửa cuối 08/12 ⟹ 05 → 08/12 `PARTIAL` / VD-115f |
+| MUT-93 | tệp trong 5 phút trước `since` không được xét ngày sửa | VD-117 |
+| MUT-94 | giữ ảnh chụp cũ sau 409 / chỉ bỏ ảnh chụp khi có vé mới | VD-118 / VD-118c |
+| MUT-95 | gặp 409 mà `missing` giữ cả ngày chưa gửi | VD-118b(b) |
+| MUT-96 | bỏ bắt `StateWriteFailed` / bỏ bắt lỗi khi thu lại / chỉ bắt `OSError` và `ValueError` khi thu lại / chỉ bắt khi đã có lô được nhận / trả lại lần ghi checkpoint cuối / bỏ `rebuild_failed` khỏi `WORKER_ERRORS` / lỗi nào cũng ghi `rebuild_failed` / hễ từng gặp 409 là ghi `rebuild_failed` | VD-119 (a) / (b) / (b) / (b2) / (c) / (b) qua app khay / (d) / (d) ca hai |
+| MUT-97 | broker bỏ `days` hoặc `missing` khi ghi `scheduled-upload-status.json` | VD-120 |
+| MUT-98 | màn bỏ lý do từ chối / nuốt `StateBusy` khi ghi checkpoint / `be-upload` bỏ `missing` khi dừng / gửi lại ngày đã nhận sau 409 | VD-112b(a) / VD-113 / VD-106 / VD-107 |
+| MUT-99 | bỏ nhánh dựng HTML bằng đường cập nhật tại máy khi mốc mới đóng cửa sổ | VD-118 |

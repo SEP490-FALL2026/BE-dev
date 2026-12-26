@@ -1,6 +1,6 @@
 # REVIEW — `feat/emergency-seat` (Bảo), lượt sửa R1 — 24/12/2026
 
-**Kết luận: chưa đạt, cần lượt R2 nhỏ.** Tám lỗi của lượt trước đã sửa đúng, không tìm thấy đường nào cấp vượt seat, chỗ khó nhất (nối lại khi gia hạn trễ) đúng. Còn một hồi quy ở màn điều chuyển, một ca không hủy được thuê bao, một chỗ lưu số lệch, và bốn đột biến lọt. Prompt: [PROMPT-BAO-FIX-R2](../PROMPT-BAO-FIX-R2.md); luật: `SPEC.md` 0.9.4 §5.5.
+**Kết luận: chưa đạt, cần lượt R2 nhỏ.** Tám lỗi của lượt trước đã sửa đúng, không tìm thấy đường nào cấp vượt seat, chỗ khó nhất (nối lại khi gia hạn trễ) đúng. Còn một hồi quy ở màn điều chuyển, một ca không hủy được thuê bao, một chỗ lưu số lệch, và bốn đột biến lọt. Prompt: `PROMPT-BAO-FIX-R2` (đã dọn, còn trong lịch sử Git); luật: `SPEC.md` 0.9.4 §5.5.
 
 | # | Bước | Trạng thái | Bằng chứng |
 | --- | --- | --- | --- |
