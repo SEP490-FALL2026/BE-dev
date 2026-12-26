@@ -54,15 +54,19 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
     planId: string,
     employeeId: string,
     validFrom: string,
-    { until = null, roleRight = false }: { until?: string | null; roleRight?: boolean } = {},
+    {
+      until = null,
+      roleRight = false,
+      expectedEndOn = null,
+    }: { until?: string | null; roleRight?: boolean; expectedEndOn?: string | null } = {},
   ): Promise<void> => {
     const id = randomUUID();
     await h.ctx.sql.query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
          account_identifier, normalized_account_identifier, valid_from, valid_until, valid_from_basis, created_by_app_user_id,
-         granted_on, role_right, role_right_origin_id)
+         granted_on, role_right, role_right_origin_id, expected_end_date)
        VALUES ($1, $2, 'PERSONAL', CASE WHEN $10::bool THEN 'ROLE_RIGHT'::"AssignmentSource" ELSE 'REQUEST' END,
-         $3, $4, $5, $6, $6, $7::date, $9::date, 'ACTUAL', $8, $7::date, $10, CASE WHEN $10 THEN $1::uuid END)`,
+         $3, $4, $5, $6, $6, $7::date, $9::date, 'ACTUAL', $8, $7::date, $10, CASE WHEN $10 THEN $1::uuid END, $11::date)`,
       [
         id,
         h.seed.organizationId,
@@ -74,6 +78,7 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
         h.it1.appUserId,
         until,
         roleRight,
+        expectedEndOn,
       ],
     );
   };
@@ -119,7 +124,7 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
     }
   });
 
-  async function octoberPool(name: string) {
+  async function octoberPool(name: string, monthlyPrice = 310000) {
     const month = '2026-10-01';
     const world = await lineWorld(h.ctx.sql);
     const { vendorId, workspaceId } = await world.vendor(name);
@@ -131,10 +136,35 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
     });
     const line = await world.line(subscription, workspaceId, plan, { ledgerOpenedOn: month });
     await world.adjust(line, month, 1);
-    await h.ctx.sql.query('UPDATE subscription_lines SET monthly_unit_price_minor = 310000 WHERE id = $1', [line]);
+    await h.ctx.sql.query('UPDATE subscription_lines SET monthly_unit_price_minor = $2 WHERE id = $1', [
+      line,
+      monthlyPrice,
+    ]);
 
     return { month, plan, subscription };
   }
+
+  it('VD-F7 exposes three months of role-right forecast without changing the shared-pool total', async () => {
+    const clock = pretendBusinessToday(h.ctx.app, '2026-10-15');
+    const summary = async () =>
+      h.dataOf<{ sharedPoolLines: unknown; sharedPoolUnallocated: unknown }>(
+        await request(h.server()).get('/api/v1/budgets/summary?year=2026').set(h.as(h.finance)).expect(200),
+      );
+    try {
+      const before = await summary();
+      const { month, plan, subscription } = await octoberPool('Figma role forecast', 500000);
+      const employeeId = await insertEmployeeWithoutPlacement(h.ctx, h.seed, { code: 'F7-ROLE', hireDate: month });
+      await insertSeat(subscription, plan, employeeId, month, { roleRight: true, expectedEndOn: '2026-12-31' });
+      const after = await summary();
+      expect(after.sharedPoolLines).toMatchObject({ roleRightForecast: { amount: '1500000', currency: 'VND' } });
+      expect(after.sharedPoolUnallocated).toEqual(before.sharedPoolUnallocated);
+      expect(after.sharedPoolLines).toMatchObject({
+        total: (before.sharedPoolLines as { total: unknown }).total,
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
 
   it('VD-F2 counts the ten days Lan held a seat before joining a department, once the month is charged', async () => {
     const { month, plan, subscription } = await octoberPool('F2 one holder');

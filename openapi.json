@@ -144551,6 +144551,13 @@
                     "required": ["amount", "currency"],
                     "additionalProperties": false
                   },
+                  "roleRightForecast": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false,
+                    "description": "Projected cost of current role rights from the current month through year-end."
+                  },
                   "unplaced": {
                     "type": "object",
                     "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -144605,6 +144612,7 @@
                 "required": [
                   "idleCost",
                   "roleRight",
+                  "roleRightForecast",
                   "unplaced",
                   "emergencySeat",
                   "invoiceVariance",

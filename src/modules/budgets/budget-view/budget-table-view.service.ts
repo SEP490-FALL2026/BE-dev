@@ -4,6 +4,7 @@ import { Injectable } from '@nestjs/common';
 import { pageOf } from '../../../core/application/pagination';
 import { BudgetFactsService, type MoneyView } from '../budget/budget-facts.service';
 import { SeatMonthRepo } from '../seat-month/seat-month.repo';
+import { RoleRightForecastService } from '../shared-pool-line/role-right-forecast.service';
 import { SharedPoolLineFactsService } from '../shared-pool-line/shared-pool-line-facts.service';
 import type { BudgetSummaryWire, TableRowWire } from '../budget/budget.dto';
 import { BudgetViewNumbersService, type BudgetViewNumbers } from './budget-view-numbers.service';
@@ -34,6 +35,7 @@ export class BudgetTableViewService {
     private readonly seatMonths: SeatMonthRepo,
     private readonly poolFacts: SharedPoolLineFactsService,
     private readonly budgets: BudgetFactsRepo,
+    private readonly roleRights: RoleRightForecastService,
   ) {}
 
   async table(query: { year?: number; page: number; pageSize: number }) {
@@ -119,6 +121,7 @@ export class BudgetTableViewService {
   > {
     const company = await this.seatMonths.yearTotals(year);
     const lines = await this.poolFacts.yearFigures(year);
+    const roleRightForecast = money ? await this.roleRights.ofYear(year) : 0n;
     const overReserve = reserveMinor === null ? null : lines.unallocatedMinor > reserveMinor;
 
     return {
@@ -134,6 +137,7 @@ export class BudgetTableViewService {
         ? {
             idleCost: money(lines.idleCostMinor),
             roleRight: money(lines.roleRightMinor),
+            roleRightForecast: money(roleRightForecast),
             unplaced: money(lines.unplacedMinor),
             emergencySeat: money(lines.emergencySeatMinor),
             invoiceVariance: money(lines.invoiceVarianceMinor),

@@ -52,13 +52,13 @@ flowchart BT
   ai_assist -->|4| organization
   ai_assist -->|13| requests
   budgets -->|33| audit
-  budgets -->|34| catalog
+  budgets -->|35| catalog
   budgets -->|2| finance
   budgets -->|20| identity_access
-  budgets -->|12| licensing
+  budgets -->|13| licensing
   budgets -->|13| notifications
   budgets -->|6| operating_parameters
-  budgets -->|31| organization
+  budgets -->|32| organization
   budgets -->|8| policies
   catalog -->|38| audit
   catalog -->|12| finance

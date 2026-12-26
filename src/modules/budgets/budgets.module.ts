@@ -55,6 +55,7 @@ import { StockSubjectService } from './stock-idle-task/stock-subject.service';
 import { StockReviewController } from './stock-review/stock-review.controller';
 import { StockReviewLotRowsService } from './stock-review/stock-review-lot-rows.service';
 import { StockReviewService } from './stock-review/stock-review.service';
+import { RoleRightForecastService } from './shared-pool-line/role-right-forecast.service';
 import { SharedPoolLineFactsService } from './shared-pool-line/shared-pool-line-facts.service';
 import { LicenseLotChargeRepo } from './shared-pool-line/license-lot-charge.repo';
 import { LicenseLotCostService } from './shared-pool-line/license-lot-cost.service';
@@ -361,6 +362,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     InvoiceYearApplicationRepo,
     K1YearStartApplicationService,
     SharedPoolLineFactsService,
+    RoleRightForecastService,
     SharedPoolLineAlertService,
     StockReviewLotRowsService,
     StockReviewService,

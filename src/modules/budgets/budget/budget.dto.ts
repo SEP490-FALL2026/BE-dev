@@ -414,6 +414,9 @@ const summaryTotalSchema = z.strictObject({
 const sharedPoolLinesSummarySchema = z.strictObject({
   idleCost: moneyView,
   roleRight: moneyView,
+  roleRightForecast: moneyView.meta({
+    description: 'Projected cost of current role rights from the current month through year-end.',
+  }),
   unplaced: moneyView,
   emergencySeat: moneyView,
   invoiceVariance: moneyView,

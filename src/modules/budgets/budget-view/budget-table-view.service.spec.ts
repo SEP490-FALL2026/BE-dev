@@ -84,6 +84,7 @@ function serviceOver({
       }),
     } as unknown as SharedPoolLineFactsService,
     { sharedPoolDeltaOfYear: () => Promise.resolve(poolDelta) } as unknown as BudgetFactsRepo,
+    { ofYear: jest.fn().mockResolvedValue(0n) } as never,
   );
 }
 

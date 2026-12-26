@@ -25,3 +25,9 @@ Ca cũ Q-1 trong `seat-month-recorded-price.integration-spec.ts` vẫn kiểm 50
 | VD-F2e | Hai quyền có một ngày chưa phân bổ cho mỗi quyền, làm tròn riêng thành 20.002 đ.                                                                        |
 
 Biến thể MUT-F2 đưa quyền theo vai vào chưa phân bổ làm VD-F2c ghi sai 310.000 đ. Biến thể cộng ngày rồi mới làm tròn làm VD-F2e trả 20.001 đ. Báo cáo theo năm cộng khoản chưa phân bổ vào tổng kho cùng các khoản đã có.
+
+## F7 — dự báo quyền theo vai
+
+VD-F7 đọc tổng quan năm ở ngày 15/10. Quyền 500.000 đ/tháng kéo dài đến 31/12 cho `roleRightForecast` bằng 1.500.000 đ. Khoản này đứng riêng, tổng chi phí kho và `sharedPoolUnallocated` giữ đúng số trước khi thêm quyền.
+
+MUT-F7 bỏ tháng đang chạy làm còn 1.000.000 đ. MUT-F7 đưa dự báo vào `total` làm tổng tăng sai 1.500.000 đ. Cả hai bị VD-F7 phát hiện. Hai suite unit ngân sách qua 19 ca, suite PostgreSQL qua 7 ca gồm F1, F2 và F7.

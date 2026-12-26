@@ -1,5 +1,7 @@
 import { addDays, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
+import { fiscalYearOf } from '../../../core/fiscal-year';
 import { roundHalfAway } from '../../../core/seat-month-cost';
+import { calendarMonthsIn } from '../../../core/term-limit';
 
 export type PoolLineFlag = 'NO_PRICE' | 'NO_QUANTITY';
 
@@ -292,4 +294,15 @@ export function unallocatedMinorOf(input: {
 /** Whether cumulative shared-pool spend exceeds the configured reserve strictly (`>`). Null when no reserve is set. */
 export function isPoolOverReserve(totalMinor: bigint, reserveMinor: bigint | null): boolean | null {
   return reserveMinor === null ? null : totalMinor > reserveMinor;
+}
+
+export function roleRightForecastMinor(input: {
+  monthlyMinor: bigint | null;
+  lastDay: BusinessDate | null;
+  today: BusinessDate;
+  year: number;
+}): bigint {
+  if (input.monthlyMinor === null || fiscalYearOf(input.today) !== input.year) return 0n;
+  const start = monthBoundsOf(input.today).start;
+  return input.monthlyMinor * BigInt(calendarMonthsIn({ start, lastHeldOn: input.lastDay, year: input.year }));
 }
