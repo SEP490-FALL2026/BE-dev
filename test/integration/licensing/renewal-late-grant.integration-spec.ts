@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { SeatMonthSubscriptionService } from '../../../src/modules/budgets/seat-month/seat-month-subscription.service';
 import { AssignmentChainRepo } from '../../../src/modules/licensing/seat-history/assignment-chain.repo';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { RenewalHarness } from '../../support/renewal-harness';
@@ -85,7 +86,7 @@ async function fixture(validFrom: string, pending: boolean) {
     ],
   );
 
-  return { subscriptionId, line, assignmentId, taskId, requestId };
+  return { subscriptionId, line, assignmentId, taskId, requestId, departmentId: department.id };
 }
 
 async function pendingGrant(unit: Unit, planId: string) {
@@ -132,7 +133,7 @@ async function carried(assignmentId: string) {
   return (
     await h.ctx.sql.query(
       `SELECT a.valid_until::text AS ended, a.cancelled_at IS NOT NULL AS cancelled, n.id AS successor,
-            n.valid_from::text AS starts
+            n.valid_from::text AS starts, n.subscription_id AS subscription
        FROM license_assignments a JOIN license_assignments n ON n.predecessor_id = a.id
       WHERE a.id = $1`,
       [assignmentId],
@@ -152,14 +153,27 @@ describe('late subscription renewal with a December grant (PostgreSQL)', () => {
     ['VD-G7', '2026-11-25', false],
     ['VD-G7b', grantedOn, true],
   ])('%s carries a completed grant from December 10 and preserves its request', async (_case, validFrom, cancelled) => {
-    const { subscriptionId, line, assignmentId, requestId } = await fixture(validFrom, false);
+    const { subscriptionId, line, assignmentId, requestId, departmentId } = await fixture(validFrom, false);
     pretendBusinessToday(h.ctx.app, '2026-12-15');
     await record(subscriptionId, line).expect(201);
     const right = await carried(assignmentId);
-    expect(right).toEqual({ ended: grantedOn, cancelled, successor: expect.any(String), starts: grantedOn });
+    expect(right).toMatchObject({ ended: grantedOn, cancelled, successor: expect.any(String), starts: grantedOn });
     const chain = h.ctx.app.get(AssignmentChainRepo);
     const grant = await h.ctx.app.get(TransactionRunner).run((tx) => chain.grantOfChain(tx, right.successor));
     expect(grant?.requestId).toBe(requestId);
+    if (cancelled) {
+      const service = h.ctx.app.get(SeatMonthSubscriptionService);
+      const runner = h.ctx.app.get(TransactionRunner);
+      const now = new Date('2027-01-01T05:00:00Z');
+      await runner.run((tx) => service.charge(tx, subscriptionId, nextStart, now));
+      await runner.run((tx) => service.charge(tx, right.subscription, nextStart, now));
+      const { rows } = await h.ctx.sql.query(
+        `SELECT subscription_id, days, amount_minor::text AS amount FROM seat_month_charges
+          WHERE subscription_id = ANY($1::uuid[]) AND department_id = $2 AND month = $3`,
+        [[subscriptionId, right.subscription], departmentId, nextStart],
+      );
+      expect(rows).toEqual([{ subscription_id: right.subscription, days: 22, amount: '266129' }]);
+    }
   });
 
   it('VD-G7f refuses an open grant and carries it after IT completes it', async () => {

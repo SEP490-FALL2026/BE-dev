@@ -194,6 +194,10 @@ describe('automatic renewal with open revocations (PostgreSQL)', () => {
     expect(await incident(subscriptionId)).toEqual(notices);
 
     day(afterRenewal);
+    const refused = await h.cancelCase(departure.id, { reason: 'Nhân sự ở lại' }).expect(409);
+    expect(h.codeOf(refused)).toBe('OFFBOARDING_CASE.CASE_LEFT');
+    expect(await h.liveTaskOf(assignmentId)).toBe(taskId);
+    expect((await h.assignmentRow(assignmentId)).valid_until).toBe(newStart);
     const read = async () => h.dataOf<CaseWire>(await h.readCase(departure.id).expect(200));
     expect((await read()).revocation.rightsWithoutCompletedTask).toBe(1);
     expect((await read()).closed).toBe(false);

@@ -12,7 +12,11 @@ describe('retryOnceOnDeadlock', () => {
 
   it('VD-G9b propagates the second deadlock without trying a third time', async () => {
     const second = deadlock();
-    const command = jest.fn<Promise<never>, []>().mockRejectedValueOnce(deadlock()).mockRejectedValue(second);
+    const command = jest
+      .fn<Promise<string>, []>()
+      .mockRejectedValueOnce(deadlock())
+      .mockRejectedValueOnce(second)
+      .mockResolvedValueOnce('unexpected third attempt');
     await expect(retryOnceOnDeadlock(command)).rejects.toBe(second);
     expect(command).toHaveBeenCalledTimes(2);
   });

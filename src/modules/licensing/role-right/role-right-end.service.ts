@@ -6,7 +6,12 @@ import { IdentityAccessApi } from '../../identity-access/public/identity-access.
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { AssignmentRepo } from '../assignment/assignment.repo';
 import { RevocationService } from '../provisioning/revocation.service';
-import { AssignmentNotOpenError, RevocationRefusedError } from '../public/licensing.errors';
+import {
+  AssignmentNotFoundError,
+  AssignmentNotOpenError,
+  RevocationRefusedError,
+  SeatTargetNotFoundError,
+} from '../public/licensing.errors';
 import type { SystemActor } from '../public/licensing.types';
 
 const PAGE = 200;
@@ -75,10 +80,10 @@ export class RoleRightEndService {
         }),
       );
     } catch (error) {
-      if (error instanceof RevocationRefusedError) {
-        const code = `REVOCATION.${error.problem}`;
+      const code = revocationRefusalCode(error);
+      if (code !== null) {
         refusals.set(code, (refusals.get(code) ?? 0) + 1);
-      } else if (!(error instanceof AssignmentNotOpenError)) {
+      } else {
         this.logger.error(
           `Opening role-right revocation for ${id} failed: ${describeForOperator(error)}`,
           traceForOperator(error),
@@ -88,4 +93,12 @@ export class RoleRightEndService {
       return 0;
     }
   }
+}
+
+function revocationRefusalCode(error: unknown): string | null {
+  if (error instanceof RevocationRefusedError) return `REVOCATION.${error.problem}`;
+  if (error instanceof AssignmentNotFoundError) return 'LICENSE_ASSIGNMENT.NOT_FOUND';
+  if (error instanceof AssignmentNotOpenError) return 'LICENSE_ASSIGNMENT.NOT_OPEN';
+  if (error instanceof SeatTargetNotFoundError) return `${error.target}.NOT_FOUND`;
+  return null;
 }

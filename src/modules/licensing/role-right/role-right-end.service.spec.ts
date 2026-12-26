@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { AssignmentNotOpenError, RevocationRefusedError } from '../public/licensing.errors';
+import { AssignmentNotOpenError, RevocationRefusedError, SeatTargetNotFoundError } from '../public/licensing.errors';
 import { RoleRightEndService } from './role-right-end.service';
 
 describe('the role-right end sweep', () => {
@@ -79,6 +79,21 @@ describe('the role-right end sweep', () => {
 
     await expect(service.sweep(now)).resolves.toBe(1);
     expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('groups missing targets and rights that closed after the sweep read', async () => {
+    const { service, open } = setup();
+    open.mockRejectedValueOnce(new SeatTargetNotFoundError('PLAN')).mockRejectedValueOnce(new AssignmentNotOpenError());
+    const log = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(service.sweep(now)).resolves.toBe(0);
+      expect(log.mock.calls).toEqual([
+        ['Opening role-right revocation refused: PLAN.NOT_FOUND (1 rights)'],
+        ['Opening role-right revocation refused: LICENSE_ASSIGNMENT.NOT_OPEN (1 rights)'],
+      ]);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it('groups business refusals for the current pass and logs unexpected errors individually', async () => {
