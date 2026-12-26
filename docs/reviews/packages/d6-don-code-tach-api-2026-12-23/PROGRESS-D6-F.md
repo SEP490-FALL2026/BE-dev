@@ -37,3 +37,7 @@ MUT-F7 bỏ tháng đang chạy làm còn 1.000.000 đ. MUT-F7 đưa dự báo v
 VD-F3 thấy khoản năm ngày 01/12 của kỳ mới ghi ngày 15/12. VD-F3c thấy đúng hai khoản 01/10, 01/11 ở kỳ cũ và thêm khoản 01/12 ở kỳ mới sau hạn nộp. VD-F3b giữ mốc ghi nhận với thuê bao khai mới. VD-F3d giới hạn kỳ cũ ở 30/11 ngay cả khi còn dòng mở trong dữ liệu. Ba biến thể MUT-F3 đều bị các ca tương ứng phát hiện.
 
 Đổi kỳ vọng cũ theo SPEC F3. Lịch kỳ đã có kỳ kế vẫn xuất hiện và kết thúc trước ngày kỳ kế bắt đầu. Các ca kỳ gia hạn kiểm cả mã kỳ và ngày phải trả. Chưa đối chiếu số tác vụ nhắc hóa đơn của toàn bộ bộ seed.
+
+## F5 — trạng thái duyệt của phòng có Unit Cost Center
+
+VD-F5 kiểm API trả `409 BUDGET_CYCLE.LOCKED` sau khi hai phòng có Unit Cost Center đã được duyệt, dù một phòng đang hoạt động chưa có Unit Cost Center. VD-F5b kiểm tập rỗng và tập chỉ có phòng chưa có Unit Cost Center đều chưa được duyệt. VD-F5c kiểm phòng bắt đầu có hiệu lực năm sau chỉ ảnh hưởng đến năm sau. Cả ba biến thể MUT-F5 đều bị ca tương ứng phát hiện. Hai suite PostgreSQL qua 8 ca, suite unit qua 42 ca.

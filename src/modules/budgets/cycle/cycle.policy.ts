@@ -14,11 +14,16 @@ export const allDepartmentsApprovedOf = (
   departments: readonly string[],
   centers: ReadonlyMap<string, string>,
   approved: ReadonlySet<string>,
-): boolean =>
-  departments.every((id) => {
+): boolean => {
+  let hasCenter = false;
+  for (const id of departments) {
     const center = centers.get(id);
-    return center !== undefined && approved.has(center);
-  });
+    if (center === undefined) continue;
+    if (!approved.has(center)) return false;
+    hasCenter = true;
+  }
+  return hasCenter;
+};
 
 /**
  * The state of a cycle (`QĐ-111z`): a draft until Finance opens it (whatever the day); open through the day of the submission deadline
