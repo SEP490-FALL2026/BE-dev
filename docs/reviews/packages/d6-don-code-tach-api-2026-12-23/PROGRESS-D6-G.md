@@ -57,6 +57,25 @@ Năm ca VD-G6, G6b, G6c và G6d trong `ghost-seat-departure-timing.integration-s
 
 Đã qua 17 unit test, 8 integration test G4 và hồi quy nhắc tác vụ cũ, 29 test sơ đồ hook, typecheck và lint. Chạy lại sau đột biến, G1 và G4 xanh 23/23 integration test.
 
+## G3 — kết thúc chuỗi quyền khi thu hồi trước kỳ mới
+
+VD-G5f đỏ trên mã cũ với cả hai dữ kiện sát ngưỡng sức chứa. API trả 200 nhưng kéo quyền cuối thành khoảng một ngày trong kỳ tương lai và không kết thúc quyền gốc. Trên PostgreSQL 17, hai lần `takeBack` liên tiếp rồi kết thúc quyền gốc đều qua ở hai ca, gồm dòng kỳ giữa có seat khẩn cấp.
+
+| VD                             | Bằng chứng                                                                                                                                                        |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| VD-G5, G5c, G5d, G5f, G5i, G5j | `revocation-future-carry.integration-spec.ts` kiểm ngày kết thúc, audit, sổ seat, đủ sức chứa, bút toán MEMBERS, hoàn tác và bấm lại.                             |
+| VD-G5b, G5h                    | Cùng suite kiểm bút toán 270.000 đ năm 2026 và 1.200.000 đ năm 2027. Ca điều chuyển giữ đúng một bút toán cũ.                                                     |
+| VD-G5e, G5e2, G5g              | Cùng suite ép hai thứ tự chờ khóa thật, kiểm 503 khi chuỗi đổi và hoàn tất lần sau khi không còn quyền đang hiệu lực.                                             |
+| VD-G1i                         | `offboarding-renewed-rights.integration-spec.ts` mở và hoàn tất thu hồi trong ngày cuối, rồi kiểm ngày hết quyền gốc, quyền tương lai đã hủy và số quyền còn chờ. |
+
+| Đột biến                                                                                            | Kết quả                                                                   |
+| --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| MUT-G5 bỏ kết thúc quyền đang hiệu lực, chỉ hủy quyền cuối, hoặc dùng bản quyền cũ trước khi mở lại | VD-G5 ra sai mốc hoặc nhận 409. Hai ca VD-G5f nhận 503 khi bỏ quyền giữa. |
+| MUT-G6 truyền ngày bắt đầu kỳ mới để tính tiền                                                      | VD-G5b thiếu bút toán 270.000 đ.                                          |
+| MUT-G7 áp xử lý quyền tương lai lên quyền đã bắt đầu                                                | VD-G5c giữ quyền còn mở thay vì kết thúc ngày 03/01.                      |
+
+Kiểm tại máy đã qua 17 unit test, 21 ca integration G3 và ngày cuối, cùng 18 ca hồi quy hoàn tất thu hồi. Lint, typecheck và kiểm tra dependency đã qua. CI và nightly chạy trên nhánh này trước khi gộp.
+
 ## GAP
 
 | Mã  | Mục và tệp | Kết quả quan sát   | Xử lý |

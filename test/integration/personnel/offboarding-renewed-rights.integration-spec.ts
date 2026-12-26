@@ -67,6 +67,38 @@ describe('offboarding revocation of renewed rights (integration, PostgreSQL)', (
 
   const detailOf = async (caseId: string) => h.dataOf<CaseWire>(await h.readCase(caseId).expect(200));
 
+  it('VD-G1i revokes a renewed seat on the last working day and cancels the future carry', async () => {
+    const { person, previousSeatId, carriedSeatId } = await renewedSeats('E-ORR-LAST-DAY');
+    const departure = await h.recordedCase(person, { lastWorkingDay: '2026-12-05' });
+    setDay('2026-12-05');
+    const opened = h.dataOf<CaseWire>(
+      await h
+        .revokeRights(departure.id, {
+          accountLock: {
+            note: 'Đã khóa tài khoản công ty, phiên và token',
+            evidenceDocumentIds: [await h.evidenceForLock('ACCOUNT_LOCK_EVIDENCE')],
+          },
+        })
+        .expect(200),
+    );
+    expect(opened).toMatchObject({
+      state: 'HANDING_OVER',
+      accessBlocked: false,
+      revocation: { dueOn: '2026-12-05' },
+    });
+    const taskId = await h.liveTaskOf(carriedSeatId);
+    expect(taskId).not.toBeNull();
+    await h.claim(taskId as string).expect(200);
+    await h.revoked(taskId as string, { completion: 'ACCOUNT_REMOVED', evidence: 'Đã thu hồi quyền' }).expect(200);
+    expect((await h.assignmentRow(previousSeatId)).valid_until).toBe('2026-12-05');
+    const { rows } = await h.ctx.sql.query(
+      'SELECT valid_until::text AS until, cancelled_at IS NOT NULL AS cancelled FROM license_assignments WHERE id = $1',
+      [carriedSeatId],
+    );
+    expect(rows).toEqual([{ until: '2027-01-01', cancelled: true }]);
+    expect((await detailOf(departure.id)).revocation.rightsWithoutCompletedTask).toBe(0);
+  });
+
   it('VD-G4 opens one revocation on the carried right when IT names no assignments', async () => {
     const { person, previousSeatId, carriedSeatId } = await renewedSeats('E-ORR-LAN');
     const caseId = await lockDeparture(person);

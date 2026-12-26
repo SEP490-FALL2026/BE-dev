@@ -14,7 +14,7 @@ import { RevocationOverduePeopleService } from './revocation-overdue-people.serv
 const PAGE = 200;
 type OverdueCode = 'GHOST_SEAT_REVOCATION_OVERDUE' | 'REVOCATION_TASK_OVERDUE';
 
-/** Reminds IT about late revocation tasks across sources, with departures handled by the departure case reminder. */
+/** Reminds IT about late revocation tasks and yields when the departure case reminder covers them. */
 @Injectable()
 export class GhostSeatRevocationOverdueService {
   constructor(
