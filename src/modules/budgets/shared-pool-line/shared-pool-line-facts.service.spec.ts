@@ -79,7 +79,6 @@ describe('SharedPoolLineFactsService', () => {
         .fn()
         .mockResolvedValue({ lotIdleNetMinor: 0n, deviceLotPurchasesMinor: 0n, replacementKeysMinor: 0n }),
     };
-    const seatMonths = { allocationsInMonth: jest.fn().mockResolvedValue(new Map()) };
     const service = new SharedPoolLineFactsService(
       poolRepo as unknown as SharedPoolLineRepo,
       periods as unknown as SubscriptionPeriodApi,
@@ -88,34 +87,10 @@ describe('SharedPoolLineFactsService', () => {
       seatLedger as unknown as SeatLedgerApi,
       lotCosts as unknown as LicenseLotCostService,
       { emergencySeatIntervals: jest.fn().mockResolvedValue([]) } as never,
-      seatMonths as never,
     );
 
-    return { service, poolRepo, periods, licensing, organizationReads, seatMonths };
+    return { service, poolRepo, periods, licensing, organizationReads };
   };
-
-  it('VD-F2b reports zero unplaced cost and reads no allocations before the month is charged', async () => {
-    const { service, poolRepo, periods, licensing, seatMonths } = build();
-    licensing.getSeatsOfMonth.mockResolvedValue([seat('sub-1', '2026-11-01')]);
-    periods.getPurchaseFacts.mockResolvedValue([fact({ subscriptionId: 'sub-1' })]);
-    const [line] = await service.linesOfMonth('2026-11-01', 'sub-1');
-    expect(poolRepo.subscriptionIdsWithRunsForMonth).toHaveBeenCalledWith('org-1', '2026-11-01', undefined);
-    expect(seatMonths.allocationsInMonth).not.toHaveBeenCalled();
-    expect(line.unplacedMinor).toBe(0n);
-  });
-
-  it('VD-F2e rounds two unplaced days on different rights independently', async () => {
-    const { service, poolRepo, periods, licensing } = build();
-    poolRepo.subscriptionIdsWithRunsForMonth.mockResolvedValue(['sub-1']);
-    periods.getPurchaseFacts.mockResolvedValue([fact({ subscriptionId: 'sub-1', monthlyPriceMinor: 310_016n })]);
-    licensing.getSeatsOfMonth.mockResolvedValue([
-      seat('sub-1', '2026-10-01', '2026-10-02'),
-      { ...seat('sub-1', '2026-10-02', '2026-10-03'), assignmentId: 'a-2' },
-    ]);
-
-    const [line] = await service.linesOfMonth('2026-10-01', 'sub-1');
-    expect(line.unplacedMinor).toBe(20_002n);
-  });
 
   it('filters month periods to active K2 TERM with seats or charges and omits DRAFT or non-K2', async () => {
     const { service, periods, licensing, poolRepo } = build();

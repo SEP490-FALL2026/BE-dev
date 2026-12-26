@@ -148,28 +148,19 @@ describe('the plan of a month of a subscription (SM-1.4; T-SM1)', () => {
     ]);
   });
 
-  it('VD-F1c keeps the saved 290,000 price when the October line price is 300,000', () => {
-    const { rows } = plan({
-      month: '2026-10-01',
-      seats: [seat({ monthlyPriceMinor: 300_000n, placements: [{ departmentId: A, from: '2026-01-01', to: null }] })],
-      prior: [
-        { assignmentId: 'seat-1', departmentId: A, appliedMinor: 0n, commitmentId: null, monthlyPriceMinor: 290_000n },
-      ],
-    });
-
-    expect(rows).toMatchObject([{ monthlyPriceMinor: 290_000n, amountMinor: 290_000n }]);
-  });
-
-  it('Q-1: the recorded price also holds when the line price of the seat is read again (line price of the plan is not applied to an existing row)', () => {
+  it.each([
+    ['VD-F1c', '2026-10-01', 290_000n, 300_000n],
+    ['Q-1', '2026-03-01', 500_000n, 800_000n],
+  ])('%s keeps the saved price when the price of the same line has changed', (_case, month, saved, live) => {
     const prior: PriorRow[] = [
-      { assignmentId: 'seat-1', departmentId: A, appliedMinor: 0n, commitmentId: null, monthlyPriceMinor: 500_000n },
+      { assignmentId: 'seat-1', departmentId: A, appliedMinor: 0n, commitmentId: null, monthlyPriceMinor: saved },
     ];
 
     const { rows } = plan({
-      month: '2026-03-01',
+      month,
       seats: [
         seat({
-          monthlyPriceMinor: 800_000n,
+          monthlyPriceMinor: live,
           placements: [{ departmentId: A, from: '2026-01-01', to: null }],
           held: { from: '2026-01-01', until: null },
         }),
@@ -177,7 +168,7 @@ describe('the plan of a month of a subscription (SM-1.4; T-SM1)', () => {
       prior,
     });
 
-    expect(rows).toMatchObject([{ monthlyPriceMinor: 500_000n, amountMinor: 500_000n }]);
+    expect(rows).toMatchObject([{ monthlyPriceMinor: saved, amountMinor: saved }]);
   });
 
   it('SM1-06: when the department no longer bears the commitment the row applies nothing, never the commitment of another Cost Center, and what it applied before is returned', () => {

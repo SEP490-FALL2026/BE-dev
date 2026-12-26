@@ -50,6 +50,18 @@ export interface MonthlyPoolSubscriptionFigure {
 export class SharedPoolLineRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  async allocationsInMonth(month: BusinessDate, subscriptionIds: readonly string[], tx?: DbTx) {
+    const rows = await (tx ?? this.prisma).seatMonthCharge.groupBy({
+      by: ['subscriptionId', 'assignmentId'],
+      where: { subscriptionId: { in: [...subscriptionIds] }, month: toDateColumn(month) },
+      _sum: { days: true },
+      _min: { monthlyPriceMinor: true },
+    });
+    return new Map(
+      rows.map((row) => [row.assignmentId, { days: row._sum.days ?? 0, price: row._min.monthlyPriceMinor }]),
+    );
+  }
+
   async invoiceVariancesByMonth(
     input: { organizationId: string; from: BusinessDate; until: BusinessDate },
     tx?: DbTx,

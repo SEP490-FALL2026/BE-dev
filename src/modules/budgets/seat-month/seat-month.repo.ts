@@ -58,18 +58,6 @@ export class SeatMonthRepo {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`seat-month:${subscriptionId}:${month}`}, 0))`;
   }
 
-  async allocationsInMonth(month: BusinessDate, subscriptionIds: readonly string[], tx?: DbTx) {
-    const rows = await (tx ?? this.prisma).seatMonthCharge.groupBy({
-      by: ['subscriptionId', 'assignmentId'],
-      where: { subscriptionId: { in: [...subscriptionIds] }, month: toDateColumn(month) },
-      _sum: { days: true },
-      _min: { monthlyPriceMinor: true },
-    });
-    return new Map(
-      rows.map((row) => [row.assignmentId, { days: row._sum.days ?? 0, price: row._min.monthlyPriceMinor }]),
-    );
-  }
-
   /** The rows of a subscription and a month, by assignment then department. */
   async ofSubscriptionMonth(tx: DbTx, subscriptionId: string, month: BusinessDate): Promise<SeatMonthChargeRecord[]> {
     const rows = await tx.seatMonthCharge.findMany({

@@ -83,6 +83,8 @@ describe('GET /seat-month-charges poolLines[] contract (e2e, no database)', () =
           invoiced: { amount: '0', currency: 'VND' },
           allocated: { amount: '3750000', currency: 'VND' },
           idleCost: { amount: '1250000', currency: 'VND' },
+          roleRight: { amount: '0', currency: 'VND' },
+          emergencySeat: { amount: '0', currency: 'VND' },
           idleCostByLabel: {
             missedAdjustment: { amount: '0', currency: 'VND' },
             reducible: { amount: '0', currency: 'VND' },
@@ -93,6 +95,7 @@ describe('GET /seat-month-charges poolLines[] contract (e2e, no database)', () =
           deviceLotPurchases: { amount: '0', currency: 'VND' },
           replacementKeys: { amount: '0', currency: 'VND' },
           unallocated: { amount: '1250000', currency: 'VND' },
+          unplaced: { amount: '0', currency: 'VND' },
           withoutCostCenter: { amount: '0', currency: 'VND' },
           flags: { NO_PRICE: false, NO_QUANTITY: false },
         },

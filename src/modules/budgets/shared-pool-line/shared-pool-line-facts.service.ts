@@ -8,7 +8,6 @@ import type { PoolAdjustmentWindows, SubscriptionPurchaseFacts } from '../../cat
 import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import type { PriorLineLockedTarget, SeatOfMonth } from '../../licensing/public/licensing-seat-month.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { SeatMonthRepo } from '../seat-month/seat-month.repo';
 import { LicenseLotCostService } from './license-lot-cost.service';
 import type { IdleCostByLabel } from './shared-pool-line-label.policy';
 import { lineMonthPrice } from './line-month-price.policy';
@@ -175,7 +174,6 @@ export class SharedPoolLineFactsService {
     private readonly seatLedger: SeatLedgerApi,
     private readonly lotCosts: LicenseLotCostService,
     private readonly catalog: CatalogApi,
-    private readonly seatMonths: SeatMonthRepo,
   ) {}
 
   /** Shared-pool lines for `month`, sorted by subscription id, up to `limit`. */
@@ -295,7 +293,7 @@ export class SharedPoolLineFactsService {
       (fact) => completed.has(fact.subscriptionId) && seatsBySub.has(fact.subscriptionId),
     );
     if (subscriptions.length === 0) return result;
-    const allocations = await this.seatMonths.allocationsInMonth(
+    const allocations = await this.poolRepo.allocationsInMonth(
       month,
       subscriptions.map((fact) => fact.subscriptionId),
       tx,

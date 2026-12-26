@@ -106,7 +106,6 @@ describe('SharedPoolLineFactsService — ledger & label (1) (W3-22 & B2-R7)', ()
       seatLedger as unknown as SeatLedgerApi,
       lotCosts as unknown as LicenseLotCostService,
       catalog as never,
-      { allocationsInMonth: jest.fn().mockResolvedValue(new Map()) } as never,
     );
 
     return { service, poolRepo, periods, licensing, organizationReads, seatLedger, catalog };

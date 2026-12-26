@@ -45,16 +45,22 @@ const seat = (n: number, heldUntil: string | null = null): SeatOfMonth => ({
   renewedEnd: null,
 });
 
-const build = (seats: SeatOfMonth[]) => {
+const build = (
+  seats: SeatOfMonth[],
+  { ran = false, monthlyPriceMinor = fact.monthlyPriceMinor, today = '2026-05-04' } = {},
+) => {
+  const allocationsInMonth = jest.fn().mockResolvedValue(new Map());
+  const subscriptionIdsWithRunsForMonth = jest.fn().mockResolvedValue(ran ? [fact.subscriptionId] : []);
   const service = new SharedPoolLineFactsService(
     {
       invoiceVariancesBySubscriptionMonth: jest.fn().mockResolvedValue([]),
-      subscriptionIdsWithRunsForMonth: jest.fn().mockResolvedValue([]),
+      subscriptionIdsWithRunsForMonth,
+      allocationsInMonth,
       seatMonthTotalsBySubscriptionMonth: jest.fn().mockResolvedValue([]),
       monthlyFigures: jest.fn().mockResolvedValue([]),
     } as unknown as SharedPoolLineRepo,
     {
-      getPurchaseFacts: jest.fn().mockResolvedValue([fact]),
+      getPurchaseFacts: jest.fn().mockResolvedValue([{ ...fact, monthlyPriceMinor }]),
       adjustmentWindowsOf: jest.fn().mockResolvedValue(new Map()),
       linesOfSubscriptions: jest.fn().mockResolvedValue(new Map()),
     } as unknown as SubscriptionPeriodApi,
@@ -65,7 +71,7 @@ const build = (seats: SeatOfMonth[]) => {
     } as unknown as LicensingSeatMonthApi,
     {
       getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }),
-      businessToday: jest.fn().mockResolvedValue('2026-05-04'),
+      businessToday: jest.fn().mockResolvedValue(today),
     } as unknown as OrganizationReadApi,
     {
       pricesOfMonth: jest.fn().mockResolvedValue(new Map()),
@@ -74,17 +80,16 @@ const build = (seats: SeatOfMonth[]) => {
     } as unknown as SeatLedgerApi,
     {} as unknown as LicenseLotCostService,
     { emergencySeatIntervals: jest.fn().mockResolvedValue([]) } as never,
-    { allocationsInMonth: jest.fn().mockResolvedValue(new Map()) } as never,
   );
 
-  return service;
+  return { service, allocationsInMonth, subscriptionIdsWithRunsForMonth };
 };
 
 describe('SharedPoolLineFactsService: vacancy of a line (budget-lite H4)', () => {
   it('reads the Claude Team example of April: 3 free at month end, 30 days vacant, idle cost 1.5m, 25 %', async () => {
     const seats = [...Array.from({ length: 7 }, (_, i) => seat(i)), seat(7, '2026-04-16')];
 
-    const [line] = await build(seats).reviewLinesOfMonth('2026-04-01');
+    const [line] = await build(seats).service.reviewLinesOfMonth('2026-04-01');
 
     expect(line).toMatchObject({
       planId: 'plan-1',
@@ -101,8 +106,30 @@ describe('SharedPoolLineFactsService: vacancy of a line (budget-lite H4)', () =>
   it('counts a seat held until the first day of the next month as held all month', async () => {
     const seats = Array.from({ length: 10 }, (_, i) => seat(i, '2026-05-01'));
 
-    const [line] = await build(seats).reviewLinesOfMonth('2026-04-01');
+    const [line] = await build(seats).service.reviewLinesOfMonth('2026-04-01');
 
     expect(line).toMatchObject({ vacantSeatsAtMonthEnd: 0, trailingVacantDays: 0, endedSeats: [] });
+  });
+});
+
+describe('the unplaced cost of shared-pool seats', () => {
+  it('VD-F2b reports zero unplaced cost and reads no allocations before the month is charged', async () => {
+    const { service, allocationsInMonth, subscriptionIdsWithRunsForMonth } = build([seat(1)], { today: '2026-12-05' });
+    const [line] = await service.linesOfMonth('2026-11-01', fact.subscriptionId);
+    expect(subscriptionIdsWithRunsForMonth).toHaveBeenCalledWith('org-1', '2026-11-01', undefined);
+    expect(allocationsInMonth).not.toHaveBeenCalled();
+    expect(line.unplacedMinor).toBe(0n);
+  });
+
+  it('VD-F2e rounds two unplaced days on different rights independently', async () => {
+    const { service } = build(
+      [
+        { ...seat(1, '2026-10-02'), heldFrom: '2026-10-01' },
+        { ...seat(2, '2026-10-03'), heldFrom: '2026-10-02' },
+      ],
+      { ran: true, monthlyPriceMinor: 310_016n, today: '2026-12-05' },
+    );
+    const [line] = await service.linesOfMonth('2026-10-01', fact.subscriptionId);
+    expect(line.unplacedMinor).toBe(20_002n);
   });
 });
