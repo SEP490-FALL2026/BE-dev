@@ -315,6 +315,8 @@ export interface RightFacts {
   /** K1, K2 and K5 have a revocation; K3 and K4 do not (yet). */
   revocable: boolean;
   provisioningType: string;
+  validUntil: BusinessDate | null;
+  openInRenewalChain: string | null;
 }
 
 export interface RevocationFacts {
@@ -334,6 +336,9 @@ export function namedRightsRefusal(named: readonly string[], rights: readonly Ri
   for (const id of named) {
     const right = byId.get(id);
     if (!right) return { code: 'ASSIGNMENT_NOT_AVAILABLE', details: { assignmentId: id } };
+    if (right.validUntil !== null && right.openInRenewalChain === null) {
+      return { code: 'ASSIGNMENT_NOT_AVAILABLE', details: { assignmentId: id } };
+    }
     if (!right.revocable)
       return {
         code: 'REVOCATION_NOT_SUPPORTED',
@@ -356,11 +361,20 @@ export function revocationSelection(facts: RevocationFacts): {
   const byId = new Map(facts.rights.map((right) => [right.assignmentId, right]));
   let selected: string[];
   if (facts.named === undefined) {
-    selected = facts.rights.filter((right) => right.revocable).map((right) => right.assignmentId);
+    selected = facts.rights
+      .filter((right) => right.revocable && right.validUntil === null)
+      .map((right) => right.assignmentId);
   } else {
-    selected = [...new Set(facts.named)];
-    const named = namedRightsRefusal(selected, facts.rights);
+    const named = namedRightsRefusal(facts.named, facts.rights);
     if (named) return none(named);
+    selected = [
+      ...new Set(
+        facts.named.map((id) => {
+          const right = byId.get(id);
+          return right?.validUntil === null ? id : (right?.openInRenewalChain ?? id);
+        }),
+      ),
+    ];
   }
   if (selected.length === 0) return none({ code: 'NOTHING_TO_REVOKE' });
   if (!facts.lockRecorded && !facts.lockGiven) return none({ code: 'ACCOUNT_LOCK_NOT_RECORDED' });

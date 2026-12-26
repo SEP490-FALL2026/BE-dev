@@ -175,6 +175,8 @@ describe('the revocations of the rights', () => {
     subscriptionId: null,
     revocable: true,
     provisioningType: 'K2',
+    validUntil: null,
+    openInRenewalChain: null,
     ...extra,
   });
   const rights = [right('a'), right('b'), right('c')];
@@ -205,6 +207,20 @@ describe('the revocations of the rights', () => {
     expect(code(revoke({ rights: [right('k4', { revocable: false, provisioningType: 'K4' })] }).refusal)).toBe(
       'NOTHING_TO_REVOKE',
     );
+  });
+
+  it('VD-G4d refuses the K1 right ending at the close of its paid term', () => {
+    const rights = [right('chatgpt', { provisioningType: 'K1', validUntil: '2026-12-21' })];
+    expect(code(revoke({ rights }).refusal)).toBe('NOTHING_TO_REVOKE');
+    expect(code(revoke({ rights, named: ['chatgpt'] }).refusal)).toBe('ASSIGNMENT_NOT_AVAILABLE');
+  });
+
+  it('VD-G4e refuses a named ended right with no open renewal carry even if another right is open', () => {
+    const rights = [right('ended', { validUntil: '2027-01-01' }), right('request-continuation')];
+    expect(revoke({ rights, named: ['ended'] }).refusal).toEqual({
+      code: 'ASSIGNMENT_NOT_AVAILABLE',
+      details: { assignmentId: 'ended' },
+    });
   });
 
   it('skips a seat that has no revocation unless it is named', () => {

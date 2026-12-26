@@ -3,7 +3,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
+import { NOT_PENDING_IN_PLACE, SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
 import type {
   HeldSoftware,
   ProvisioningKind,
@@ -177,21 +177,7 @@ export class RevocationReadRepo {
 
   /** How many personal seats each of these people holds on `day` or will, in one statement (the people with none are absent). */
   async countPersonalSeats(employeeIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<Map<string, number>> {
-    if (employeeIds.length === 0) return new Map();
-    const rows = await (tx ?? this.prisma).licenseAssignment.groupBy({
-      by: ['employeeId'],
-      where: {
-        employeeId: { in: [...employeeIds] },
-        kind: 'PERSONAL',
-        failedAt: null,
-        cancelledAt: null,
-        OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
-        ...NOT_PENDING_IN_PLACE,
-      },
-      _count: { _all: true },
-    });
-
-    return new Map(rows.map((row) => [row.employeeId, row._count._all]));
+    return this.countDepartureRights(employeeIds, day, { withoutCompletedTask: false }, tx);
   }
 
   /**
@@ -204,22 +190,7 @@ export class RevocationReadRepo {
     day: BusinessDate,
     tx?: DbTx,
   ): Promise<Map<string, number>> {
-    if (employeeIds.length === 0) return new Map();
-    const rows = await (tx ?? this.prisma).licenseAssignment.groupBy({
-      by: ['employeeId'],
-      where: {
-        employeeId: { in: [...employeeIds] },
-        kind: 'PERSONAL',
-        failedAt: null,
-        cancelledAt: null,
-        OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
-        ...NOT_PENDING_IN_PLACE,
-        provisioningTasks: { none: { kind: 'REVOKE', status: 'COMPLETED' } },
-      },
-      _count: { _all: true },
-    });
-
-    return new Map(rows.map((row) => [row.employeeId, row._count._all]));
+    return this.countDepartureRights(employeeIds, day, { withoutCompletedTask: true }, tx);
   }
 
   /**
@@ -227,24 +198,51 @@ export class RevocationReadRepo {
    * seats counted by {@link countPersonalSeatsWithoutCompletedTask}, narrowed to a kind. What tells that a person still uses the mailbox
    * (K1) while their departure waits to lock it for good (`B-1`, `QĐ-110e`).
    */
-  countPersonalSeatsOfKindWithoutCompletedTask(
+  async countPersonalSeatsOfKindWithoutCompletedTask(
     employeeId: string,
     kind: ProvisioningKind,
     day: BusinessDate,
     tx?: DbTx,
   ): Promise<number> {
-    return (tx ?? this.prisma).licenseAssignment.count({
-      where: {
-        employeeId,
-        kind: 'PERSONAL',
-        failedAt: null,
-        cancelledAt: null,
-        OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
-        ...NOT_PENDING_IN_PLACE,
-        plan: { provisioningType: kind },
-        provisioningTasks: { none: { kind: 'REVOKE', status: 'COMPLETED' } },
-      },
-    });
+    const counts = await this.countDepartureRights([employeeId], day, { withoutCompletedTask: true, kind }, tx);
+    return counts.get(employeeId) ?? 0;
+  }
+
+  /** Count only the last held assignment of each contiguous same-holder subscription renewal chain. */
+  private async countDepartureRights(
+    employeeIds: readonly string[],
+    day: BusinessDate,
+    filter: { withoutCompletedTask: boolean; kind?: ProvisioningKind },
+    tx?: DbTx,
+  ): Promise<Map<string, number>> {
+    if (employeeIds.length === 0) return new Map();
+    const incomplete = filter.withoutCompletedTask
+      ? Prisma.sql`AND NOT EXISTS (
+      SELECT 1 FROM provisioning_tasks t WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND t.status = 'COMPLETED'
+    )`
+      : Prisma.empty;
+    const planKind = filter.kind
+      ? Prisma.sql`AND EXISTS (
+      SELECT 1 FROM plans p WHERE p.id = a.plan_id AND p.provisioning_type = ${filter.kind}::"ProvisioningType"
+    )`
+      : Prisma.empty;
+    const rows = await (tx ?? this.prisma).$queryRaw<{ employee_id: string; total: number }[]>`
+      SELECT a.employee_id::text, count(*)::int AS total
+        FROM license_assignments a
+       WHERE a.employee_id = ANY(${[...employeeIds]}::uuid[])
+         AND a.kind = 'PERSONAL' AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+         AND (a.valid_until IS NULL OR a.valid_until > ${day}::date)
+         AND ${SQL_NOT_PENDING_IN_PLACE}
+         AND NOT EXISTS (
+           SELECT 1 FROM license_assignments successor
+            WHERE successor.predecessor_id = a.id AND successor.valid_from = a.valid_until
+              AND successor.employee_id = a.employee_id AND successor.kind = 'PERSONAL'
+              AND successor.source = 'RENEWAL_CARRY' AND successor.failed_at IS NULL AND successor.cancelled_at IS NULL
+         )
+         ${incomplete} ${planKind}
+       GROUP BY a.employee_id`;
+
+    return new Map(rows.map((row) => [row.employee_id, row.total]));
   }
 
   /**

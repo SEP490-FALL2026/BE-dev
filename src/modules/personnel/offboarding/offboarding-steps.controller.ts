@@ -99,7 +99,7 @@ export class OffboardingStepsController {
   @ApiSuccessResponse(OffboardingRevocationsOpenedResponseDto, {
     message: 'OFFBOARDING_CASE.REVOCATIONS_OPENED',
     description:
-      'A task of the queue was made for each right chosen (all revocable seats held when none is named), after the lock of the company account is recorded or together with it, with the standard reason of a departure (and the note the IT Admin adds); the server counts the rights. The seats stay whole until each task is done; nothing is transferred to anyone. A seat that already has an open revocation task gets the departure reason added to that task instead of opening a second task.',
+      'A task of the queue was made for each chosen right, after the lock of the company account is recorded or together with it, with the standard reason of a departure and the note the IT Admin adds. If none is named, only revocable seats with no recorded end are selected. Naming a seat with a recorded end selects the sole open seat in its subscription renewal chain, when one is available. A seat that already has an open revocation task gets the departure reason added to that task.',
   })
   @ApiErrorResponses(
     ...COMMON,
