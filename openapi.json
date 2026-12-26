@@ -85795,7 +85795,7 @@
             }
           },
           "403": {
-            "description": "The credential is not an AI collector’s (DEVICE.WRONG_COLLECTOR_KIND), the holder has not acknowledged the notice (DEVICE.NOT_ACKNOWLEDGED) or collection was stopped (DEVICE.COLLECTION_STOPPED).",
+            "description": "The credential is not an AI collector’s (DEVICE.WRONG_COLLECTOR_KIND), the holder has not acknowledged the notice (DEVICE.NOT_ACKNOWLEDGED), collection was stopped (DEVICE.COLLECTION_STOPPED), or the batch includes account entries without acknowledged account-identity collection (DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -85829,6 +85829,17 @@
                       "error": {
                         "code": "DEVICE.COLLECTION_STOPPED",
                         "message": "Collection from this machine was stopped.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED": {
+                    "summary": "The holder has not acknowledged the notice that covers AI account identity.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED",
+                        "message": "The holder has not acknowledged the notice that covers AI account identity.",
                         "requestId": "req_example"
                       }
                     }
@@ -153531,7 +153542,28 @@
                       "tool": { "type": "string", "enum": ["CLAUDE_CODE", "CODEX", "ANTIGRAVITY_CLI"] },
                       "coverage": { "type": "string", "enum": ["COVERED", "PARTIAL", "NOT_OBSERVABLE"] },
                       "responses": { "type": "integer", "minimum": 0, "maximum": 1000000 },
-                      "totalTokens": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                      "totalTokens": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                      "accounts": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "ref": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 254,
+                              "format": "email",
+                              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                              "nullable": true
+                            },
+                            "responses": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+                            "totalTokens": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                          },
+                          "required": ["ref", "email", "responses", "totalTokens"],
+                          "additionalProperties": false
+                        }
+                      }
                     },
                     "required": ["tool", "coverage", "responses", "totalTokens"],
                     "additionalProperties": false

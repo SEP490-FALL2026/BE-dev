@@ -6,6 +6,7 @@ import type { DeviceIntakeContext } from '../../devices/public/devices.types';
 import { AllowlistFactsService } from '../allowlist/allowlist-facts.service';
 import {
   DeviceAcceptWindowChangedError,
+  DeviceAccountIdentityNotAcknowledgedError,
   DeviceCollectionStoppedError,
   DeviceNotAcknowledgedError,
   DeviceToolStatusNotAcknowledgedError,
@@ -75,6 +76,12 @@ export class AiUsageBatchService {
       }
       if (context.acknowledgedFrom !== null && context.acknowledgedFrom.getTime() > input.acceptFromAt.getTime()) {
         throw new DeviceAcceptWindowChangedError();
+      }
+      if (
+        !context.accountIdentityAcknowledged &&
+        input.days.some((day) => day.tools.some((tool) => tool.accounts !== undefined))
+      ) {
+        throw new DeviceAccountIdentityNotAcknowledgedError();
       }
       const verdicts = await this.judgeBatchDays(tx, context, input, now);
       await this.recordUnlistedTools(tx, context.organizationId, input.days, verdicts, now);

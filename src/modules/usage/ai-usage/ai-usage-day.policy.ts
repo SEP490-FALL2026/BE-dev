@@ -9,11 +9,19 @@ export const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 export type UsageCoverageName = 'COVERED' | 'PARTIAL' | 'NOT_OBSERVABLE';
 
+export interface UsageAccountInput {
+  ref: string;
+  email: string | null;
+  responses: number;
+  totalTokens: number;
+}
+
 export interface UsageToolInput {
   tool: AiToolKey;
   coverage: UsageCoverageName;
   responses: number;
   totalTokens: number;
+  accounts?: readonly UsageAccountInput[] | undefined;
 }
 
 export interface UsageDayInput {

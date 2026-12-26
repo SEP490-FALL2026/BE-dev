@@ -11,6 +11,7 @@ import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examp
 import { DeviceCredentialRevokedError, DeviceNotFoundError } from '../../devices/public/devices.errors';
 import {
   DeviceAcceptWindowChangedError,
+  DeviceAccountIdentityNotAcknowledgedError,
   DeviceCollectionStoppedError,
   DeviceNotAcknowledgedError,
   DeviceToolStatusNotAcknowledgedError,
@@ -33,6 +34,9 @@ export function toUsageApiException(error: unknown): unknown {
   if (error instanceof DeviceToolStatusNotAcknowledgedError) {
     return refuse(HttpStatus.FORBIDDEN, 'DEVICE.TOOL_STATUS_NOT_ACKNOWLEDGED', error.message);
   }
+  if (error instanceof DeviceAccountIdentityNotAcknowledgedError) {
+    return refuse(HttpStatus.FORBIDDEN, 'DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED', error.message);
+  }
   if (error instanceof DeviceAcceptWindowChangedError) {
     return refuse(HttpStatus.CONFLICT, 'DEVICE.ACCEPT_WINDOW_CHANGED', error.message);
   }
@@ -50,6 +54,7 @@ export const USAGE_ERROR_EXAMPLES = {
   NOT_ACKNOWLEDGED: example(new DeviceNotAcknowledgedError()),
   COLLECTION_STOPPED: example(new DeviceCollectionStoppedError()),
   TOOL_STATUS_NOT_ACKNOWLEDGED: example(new DeviceToolStatusNotAcknowledgedError()),
+  ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED: example(new DeviceAccountIdentityNotAcknowledgedError()),
   ACCEPT_WINDOW_CHANGED: example(new DeviceAcceptWindowChangedError()),
   DEVICE_NOT_FOUND: example(new DeviceNotFoundError()),
   CREDENTIAL_REVOKED: example(new DeviceCredentialRevokedError()),

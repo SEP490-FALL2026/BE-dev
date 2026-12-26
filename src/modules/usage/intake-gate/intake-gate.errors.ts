@@ -22,6 +22,14 @@ export class DeviceToolStatusNotAcknowledgedError extends Error {
   }
 }
 
+/** The notice in force does not cover AI account identity (or has not been acknowledged), so account breakdown is refused. */
+export class DeviceAccountIdentityNotAcknowledgedError extends Error {
+  constructor() {
+    super('The holder has not acknowledged the notice that covers AI account identity.');
+    this.name = 'DeviceAccountIdentityNotAcknowledgedError';
+  }
+}
+
 /** The registration was re-acknowledged after the tool built this batch, moving the acceptance window forward. */
 export class DeviceAcceptWindowChangedError extends Error {
   constructor() {
