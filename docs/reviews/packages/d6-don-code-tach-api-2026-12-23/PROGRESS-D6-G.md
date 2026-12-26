@@ -76,6 +76,8 @@ VD-G5f đỏ trên mã cũ với cả hai dữ kiện sát ngưỡng sức chứ
 
 Kiểm tại máy đã qua 17 unit test, 21 ca integration G3 và ngày cuối, cùng 18 ca hồi quy hoàn tất thu hồi. Lint, typecheck và kiểm tra dependency đã qua. CI và nightly chạy trên nhánh này trước khi gộp.
 
+CI nhánh G1 phát hiện VD-47(b) của điều chuyển còn kỳ vọng `REVOKING` cho quyền K2 sau khi hoàn tất thu hồi. Theo G3, quyền gốc đã kết thúc vào ngày hoàn tất và bản gia hạn chưa bắt đầu đã bị hủy, nên ảnh điều chuyển trả `ENDED`. Ca kiểm đối chiếu cả trạng thái tác vụ và hai mốc trong PostgreSQL. Toàn bộ 15 ca của suite điều chuyển và gia hạn seat khẩn cấp đã qua tại máy.
+
 ## GAP
 
 | Mã  | Mục và tệp | Kết quả quan sát | Xử lý |
