@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { GroupHarness } from '../../support/group-harness';
-import { pretendBusinessToday } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 
 const h = new GroupHarness();
 
@@ -16,11 +16,12 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
-    setDay('2026-06-15');
+    setDay(dayOfTestYear('06-15', h.year));
     subscriptionId = await h.subscription(20);
-    await h.ctx.sql.query(`UPDATE subscriptions SET start_date = '2026-01-01', end_date = '2027-12-31' WHERE id = $1`, [
-      subscriptionId,
-    ]);
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET start_date = '${dayOfTestYear('01-01', h.year)}', end_date = '${dayOfTestYear('12-31', h.next)}' WHERE id = $1`,
+      [subscriptionId],
+    );
     planId = await h.planOf(subscriptionId);
   }, 240000);
 
@@ -69,31 +70,34 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
   };
 
   it('VD-19 & VD-19b (MUT-12): omitted K2 submitted 15/06/2026 and granted 05/07/2026 ends on 31/12/2026', async () => {
-    setDay('2026-06-15');
+    setDay(dayOfTestYear('06-15', h.year));
     const unit = await makeUnit('TUY-19B');
     const sent = await h.sent(unit.member, planId);
 
     expect(sent).toMatchObject({ termMonths: 7, termUntilYearEnd: true, expectedEndDate: null });
     expect(sent.pricing).toMatchObject({ amount: { amount: '7000000' }, nextYearAmount: null });
 
-    const granted = await approveAndGrant(sent.id, unit, '2026-07-05');
-    expect(granted.expectedEndDate).toBe('2026-12-31');
+    const granted = await approveAndGrant(sent.id, unit, dayOfTestYear('07-05', h.year));
+    expect(granted.expectedEndDate).toBe(dayOfTestYear('12-31', h.year));
   });
 
   it('VD-19d (MUT-23): omitted K2 submitted 20/12/2026 (term_months 1) and granted 05/01/2027 runs 1 month to 04/02/2027', async () => {
-    setDay('2026-12-20');
+    setDay(dayOfTestYear('12-20', h.year));
     const unit = await makeUnit('TUY-19D');
     const sent = await h.sent(unit.member, planId);
 
     expect(sent).toMatchObject({ termMonths: 1, termUntilYearEnd: true, expectedEndDate: null });
-    await h.ctx.sql.query(`UPDATE access_requests SET submitted_at = '2026-12-20T05:00:00Z' WHERE id = $1`, [sent.id]);
+    await h.ctx.sql.query(
+      `UPDATE access_requests SET submitted_at = '${dayOfTestYear('12-20', h.year)}T05:00:00Z' WHERE id = $1`,
+      [sent.id],
+    );
 
-    const granted = await approveAndGrant(sent.id, unit, '2027-01-05');
-    expect(granted.expectedEndDate).toBe('2027-02-04');
+    const granted = await approveAndGrant(sent.id, unit, dayOfTestYear('01-05', h.next));
+    expect(granted.expectedEndDate).toBe(dayOfTestYear('02-04', h.next));
   });
 
   it('VD-19f: supplement with termMonths: 5 clears termUntilYearEnd and updates term_months to 5', async () => {
-    setDay('2026-06-15');
+    setDay(dayOfTestYear('06-15', h.year));
     const unit = await makeUnit('TUY-19F');
     const sent = await h.sent(unit.member, planId);
     expect(sent).toMatchObject({ termMonths: 7, termUntilYearEnd: true });
@@ -111,11 +115,11 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
   });
 
   it('VD-21d & VD-24: group request submitted 15/06/2026 without termMonths caps per person (contract 30/09 = 4m, staff = 7m) and refuses null', async () => {
-    setDay('2026-06-15');
+    setDay(dayOfTestYear('06-15', h.year));
     const unit = await makeUnit('TUY-21D');
     const [intern, staff] = await h.colleagues(unit, 2);
     await h.ctx.sql.query(
-      `UPDATE employees SET hire_date = '2020-01-01', employment_type = 'INTERN', contract_end_date = '2026-09-30' WHERE id = $1`,
+      `UPDATE employees SET hire_date = '2020-01-01', employment_type = 'INTERN', contract_end_date = '${dayOfTestYear('09-30', h.year)}' WHERE id = $1`,
       [intern.employeeId],
     );
     await h.ctx.sql.query(`UPDATE employees SET hire_date = '2020-01-01' WHERE id = $1`, [staff.employeeId]);
@@ -148,12 +152,12 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
   });
 
   it('VD-26: renewal on 15/12/2026 for K2 seat ending 31/12/2026 without months starts 01/01/2027, 12 months, ends 31/12/2027', async () => {
-    setDay('2026-06-15');
+    setDay(dayOfTestYear('06-15', h.year));
     const unit = await makeUnit('TUY-26');
     const sent = await h.sent(unit.member, planId);
-    const { assignmentId } = await approveAndGrant(sent.id, unit, '2026-07-05');
+    const { assignmentId } = await approveAndGrant(sent.id, unit, dayOfTestYear('07-05', h.year));
 
-    setDay('2026-12-15');
+    setDay(dayOfTestYear('12-15', h.year));
     const renewed = h.dataOf<{
       request: {
         termMonths: number | null;
@@ -171,7 +175,7 @@ describe('termUntilYearEnd end-to-end rules (SPEC 1.7 §4.3, VD-19..VD-26)', () 
     expect(renewed).toMatchObject({
       termMonths: 12,
       termUntilYearEnd: true,
-      renewal: { newExpectedEndDate: '2027-12-31' },
+      renewal: { newExpectedEndDate: dayOfTestYear('12-31', h.next) },
     });
   });
 });

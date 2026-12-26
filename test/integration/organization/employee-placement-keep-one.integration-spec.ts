@@ -1,4 +1,5 @@
 import { Client } from 'pg';
+import { addDays } from '../../../src/core/business-date';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import { DepartmentHarness } from '../../support/department-harness';
 import { waitForLockWaiters } from '../../support/lock-wait';
@@ -85,7 +86,7 @@ describe('employee_placements_keep_one trigger (INV-20) (integration, real Postg
     );
     const firstPlacementId = rows[0].id;
 
-    const futureFrom = '2027-01-01';
+    const futureFrom = addDays(today, 1);
     // Close the first placement at futureFrom to satisfy employee_placements_no_overlap
     await h.ctx.sql.query('UPDATE employee_placements SET valid_to = $2::date WHERE id = $1', [
       firstPlacementId,
