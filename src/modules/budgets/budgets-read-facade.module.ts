@@ -3,7 +3,7 @@ import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { CatalogPricingFacadeModule } from '../catalog/catalog-pricing-facade.module';
 import { LicensingSeatMonthFacadeModule } from '../licensing/licensing-seat-month-facade.module';
 import { OrganizationModule } from '../organization/organization.module';
-import { BudgetsPersistenceModule } from './budgets-persistence.module';
+import { BudgetsPersistenceFacadeModule } from './budgets-persistence-facade.module';
 import { BudgetsReadApi } from './public/budgets-read.api';
 import { NextYearKeptContributions } from './public/budgets.extension-points';
 import { RunningUncommittedFactsService } from './running-uncommitted/running-uncommitted-facts.service';
@@ -16,11 +16,11 @@ import { RunningUncommittedRepo } from './running-uncommitted/running-uncommitte
     OrganizationModule,
     CatalogPricingFacadeModule,
     LicensingSeatMonthFacadeModule,
-    BudgetsPersistenceModule,
+    BudgetsPersistenceFacadeModule,
   ],
   providers: [RunningUncommittedRepo, RunningUncommittedFactsService, BudgetsReadApi, NextYearKeptContributions],
   exports: [
-    BudgetsPersistenceModule,
+    BudgetsPersistenceFacadeModule,
     RunningUncommittedRepo,
     RunningUncommittedFactsService,
     BudgetsReadApi,

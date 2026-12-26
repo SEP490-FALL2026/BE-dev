@@ -26,8 +26,8 @@ import { BlockAnnouncementService } from '../../../src/modules/personnel/departu
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
+import { historicalSpendOf } from '../../support/seed-historical-spend';
 import {
-  expectHistoricalSpend,
   queryVd2NextYear,
   queryVd45InvoicePdfs,
   queryVd7ClaudeTeam,
@@ -40,8 +40,7 @@ import {
 } from '../../support/seed-v6-queries';
 import { queryVdA27TransferPhases } from '../../support/seed-d2-queries';
 
-// A-04 (RA-08): the seed CLI reaches disposable PostgreSQL through a delayed relay with the production transaction timeout.
-// This catches P2028 regressions from transactions whose sequential statements grow with the fixture.
+// A-04 (RA-08): the slow relay and production timeout catch P2028 from transactions that grow with the fixture.
 /** SEED-TABLE §6, as the real seed of 01/12/2026 gave it (the states and counts do not depend on the day). */
 const EXPECTED_COUNTS = {
   departments: 6,
@@ -621,8 +620,10 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(Math.abs(diff)).toBeLessThanOrEqual(spent * 0.05);
     });
 
-    it('L #98 records the historical seat charges of DES and FIN and the paid historical invoices', () =>
-      expectHistoricalSpend(ctx, year));
+    it('L #98 records the historical seat charges and paid invoices', async () => {
+      const { actual, expected } = await historicalSpendOf(ctx, year);
+      expect(actual).toEqual(expected);
+    });
 
     it('VD-12: keeps realistic annual ceilings (<= 1.2x allocated + sharedPoolReserve) and D0 shared pool near-exhausted [85%-95%]', async () => {
       for (const row of await queryVd12Ceilings(ctx, getJson, year)) {

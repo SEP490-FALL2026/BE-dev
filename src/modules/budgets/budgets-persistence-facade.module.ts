@@ -12,4 +12,4 @@ import { SharedPoolLineRepo } from './shared-pool-line/shared-pool-line.repo';
   providers: [BudgetFactsRepo, BudgetYearLockRepo, CommitmentRepo, InvoiceRepo, SharedPoolLineRepo],
   exports: [BudgetFactsRepo, BudgetYearLockRepo, CommitmentRepo, InvoiceRepo, SharedPoolLineRepo],
 })
-export class BudgetsPersistenceModule {}
+export class BudgetsPersistenceFacadeModule {}
