@@ -12,6 +12,8 @@ import type {
   SubscriptionPurchaseFacts,
 } from './subscription-period.types';
 
+export { isLineServingOn } from '../line-serving/line-serving.policy';
+
 /**
  * The periods of the subscriptions as the renewal of a subscription (licensing, EP-11) reads and continues them: the milestone,
  * the price, the seats bought and the chain of periods (`QĐ-16`). The renewal decides nothing here; the catalog only records the

@@ -306,3 +306,11 @@ export function roleRightForecastMinor(input: {
   const start = monthBoundsOf(input.today).start;
   return input.monthlyMinor * BigInt(calendarMonthsIn({ start, lastHeldOn: input.lastDay, year: input.year }));
 }
+export function runningMonthEstimateMinor(
+  lines: readonly { bought: number; heldByDepartments: number; monthlyMinor: bigint | null }[],
+): bigint {
+  return lines.reduce(
+    (total, line) => total + BigInt(Math.max(0, line.bought - line.heldByDepartments)) * (line.monthlyMinor ?? 0n),
+    0n,
+  );
+}

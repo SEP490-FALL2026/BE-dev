@@ -41,3 +41,16 @@ VD-F3 thấy khoản năm ngày 01/12 của kỳ mới ghi ngày 15/12. VD-F3c t
 ## F5 — trạng thái duyệt của phòng có Unit Cost Center
 
 VD-F5 kiểm API trả `409 BUDGET_CYCLE.LOCKED` sau khi hai phòng có Unit Cost Center đã được duyệt, dù một phòng đang hoạt động chưa có Unit Cost Center. VD-F5b kiểm tập rỗng và tập chỉ có phòng chưa có Unit Cost Center đều chưa được duyệt. VD-F5c kiểm phòng bắt đầu có hiệu lực năm sau chỉ ảnh hưởng đến năm sau. Cả ba biến thể MUT-F5 đều bị ca tương ứng phát hiện. Hai suite PostgreSQL qua 8 ca, suite unit qua 42 ca.
+
+## F12 — số tiền kho khả dụng khi chuyển sang phòng
+
+- VD-F12 xác nhận lại khi quỹ thay đổi sau lúc xin mã. Ngày 30/11, chuyển 500.000 đ bị từ chối vì ước tính tháng 11 là 600.000 đ và chỉ còn 400.000 đ.
+- VD-F12b kiểm ngày 01/11, xin mã 400.001 đ bị từ chối, xin mã và xác nhận đúng 400.000 đ thành công. Mỗi ca đặt lại quỹ hữu hiệu trước khi gọi API.
+- VD-F12c kiểm năm sau không dùng tháng đang chạy. VD-F12d kiểm năm seat chưa có người giữ vẫn tính 1.500.000 đ và chỉ tính kỳ đang phục vụ.
+- MUT-F12 bỏ phần tháng hiện tại, chia theo ngày hoặc bỏ thuê bao chưa có người giữ đều làm ca tương ứng nhận 201 thay vì 422.
+
+Theo SPEC F12, ca VD-9 của `budget-pool-transfer.integration-spec.ts` giữ thêm một đồng cho seat tháng 12 và kiểm `runningMonthEstimate`. Hai suite PostgreSQL qua 13 ca, hai suite unit qua 24 ca.
+
+CI hợp đồng HTTP của F2 phát hiện dữ liệu giả lập chưa có `roleRight`, `emergencySeat` và `unplaced`. Fixture đã bổ sung đủ ba trường do dịch vụ trả. Ca HTTP của `seat-month-charges` đã qua tại máy.
+
+GAP-F1 tại `seed-rerun.integration-spec.ts`, [CI 51941876080](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51941876080). VD-3 lệch 33.909.000 đ so với ngưỡng 1.559.850 đ, VD-12 dùng 191,49% quỹ kho. Seed ghi dấu đã chốt cho tháng chưa sinh dòng tiền seat và chỉ xếp phòng từ ngày seed cho phần lớn người giữ. L #98 sửa đồng thời lịch xếp phòng và việc ghi tiền tháng. Phần này được tách và kiểm trước khi tích hợp F. Giữ các ngưỡng của `seed-rerun`.

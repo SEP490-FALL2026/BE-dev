@@ -5,6 +5,7 @@ import type {
   CostCenterPosition,
   RequestMismatch,
   ShapeRefusal,
+  SharedPoolPosition,
 } from './budget-adjustment.types';
 
 /**
@@ -50,7 +51,7 @@ export function judgeAdjustment(input: {
   shape: AdjustmentShape;
   /** The Cost Center that gives, with its figures now; null when it has no budget of the year. */
   from: CostCenterPosition | null;
-  pool: { remainingMinor: bigint; spentMinor: bigint } | null;
+  pool: SharedPoolPosition | null;
 }): AdjustmentVerdict {
   const { shape } = input;
   if (shape.kind === 'FROM_SHARED_POOL') return poolWithdrawal(shape.amountMinor, input.pool);
@@ -78,11 +79,8 @@ export function judgeAdjustment(input: {
     : { kind: 'OK' };
 }
 
-function poolWithdrawal(
-  amountMinor: bigint,
-  pool: { remainingMinor: bigint; spentMinor: bigint } | null,
-): AdjustmentVerdict {
-  const position = pool ?? { remainingMinor: 0n, spentMinor: 0n };
+function poolWithdrawal(amountMinor: bigint, pool: SharedPoolPosition | null): AdjustmentVerdict {
+  const position = pool ?? { remainingMinor: 0n, spentMinor: 0n, runningMonthEstimateMinor: 0n };
   return amountMinor > position.remainingMinor ? { kind: 'OVER_POOL_REMAINING', ...position } : { kind: 'OK' };
 }
 

@@ -57,6 +57,7 @@ import { StockReviewLotRowsService } from './stock-review/stock-review-lot-rows.
 import { StockReviewService } from './stock-review/stock-review.service';
 import { RoleRightForecastService } from './shared-pool-line/role-right-forecast.service';
 import { SharedPoolLineFactsService } from './shared-pool-line/shared-pool-line-facts.service';
+import { RunningMonthPoolEstimateService } from './shared-pool-line/running-month-pool-estimate.service';
 import { LicenseLotChargeRepo } from './shared-pool-line/license-lot-charge.repo';
 import { LicenseLotCostService } from './shared-pool-line/license-lot-cost.service';
 import { LicenseLotInvoiceLedgerService } from './invoice/license-lot-invoice-ledger.service';
@@ -362,6 +363,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     InvoiceYearApplicationRepo,
     K1YearStartApplicationService,
     SharedPoolLineFactsService,
+    RunningMonthPoolEstimateService,
     RoleRightForecastService,
     SharedPoolLineAlertService,
     StockReviewLotRowsService,

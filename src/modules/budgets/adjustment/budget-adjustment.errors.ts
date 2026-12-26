@@ -56,8 +56,11 @@ export class BudgetAdjustmentOverPoolRemainingError extends Error {
   constructor(
     readonly remainingMinor: bigint,
     readonly spentMinor: bigint,
+    readonly runningMonthEstimateMinor: bigint,
   ) {
-    super('The transfer would leave the shared pool with less than it has already spent.');
+    super(
+      'The transfer would leave the shared pool with less than its ended-month spending and running-month estimate.',
+    );
     this.name = 'BudgetAdjustmentOverPoolRemainingError';
   }
 }
