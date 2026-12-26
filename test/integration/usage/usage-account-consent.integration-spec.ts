@@ -1,5 +1,5 @@
+import { PrismaService } from '../../../src/infrastructure/database/prisma.service';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import { CredentialRepo } from '../../../src/modules/devices/credential/credential.repo';
 import { DevicesApi } from '../../../src/modules/devices/public/devices.api';
 import { ApiAccount } from '../../support/api-accounts';
 import { DevicesHarness, NOTICE_TEXT, type SessionWire } from '../../support/devices-harness';
@@ -146,16 +146,36 @@ describe('account identity consent in collector session and intake context (inte
     const person = await holder();
     const { token } = await h.collected(person, vOff);
 
-    const repo = h.ctx.app.get(CredentialRepo);
+    const prisma = h.ctx.app.get(PrismaService);
     const firstQueryDone = deferred();
     const resumeSession = deferred();
-    const original = repo.intakeFacts.bind(repo);
-    const spy = jest.spyOn(repo, 'intakeFacts').mockImplementation(async (credId: string) => {
-      const result = await original(credId);
-      firstQueryDone.resolve();
-      await resumeSession.promise;
+    const originalQueryRaw = prisma.$queryRaw.bind(prisma);
+    let pausedOnce = false;
+    const flattenSql = (node: unknown): string => {
+      if (typeof node === 'string') return node;
+      if (Array.isArray(node)) return node.map(flattenSql).join(' ');
+      if (node && typeof node === 'object') {
+        const sql = node as { sql?: unknown; strings?: readonly string[]; values?: readonly unknown[] };
+        const parts: string[] = [];
+        if (typeof sql.sql === 'string') parts.push(sql.sql);
+        if (Array.isArray(sql.strings)) parts.push(sql.strings.join(' '));
+        if (Array.isArray(sql.values)) parts.push(sql.values.map(flattenSql).join(' '));
+        return parts.join(' ');
+      }
+      return '';
+    };
+    const spy = jest.spyOn(prisma, '$queryRaw').mockImplementation((async (
+      ...args: Parameters<typeof originalQueryRaw>
+    ) => {
+      const result = await originalQueryRaw(...args);
+      const sqlText = flattenSql(args[0]);
+      if (!pausedOnce && sqlText.includes('acknowledged_from')) {
+        pausedOnce = true;
+        firstQueryDone.resolve();
+        await resumeSession.promise;
+      }
       return result;
-    });
+    }) as typeof prisma.$queryRaw);
 
     try {
       const sessionCall = h.session(token).then((res) => {
@@ -167,8 +187,8 @@ describe('account identity consent in collector session and intake context (inte
       resumeSession.resolve();
 
       const session = await sessionCall;
+      expect(session.state).toBe('ACTIVE');
       expect(session.accountIdentityAcknowledged).toBe(false);
-      expect(['ACTIVE', 'AWAITING_ACKNOWLEDGEMENT']).toContain(session.state);
     } finally {
       spy.mockRestore();
     }

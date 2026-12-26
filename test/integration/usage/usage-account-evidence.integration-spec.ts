@@ -290,7 +290,7 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     await grantSeat({
       ...s1,
       employeeId: ha.employeeId,
-      email: 'machine.only@saoviet.example',
+      email: 'lan2.b9b@saoviet.example',
       isMachineAccount: true,
     });
     await grantSeat({
@@ -302,8 +302,10 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     await grantSeat({ ...s4, employeeId: minh.employeeId, email: 'machine.plus@saoviet.example' });
     await grantSeat({ ...s3, employeeId: lan.employeeId, email: 'shared.lh@saoviet.example' }); // VD-5e
     await grantSeat({ ...s4, employeeId: ha.employeeId, email: 'shared.lh@saoviet.example' });
+    const otherAppId = (await h.application('SAAS')).id;
     await insertMapping(applicationId, 'minh.partner@doitac.vn', minh.employeeId, false); // VD-5g active
     await insertMapping(applicationId, 'minh.ended@doitac.vn', minh.employeeId, true); // VD-5g ended
+    await insertMapping(otherAppId, 'other.app@doitac.vn', minh.employeeId, false); // VD-5g other app
     await insertMapping(applicationId, 'ha.b9b@saoviet.example', ha.employeeId, true); // VD-5j
     await insertMapping(applicationId, 'lan.ai.b9b@saoviet.example', minh.employeeId, false); // VD-5l
 
@@ -311,12 +313,15 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     const mLan2 = await setupMachine(lan2);
     const d = (offset: number) => daysAgo(offset);
 
-    await postDays(mLan2, [codexDay(d(5), 5, [acct(30, 'stranger@gmail.com', 5)])]);
+    await postDays(mLan2, [
+      codexDay(d(10), 5, [acct(23, 'lan2.b9b@saoviet.example', 5)]), // VD-5d(1) work email on machine right
+      codexDay(d(11), 5, [acct(37, 'other.app@doitac.vn', 5)]), // VD-5g mapping on another app
+      codexDay(d(5), 5, [acct(30, 'stranger@gmail.com', 5)]), // VD-5i
+    ]);
     await postDays(mLan, [
       codexDay(d(13), 5, [acct(20, 'minh.ai.b9b@saoviet.example', 5)]), // VD-5
       codexDay(d(12), 5, [acct(21, 'lan.b9b@saoviet.example', 5)]), // VD-5b
       codexDay(d(11), 5, [acct(22, 'shared.mh@saoviet.example', 5)]), // VD-5c
-      codexDay(d(10), 5, [acct(23, 'machine.only@saoviet.example', 5)]), // VD-5d(1)
       codexDay(d(9), 5, [acct(24, 'machine.plus@saoviet.example', 5)]), // VD-5d(2)
       codexDay(d(8), 5, [acct(25, 'shared.lh@saoviet.example', 5)]), // VD-5e
       codexDay(d(7), 5, [acct(26, 'unknown.person@saoviet.example', 5)]), // VD-5f
@@ -337,7 +342,11 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
       activeDates: [d(8), d(7), d(3), d(1), d(0)],
       otherAccountDates: [d(5), d(2)],
     });
-    expect(res.get(lan2.employeeId)).toMatchObject({ appeared: false, activeDates: [], otherAccountDates: [d(5)] });
+    expect(res.get(lan2.employeeId)).toMatchObject({
+      appeared: false,
+      activeDates: [],
+      otherAccountDates: [d(11), d(5)],
+    });
     expect(res.get(minh.employeeId)).toMatchObject({
       appeared: true,
       activeDates: [d(13), d(12), d(11), d(9), d(6), d(4)],
