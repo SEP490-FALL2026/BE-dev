@@ -170392,7 +170392,7 @@
                     "usageLabels": {
                       "type": "array",
                       "items": { "type": "string" },
-                      "description": "What the days rest on that is weaker than a vendor report (P-05), and LOW_CONFIDENCE."
+                      "description": "Additional evidence labels: P-05 (collector source), LOW_CONFIDENCE, and OTHER_ACCOUNT (used on a company device with an outside account)."
                     },
                     "potentialSaving": {
                       "type": "object",
@@ -170835,7 +170835,7 @@
                   "usageLabels": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "What the days rest on that is weaker than a vendor report (P-05), and LOW_CONFIDENCE."
+                    "description": "Additional evidence labels: P-05 (collector source), LOW_CONFIDENCE, and OTHER_ACCOUNT (used on a company device with an outside account)."
                   },
                   "potentialSaving": {
                     "type": "object",
@@ -170876,7 +170876,7 @@
                   "evidence": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2)."
+                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2). For G3/G4 both include otherAccountDays (days the holder used an outside account on a company device with no credited use; null for older recommendations, never emails)."
                   },
                   "holderLeftOn": {
                     "type": "string",
@@ -171070,7 +171070,7 @@
                   "usageLabels": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "What the days rest on that is weaker than a vendor report (P-05), and LOW_CONFIDENCE."
+                    "description": "Additional evidence labels: P-05 (collector source), LOW_CONFIDENCE, and OTHER_ACCOUNT (used on a company device with an outside account)."
                   },
                   "potentialSaving": {
                     "type": "object",
@@ -171111,7 +171111,7 @@
                   "evidence": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2)."
+                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2). For G3/G4 both include otherAccountDays (days the holder used an outside account on a company device with no credited use; null for older recommendations, never emails)."
                   },
                   "holderLeftOn": {
                     "type": "string",
@@ -171606,7 +171606,7 @@
                     "evidence": {
                       "type": "object",
                       "additionalProperties": {},
-                      "description": "Shortened evidence for the head (SoD-2): activity status, inactive days, thresholds, confidence level, and source name/kind/coverage only; no matchMethod, source age, activity definition, or confidence reasons."
+                      "description": "Shortened evidence for the head (SoD-2): activity status, inactive days, otherAccountDays (days used with an outside account on a company device; null for older recommendations, never emails), thresholds, confidence level, and source name/kind/coverage only; no matchMethod, source age, activity definition, or confidence reasons."
                     },
                     "createdAt": { "type": "string", "format": "date-time" }
                   },

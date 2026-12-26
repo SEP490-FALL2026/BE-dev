@@ -86,6 +86,11 @@ export class DecisionQueueService {
   ) {
     const plan = ctx.plans.get(record.planId);
     const before = ctx.previous.get(record.id);
+    const baseEvidence = headEvidenceOf(record.evidence);
+    const evidence =
+      record.group === 'G3' || record.group === 'G4'
+        ? { ...baseEvidence, otherAccountDays: record.usage?.otherAccountDays ?? null }
+        : baseEvidence;
 
     return {
       id: record.id,
@@ -100,7 +105,7 @@ export class DecisionQueueService {
       overdue: isPastDue(record.decisionDueOn, ctx.today),
       returnReason: ctx.returns.get(record.id)?.reason ?? null,
       previousDecision: before ? { choice: before.choice, reason: before.reason, decidedOn: before.decidedOn } : null,
-      evidence: headEvidenceOf(record.evidence),
+      evidence,
       createdAt: record.createdAt.toISOString(),
     };
   }

@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { z } from 'zod';
 import { GhostSeatRepo } from '../../../src/modules/optimization/ghost-seat/ghost-seat.repo';
 import { UsageRulesService } from '../../../src/modules/optimization/usage-rules/usage-rules.service';
+import { buildActivatedAccount } from '../../support/builders/account.builder';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { UsageHarness } from '../../support/vendor-usage-harness';
 
@@ -327,6 +329,40 @@ describe('Ghost seat recommendations with other_account_days (B10, real PostgreS
       other_account_days: 5,
     });
     expect(PRE_5B_USAGE_EVIDENCE_SCHEMA.parse(r2b.evidence).labels).toContain('OTHER_ACCOUNT');
+
+    // Early demo check (PLAN B11): department head reads VD-2b via detail & queue over real HTTP + Postgres
+    const head = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'B10-HEAD',
+      email: 'b10-head@acme.vn',
+      role: 'MANAGER',
+    });
+    await h.ctx.sql.query(
+      `INSERT INTO department_head_periods (id, organization_id, department_id, employee_id, valid_from)
+       VALUES (gen_random_uuid(), $1, $2, $3, '2026-01-05')`,
+      [h.seed.organizationId, h.seed.departmentId, head.employeeId],
+    );
+    await h.ctx.sql.query(
+      `UPDATE ghost_seat_recommendations
+          SET state = 'AWAITING_DECISION', decider_department_id = $2, routed_at = now(), decision_due_on = '2026-12-30'
+        WHERE id = $1`,
+      [r2b.id, h.seed.departmentId],
+    );
+    const headDetail = await request(h.server())
+      .get(`/api/v1/ghost-seat-recommendations/${r2b.id}`)
+      .set(h.as(head))
+      .expect(200);
+    expect(
+      (
+        headDetail.body as {
+          data: { recommendation: { evidence: { otherAccountDays: number; inactiveDays: number } } };
+        }
+      ).data.recommendation.evidence,
+    ).toMatchObject({ otherAccountDays: 5, inactiveDays: 75 });
+    const headQueue = await request(h.server()).get('/api/v1/ghost-seat-queue').set(h.as(head)).expect(200);
+    const qItems = (
+      headQueue.body as { data: { items: Array<{ id: string; evidence: { otherAccountDays: number } }> } }
+    ).data.items;
+    expect(qItems.find((item) => item.id === r2b.id)?.evidence.otherAccountDays).toBe(5);
 
     // VD-18(b): new rec with 0 outside-account days stores 0 (not null), distinguishable from legacy NULL
     const [rZero] = await recsOf(empZero, applicationId);

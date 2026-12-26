@@ -56,9 +56,18 @@ export const toSummaryWire = (record: GhostSeatRecord, names: RowNames) => ({
 /** Who reads the detail: the IT Admin reads the whole evidence, a head only what `headEvidenceOf` keeps (`SoD-2`). */
 export type DetailReader = 'IT_ADMIN' | 'HEAD';
 
+const detailEvidenceOf = (record: GhostSeatRecord, reader: DetailReader): Record<string, unknown> => {
+  const base = reader === 'IT_ADMIN' ? { ...record.evidence } : headEvidenceOf(record.evidence);
+  if (record.group === 'G3' || record.group === 'G4') {
+    return { ...base, otherAccountDays: record.usage?.otherAccountDays ?? null };
+  }
+
+  return base;
+};
+
 export const toDetailWire = (record: GhostSeatRecord, names: RowNames, reader: DetailReader = 'IT_ADMIN') => ({
   ...toSummaryWire(record, names),
-  evidence: reader === 'IT_ADMIN' ? { ...record.evidence } : headEvidenceOf(record.evidence),
+  evidence: detailEvidenceOf(record, reader),
   holderLeftOn: record.holderLeftOn,
   terminatingUntil: record.evidence.group === 'G2' ? (record.evidence.terminatingAccess?.until ?? null) : null,
   closedAt: record.closedAt?.toISOString() ?? null,
