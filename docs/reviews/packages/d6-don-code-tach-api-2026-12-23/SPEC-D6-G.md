@@ -4,7 +4,7 @@
 - **Mã đối chiếu:** `origin/dev` `f40d30661`. Gói khẩn cấp đã vào `dev` (#321); tên có **[E]** là phần gói đó thêm, đã kiểm có mặt trên `dev` ngày 25/12.
 - **Quyết định:** `D24-5`, `D18-AN` (#123), `D24-22` (#148, #149), `D24-23` (#128b), `D24-24` (khóa DB), `D24-29` (#99), `D24-39` (G1d). Nguồn dòng nợ: [TRIAGE](research/TRIAGE-NO-2026-12-24.md).
 - **Vùng nhạy cảm:** quyền, thu hồi, tiền trả lại, khóa. SPEC đọc được hai nghĩa ⟹ GAP, dừng task đó.
-- **Bắt đầu khi** Đợt 5 (máy chủ 5B) đã vào `dev` (`D24-50`): 5B sửa `licensing/public`, `licensing/assignment`, `optimization/` và thêm một migration. Điều phối chạy lại các lệnh ở PLAN mục 0 trước khi giao.
+- **Bắt đầu ngay** (`D26-2`), theo [PLAN-D6](PLAN-D6.md) mục 1. Máy chủ 5B cũng sửa `licensing/public`, `licensing/assignment`, `optimization/` và thêm một migration; khi 5B xong, Bảo gộp 5B vào nhánh chung và giải xung đột.
 
 ## 0. Thuật ngữ
 

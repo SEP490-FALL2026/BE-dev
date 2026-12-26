@@ -1,7 +1,7 @@
 # PLAN Đợt 6 lát G — thu hồi, gia hạn, khóa DB
 
-- **Bản:** 0.8 (25/12/2026), theo [SPEC-D6-G.md](SPEC-D6-G.md) 0.8. Đường dẫn trong bảng tính từ `src/modules/` trừ khi ghi khác. **Chưa giao.** Tên tệp đã kiểm ở `origin/dev` `f40d30661`; kiểm lại sau khi 5B vào `dev`.
-- **Hai nhánh, chạy nối tiếp**, PR thẳng vào `dev`:
+- **Bản:** 0.8 (25/12/2026), theo [SPEC-D6-G.md](SPEC-D6-G.md) 0.8. Đường dẫn trong bảng tính từ `src/modules/` trừ khi ghi khác. **Chưa giao.** Tên tệp đã kiểm ở `origin/dev` `f40d30661`.
+- **Hai nhánh, chạy nối tiếp**, tách từ và gộp vào `int/d6-dev` ([PLAN-D6](PLAN-D6.md) mục 1):
 
 | Nhánh | Phạm vi | Migration |
 | --- | --- | --- |
