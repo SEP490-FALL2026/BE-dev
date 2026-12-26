@@ -5,6 +5,7 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import {
   EmergencySeatCarryRefusedError,
+  PlanAlreadyServedError,
   SubscriptionPeriodRefusedError,
 } from '../../../catalog/public/subscription-period.errors';
 import type {
@@ -381,6 +382,9 @@ export class RenewalOutcomeService {
           quantity: error.quantity,
           emergencySeats: error.emergencySeats,
         });
+      }
+      if (error instanceof PlanAlreadyServedError) {
+        throw new RenewalError('PLAN_ALREADY_SERVED', { planId: error.planId, subscriptionId: error.subscriptionId });
       }
       if (error instanceof SubscriptionPeriodRefusedError) {
         throw new RenewalError('PERIOD_REFUSED', {

@@ -50950,7 +50950,7 @@
         },
         "responses": {
           "201": {
-            "description": "The usable IT Admin responsible for the subscription records, once per period and from its point of adjustment, what was done with the vendor: the choice (renew as it is, reduce, increase or cancel) with the seats the system counts for the next period (read them first; a number that is not that count is refused, and one above it is accepted only as the vendor minimum with the evidence in note), what the vendor did (as decided, refused, did otherwise; a result the vendor has not confirmed is recorded once it has) and the new period it confirmed, which starts on the renewal day and which a renewal, a reduction or an increase must carry (only a vendor that refused a plan by the month may leave it out) and so must a cancellation the vendor refused or did otherwise (it made a period anyway: an incident is raised for it). A cancellation is accepted only when no seat is needed, none is in effect and no request for the plan is open, and needs closure.dataExported and closure.adminsTransferred. The case is written complete in one transaction (state OUTCOME_RECORDED, deciderRole IT_ADMIN_IN_CHARGE): the new period continues the old one with the seats held on its first day, a seat ending on the renewal day stays on the old period. Writing after the renewal day is allowed (a late renewal). Finance is told. It opens no revocation, asks no head and creates no budget commitment. releasedAssignmentIds is no longer taken.",
+            "description": "The usable IT Admin responsible for the subscription records, once per period and from its point of adjustment, what was done with the vendor: the choice (renew as it is, reduce, increase or cancel) with the seats the system counts for the next period (read them first; a number that is not that count is refused, and one above it is accepted only as the vendor minimum with the evidence in note), what the vendor did (as decided, refused, did otherwise; a result the vendor has not confirmed is recorded once it has) and the new period it confirmed, which starts on the renewal day and which a renewal, a reduction or an increase must carry (only a vendor that refused a plan by the month may leave it out) and so must a cancellation the vendor refused or did otherwise (it made a period anyway: an incident is raised for it). A cancellation is accepted only when no seat is needed, none is in effect and no request for the plan is open, and needs closure.dataExported and closure.adminsTransferred. The case is written complete in one transaction (state OUTCOME_RECORDED, deciderRole IT_ADMIN_IN_CHARGE): the new period continues the old one. Eligible seats carry from the latest of the new period start, seat start and grant day. A seat ending on the renewal day stays on the old period. Writing after the renewal day is allowed (a late renewal). Finance is told. It opens no revocation, asks no head and creates no budget commitment. releasedAssignmentIds is no longer taken.",
             "content": {
               "application/json": {
                 "schema": {
@@ -51069,7 +51069,7 @@
             }
           },
           "409": {
-            "description": "The subscription has no point of adjustment, missing contract dates, before adjustment point, quantity mismatch, cancel not allowed, already proposed, excess seats in use, open provisioning tasks, or next period refused.",
+            "description": "The subscription has no point of adjustment, missing contract dates, before adjustment point, quantity mismatch, cancel not allowed, already proposed, excess seats in use, open provisioning tasks, or next period refused. PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null when another writer inserted it concurrently).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -51185,6 +51185,21 @@
                         "code": "SUBSCRIPTION_RENEWAL.PERIOD_REFUSED",
                         "message": "The new period cannot be recorded as the continuation of this one.",
                         "details": { "reason": "ALREADY_RENEWED" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.PLAN_ALREADY_SERVED": {
+                    "summary": "Another subscription already serves this plan in the workspace.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.PLAN_ALREADY_SERVED",
+                        "message": "Another subscription already serves this plan in the workspace.",
+                        "details": {
+                          "planId": "c8d4ea0f-802a-4b20-9954-3cf8e20085d0",
+                          "subscriptionId": "a1c8ee86-712f-4853-a9ce-f875bb1bbdc8"
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -52064,7 +52079,7 @@
         },
         "responses": {
           "200": {
-            "description": "Legacy: only for a case a head decided before the one-write renewal (state DECIDED). Record a new result with POST /subscription-renewals. The IT Admin records what happened outside the system. A vendor refusal or different outcome requires proof files and may include a note. Vendor outcomes that differ from the decision or are still unconfirmed leave a follow-up open. A confirmed new period continues the old one once and carries the seats held on its first day. The system refuses the continuation while more seats are held than the new period buys. A cancellation as decided requires every seat taken back first. The system records savings for an outcome as decided when the new period has the same length and costs less in total. Nothing creates a budget commitment.",
+            "description": "Legacy: only for a case a head decided before the one-write renewal (state DECIDED). Record a new result with POST /subscription-renewals. The IT Admin records what happened outside the system. A vendor refusal or different outcome requires proof files and may include a note. Vendor outcomes that differ from the decision or are still unconfirmed leave a follow-up open. A confirmed new period continues the old one once. Eligible seats carry from the latest of the new period start, seat start and grant day. The system refuses the continuation while more seats are held than the new period buys. A cancellation as decided requires every seat taken back first. The system records savings for an outcome as decided when the new period has the same length and costs less in total. Nothing creates a budget commitment.",
             "content": {
               "application/json": {
                 "schema": {
@@ -52183,7 +52198,7 @@
             }
           },
           "409": {
-            "description": "The case is not waiting for its outcome (SUBSCRIPTION_RENEWAL.NOT_AWAITING_OUTCOME); more seats are held than the new period buys, or a cancelled subscription still has seats (SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED, details.seatsInUse, details.quantity); a seat to carry has an open task (SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS); the new period cannot be recorded as the continuation, for example the period was already continued, or its unit price is not in dong: a price is entered in dong only (SUBSCRIPTION_RENEWAL.PERIOD_REFUSED, details.reason ALREADY_RENEWED, PRICE_NOT_VND and the others; details.planId names the plan when details.reason is APPLICATION_RETIRED). Nothing is written.",
+            "description": "The case is not waiting for its outcome (SUBSCRIPTION_RENEWAL.NOT_AWAITING_OUTCOME); more seats are held than the new period buys, or a cancelled subscription still has seats (SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED, details.seatsInUse, details.quantity); a seat to carry has an open task (SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS); the new period cannot be recorded as the continuation, for example the period was already continued, or its unit price is not in dong: a price is entered in dong only (SUBSCRIPTION_RENEWAL.PERIOD_REFUSED, details.reason ALREADY_RENEWED, PRICE_NOT_VND and the others; details.planId names the plan when details.reason is APPLICATION_RETIRED). PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null after a concurrent insert). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -52231,6 +52246,21 @@
                         "code": "SUBSCRIPTION_RENEWAL.PERIOD_REFUSED",
                         "message": "The new period cannot be recorded as the continuation of this one.",
                         "details": { "reason": "ALREADY_RENEWED" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.PLAN_ALREADY_SERVED": {
+                    "summary": "Another subscription already serves this plan in the workspace.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.PLAN_ALREADY_SERVED",
+                        "message": "Another subscription already serves this plan in the workspace.",
+                        "details": {
+                          "planId": "c8d4ea0f-802a-4b20-9954-3cf8e20085d0",
+                          "subscriptionId": "a1c8ee86-712f-4853-a9ce-f875bb1bbdc8"
+                        },
                         "requestId": "req_example"
                       }
                     }
