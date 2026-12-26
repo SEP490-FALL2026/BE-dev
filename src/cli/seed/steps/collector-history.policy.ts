@@ -1,6 +1,25 @@
+import { createHash } from 'node:crypto';
 import { businessDateAt } from '../../../core/business-date';
 import { dayOffset } from '../demo-dates';
 import type { DemoDevice } from '../fixture/demo-fixture.types';
+
+/** Fake personal email on a non-company `*.example` domain for the NV-FIN1 outside-account demo (`SPEC-DOT-5 §10`). */
+export const DEMO_FIN1_PERSONAL_EMAIL = 'fin1.personal@ca-nhan.example';
+export const DEMO_FIN1_PERSONAL_REF = createHash('sha256')
+  .update('ai-account/v1|CODEX|demo-fin1-personal')
+  .digest('hex');
+
+/** The `count` most recent Monday-Friday business days strictly before `today`. */
+export function recentWeekdaysBefore(today: string, count = 5): ReadonlySet<string> {
+  const dates: string[] = [];
+  for (let back = 1; dates.length < count; back += 1) {
+    const day = dayOffset(today, -back);
+    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+    if (weekday >= 1 && weekday <= 5) dates.push(day);
+  }
+
+  return new Set(dates);
+}
 
 type Tool = NonNullable<DemoDevice['tools']>[number];
 export interface CollectorRun {
@@ -23,17 +42,41 @@ export function runsOf(machine: Pick<DemoDevice, 'history'>, today: string): Col
   }));
 }
 
-export function dayValue(
-  machine: DemoDevice,
-  tool: Tool,
+function fin1CodexDayValue(
   date: string,
+  personalWeekdays?: ReadonlySet<string>,
 ): {
   coverage: 'COVERED' | 'NOT_OBSERVABLE';
   responses: number;
   totalTokens: number;
+  accounts?: Array<{ ref: string; email: string | null; responses: number; totalTokens: number }>;
 } {
-  if (machine.assetCode === 'SV-LT-009' && tool === 'CODEX')
-    return { coverage: 'NOT_OBSERVABLE', responses: 0, totalTokens: 0 };
+  if (!personalWeekdays?.has(date)) return { coverage: 'NOT_OBSERVABLE', responses: 0, totalTokens: 0 };
+  let hash = 0;
+  for (const character of `SV-LT-009:CODEX:${date}`) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  const responses = (hash % 10) + 6;
+  const totalTokens = responses * 1200;
+
+  return {
+    coverage: 'COVERED',
+    responses,
+    totalTokens,
+    accounts: [{ ref: DEMO_FIN1_PERSONAL_REF, email: DEMO_FIN1_PERSONAL_EMAIL, responses, totalTokens }],
+  };
+}
+
+export function dayValue(
+  machine: DemoDevice,
+  tool: Tool,
+  date: string,
+  personalWeekdays?: ReadonlySet<string>,
+): {
+  coverage: 'COVERED' | 'NOT_OBSERVABLE';
+  responses: number;
+  totalTokens: number;
+  accounts?: Array<{ ref: string; email: string | null; responses: number; totalTokens: number }>;
+} {
+  if (machine.assetCode === 'SV-LT-009' && tool === 'CODEX') return fin1CodexDayValue(date, personalWeekdays);
   const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
   const sparse =
     machine.assetCode === 'SV-LT-007' ||
@@ -51,15 +94,17 @@ export function historyUsageBody(
   generatedAt: Date,
   timeZone: string,
   acceptFromAt: string,
+  seedToday?: string,
 ) {
   const currentDay = businessDateAt(generatedAt, timeZone);
+  const personalWeekdays = seedToday ? recentWeekdaysBefore(seedToday, 5) : undefined;
   return {
     generatedAt: generatedAt.toISOString(),
     acceptFromAt,
     days: run.dates.map((date) => ({
       date,
       tools: (machine.tools ?? []).map((tool) => {
-        const value = dayValue(machine, tool, date);
+        const value = dayValue(machine, tool, date, personalWeekdays);
         return {
           tool,
           ...value,

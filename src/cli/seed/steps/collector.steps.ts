@@ -7,7 +7,7 @@ import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDevice } from '../fixture/demo-fixture.types';
 import { INSTALLATION } from '../fixture/shared-demo-v5/installation';
 import { historySnapshotsBody, historyUsageBody, runsOf } from './collector-history.policy';
-import { deviceAdmin, findDevice, type DeviceWire } from './devices.steps';
+import { deviceAdmin, EARLY_COLLECTOR_DEVICES, findDevice, type DeviceWire } from './devices.steps';
 
 export function installKey(): string {
   return randomBytes(32).toString('base64url');
@@ -178,7 +178,7 @@ async function sendHistory(ctx: DemoRunContext, spec: DemoDevice, token: string,
       token,
       'POST',
       '/ai-usage-batches',
-      historyUsageBody(spec, run, lastBuilt, session.timezone, acceptFromAt),
+      historyUsageBody(spec, run, lastBuilt, session.timezone, acceptFromAt, ctx.today),
     );
     if (!accepted(usage.results))
       return { status: 'conflict', detail: 'Historical usage batch was not fully accepted' };
@@ -257,17 +257,41 @@ async function collectOne(ctx: DemoRunContext, spec: DemoDevice, now: Date) {
   return { status: outcome.status, label: `${spec.assetCode}${outcome.detail ? `: ${outcome.detail}` : ''}` };
 }
 
-export async function collector(ctx: DemoRunContext, now: Date = new Date()): Promise<StepOutcome> {
+async function collectorFor(ctx: DemoRunContext, devices: readonly DemoDevice[], now: Date): Promise<StepOutcome> {
   const results = [];
-  for (const spec of ctx.fixture.devices.filter((row) => row.tools?.length))
-    results.push(await collectOne(ctx, spec, now));
+  for (const spec of devices.filter((row) => row.tools?.length)) results.push(await collectOne(ctx, spec, now));
   return summarize(results);
 }
+
+export async function collector(ctx: DemoRunContext, now: Date = new Date()): Promise<StepOutcome> {
+  return collectorFor(
+    ctx,
+    ctx.fixture.devices.filter((row) => !EARLY_COLLECTOR_DEVICES.has(row.assetCode)),
+    now,
+  );
+}
+
+export async function demoAccountCollector(ctx: DemoRunContext, now: Date = new Date()): Promise<StepOutcome> {
+  return collectorFor(
+    ctx,
+    ctx.fixture.devices.filter((row) => EARLY_COLLECTOR_DEVICES.has(row.assetCode)),
+    now,
+  );
+}
+
+export const DEMO_ACCOUNT_COLLECTOR_STEPS: readonly DemoStep[] = [
+  {
+    key: 'collector.demo-account-history',
+    title: 'Nạp lịch sử collector cho máy demo tài khoản cá nhân (SV-LT-009)',
+    needs: ['devices.demo-account-acknowledgement'],
+    run: demoAccountCollector,
+  },
+];
 
 export const COLLECTOR_STEPS: readonly DemoStep[] = [
   {
     key: 'devices.collector',
-    title: 'Sáu máy gửi lịch sử usage AI và trạng thái công cụ mô phỏng',
+    title: 'Các máy còn lại gửi lịch sử usage AI và trạng thái công cụ mô phỏng',
     needs: ['devices.registry', 'devices.allowlist', 'devices.acknowledgements'],
     run: collector,
   },

@@ -385,7 +385,7 @@ export const USAGE_STEPS: readonly DemoStep[] = [
   {
     key: 'rules.first-run',
     title: 'Chạy luật G1–G4 trên dữ liệu vừa nạp (IT Admin)',
-    needs: ['usage.imports', 'personnel.events'],
+    needs: ['usage.imports', 'personnel.events', 'collector.demo-account-history'],
     run: firstRun,
   },
   {

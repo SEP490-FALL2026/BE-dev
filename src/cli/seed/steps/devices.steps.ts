@@ -5,9 +5,13 @@ import { dayOffset } from '../demo-dates';
 import { as, listAll, person, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDevice } from '../fixture/demo-fixture.types';
+import { PREVIOUS_DEMO_MONITORING_NOTICE } from '../fixture/shared-demo-v5/devices';
 import { INSTALLATION } from '../fixture/shared-demo-v5/installation';
 import { uploadDocument, uploadEvidence } from './file-kit';
 import { signaturePdf } from './pdf-builders';
+
+/** Machine seeded before `rules.first-run` so NV-FIN1's Codex recommendation carries outside-account days. */
+export const EARLY_COLLECTOR_DEVICES: ReadonlySet<string> = new Set(['SV-LT-009']);
 
 export interface DeviceWire {
   id: string;
@@ -172,9 +176,13 @@ async function notice(ctx: DemoRunContext): Promise<StepOutcome> {
       '/monitoring-notices/current',
     );
     const matches = Object.entries(ctx.fixture.monitoringNotice).every(([key, value]) => current[key] === value);
-    return matches
-      ? { status: 'present' }
-      : { status: 'conflict', detail: 'The monitoring notice differs from the required fixture' };
+    if (matches) return { status: 'present' };
+    const matchesPreviousFixture = Object.entries(PREVIOUS_DEMO_MONITORING_NOTICE).every(
+      ([key, value]) => current[key] === value,
+    );
+    if (!matchesPreviousFixture) {
+      return { status: 'conflict', detail: 'The monitoring notice differs from the required fixture' };
+    }
   } catch (error) {
     if (!(error instanceof DemoApiError) || error.status !== 404) throw error;
   }
@@ -349,10 +357,24 @@ async function oneDevice(ctx: DemoRunContext, spec: DemoDevice): Promise<Result>
   return writeRegistry(ctx, email, spec, device);
 }
 
-async function registry(ctx: DemoRunContext): Promise<StepOutcome> {
+async function registryFor(ctx: DemoRunContext, devices: readonly DemoDevice[]): Promise<StepOutcome> {
   const results: Result[] = [];
-  for (const spec of ctx.fixture.devices) results.push(await oneDevice(ctx, spec));
+  for (const spec of devices) results.push(await oneDevice(ctx, spec));
   return summarize(results);
+}
+
+async function registry(ctx: DemoRunContext): Promise<StepOutcome> {
+  return registryFor(
+    ctx,
+    ctx.fixture.devices.filter((spec) => !EARLY_COLLECTOR_DEVICES.has(spec.assetCode)),
+  );
+}
+
+async function demoAccountRegistry(ctx: DemoRunContext): Promise<StepOutcome> {
+  return registryFor(
+    ctx,
+    ctx.fixture.devices.filter((spec) => EARLY_COLLECTOR_DEVICES.has(spec.assetCode)),
+  );
 }
 
 async function acknowledge(ctx: DemoRunContext, spec: DemoDevice): Promise<Result> {
@@ -394,10 +416,24 @@ async function writeAcknowledgement(
   return { status: !acknowledged || changed ? 'done' : 'present', label: spec.assetCode };
 }
 
-async function acknowledgements(ctx: DemoRunContext): Promise<StepOutcome> {
+async function acknowledgementsFor(ctx: DemoRunContext, devices: readonly DemoDevice[]): Promise<StepOutcome> {
   const results: Result[] = [];
-  for (const spec of ctx.fixture.devices.filter((row) => row.acknowledge)) results.push(await acknowledge(ctx, spec));
+  for (const spec of devices.filter((row) => row.acknowledge)) results.push(await acknowledge(ctx, spec));
   return summarize(results);
+}
+
+async function acknowledgements(ctx: DemoRunContext): Promise<StepOutcome> {
+  return acknowledgementsFor(
+    ctx,
+    ctx.fixture.devices.filter((spec) => !EARLY_COLLECTOR_DEVICES.has(spec.assetCode)),
+  );
+}
+
+async function demoAccountAcknowledgements(ctx: DemoRunContext): Promise<StepOutcome> {
+  return acknowledgementsFor(
+    ctx,
+    ctx.fixture.devices.filter((spec) => EARLY_COLLECTOR_DEVICES.has(spec.assetCode)),
+  );
 }
 
 /**
@@ -422,6 +458,21 @@ export const DEVICE_INITIAL_STEPS: readonly DemoStep[] = [
     title: 'Máy công ty cũ nhập hiện trạng và lượt Office đã dùng (IT Admin)',
     needs: ['devices.allowlist', 'org.it-admins', 'catalog.plans', 'assets.keys'],
     run: initialRecords,
+  },
+];
+
+export const DEMO_ACCOUNT_DEVICE_STEPS: readonly DemoStep[] = [
+  {
+    key: 'devices.demo-account-registry',
+    title: 'Bản ký BM-06 cho máy demo tài khoản cá nhân (SV-LT-009)',
+    needs: ['devices.initial-records', 'org.it-admins'],
+    run: demoAccountRegistry,
+  },
+  {
+    key: 'devices.demo-account-acknowledgement',
+    title: 'Xác nhận thông báo và lùi mốc thu cho máy demo tài khoản cá nhân (SV-LT-009)',
+    needs: ['devices.demo-account-registry', 'devices.allowlist'],
+    run: demoAccountAcknowledgements,
   },
 ];
 

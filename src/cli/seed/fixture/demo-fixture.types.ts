@@ -628,6 +628,7 @@ export interface DemoMonitoringNotice {
   retention: string;
   stopRight: string;
   includesToolStatus: boolean;
+  includesAccountIdentity: boolean;
   requiresReacknowledgement: boolean;
 }
 

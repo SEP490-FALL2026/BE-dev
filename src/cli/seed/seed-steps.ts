@@ -16,9 +16,9 @@ import { DEMO_STEPS } from './steps/demo.steps';
 import { DEMO_DOCUMENT_STEPS } from './steps/demo-documents.steps';
 import { DEMO_INVOICE_PERIOD_STEPS } from './steps/demo-invoice-period.steps';
 import { EMERGENCY_SEAT_STEP } from './steps/emergency-seat.steps';
-import { DEVICE_INITIAL_STEPS, DEVICE_STEPS } from './steps/devices.steps';
+import { DEMO_ACCOUNT_DEVICE_STEPS, DEVICE_INITIAL_STEPS, DEVICE_STEPS } from './steps/devices.steps';
 import { NEW_DEVICE_STEPS } from './steps/device-new.steps';
-import { COLLECTOR_STEPS } from './steps/collector.steps';
+import { COLLECTOR_STEPS, DEMO_ACCOUNT_COLLECTOR_STEPS } from './steps/collector.steps';
 import { STOP_REQUEST_STEPS } from './steps/device-stops.steps';
 import { aiAnalysisSteps } from './steps/ai-analysis.steps';
 import { draftSteps } from './steps/extras.steps';
@@ -152,6 +152,8 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // Closed by the IT Admin once the departure is recorded: the person the request was for has left.
     ...requestSteps(fixture.requests.filter((request) => request.target === 'CANCELLED')),
     ...MACHINE_ACCOUNT_STEPS,
+    ...DEMO_ACCOUNT_DEVICE_STEPS,
+    ...DEMO_ACCOUNT_COLLECTOR_STEPS,
     ...USAGE_STEPS,
     ...afterRequests(RENEWAL_STEPS, fixture),
     ...DEVICE_STEPS,

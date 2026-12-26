@@ -1,3 +1,4 @@
+import { PREVIOUS_DEMO_MONITORING_NOTICE } from '../fixture/shared-demo-v5/devices';
 import { DemoApiError } from '../demo-api-client';
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
@@ -71,13 +72,23 @@ describe('the monitoring notice and company devices', () => {
     for (const [before, after] of [
       ['devices.notice', 'devices.allowlist'],
       ['devices.allowlist', 'devices.initial-records'],
+      ['devices.initial-records', 'devices.demo-account-registry'],
+      ['devices.demo-account-registry', 'devices.demo-account-acknowledgement'],
+      ['devices.demo-account-acknowledgement', 'collector.demo-account-history'],
+      ['collector.demo-account-history', 'rules.first-run'],
+      ['rules.first-run', 'devices.registry'],
       ['devices.initial-records', 'devices.registry'],
       ['devices.registry', 'devices.acknowledgements'],
     ])
       expect(keys.indexOf(before)).toBeLessThan(keys.indexOf(after));
   });
-  it('publishes the notice with tool status enabled only when no notice exists', async () => {
-    expect(fixture.monitoringNotice).toMatchObject({ includesToolStatus: true, requiresReacknowledgement: true });
+  it('publishes the notice with tool status and account identity enabled, and upgrades the exact previous fixture notice', async () => {
+    expect(fixture.monitoringNotice).toMatchObject({
+      includesToolStatus: true,
+      includesAccountIdentity: true,
+      requiresReacknowledgement: true,
+    });
+    expect(fixture.monitoringNotice.collected).not.toContain('email không gửi lên hệ thống');
     const step = DEVICE_INITIAL_STEPS.find(({ key }) => key === 'devices.notice')!;
     const call = jest
       .fn()
@@ -100,6 +111,19 @@ describe('the monitoring notice and company devices', () => {
     call.mockResolvedValue({ id: 'notice-1', ...fixture.monitoringNotice });
     await expect(step.run(ctx)).resolves.toMatchObject({ status: 'present' });
     expect(call).toHaveBeenCalledTimes(1);
+
+    // Upgrades the exact previous pre-5B fixture notice
+    call.mockClear();
+    call
+      .mockResolvedValueOnce({ id: 'prev-fixture', ...PREVIOUS_DEMO_MONITORING_NOTICE })
+      .mockResolvedValueOnce({ id: 'notice-2' });
+    await expect(step.run(ctx)).resolves.toMatchObject({ status: 'done' });
+    expect(call).toHaveBeenCalledWith(
+      'sa@example.test',
+      'POST',
+      '/monitoring-notice-versions',
+      fixture.monitoringNotice,
+    );
   });
 
   it('refuses an existing notice whose text differs from the required fixture', async () => {

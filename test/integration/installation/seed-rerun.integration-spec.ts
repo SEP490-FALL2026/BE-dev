@@ -793,5 +793,32 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     it('VD A-27: leaves 2 PENDING, 2 REVOKING (due D0), and 2 CLOSED transfers after the first transfer sweep', async () => {
       expect(await queryVdA27TransferPhases(ctx)).toEqual([]);
     });
+
+    it('B14 demo: NV-FIN1 ChatGPT recommendation is G4 REVIEW, 75 inactive days, otherAccountDays = 5, with OTHER_ACCOUNT label', async () => {
+      const { rows } = await ctx.sql.query<{
+        group: string;
+        tier: string | null;
+        state: string;
+        inactive_days: number | null;
+        other_account_days: number | null;
+        labels: string[];
+      }>(
+        `SELECT r."group"::text, r.tier::text, r.state::text, r.inactive_days, r.other_account_days,
+                ARRAY(SELECT jsonb_array_elements_text(r.evidence->'labels')) AS labels
+           FROM ghost_seat_recommendations r
+           JOIN employees e ON e.id = r.employee_id
+           JOIN applications a ON a.id = r.application_id
+          WHERE e.employee_code = 'NV-FIN1' AND a.name = 'ChatGPT'`,
+      );
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        group: 'G4',
+        tier: 'REVIEW',
+        state: 'AWAITING_DECISION',
+        inactive_days: 75,
+        other_account_days: 5,
+      });
+      expect(rows[0].labels).toEqual(expect.arrayContaining(['P-05', 'OTHER_ACCOUNT']));
+    });
   });
 });
