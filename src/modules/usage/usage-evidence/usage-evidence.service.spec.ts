@@ -1,4 +1,5 @@
 import type { DevicesApi } from '../../devices/public/devices.api';
+import type { AccountOwnershipService } from '../account-usage/account-ownership.service';
 import type { UsageEvidenceRepo } from './usage-evidence.repo';
 import { UsageEvidenceService } from './usage-evidence.service';
 
@@ -35,6 +36,10 @@ describe('UsageEvidenceService.evidenceFor (M72)', () => {
     const service = new UsageEvidenceService(
       repo as unknown as UsageEvidenceRepo,
       { registrationHolders: jest.fn().mockResolvedValue([]) } as unknown as DevicesApi,
+      {
+        factsOf: jest.fn().mockResolvedValue(new Map()),
+        emailsOf: jest.fn().mockResolvedValue(new Map()),
+      } as unknown as AccountOwnershipService,
     );
 
     const evidence = await service.evidenceFor({ applicationId: 'app-1', employeeIds: ['emp-1'], asOf: '2026-12-04' });
@@ -42,8 +47,10 @@ describe('UsageEvidenceService.evidenceFor (M72)', () => {
     const events = evidence.sources.find((source) => source.sourceId === 'src-events')!.employees[0];
 
     expect(members.appeared).toBe(true);
+    expect(members.otherAccountDates).toEqual([]);
     expect(members.lastAuthOnlyDate).toBeNull();
     expect(events.appeared).toBe(true);
+    expect(events.otherAccountDates).toEqual([]);
     expect(events.lastAuthOnlyDate).toBe('2026-12-03');
   });
 });

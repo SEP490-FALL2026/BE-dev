@@ -114,6 +114,7 @@ describe('what the sources say of one person', () => {
           {
             employeeId: 'e1',
             activeDates: days,
+            otherAccountDates: [],
             appeared: true,
             lastAuthOnlyDate: null,
             weakestMethod: method,
@@ -179,6 +180,7 @@ describe('chainEvidenceOf — M5-15 (QĐ-35c, FR-4.7, FR-4.10): a seat given aga
         {
           employeeId: 'e1',
           activeDates: [],
+          otherAccountDates: [],
           appeared: true,
           lastAuthOnlyDate: null,
           weakestMethod: 'EXACT_EMAIL',
@@ -233,6 +235,7 @@ describe('chainEvidenceOf — M5-15 (QĐ-35c, FR-4.7, FR-4.10): a seat given aga
         {
           employeeId: 'e1',
           activeDates: ['2026-10-01'],
+          otherAccountDates: [],
           appeared: true,
           lastAuthOnlyDate: null,
           weakestMethod: null,
@@ -241,6 +244,7 @@ describe('chainEvidenceOf — M5-15 (QĐ-35c, FR-4.7, FR-4.10): a seat given aga
         {
           employeeId: 'other',
           activeDates: ['2026-12-10'],
+          otherAccountDates: [],
           appeared: true,
           lastAuthOnlyDate: null,
           weakestMethod: null,
@@ -263,6 +267,7 @@ describe('chainEvidenceOf — M5-15 (QĐ-35c, FR-4.7, FR-4.10): a seat given aga
         {
           employeeId: 'e1',
           activeDates: [],
+          otherAccountDates: [],
           appeared: true,
           lastAuthOnlyDate: null,
           weakestMethod: 'EXACT_EMAIL',
@@ -274,6 +279,52 @@ describe('chainEvidenceOf — M5-15 (QĐ-35c, FR-4.7, FR-4.10): a seat given aga
     const out = chainEvidenceOf([memberList as never], 'e1', '2026-09-01');
 
     expect(out).toMatchObject({ activeDates: [], appeared: true, inCollector: false });
+  });
+
+  it('VD-2b & VD-16d: filters otherAccountDates from usableOn and subtracts vendor/collector active dates without setting appeared', () => {
+    const collector = {
+      kind: 'COLLECTOR' as const,
+      windows: [{ from: '2026-07-01', to: '2026-12-20' }],
+      employees: [
+        {
+          employeeId: 'e1',
+          activeDates: [],
+          otherAccountDates: ['2026-07-30', '2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19'],
+          appeared: false,
+          lastAuthOnlyDate: null,
+          weakestMethod: null,
+          mappingChangedOn: null,
+        },
+      ],
+    };
+    const vendor = {
+      kind: 'VENDOR' as const,
+      windows: [{ from: '2026-08-24', to: '2026-12-21' }],
+      employees: [
+        {
+          employeeId: 'e1',
+          activeDates: ['2026-12-16', '2026-12-18'],
+          otherAccountDates: [],
+          appeared: true,
+          lastAuthOnlyDate: null,
+          weakestMethod: 'EXACT_EMAIL',
+          mappingChangedOn: null,
+        },
+      ],
+    };
+
+    const collectorOnly = chainEvidenceOf([collector as never], 'e1', '2026-08-01');
+    expect(collectorOnly.appeared).toBe(false);
+    expect(collectorOnly.otherAccountDates).toEqual([
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-19',
+    ]);
+
+    const combined = chainEvidenceOf([collector as never, vendor as never], 'e1', '2026-08-01');
+    expect(combined.otherAccountDates).toEqual(['2026-12-15', '2026-12-17', '2026-12-19']);
   });
 });
 

@@ -21,6 +21,7 @@ describe('the evidence of a G3/G4 (TC-3, FR-4.14, QĐ-101i)', () => {
       {
         employeeId: 'x',
         activeDates: ['2026-06-01'],
+        otherAccountDates: [],
         appeared: true,
         lastAuthOnlyDate: null,
         weakestMethod: null,

@@ -118,6 +118,7 @@ describe('leaderboard evidence for personal rights', () => {
         {
           employeeId: 'employee',
           activeDates: ['2026-12-10'],
+          otherAccountDates: [],
           appeared: true,
           lastAuthOnlyDate: null,
           weakestMethod: null,
