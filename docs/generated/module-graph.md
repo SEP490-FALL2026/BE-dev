@@ -104,7 +104,7 @@ flowchart BT
   installation -->|2| policies
   installation -->|2| requests
   licensing -->|42| audit
-  licensing -->|153| catalog
+  licensing -->|154| catalog
   licensing -->|2| finance
   licensing -->|24| identity_access
   licensing -->|15| notifications
@@ -162,10 +162,10 @@ flowchart BT
   usage -->|17| devices
   usage -->|3| finance
   usage -->|4| identity_access
-  usage -->|8| licensing
+  usage -->|14| licensing
   usage -->|3| notifications
   usage -->|2| operating_parameters
-  usage -->|22| organization
+  usage -->|23| organization
   usage -->|4| policies
   usage -->|4| requests
 ```

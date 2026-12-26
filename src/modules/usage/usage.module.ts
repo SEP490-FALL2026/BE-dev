@@ -14,6 +14,7 @@ import { RequestsModule } from '../requests/requests.module';
 import { AiUsageController } from './ai-usage/ai-usage.controller';
 import { AiUsageAccountRepo } from './ai-usage/ai-usage-account.repo';
 import { AiUsageAccountService } from './ai-usage/ai-usage-account.service';
+import { AccountOwnershipService } from './account-usage/account-ownership.service';
 import { AiUsageBatchService } from './ai-usage/ai-usage-batch.service';
 import { AiUsageQueryService } from './ai-usage/ai-usage-query.service';
 import { AiUsageRepo } from './ai-usage/ai-usage.repo';
@@ -141,6 +142,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     AiUsageRepo,
     AiUsageAccountRepo,
     AiUsageAccountService,
+    AccountOwnershipService,
     AiUsageBatchService,
     AiUsageQueryService,
     ToolStatusRepo,

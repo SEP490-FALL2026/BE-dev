@@ -58,6 +58,24 @@ export class IdentityRepo {
     return mappings;
   }
 
+  /** The active email mappings pointing to any of these people at one application. */
+  async emailMappingsOf(
+    employeeIds: readonly string[],
+    applicationId: string,
+    tx?: DbTx,
+  ): Promise<{ employeeId: string; normalizedIdentifier: string }[]> {
+    const found: { employeeId: string; normalizedIdentifier: string }[] = [];
+    for (const slice of slicesOf(employeeIds)) {
+      const rows = await (tx ?? this.prisma).usageIdentityMapping.findMany({
+        where: { applicationId, identifierType: 'EMAIL', employeeId: { in: slice }, endedAt: null },
+        select: { employeeId: true, normalizedIdentifier: true },
+      });
+      for (const row of rows) found.push(row);
+    }
+
+    return found;
+  }
+
   /** The identifiers of these that had a mapping the IT Admin ended: the match never ties them again by itself (`FR-4.6`, `INV-12`). */
   async identifiersWithEndedMapping(
     applicationId: string,
