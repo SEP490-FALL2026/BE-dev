@@ -1,3 +1,4 @@
+import { carryCases, carryPeriodStart } from '../../../../test/support/d6-carry-cases';
 import type { AssignmentRecord, AssignmentView } from '../public/licensing.types';
 import { assignmentSchema } from './assignment.dto';
 import { toAssignmentWire } from './assignment.mapper';
@@ -244,4 +245,18 @@ it('VD-36d compares the expected end with the actual carry date of an in-place s
   };
   const endsAtCarry = { ...assignment, expectedEndDate: '2027-01-08' };
   expect(seatsToCarry([assignment, endsAtCarry], '2027-01-06')).toEqual([endsAtCarry]);
+});
+
+describe('VD-G7c policy for renewal carry dates', () => {
+  it.each(carryCases.map((row, index) => [index + 1, row] as const))('checks case %s', (_index, row) => {
+    const seat = {
+      validFrom: row.validFrom,
+      grantedOn: row.grantedOn,
+      validUntil: row.validUntil,
+      expectedEndDate: null,
+    };
+    const held = seatsToCarry([seat], carryPeriodStart);
+    expect(held).toEqual(row.nextFrom === null ? [] : [seat]);
+    if (row.nextFrom !== null) expect(carryStartOf(seat, carryPeriodStart)).toBe(row.nextFrom);
+  });
 });
