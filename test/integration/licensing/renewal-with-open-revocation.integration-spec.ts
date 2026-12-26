@@ -159,7 +159,6 @@ describe('automatic renewal with open revocations (PostgreSQL)', () => {
   it('VD-G8/VD-G8b leaves the open revocation behind, keeps five paid seats, and records the incident once', async () => {
     const given = await fixture();
     const { person, subscriptionId, assignmentId } = given;
-    const renewalId = await holdJanuary(given);
     const departure = await recordDeparture(person);
     await h.blockPass();
     await h
@@ -197,6 +196,7 @@ describe('automatic renewal with open revocations (PostgreSQL)', () => {
     const read = async () => h.dataOf<CaseWire>(await h.readCase(departure.id).expect(200));
     expect((await read()).revocation.rightsWithoutCompletedTask).toBe(1);
     expect((await read()).closed).toBe(false);
+    const renewalId = await holdJanuary(given);
     await h.claim(taskId as string).expect(200);
     await h
       .revoked(taskId as string, { completion: 'ACCOUNT_REMOVED', evidence: 'Đã thu hồi quyền Figma' })
