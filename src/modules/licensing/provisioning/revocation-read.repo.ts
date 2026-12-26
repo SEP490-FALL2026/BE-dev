@@ -50,6 +50,19 @@ export interface TerminatingRow {
 export class RevocationReadRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  async listRevocationsOfReference(tx: DbTx, input: { source: RevocationSource; referenceId: string }) {
+    const rows = await tx.provisioningTask.findMany({
+      where: {
+        kind: 'REVOKE',
+        status: { notIn: ['CANCELLED', 'CLOSED_FAILED'] },
+        reasons: { some: { ...input, withdrawnAt: null } },
+      },
+      select: { id: true, assignmentId: true, status: true },
+      orderBy: [{ assignmentId: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(({ id, assignmentId, status }) => ({ taskId: id, assignmentId, status }));
+  }
+
   /** The personal seats a person holds on `day` or will (not failed, not cancelled, not yet ended), with the revocation of each. */
   async personalSeatsOf(employeeId: string, day: BusinessDate, tx?: DbTx): Promise<PersonalSeatRow[]> {
     const rows = await (tx ?? this.prisma).licenseAssignment.findMany({

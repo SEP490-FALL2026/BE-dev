@@ -130,6 +130,8 @@ describe('moving, cancelling and leaving', () => {
     hireDate: '2020-01-01',
     placementFrom: '2026-01-05',
     currentLastWorkingDay: '2026-11-03',
+    accountLocked: false,
+    revocationCount: 0,
     newLastWorkingDay: '2026-11-20',
     reason: 'Dời ngày',
     groundsNote: NOTE,

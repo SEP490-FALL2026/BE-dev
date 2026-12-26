@@ -12,7 +12,7 @@ import { OffboardingRefusedError } from './offboarding.errors';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import {
   departureRevocationSource,
-  isBlocked,
+  mayTakeRightsAway,
   ownBlock,
   revocationSelection,
   type RightFacts,
@@ -52,7 +52,7 @@ export class OffboardingRevocationService {
   /** Opens the revocations the IT Admin chose. Throws OffboardingRefusedError. */
   openRevocations(actor: AuthenticatedPrincipal, id: string, input: OpenRevocationsInput): Promise<RevocationsOpened> {
     return this.frame.runTechnical(actor, id, {}, async (tx, { held, today, bySubstitute }) => {
-      const blocked = isBlocked(
+      const blocked = mayTakeRightsAway(
         held,
         ownBlock(await this.identity.findDepartureBlock(held.employeeId, tx), held.id),
         today,

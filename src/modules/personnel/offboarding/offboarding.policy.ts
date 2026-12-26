@@ -187,6 +187,8 @@ export interface ChangeLastDayFacts extends LastDayFacts {
   newLastWorkingDay: BusinessDate;
   reason: string;
   successor: OffboardingRefusal | null;
+  accountLocked: boolean;
+  revocationCount: number;
 }
 
 /** The refusal that is the same for every command that only a handover under way takes: the case is the wrong state. */
@@ -210,6 +212,9 @@ export function changeLastDayRefusal(facts: ChangeLastDayFacts): OffboardingRefu
   if (state) return state;
   if (facts.today > facts.currentLastWorkingDay)
     return { code: 'LAST_DAY_ALREADY_PASSED', details: { lastWorkingDay: facts.currentLastWorkingDay } };
+  const { accountLocked, revocationCount } = facts;
+  if (accountLocked || revocationCount > 0)
+    return { code: 'REVOCATION_STARTED', details: { accountLocked, revocationCount } };
   if (facts.reason.trim() === '') return { code: 'REASON_REQUIRED' };
   const basis = groundsFault(facts.groundsNote);
   if (basis) return basis;
@@ -282,6 +287,21 @@ export function isBlocked(
   today: BusinessDate,
 ): boolean {
   return facts.state === 'LEFT' || (facts.state === 'HANDING_OVER' && block !== null && block.blockedFrom <= today);
+}
+
+/** IT may remove company access on the last working day, before the login block takes effect. */
+export function mayTakeRightsAway(
+  facts: { state: OffboardingState; accessBlockMode: AccessBlockMode; lastWorkingDay: BusinessDate | null },
+  block: DepartureBlock | null,
+  today: BusinessDate,
+): boolean {
+  return (
+    isBlocked(facts, block, today) ||
+    (facts.state === 'HANDING_OVER' &&
+      facts.accessBlockMode === 'WITH_LAST_DAY' &&
+      facts.lastWorkingDay !== null &&
+      today >= facts.lastWorkingDay)
+  );
 }
 
 /**

@@ -290,8 +290,13 @@ describe('cancelling a handover after its last working day (integration, real Po
         cancelled: 1,
         itAdminToClose: 0,
         continues: 0,
-        alreadyDone: 1,
+        alreadyDone: 2,
       });
+      const reopened = await h.ctx.sql.query<{ params: Record<string, unknown> }>(
+        `SELECT params FROM in_app_notifications WHERE code = 'DEPARTURE_CANCELLED_REOPEN_ACCOUNT' AND subject_id = $1`,
+        [wire.id],
+      );
+      expect(reopened.rows).toEqual([{ params: { caseId: wire.id, employeeId: wire.employee.id } }]);
       for (const completed of [runsOn, done]) {
         expect(await taskOf(completed)).toMatchObject({ status: 'COMPLETED' });
         expect(await reasonsOf(completed)).toEqual([{ source: 'DEPARTURE', withdrawn: false }]);

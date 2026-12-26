@@ -81,9 +81,11 @@ anh em `event-notice` để báo, nên `event-notice` không được import l�
   Con `open-requests/` (`open-requests.controller.ts`), `detail/` (`OffboardingDetailService` dựng chi tiết một ca cho
   controller và `OffboardingViewService`; `offboarding-detail.policy.ts`), `change/` (đổi ngày làm cuối, hủy:
   `OffboardingChangeService` điều phối `OffboardingChangeJudge` (xét), `OffboardingChangeWriter` (ghi đổi ngày) và
-  `OffboardingCancelWriter` (ghi hủy); `OffboardingCancelTakeBack` xử lý dòng chặn khi hủy: chặn chưa hiệu lực bị bỏ, chặn đã hiệu lực (sau ngày cuối)
-  giữ nguyên nhưng rút lý do nghỉ việc khỏi tác vụ thu hồi qua `LicensingApi.withdrawRevocationReason` (đếm `revocationsWithdrawn`, báo IT phụ trách
-  `DEPARTURE_REVOCATION_IT_CLOSE` khi còn tác vụ đang làm) và, qua hook `onCancelled` (`accessBlockInForce`), kết thúc đăng ký thiết bị;
+  `OffboardingCancelWriter` (ghi hủy). IT có thể ghi khóa tài khoản công ty và mở thu hồi từ ngày làm việc cuối. Khi hủy,
+  `OffboardingCancelTakeBack` tìm tác vụ theo lý do của hồ sơ, rút lý do qua `LicensingApi.withdrawRevocationReason` và đếm
+  `revocationsWithdrawn`. IT nhận `DEPARTURE_REVOCATION_IT_CLOSE` nếu còn tác vụ đang làm và `DEPARTURE_CANCELLED_REOPEN_ACCOUNT`
+  nếu đã ghi khóa tài khoản công ty. Chặn đăng nhập chưa hiệu lực bị bỏ. Chặn đã hiệu lực giữ nguyên và hook `onCancelled`
+  (`accessBlockInForce`) kết thúc đăng ký thiết bị;
   `offboarding-change.policy.ts`). Hồ sơ đã `LEFT` không hủy được (409 `CASE_LEFT`, R-41).
 - `transfer-effect/` — hiệu lực điều chuyển và thu hồi quyền cũ không ân hạn (D14-5, D14-14, D14-16, D14-17): ngày
   hiệu lực, `TransferSettlementService.record` gọi `TransferEffectiveService.takeEffect` (idempotent bằng `TransferEffectRepo.claim`: chỉ ghi khi chưa có `snapshot_before`) trong cùng

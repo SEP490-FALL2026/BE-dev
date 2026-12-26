@@ -30,6 +30,10 @@ export class RevocationViewService {
     private readonly chains: AssignmentChainRepo,
   ) {}
 
+  listRevocationsOfReference(tx: DbTx, input: { source: RevocationSource; referenceId: string }) {
+    return this.reads.listRevocationsOfReference(tx, input);
+  }
+
   async personalSeatsOf(employeeId: string, onDate: BusinessDate, tx?: DbTx): Promise<PersonalSeat[]> {
     const rows = await this.reads.personalSeatsOf(employeeId, onDate, tx);
     const plans = new Map(

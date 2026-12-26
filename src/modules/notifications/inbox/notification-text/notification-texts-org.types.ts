@@ -98,6 +98,18 @@ export const ORG_TEXTS = {
         'The departure of {employeeId:name} was cancelled but {taskCount} revocation tasks are still in progress. Please check with the vendor and close the tasks according to what actually happened.',
     },
   },
+  DEPARTURE_CANCELLED_REOPEN_ACCOUNT: {
+    vi: {
+      title: 'Cần mở lại tài khoản công ty',
+      message:
+        'Việc nghỉ việc của {employeeId:name} đã bị hủy. Tài khoản công ty của người này đã bị khóa trước đó, vui lòng mở lại.',
+    },
+    en: {
+      title: 'Reopen the company account',
+      message:
+        'The departure of {employeeId:name} was cancelled. Their company account was previously locked. Please reopen it.',
+    },
+  },
   TRANSFER_RIGHTS_REVOKING: {
     vi: {
       title: 'Điều chuyển phòng: thu hồi quyền phòng cũ',
