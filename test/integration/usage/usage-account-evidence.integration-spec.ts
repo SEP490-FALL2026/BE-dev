@@ -78,7 +78,7 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
   };
 
   const setupApp = async () => {
-    const apps = await h.allowlisted(['CODEX']);
+    const apps = await h.allowlisted(['CODEX', 'CLAUDE_CODE']);
     await h.ctx.sql.query(`ALTER TABLE collector_allowlist_versions DISABLE TRIGGER USER`);
     try {
       await h.ctx.sql.query(`UPDATE collector_allowlist_versions SET published_at = now() - interval '60 days'`);
@@ -88,7 +88,7 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     const applicationId = apps.CODEX;
     const { planId, subscriptionId } = await mkPlanAndSub(applicationId);
 
-    return { applicationId, planId, subscriptionId };
+    return { applicationId, otherAppId: apps.CLAUDE_CODE, planId, subscriptionId };
   };
 
   const grantSeat = async (input: {
@@ -267,7 +267,7 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
   });
 
   it('VD-5..5l, VD-7b, PLAN §1.4: colleague cross-device attribution, ownership priority, ended mapping, conflicted email, 2 own rights', async () => {
-    const { applicationId } = await setupApp();
+    const { applicationId, otherAppId } = await setupApp();
     const [s1, s2, s3, s4] = [
       await mkPlanAndSub(applicationId),
       await mkPlanAndSub(applicationId),
@@ -302,7 +302,6 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
     await grantSeat({ ...s4, employeeId: minh.employeeId, email: 'machine.plus@saoviet.example' });
     await grantSeat({ ...s3, employeeId: lan.employeeId, email: 'shared.lh@saoviet.example' }); // VD-5e
     await grantSeat({ ...s4, employeeId: ha.employeeId, email: 'shared.lh@saoviet.example' });
-    const otherAppId = (await h.application('SAAS')).id;
     await insertMapping(applicationId, 'minh.partner@doitac.vn', minh.employeeId, false); // VD-5g active
     await insertMapping(applicationId, 'minh.ended@doitac.vn', minh.employeeId, true); // VD-5g ended
     await insertMapping(otherAppId, 'other.app@doitac.vn', minh.employeeId, false); // VD-5g other app
