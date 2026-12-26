@@ -6,6 +6,7 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import { AuditApi } from '../../../audit/public/audit.api';
 import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { SeatLedgerApi } from '../../../catalog/public/seat-ledger.api';
+import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import { AssignmentCarryRepo } from '../../assignment/assignment-carry.repo';
 import { AssignmentEndService } from '../../assignment/assignment-end.service';
 import { AssignmentRepo } from '../../assignment/assignment.repo';
@@ -45,15 +46,32 @@ export class RevocationEndingService {
     private readonly ledger: SeatLedgerApi,
     private readonly catalog: CatalogApi,
     private readonly audit: AuditApi,
+    private readonly periods: SubscriptionPeriodApi,
   ) {}
 
   async lockForCompletion(tx: DbTx, task: ProvisioningTaskRecord, today: BusinessDate): Promise<LockedEnding> {
     const chain = await this.chains.renewalChainBackOf(tx, task.assignmentId);
-    const plan = endingPlanOf(chain, today);
+    const before = endingPlanOf(chain, today);
     const assignment =
-      plan.kind === 'CARRIED' ? await this.lockCarried(tx, task.assignmentId, chain) : await this.lockPlain(tx, task);
+      before.kind === 'CARRIED' ? await this.lockCarried(tx, task.assignmentId, chain) : await this.lockPlain(tx, task);
+    const plan = before.kind === 'PLAIN' ? await this.endedPlan(tx, assignment, today) : before;
     const moneyChain = await this.chains.chainOf(tx, task.assignmentId);
     return { assignment, chain, plan, moneyChain };
+  }
+
+  private async endedPlan(tx: DbTx, assignment: AssignmentRecord, today: BusinessDate): Promise<EndingPlan> {
+    const { validUntil, subscriptionId, id } = assignment;
+    if (validUntil === null || subscriptionId === null || validUntil > today) return { kind: 'PLAIN' };
+    const [period] = await this.periods.getPeriods([subscriptionId], tx);
+    if (!period?.renewedById) return { kind: 'PLAIN' };
+    const [next] = await this.periods.getPeriods([period.renewedById], tx);
+    return endingPlanOf([], today, {
+      validUntil,
+      failed: assignment.failedAt !== null,
+      cancelled: assignment.cancelledAt !== null,
+      nextPeriodStart: next?.startDate ?? null,
+      hasSuccessor: await this.chains.hasLiveSuccessor(tx, id),
+    });
   }
 
   lockForAccessCut(tx: DbTx, assignmentId: string): Promise<AssignmentRecord> {

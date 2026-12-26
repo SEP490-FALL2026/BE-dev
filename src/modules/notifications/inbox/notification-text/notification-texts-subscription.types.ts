@@ -165,12 +165,12 @@ export const SUBSCRIPTION_TEXTS = {
     vi: {
       title: 'Sự cố gia hạn ngoài ý muốn',
       message:
-        'Thuê bao {subscriptionId:name}[ ({purchasedQuantity} seat)] có thể đã được nhà cung cấp tự gia hạn vào {baseDate:date} ngoài ý muốn[; IT Admin đã ghi {chosenQuantity} seat]. Vui lòng kiểm tra với nhà cung cấp.[ IT Admin phụ trách: {responsibleItAdminEmployeeId:name}.]',
+        'Thuê bao {subscriptionId:name}[ ({purchasedQuantity} seat)] có thể đã được nhà cung cấp tự gia hạn vào {baseDate:date} ngoài ý muốn[; IT Admin đã ghi {chosenQuantity} seat]. Vui lòng kiểm tra với nhà cung cấp.[ IT Admin phụ trách: {responsibleItAdminEmployeeId:name}.][ Có {leftRevokingCount} quyền đang thu hồi không được chuyển sang kỳ mới.]',
     },
     en: {
       title: 'Unintended renewal',
       message:
-        'Subscription {subscriptionId:name}[ ({purchasedQuantity} seats)] may have been renewed by the vendor on {baseDate:date} unintentionally[; the IT Admin recorded {chosenQuantity} seats]. Please check with the vendor.[ IT Admin in charge: {responsibleItAdminEmployeeId:name}.]',
+        'Subscription {subscriptionId:name}[ ({purchasedQuantity} seats)] may have been renewed by the vendor on {baseDate:date} unintentionally[; the IT Admin recorded {chosenQuantity} seats]. Please check with the vendor.[ IT Admin in charge: {responsibleItAdminEmployeeId:name}.][ Rights left in the previous period during revocation: {leftRevokingCount}.]',
     },
   },
   // Sent past the `end` of a period that does not renew by itself (a year, or a month with an end date) with nothing recorded.

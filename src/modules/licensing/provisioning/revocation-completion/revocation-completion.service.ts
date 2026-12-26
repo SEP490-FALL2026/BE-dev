@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { retryOnceOnDeadlock } from '../../../../infrastructure/database/retry-once-on-deadlock';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
@@ -55,68 +56,80 @@ export class RevocationCompletionService {
    * throws and AssignmentNotOpenError.
    */
   async complete(actor: AuthenticatedPrincipal, id: string, input: EvidenceCompletionInput): Promise<TaskView> {
-    const task = await this.frame.work(actor, id, {
-      beforeLock: null,
-      check: (locked) => {
-        assertRevocationTask(locked.kind);
-        nextStatus(locked.status, 'COMPLETE', locked.channel);
-      },
-      write: async (context) => {
-        const { tx, task: locked, organizationId, now } = context;
-        const today = await this.organizationReads.businessToday(now, tx);
-        assertNotBefore(locked.notBefore, today);
-        const fileIds = await this.files.attach(
-          tx,
-          actor,
-          locked.id,
-          input.evidenceDocumentIds,
-          'PROVISIONING_EVIDENCE',
-          now,
-          { required: true },
-        );
-        const facts = toRevocationFacts(locked);
-        await this.revocation.emit(tx, { moment: 'BEFORE_WORK', task: facts, now });
-        const plan = await this.aftermath.planOf(tx, locked.assignment.planId);
-        const ending = await this.ending.lockForCompletion(tx, locked, today);
-        const { assignment } = ending;
-        // A K1 completion stands on its checklist, which is kept now: the transaction ends with the completion or not at all (`QĐ-111az`).
-        const checklist = await this.aftermath.keepChecklist(tx, locked, plan.provisioningType, input);
-        const stated = checklist ? { ...input, evidence: checklist.evidence } : input;
-        const done = planCompletion(stated, { type: plan.provisioningType, startsOn: assignment.effectiveFrom, today });
-        // A K4 seat granted before the key pool holds no key: nothing is asked about one (Owner 12/11/2026).
-        const holdsKey = plan.provisioningType === 'K4' && (await this.aftermath.holdsKey(tx, locked.assignmentId));
-        const key = planKeyReturn(input, plan.provisioningType, holdsKey);
-        await this.tasks.markRevocationCompleted(tx, locked.id, actor.appUserId, done, now);
-        const { endedOn } = await this.ending.end(tx, actor, {
-          organizationId,
-          locked: ending,
-          endOn: done.endOn,
-          taskId: locked.id,
-          now,
-        });
-        await this.emitCompleted(context, actor, {
-          endedOn,
-          ending,
-          type: plan.provisioningType,
-          checklist,
-          paidThroughOn: done.paidThroughOn,
-        });
-        const followed = await this.aftermath.follow(tx, actor, {
-          organizationId,
-          task: locked,
-          key,
-          accessState: done.accessState,
-          accessUntil: ending.plan.kind === 'PLAIN' ? (done.paidThroughOn ?? done.endOn) : endedOn,
-          endingKind: ending.plan.kind,
-          today,
-          now,
-        });
-
-        return completedRevocationAudit({ ...done, endOn: endedOn }, actor.appUserId, key, followed, fileIds);
-      },
-    });
+    const task = await retryOnceOnDeadlock(() =>
+      this.frame.work(actor, id, {
+        beforeLock: null,
+        check: (locked) => {
+          assertRevocationTask(locked.kind);
+          nextStatus(locked.status, 'COMPLETE', locked.channel);
+        },
+        write: (context) => this.writeCompletion(context, actor, input),
+      }),
+    );
 
     return (await this.views.views([task]))[0];
+  }
+
+  private async writeCompletion(
+    context: TaskWorkContext,
+    actor: AuthenticatedPrincipal,
+    input: EvidenceCompletionInput,
+  ) {
+    const { tx, task: locked, organizationId, now } = context;
+    const today = await this.organizationReads.businessToday(now, tx);
+    assertNotBefore(locked.notBefore, today);
+    const fileIds = await this.files.attach(
+      tx,
+      actor,
+      locked.id,
+      input.evidenceDocumentIds,
+      'PROVISIONING_EVIDENCE',
+      now,
+      { required: true },
+    );
+    const facts = toRevocationFacts(locked);
+    await this.revocation.emit(tx, { moment: 'BEFORE_WORK', task: facts, now });
+    const plan = await this.aftermath.planOf(tx, locked.assignment.planId);
+    const ending = await this.ending.lockForCompletion(tx, locked, today);
+    const { assignment } = ending;
+    // A K1 completion stands on its checklist, which is kept now: the transaction ends with the completion or not at all (`QĐ-111az`).
+    const checklist = await this.aftermath.keepChecklist(tx, locked, plan.provisioningType, input);
+    const stated = checklist ? { ...input, evidence: checklist.evidence } : input;
+    const done = planCompletion(stated, {
+      type: plan.provisioningType,
+      startsOn: assignment.effectiveFrom,
+      today,
+    });
+    // A K4 seat granted before the key pool holds no key: nothing is asked about one (Owner 12/11/2026).
+    const holdsKey = plan.provisioningType === 'K4' && (await this.aftermath.holdsKey(tx, locked.assignmentId));
+    const key = planKeyReturn(input, plan.provisioningType, holdsKey);
+    await this.tasks.markRevocationCompleted(tx, locked.id, actor.appUserId, done, now);
+    const { endedOn } = await this.ending.end(tx, actor, {
+      organizationId,
+      locked: ending,
+      endOn: done.endOn,
+      taskId: locked.id,
+      now,
+    });
+    await this.emitCompleted(context, actor, {
+      endedOn,
+      ending,
+      type: plan.provisioningType,
+      checklist,
+      paidThroughOn: done.paidThroughOn,
+    });
+    const followed = await this.aftermath.follow(tx, actor, {
+      organizationId,
+      task: locked,
+      key,
+      accessState: done.accessState,
+      accessUntil: ending.plan.kind === 'PLAIN' ? (done.paidThroughOn ?? done.endOn) : endedOn,
+      endingKind: ending.plan.kind,
+      today,
+      now,
+    });
+
+    return completedRevocationAudit({ ...done, endOn: endedOn }, actor.appUserId, key, followed, fileIds);
   }
 
   /** The end date and money chain let listeners return what the right still held. */
