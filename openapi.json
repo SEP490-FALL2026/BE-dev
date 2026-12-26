@@ -151947,6 +151947,10 @@
               "timezone": { "type": "string" },
               "acceptFromAt": { "type": "string", "format": "date-time", "nullable": true },
               "acceptUntilAt": { "type": "string", "format": "date-time", "nullable": true },
+              "accountIdentityAcknowledged": {
+                "type": "boolean",
+                "description": "True when the machine is ACTIVE and the notice in force includes AI account identity."
+              },
               "allowlist": {
                 "type": "object",
                 "properties": {
@@ -151973,7 +151977,15 @@
                 "additionalProperties": false
               }
             },
-            "required": ["state", "expiresAt", "timezone", "acceptFromAt", "acceptUntilAt", "allowlist"],
+            "required": [
+              "state",
+              "expiresAt",
+              "timezone",
+              "acceptFromAt",
+              "acceptUntilAt",
+              "accountIdentityAcknowledged",
+              "allowlist"
+            ],
             "additionalProperties": false,
             "nullable": true
           }

@@ -3,6 +3,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { DeviceCollectorKindName } from '../../../infrastructure/security/tokens/device-credential-verifier.port';
+import type { NoticeCollectionFlags } from '../notice/notice.policy';
 
 export interface CredentialForVerification {
   id: string;
@@ -46,7 +47,7 @@ export interface CredentialRow {
   revocationReason: string | null;
 }
 
-/** What the intake of data needs of a credential: the registration it is bound to, locked `FOR SHARE`, and the notice in force. */
+/** What the intake of data needs of a credential: the registration it is bound to, locked `FOR SHARE`. */
 export interface IntakeFacts {
   organizationId: string;
   deviceId: string;
@@ -58,10 +59,15 @@ export interface IntakeFacts {
   collectionStoppedAt: Date | null;
 }
 
-const INTAKE_SQL = Prisma.sql`SELECT c.organization_id AS "organizationId", c.device_id AS "deviceId", c.registration_id AS "registrationId",
+export interface SessionIntakeFacts extends IntakeFacts {
+  noticeIncludesAccountIdentity: boolean;
+}
+
+const INTAKE_COLUMNS_SQL = Prisma.sql`c.organization_id AS "organizationId", c.device_id AS "deviceId", c.registration_id AS "registrationId",
        r.ended_at AS "registrationEndedAt", d.retired_at AS "deviceRetiredAt", c.revoked_at AS "credentialRevokedAt",
-       r.acknowledged_from AS "acknowledgedFrom", r.collection_stopped_at AS "collectionStoppedAt"
-  FROM device_credentials c
+       r.acknowledged_from AS "acknowledgedFrom", r.collection_stopped_at AS "collectionStoppedAt"`;
+
+const INTAKE_FROM_SQL = Prisma.sql`FROM device_credentials c
   JOIN device_registrations r ON r.id = c.registration_id
   JOIN managed_devices d ON d.id = c.device_id
  WHERE c.id =`;
@@ -314,16 +320,24 @@ export class CredentialRepo {
     });
   }
 
-  /** The facts of a credential's registration, read without a lock (the session shows them). */
-  async intakeFacts(credentialId: string): Promise<IntakeFacts | null> {
-    const rows = await this.prisma.$queryRaw<IntakeFacts[]>(Prisma.sql`${INTAKE_SQL} ${credentialId}::uuid`);
+  /** The facts of a credential's registration and current notice flag in one snapshot (the session shows them). */
+  async intakeFacts(credentialId: string): Promise<SessionIntakeFacts | null> {
+    const rows = await this.prisma.$queryRaw<SessionIntakeFacts[]>(Prisma.sql`SELECT ${INTAKE_COLUMNS_SQL},
+       COALESCE((SELECT n.includes_account_identity
+                   FROM monitoring_notice_versions n
+                  WHERE n.organization_id = c.organization_id
+                  ORDER BY n.version_number DESC
+                  LIMIT 1), false) AS "noticeIncludesAccountIdentity"
+  ${INTAKE_FROM_SQL} ${credentialId}::uuid`);
 
     return rows[0] ?? null;
   }
 
-  /** The same facts with the registration locked `FOR SHARE` until the transaction ends: a decision on data cannot race an ending. */
+  /** The registration facts locked `FOR SHARE` until the transaction ends; notice flags are read after locking. */
   async lockIntakeFacts(tx: DbTx, credentialId: string): Promise<IntakeFacts | null> {
-    const rows = await tx.$queryRaw<IntakeFacts[]>(Prisma.sql`${INTAKE_SQL} ${credentialId}::uuid FOR SHARE OF r`);
+    const rows = await tx.$queryRaw<IntakeFacts[]>(
+      Prisma.sql`SELECT ${INTAKE_COLUMNS_SQL} ${INTAKE_FROM_SQL} ${credentialId}::uuid FOR SHARE OF r`,
+    );
 
     return rows[0] ?? null;
   }
@@ -349,15 +363,13 @@ export class CredentialRepo {
     return rows[0] ?? null;
   }
 
-  /** Whether the version of the notice in force collects the status of tools; null when none is published. */
-  async noticeIncludesToolStatus(organizationId: string, tx?: DbTx): Promise<boolean | null> {
-    const notice = await (tx ?? this.prisma).monitoringNoticeVersion.findFirst({
+  /** The collection flags of the version of the notice in force; null when none is published. */
+  async noticeFlags(organizationId: string, tx?: DbTx): Promise<NoticeCollectionFlags | null> {
+    return (tx ?? this.prisma).monitoringNoticeVersion.findFirst({
       where: { organizationId },
       orderBy: { versionNumber: 'desc' },
-      select: { includesToolStatus: true },
+      select: { includesToolStatus: true, includesAccountIdentity: true },
     });
-
-    return notice ? notice.includesToolStatus : null;
   }
 
   async recordAccepted(tx: DbTx, credentialId: string, at: Date): Promise<void> {

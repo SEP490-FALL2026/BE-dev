@@ -12,6 +12,9 @@ export const deviceSessionSchema = z.strictObject({
   timezone: z.string(),
   acceptFromAt: instant.nullable(),
   acceptUntilAt: instant.nullable(),
+  accountIdentityAcknowledged: z.boolean().meta({
+    description: 'True when the machine is ACTIVE and the notice in force includes AI account identity.',
+  }),
   allowlist: z.strictObject({
     version: z
       .number()

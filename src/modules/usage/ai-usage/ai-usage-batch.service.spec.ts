@@ -19,6 +19,7 @@ const context = {
   acceptFromAt: new Date('2026-11-01T00:00:00.000Z'),
   acceptUntilAt: null,
   toolStatusAcknowledged: true,
+  accountIdentityAcknowledged: true,
   timeZone: 'Asia/Ho_Chi_Minh',
 };
 const tool = (name: 'CODEX' | 'CLAUDE_CODE' | 'ANTIGRAVITY_CLI') => ({

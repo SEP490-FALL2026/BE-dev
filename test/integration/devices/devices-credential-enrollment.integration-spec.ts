@@ -141,6 +141,7 @@ describe('the enrollment code, the credential and its session (integration, real
       state: 'AWAITING_ACKNOWLEDGEMENT',
       acceptFromAt: null,
       acceptUntilAt: null,
+      accountIdentityAcknowledged: false,
       timezone: 'Asia/Ho_Chi_Minh',
     });
     const days = (Date.parse(waiting.expiresAt) - Date.now()) / 86_400_000;
@@ -150,7 +151,7 @@ describe('the enrollment code, the credential and its session (integration, real
     await h.acknowledge(person, machine.registrationId as string, version.id).expect(201);
     const active = h.dataOf<SessionWire>(await h.session(token).expect(200));
     const detail = h.dataOf<DeviceWire>(await h.getDevice(machine.id).expect(200));
-    expect(active).toMatchObject({ state: 'ACTIVE', acceptUntilAt: null });
+    expect(active).toMatchObject({ state: 'ACTIVE', acceptUntilAt: null, accountIdentityAcknowledged: false });
     expect(active.acceptFromAt).toBe(detail.acknowledgedFrom);
 
     expect(h.codeOf(await h.session(person.accessToken).expect(401))).toBe('DEVICE.CREDENTIAL_INVALID');

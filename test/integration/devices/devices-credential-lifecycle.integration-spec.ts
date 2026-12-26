@@ -239,10 +239,15 @@ describe('revoking, ending and reading credentials (integration, real PostgreSQL
       state: 'AWAITING_ACKNOWLEDGEMENT',
       acceptFromAt: null,
       toolStatusAcknowledged: false,
+      accountIdentityAcknowledged: false,
       timeZone: 'Asia/Ho_Chi_Minh',
     });
     await h.acknowledge(person, machine.registrationId as string, version.id).expect(201);
-    expect(await read()).toMatchObject({ state: 'ACTIVE', toolStatusAcknowledged: true });
+    expect(await read()).toMatchObject({
+      state: 'ACTIVE',
+      toolStatusAcknowledged: true,
+      accountIdentityAcknowledged: false,
+    });
     const later = new Date('2026-11-05T10:00:00.000Z');
     await runner().run((tx) => devices().recordAccepted(tx, credentialId, later));
     await runner().run((tx) => devices().recordAccepted(tx, credentialId, new Date('2026-11-01T10:00:00.000Z')));

@@ -129,18 +129,16 @@ describe('monitoring notice account identity flag (http contract, no database)',
       requiresReacknowledgement: true,
     });
     expect(clearAcknowledgements).toHaveBeenCalledTimes(1);
-    expect(recordAudit).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        action: 'MONITORING_NOTICE.PUBLISHED',
-        after: expect.objectContaining({
-          includesToolStatus: false,
-          includesAccountIdentity: true,
-          requiresReacknowledgement: true,
-          registrationsAskedAgain: 2,
-        }),
-      }),
-    );
+    expect(recordAudit).toHaveBeenCalledTimes(1);
+    expect(recordAudit.mock.calls[0]?.[1]).toMatchObject({
+      action: 'MONITORING_NOTICE.PUBLISHED',
+      after: {
+        includesToolStatus: false,
+        includesAccountIdentity: true,
+        requiresReacknowledgement: true,
+        registrationsAskedAgain: 2,
+      },
+    });
   });
 
   it('VD-11d: keeping includesAccountIdentity on or turning it off allows requiresReacknowledgement = false', async () => {
