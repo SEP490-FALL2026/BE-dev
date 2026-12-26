@@ -272,6 +272,7 @@ describe('DecisionQueueService — Task 1 (SoD-2): ghost-seat-queue returns shor
       activityStatus: 'INACTIVE',
       lastActiveDate: '2026-09-20',
       inactiveDays: 70,
+      otherAccountDays: null,
       coverageDays: 91,
       thresholds: { values: { monitor: 30, review: 60, action: 90 }, origin: 'DEFAULT' },
       confidence: { level: 'MEDIUM' },
@@ -306,7 +307,7 @@ describe('DecisionQueueService — Task 1 (SoD-2): ghost-seat-queue returns shor
       'IT_ADMIN',
     );
 
-    expect(detail.evidence).toEqual(G3_RECORD.evidence);
+    expect(detail.evidence).toEqual({ ...G3_RECORD.evidence, otherAccountDays: null });
     expect(detail.evidence).toHaveProperty('matchMethod', 'ALIAS_RULE');
     expect(detail.evidence).toHaveProperty('confidence.reasons', ['matched by alias rule']);
   });
