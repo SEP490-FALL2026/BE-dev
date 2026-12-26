@@ -101,6 +101,13 @@ export const usageListQuerySchema = z
 
 export const deviceIdParamSchema = z.strictObject({ id: z.uuid() });
 
+const usageAccount = z.strictObject({
+  group: z.enum(['OWN', 'COLLEAGUE', 'OTHER', 'UNKNOWN']),
+  email: z.string().nullable(),
+  responses: z.number().int(),
+  totalTokens: z.number().int(),
+});
+
 const usageDay = z.strictObject({
   date: responseBusinessDate,
   tool: aiToolKeySchema,
@@ -110,6 +117,14 @@ const usageDay = z.strictObject({
   totalTokens: z.number().int(),
   active: z.boolean(),
   generatedAt: z.iso.datetime(),
+  unattributedResponses: z.number().int().meta({
+    description:
+      'Highest count of responses received without an account attribution; each figure is an independent maximum across batches, so account counts plus unattributedResponses may exceed responses.',
+  }),
+  accounts: z.array(usageAccount).meta({
+    description:
+      'Accounts observed for this tool on this day, ordered by responses descending, email ascending (nulls last). Each figure is an independent maximum across batches and may not sum to responses.',
+  }),
 });
 
 const pagination = z.strictObject({

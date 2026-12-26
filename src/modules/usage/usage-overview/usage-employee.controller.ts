@@ -64,7 +64,7 @@ export class UsageEmployeeController {
   @ApiSuccessResponse(UsageSoftwareListResponseDto, {
     message: 'USAGE_EMPLOYEE.LISTED',
     description:
-      'A page of the software the person holds a seat of in the range or used in it: whether they hold a seat, the days they were active, the days anything told what happened and the status of the data (HAS_DATA, PARTIAL, NO_DATA). The person is shown by their employee code only. No count of answers or of tokens is here: it is in the detail of one software.',
+      'A page of the software the person holds a seat of in the range or used in it: whether they hold a seat, the days they were active, the days anything told what happened and the status of the data (HAS_DATA, PARTIAL, NO_DATA). Collector metrics reflect company-machine measurements and are not split by AI account. The person is shown by their employee code only. No count of answers or of tokens is here: it is in the detail of one software.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,
@@ -101,7 +101,7 @@ export class UsageEmployeeController {
   @ApiSuccessResponse(UsageSoftwareDetailResponseDto, {
     message: 'USAGE_EMPLOYEE.FETCHED',
     description:
-      'The two kinds of source told apart: for each vendor source the days the person was active in it and the days its reports cover, and for the collector the days it saw their tool with the count of answers and of tokens of each day. Those counts are shown here and nowhere else; they never rank or threshold anyone. The person is shown by their employee code only.',
+      'The two kinds of source told apart: for each vendor source the days the person was active in it and the days its reports cover, and for the collector the days it saw their tool with the count of answers and of tokens of each day (company-machine measurements, not split by AI account). Those counts are shown here and nowhere else; they never rank or threshold anyone. The person is shown by their employee code only.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,

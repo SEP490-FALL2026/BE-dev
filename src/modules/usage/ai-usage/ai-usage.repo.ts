@@ -17,8 +17,10 @@ export interface UpsertContext {
 export interface UsageDayRow {
   usageDate: Date;
   tool: AiToolKey;
+  applicationId: string;
   coverage: 'COVERED' | 'PARTIAL' | 'NOT_OBSERVABLE';
   responses: number;
+  attributedResponses: number;
   totalTokens: number;
   generatedAt: Date;
   registrationId: string;
@@ -145,22 +147,32 @@ export class AiUsageRepo {
     return unattributedChanged;
   }
 
-  /** A page of the days counted on a machine, newest day first, with the total of the same snapshot. */
-  async page(filter: UsageFilter, skip: number, take: number): Promise<{ rows: UsageDayRow[]; total: number }> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const rows = await tx.$queryRaw<UsageDayRow[]>`
-          SELECT usage_date AS "usageDate", tool, coverage, responses, total_tokens::double precision AS "totalTokens",
-                 generated_at AS "generatedAt", registration_id AS "registrationId"
-            FROM ai_usage_days WHERE ${whereOf(filter)}
-           ORDER BY usage_date DESC, tool, id LIMIT ${take} OFFSET ${skip}`;
-        const counted = await tx.$queryRaw<
-          { total: bigint }[]
-        >`SELECT count(*) AS total FROM ai_usage_days WHERE ${whereOf(filter)}`;
+  /** Runs read statements inside a single RepeatableRead snapshot. */
+  inRepeatableRead<T>(work: (tx: DbTx) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction((tx) => work(tx), { isolationLevel: 'RepeatableRead' });
+  }
 
-        return { rows, total: Number(counted[0]?.total ?? 0n) };
-      },
-      { isolationLevel: 'RepeatableRead' },
-    );
+  /** A page of the days counted on a machine, newest day first, with the total of the same snapshot. */
+  async page(
+    filter: UsageFilter,
+    skip: number,
+    take: number,
+    tx?: DbTx,
+  ): Promise<{ rows: UsageDayRow[]; total: number }> {
+    const read = async (client: DbTx) => {
+      const rows = await client.$queryRaw<UsageDayRow[]>`
+        SELECT usage_date AS "usageDate", tool, application_id AS "applicationId", coverage, responses,
+               attributed_responses AS "attributedResponses", total_tokens::double precision AS "totalTokens",
+               generated_at AS "generatedAt", registration_id AS "registrationId"
+          FROM ai_usage_days WHERE ${whereOf(filter)}
+         ORDER BY usage_date DESC, tool, id LIMIT ${take} OFFSET ${skip}`;
+      const counted = await client.$queryRaw<
+        { total: bigint }[]
+      >`SELECT count(*) AS total FROM ai_usage_days WHERE ${whereOf(filter)}`;
+
+      return { rows, total: Number(counted[0]?.total ?? 0n) };
+    };
+
+    return tx ? read(tx) : this.inRepeatableRead(read);
   }
 }

@@ -12,6 +12,17 @@ export interface AccountUpsertRow {
   totalTokens: number;
 }
 
+export interface UsageAccountDayRow {
+  registrationId: string;
+  tool: AiToolKey;
+  date: BusinessDate;
+  accountRef: string;
+  email: string | null;
+  emailConflicted: boolean;
+  responses: number;
+  totalTokens: number;
+}
+
 /** Order-independent persistence for `ai_usage_account_days`, locked in `(tool, usage_date, account_ref)` order. */
 @Injectable()
 export class AiUsageAccountRepo {
@@ -53,5 +64,46 @@ export class AiUsageAccountRepo {
       RETURNING tool, usage_date`;
 
     return new Set(changed.map((row) => `${row.tool}|${row.usage_date.toISOString().slice(0, 10)}`));
+  }
+
+  /** Reads account rows for a page of `(registrationId, tool, date)` keys, sorted per SPEC §3. */
+  async findForDays(
+    tx: DbTx,
+    keys: readonly { registrationId: string; tool: AiToolKey; date: BusinessDate }[],
+  ): Promise<UsageAccountDayRow[]> {
+    if (keys.length === 0) return [];
+    const rows = await tx.$queryRaw<
+      Array<{
+        registration_id: string;
+        tool: AiToolKey;
+        usage_date: string;
+        account_ref: string;
+        email: string | null;
+        email_conflicted: boolean;
+        responses: number;
+        total_tokens: number;
+      }>
+    >`
+      SELECT a.registration_id, a.tool::text AS tool, to_char(a.usage_date, 'YYYY-MM-DD') AS usage_date,
+             a.account_ref, a.email, a.email_conflicted, a.responses, a.total_tokens::double precision AS total_tokens
+        FROM ai_usage_account_days a
+        JOIN unnest(
+          ${keys.map((k) => k.registrationId)}::uuid[],
+          ${keys.map((k) => k.tool)}::text[],
+          ${keys.map((k) => k.date)}::date[]
+        ) AS k(registration_id, tool, usage_date)
+          ON a.registration_id = k.registration_id AND a.tool = k.tool::"AiToolKey" AND a.usage_date = k.usage_date
+       ORDER BY a.responses DESC, a.email ASC NULLS LAST, a.account_ref ASC`;
+
+    return rows.map((row) => ({
+      registrationId: row.registration_id,
+      tool: row.tool,
+      date: row.usage_date,
+      accountRef: row.account_ref,
+      email: row.email,
+      emailConflicted: row.email_conflicted,
+      responses: row.responses,
+      totalTokens: row.total_tokens,
+    }));
   }
 }

@@ -13,6 +13,7 @@ import { W5A_B5_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b5'
 import { W5A_B7_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b7';
 import { W5A_B8_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b8';
 import { W5A_B11_REGISTRY_EVENTS } from './api-collection-registry-nested-w5a-b11';
+import { D5B_REGISTRY_EVENTS } from './api-collection-registry-nested-d5b';
 
 export const closedException = (
   key: string,
@@ -397,4 +398,5 @@ export const REGISTRY_EVENTS_SINCE_INITIAL: readonly RegistryEvent[] = [
     '2026-11-05',
   ),
   ...NO_TAX_PROFILE_REGISTRY_EVENTS,
+  ...D5B_REGISTRY_EVENTS,
 ];

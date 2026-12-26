@@ -91417,7 +91417,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of the series, oldest period first: for each period (a day, an ISO week or a month, cut to the range) and each department, application or source, the days people were active (activeDays), the days anything told what happened (coveredDays), the status of the data (HAS_DATA, PARTIAL, NO_DATA) and when the data was last updated. Only the people of the departments the caller works are read: a department or a person outside them gives an empty page.",
+            "description": "A page of the series, oldest period first: for each period (a day, an ISO week or a month, cut to the range) and each department, application or source, the days people were active (activeDays), the days anything told what happened (coveredDays), the status of the data (HAS_DATA, PARTIAL, NO_DATA) and when the data was last updated. Collector metrics reflect company-machine measurements and are not split by AI account. Only the people of the departments the caller works are read: a department or a person outside them gives an empty page.",
             "content": {
               "application/json": {
                 "schema": {
@@ -91609,7 +91609,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of the software the person holds a seat of in the range or used in it: whether they hold a seat, the days they were active, the days anything told what happened and the status of the data (HAS_DATA, PARTIAL, NO_DATA). The person is shown by their employee code only. No count of answers or of tokens is here: it is in the detail of one software.",
+            "description": "A page of the software the person holds a seat of in the range or used in it: whether they hold a seat, the days they were active, the days anything told what happened and the status of the data (HAS_DATA, PARTIAL, NO_DATA). Collector metrics reflect company-machine measurements and are not split by AI account. The person is shown by their employee code only. No count of answers or of tokens is here: it is in the detail of one software.",
             "content": {
               "application/json": {
                 "schema": {
@@ -91811,7 +91811,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The two kinds of source told apart: for each vendor source the days the person was active in it and the days its reports cover, and for the collector the days it saw their tool with the count of answers and of tokens of each day. Those counts are shown here and nowhere else; they never rank or threshold anyone. The person is shown by their employee code only.",
+            "description": "The two kinds of source told apart: for each vendor source the days the person was active in it and the days its reports cover, and for the collector the days it saw their tool with the count of answers and of tokens of each day (company-machine measurements, not split by AI account). Those counts are shown here and nowhere else; they never rank or threshold anyone. The person is shown by their employee code only.",
             "content": {
               "application/json": {
                 "schema": {
@@ -153638,6 +153638,31 @@
                     "totalTokens": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                     "active": { "type": "boolean" },
                     "generatedAt": { "type": "string", "format": "date-time" },
+                    "unattributedResponses": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Highest count of responses received without an account attribution; each figure is an independent maximum across batches, so account counts plus unattributedResponses may exceed responses."
+                    },
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "group": { "type": "string", "enum": ["OWN", "COLLEAGUE", "OTHER", "UNKNOWN"] },
+                          "email": { "type": "string", "nullable": true },
+                          "responses": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                          "totalTokens": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["group", "email", "responses", "totalTokens"],
+                        "additionalProperties": false
+                      },
+                      "description": "Accounts observed for this tool on this day, ordered by responses descending, email ascending (nulls last). Each figure is an independent maximum across batches and may not sum to responses."
+                    },
                     "registrationId": { "type": "string", "format": "uuid" }
                   },
                   "required": [
@@ -153649,6 +153674,8 @@
                     "totalTokens",
                     "active",
                     "generatedAt",
+                    "unattributedResponses",
+                    "accounts",
                     "registrationId"
                   ],
                   "additionalProperties": false
@@ -153700,7 +153727,32 @@
                     "responses": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                     "totalTokens": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                     "active": { "type": "boolean" },
-                    "generatedAt": { "type": "string", "format": "date-time" }
+                    "generatedAt": { "type": "string", "format": "date-time" },
+                    "unattributedResponses": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Highest count of responses received without an account attribution; each figure is an independent maximum across batches, so account counts plus unattributedResponses may exceed responses."
+                    },
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "group": { "type": "string", "enum": ["OWN", "COLLEAGUE", "OTHER", "UNKNOWN"] },
+                          "email": { "type": "string", "nullable": true },
+                          "responses": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                          "totalTokens": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["group", "email", "responses", "totalTokens"],
+                        "additionalProperties": false
+                      },
+                      "description": "Accounts observed for this tool on this day, ordered by responses descending, email ascending (nulls last). Each figure is an independent maximum across batches and may not sum to responses."
+                    }
                   },
                   "required": [
                     "date",
@@ -153710,7 +153762,9 @@
                     "responses",
                     "totalTokens",
                     "active",
-                    "generatedAt"
+                    "generatedAt",
+                    "unattributedResponses",
+                    "accounts"
                   ],
                   "additionalProperties": false
                 }
