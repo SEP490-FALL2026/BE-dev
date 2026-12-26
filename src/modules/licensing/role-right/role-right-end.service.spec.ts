@@ -1,4 +1,5 @@
-import { AssignmentNotOpenError } from '../public/licensing.errors';
+import { Logger } from '@nestjs/common';
+import { AssignmentNotOpenError, RevocationRefusedError } from '../public/licensing.errors';
 import { RoleRightEndService } from './role-right-end.service';
 
 describe('the role-right end sweep', () => {
@@ -22,7 +23,15 @@ describe('the role-right end sweep', () => {
       { run } as never,
     );
 
-    return { service, lockEmployeeForShare, lockSpendingApproverAmong, lastSpendingApproverEndedAt, open, run };
+    return {
+      service,
+      openRoleRights,
+      lockEmployeeForShare,
+      lockSpendingApproverAmong,
+      lastSpendingApproverEndedAt,
+      open,
+      run,
+    };
   };
 
   it('VD-19 locks the employee before the role and forwards the sweep instant to the revocation gate', async () => {
@@ -70,5 +79,35 @@ describe('the role-right end sweep', () => {
 
     await expect(service.sweep(now)).resolves.toBe(1);
     expect(open).toHaveBeenCalledTimes(2);
+  });
+
+  it('groups business refusals for the current pass and logs unexpected errors individually', async () => {
+    const { service, openRoleRights, open } = setup();
+    openRoleRights.mockResolvedValue([first, second, { ...first, id: 'third' }, { ...second, id: 'fourth' }]);
+    open
+      .mockRejectedValueOnce(new RevocationRefusedError('TYPE_NOT_SUPPORTED', 'K3'))
+      .mockRejectedValueOnce(new RevocationRefusedError('ASSIGNMENT_IS_SERVICE_ACCOUNT'))
+      .mockRejectedValueOnce(new RevocationRefusedError('TYPE_NOT_SUPPORTED', 'K3'))
+      .mockRejectedValueOnce(new Error('unexpected'));
+    const log = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    try {
+      await expect(service.sweep(now)).resolves.toBe(0);
+      expect(log).toHaveBeenCalledTimes(3);
+      expect(log).toHaveBeenNthCalledWith(
+        1,
+        expect.stringContaining('fourth failed: Error retryable=false'),
+        expect.anything(),
+      );
+      expect(log).toHaveBeenNthCalledWith(
+        2,
+        'Opening role-right revocation refused: REVOCATION.TYPE_NOT_SUPPORTED (2 rights)',
+      );
+      expect(log).toHaveBeenNthCalledWith(
+        3,
+        'Opening role-right revocation refused: REVOCATION.ASSIGNMENT_IS_SERVICE_ACCOUNT (1 rights)',
+      );
+    } finally {
+      log.mockRestore();
+    }
   });
 });

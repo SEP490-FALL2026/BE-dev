@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { retryOnceOnDeadlock } from '../../../infrastructure/database/retry-once-on-deadlock';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { LicensingApi } from '../../licensing/public/licensing.api';
@@ -51,61 +52,69 @@ export class OffboardingRevocationService {
 
   /** Opens the revocations the IT Admin chose. Throws OffboardingRefusedError. */
   openRevocations(actor: AuthenticatedPrincipal, id: string, input: OpenRevocationsInput): Promise<RevocationsOpened> {
-    return this.frame.runTechnical(actor, id, {}, async (tx, { held, today, bySubstitute }) => {
-      const blocked = mayTakeRightsAway(
-        held,
-        ownBlock(await this.identity.findDepartureBlock(held.employeeId, tx), held.id),
-        today,
-      );
-      const seats = blocked ? await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx) : [];
-      const rights = await this.rightsOf(tx, held.employeeId, seats);
-      const { refusal, selected } = revocationSelection({
-        blocked,
-        closed: held.closedAt !== null,
-        named: input.assignmentIds,
-        rights,
-        lockRecorded: held.accountLockAt !== null,
-        lockGiven: input.accountLock !== undefined,
-      });
-      if (refusal) throw new OffboardingRefusedError(refusal.code, refusal.details);
-
-      // The lock of the company account goes first, or with the revocations, in the same transaction (`QĐ-77i`).
-      if (input.accountLock) {
-        await this.left.writeAccountLock(tx, actor, held, input.accountLock, {
-          bySubstitute,
-          evidenceField: 'accountLock.evidenceDocumentIds',
+    const attempt = () =>
+      this.frame.runTechnical(actor, id, {}, async (tx, { held, today, bySubstitute }) => {
+        const blocked = mayTakeRightsAway(
+          held,
+          ownBlock(await this.identity.findDepartureBlock(held.employeeId, tx), held.id),
+          today,
+        );
+        const seats = blocked ? await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx) : [];
+        const rights = await this.rightsOf(tx, held.employeeId, seats);
+        const { refusal, selected } = revocationSelection({
+          blocked,
+          closed: held.closedAt !== null,
+          named: input.assignmentIds,
+          rights,
+          lockRecorded: held.accountLockAt !== null,
+          lockGiven: input.accountLock !== undefined,
         });
-      }
-      const note = input.note?.trim();
-      const reason = note ? `${DEPARTURE_REVOCATION}: ${note}` : DEPARTURE_REVOCATION;
-      let created = 0;
-      let reasonAdded = 0;
-      // Process seats in (subscriptionId, assignmentId) order to match the cross-seat revocation lock order.
-      for (const assignmentId of selected) {
-        const opened = await this.openOne(tx, actor, held, assignmentId, reason);
-        if (opened.created) created += 1;
-        else if (opened.reasonAdded) reasonAdded += 1;
-      }
-      if (created + reasonAdded === 0) throw new OffboardingRefusedError('NOTHING_TO_REVOKE');
-      await this.repo.insertChange(tx, {
-        caseId: held.id,
-        kind: 'REVOCATIONS_OPENED',
-        reason,
-        detail: { assignmentIds: selected, count: selected.length, created, reasonAdded, source: this.sourceOf(held) },
-        changedByAppUserId: actor.appUserId,
-        changedByTicketId: null,
-      });
-      await this.audit.changed(tx, userActor(actor), held, 'OFFBOARDING_CASE.REVOCATIONS_OPENED', null, {
-        count: selected.length,
-        created,
-        reasonAdded,
-        reason,
-        source: this.sourceOf(held),
-        ...(bySubstitute ? { bySubstitute: true } : {}),
-      });
+        if (refusal) throw new OffboardingRefusedError(refusal.code, refusal.details);
 
-      return { record: (await this.repo.find(held.id, tx)) ?? held, created, reasonAdded };
-    });
+        // The lock of the company account goes first, or with the revocations, in the same transaction (`QĐ-77i`).
+        if (input.accountLock) {
+          await this.left.writeAccountLock(tx, actor, held, input.accountLock, {
+            bySubstitute,
+            evidenceField: 'accountLock.evidenceDocumentIds',
+          });
+        }
+        const note = input.note?.trim();
+        const reason = note ? `${DEPARTURE_REVOCATION}: ${note}` : DEPARTURE_REVOCATION;
+        let created = 0;
+        let reasonAdded = 0;
+        // Process seats in (subscriptionId, assignmentId) order to match the cross-seat revocation lock order.
+        for (const assignmentId of selected) {
+          const opened = await this.openOne(tx, actor, held, assignmentId, reason);
+          if (opened.created) created += 1;
+          else if (opened.reasonAdded) reasonAdded += 1;
+        }
+        if (created + reasonAdded === 0) throw new OffboardingRefusedError('NOTHING_TO_REVOKE');
+        await this.repo.insertChange(tx, {
+          caseId: held.id,
+          kind: 'REVOCATIONS_OPENED',
+          reason,
+          detail: {
+            assignmentIds: selected,
+            count: selected.length,
+            created,
+            reasonAdded,
+            source: this.sourceOf(held),
+          },
+          changedByAppUserId: actor.appUserId,
+          changedByTicketId: null,
+        });
+        await this.audit.changed(tx, userActor(actor), held, 'OFFBOARDING_CASE.REVOCATIONS_OPENED', null, {
+          count: selected.length,
+          created,
+          reasonAdded,
+          reason,
+          source: this.sourceOf(held),
+          ...(bySubstitute ? { bySubstitute: true } : {}),
+        });
+
+        return { record: (await this.repo.find(held.id, tx)) ?? held, created, reasonAdded };
+      });
+    return retryOnceOnDeadlock(attempt);
   }
 
   private async rightsOf(tx: DbTx, employeeId: string, seats: readonly PersonalSeat[]): Promise<RightFacts[]> {

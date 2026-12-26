@@ -1,3 +1,4 @@
+import { retryOnceOnDeadlock } from '../../../infrastructure/database/retry-once-on-deadlock';
 import { Injectable, Logger } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -72,7 +73,9 @@ export class TransferRevocationService {
       const page: SweptRef[] = await this.graces.pageInForce({ afterId, take: PAGE });
       for (const ref of page) {
         try {
-          const done = await this.runner.run((tx) => this.withinTransaction(tx, ref, today, now));
+          const done = await retryOnceOnDeadlock(() =>
+            this.runner.run((tx) => this.withinTransaction(tx, ref, today, now)),
+          );
           if (done !== null && done.created + done.reasonAdded > 0) {
             pass.transfers += 1;
             pass.rights += done.created + done.reasonAdded;
@@ -94,11 +97,15 @@ export class TransferRevocationService {
   }
 
   /** Reopens failed transfer revocations manually when requested by an IT Admin after the grace period has ended. */
-  async reopen(
+  reopen(
     actor: AuthenticatedPrincipal,
     transferId: string,
     now: Date = new Date(),
   ): Promise<{ created: number; reasonAdded: number }> {
+    return retryOnceOnDeadlock(() => this.reopenOnce(actor, transferId, now));
+  }
+
+  private async reopenOnce(actor: AuthenticatedPrincipal, transferId: string, now: Date) {
     const employeeId = await this.graces.findEmployeeId(transferId);
     if (!employeeId) throw new TransferRevocationRefusedError('NOT_FOUND');
 

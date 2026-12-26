@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { retryOnceOnDeadlock } from '../../../infrastructure/database/retry-once-on-deadlock';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogResponsibilityApi } from '../../catalog/public/catalog-responsibility.api';
@@ -54,61 +55,64 @@ export class ItHandoverService {
   ): Promise<ItHandoverResult> {
     if (!actor.roles.includes('SUPER_ADMIN')) throw new PersonnelAccessRefusedError('FORBIDDEN');
 
-    return this.runner.run(async (tx) => {
-      const employeeId = await this.sources.employeeOf(source, tx);
-      if (employeeId === null) throw new ItHandoverRefusedError('NOT_FOUND');
-      // The lock protocol of the commands on a person: the employee first, then the file, read again under the lock.
-      await this.organization.lockEmployeeForUpdate(tx, employeeId);
-      const facts = await this.sources.lockSource(tx, source);
-      if (!facts) throw new ItHandoverRefusedError('NOT_FOUND');
-      const today = await this.organizationReads.businessToday(new Date(), tx);
-      const block = source.kind === 'OFFBOARDING_CASE' ? await this.identity.findDepartureBlock(employeeId, tx) : null;
-      const day = milestoneDay({
-        kind: source.kind,
-        blockedFrom: block && block.sourceCaseId === source.id ? block.blockedFrom : null,
-        leftOn: facts.leftOn,
-        effectiveOn: facts.effectiveOn,
-      });
-      const left = (await this.catalog.countResponsibilitiesOf([employeeId], tx)).get(employeeId);
-      const refusal = handoverRefusal({
-        cancelled: facts.cancelled,
-        milestoneReached: milestoneReached(day, today),
-        actorEmployeeId: actor.employeeId,
-        leavingEmployeeId: employeeId,
-        remaining: remainingResponsibilities(left),
-      });
-      if (refusal) throw new ItHandoverRefusedError(refusal);
+    const attempt = () =>
+      this.runner.run(async (tx) => {
+        const employeeId = await this.sources.employeeOf(source, tx);
+        if (employeeId === null) throw new ItHandoverRefusedError('NOT_FOUND');
+        // The lock protocol of the commands on a person: the employee first, then the file, read again under the lock.
+        await this.organization.lockEmployeeForUpdate(tx, employeeId);
+        const facts = await this.sources.lockSource(tx, source);
+        if (!facts) throw new ItHandoverRefusedError('NOT_FOUND');
+        const today = await this.organizationReads.businessToday(new Date(), tx);
+        const block =
+          source.kind === 'OFFBOARDING_CASE' ? await this.identity.findDepartureBlock(employeeId, tx) : null;
+        const day = milestoneDay({
+          kind: source.kind,
+          blockedFrom: block && block.sourceCaseId === source.id ? block.blockedFrom : null,
+          leftOn: facts.leftOn,
+          effectiveOn: facts.effectiveOn,
+        });
+        const left = (await this.catalog.countResponsibilitiesOf([employeeId], tx)).get(employeeId);
+        const refusal = handoverRefusal({
+          cancelled: facts.cancelled,
+          milestoneReached: milestoneReached(day, today),
+          actorEmployeeId: actor.employeeId,
+          leavingEmployeeId: employeeId,
+          remaining: remainingResponsibilities(left),
+        });
+        if (refusal) throw new ItHandoverRefusedError(refusal);
 
-      const moved = await this.move(tx, actor, source, employeeId, toEmployeeId);
-      // What was counted a moment ago can have been moved by a write of its own since: nothing moved is nothing to record (the item keeps no empty hand-over).
-      if (moved.subscriptions + moved.applications + moved.workspaces + moved.licenseLots === 0)
-        throw new ItHandoverRefusedError('NOTHING_TO_HAND_OVER');
-      const at = new Date();
-      await this.items.recordDone(tx, {
-        organizationId: facts.organizationId,
-        source,
-        done: { at, toEmployeeId, ...moved },
-      });
-      await this.telling.tell(tx, actor, facts.organizationId, source, {
-        employeeId,
-        toEmployeeId,
-        subscriptions: moved.subscriptions,
-        applications: moved.applications,
-        workspaces: moved.workspaces,
-        licenseLots: moved.licenseLots,
-      });
+        const moved = await this.move(tx, actor, source, employeeId, toEmployeeId);
+        // What was counted a moment ago can have been moved by a write of its own since: nothing moved is nothing to record (the item keeps no empty hand-over).
+        if (moved.subscriptions + moved.applications + moved.workspaces + moved.licenseLots === 0)
+          throw new ItHandoverRefusedError('NOTHING_TO_HAND_OVER');
+        const at = new Date();
+        await this.items.recordDone(tx, {
+          organizationId: facts.organizationId,
+          source,
+          done: { at, toEmployeeId, ...moved },
+        });
+        await this.telling.tell(tx, actor, facts.organizationId, source, {
+          employeeId,
+          toEmployeeId,
+          subscriptions: moved.subscriptions,
+          applications: moved.applications,
+          workspaces: moved.workspaces,
+          licenseLots: moved.licenseLots,
+        });
 
-      return {
-        source,
-        fromEmployeeId: employeeId,
-        toEmployeeId,
-        subscriptions: moved.subscriptions,
-        applications: moved.applications,
-        workspaces: moved.workspaces,
-        licenseLots: moved.licenseLots,
-        at,
-      };
-    });
+        return {
+          source,
+          fromEmployeeId: employeeId,
+          toEmployeeId,
+          subscriptions: moved.subscriptions,
+          applications: moved.applications,
+          workspaces: moved.workspaces,
+          licenseLots: moved.licenseLots,
+          at,
+        };
+      });
+    return retryOnceOnDeadlock(attempt);
   }
 
   /** The catalog moves everything; the two refusals of the person who would take it are the refusals of this hand-over. */
