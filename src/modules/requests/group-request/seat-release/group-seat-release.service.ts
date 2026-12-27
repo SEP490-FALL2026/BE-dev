@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { BudgetsApi } from '../../budgets/public/budgets.api';
-import type { CommitmentReleaseInput, MonthReleaseInput, SeatCommitment } from '../../budgets/public/budgets.types';
-import { releasedByYear } from '../group-request/group-withdrawal.policy';
-import { LineAmountRepo } from '../group-request/line-amount.repo';
-import { shareToRelease } from '../spend/line-allocation.policy';
-import { SettledNextYearService } from './settled-next-year.service';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { BudgetsApi } from '../../../budgets/public/budgets.api';
+import type { CommitmentReleaseInput, MonthReleaseInput, SeatCommitment } from '../../../budgets/public/budgets.types';
+import { releasedByYear } from '../group-withdrawal.policy';
+import { LineAmountRepo } from '../line-amount.repo';
+import { shareToRelease } from '../../spend/line-allocation.policy';
+import { SettledNextYearService } from '../../late-grant/settled-next-year.service';
 
 type ReleaseAmount = NonNullable<CommitmentReleaseInput['amounts']>[number];
 

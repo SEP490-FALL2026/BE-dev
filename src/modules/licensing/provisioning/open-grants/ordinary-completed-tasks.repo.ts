@@ -2,8 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../../core/business-date';
 import { instantAtWallClock } from '../../../../core/working-days';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
-import type { GrantOutcomeFacts, RevocationTaskFacts } from '../../public/licensing.types';
+import type { GrantOutcomeFacts, ProvisioningKind, RevocationTaskFacts } from '../../public/licensing.types';
 import { keptK1ChecklistFacts } from '../k1-checklist/provisioning-k1-checklist.service';
 import { toRecord, WITH_ASSIGNMENT } from '../provisioning-task.types';
 import { RecordedRevocationCompletionService } from '../revocation-completion/recorded-revocation-completion.service';
@@ -11,7 +12,7 @@ import { RecordedRevocationCompletionService } from '../revocation-completion/re
 type CompletedRow = Awaited<ReturnType<OrdinaryCompletedTasksRepo['rowsFrom']>>[number];
 type CompletedGrant = { requestId: string; employeeId: string; facts: GrantOutcomeFacts };
 
-function grantOf(row: CompletedRow): CompletedGrant | null {
+function grantOf(row: CompletedRow, provisioningType: ProvisioningKind): CompletedGrant | null {
   const seat = row.assignment;
   if (row.kind !== 'GRANT' || !row.requestId || !seat.grantedOn) return null;
   return {
@@ -21,7 +22,7 @@ function grantOf(row: CompletedRow): CompletedGrant | null {
       taskId: row.id,
       assignmentId: row.assignmentId,
       fromPool: row.purchaseKind === null,
-      provisioningType: seat.plan.provisioningType,
+      provisioningType,
       grantedOn: fromDateColumn(seat.grantedOn),
       effectiveFrom: fromDateColumn(seat.validFrom),
       expectedEndDate: seat.expectedEndDate ? fromDateColumn(seat.expectedEndDate) : null,
@@ -33,6 +34,7 @@ function grantOf(row: CompletedRow): CompletedGrant | null {
 export class OrdinaryCompletedTasksRepo {
   constructor(
     private readonly organization: OrganizationReadApi,
+    private readonly catalog: CatalogApi,
     private readonly completions: RecordedRevocationCompletionService,
   ) {}
 
@@ -43,11 +45,18 @@ export class OrdinaryCompletedTasksRepo {
     if (organization === null || organization.id !== organizationId) return { grants, revocations };
     const start = instantAtWallClock({ date: fromDate, msOfDay: 0 }, organization.timeZone);
     const rows = await this.rowsFrom(tx, organizationId, fromDate, start);
+    const plans = await this.catalog.getPlanRevocationInfo(
+      [...new Set(rows.map(({ assignment }) => assignment.planId))],
+      tx,
+    );
+    const kinds = new Map(plans.map((plan) => [plan.planId, plan.provisioningType]));
     for (const row of rows) {
-      const grant = grantOf(row);
+      const kind = kinds.get(row.assignment.planId);
+      if (kind !== 'K1' && kind !== 'K2') continue;
+      const grant = grantOf(row, kind);
       if (grant) grants.push(grant);
       if (row.kind === 'REVOKE' && row.assignment.validUntil) {
-        revocations.push(await this.revocationOf(tx, row, row.assignment.validUntil));
+        revocations.push(await this.revocationOf(tx, row, row.assignment.validUntil, kind));
       }
     }
     return { revocations, grants };
@@ -70,7 +79,6 @@ export class OrdinaryCompletedTasksRepo {
             assignment: { validUntil: { not: null }, inPlaceSwitchesAsSource: { none: {} } },
           },
         ],
-        assignment: { plan: { provisioningType: { in: ['K1', 'K2'] } } },
       },
       include: {
         assignment: {
@@ -81,7 +89,6 @@ export class OrdinaryCompletedTasksRepo {
             expectedEndDate: true,
             personalCommitmentMonths: true,
             billingAnchorOn: true,
-            plan: { select: { provisioningType: true } },
           },
         },
       },
@@ -89,11 +96,11 @@ export class OrdinaryCompletedTasksRepo {
     });
   }
 
-  private revocationOf(tx: DbTx, row: CompletedRow, endedOn: Date) {
+  private revocationOf(tx: DbTx, row: CompletedRow, endedOn: Date, provisioningType: ProvisioningKind) {
     const seat = row.assignment;
     const task = toRecord(row);
     return this.completions.factsOf(tx, task, {
-      provisioningType: seat.plan.provisioningType,
+      provisioningType,
       endedOn: fromDateColumn(endedOn),
       paidThroughOn: task.paidThroughOn,
       k1Checklist: keptK1ChecklistFacts(row.k1Checklist),

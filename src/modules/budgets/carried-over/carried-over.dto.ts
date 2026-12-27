@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -35,7 +36,7 @@ const carriedOverResponseSchema = successEnvelopeSchema(
         employeeId: z.uuid(),
         extraMonths: z.number().int().positive().max(12),
         amount: moneyView,
-        grantedOn: z.iso.date().nullable(),
+        grantedOn: responseBusinessDate.nullable(),
       }),
     ),
     pagination,

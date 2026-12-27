@@ -5,7 +5,7 @@ import { BudgetsApi } from '../../budgets/public/budgets.api';
 import type { ReleasedCommitment } from '../../budgets/public/budgets.types';
 import type { GrantOutcome } from '../../licensing/public/licensing.types';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
-import { GroupSeatReleaseService } from '../late-grant/group-seat-release.service';
+import { GroupSeatReleaseService } from './seat-release/group-seat-release.service';
 import { RequestOutcomeService } from '../outcome/request-outcome.service';
 import { GroupResolutionService } from './group-resolution.service';
 import { LineAmountRepo } from './line-amount.repo';
@@ -100,7 +100,10 @@ export class GroupGrantService {
     now: Date,
   ): Promise<ReleasedCommitment[]> {
     const amounts = await this.seatRelease.amountsOf(tx, requestId, [employeeId]);
-    if (amounts.length === 0) return [];
+    if (amounts.length === 0) {
+      await this.amounts.markReleased(tx, requestId, employeeId, now);
+      return [];
+    }
     const released = await this.budgets.releaseForRequest(tx, {
       requestId,
       reason,

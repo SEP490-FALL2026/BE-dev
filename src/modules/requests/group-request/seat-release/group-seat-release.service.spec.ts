@@ -1,4 +1,4 @@
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { GroupSeatReleaseService } from './group-seat-release.service';
 
 describe('GroupSeatReleaseService', () => {

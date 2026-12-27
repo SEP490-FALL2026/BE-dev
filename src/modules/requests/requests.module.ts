@@ -87,7 +87,7 @@ import { RequestPreviewService } from './request-submission/request-preview.serv
 import { SimilarSeatsService } from './need-decision/similar-seats.service';
 import { GroupCandidateService } from './group-request-submission/group-candidate.service';
 import { GroupGrantService } from './group-request/group-grant.service';
-import { GroupSeatReleaseService } from './late-grant/group-seat-release.service';
+import { GroupSeatReleaseService } from './group-request/seat-release/group-seat-release.service';
 import { RequestsLateGrantReadFacadeModule } from './requests-late-grant-read-facade.module';
 import { GroupLineQueryService } from './group-line-decisions/group-line-query.service';
 import { GroupLineCloser } from './line-closure/group-line-closer.service';

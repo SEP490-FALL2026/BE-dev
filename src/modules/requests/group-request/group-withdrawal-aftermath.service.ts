@@ -9,7 +9,7 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import type { LineRecord } from '../access-request/group-request.types';
-import { GroupSeatReleaseService } from '../late-grant/group-seat-release.service';
+import { GroupSeatReleaseService } from './seat-release/group-seat-release.service';
 import { RequestOutcomeService } from '../outcome/request-outcome.service';
 
 const firstOfMonth = (day: string): string => `${day.slice(0, 7)}-01`;
@@ -56,8 +56,8 @@ export class GroupWithdrawalAftermath {
       );
       if (amounts.length > 0) {
         await this.budgets.releaseForRequest(tx, { requestId: request.id, reason: why.release, amounts, now });
-        for (const entry of toRelease) await this.amounts.markReleased(tx, request.id, entry.line.employeeId, now);
       }
+      for (const entry of toRelease) await this.amounts.markReleased(tx, request.id, entry.line.employeeId, now);
     }
 
     for (const { line, done } of withdrawn) {
