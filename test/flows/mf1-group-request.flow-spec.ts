@@ -38,7 +38,7 @@ describe('F1-08 Request nhóm: nhu cầu → trình lô → duyệt chi → cấ
     expect((await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/claim`)).status).toBe(200);
     expect(
       (
-        await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/complete`, {
+        await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/seat-completion`, {
           evidenceDocumentIds: [await world.evidence('NV-ITA1', 'PROVISIONING_EVIDENCE')],
           evidence: 'Đã thêm vào workspace',
         })

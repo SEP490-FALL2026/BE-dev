@@ -181,7 +181,7 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
 
     expect([noReason, otherWay, noEvidence, noDisposition].map((response) => h.codeOf(response))).toEqual([
       'REVOCATION.WITHDRAWAL_REASON_REQUIRED',
-      'REVOCATION.COMPLETION_NOT_ALLOWED',
+      'PROVISIONING.COMPLETION_ROUTE_MISMATCH',
       'EVIDENCE_FILE_REQUIRED',
       'REVOCATION.KEY_DISPOSITION_REQUIRED',
     ]);
@@ -197,7 +197,7 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     const misplaced = await h
       .revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x', keyDisposition: 'RETURN_TO_STORE' })
       .expect(422);
-    expect(h.codeOf(misplaced)).toBe('REVOCATION.COMPLETION_NOT_ALLOWED');
+    expect(h.codeOf(misplaced)).toBe('VALIDATION_ERROR');
   });
 
   it('BR-MF1-09: a K4 seat granted before the key pool holds no key: the revocation asks nothing about a key, ends it and records none (Owner 12/11/2026)', async () => {

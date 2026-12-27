@@ -130,9 +130,17 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
           'EVIDENCE_FILE_REQUIRED',
         );
       }
-      for (const completion of ['OFF_SYSTEM_REVOKED', 'RENEWAL_CANCELLED']) {
-        expect(h.codeOf(await h.revoked(taskId, { completion, evidence: 'x' }).expect(422))).toBe(
-          'REVOCATION.COMPLETION_NOT_ALLOWED',
+      for (const body of [
+        { completion: 'OFF_SYSTEM_REVOKED' },
+        {
+          completion: 'RENEWAL_CANCELLED',
+          accessState: 'UNTIL_PAID_END',
+          paidThroughOn: h.today(),
+          k1Checklist: k1Checklist('STILL_EMPLOYED'),
+        },
+      ]) {
+        expect(h.codeOf(await h.revoked(taskId, { ...body, evidence: 'x' }).expect(422))).toBe(
+          'PROVISIONING.COMPLETION_ROUTE_MISMATCH',
         );
       }
       expect(
@@ -141,7 +149,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
             .revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x', paidThroughOn: '2026-11-30' })
             .expect(422),
         ),
-      ).toBe('REVOCATION.COMPLETION_NOT_ALLOWED');
+      ).toBe('VALIDATION_ERROR');
       await unchanged(assignmentId, taskId);
     });
 
@@ -195,7 +203,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       const money = await h.untouched();
 
       expect(h.codeOf(await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }).expect(422))).toBe(
-        'REVOCATION.COMPLETION_NOT_ALLOWED',
+        'PROVISIONING.COMPLETION_ROUTE_MISMATCH',
       );
       expect(
         h.codeOf(await h.revoked(taskId, { completion: 'OFF_SYSTEM_REVOKED', evidenceDocumentIds: [] }).expect(422)),
@@ -247,15 +255,12 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       // QĐ-115m: a K1 right has no subscription, so it has no free seats to count (the seat-usage of a K1 subscription of before says null).
       expect(await h.freeSeats(subscriptionId)).toBeNull();
       expect(await heldK1(subscriptionId)).toBe(1);
-      expect(h.codeOf(await h.revoked(taskId, renewal({ paidThroughOn: x() })).expect(422))).toBe(
-        'REVOCATION.ACCESS_STATE_REQUIRED',
-      );
+      expect(h.codeOf(await h.revoked(taskId, renewal({ paidThroughOn: x() })).expect(422))).toBe('VALIDATION_ERROR');
       expect(h.codeOf(await h.revoked(taskId, renewal({ accessState: 'UNTIL_PAID_END' })).expect(422))).toBe(
-        'REVOCATION.PAID_THROUGH_REQUIRED',
+        'VALIDATION_ERROR',
       );
-      // A K1 completion stands on its checklist and the evidence in it: with neither, it is the checklist that is missing (`QĐ-111az`).
       expect(h.codeOf(await h.revoked(taskId, { completion: 'RENEWAL_CANCELLED' }).expect(422))).toBe(
-        'REVOCATION.K1_CHECKLIST_INCOMPLETE',
+        'VALIDATION_ERROR',
       );
       await unchanged(assignmentId, taskId);
     });

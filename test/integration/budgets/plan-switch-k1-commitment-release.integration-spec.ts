@@ -168,10 +168,9 @@ describe('plan-switch K1 commitment release on revocation completion (AC-14, Pos
 
     await request(h.server()).post(`/api/v1/provisioning-tasks/${revTaskId}/claim`).set(h.as(h.it1)).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${revTaskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${revTaskId}/personal-revocation`)
       .set(h.as(h.it1))
       .send({
-        completion: 'RENEWAL_CANCELLED',
         evidence: 'Cancelled K1 auto-renewal after plan switch',
         evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, h.it1)],
         paidThroughOn,

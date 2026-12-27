@@ -72,20 +72,20 @@ describe('the K4 key pool routes (e2e, no database)', () => {
     [
       'a completion naming a key that is not a UUID',
       'post',
-      `${TASKS}/${ID}/complete`,
+      `${TASKS}/${ID}/key-completion`,
       { evidence: 'x', licenseKeyId: 'k' },
     ],
     [
       'a revocation completion with a way of the key that does not exist',
       'post',
-      `${TASKS}/${ID}/revocation-completion`,
-      { completion: 'KEY_DEACTIVATED', evidence: 'x', keyDisposition: 'DESTROY' },
+      `${TASKS}/${ID}/key-revocation`,
+      { evidence: 'x', keyDisposition: 'DESTROY' },
     ],
     [
       'a revocation completion with a withdrawal reason over 500 characters',
       'post',
-      `${TASKS}/${ID}/revocation-completion`,
-      { completion: 'KEY_DEACTIVATED', evidence: 'x', keyDisposition: 'WITHDRAW', withdrawalReason: 'x'.repeat(501) },
+      `${TASKS}/${ID}/key-revocation`,
+      { evidence: 'x', keyDisposition: 'WITHDRAW', withdrawalReason: 'x'.repeat(501) },
     ],
   ] as const)('BR-MF1-09: turns away %s with 422', async (_name, method, path, body) => {
     const req = asIt(request(app.getHttpServer())[method](path));

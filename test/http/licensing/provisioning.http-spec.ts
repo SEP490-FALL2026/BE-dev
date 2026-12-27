@@ -10,6 +10,7 @@ import { OPENAPI_DOCUMENT_BUDGET_MS } from '../../support/openapi-document-budge
 
 const ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11';
 const BASE = '/api/v1/provisioning-tasks';
+const validPersonalRevocation = { paidThroughOn: '2026-11-30', accessState: 'UNTIL_PAID_END' };
 
 describe('provisioning queue routes (e2e, no database)', () => {
   let app: INestApplication<App>;
@@ -27,17 +28,37 @@ describe('provisioning queue routes (e2e, no database)', () => {
     await app?.close();
   });
 
+  it.each(['complete', 'revocation-completion'])('VD-1: the former %s route answers 404', async (route) => {
+    await request(app.getHttpServer())
+      .post(`${BASE}/${ID}/${route}`)
+      .set('Authorization', bearer(principal(['IT_ADMIN'])))
+      .send({})
+      .expect(404);
+  });
+
+  it.each(['personal-completion', 'key-completion', 'personal-revocation', 'seat-revocation'])(
+    'rejects missing kind-specific fields on %s',
+    async (route) => {
+      const result = await request(app.getHttpServer())
+        .post(`${BASE}/${ID}/${route}`)
+        .set('Authorization', bearer(principal(['IT_ADMIN'])))
+        .send({ evidenceDocumentIds: [ID] })
+        .expect(422);
+      expect(bodyOf(result).error.code).toBe('VALIDATION_ERROR');
+    },
+  );
+
   it.each([
     ['get', BASE],
     ['get', `${BASE}/${ID}`],
     ['post', BASE],
     ['post', `${BASE}/${ID}/claim`],
-    ['post', `${BASE}/${ID}/complete`],
+    ['post', `${BASE}/${ID}/seat-completion`],
     ['post', `${BASE}/${ID}/report-failure`],
     ['post', `${BASE}/${ID}/retry`],
     ['post', `${BASE}/${ID}/hand-off`],
     ['post', `${BASE}/${ID}/close-failed`],
-    ['post', `${BASE}/${ID}/revocation-completion`],
+    ['post', `${BASE}/${ID}/seat-revocation`],
     ['post', `${BASE}/${ID}/access-cut`],
   ] as const)('answers 401 to %s %s without a token', async (method, path) => {
     const response = await request(app.getHttpServer())[method](path).expect(401);
@@ -61,15 +82,13 @@ describe('provisioning queue routes (e2e, no database)', () => {
       await as(request(server).get(`${BASE}/${ID}`)),
       await as(request(server).post(BASE).send({ requestId: ID })),
       await as(request(server).post(`${BASE}/${ID}/claim`)),
-      await as(request(server).post(`${BASE}/${ID}/complete`).send({ evidence: 'x' })),
+      await as(request(server).post(`${BASE}/${ID}/seat-completion`).send({ evidence: 'x' })),
       await as(request(server).post(`${BASE}/${ID}/report-failure`).send({ reason: 'x' })),
       await as(request(server).post(`${BASE}/${ID}/retry`)),
       await as(request(server).post(`${BASE}/${ID}/hand-off`).send({})),
       await as(request(server).post(`${BASE}/${ID}/close-failed`).send({ reason: 'x' })),
       await as(
-        request(server)
-          .post(`${BASE}/${ID}/revocation-completion`)
-          .send({ completion: 'ACCOUNT_REMOVED', evidence: 'x' }),
+        request(server).post(`${BASE}/${ID}/seat-revocation`).send({ outcome: 'ACCOUNT_REMOVED', evidence: 'x' }),
       ),
       await as(request(server).post(`${BASE}/${ID}/access-cut`).send({ accessCutOn: '2026-11-12', evidence: 'x' })),
     ]) {
@@ -88,31 +107,36 @@ describe('provisioning queue routes (e2e, no database)', () => {
     ['a grant with no request', 'post', BASE, {}],
     ['a grant with a request that is not a UUID', 'post', BASE, { requestId: 'x' }],
     ['a grant that carries a password', 'post', BASE, { requestId: ID, password: 'hunter2' }],
-    ['evidence of over two thousand characters', 'post', `${BASE}/${ID}/complete`, { evidence: 'x'.repeat(2001) }],
-    ['a completion with an unknown field', 'post', `${BASE}/${ID}/complete`, { evidence: 'x', done: true }],
+    [
+      'evidence of over two thousand characters',
+      'post',
+      `${BASE}/${ID}/seat-completion`,
+      { evidence: 'x'.repeat(2001) },
+    ],
+    ['a completion with an unknown field', 'post', `${BASE}/${ID}/seat-completion`, { evidence: 'x', done: true }],
     // QĐ-111az: the checklist of a K1 grant has the shape of the one of a revocation; only the shape is checked here.
     [
       'a grant completion with a step that does not exist',
       'post',
-      `${BASE}/${ID}/complete`,
+      `${BASE}/${ID}/personal-completion`,
       { k1Checklist: { items: [{ code: 'COFFEE_BREAK', done: true }] } },
     ],
     [
       'a grant completion with a step ticked at a time that is not one',
       'post',
-      `${BASE}/${ID}/complete`,
+      `${BASE}/${ID}/personal-completion`,
       { k1Checklist: { items: [{ code: 'COMPANY_EMAIL_REGISTERED', done: true, doneAt: 'yesterday' }] } },
     ],
     [
       'a grant completion with a variant chosen by the client',
       'post',
-      `${BASE}/${ID}/complete`,
+      `${BASE}/${ID}/personal-completion`,
       { k1Checklist: { variant: 'GRANT', items: [] } },
     ],
     [
       'a grant completion with more than ten steps',
       'post',
-      `${BASE}/${ID}/complete`,
+      `${BASE}/${ID}/personal-completion`,
       { k1Checklist: { items: Array.from({ length: 11 }, () => ({ code: 'NO_PERSONAL_DEVICE_MFA', done: false })) } },
     ],
     ['a reason of over a thousand characters', 'post', `${BASE}/${ID}/report-failure`, { reason: 'x'.repeat(1001) }],
@@ -132,82 +156,82 @@ describe('provisioning queue routes (e2e, no database)', () => {
     ],
     ['a closing with an unknown field', 'post', `${BASE}/${ID}/close-failed`, { reason: 'x', force: true }],
     ['a retry for an id that is not a UUID', 'post', `${BASE}/not-a-uuid/retry`, {}],
-    ['a revocation completion with no way', 'post', `${BASE}/${ID}/revocation-completion`, { evidence: 'x' }],
+    ['a revocation completion with no way', 'post', `${BASE}/${ID}/seat-revocation`, { evidence: 'x' }],
     [
       'a revocation completion with a way that does not exist',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
-      { completion: 'DELETED', evidence: 'x' },
+      `${BASE}/${ID}/seat-revocation`,
+      { outcome: 'DELETED', evidence: 'x' },
     ],
     [
       'a revocation completion with a day that is not one',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
-      { completion: 'RENEWAL_CANCELLED', evidence: 'x', paidThroughOn: '2026-02-30' },
+      `${BASE}/${ID}/personal-revocation`,
+      { accessState: 'UNTIL_PAID_END', k1Checklist: { items: [] }, evidence: 'x', paidThroughOn: '2026-02-30' },
     ],
     [
       'a revocation completion with an unknown field',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
-      { completion: 'ACCOUNT_REMOVED', evidence: 'x', password: 'p' },
+      `${BASE}/${ID}/seat-revocation`,
+      { outcome: 'ACCOUNT_REMOVED', evidence: 'x', password: 'p' },
     ],
     [
       'a revocation note of over a thousand characters',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
-      { completion: 'ALREADY_GONE', note: 'x'.repeat(1001) },
+      `${BASE}/${ID}/seat-revocation`,
+      { outcome: 'ALREADY_GONE', note: 'x'.repeat(1001) },
     ],
     // QĐ-111az, P25: the checklist of a K1 revocation lists steps with the instant each was done; the variant is the server's, never sent.
     [
       'a K1 checklist with a step that does not exist',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
-      { completion: 'RENEWAL_CANCELLED', k1Checklist: { items: [{ code: 'COFFEE_BREAK', done: true }] } },
+      `${BASE}/${ID}/personal-revocation`,
+      { ...validPersonalRevocation, k1Checklist: { items: [{ code: 'COFFEE_BREAK', done: true }] } },
     ],
     [
       'a K1 checklist step whose instant is not one',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
+      `${BASE}/${ID}/personal-revocation`,
       {
-        completion: 'RENEWAL_CANCELLED',
+        ...validPersonalRevocation,
         k1Checklist: { items: [{ code: 'RENEWAL_DISABLED', done: true, doneAt: 'yesterday' }] },
       },
     ],
     [
       'a K1 checklist step whose flag is not a boolean',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
-      { completion: 'RENEWAL_CANCELLED', k1Checklist: { items: [{ code: 'RENEWAL_DISABLED', done: 'yes' }] } },
+      `${BASE}/${ID}/personal-revocation`,
+      { ...validPersonalRevocation, k1Checklist: { items: [{ code: 'RENEWAL_DISABLED', done: 'yes' }] } },
     ],
     [
       'a K1 checklist step with an unknown field',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
+      `${BASE}/${ID}/personal-revocation`,
       {
-        completion: 'RENEWAL_CANCELLED',
+        ...validPersonalRevocation,
         k1Checklist: { items: [{ code: 'RENEWAL_DISABLED', done: true, tickedBy: 'me' }] },
       },
     ],
     [
       'a K1 checklist that names its own variant',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
-      { completion: 'RENEWAL_CANCELLED', k1Checklist: { variant: 'STILL_EMPLOYED', items: [] } },
+      `${BASE}/${ID}/personal-revocation`,
+      { ...validPersonalRevocation, k1Checklist: { variant: 'STILL_EMPLOYED', items: [] } },
     ],
     [
       'a K1 checklist of more than ten steps',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
+      `${BASE}/${ID}/personal-revocation`,
       {
-        completion: 'RENEWAL_CANCELLED',
+        ...validPersonalRevocation,
         k1Checklist: { items: Array.from({ length: 11 }, () => ({ code: 'RENEWAL_DISABLED', done: false })) },
       },
     ],
     [
       'a K1 checklist with evidence of over two thousand characters',
       'post',
-      `${BASE}/${ID}/revocation-completion`,
-      { completion: 'RENEWAL_CANCELLED', k1Checklist: { items: [], evidence: 'x'.repeat(2001) } },
+      `${BASE}/${ID}/personal-revocation`,
+      { ...validPersonalRevocation, k1Checklist: { items: [], evidence: 'x'.repeat(2001) } },
     ],
     ['an access cut with no day', 'post', `${BASE}/${ID}/access-cut`, { evidence: 'x' }],
     ['an access cut with a day that is not one', 'post', `${BASE}/${ID}/access-cut`, { accessCutOn: 'soon' }],
@@ -287,7 +311,7 @@ describe('provisioning queue routes (e2e, no database)', () => {
         );
 
       expect(conflict(`${BASE}/{id}/claim`)).toContain('PROVISIONING_TASK.NOT_BEFORE');
-      expect(conflict(`${BASE}/{id}/revocation-completion`)).toContain('PROVISIONING_TASK.NOT_BEFORE');
+      expect(conflict(`${BASE}/{id}/personal-revocation`)).toContain('PROVISIONING_TASK.NOT_BEFORE');
       const schemas = JSON.stringify(document.components?.schemas ?? {});
       for (const field of ['"claimableNow"', '"notBefore"', '"dueOn"', '"withdrawnReasonCount"']) {
         expect(schemas).toContain(field);
@@ -310,10 +334,9 @@ describe('provisioning queue routes (e2e, no database)', () => {
 
     for (const codes of [departure, stillEmployed]) {
       const response = await request(app.getHttpServer())
-        .post(`${BASE}/${ID}/revocation-completion`)
+        .post(`${BASE}/${ID}/personal-revocation`)
         .set('Authorization', bearer(principal(['IT_ADMIN'])))
         .send({
-          completion: 'RENEWAL_CANCELLED',
           paidThroughOn: '2026-11-30',
           accessState: 'UNTIL_PAID_END',
           k1Checklist: { items: codes.map((code) => ({ code, done: true, doneAt: stamp })), evidence: 'ticket IT-9' },
@@ -331,12 +354,12 @@ describe('provisioning queue routes (e2e, no database)', () => {
         (document.paths[path] as { post: { requestBody: unknown; responses: Record<string, unknown> } }).post;
       const schemas = JSON.stringify(document.components?.schemas ?? {});
 
-      const unprocessable = JSON.stringify(post(`${BASE}/{id}/revocation-completion`).responses['422']);
+      const unprocessable = JSON.stringify(post(`${BASE}/{id}/personal-revocation`).responses['422']);
       expect(unprocessable).toContain('REVOCATION.K1_CHECKLIST_INCOMPLETE');
       expect(unprocessable).toContain('REVOCATION.K1_CHECKLIST_OUT_OF_ORDER');
       // The two refusals of the checklist tell the variant the server worked out and the steps it expects (review O1).
       const examples = (
-        post(`${BASE}/{id}/revocation-completion`).responses['422'] as {
+        post(`${BASE}/{id}/personal-revocation`).responses['422'] as {
           content: { 'application/json': { examples: Record<string, { value: { error: { details?: unknown } } }> } };
         }
       ).content['application/json'].examples;
@@ -353,8 +376,8 @@ describe('provisioning queue routes (e2e, no database)', () => {
           ],
         });
       }
-      expect(JSON.stringify(post(`${BASE}/{id}/revocation-completion`).requestBody)).toContain(
-        'RevocationCompletionBodyDto',
+      expect(JSON.stringify(post(`${BASE}/{id}/personal-revocation`).requestBody)).toContain(
+        'PersonalRevocationBodyDto',
       );
       for (const field of ['"k1Checklist"', '"MAILBOX_LOCKED"', '"STILL_EMPLOYED"', '"doneAt"', '"label"']) {
         expect(schemas).toContain(field);
@@ -370,7 +393,7 @@ describe('provisioning queue routes (e2e, no database)', () => {
     () => {
       const document = createOpenApiDocument(app);
       const complete = (
-        document.paths[`${BASE}/{id}/complete`] as {
+        document.paths[`${BASE}/{id}/personal-completion`] as {
           post: { requestBody: unknown; responses: Record<string, unknown> };
         }
       ).post;
@@ -378,7 +401,7 @@ describe('provisioning queue routes (e2e, no database)', () => {
       const examples = (complete.responses['422'] as { content: { 'application/json': { examples: Examples } } })
         .content['application/json'].examples;
 
-      expect(JSON.stringify(complete.requestBody)).toContain('CompleteBodyDto');
+      expect(JSON.stringify(complete.requestBody)).toContain('PersonalGrantCompletionBodyDto');
       expect(JSON.stringify(document.components?.schemas ?? {})).toContain('COMPANY_EMAIL_REGISTERED');
       for (const code of ['PROVISIONING.K1_CHECKLIST_INCOMPLETE', 'PROVISIONING.K1_CHECKLIST_OUT_OF_ORDER']) {
         expect(examples[code].value.error.details).toEqual({
@@ -418,12 +441,19 @@ describe('provisioning queue routes (e2e, no database)', () => {
           '/{id}/cancel',
           '/{id}/claim',
           '/{id}/close-failed',
-          '/{id}/complete',
+          '/{id}/personal-completion',
+          '/{id}/seat-completion',
+          '/{id}/key-completion',
+          '/{id}/internal-completion',
+          '/{id}/extension-completion',
           '/{id}/evidence-files/{fileId}/links',
           '/{id}/hand-off',
           '/{id}/report-failure',
           '/{id}/retry',
-          '/{id}/revocation-completion',
+          '/{id}/personal-revocation',
+          '/{id}/seat-revocation',
+          '/{id}/key-revocation',
+          '/{id}/internal-revocation',
         ].sort(),
       );
       await request(app.getHttpServer())

@@ -160,7 +160,7 @@ describe('year-start commitments catch-up for completed in-place plan switches (
 
   async function completeGrant(taskId: string) {
     return request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/complete`)
+      .post(`/api/v1/provisioning-tasks/${taskId}/seat-completion`)
       .set(h.as(h.it1))
       .send({ evidence: 'Done', evidenceDocumentIds: [await evidenceFor()] })
       .expect(200);
@@ -242,9 +242,9 @@ describe('year-start commitments catch-up for completed in-place plan switches (
     ).id;
     await request(h.server()).post(`/api/v1/provisioning-tasks/${revId}/claim`).set(h.as(h.it1)).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${revId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${revId}/seat-revocation`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [await evidenceFor()] })
+      .send({ outcome: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [await evidenceFor()] })
       .expect(200);
 
     await completeGrant(taskId);

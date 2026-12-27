@@ -87,7 +87,7 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
 
   const completeGrantTask = async (taskId: string) =>
     request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/complete`)
+      .post(`/api/v1/provisioning-tasks/${taskId}/internal-completion`)
       .set(h.as(h.it1))
       .send({ evidence: 'Done', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, h.it1)] })
       .expect(200);

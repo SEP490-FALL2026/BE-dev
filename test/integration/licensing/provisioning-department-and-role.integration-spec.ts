@@ -3,7 +3,7 @@ import request from 'supertest';
 import { ProvisioningDecisionService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-decision.service';
 import { ProvisioningGrantService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-grant.service';
 import { ProvisioningItAdminRequiredError } from '../../../src/modules/licensing/provisioning/provisioning.errors';
-import { ProvisioningService } from '../../../src/modules/licensing/provisioning/tasks/provisioning.service';
+import { ProvisioningService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-tasks.service';
 import type { AuthenticatedPrincipal } from '../../../src/infrastructure/security/tokens/access-token-verifier.port';
 import type { ApiAccount } from '../../support/api-accounts';
 import { putInCharge } from '../../support/department-in-charge';
@@ -118,7 +118,7 @@ describe('the grant of a seat and the work on a task: the department of the seat
 
       const attempts = [
         () => queue.claim(outsider, task.id),
-        () => queue.complete(outsider, task.id, { evidence: 'x' }),
+        () => queue.complete(outsider, task.id, { expected: 'seat-completion', evidence: 'x' }),
         () => queue.reportFailure(outsider, task.id, { reason: 'x' }),
         () => decisions.retry(outsider, task.id),
         () => decisions.handOff(outsider, task.id),

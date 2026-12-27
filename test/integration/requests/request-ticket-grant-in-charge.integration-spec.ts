@@ -55,7 +55,7 @@ describe('ticket items keep the acting IT Admin grant boundary (integration, rea
       await request(h.server()).post('/api/v1/provisioning-tasks').set(h.as(world.it1)).send(body).expect(201),
     ).task;
     const wrongCompletion = await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${task.id}/complete`)
+      .post(`/api/v1/provisioning-tasks/${task.id}/seat-completion`)
       .set(h.as(world.it2))
       .send({ evidence: 'Invited by work email' })
       .expect(403);

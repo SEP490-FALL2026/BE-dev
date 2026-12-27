@@ -190,7 +190,7 @@ describe('in-place plan switch read-path exclusion, refusals, and year-start (SP
 
   async function completeGrant(taskId: string, expectedStatus = 200) {
     return request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/complete`)
+      .post(`/api/v1/provisioning-tasks/${taskId}/seat-completion`)
       .set(h.as(h.it1))
       .send({ evidence: 'Done', evidenceDocumentIds: [await evidenceFor('PROVISIONING_EVIDENCE')] })
       .expect(expectedStatus);
