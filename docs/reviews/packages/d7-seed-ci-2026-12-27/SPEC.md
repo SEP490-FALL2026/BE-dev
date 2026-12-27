@@ -1,7 +1,7 @@
 # SPEC Đợt 7 — seed dùng được mọi năm, CI nhanh hơn
 
 - **Bản:** 0.2 (27/12/2026), bản nháp; Owner đã chốt Q1, Q2 (`D27-16`, `D27-17`), còn Q3. Chưa EGM, chưa giao code. PLAN và prompt viết sau khi Đợt 6 xong (`D27-12`), vì Đợt 6 còn đổi luật tiền và thêm test.
-- **Quyết định:** `D27-9`, `D27-12`, `D27-13`, `D27-16`, `D27-17`. Nợ: #83, #92, #97, #98, #102, #107, NEW-06, NEW-07, NEW-10, FB-28 → FB-30.
+- **Quyết định:** `D27-9`, `D27-12`, `D27-13`, `D27-16`, `D27-17`. Nợ: #83, #92, #97, #102, #107, NEW-06, NEW-07, NEW-10, FB-28 → FB-30.
 - **Mã đối chiếu:** `origin/int/d6-dev` `846279610`. Số đo lấy từ CI `51963295477` (26/12), chạy đủ mọi test.
 
 ## 1. Vì sao làm
@@ -12,7 +12,7 @@
 | --- | --- | --- |
 | G1 | Ngân sách phòng Kỹ thuật viết cứng 90 triệu và 7 % dự phòng. Tháng 12 phòng cần 30 triệu; tháng 1 cần 167 triệu, giữa tháng 6 vẫn cần 107 triệu | Bốn Request `R21`, `R44`, `R56`, `R57` bị chặn vì hết ngân sách |
 | G2 | Thuê bao trả tháng không được bắt đầu trước 01/01 của năm seed (`monthlyDates`) | Đầu năm thiếu kỳ hóa đơn, thiếu seat trống của tháng trước, số liệu dùng có trước ngày cấp nên nhiều người bị coi là không có quyền |
-| G3 | Mọi người vào phòng từ ngày seed; tháng cũ bị đánh dấu _đã tính_ với 0 đồng | Thực chi của phòng luôn bằng 0 |
+| G3 | Mọi người vào phòng từ ngày seed; tháng cũ bị đánh dấu _đã tính_ với 0 đồng. **Đã sửa ở Đợt 6** (#98, sau SHA đối chiếu) | Thực chi của phòng luôn bằng 0. PLAN đo lại G1 trên mã đã có #98 |
 
 **CI chậm.** Một lượt đầy đủ mất 43 phút, ba nhóm test tích hợp chạy 33, 35 và 43 phút.
 
@@ -31,7 +31,7 @@ Các khoản có phần chồng nhau. Ba nhóm còn chia lệch: nhóm nặng nh
 
 **A2. Ngân sách mọi phòng tính từ nhu cầu thật của ngày seed.** Phòng rộng rãi (ENG, HCN) cũng tính như DES, FIN, ITO đang làm: nhu cầu nhân biên an toàn, không viết số cứng. Đèn ngân sách và Trần năm phải trông hợp lý ở mọi tháng: hôm nay công thức cho ITO 580 triệu nếu seed giữa tháng 2, trong khi tháng 1 là 69 triệu.
 
-**A3. Có lịch sử của các tháng trước, kể cả năm trước.** Thuê bao được bắt đầu ở năm trước; người vào phòng từ ngày vào làm (#98); tiền seat các tháng đã qua tính thật (L-3a của PLAN-D6-KL). Lịch sử gồm **ba tháng gần nhất**, kể cả khi rơi vào năm trước: hóa đơn, seat, số liệu dùng (`D27-16`). Không dựng ngân sách của năm trước, nên đầu tháng 1 thực chi năm nay gần bằng 0 là đúng.
+**A3. Có lịch sử của các tháng trước, kể cả năm trước.** Thuê bao được bắt đầu ở năm trước; người vào phòng từ ngày vào làm và tiền seat các tháng đã qua tính thật (**đã có** từ #98 ở Đợt 6, cho các tháng của năm nay). Lịch sử gồm **ba tháng gần nhất**, kể cả khi rơi vào năm trước: hóa đơn, seat, số liệu dùng (`D27-16`). Không dựng ngân sách của năm trước, nên đầu tháng 1 thực chi năm nay gần bằng 0 là đúng.
 
 **A4. Ca mẫu.** Mỗi trạng thái của mỗi luồng có 2 đến 3 bản ghi. Gồm các ca còn thiếu: #83 (đổi gói ChatGPT, thực chi ít nhất hai phòng, cam kết 12 tháng, đúng một phần mềm nội bộ), #107 (Người duyệt chi không thuộc phòng nào), #92 (giá ChatGPT Business đúng trang hãng), và ca của luật mới Đợt 5, 6: số liệu theo tài khoản AI, hai workspace cùng gói, cấp trễ qua năm.
 

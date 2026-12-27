@@ -629,10 +629,13 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D27-10 | Chữ của `QĐ-155` | **Duyệt cả 17 dòng** (27/12), sửa chữ năm dòng cho khớp SPEC; ghi vào `Docs` theo `D27-6` |
 | D27-11 | `QĐ-155`: ghi vào `Docs` khi nào (thay `D27-6`) | **Ghi ngay 27/12**, kèm nhãn _chưa code_ như `QĐ-154`; code Đợt 6 đổi thì sửa lại đúng chỗ đó |
 | D27-12 | Đợt 7 (seed và CI): bắt đầu khi nào | **Viết SPEC ngay**; PLAN và prompt chốt sau khi Đợt 6 xong |
-| D27-13 | Năm nợ seed của lát L (#83, #92, #98, #102, #107) | **Chuyển cả năm sang Đợt 7**; Bảo vẫn làm phần test và việc vặt của lát L |
+| D27-13 | Năm nợ seed của lát L (#83, #92, #98, #102, #107) | **Chuyển sang Đợt 7**; Bảo vẫn làm phần test và việc vặt của lát L. _Bổ sung 27/12:_ #98 đã làm xong và gộp vào `int/d6-dev` (`b4b62f7c4`) trước quyết định này, lát F cần nó để số khớp ⟹ **giữ #98 ở Đợt 6**, review cùng Đợt 6. Còn bốn nợ sang Đợt 7: #83, #92, #102, #107 |
 | D27-14 | Chín màn mobile của Đợt 9 (#59 → #67) | **BE không có việc.** Team Mobile gọi cùng API với web và tự chia màn. Đợt 9 đóng phía mình; sửa `D12-42` cho phần mobile |
 | D27-15 | Đợt 6 J1: tệp dữ liệu cá nhân thiếu số điện thoại công việc, ảnh đại diện, quyền phần mềm gắn máy so với `QĐ-111at`, `QĐ-116p` | **Bổ sung đủ ba thứ**; sửa SPEC trước khi Neon code |
 | D27-16 | Đợt 7, seed nạp đầu năm: cần dữ liệu năm trước tới đâu | **Ba tháng gần nhất**: hóa đơn, seat, số liệu dùng. Không dựng ngân sách năm trước |
 | D27-17 | Đợt 7, CI: mỗi PR vào `dev` chạy gì | **Luôn chạy trọn bộ**, mục tiêu dưới 25 phút sau khi tối ưu |
+| D27-18 | Tool 5B: sổ tài khoản trên máy bị hỏng hoặc vừa dựng lại, các ngày trước đã gửi xong | **Không gửi lại.** Mất sổ không phải bằng chứng mới; chỉ gửi lại khi thấy đổi tài khoản thật hoặc một tài khoản có hai email |
+| D27-19 | Tool: ổ đĩa đầy nên không lưu được ghi chú về lịch lúc gỡ ghi danh (sửa phần này của SPEC-DOT-5 §13 khoản 15) | **Vẫn gỡ ghi danh**, vẫn thử xóa lịch; xóa lỗi thì màn báo lịch có thể còn sót |
+| D27-20 | Tool: đồng ý câu hỏi riêng cho Claude kèm bật tự gửi, nhưng Claude đang đăng xuất nên lượt hỏng | **Hỏi lại đúng Claude**; tự gửi vẫn bật |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

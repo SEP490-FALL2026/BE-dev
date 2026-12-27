@@ -21,7 +21,7 @@
 | 2 | G, thu hồi và gia hạn | SPEC-D6-G 0.8, PLAN-D6-G 0.8 | `feat/d6-g1-revocation`, rồi `feat/d6-g2-renewal-locks` | `int/d6-dev` | xong 1 |
 | 3 | F, tiền và ngân sách | SPEC-D6-F 0.11, PLAN-D6-F 0.11 | `feat/d6-f1-money`, `feat/d6-f2-year-turn`, `feat/d6-f3-budget-view` | `int/d6-dev` | xong 2 |
 | 4 | I1, I2, rồi I3: workspace | SPEC-D6-I 0.8, PLAN-D6-I 0.8 (khác 0.7 chỉ ở I6 của Neon) | `feat/d6-i1-workspace`; `feat/d6-i3-import-workspace` | `int/d6-dev` | I1, I2: xong 3. I3: 5B đã ở `int/d6-dev`; chưa có thì làm việc 5, 6 trước rồi quay lại |
-| 5 | L, **chỉ** test và việc vặt: L-2, L-4, L-5. **Bỏ L-3 (seed)**, chuyển sang Đợt 7 (`D27-13`); #141 là việc 1 | SPEC-D6-JKL 0.8, PLAN-D6-KL 0.5 mục 2 | `test/d6-l-seed-tests` | `int/d6-dev` | I1, I2 đã gộp |
+| 5 | L, **chỉ** test và việc vặt: L-2, L-4, L-5. **Bỏ phần còn lại của L-3 (seed)**, chuyển sang Đợt 7 (`D27-13`); #98 bạn đã làm thì giữ nguyên; #141 là việc 1 | SPEC-D6-JKL 0.8, PLAN-D6-KL 0.5 mục 2 | `test/d6-l-seed-tests` | `int/d6-dev` | I1, I2 đã gộp |
 | 6 | A, tách API cấp và thu hồi | SPEC-D6 0.12, PLAN-D6 0.11 | `feat/d6-a-provisioning-routes` | `int/d6` | xong 2 và I1; bạn tạo `int/d6` từ `int/d6-dev` lúc này nếu chưa có |
 | 7 | C, tách API thuê bao, gia hạn | như A | `feat/d6-c-subscription-routes` | `int/d6` | xong 6 |
 | 8 | D, Swagger | như A | `feat/d6-d-swagger-cleanup` | `int/d6` | D2, D3, D4: xong 7. D1, D5: lát B của Neon đã ở `int/d6` |
