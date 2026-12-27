@@ -17,7 +17,7 @@ import {
   commitmentPage,
   heldRequestIdsOf,
   type CommitmentPageFilter,
-} from './commitment-list/commitment-release-list.repo';
+} from './commitment-release-list.repo';
 import { BudgetYearLockRepo } from './budget-year-lock.repo';
 import { InvoiceRepo } from './invoice.repo';
 import {

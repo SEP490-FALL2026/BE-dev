@@ -1,5 +1,5 @@
-import type { PrismaService } from '../../../../infrastructure/database/prisma.service';
-import { commitmentPageWhere } from '../commitment-release.policy';
+import type { PrismaService } from '../../../infrastructure/database/prisma.service';
+import { commitmentPageWhere } from './commitment-release.policy';
 
 type Filters = Parameters<typeof commitmentPageWhere>[0];
 export type CommitmentPageFilter = Filters & {
