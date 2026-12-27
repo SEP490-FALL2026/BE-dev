@@ -1,35 +1,45 @@
 # SPEC Đợt 7 — seed dùng được mọi năm, CI nhanh hơn
 
-- **Bản:** 0.2 (27/12/2026), bản nháp; Owner đã chốt Q1, Q2 (`D27-16`, `D27-17`), còn Q3. Chưa EGM, chưa giao code. PLAN và prompt viết sau khi Đợt 6 xong (`D27-12`), vì Đợt 6 còn đổi luật tiền và thêm test.
+- **Bản:** 0.3 (27/12/2026), bản nháp: thay ước tính bằng số đo thật, trên seed đã có #98. Owner đã chốt Q1, Q2 (`D27-16`, `D27-17`); Q3 theo `D27-17` thì giữ hết, xem mục 6. Chưa EGM, chưa giao code. PLAN và prompt viết sau khi Đợt 6 xong (`D27-12`).
 - **Quyết định:** `D27-9`, `D27-12`, `D27-13`, `D27-16`, `D27-17`. Nợ: #83, #92, #97, #102, #107, NEW-06, NEW-07, NEW-10, FB-28 → FB-30.
-- **Mã đối chiếu:** `origin/int/d6-dev` `846279610`. Số đo lấy từ CI `51963295477` (26/12), chạy đủ mọi test.
+- **Mã đối chiếu:** `origin/int/d6-dev` `fa267af21` (có #141 bản đầu, G1, G2, #98; chưa có F, I). Số đo CI: lượt `52038610638` trên chính SHA này và `52058824938` trên `dev` `ca56ee0dc`; lượt thử tốc độ `52069171913`, chạy hai lần. Đo seed: nạp thật qua API và PostgreSQL 17, đồng hồ ứng dụng giả.
 
 ## 1. Vì sao làm
 
-**Seed hỏng từ 01/01/2027.** Chạy thử ngày 02/01 ra 6 bước xung đột, 4 bước bị chặn. Ba nguyên nhân gốc:
+**Seed hỏng khi nạp ở mọi ngày đã thử của năm 2027, không chỉ tháng 1.** Nạp thật, 124 bước:
 
-| # | Nguyên nhân | Hậu quả |
+| Ngày nạp | Xung đột | Bị chặn | Request không tới được trạng thái demo |
+| --- | --- | --- | --- |
+| 27/12/2026 | 0 | 0 | không |
+| 02/01/2027 | 6 | 4 | `R21`, `R44`, `R56`, `R57` |
+| 15/03/2027 | 2 | 4 | `R21`, `R57` |
+| 30/06/2027 | 1 | 4 | `R21` |
+
+Bốn bước bị chặn là điều chỉnh gia hạn, thẻ phân tích AI, điều chỉnh ngân sách và đề nghị điều chỉnh, đều dùng để demo. Bước `demo.invoice-period-tasks` ra `partial` ở **cả bốn** ngày, kể cả 27/12/2026 (#102).
+
+| # | Nguyên nhân | Bằng chứng |
 | --- | --- | --- |
-| G1 | Ngân sách phòng Kỹ thuật viết cứng 90 triệu và 7 % dự phòng. Tháng 12 phòng cần 30 triệu; tháng 1 cần 167 triệu, giữa tháng 6 vẫn cần 107 triệu | Bốn Request `R21`, `R44`, `R56`, `R57` bị chặn vì hết ngân sách |
-| G2 | Thuê bao trả tháng không được bắt đầu trước 01/01 của năm seed (`monthlyDates`) | Đầu năm thiếu kỳ hóa đơn, thiếu seat trống của tháng trước, số liệu dùng có trước ngày cấp nên nhiều người bị coi là không có quyền |
-| G3 | Mọi người vào phòng từ ngày seed; tháng cũ bị đánh dấu _đã tính_ với 0 đồng. **Đã sửa ở Đợt 6** (#98, sau SHA đối chiếu) | Thực chi của phòng luôn bằng 0. PLAN đo lại G1 trên mã đã có #98 |
+| G1 | Ngân sách phòng Kỹ thuật viết cứng 90 triệu, dự phòng 7 %, tức 96,3 triệu (`finance.ts`) | Nhu cầu tính trên bộ dữ liệu: 27/12/2026 36,1 triệu; 01 đến 31/01 167,2; 15/03 147,2; 15/06 113,0; 15/09 76,5. Thử nới lên 250 triệu: ở hai ngày đã xem khi đang chạy, 02/01 (kèm sửa G2) và 30/06, seed qua hết các bước Request và vào bước thẻ phân tích AI, bước này đòi **mọi** Request đã xong. Chưa chạy trọn seed nên chưa biết các bước sau |
+| G2 | Thuê bao trả tháng không được bắt đầu trước 01/01 của năm seed (`monthlyDates` ở `catalog.steps.ts`) | Đầu năm thiếu kỳ hóa đơn của cả GitHub và Jira, `demo.budget-lite-stock` cần 5 thuê bao có seat trống mà ra 0, `ghost.decisions` xung đột. Suy từ mã; **chưa kiểm được** bằng lượt chạy, PLAN phải thử |
+| G3 | Hệ số an toàn của ngân sách phòng có đèn xanh là `max(1,2; 12 / (1,1 × số tháng đã khép) + 0,1)` (`budget-targets.ts`) | Mới khép một tháng thì hệ số khoảng 11: ITO 623 triệu ở 15/02, 307 triệu ở 15/03, trong khi tháng 1 là 69 triệu. Seed không hỏng, nhưng số trông vô lý khi demo |
 
-**CI chậm.** Một lượt đầy đủ mất 43 phút, ba nhóm test tích hợp chạy 33, 35 và 43 phút.
+Đã hết: thực chi của phòng luôn bằng 0. Sau #98, seed ngày 27/12/2026 ra FIN 9.588.000 đ, DES 5.628.000 đ, ITO 10.568.333 đ.
 
-| Khoản (770 tệp tích hợp, tổng 12.595 giây chạy) | Giây | Tỷ lệ |
+**CI chậm.** Trên `int/d6-dev`, ba nhóm tích hợp mất 37, 44 và 31 phút; trên `dev` 32, 34 và 28 phút. Việc dài kế tiếp là `quality`, 12 đến 17 phút.
+
+| Khoản (770 tệp tích hợp, 12.826 giây chạy trên `int/d6-dev`) | Giây | Ghi chú |
 | --- | --- | --- |
-| Khởi động ứng dụng và dữ liệu nền ở đầu mỗi tệp (723 tệp, khoảng 7 giây mỗi tệp) | 5.290 | 42 % |
-| Năm suite seed, mỗi suite tự nạp seed từ đầu | 1.743 | 14 % |
-| 135 tệp chỉ có một hoặc hai test | 2.438 | 19 % |
-| 52 suite kiểm migration và nâng cấp cũ | 633 | 5 % |
+| Năm suite nạp seed | 1.916 | mỗi suite nạp trong hoàn cảnh riêng, xem B3 |
+| 52 suite migration và nâng cấp cũ | 642 | khoảng 1 đến 2 phút cho mỗi nhóm |
+| 133 tệp chỉ có một, hai test (trừ seed) | 1.725 | trong đó 1.076 giây là khởi động |
 
-Các khoản có phần chồng nhau. Ba nhóm còn chia lệch: nhóm nặng nhất 4.920 giây, nhẹ nhất 3.710 giây.
+Ba điều tìm thấy khi đo: máy CI có **4 nhân** mà test chỉ dùng 2 luồng; nhóm chia theo tên tệp nên lệch 12 phút; CI không lưu bộ nhớ đệm biên dịch, nhưng khoản này chỉ khoảng 13 đến 17 giây mỗi luồng.
 
 ## 2. Phần A — seed
 
 **A1. Nạp được mọi ngày, mọi năm.** Lượt đầu mã 0, lượt hai mã 2, không bước nào `partial`. Ngày viết cứng trong bộ dữ liệu chỉ còn là số ngày so với ngày seed.
 
-**A2. Ngân sách mọi phòng tính từ nhu cầu thật của ngày seed.** Phòng rộng rãi (ENG, HCN) cũng tính như DES, FIN, ITO đang làm: nhu cầu nhân biên an toàn, không viết số cứng. Đèn ngân sách và Trần năm phải trông hợp lý ở mọi tháng: hôm nay công thức cho ITO 580 triệu nếu seed giữa tháng 2, trong khi tháng 1 là 69 triệu.
+**A2. Ngân sách mọi phòng tính từ nhu cầu thật của ngày seed.** Phòng rộng rãi (ENG, HCN) cũng tính như DES, FIN, ITO đang làm: nhu cầu nhân biên an toàn, không viết số cứng. Đèn ngân sách và Trần năm phải trông hợp lý ở mọi tháng: nhu cầu của phần năm còn lại giảm dần theo tháng, nên ngân sách seed ở tháng sau không cao hơn ngân sách seed ở tháng 1 cùng năm (hôm nay ITO 69 triệu ở tháng 1 mà 623 triệu ở tháng 2, G3). _Đề xuất, chốt khi viết PLAN._
 
 **A3. Có lịch sử của các tháng trước, kể cả năm trước.** Thuê bao được bắt đầu ở năm trước; người vào phòng từ ngày vào làm và tiền seat các tháng đã qua tính thật (**đã có** từ #98 ở Đợt 6, cho các tháng của năm nay). Lịch sử gồm **ba tháng gần nhất**, kể cả khi rơi vào năm trước: hóa đơn, seat, số liệu dùng (`D27-16`). Không dựng ngân sách của năm trước, nên đầu tháng 1 thực chi năm nay gần bằng 0 là đúng.
 
@@ -47,20 +57,26 @@ Các khoản có phần chồng nhau. Ba nhóm còn chia lệch: nhóm nặng nh
 
 **B2. Bỏ hoặc gộp một test chỉ khi** có bảng ghi test nào còn lại bắt cùng hành vi, và đột biến của hành vi đó vẫn đỏ ở test còn lại. Không có bằng chứng thì giữ.
 
-**B3. Bốn việc, theo thứ tự lợi nhiều trước:**
+**B3. Việc làm, theo thứ tự.** Hai việc đầu là đủ đạt mục tiêu và **không bỏ, không gộp test nào**.
 
-| Việc | Cách | Tiết kiệm ước tính |
-| --- | --- | --- |
-| Seed nạp một lần | Các suite seed chỉ đọc dùng chung một mẫu đã nạp, như job `flows` đang làm. Suite thử chạy lại, đứt kết nối vẫn nạp riêng | tới 1.000 giây |
-| Gộp tệp nhỏ | Tệp một, hai test cùng module, cùng dữ liệu nền gộp chung một lần khởi động. Trần 800 dòng mỗi tệp giữ nguyên | khoảng 900 giây |
-| Suite migration cũ | Theo Q3 | khoảng 600 giây ở lượt thường, nếu chọn (a) |
-| Chia nhóm theo thời gian đo | Thay cách chia theo tên tệp; tăng từ ba lên năm nhóm | nhóm nặng nhất từ 41 phút còn dưới 20 phút |
+| # | Việc | Cách | Số đo |
+| --- | --- | --- | --- |
+| 1 | Chia nhóm theo thời gian | Bộ xếp test của Jest đọc tệp thời gian đã lưu, xếp tệp dài trước vào nhóm nhẹ nhất. Tệp chưa có số thì lấy trung vị | Mẫu thử: 770 tệp, không sót, không trùng. Lập theo lượt này, chấm bằng lượt khác: năm nhóm ra 17,4 đến 18,2 phút |
+| 2 | 4 luồng thay vì 2 | `--maxWorkers=4` ở `integration` và `http-contract` | Cùng nhóm 154 tệp, 1.448 test, hai lượt đều xanh. CPU EPYC 7763: 2 luồng 17,8 phút, 3 luồng 14,3, 4 luồng 12,2. EPYC 9V74: 3 luồng 10,8, 4 luồng 9,6. HTTP: 6,5 và 8,6 phút xuống 4,4 và 4,6 |
+| 3 | Gộp `seed-emergency-seat` vào một suite đang nạp seed cùng cấu hình | Giữ nguyên mọi phép kiểm của VD-26 | bớt một lần nạp, 246 đến 303 giây |
+| 4 | Lưu bộ nhớ đệm biên dịch của Jest | `actions/cache`, khoảng 83 MB | 13 đến 17 giây mỗi luồng. Làm sau cùng; không thấy lợi thì bỏ |
 
-Các số tiết kiệm là **ước tính từ số đo**, chưa thử. PLAN phải thử từng việc và ghi số thật.
+**Ước tính sau việc 1 và 2:** bốn nhóm, mỗi nhóm 12 đến 15 phút test, cộng khoảng 2 phút cài đặt. Đây là **suy từ một phần năm bộ test**, PLAN phải đo trọn bộ.
 
-**B4. Mục tiêu:** mỗi PR vào `dev` **luôn chạy trọn bộ** (`D27-17`), nên bỏ bước chọn module bị ảnh hưởng. Lượt đầy đủ dưới **25 phút**, tổng phút máy không tăng. Khi đó `quality` (15 phút) là việc dài kế tiếp.
+**Không làm** (sửa bản 0.2): _nạp seed một lần dùng chung, bớt 1.000 giây_ là sai. Bốn suite còn lại cố ý nạp trên đường truyền chậm, ngày tháng 12, bị đứt giữa chừng, hoặc từ DB trống. _Gộp tệp nhỏ_ bớt nhiều nhất 1.076 giây chia cho 16 luồng, khoảng một phút, không đáng rủi ro.
 
-**B5. Đồng hồ.** Sau A1, bốn suite seed và job `flows` về lại đồng hồ thật; mười suite nâng cấp ở lại job đồng hồ 2026 (`D27-8`). Thêm một lượt hằng tuần chạy với đồng hồ của ngày khó: 02/01 và ngày cuối tháng.
+**B4. Mục tiêu:** mỗi PR vào `dev` **luôn chạy trọn bộ** (`D27-17`), nên bỏ bước chọn module bị ảnh hưởng. Lượt đầy đủ dưới **25 phút**, tổng phút máy không tăng.
+
+**B5. Điều kiện nhận.** Trọn bộ chạy **ba lượt liền** ở 4 luồng, không test nào chập chờn; test nào đỏ vì tranh tài nguyên thì tìm nguyên nhân, không tăng giờ chờ cho qua. Tổng số suite và số test trước, sau bằng nhau. Suite `_serial` và `*.timing-spec.ts` vẫn chạy một luồng. Giữ nguyên `permissions` và các cổng của `ci.yml`; `nightly.yml` dùng cùng cách chia. Tệp thời gian cập nhật bằng lệnh, từ báo cáo CI, không sửa tay.
+
+**B6. Đồng hồ.** Sau A1, bốn suite seed và job `flows` về lại đồng hồ thật; mười suite nâng cấp ở lại job đồng hồ 2026 (`D27-8`). Thêm một lượt hằng tuần chạy với đồng hồ của ngày khó: 02/01 và ngày cuối tháng.
+
+- **Bẫy đã gặp:** giả `Date` của ứng dụng mà để DB chạy giờ thật thì thẻ phân tích AI luôn bị coi là cũ (`isStale` so `assignedAt` của ứng dụng với `createdAt` của DB) và chạy lại không dứt, bước `ai.analysis-levels` không bao giờ xong. Vòng chờ 180 giây của bước này cũng đọc `Date`, nên đồng hồ giả **đứng yên** thì chờ mãi. Test seed ở ngày khác hôm nay phải đổi giờ của cả ứng dụng lẫn DB, và giờ phải **chạy**, không đứng. Không vô hiệu phép kiểm này trong test.
 
 ## 4. Phần C — kiểm thử cuối và Test Report
 
@@ -81,13 +97,14 @@ Không phải code sản phẩm, làm sau A và B:
 | VD-7A5 | Seed xong | Đọc bảng dữ liệu demo | Mọi dòng có bản ghi đúng trạng thái | integration |
 | VD-7A6 | Seed xong | Đọc số Request chờ cấp và tiền trả về ở mọi màn hiện chúng | Các màn ra cùng số | integration |
 | VD-7B1 | Danh sách test trước và sau | So | Mỗi test bị bỏ có dòng chỉ test thay thế; mọi đột biến đã có vẫn đỏ | script |
-| VD-7B2 | Một lượt CI đầy đủ | Đo | Dưới 25 phút; số suite chạy bằng số suite có trong repo | CI |
+| VD-7B2 | Ba lượt CI đầy đủ liền nhau | Đo | Mỗi lượt dưới 25 phút, xanh; số suite chạy bằng số suite có trong repo | CI |
+| VD-7B3 | Thêm một tệp test mới chưa có số đo; xóa một tệp có số đo | Chia nhóm | Tệp mới chạy đúng một lần; không nhóm nào lỗi vì tệp đã xóa | unit |
 
 ## 6. Câu mở cho Owner
 
 | # | Câu hỏi | Phương án | Đề xuất |
 | --- | --- | --- | --- |
-| Q3 | Suite kiểm migration cũ | (a) Chạy khi `prisma/` đổi, vào `main`, hằng tuần. (b) Bỏ hẳn các suite của migration đã phát hành | **(a)** |
+| Q3 | Suite kiểm migration cũ | (a) Giữ ở mỗi PR. (b) Chỉ chạy khi `prisma/` đổi, vào `main`, hằng tuần. (c) Bỏ hẳn các suite của migration đã phát hành | **(a)**, khớp `D27-17`: chỉ tốn 1 đến 2 phút mỗi nhóm, nay không còn lý do bỏ |
 
 ## 7. Ngoài phạm vi
 
