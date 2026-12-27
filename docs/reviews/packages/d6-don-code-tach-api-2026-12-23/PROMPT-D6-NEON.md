@@ -24,7 +24,7 @@
 | 2 | I4, I6, I7: số liệu dùng, `KPI-1` | SPEC-D6-I 0.8, PLAN-D6-I 0.8 | `feat/d6-i2-usage` | `int/d6-dev` | xong 1 |
 | 3 | H1, H3, H4, H5: hóa đơn | SPEC-D6-H 0.9, PLAN-D6-HIJKL 0.14 phần H | `feat/d6-h-invoice` | `int/d6-dev` | lát F của Bảo đã ở `int/d6-dev` |
 | 4 | B, tách API nộp hóa đơn | SPEC-D6 0.12 mục 5, PLAN-D6 0.11 mục 3 | `feat/d6-b-invoice-routes` | `int/d6` | xong 3 và đã gộp `int/d6-dev` sang `int/d6`; chưa có `int/d6` thì bạn tạo từ `int/d6-dev` |
-| 5 | T, Tool: bảo vệ dữ liệu trên máy | SPEC-D6-T 0.4, PLAN-D6-T 0.4 | `feat/d6-tool-local-data`, repo Tool-SEP, tách từ commit cuối Phần 3 của Đợt 5 | không gộp | xong Đợt 5 |
+| 5 | T, Tool: bảo vệ dữ liệu trên máy | SPEC-D6-T 0.4, PLAN-D6-T 0.4 | `feat/d6-tool-local-data`, repo Tool-SEP, tách từ `fix/5b-t-r5` `c498ea6fb` (commit cuối của Đợt 5, sau lượt sửa R5; không phải `feat/5b-t-account-usage`) | không gộp | xong Đợt 5 |
 | 6 | H2, tên hãng trên hóa đơn | SPEC-D6-H 0.9, PLAN-D6-HIJKL 0.14 phần H2 | `feat/d6-h2-seller-name` | `int/d6` | xong 4 **và** AI Gói 4 đã vào `dev` |
 | 7 | K, AI | SPEC-D6-JKL 0.8, PLAN-D6-KL 0.5 mục 1 | `feat/d6-k-ai` | `int/d6-dev` | AI Gói 4 đã vào `dev` |
 

@@ -642,5 +642,10 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D27-23 | Tool: đã gửi xong, máy chủ từ chối một ngày, nhân viên bấm _Tạm dừng_ trước khi dựng báo cáo | **Giữ kết quả _gửi một phần_**; tạm dừng áp từ lượt sau |
 | D27-24 | Tool: số liệu đã gửi đủ nhưng tạo báo cáo HTML trên máy bị hỏng, vd. ổ đầy | **Kết quả vẫn là đã gửi đủ**, màn thêm câu _Chưa tạo được báo cáo mới_, tệp trạng thái có dấu lỗi báo cáo |
 | D27-25 | Mức sửa lỗi của Tool sau review R3, và lúc sửa phần nạp dữ liệu demo năm 2027 (bảo vệ từ 08/01/2027) | **Sửa hết mọi lỗi**, giữ `D22-13`. Sửa seed vẫn **chờ hết Đợt 6** (`D27-12`) |
+| D27-26 | Ba nợ seed #92, #102, #107: Bảo đã làm xong theo prompt ngày 26/12, trước khi `D27-13` chuyển chúng sang Đợt 7 (sửa `D27-13`) | **Giữ ở Đợt 6**, review cùng Đợt 6. Đợt 7 còn #83 và phần seed chạy được ở năm 2027 |
+| D28-1 | Tool: đã gửi đủ nhưng tệp trạng thái bị chương trình khác giữ nên không ghi được báo cáo | **Hiện câu báo** _Chưa tạo được báo cáo mới_, vẫn tính là gửi đủ, ghi nhật ký; cùng cách với `D27-24` |
+| D28-2 | Tool: gỡ ghi danh rồi, sau đó xóa được lịch còn sót | **Giữ câu nhắc IT** thu hồi thiết bị; chỉ câu về lịch mất |
+| D28-3 | Tool: đang làm mới số liệu thì máy bắt đầu gỡ ghi danh | **Giữ câu _Ứng dụng đang trong quá trình gỡ cài đặt_** (`uninstalling`) |
+| D28-4 | Ai code lượt sửa R5 của Tool sau review R4 | **Một subagent Sonnet 5.6** thay Neon; chat điều phối review lại đủ 16 dòng |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

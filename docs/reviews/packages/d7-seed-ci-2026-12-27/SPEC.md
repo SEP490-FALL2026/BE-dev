@@ -1,7 +1,7 @@
 # SPEC Đợt 7 — seed dùng được mọi năm, CI nhanh hơn
 
-- **Bản:** 0.3 (27/12/2026), bản nháp: thay ước tính bằng số đo thật, trên seed đã có #98. Owner đã chốt Q1, Q2 (`D27-16`, `D27-17`); Q3 theo `D27-17` thì giữ hết, xem mục 6. Chưa EGM, chưa giao code. PLAN và prompt viết sau khi Đợt 6 xong (`D27-12`).
-- **Quyết định:** `D27-9`, `D27-12`, `D27-13`, `D27-16`, `D27-17`. Nợ: #83, #92, #97, #102, #107, NEW-06, NEW-07, NEW-10, FB-28 → FB-30.
+- **Bản:** 0.4 (28/12/2026), bản nháp: bỏ #92, #102, #107 vì đã làm ở Đợt 6 (`D27-26`). Bản 0.3 thay ước tính bằng số đo thật, trên seed đã có #98. Owner đã chốt Q1, Q2 (`D27-16`, `D27-17`); Q3 theo `D27-17` thì giữ hết, xem mục 6. Chưa EGM, chưa giao code. PLAN và prompt viết sau khi Đợt 6 xong (`D27-12`).
+- **Quyết định:** `D27-9`, `D27-12`, `D27-13`, `D27-16`, `D27-17`, `D27-26`. Nợ: #83, #97, NEW-06, NEW-07, NEW-10, FB-28 → FB-30.
 - **Mã đối chiếu:** `origin/int/d6-dev` `fa267af21` (có #141 bản đầu, G1, G2, #98; chưa có F, I). Số đo CI: lượt `52038610638` trên chính SHA này và `52058824938` trên `dev` `ca56ee0dc`; lượt thử tốc độ `52069171913`, chạy hai lần. Đo seed: nạp thật qua API và PostgreSQL 17, đồng hồ ứng dụng giả.
 
 ## 1. Vì sao làm
@@ -15,7 +15,7 @@
 | 15/03/2027 | 2 | 4 | `R21`, `R57` |
 | 30/06/2027 | 1 | 4 | `R21` |
 
-Bốn bước bị chặn là điều chỉnh gia hạn, thẻ phân tích AI, điều chỉnh ngân sách và đề nghị điều chỉnh, đều dùng để demo. Bước `demo.invoice-period-tasks` ra `partial` ở **cả bốn** ngày, kể cả 27/12/2026 (#102).
+Bốn bước bị chặn là điều chỉnh gia hạn, thẻ phân tích AI, điều chỉnh ngân sách và đề nghị điều chỉnh, đều dùng để demo. Bước `demo.invoice-period-tasks` ra `partial` ở **cả bốn** ngày, kể cả 27/12/2026 (#102, Đợt 6 sửa; PLAN đo lại sau khi Đợt 6 vào `dev`).
 
 | # | Nguyên nhân | Bằng chứng |
 | --- | --- | --- |
@@ -43,7 +43,7 @@ Ba điều tìm thấy khi đo: máy CI có **4 nhân** mà test chỉ dùng 2 l
 
 **A3. Có lịch sử của các tháng trước, kể cả năm trước.** Thuê bao được bắt đầu ở năm trước; người vào phòng từ ngày vào làm và tiền seat các tháng đã qua tính thật (**đã có** từ #98 ở Đợt 6, cho các tháng của năm nay). Lịch sử gồm **ba tháng gần nhất**, kể cả khi rơi vào năm trước: hóa đơn, seat, số liệu dùng (`D27-16`). Không dựng ngân sách của năm trước, nên đầu tháng 1 thực chi năm nay gần bằng 0 là đúng.
 
-**A4. Ca mẫu.** Mỗi trạng thái của mỗi luồng có 2 đến 3 bản ghi. Gồm các ca còn thiếu: #83 (đổi gói ChatGPT, thực chi ít nhất hai phòng, cam kết 12 tháng, đúng một phần mềm nội bộ), #107 (Người duyệt chi không thuộc phòng nào), #92 (giá ChatGPT Business đúng trang hãng), và ca của luật mới Đợt 5, 6: số liệu theo tài khoản AI, hai workspace cùng gói, cấp trễ qua năm.
+**A4. Ca mẫu.** Mỗi trạng thái của mỗi luồng có 2 đến 3 bản ghi. Gồm các ca còn thiếu: #83 (đổi gói ChatGPT, thực chi ít nhất hai phòng, cam kết 12 tháng, đúng một phần mềm nội bộ) và ca của luật mới Đợt 5, 6: số liệu theo tài khoản AI, hai workspace cùng gói, cấp trễ qua năm.
 
 **A5. Một bảng dữ liệu demo duy nhất.** `DEMO-DATA-MAP.md` là nguồn: ca demo, người đăng nhập, bản ghi, trạng thái. Test đọc bảng này để kiểm, không chép số đếm ra nhiều tệp.
 
