@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { LeaveQueryService } from '../leave/leave-query.service';
+import { OffboardingRepo } from '../offboarding/offboarding.repo';
 import { PersonnelOverlapRepo } from '../transfer/personnel-overlap.repo';
 import { TransferQueryService } from '../transfer/transfer-query.service';
 import type { HandingOverCase, LeaveInterval, TransferFact } from './personnel.types';
@@ -15,6 +17,7 @@ export class PersonnelApi {
     private readonly leaves: LeaveQueryService,
     private readonly transfers: TransferQueryService,
     private readonly overlaps: PersonnelOverlapRepo,
+    private readonly offboarding: OffboardingRepo,
   ) {}
 
   /**
@@ -46,5 +49,10 @@ export class PersonnelApi {
    */
   getHandingOverCases(employeeIds: readonly string[]): Promise<HandingOverCase[]> {
     return this.overlaps.handingOver(employeeIds);
+  }
+
+  /** Deadlines of open departure cases, including deadlines that have already passed. */
+  getOpenDepartureRevocationDue(employeeIds: readonly string[], tx?: DbTx): Promise<Map<string, BusinessDate>> {
+    return this.offboarding.openDepartureRevocationDueOf(employeeIds, tx);
   }
 }

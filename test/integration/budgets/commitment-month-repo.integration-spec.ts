@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { CommitmentRepo } from '../../../src/modules/budgets/budget/commitment.repo';
 import { InvoiceRepo } from '../../../src/modules/budgets/budget/invoice.repo';
 import { CommitmentMonthRepo } from '../../../src/modules/budgets/commitment/month/commitment-month.repo';
 import {
@@ -7,6 +8,8 @@ import {
   type NewReviewLine,
   type NewReviewPeriod,
 } from '../../../src/modules/budgets/review/budget-review.repo';
+import { Barrier } from '../../support/concurrency-harness';
+import { waitForLockWaiters } from '../../support/lock-wait';
 import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -49,6 +52,67 @@ describe('budget_commitment_months, invoices_pool_figures, and M2/M3 schema guar
   afterAll(async () => {
     await h.stop();
   });
+
+  it('#143 queues overlapping commitment sets in both arrival orders', async () => {
+    const unit = await h.departmentWithHead('CM-143');
+    await h.budgetFor(unit, { total: 100 * M });
+    const requestIds: string[] = [];
+    for (let i = 0; i < 4; i += 1) {
+      const id = await h.waitingForApprover(unit, await h.planOf(await h.subscription(10)), { amount: 12 * M });
+      await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
+      requestIds.push(id);
+    }
+    await h.ctx.sql.query(
+      `INSERT INTO budget_commitments
+         (id, organization_id, request_id, cost_center_id, year, amount_minor, currency, state, unattached_reason)
+       SELECT gen_random_uuid(), organization_id, request_id, cost_center_id, year + 1, amount_minor, currency, 'HELD', 'NO_BUDGET'
+         FROM budget_commitments WHERE request_id = ANY($1::uuid[]) AND year = $2`,
+      [requestIds, h.year],
+    );
+    const [one, two, three, four] = requestIds.sort();
+    const sets = [
+      [four, two, one],
+      [two, one, three],
+    ];
+    const commitments = h.ctx.app.get(CommitmentRepo);
+    const expected = (ids: string[]) =>
+      [...ids].sort().flatMap((id) => [
+        { requestId: id, year: h.year },
+        { requestId: id, year: h.year + 1 },
+      ]);
+    const lock = async (ids: string[], held?: Barrier, release?: Barrier) =>
+      runner.run(async (tx) => {
+        const rows = await commitments.lockSeatCommitmentsWithIds(tx, ids, h.year);
+        if (held && release) {
+          await held.wait();
+          await release.wait();
+        }
+        return rows.map(({ requestId, year }) => ({ requestId, year }));
+      });
+
+    for (const [first, second] of [sets, [...sets].reverse()]) {
+      const held = new Barrier(2);
+      const release = new Barrier(2);
+      const head = lock(first, held, release);
+      void head.catch(() => undefined);
+      await Promise.race([held.wait(), head]);
+      const next = lock(second);
+      void next.catch(() => undefined);
+      try {
+        await Promise.race([
+          waitForLockWaiters(h.ctx.sql, 1),
+          next.then(() => {
+            throw new Error('Second commitment transaction bypassed shared locks');
+          }),
+        ]);
+      } finally {
+        await release.wait();
+        await Promise.allSettled([head, next]);
+      }
+      await expect(head).resolves.toEqual(expected(first));
+      await expect(next).resolves.toEqual(expected(second));
+    }
+  }, 35000);
 
   describe('budget_commitment_months constraints and immutability trigger', () => {
     let m1: string;

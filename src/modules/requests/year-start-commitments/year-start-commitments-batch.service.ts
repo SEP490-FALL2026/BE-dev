@@ -18,6 +18,7 @@ import {
   YEAR_START_PLAN_KINDS,
   approvalPriceOfRequest,
   firstChargedDayOf,
+  hasSeatTerm,
   isPerpetualRequest,
   isStalePerpetualGroup,
   keptNumberOf,
@@ -35,10 +36,6 @@ import {
 
 /** How many requests one transaction takes: their rows stay locked until it ends, so it is kept short. */
 export const YEAR_START_BATCH_SIZE = 100;
-
-function hasSeatTerm(candidate: YearStartCandidate | undefined, expectedEndDate: BusinessDate | null): boolean {
-  return candidate?.termMonths != null || expectedEndDate !== null;
-}
 
 export interface YearStartPassContext {
   organizationId: string;
@@ -147,12 +144,11 @@ export class YearStartCommitmentsBatchService {
     if (judged === null) return { lastId, created: 0, skipped: 0 };
 
     const { items, leftOut, ignored } = judged;
-    const flaggedItems = await this.withFlags(tx, pass.year, items);
     const held = await this.budgets.holdYearStart(tx, {
       organizationId: pass.organizationId,
       year: pass.year,
       now: pass.now,
-      items: flaggedItems,
+      items: await this.withFlags(tx, pass.year, items),
     });
     // The approved budget of a year is in dong like every amount, so the facade refuses nothing; a refusal means a budget in another currency.
     if (held.refused.length > 0) {
@@ -536,7 +532,7 @@ export class YearStartCommitmentsBatchService {
           beneficiaryEmployeeId: seat.rootEmployeeId ?? seat.employeeId,
           validUntil: nextRenewal || paidThrough ? null : seat.validUntil,
           departmentId: seat.owningDepartmentId,
-          termLimited: nextRenewal !== undefined || hasSeatTerm(candidate, seat.expectedEndDate),
+          termLimited: nextRenewal !== undefined || hasSeatTerm(candidate?.termMonths, seat.expectedEndDate),
           rollingMonthAnchor:
             kindsByPlan.get(seat.planId) === 'K1'
               ? rollingMonthStartOf(seat.rootValidFrom, candidate?.renewalPreviousEnd)

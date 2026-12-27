@@ -226,54 +226,42 @@ describe('the step that moves the start of a placement back for the transfer of 
     refuse?: Error;
     fixture?: typeof SHARED_DEMO_V5;
   }) => {
-    const backdatePlacement = jest.fn(() => (options.refuse ? Promise.reject(options.refuse) : Promise.resolve()));
+    const fixture = options.fixture ?? SHARED_DEMO_V5;
+    const employees = new Map(fixture.people.map(({ code }) => [code, `emp-${code}`]));
+    const backdatePlacement = jest.fn<Promise<void>, [string, string]>(() =>
+      options.refuse ? Promise.reject(options.refuse) : Promise.resolve(),
+    );
     const api = {
       call: jest.fn(() =>
         Promise.resolve({
           items: options.audited
-            ? ['emp-eng1', 'emp-eng2', 'emp-des1', 'emp-ito1', 'emp-ito2', 'emp-eng8', 'emp-eng9'].map(
-                (resourceId) => ({
-                  resourceId,
-                }),
-              )
+            ? [...employees.values()].map((resourceId) => ({ resourceId }))
             : [{ resourceId: 'emp-somebody-else' }],
           pagination: { page: 1, totalPages: 1 },
         }),
       ),
     };
     const ctx = {
-      fixture: options.fixture ?? SHARED_DEMO_V5,
+      fixture,
       mode: options.mode ?? 'apply',
       today: options.today ?? '2026-12-02',
       superAdminEmail: 'sa@example.test',
       api,
       accounts: { backdatePlacement },
-      ids: {
-        employees: new Map([
-          ['NV-ENG1', 'emp-eng1'],
-          ['NV-ENG2', 'emp-eng2'],
-          ['NV-DES1', 'emp-des1'],
-          ['NV-ITO1', 'emp-ito1'],
-          ['NV-ITO2', 'emp-ito2'],
-          ['NV-ENG8', 'emp-eng8'],
-          ['NV-ENG9', 'emp-eng9'],
-        ]),
-      },
+      ids: { employees },
     } as unknown as DemoRunContext;
 
     return { outcome: await placementHistory(ctx), backdatePlacement };
   };
 
-  it('moves the placement the first time (done), asking for one day', async () => {
+  it('moves every historical placement to the hire date on the first run', async () => {
     const { outcome, backdatePlacement } = await run({});
 
     expect(outcome.status).toBe('done');
-    expect(backdatePlacement).toHaveBeenCalledWith('NV-ITO1', 1);
-    expect(backdatePlacement).toHaveBeenCalledWith('NV-ITO2', 1);
-    expect(backdatePlacement).toHaveBeenCalledWith('NV-ENG2', 1);
-    expect(backdatePlacement).toHaveBeenCalledWith('NV-ENG8', 1);
-    expect(backdatePlacement).toHaveBeenCalledWith('NV-ENG9', 1);
-    expect(backdatePlacement).toHaveBeenCalledTimes(7);
+    expect(backdatePlacement).toHaveBeenCalledWith('NV-ITO1', '2025-12-17');
+    expect(backdatePlacement.mock.calls.map(([code]) => code)).toEqual(
+      SHARED_DEMO_V5.people.filter((person) => person.department !== null).map((person) => person.code),
+    );
   });
 
   it('is present, and moves nothing, once the Audit Trail has the move: the same day after the transfer (two placements)', async () => {
@@ -301,7 +289,7 @@ describe('the step that moves the start of a placement back for the transfer of 
     const { outcome, backdatePlacement } = await run({
       fixture: {
         ...SHARED_DEMO_V5,
-        people: SHARED_DEMO_V5.people.map((person) => ({ ...person, placedDaysAgo: undefined })),
+        people: SHARED_DEMO_V5.people.map((person) => ({ ...person, department: null })),
       },
     });
 

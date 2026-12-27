@@ -5,6 +5,7 @@ import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types
 import type { LicensingApi } from '../../licensing/public/licensing.api';
 import type { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
+import type { PersonnelApi } from '../../personnel/public/personnel.api';
 import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
 import { DecisionReclaimService, REVOCATION_DUE_WORKING_DAYS_PARAMETER } from './decision-reclaim.service';
 import { DecisionReminderService } from './decision-reminder.service';
@@ -25,6 +26,7 @@ describe('DecisionReclaimService revocation deadline', () => {
         {} as LicensingGhostSeatApi,
         parameters as unknown as OperatingParametersApi,
         {} as NotificationsApi,
+        {} as PersonnelApi,
       );
       const tx = {} as DbTx;
       await expect(service.revocationTiming(tx, notBefore, start)).resolves.toEqual({ notBefore, dueOn });
@@ -52,6 +54,7 @@ describe('DecisionReclaimService revocation deadline', () => {
         {} as LicensingGhostSeatApi,
         parameters,
         {} as NotificationsApi,
+        {} as PersonnelApi,
       );
       const tx = {} as DbTx;
       const graceDays = await service.graceDays(tx);

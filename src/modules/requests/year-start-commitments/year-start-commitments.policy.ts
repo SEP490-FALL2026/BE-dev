@@ -18,6 +18,10 @@ import type { NewSeatHold, SettledYearStartSeat } from '../late-grant/settled-ne
 /** The states of a request that can still be running or waiting to be granted on 01/01: the grant was approved as spend and not ended. */
 export const YEAR_START_REQUEST_STATES = ['AWAITING_EXECUTION', 'EXECUTING', 'COMPLETED'] as const;
 
+export function hasSeatTerm(termMonths: number | null | undefined, expectedEndDate: BusinessDate | null): boolean {
+  return termMonths != null || expectedEndDate !== null;
+}
+
 /** The kinds of provisioning that cost the company every month a seat is held; a one-time key (`K4`) or free software never does. */
 export const YEAR_START_PLAN_KINDS: readonly string[] = ['K1', 'K2'];
 

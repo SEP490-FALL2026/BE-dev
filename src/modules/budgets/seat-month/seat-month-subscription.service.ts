@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
-import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
+import { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
 import type { SeatOfMonth } from '../../licensing/public/licensing-seat-month.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { CommitmentRepo, type LockedCommitmentOfRequest } from '../budget/commitment.repo';
@@ -66,7 +66,7 @@ export class SeatMonthSubscriptionService {
     private readonly repo: SeatMonthRepo,
     private readonly seats: SeatMonthSeatFactsService,
     private readonly organizationReads: OrganizationReadApi,
-    private readonly periods: SubscriptionPeriodApi,
+    private readonly periods: CatalogPricingApi,
     private readonly commitments: CommitmentRepo,
     private readonly commitmentMonths: CommitmentMonthFacadeService,
     private readonly audit: AuditApi,
@@ -140,11 +140,9 @@ export class SeatMonthSubscriptionService {
       slicesByCommitment: ReadonlyMap<string, CommitmentMonthRecord[]>;
     },
   ) {
-    const lines = this.periods.linesOfSubscription
-      ? (await this.periods.linesOfSubscription(input.subscriptionId, tx)).filter(
-          (line) => line.closedReason !== 'REMOVED',
-        )
-      : [];
+    const lines = (
+      (await this.periods.linesOfSubscriptions([input.subscriptionId], tx)).get(input.subscriptionId) ?? []
+    ).filter((line) => line.closedReason !== 'REMOVED');
     const linePriceByPlan = await this.seats.linePricesOfMonth(tx, lines, input.month);
     const monthlySliceByCommitment = sliceCapsForMonth(input.slicesByCommitment, input.month);
     const toCharge = await this.seats.toCharge(

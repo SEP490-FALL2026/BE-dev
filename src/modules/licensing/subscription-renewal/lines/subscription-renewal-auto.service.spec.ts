@@ -126,9 +126,12 @@ describe('SubscriptionRenewalAutoService (W3-21 cutoff lock, Ca B auto-renew, Ca
       persistProposalTargets: jest.fn().mockResolvedValue(undefined),
     };
     const outcomes = {
-      recordIn: jest
-        .fn()
-        .mockResolvedValue({ recorded: { id: 'ren-auto-1' }, next: { subscriptionId: 'sub-2' }, carried: 11 }),
+      recordIn: jest.fn().mockResolvedValue({
+        recorded: { id: 'ren-auto-1' },
+        next: { subscriptionId: 'sub-2' },
+        carried: 11,
+        leftRevoking: 0,
+      }),
     };
     const notifier = { tell: jest.fn().mockResolvedValue(undefined) };
     const audit = { record: jest.fn().mockResolvedValue(undefined) };
@@ -220,7 +223,7 @@ describe('SubscriptionRenewalAutoService (W3-21 cutoff lock, Ca B auto-renew, Ca
         ],
       },
     });
-    expect(call[5]).toMatchObject({ endingBy: '2027-07-01' });
+    expect(call[5]).toMatchObject({ endingBy: '2027-07-01', leaveRevoking: true });
     expect(repo.insertDeadlineEvent).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({ kind: 'AUTO_RENEWAL_INCIDENT', noticeBaseDate: '2027-07-01' }),

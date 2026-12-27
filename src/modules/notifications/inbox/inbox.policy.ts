@@ -249,6 +249,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ],
   // `renewalId` is the case that chose a smaller period when the vendor renewed more (`QĐ-106i`(4)); null when the sweep found it.
   SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+    'leftRevokingCount',
     'subscriptionId',
     'baseDate',
     'renewalId',
@@ -345,6 +346,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ],
   // A departure cancelled after the last working day: how many revocation tasks in progress the IT Admin closes by hand (`QĐ-110c`).
   DEPARTURE_REVOCATION_IT_CLOSE: ['caseId', 'employeeId', 'taskCount'],
+  DEPARTURE_CANCELLED_REOPEN_ACCOUNT: ['caseId', 'employeeId'],
   // A new version of a policy: which policy, which version, and whether the reader is asked to acknowledge it (`QĐ-111bi`).
   POLICY_PUBLISHED: ['policyCode', 'versionNumber', 'requiresReacknowledgement'],
   // A batch of spend requests sent to the spending approver: which batch, from which department, and how many steps it opened for them (`FR-3.21`).

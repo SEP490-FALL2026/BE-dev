@@ -201,7 +201,7 @@ export class SubscriptionRenewalsController {
     status: HttpStatus.CREATED,
     message: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
     description:
-      'The usable IT Admin responsible for the subscription records, once per period and from its point of adjustment, what was done with the vendor: the choice (renew as it is, reduce, increase or cancel) with the seats the system counts for the next period (read them first; a number that is not that count is refused, and one above it is accepted only as the vendor minimum with the evidence in note), what the vendor did (as decided, refused, did otherwise; a result the vendor has not confirmed is recorded once it has) and the new period it confirmed, which starts on the renewal day and which a renewal, a reduction or an increase must carry (only a vendor that refused a plan by the month may leave it out) and so must a cancellation the vendor refused or did otherwise (it made a period anyway: an incident is raised for it). A cancellation is accepted only when no seat is needed, none is in effect and no request for the plan is open, and needs closure.dataExported and closure.adminsTransferred. The case is written complete in one transaction (state OUTCOME_RECORDED, deciderRole IT_ADMIN_IN_CHARGE): the new period continues the old one with the seats held on its first day, a seat ending on the renewal day stays on the old period. Writing after the renewal day is allowed (a late renewal). Finance is told. It opens no revocation, asks no head and creates no budget commitment. releasedAssignmentIds is no longer taken.',
+      'The usable IT Admin responsible for the subscription records, once per period and from its point of adjustment, what was done with the vendor: the choice (renew as it is, reduce, increase or cancel) with the seats the system counts for the next period (read them first; a number that is not that count is refused, and one above it is accepted only as the vendor minimum with the evidence in note), what the vendor did (as decided, refused, did otherwise; a result the vendor has not confirmed is recorded once it has) and the new period it confirmed, which starts on the renewal day and which a renewal, a reduction or an increase must carry (only a vendor that refused a plan by the month may leave it out) and so must a cancellation the vendor refused or did otherwise (it made a period anyway: an incident is raised for it). A cancellation is accepted only when no seat is needed, none is in effect and no request for the plan is open, and needs closure.dataExported and closure.adminsTransferred. The case is written complete in one transaction (state OUTCOME_RECORDED, deciderRole IT_ADMIN_IN_CHARGE): the new period continues the old one. Eligible seats carry from the latest of the new period start, seat start and grant day. A seat ending on the renewal day stays on the old period. Writing after the renewal day is allowed (a late renewal). Finance is told. It opens no revocation, asks no head and creates no budget commitment. releasedAssignmentIds is no longer taken.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -214,7 +214,7 @@ export class SubscriptionRenewalsController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The subscription has no point of adjustment, missing contract dates, before adjustment point, quantity mismatch, cancel not allowed, already proposed, excess seats in use, open provisioning tasks, or next period refused.',
+        'The subscription has no point of adjustment, missing contract dates, before adjustment point, quantity mismatch, cancel not allowed, already proposed, excess seats in use, open provisioning tasks, or next period refused. PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null when another writer inserted it concurrently).',
       examples: [
         EXAMPLES.NOT_RENEWABLE,
         EXAMPLES.CONTRACT_DATA_INCOMPLETE,
@@ -225,6 +225,7 @@ export class SubscriptionRenewalsController {
         EXAMPLES.EXCESS_NOT_REVOKED,
         EXAMPLES.SEATS_HAVE_OPEN_TASKS,
         EXAMPLES.PERIOD_REFUSED,
+        EXAMPLES.PLAN_ALREADY_SERVED,
       ],
     },
     PROPOSE_UNPROCESSABLE,
@@ -249,7 +250,7 @@ export class SubscriptionRenewalsController {
   @ApiSuccessResponse(SubscriptionRenewalResponseDto, {
     message: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
     description:
-      'Legacy: only for a case a head decided before the one-write renewal (state DECIDED). Record a new result with POST /subscription-renewals. The IT Admin records what happened outside the system. A vendor refusal or different outcome requires proof files and may include a note. Vendor outcomes that differ from the decision or are still unconfirmed leave a follow-up open. A confirmed new period continues the old one once and carries the seats held on its first day. The system refuses the continuation while more seats are held than the new period buys. A cancellation as decided requires every seat taken back first. The system records savings for an outcome as decided when the new period has the same length and costs less in total. Nothing creates a budget commitment.',
+      'Legacy: only for a case a head decided before the one-write renewal (state DECIDED). Record a new result with POST /subscription-renewals. The IT Admin records what happened outside the system. A vendor refusal or different outcome requires proof files and may include a note. Vendor outcomes that differ from the decision or are still unconfirmed leave a follow-up open. A confirmed new period continues the old one once. Eligible seats carry from the latest of the new period start, seat start and grant day. The system refuses the continuation while more seats are held than the new period buys. A cancellation as decided requires every seat taken back first. The system records savings for an outcome as decided when the new period has the same length and costs less in total. Nothing creates a budget commitment.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -258,12 +259,13 @@ export class SubscriptionRenewalsController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The case is not waiting for its outcome (SUBSCRIPTION_RENEWAL.NOT_AWAITING_OUTCOME); more seats are held than the new period buys, or a cancelled subscription still has seats (SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED, details.seatsInUse, details.quantity); a seat to carry has an open task (SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS); the new period cannot be recorded as the continuation, for example the period was already continued, or its unit price is not in dong: a price is entered in dong only (SUBSCRIPTION_RENEWAL.PERIOD_REFUSED, details.reason ALREADY_RENEWED, PRICE_NOT_VND and the others; details.planId names the plan when details.reason is APPLICATION_RETIRED). Nothing is written.',
+        'The case is not waiting for its outcome (SUBSCRIPTION_RENEWAL.NOT_AWAITING_OUTCOME); more seats are held than the new period buys, or a cancelled subscription still has seats (SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED, details.seatsInUse, details.quantity); a seat to carry has an open task (SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS); the new period cannot be recorded as the continuation, for example the period was already continued, or its unit price is not in dong: a price is entered in dong only (SUBSCRIPTION_RENEWAL.PERIOD_REFUSED, details.reason ALREADY_RENEWED, PRICE_NOT_VND and the others; details.planId names the plan when details.reason is APPLICATION_RETIRED). PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null after a concurrent insert). Nothing is written.',
       examples: [
         EXAMPLES.NOT_AWAITING_OUTCOME,
         EXAMPLES.EXCESS_NOT_REVOKED,
         EXAMPLES.SEATS_HAVE_OPEN_TASKS,
         EXAMPLES.PERIOD_REFUSED,
+        EXAMPLES.PLAN_ALREADY_SERVED,
       ],
     },
     {

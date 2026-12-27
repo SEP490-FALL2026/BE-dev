@@ -97,17 +97,36 @@ function harness(
     const res = opened[index++] ?? { created: false, reasonAdded: false };
     return Promise.resolve({ taskId: `t-${index}`, status: 'QUEUED', ...res });
   });
-  const licensing = { listPersonalSeatsOf: jest.fn().mockResolvedValue(seats), openRevocation };
+  const renewalCarryChainsOf = jest.fn().mockResolvedValue(new Map());
+  const licensing = { listPersonalSeatsOf: jest.fn().mockResolvedValue(seats), renewalCarryChainsOf, openRevocation };
   const writeAccountLock = jest.fn();
   const left = { writeAccountLock } as unknown as OffboardingLeftService;
   const changed = jest.fn();
   const audit = { changed } as unknown as OffboardingAuditService;
   const identity = { findDepartureBlock: jest.fn().mockResolvedValue(null) };
   const service = new OffboardingRevocationService(frame, repo, licensing as never, left, audit, identity as never);
-  return { service, openRevocation, insertChange, changed, writeAccountLock };
+  return { service, openRevocation, renewalCarryChainsOf, insertChange, changed, writeAccountLock };
 }
 
 describe('OffboardingRevocationService', () => {
+  it('VD-G4b opens only the carried right when the chain places it before its predecessor', async () => {
+    const seats = [{ ...seat('asgn-old', 'sub-old'), validUntil: '2027-01-01' }, seat('asgn-new', 'sub-new')];
+    const { service, openRevocation, renewalCarryChainsOf } = harness(CASE, seats, [
+      { created: true, reasonAdded: false },
+    ]);
+    renewalCarryChainsOf.mockResolvedValue(new Map([['asgn-old', ['asgn-new', 'asgn-old']]]));
+
+    await service.openRevocations(ACTOR, 'case-1', { assignmentIds: ['asgn-old', 'asgn-new'] });
+
+    expect(renewalCarryChainsOf).toHaveBeenCalledTimes(1);
+    expect(openRevocation).toHaveBeenCalledTimes(1);
+    expect(openRevocation).toHaveBeenCalledWith(
+      expect.anything(),
+      ACTOR,
+      expect.objectContaining({ assignmentId: 'asgn-new' }),
+    );
+  });
+
   it('opens in (subscriptionId, assignmentId) order and counts created and reasonAdded', async () => {
     const seats = [seat('asgn-b', 'sub-2', true), seat('asgn-a', 'sub-1', false)];
     const { service, openRevocation, insertChange } = harness(CASE, seats, [

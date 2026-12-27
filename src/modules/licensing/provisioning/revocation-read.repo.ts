@@ -3,13 +3,8 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
-import type {
-  HeldSoftware,
-  ProvisioningKind,
-  ProvisioningTaskStatus,
-  RevocationSource,
-} from '../public/licensing.types';
+import { NOT_PENDING_IN_PLACE, SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
+import type { HeldSoftware, ProvisioningTaskStatus, RevocationSource } from '../public/licensing.types';
 
 export interface PersonalSeatRow {
   assignmentId: string;
@@ -49,6 +44,19 @@ export interface TerminatingRow {
 @Injectable()
 export class RevocationReadRepo {
   constructor(private readonly prisma: PrismaService) {}
+
+  async listRevocationsOfReference(tx: DbTx, input: { source: RevocationSource; referenceId: string }) {
+    const rows = await tx.provisioningTask.findMany({
+      where: {
+        kind: 'REVOKE',
+        status: { notIn: ['CANCELLED', 'CLOSED_FAILED'] },
+        reasons: { some: { ...input, withdrawnAt: null } },
+      },
+      select: { id: true, assignmentId: true, status: true },
+      orderBy: [{ assignmentId: 'asc' }, { id: 'asc' }],
+    });
+    return rows.map(({ id, assignmentId, status }) => ({ taskId: id, assignmentId, status }));
+  }
 
   /** The personal seats a person holds on `day` or will (not failed, not cancelled, not yet ended), with the revocation of each. */
   async personalSeatsOf(employeeId: string, day: BusinessDate, tx?: DbTx): Promise<PersonalSeatRow[]> {
@@ -177,21 +185,7 @@ export class RevocationReadRepo {
 
   /** How many personal seats each of these people holds on `day` or will, in one statement (the people with none are absent). */
   async countPersonalSeats(employeeIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<Map<string, number>> {
-    if (employeeIds.length === 0) return new Map();
-    const rows = await (tx ?? this.prisma).licenseAssignment.groupBy({
-      by: ['employeeId'],
-      where: {
-        employeeId: { in: [...employeeIds] },
-        kind: 'PERSONAL',
-        failedAt: null,
-        cancelledAt: null,
-        OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
-        ...NOT_PENDING_IN_PLACE,
-      },
-      _count: { _all: true },
-    });
-
-    return new Map(rows.map((row) => [row.employeeId, row._count._all]));
+    return this.countDepartureRights(employeeIds, day, { withoutCompletedTask: false }, tx);
   }
 
   /**
@@ -204,47 +198,56 @@ export class RevocationReadRepo {
     day: BusinessDate,
     tx?: DbTx,
   ): Promise<Map<string, number>> {
-    if (employeeIds.length === 0) return new Map();
-    const rows = await (tx ?? this.prisma).licenseAssignment.groupBy({
-      by: ['employeeId'],
-      where: {
-        employeeId: { in: [...employeeIds] },
-        kind: 'PERSONAL',
-        failedAt: null,
-        cancelledAt: null,
-        OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
-        ...NOT_PENDING_IN_PLACE,
-        provisioningTasks: { none: { kind: 'REVOKE', status: 'COMPLETED' } },
-      },
-      _count: { _all: true },
-    });
-
-    return new Map(rows.map((row) => [row.employeeId, row._count._all]));
+    return this.countDepartureRights(employeeIds, day, { withoutCompletedTask: true }, tx);
   }
 
-  /**
-   * How many personal seats of one kind of provisioning a person holds on `day` or will that have **no task of revocation completed**: the
-   * seats counted by {@link countPersonalSeatsWithoutCompletedTask}, narrowed to a kind. What tells that a person still uses the mailbox
-   * (K1) while their departure waits to lock it for good (`B-1`, `QĐ-110e`).
-   */
-  countPersonalSeatsOfKindWithoutCompletedTask(
+  /** Counts the personal rights still to revoke for one employee, grouped by their plan. */
+  countPersonalSeatsByPlanWithoutCompletedTask(
     employeeId: string,
-    kind: ProvisioningKind,
     day: BusinessDate,
     tx?: DbTx,
-  ): Promise<number> {
-    return (tx ?? this.prisma).licenseAssignment.count({
-      where: {
-        employeeId,
-        kind: 'PERSONAL',
-        failedAt: null,
-        cancelledAt: null,
-        OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
-        ...NOT_PENDING_IN_PLACE,
-        plan: { provisioningType: kind },
-        provisioningTasks: { none: { kind: 'REVOKE', status: 'COMPLETED' } },
-      },
-    });
+  ): Promise<Map<string, number>> {
+    return this.countDepartureRights([employeeId], day, { withoutCompletedTask: true, groupBy: 'plan' }, tx);
+  }
+
+  /** Count only the last held assignment of each contiguous same-holder subscription renewal chain. */
+  private async countDepartureRights(
+    employeeIds: readonly string[],
+    day: BusinessDate,
+    filter: { withoutCompletedTask: boolean; groupBy?: 'plan' },
+    tx?: DbTx,
+  ): Promise<Map<string, number>> {
+    if (employeeIds.length === 0) return new Map();
+    const incomplete = filter.withoutCompletedTask
+      ? Prisma.sql`AND NOT EXISTS (
+      SELECT 1 FROM provisioning_tasks t WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND t.status = 'COMPLETED'
+    )`
+      : Prisma.empty;
+    const stillRevoking = filter.withoutCompletedTask
+      ? Prisma.sql`OR EXISTS (
+        SELECT 1 FROM provisioning_tasks t JOIN provisioning_task_reasons r ON r.task_id = t.id
+         WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND r.withdrawn_at IS NULL
+           AND t.status IN ('QUEUED', 'RETRY_SCHEDULED', 'IN_PROGRESS', 'FAILED')
+      )`
+      : Prisma.empty;
+    const group = filter.groupBy === 'plan' ? Prisma.sql`a.plan_id` : Prisma.sql`a.employee_id`;
+    const rows = await (tx ?? this.prisma).$queryRaw<{ group_id: string; total: number }[]>`
+      SELECT ${group}::text AS group_id, count(*)::int AS total
+        FROM license_assignments a
+       WHERE a.employee_id = ANY(${[...employeeIds]}::uuid[])
+         AND a.kind = 'PERSONAL' AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+         AND (a.valid_until IS NULL OR a.valid_until > ${day}::date ${stillRevoking})
+         AND ${SQL_NOT_PENDING_IN_PLACE}
+         AND NOT EXISTS (
+           SELECT 1 FROM license_assignments successor
+            WHERE successor.predecessor_id = a.id AND successor.valid_from = a.valid_until
+              AND successor.employee_id = a.employee_id AND successor.kind = 'PERSONAL'
+              AND successor.source = 'RENEWAL_CARRY' AND successor.failed_at IS NULL AND successor.cancelled_at IS NULL
+         )
+         ${incomplete}
+       GROUP BY ${group}`;
+
+    return new Map(rows.map((row) => [row.group_id, row.total]));
   }
 
   /**

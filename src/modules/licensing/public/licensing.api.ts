@@ -86,6 +86,14 @@ export class LicensingApi {
     return this.withdrawals.withdraw(tx, actor, input);
   }
 
+  /** The revocations that still carry this source's reason, including the completed ones. */
+  listRevocationsOfReference(
+    tx: DbTx,
+    input: { source: RevocationSource; referenceId: string },
+  ): Promise<{ taskId: string; assignmentId: string; status: ProvisioningTaskStatus }[]> {
+    return this.revocationView.listRevocationsOfReference(tx, input);
+  }
+
   /**
    * The personal seats a person holds on `onDate` or will, with how each is taken away (its kind of provisioning, the note of
    * the plan and whether removal loses data) and the revocation under way: what the list of a departure and the review after a

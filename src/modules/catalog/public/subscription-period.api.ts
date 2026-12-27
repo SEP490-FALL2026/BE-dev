@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { ApplicationFactsService } from '../catalog-entry/application-facts.service';
+import { isLineServingOn } from '../line-serving/line-serving.policy';
 import { SubscriptionPeriodService } from '../subscription/period/subscription-period.service';
 import type {
   NextPeriodInput,
@@ -11,8 +12,6 @@ import type {
   RenewalPeriodFacts,
   SubscriptionPurchaseFacts,
 } from './subscription-period.types';
-
-export { isLineServingOn } from '../line-serving/line-serving.policy';
 
 /**
  * The periods of the subscriptions as the renewal of a subscription (licensing, EP-11) reads and continues them: the milestone,
@@ -99,5 +98,18 @@ export class SubscriptionPeriodApi {
   /** Batch lines of `subscriptionIds`, keyed by subscription id. */
   linesOfSubscriptions(subscriptionIds: readonly string[], tx?: DbTx) {
     return this.periods.linesOfSubscriptions(subscriptionIds, tx);
+  }
+
+  /** Lines that serve the given day within their period and before a successor takes over. */
+  async linesServingOn(subscriptionIds: readonly string[], day: BusinessDate, tx?: DbTx) {
+    const facts = await this.getPurchaseFacts(subscriptionIds, tx);
+    const serving = facts.filter((period) => period.endExclusive === null || day < period.endExclusive);
+    const lines = await this.linesOfSubscriptions(
+      serving.map((period) => period.subscriptionId),
+      tx,
+    );
+    return serving.flatMap((period) =>
+      (lines.get(period.subscriptionId) ?? []).filter((line) => isLineServingOn(line, day, period)),
+    );
   }
 }

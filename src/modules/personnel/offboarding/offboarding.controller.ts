@@ -229,11 +229,12 @@ export class OffboardingController {
     NOT_FOUND,
     {
       status: HttpStatus.CONFLICT,
-      description: `The person has left (OFFBOARDING_CASE.CASE_LEFT), the handover is not under way (NOT_HANDING_OVER), the case was blocked now and its last working day, the day it was recorded, does not move (BLOCK_NOW_LAST_DAY_FIXED), the last working day has passed (LAST_DAY_ALREADY_PASSED), the case cancelled a first placement and the new day is on or after the day it would take effect (PLACEMENT_OVERLAP, details.reason FIRST_PLACEMENT_PENDING with validFrom), or ${CONCURRENT}.`,
+      description: `The person has left (OFFBOARDING_CASE.CASE_LEFT), the handover is not under way (NOT_HANDING_OVER), the case was blocked now and its last working day does not move (BLOCK_NOW_LAST_DAY_FIXED), the last working day has passed (LAST_DAY_ALREADY_PASSED), revocation has started (REVOCATION_STARTED, details.accountLocked and details.revocationCount), the case cancelled a first placement and the new day is on or after the day it would take effect (PLACEMENT_OVERLAP, details.reason FIRST_PLACEMENT_PENDING with validFrom), or ${CONCURRENT}.`,
       examples: [
         ...NOT_UNDER_WAY,
         E.BLOCK_NOW_LAST_DAY_FIXED,
         E.LAST_DAY_ALREADY_PASSED,
+        E.REVOCATION_STARTED,
         E.PLACEMENT_OVERLAP,
         ...CONCURRENT_EXAMPLES,
       ],

@@ -52,19 +52,11 @@ describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
     expect(person('NV-DES4').account).toBeNull();
   });
 
-  // Owner 02/12/2026 (O-4) + VD-8 + SPEC §14.4: the four who transfer today and the three a live demo may transfer today.
-  it('gives an earlier start of placement, one day, to the four who transfer today and the three a live demo may transfer', () => {
-    const earlier = O.people.filter((p) => p.placedDaysAgo !== undefined);
-
-    expect(earlier.map((p) => [p.code, p.department, p.placedDaysAgo])).toEqual([
-      ['NV-ENG1', 'ENG', 1],
-      ['NV-ENG2', 'ENG', 1],
-      ['NV-DES1', 'DES', 1],
-      ['NV-ITO1', 'ITO', 1],
-      ['NV-ITO2', 'ITO', 1],
-      ['NV-ENG8', 'ENG', 1],
-      ['NV-ENG9', 'ENG', 1],
-    ]);
+  it('provides a historical hire date for the people who can transfer on the day of the seed', () => {
+    for (const code of ['NV-ENG1', 'NV-ENG2', 'NV-DES1', 'NV-ITO1', 'NV-ITO2', 'NV-ENG8', 'NV-ENG9']) {
+      expect(person(code).department).not.toBeNull();
+      expect(person(code).hireDaysAgo).toBeGreaterThan(0);
+    }
   });
 
   it('has the two people of the demo of the day of the seed with an account that can sign in', () => {

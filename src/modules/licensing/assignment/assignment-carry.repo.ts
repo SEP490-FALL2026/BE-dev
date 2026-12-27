@@ -11,10 +11,8 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 @Injectable()
 export class AssignmentCarryRepo {
   /**
-   * Carries the seats to the new period in the caller's transaction: a new seat on the new subscription from its first day for
-   * each, naming the seat it continues and keeping its person, account, Cost Center, expected end and the flag of a machine account with its
-   * reason (a flagged seat that lost its flag would break INV-02 beside the personal seat of the same IT Admin); then each old seat ends that
-   * day, so no day has the person twice or not at all. Returns how many were carried.
+   * Carries each seat from the latest of the period start, seat start, and grant day, preserving its link, terms and flags. The
+   * predecessor ends that day. When that leaves the predecessor with no days, it is cancelled in the same write.
    */
   async carry(
     tx: DbTx,
@@ -27,7 +25,9 @@ export class AssignmentCarryRepo {
   ): Promise<number> {
     if (input.assignmentIds.length === 0) return 0;
     const ids = [...input.assignmentIds];
-    const carryStart = Prisma.sql`GREATEST(${input.startDate}::date, CASE WHEN a.switch_source_assignment_id IS NOT NULL THEN a.granted_on END)`;
+    const carryStart = Prisma.sql`GREATEST(${input.startDate}::date, a.valid_from, a.granted_on)`;
+    const eligible = Prisma.sql`(a.valid_until IS NULL OR (a.valid_from < ${input.startDate}::date AND a.valid_until > ${carryStart}))
+                              AND (a.expected_end_date IS NULL OR a.expected_end_date >= ${carryStart})`;
     const inserted = await tx.$executeRaw`
       INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
              account_identifier, normalized_account_identifier, reason, cost_center_id, owning_department_id, valid_from,
@@ -39,13 +39,25 @@ export class AssignmentCarryRepo {
              CASE WHEN a.valid_until > ${carryStart} THEN a.valid_until END, a.expected_end_date, a.id,
              ${input.actorAppUserId}::uuid, a.is_machine_account, a.machine_account_note, a.role_right, a.role_right_origin_id, a.role_right_lot_id
         FROM license_assignments a
-       WHERE a.id = ANY(${ids}::uuid[])
+       WHERE a.id = ANY(${ids}::uuid[]) AND ${eligible}
        ORDER BY a.valid_from, a.id`;
     await tx.$executeRaw`
-      UPDATE license_assignments a SET valid_until = ${carryStart}
-       WHERE a.id = ANY(${ids}::uuid[])`;
+      UPDATE license_assignments a
+         SET valid_until = ${carryStart},
+             cancelled_at = CASE WHEN a.valid_from = ${carryStart} THEN now() ELSE a.cancelled_at END
+       WHERE a.id = ANY(${ids}::uuid[]) AND ${eligible}`;
 
     return inserted;
+  }
+
+  /** Ends the open interval for rights left in the old period by automatic renewal. */
+  async endUncarriedOn(tx: DbTx, assignmentIds: readonly string[], day: BusinessDate): Promise<void> {
+    if (assignmentIds.length === 0) return;
+    await tx.$executeRaw`
+      UPDATE license_assignments SET valid_until = ${day}::date
+       WHERE id = ANY(${[...assignmentIds]}::uuid[]) AND valid_from < ${day}::date
+         AND (valid_until IS NULL OR valid_until > ${day}::date)
+         AND failed_at IS NULL AND cancelled_at IS NULL`;
   }
 
   /**

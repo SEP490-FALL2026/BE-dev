@@ -69,13 +69,8 @@ const PEOPLE: DemoPerson[] = [
   person('NV-FIN2', 'Dương Thị Thảo', 'thao.duong', 'FIN', 'EMPLOYEE', 'Kế toán tổng hợp', 540),
   // Engineering: the group of requests and the abrupt leaving (ENG4 has seats and open requests).
   person('NV-ENGH', 'Lê Minh Cường', 'cuong.le', 'ENG', 'MANAGER', 'Trưởng phòng Kỹ thuật', 1020),
-  // ENG1, ENG2 and DES1 start their placement yesterday too, so that the Super Admin can record a transfer that takes effect on the day of the
-  // demo even when the dataset is seeded that morning (MF-3 live, Owner 06/12/2026).
-  {
-    ...person('NV-ENG1', 'Phạm Thu Dung', 'dung.pham', 'ENG', 'EMPLOYEE', 'Kỹ sư phần mềm cao cấp', 820),
-    placedDaysAgo: 1,
-  },
-  { ...person('NV-ENG2', 'Hoàng Văn Em', 'em.hoang', 'ENG', 'EMPLOYEE', 'Kỹ sư Backend', 690), placedDaysAgo: 1 },
+  person('NV-ENG1', 'Phạm Thu Dung', 'dung.pham', 'ENG', 'EMPLOYEE', 'Kỹ sư phần mềm cao cấp', 820),
+  person('NV-ENG2', 'Hoàng Văn Em', 'em.hoang', 'ENG', 'EMPLOYEE', 'Kỹ sư Backend', 690),
   person('NV-ENG3', 'Vũ Thị Giang', 'giang.vu', 'ENG', 'EMPLOYEE', 'Kỹ sư Kiểm thử tự động', 485),
   person('NV-ENG4', 'Lương Hoàng Phi', 'phi.luong', 'ENG', 'EMPLOYEE', 'Kỹ sư DevOps', 610),
   {
@@ -86,21 +81,15 @@ const PEOPLE: DemoPerson[] = [
   person('NV-ENG6', 'Đặng Minh Hải', 'hai.dang', 'ENG', 'EMPLOYEE', 'Kỹ sư dữ liệu', 310),
   // Design: budget tight, usage data for MF-5.
   person('NV-DESH', 'Bùi Ngọc Khánh', 'khanh.bui', 'DES', 'MANAGER', 'Trưởng phòng Thiết kế', 910),
-  {
-    ...person('NV-DES1', 'Đỗ Thị Lan', 'lan.do', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế UI/UX', 725),
-    placedDaysAgo: 1,
-  },
+  person('NV-DES1', 'Đỗ Thị Lan', 'lan.do', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế UI/UX', 725),
   person('NV-DES2', 'Ngô Văn Mạnh', 'manh.ngo', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế đồ họa', 575),
   person('NV-DES3', 'Trương Thị Hoa', 'hoa.truong', 'DES', 'EMPLOYEE', 'Chuyên viên Thiết kế sản phẩm', 395),
   // Transfer DES -> FIN effective tomorrow (MF-3), no Request open; the account is not activated yet (SEED-TABLE §1, §3.8).
   // NV-DES4 has no account (the invitation is the one in accountStates.invited), so the email is never used as a login.
   { ...person('NV-DES4', 'Nguyễn Anh Khôi', 'khoi.nguyen', 'DES', null, 'Chuyên viên Phân tích thiết kế', 240) },
-  // Transfer ITO -> ENG effective today (MF-3): the start of his placement is moved a day back so that today is after it (`placedDaysAgo`); he keeps a
+  // Transfer ITO -> ENG effective today (MF-3): his placement starts on his hire date and he keeps a
   // Canva seat outside the software list of ENG and has a Request open in ITO (R53), closed by the system when the transfer takes effect.
-  {
-    ...person('NV-ITO1', 'Hồ Thị Yến', 'yen.ho', 'ITO', 'EMPLOYEE', 'Chuyên viên Hỗ trợ kỹ thuật', 350),
-    placedDaysAgo: 1,
-  },
+  person('NV-ITO1', 'Hồ Thị Yến', 'yen.ho', 'ITO', 'EMPLOYEE', 'Chuyên viên Hỗ trợ kỹ thuật', 350),
   person('NV-ITOH', 'Trần Văn Thành', 'thanh.tran', 'ITO', 'MANAGER', 'Trưởng phòng Công nghệ thông tin', 830),
   person('NV-HCN1', 'Tạ Ngọc Mai', 'mai.ta', 'HCN', 'EMPLOYEE', 'Chuyên viên Hành chính', 410),
   person('NV-HCN2', 'Đỗ Minh Linh', 'linh.do', 'HCN', 'EMPLOYEE', 'Chuyên viên Nhân sự', 365),
@@ -109,21 +98,12 @@ const PEOPLE: DemoPerson[] = [
   person('NV-ITA2', 'Mai Thị Rạng', 'rang.mai', 'ITO', 'IT_ADMIN', 'Quản trị hệ thống & bản quyền', 640),
   person('NV-ITA3', 'Kim Văn Tú', 'tu.kim', 'ITO', 'IT_ADMIN', 'Quản trị hạ tầng IT', 515),
   // Additional staff for >= 2 EFFECTIVE transfers and >= 2 closed MF-2 departures (VD-8).
-  {
-    ...person('NV-ITO2', 'Trần Quang Huy', 'huy.tran', 'ITO', 'EMPLOYEE', 'Chuyên viên Hỗ trợ hạ tầng', 280),
-    placedDaysAgo: 1,
-  },
+  person('NV-ITO2', 'Trần Quang Huy', 'huy.tran', 'ITO', 'EMPLOYEE', 'Chuyên viên Hỗ trợ hạ tầng', 280),
   person('NV-ENG7', 'Võ Minh Khoa', 'khoa.vo', 'ENG', 'EMPLOYEE', 'Kỹ sư Hệ thống', 460),
   person('NV-DES5', 'Lê Thị Thu Hà', 'ha.le', 'DES', 'EMPLOYEE', 'Chuyên viên Đồ họa 2D', 370),
   // Additional staff for >= 2 REVOKING and >= 2 CLOSED transfers (SPEC §14.4).
-  {
-    ...person('NV-ENG8', 'Vũ Minh Khang', 'khang.vu', 'ENG', 'EMPLOYEE', 'Kỹ sư kiểm thử', 600),
-    placedDaysAgo: 1,
-  },
-  {
-    ...person('NV-ENG9', 'Ngô Thanh Hà', 'ha.ngo', 'ENG', 'EMPLOYEE', 'Kỹ sư dữ liệu', 640),
-    placedDaysAgo: 1,
-  },
+  person('NV-ENG8', 'Vũ Minh Khang', 'khang.vu', 'ENG', 'EMPLOYEE', 'Kỹ sư kiểm thử', 600),
+  person('NV-ENG9', 'Ngô Thanh Hà', 'ha.ngo', 'ENG', 'EMPLOYEE', 'Kỹ sư dữ liệu', 640),
 ];
 
 export const ORGANIZATION_V5: Pick<

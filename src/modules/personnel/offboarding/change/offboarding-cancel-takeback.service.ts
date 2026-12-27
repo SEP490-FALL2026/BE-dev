@@ -22,13 +22,12 @@ export interface BlockSettled {
 }
 
 /**
- * What a handover cancelled does to the block on the access of the person (`QĐ-100q`, `QĐ-110c`, A3 `D08`). A block that has not taken
- * effect is dropped and nothing was taken away. One that has stays, for the Super Admin to lift with an unlock and a reason, but what it
- * did is taken back: the reason the departure gave to the task of each seat is withdrawn through `licensing`, in the transaction of the
- * cancellation (the machines end their registration in the hook of the file, `DeviceRegistrationHook`). A task that
+ * Cancellation drops a pending login block and leaves an applied one for the Super Admin to lift. Company access can already have been
+ * taken away on the last working day, so the case's revocation reasons are withdrawn through `licensing` in the cancellation transaction.
+ * The machine registration follows the applied login block through `DeviceRegistrationHook`. A task that
  * waits and has no other reason is cancelled as no longer applying and its seat stays as it was; a task another source asks for goes on; a
  * task in progress is left to the IT Admin who works it, who closes it by what happened at the provider, and the IT Admin in charge is
- * told once for the case. Seats the departure never asked a revocation for, and tasks that ended, count nowhere. The controlled procedure
+ * told once for the case. Completed revocations are counted and kept. IT is also told when a company account needs reopening. The controlled procedure
  * (no account) withdraws as the Super Admin it serves and the Audit Trail says `OPERATOR`.
  */
 @Injectable()
@@ -41,7 +40,7 @@ export class OffboardingCancelTakeBack {
     private readonly handovers: OffboardingHandoverService,
   ) {}
 
-  /** Drops the block that has not taken effect; for one that has, withdraws the reasons of the departure from the tasks of the seats. */
+  /** Settles the login block and withdraws the revocations belonging to this departure. */
   async settleBlock(
     tx: DbTx,
     actor: PersonnelActor,
@@ -50,13 +49,15 @@ export class OffboardingCancelTakeBack {
   ): Promise<BlockSettled> {
     const block = await this.handovers.releaseAccessBlock(tx, held.employeeId, today);
     const inForce = cancelTakesBackEffects(block);
+    const withdrawn = await this.withdrawRevocations(tx, actor, held);
+    if (withdrawn.itAdminToClose > 0 || held.accountLockAt !== null) {
+      await this.tellItAdmin(tx, held, withdrawn.itAdminToClose);
+    }
 
     return {
       block,
       inForce,
-      withdrawn: inForce
-        ? await this.withdrawRevocations(tx, actor, held, today)
-        : { cancelled: 0, itAdminToClose: 0, continues: 0, alreadyDone: 0 },
+      withdrawn,
     };
   }
 
@@ -64,16 +65,16 @@ export class OffboardingCancelTakeBack {
     tx: DbTx,
     actor: PersonnelActor,
     held: OffboardingRecord,
-    today: BusinessDate,
   ): Promise<RevocationsWithdrawn> {
-    const principal = await this.guard.standIn(tx, actor);
     const source = departureRevocationSource(held.accessBlockMode);
+    const tasks = await this.licensing.listRevocationsOfReference(tx, { source, referenceId: held.id });
+    if (tasks.length === 0) return revocationsWithdrawnOf([]);
+    const principal = await this.guard.standIn(tx, actor);
     const operator = actor.kind === 'OPERATOR' ? actor : undefined;
     const outcomes: WithdrawnRevocation['outcome'][] = [];
-    for (const seat of await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx)) {
-      if (seat.revocation === null) continue;
+    for (const { assignmentId } of tasks) {
       const withdrawn = await this.licensing.withdrawRevocationReason(tx, principal, {
-        assignmentId: seat.assignmentId,
+        assignmentId,
         source,
         referenceId: held.id,
         cause: 'NO_LONGER_APPLIES',
@@ -82,10 +83,7 @@ export class OffboardingCancelTakeBack {
       });
       outcomes.push(withdrawn.outcome);
     }
-    const tally = revocationsWithdrawnOf(outcomes);
-    if (tally.itAdminToClose > 0) await this.tellItAdmin(tx, held, tally.itAdminToClose);
-
-    return tally;
+    return revocationsWithdrawnOf(outcomes);
   }
 
   /**
@@ -94,14 +92,28 @@ export class OffboardingCancelTakeBack {
    */
   private async tellItAdmin(tx: DbTx, held: OffboardingRecord, taskCount: number): Promise<void> {
     for (const recipientEmployeeId of await this.notifier.itAdminsOrSuperAdminOfDeparture(tx, held)) {
-      await this.notifications.notifyInApp(tx, {
+      const delivery = {
         organizationId: held.organizationId,
         recipientEmployeeId,
-        code: 'DEPARTURE_REVOCATION_IT_CLOSE',
-        subject: { type: 'OFFBOARDING_CASE', id: held.id },
-        params: { caseId: held.id, employeeId: held.employeeId, taskCount },
-        eventKey: `DEPARTURE_REVOCATION_IT_CLOSE:${held.id}`,
-      });
+        subject: { type: 'OFFBOARDING_CASE' as const, id: held.id },
+      };
+      const params = { caseId: held.id, employeeId: held.employeeId };
+      if (taskCount > 0) {
+        await this.notifications.notifyInApp(tx, {
+          ...delivery,
+          code: 'DEPARTURE_REVOCATION_IT_CLOSE',
+          params: { ...params, taskCount },
+          eventKey: `DEPARTURE_REVOCATION_IT_CLOSE:${held.id}`,
+        });
+      }
+      if (held.accountLockAt !== null) {
+        await this.notifications.notifyInApp(tx, {
+          ...delivery,
+          code: 'DEPARTURE_CANCELLED_REOPEN_ACCOUNT',
+          params,
+          eventKey: `DEPARTURE_CANCELLED_REOPEN_ACCOUNT:${held.id}`,
+        });
+      }
     }
   }
 }

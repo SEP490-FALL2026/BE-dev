@@ -8,8 +8,7 @@ import { EmailDispatcher } from './email/email-dispatcher.service';
 import { EmailRecipientValidatorService } from './email/email-recipient-validator.service';
 import { HeldNotificationRepo } from './inbox/held-notification.repo';
 import { HeldNotificationService } from './inbox/held-notification.service';
-import { InAppNotificationRepo } from './inbox/in-app-notification.repo';
-import { InboxService } from './inbox/inbox.service';
+import { NotificationsInAppFacadeModule } from './notifications-in-app-facade.module';
 import { NotificationsRepo } from './notifications.repo';
 import { EmailDeliveryApi } from './public/email-delivery.api';
 import { NotificationsApi } from './public/notifications.api';
@@ -17,13 +16,11 @@ import { NotificationNameContributions } from './public/notifications.extension-
 import { payloadCipherProvider } from './email/payload-cipher.service';
 
 @Module({
-  imports: [DatabaseModule],
+  imports: [DatabaseModule, NotificationsInAppFacadeModule],
   providers: [
     NotificationsRepo,
-    InAppNotificationRepo,
     HeldNotificationRepo,
     HeldNotificationService,
-    InboxService,
     NotificationsApi,
     EmailDeliveryApi,
     EmailDispatcher,
@@ -43,6 +40,6 @@ import { payloadCipherProvider } from './email/payload-cipher.service';
   // The facade for the business modules, the delivery contract for the worker loop and the inbox for the routes of
   // `NotificationsHttpModule` (the same context); the dispatcher stays private. The extension point the owners of names add to
   // is provided here, not in the HTTP module, so their listeners resolve it in every graph.
-  exports: [NotificationsApi, EmailDeliveryApi, InboxService, NotificationNameContributions],
+  exports: [NotificationsApi, EmailDeliveryApi, NotificationsInAppFacadeModule, NotificationNameContributions],
 })
 export class NotificationsModule {}

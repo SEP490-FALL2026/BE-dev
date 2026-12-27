@@ -80,11 +80,9 @@ function spentThrough(fixture: Basis, today: Day, department: string, month: num
     const planKey = subscription ? subscriptionPrimaryPlan(subscription) : undefined;
     const plan = planKey ? planOf(fixture, planKey) : undefined;
     if (holder?.department !== department || !subscription || plan?.provisioningType !== 'K2') continue;
-    // A seat costs a department only on the days its holder is placed in it (`seat-month.policy.ts`), and a person the seed creates is placed from the
-    // day of the seed, never earlier (`employee-first-placement.policy.ts`; `POST /employees` places them that day): the days before cost nobody anything.
     const granted = grantedOnOf({ fixture: fixture as DemoFixture, today }, seat);
     const held = {
-      from: granted > today ? granted : today,
+      from: granted,
       until: seat.endInDays === undefined ? null : dayOffset(today, seat.endInDays),
     };
     for (let current = 1; current <= month; current++)

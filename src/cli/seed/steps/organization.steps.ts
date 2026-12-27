@@ -368,12 +368,13 @@ export async function retireStartingDepartment(ctx: DemoRunContext): Promise<Ste
 }
 
 /**
- * The person whose placement starts yesterday (`placedDaysAgo`), so that a transfer takes effect on the day of the seed (Owner 02/12/2026). What says it
- * was done is the Audit Trail (`DEMO_DATASET.PLACEMENT_BACKDATED` of that employee), never the dates: after the transfer the person has two placements
- * and tomorrow `today - 1` is not the start any more, so a rerun that judged by the dates would call it a conflict (`personnelEvent` has the same rule).
+ * Move each historical hire's first placement back to the hire date before the seed calculates seat-months. The audit entry
+ * records completion even if a later seed step transfers the person and opens a second placement.
  */
 export async function placementHistory(ctx: DemoRunContext): Promise<StepOutcome> {
-  const people = ctx.fixture.people.filter((person) => person.placedDaysAgo !== undefined);
+  const people = ctx.fixture.people.filter(
+    (person) => person.department !== null && (person.hireDaysAgo ?? HIRE_DAYS_AGO) > 0,
+  );
   if (people.length === 0) return { status: 'present', detail: 'không ai lùi ngày xếp phòng' };
   const done = await listAll<{ resourceId: string }>(
     ctx,
@@ -389,7 +390,7 @@ export async function placementHistory(ctx: DemoRunContext): Promise<StepOutcome
     else if (ctx.mode === 'plan') results.push({ status: 'planned', label: person.code });
     else {
       try {
-        await ctx.accounts.backdatePlacement(person.code, person.placedDaysAgo!);
+        await ctx.accounts.backdatePlacement(person.code, dayOffset(ctx.today, -(person.hireDaysAgo ?? HIRE_DAYS_AGO)));
         results.push({ status: 'done', label: person.code });
       } catch (error) {
         if (!(error instanceof DemoPlacementNotBackdatableError)) throw error;
@@ -406,8 +407,7 @@ export const ORGANIZATION_STEPS: readonly DemoStep[] = [
   { key: 'org.employees', title: 'Nhân viên (Super Admin)', needs: ['org.departments'], run: employees },
   {
     key: 'org.placement-history',
-    title:
-      'Người có điều chuyển hiệu lực hôm nay: ngày bắt đầu xếp phòng lùi một ngày (lệnh vận hành, Owner 02/12/2026)',
+    title: 'Lùi ngày bắt đầu xếp phòng về ngày vào làm để tính tiền seat theo lịch sử',
     needs: ['org.employees'],
     run: placementHistory,
   },

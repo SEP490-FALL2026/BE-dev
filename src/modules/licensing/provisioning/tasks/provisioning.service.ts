@@ -1,3 +1,4 @@
+import { retryOnceOnDeadlock } from '../../../../infrastructure/database/retry-once-on-deadlock';
 import { Injectable } from '@nestjs/common';
 import { Page, pageOf } from '../../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -172,34 +173,36 @@ export class ProvisioningService {
       evidenceDocumentIds?: readonly string[] | undefined;
     },
   ): Promise<TaskView> {
-    const task = await this.frame.work(actor, id, {
-      beforeLock: (tx, probe) => this.holders.lockPlanSwitchSource(tx, probe),
-      check: (locked) => {
-        assertNotRevocationTask(locked.kind);
-        nextStatus(locked.status, 'COMPLETE', locked.channel);
-      },
-      write: async ({ tx, task: locked, now, organizationId }) => {
-        const evidenceDocumentIds = await this.completion.write(
-          tx,
-          actor,
-          { task: locked, now, organizationId },
-          {
-            evidence: noteOrNull(input.evidence),
-            licenseKeyId: input.licenseKeyId,
-            k1Checklist: input.k1Checklist,
-            evidenceDocumentIds: input.evidenceDocumentIds,
-          },
-        );
-        const after = {
-          status: 'COMPLETED',
-          completedBy: actor.appUserId,
-          evidenceDocumentIds,
-          ...(input.licenseKeyId === undefined ? {} : { licenseKeyId: input.licenseKeyId }),
-        };
+    const task = await retryOnceOnDeadlock(() =>
+      this.frame.work(actor, id, {
+        beforeLock: (tx, probe) => this.holders.lockPlanSwitchSource(tx, probe),
+        check: (locked) => {
+          assertNotRevocationTask(locked.kind);
+          nextStatus(locked.status, 'COMPLETE', locked.channel);
+        },
+        write: async ({ tx, task: locked, now, organizationId }) => {
+          const evidenceDocumentIds = await this.completion.write(
+            tx,
+            actor,
+            { task: locked, now, organizationId },
+            {
+              evidence: noteOrNull(input.evidence),
+              licenseKeyId: input.licenseKeyId,
+              k1Checklist: input.k1Checklist,
+              evidenceDocumentIds: input.evidenceDocumentIds,
+            },
+          );
+          const after = {
+            status: 'COMPLETED',
+            completedBy: actor.appUserId,
+            evidenceDocumentIds,
+            ...(input.licenseKeyId === undefined ? {} : { licenseKeyId: input.licenseKeyId }),
+          };
 
-        return { action: 'COMPLETED', after };
-      },
-    });
+          return { action: 'COMPLETED', after };
+        },
+      }),
+    );
 
     return (await this.views.views([task]))[0];
   }

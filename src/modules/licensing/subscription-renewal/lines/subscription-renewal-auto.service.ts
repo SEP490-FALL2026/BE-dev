@@ -15,7 +15,11 @@ import { RenewalNotifier } from '../subscription-renewal-notifier.service';
 import type { RenewalPeople } from '../subscription-renewal-parties.service';
 import { SubscriptionRenewalRepo } from '../subscription-renewal.repo';
 import { SubscriptionRenewalLinesFactsService } from './subscription-renewal-lines-facts.service';
-import { deriveChoiceFromTotals, nextPeriodDatesForAutoRenewal } from './subscription-renewal-lines.policy';
+import {
+  deriveChoiceFromTotals,
+  nextPeriodDatesForAutoRenewal,
+  sweepAdjustmentOf,
+} from './subscription-renewal-lines.policy';
 
 const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -78,18 +82,22 @@ export class SubscriptionRenewalAutoService {
       return await this.peopleLock.run(
         {
           subscriptionIdOf: () => Promise.resolve(subject.period.subscriptionId),
-          nextStartOf: (period) =>
-            period.autoRenew && period.adjustment && period.adjustment.end <= subject.today
-              ? nextPeriodDatesForAutoRenewal(period, period.adjustment).startDate
-              : null,
+          nextStartOf: (period) => {
+            const adjustment = sweepAdjustmentOf(period, subject.today);
+            return period.autoRenew && adjustment && adjustment.end <= subject.today
+              ? nextPeriodDatesForAutoRenewal(period, adjustment).startDate
+              : null;
+          },
           recorderEmployeeId: null,
           now,
         },
         async (tx, confirm) => {
           const locked = await this.periods.lockPeriod(tx, subject.period.subscriptionId);
-          if (!locked?.adjustment || locked.renewedById !== null || locked.adjustment.end > subject.today) return false;
+          if (!locked || locked.renewedById !== null) return false;
+          const adjustment = sweepAdjustmentOf(locked, subject.today);
+          if (!adjustment || adjustment.end > subject.today) return false;
           if ((await this.repo.deadlineEventsOf([locked.subscriptionId], tx)).has(locked.subscriptionId)) return false;
-          const nextSubject = { ...subject, period: locked, adjustment: locked.adjustment };
+          const nextSubject = { ...subject, period: locked, adjustment };
           const cases = (await this.repo.ofSubscriptions([locked.subscriptionId], tx)).get(locked.subscriptionId) ?? [];
           if (cases.some((item) => item.noticeBaseDate === nextSubject.adjustment.deadline || item.state === 'DECIDED'))
             return false;
@@ -174,20 +182,22 @@ export class SubscriptionRenewalAutoService {
     const persisted = await this.persistAutoProposalAndTargets(tx, locked, subject, snapshot, now);
     if (!persisted) return false;
 
+    let leftRevoking = 0;
     if (snapshot.totalSeats > 0) {
       const systemActor: SystemActor = { kind: 'SYSTEM', correlationId: `auto-renewal:${persisted.proposedId}` };
       const nextPeriod = this.buildAutoNextPeriod(locked, subject.adjustment, persisted.proposedId, snapshot);
-      await this.outcomes.recordIn(
+      const outcome = await this.outcomes.recordIn(
         tx,
         systemActor,
         { record: persisted.decided, decision: persisted.decided.decision!, period: locked },
         { outcome: 'UNCONFIRMED', nextPeriod },
         { today: subject.today, now },
-        { endingBy: renewalDay, audit: { autoRecorded: true, lateRenewal: true } },
+        { endingBy: renewalDay, leaveRevoking: true, audit: { autoRecorded: true, lateRenewal: true } },
       );
+      leftRevoking = outcome.leftRevoking;
     }
 
-    await this.recordAutoIncident(tx, locked, subject, renewalDay, persisted.proposedId);
+    await this.recordAutoIncident(tx, locked, subject, { renewalDay, renewalId: persisted.proposedId, leftRevoking });
     return true;
   }
 
@@ -312,9 +322,9 @@ export class SubscriptionRenewalAutoService {
     tx: DbTx,
     locked: RenewalPeriodFacts,
     subject: AutoPassedRenewalSubject,
-    renewalDay: BusinessDate,
-    renewalId: string,
+    info: { renewalDay: BusinessDate; renewalId: string; leftRevoking: number },
   ): Promise<void> {
+    const { renewalDay, renewalId, leftRevoking } = info;
     const event = await this.repo.insertDeadlineEvent(tx, {
       organizationId: subject.organizationId,
       subscriptionId: locked.subscriptionId,
@@ -351,6 +361,7 @@ export class SubscriptionRenewalAutoService {
         baseDate: renewalDay,
         renewalId,
         purchasedQuantity: locked.purchasedQuantity,
+        ...(leftRevoking > 0 ? { leftRevokingCount: leftRevoking } : {}),
         responsibleItAdminEmployeeId: locked.responsibleItAdminEmployeeId,
       },
       eventKey: `subscription-incident:${locked.subscriptionId}:${renewalDay}`,

@@ -91,6 +91,25 @@ export interface NewOffboarding {
 export class OffboardingRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  async openDepartureRevocationDueOf(employeeIds: readonly string[], tx?: DbTx): Promise<Map<string, BusinessDate>> {
+    if (employeeIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).offboardingCase.findMany({
+      where: {
+        employeeId: { in: [...employeeIds] },
+        closedAt: null,
+        state: { not: 'CANCELLED' },
+        revocationDueOn: { not: null },
+      },
+      select: { employeeId: true, revocationDueOn: true },
+    });
+
+    return new Map(
+      rows.flatMap(({ employeeId, revocationDueOn }) =>
+        revocationDueOn ? [[employeeId, fromDateColumn(revocationDueOn)] as const] : [],
+      ),
+    );
+  }
+
   async insert(
     tx: DbTx,
     input: NewOffboarding,
