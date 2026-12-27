@@ -88,7 +88,7 @@ it('VD-F10b corrects only the historical decision backed by Finance audit eviden
     const proven = await addAdjustment(sql, actor, true);
     const unproven = await addAdjustment(sql, actor, false);
     const notices: string[] = [];
-    sql.on('notice', (notice) => notices.push(notice.message));
+    sql.on('notice', (notice) => notices.push(notice.message ?? ''));
     await sql.query(readFileSync(join(PROJECT_ROOT, 'prisma', 'migrations', migration, 'migration.sql'), 'utf8'));
 
     expect(notices).toContain('Finance adjustment decisions corrected: 1, without audit proof: 1');

@@ -87,7 +87,7 @@ function build(
 describe('CommitmentService.page', () => {
   it('passes the scoped open-request exclusion and HELD condition to pagination', async () => {
     const f = build([commitmentRow(1)]);
-    const actor = { employeeId: 'head', roles: ['MANAGER'] } as AuthenticatedPrincipal;
+    const actor = { employeeId: 'head', roles: ['MANAGER'] } as unknown as AuthenticatedPrincipal;
     await f.service.list(actor, { year: 2027, releasable: true, page: 2, pageSize: 5 });
 
     expect(f.heldRequestIdsOf).toHaveBeenCalledWith(
