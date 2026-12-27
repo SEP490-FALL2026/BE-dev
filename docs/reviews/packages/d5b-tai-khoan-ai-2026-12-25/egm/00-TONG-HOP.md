@@ -340,3 +340,4 @@ Cả ba lượt chạy Codex `gpt-6.2-sol` high, chỉ đọc.
 | [20](20-readiness-1.11-sua-R2-codex-sol-2026-12-27.md) | 1.11 | chưa giao được, 22 điểm | viết lại §14 ở 1.12. Không nhận R-22 (phân loại lỗi SQLite theo mã): sau `D27-18` không còn đổi ngày được gửi. Chủ của thư mục cũ đã có luật ở §12.1 khoản 7, không hỏi lại Owner |
 | [21](21-readiness-1.12-sua-R2-codex-sol-2026-12-27.md) | 1.12 | 6 điểm đóng, 4 Critical, 12 Required | nhận hết, sửa ở 1.13 |
 | [22](22-readiness-1.13-sua-R2-codex-sol-2026-12-27.md), lượt cuối | 1.13 | 4 Critical, 8 Required, đều có câu thay ngắn | áp hết ở 1.14, chỉ phiên điều phối đọc lại, chưa soát độc lập. VD-74(b) ở §13 đổi mã lỗi vì mã cũ không có trong sản phẩm |
+| [23](23-readiness-1.15-sua-R2-codex-sol-2026-12-27.md), soát hẹp, Owner cho thêm | 1.15 | 11/12 điểm cũ đóng; 1 Critical, 4 Required, đều ở câu chữ | áp hết ở 1.16; coder nhận bằng tin bổ sung vì đang làm theo 1.14 |
