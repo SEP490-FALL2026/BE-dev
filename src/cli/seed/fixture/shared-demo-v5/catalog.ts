@@ -73,7 +73,12 @@ const APPLICATIONS: DemoApplication[] = [
     'OpenAI',
     'Trợ lý AI',
     [
-      k2('chatgpt-team', 'Business', { tier: 'Business' }), // P09
+      k2('chatgpt-team', 'Business (Standard seat)', { tier: 'Business' }), // P09
+      k2('chatgpt-team-premium', 'Business (Premium seat)', {
+        tier: 'Business',
+        referencePrice: '2595000',
+        referenceCommitmentMonths: 1,
+      }),
       {
         key: 'chatgpt-plus',
         name: 'Plus',
@@ -121,11 +126,12 @@ const SUBSCRIPTIONS: DemoSubscription[] = [
   { ...monthly('canva', 'canva-teams', '625000', 'NV-ITA2', 3), renewalInDays: 5 },
   {
     ...monthly('github', 'github-team', '100000', 'NV-ITA1', 2),
+    startMonthsAgo: 3,
     originalPrice: { amount: '4.00', currency: 'USD' },
     renewalInDays: 5,
   },
-  { ...monthly('jira', 'jira-standard', '212000', 'NV-ITA1', 3), renewalInDays: 20 },
-  { ...monthly('chatgpt', 'chatgpt-team', '625000', 'NV-ITA1', 2), renewalInDays: 20 },
+  { ...monthly('jira', 'jira-standard', '212000', 'NV-ITA1', 3), renewalInDays: 20, startMonthsAgo: 3 },
+  { ...monthly('chatgpt', 'chatgpt-team', '649000', 'NV-ITA1', 2), renewalInDays: 20 },
   {
     key: 'claude',
     lines: [

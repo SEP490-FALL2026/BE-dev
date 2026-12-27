@@ -50,7 +50,7 @@ const EXPECTED_COUNTS = {
   // E7 adds NV-ITOH, NV-HCN1 and NV-HCN2.
   employees: 29,
   // D-v6-2 + FIX-1 C + R2: +1 internal app HR Portal (K5) from accepted NEW_APPLICATION proposal -> 10 active apps, 16 active plans.
-  catalog: { applications: 10, plans: 16, subscriptions: 8, lots: 4 },
+  catalog: { applications: 10, plans: 17, subscriptions: 8, lots: 4 },
   r52InAnAcceptedState: 1,
   singleRequests: {
     AWAITING_REQUESTER_REVISION: 2,
