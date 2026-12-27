@@ -146,12 +146,21 @@ Chạy trên PostgreSQL 17 cục bộ (`127.0.0.1:55432`) với công cụ độ
 
 ## 6. Lượt sửa R1 (27/12/2026)
 
-- **Nguồn chuẩn:** `origin/dev` — `SPEC-DOT-5.md` **1.9 §13** (khoản 1, 2), `PROMPT-DOT-5-FIX-R1.md`.
+- **Nguồn chuẩn:** `origin/dev` (`f787e5746`) — `SPEC-DOT-5.md` **1.10 §13** (khoản 1, 2), `PROMPT-DOT-5-FIX-R1.md`.
+- **SHA code cuối R1 (40 ký tự):** `8af440869df318fe13f823bd54c41c0915e32343` _(commit cập nhật PROGRESS này nằm ngay kế tiếp)_
 - **Chuỗi commit R1:**
   - **M1:** `c03f2466c9dcf39d9e5ad04004d4d9dbb5161a0e` — `fix(usage): filter collector usage events by post-merge positive responses`
     - Dòng đỏ TDD trước sửa (`VD-60`): `FAIL test/integration/optimization/ghost-seat-colleague.integration-spec.ts` — `VD-60: resending 0 responses with colleague seat email on an already positive day emits pair event, credits colleague and negates G3` → `expect(emittedPairs).toContainEqual(...) / Received array: []`
-  - **M2:** commit này — `fix(seed): update demo monitoring notice disclosure and upgrade path`
+  - **M2:** `90bdff048797423a88d9dbdab99b4a20db9eb46c` — `fix(seed): update demo monitoring notice disclosure and upgrade path`
     - Dòng đỏ TDD trước sửa (`VD-62`): `FAIL src/cli/seed/steps/devices.steps.spec.ts` — `VD-62: upgrades pre-5B and first-5B fixture notices, skips current notice, refuses custom notice, and includes all 4 disclosure points plus 14 days` → `expect(notice.collected).toContain('tối đa 14 ngày')`
+  - **M3:** `8af440869df318fe13f823bd54c41c0915e32343` — `test(seed): align demo notice fixture assertion with SPEC 1.10 R1`
+
+### Kết quả GitHub Actions R1 trên cùng SHA `8af440869df318fe13f823bd54c41c0915e32343`
+
+| Workflow                    | Run ID                                                                     | Trạng thái  | Kết luận      | Chi tiết các job                                                                                                                                                                              |
+| --------------------------- | -------------------------------------------------------------------------- | ----------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **`ci.yml` (`Backend CI`)** | **`52035252499`**                                                          | `completed` | **`success`** | `select`, `quality` (lint, tsc, depcruise, arch:docs, 19/19 gates, 13,028 unit tests), `e2e-smoke`, `http-contract`, `integration-inband`, `integration (1..3)` đều `success`                 |
+| **`nightly.yml`**           | **`52038794539`** _(input `ref=8af440869df318fe13f823bd54c41c0915e32343`)_ | `completed` | **`success`** | `flows` (4m33s), `integration (1)` (30m55s), `integration (2)` (32m20s), `integration (3)` (32m49s), `integration-inband` (10m12s), `mutation` (2m39s) — **6/6 `success`**                    |
 
 ### Bảng VD R1 (`VD-60` → `VD-62`)
 
@@ -175,6 +184,6 @@ Chạy trên PostgreSQL 17 cục bộ (`127.0.0.1:55432`) với công cụ độ
 | ------------ | -------------------------------------------------------- | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **GAP-BE-6** | (d) Không cần sửa `ai-usage-account.service.ts` trong M1 | `M1` / `src/modules/usage/ai-usage/ai-usage-account.service.ts` | PROMPT liệt kê cả `ai-usage-account.service.ts`, nhưng `affectedPairs()` đã đọc bảng `ai_usage_account_days` sau gộp trong cùng `tx` và lọc `row.responses > 0` sẵn; nguyên nhân gốc chỉ nằm ở bộ lọc `row.responses > 0` trên dữ liệu gửi lên ở `ai-usage-batch.service.ts` và thiếu hàm đọc ngày dương sau gộp ở `ai-usage.repo.ts`. | Chỉ sửa `ai-usage.repo.ts` (`findPositiveDays`) và `ai-usage-batch.service.ts` (`emitCollectorUsage`), giữ `ai-usage-account.service.ts` nguyên vẹn theo nguyên tắc thay đổi nhỏ nhất đủ đúng. |
 
-### Phần chưa kiểm (cập nhật sau M3)
+### Phần chưa kiểm (sau M3)
 
-- Chờ chạy `pnpm check`, `ci.yml` và `nightly.yml` ở M3 trên SHA cuối.
+- Không còn mục kỹ thuật nào ở làn BE; đã hoàn tất `pnpm check`, `MUT-40` (3/3 vế), `ci.yml` (`52035252499`) và `nightly.yml` (`52038794539`) trên SHA code cuối `8af440869df318fe13f823bd54c41c0915e32343`. Chưa mở PR và chưa merge vào `dev`/`main` theo quy tắc an toàn.
