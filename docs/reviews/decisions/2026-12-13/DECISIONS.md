@@ -627,5 +627,12 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D27-8 | #141, GAP-2: mười suite nâng cấp gặp migration `20261231003000` chỉ chạy được trong năm 2026 | **Job CI riêng, đồng hồ cố định tháng 12/2026**; không sửa migration, không bỏ test |
 | D27-9 | #141, GAP-1: nạp seed demo từ 01/01/2027 sẽ hỏng (ngân sách phòng Kỹ thuật cố định, thuê bao không bắt đầu trước 01/01) | **Hai bước:** trước 01/01 các suite seed và job `flows` chạy tạm ở đồng hồ 2026; seed sửa ở **Đợt 7**, khi làm lại cả seed (dùng được cho năm sau) và CI (nhanh hơn, vẫn giữ các luồng, ca và ngoại lệ quan trọng). Trong lúc chờ không nạp lại demo trên VPS sau 31/12 |
 | D27-10 | Chữ của `QĐ-155` | **Duyệt cả 17 dòng** (27/12), sửa chữ năm dòng cho khớp SPEC; ghi vào `Docs` theo `D27-6` |
+| D27-11 | `QĐ-155`: ghi vào `Docs` khi nào (thay `D27-6`) | **Ghi ngay 27/12**, kèm nhãn _chưa code_ như `QĐ-154`; code Đợt 6 đổi thì sửa lại đúng chỗ đó |
+| D27-12 | Đợt 7 (seed và CI): bắt đầu khi nào | **Viết SPEC ngay**; PLAN và prompt chốt sau khi Đợt 6 xong |
+| D27-13 | Năm nợ seed của lát L (#83, #92, #98, #102, #107) | **Chuyển cả năm sang Đợt 7**; Bảo vẫn làm phần test và việc vặt của lát L |
+| D27-14 | Chín màn mobile của Đợt 9 (#59 → #67) | **BE không có việc.** Team Mobile gọi cùng API với web và tự chia màn. Đợt 9 đóng phía mình; sửa `D12-42` cho phần mobile |
+| D27-15 | Đợt 6 J1: tệp dữ liệu cá nhân thiếu số điện thoại công việc, ảnh đại diện, quyền phần mềm gắn máy so với `QĐ-111at`, `QĐ-116p` | **Bổ sung đủ ba thứ**; sửa SPEC trước khi Neon code |
+| D27-16 | Đợt 7, seed nạp đầu năm: cần dữ liệu năm trước tới đâu | **Ba tháng gần nhất**: hóa đơn, seat, số liệu dùng. Không dựng ngân sách năm trước |
+| D27-17 | Đợt 7, CI: mỗi PR vào `dev` chạy gì | **Luôn chạy trọn bộ**, mục tiêu dưới 25 phút sau khi tối ưu |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
