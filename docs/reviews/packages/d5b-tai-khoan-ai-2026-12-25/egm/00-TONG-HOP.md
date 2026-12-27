@@ -321,3 +321,11 @@ Opus `medium`, chỉ đọc (`D25-35`). **0 Critical, 12 Required, 6 Nit**; 27 �
 | S3-9 | Như S2-14: đúng sau khi merge #328 | Không đổi |
 
 Dừng soát ở đây: ba lượt gần nhất chỉ còn ca hiếm, và mỗi lần sửa chữ lại mở ra câu chữ mới. Các chỗ sửa sau lượt 15 chỉ có phiên chính đọc; `PATCH-R10.diff` có test và đột biến.
+
+## Lượt sửa R1 sau review code (27/12/2026), SPEC §13
+
+| Lượt                                                                            | Bản | Kết quả                                | Xử lý                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------- | --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [16](16-readiness-1.6-sua-R1-codex-sol-2026-12-27.md), Codex `gpt-6.2-sol` high | 1.6 | chưa sẵn sàng, 27 điểm                 | sửa ở 1.7. Bỏ: khóa liên tiến trình và so SID cho lịch (quá hiếm); tự chuyển lịch của bản nguồn (làm tay theo runbook)                                                                                                                                                    |
+| [17](17-readiness-1.7-sua-R1-codex-sol-2026-12-27.md), như trên                 | 1.7 | chưa sẵn sàng, 11 điểm còn, 9 điểm mới | nhận hết, sửa ở 1.8. Điểm 12: không lưu thêm thư mục trạng thái, vì xóa lịch không cần so thư mục đó                                                                                                                                                                      |
+| [18](18-readiness-1.8-sua-R1-codex-sol-2026-12-27.md), như trên, lượt cuối      | 1.8 | chưa sẵn sàng, 3 điểm còn, 3 điểm mới  | sửa 5 điểm ở 1.9, chỉ phiên điều phối đọc lại. **Không nhận** điểm _Critical_ ở VD-83(a): máy chủ giữ email cũ của `ref` nên đồng nghiệp được tính thêm một ngày dùng. Hướng này giữ seat, không thu hồi oan (`D25-8`), đúng thiết kế ở §6; sửa thì phải đổi hợp đồng API |
