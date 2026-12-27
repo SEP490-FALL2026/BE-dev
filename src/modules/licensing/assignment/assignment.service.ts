@@ -25,6 +25,7 @@ import type {
   ExistingAssignment,
   NewBaselineAssignment,
   SeatHolder,
+  SeatHolding,
   SystemActor,
 } from '../public/licensing.types';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
@@ -75,11 +76,7 @@ export class AssignmentService {
   }
 
   /** The seats of these subscriptions held as of `day`, by plan and holder (the person, or who answers for a service account), in one statement. */
-  countHoldingByHolder(
-    ids: readonly string[],
-    day: BusinessDate,
-    tx?: DbTx,
-  ): Promise<{ subscriptionId: string; planId: string; employeeId: string; seats: number }[]> {
+  countHoldingByHolder(ids: readonly string[], day: BusinessDate, tx?: DbTx): Promise<SeatHolding[]> {
     return this.repo.countHoldingByHolder(ids, day, tx);
   }
 

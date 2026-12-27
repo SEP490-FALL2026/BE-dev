@@ -54,3 +54,15 @@ Theo SPEC F12, ca VD-9 của `budget-pool-transfer.integration-spec.ts` giữ th
 CI hợp đồng HTTP của F2 phát hiện dữ liệu giả lập chưa có `roleRight`, `emergencySeat` và `unplaced`. Fixture đã bổ sung đủ ba trường do dịch vụ trả. Ca HTTP của `seat-month-charges` đã qua tại máy.
 
 GAP-F1 tại `seed-rerun.integration-spec.ts`, [CI 51941876080](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51941876080). VD-3 lệch 33.909.000 đ so với ngưỡng 1.559.850 đ, VD-12 dùng 191,49% quỹ kho. Seed ghi dấu đã chốt cho tháng chưa sinh dòng tiền seat và chỉ xếp phòng từ ngày seed cho phần lớn người giữ. L #98 sửa đồng thời lịch xếp phòng và việc ghi tiền tháng. Phần này được tách và kiểm trước khi tích hợp F. Giữ các ngưỡng của `seed-rerun`.
+
+
+## F3 — bộ lọc cam kết, số cơ sở và kỳ review
+
+| Ca | Bằng chứng |
+| --- | --- |
+| VD-F4 | HTTP kiểm `releasable=true`, `false` và từ chối `state` khác `HELD`. PostgreSQL kiểm đúng tổng của trang và trả cam kết qua luồng chính. |
+| VD-F6 | PostgreSQL giữ dòng Premium có 3 seat theo vai khi không còn seat trống. Phòng chỉ có 2 seat thường. Kho ghi 28.800.000 đ tiền theo vai trong tổng 70.800.000 đ. |
+| VD-F8, VD-F8b | Chốt tháng 9 và đọc lại 500.000 đ theo vai, 100.000 đ chưa phân bổ, 200.000 đ khẩn cấp, tổng 800.000 đ. PostgreSQL từ chối sửa từng cột trước ký. Ảnh cũ vẫn đọc tổng 250.000 đ và ba khoản `null`. Ca chốt dựng số đầu vào tại `yearFigures`. |
+| VD-F10, VD-F10b | Chuyển từ kho sang phòng tạo phiên bản do `FINANCE` quyết. Nâng cấp fixture cũ sửa 1 hàng có bằng chứng audit và giữ 1 hàng thiếu bằng chứng, dù tài khoản hiện không còn vai Finance. UPDATE và DELETE vẫn trả `23001`. |
+
+Migration ghi số hàng đã sửa và số hàng thiếu bằng chứng vào NOTICE. Hai số trên là kết quả trên DB kiểm thử.

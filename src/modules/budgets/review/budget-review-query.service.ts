@@ -24,6 +24,7 @@ export interface ReviewPeriodDetailView extends Page<ReviewLineWire> {
 
 function companyWireOf(period: ReviewPeriodRecord, format: (minor: bigint) => MoneyView) {
   const overReserve = sharedPoolOverReserve(period.sharedPoolUnallocatedMinor, period.sharedPoolReserveMinor);
+  const formatRecorded = (minor: bigint | null) => (minor === null ? null : format(minor));
   const reserve = period.sharedPoolReserveMinor === null ? null : format(period.sharedPoolReserveMinor);
 
   return {
@@ -36,6 +37,9 @@ function companyWireOf(period: ReviewPeriodRecord, format: (minor: bigint) => Mo
         ? null
         : {
             idleCost: format(period.sharedPoolIdleMinor),
+            roleRight: formatRecorded(period.sharedPoolRoleRightMinor),
+            unplaced: formatRecorded(period.sharedPoolUnplacedMinor),
+            emergencySeat: formatRecorded(period.sharedPoolEmergencyMinor),
             invoiceVariance: format(period.sharedPoolVarianceMinor ?? 0n),
             invoiceVarianceInReview: format(period.sharedPoolVarianceInReviewMinor ?? 0n),
             deviceLotPurchases: format(period.sharedPoolDeviceLotMinor ?? 0n),
