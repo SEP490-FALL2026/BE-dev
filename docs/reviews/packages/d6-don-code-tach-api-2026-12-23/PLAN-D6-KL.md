@@ -138,7 +138,7 @@ export const dayOfTestYear = (monthDay: `${number}-${number}`, year?: number): s
 
 `beneficiary-gone-cancellation.integration-spec.ts`: so tập `(người nhận, mã)` đã sắp xếp thay vì so theo thứ tự. Tìm thêm chỗ so mảng thông báo cùng thời điểm trong `test/integration/`; mỗi chỗ một dòng PROGRESS.
 
-### L-3. Seed
+### L-3. Seed — **chuyển sang Đợt 7** (`D27-13`), không làm ở lát L
 
 | Nợ | Tệp | Việc |
 | --- | --- | --- |
