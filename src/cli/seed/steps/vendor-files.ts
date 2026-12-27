@@ -1,5 +1,6 @@
 import { dayOffset } from '../demo-dates';
 import type { DemoRunContext } from '../demo-run.types';
+import { emailOf } from '../demo-step-kit';
 import type { DemoUsageSource } from '../fixture/demo-fixture.types';
 import { csvCell, USAGE_REPORT_COLUMNS } from './file-builders';
 
@@ -41,10 +42,35 @@ const nameOf = (ctx: DemoRunContext, identifier: string): string =>
 const dayOf = (ctx: DemoRunContext, daysAgo: number): string => dayOffset(ctx.today, -daysAgo);
 const lines = (header: string, rows: readonly string[]): string => [header, ...rows].join('\n');
 
+const hasBaselineSeatOnApp = (ctx: DemoRunContext, applicationKey: string, employeeCode: string): boolean => {
+  const appPlans = new Set(
+    ctx.fixture.applications.find((app) => app.key === applicationKey)?.plans.map((plan) => plan.key) ?? [],
+  );
+  const appSubs = new Set(
+    ctx.fixture.subscriptions
+      .filter((sub) => {
+        const subPlans = sub.plan ? [sub.plan] : (sub.lines?.map((line) => line.plan) ?? []);
+        return subPlans.some((planKey) => appPlans.has(planKey));
+      })
+      .map((sub) => sub.key),
+  );
+
+  return ctx.fixture.seats.some((seat) => seat.holder === employeeCode && appSubs.has(seat.subscription));
+};
+
+/** Debt 97 (`SPEC-DOT-5 §10`): seat holders keep fixture email; non-seat holders use `emailOf` so overrides match `work_email`. */
+const reportEmailOf = (ctx: DemoRunContext, spec: DemoUsageSource, identifier: string): string => {
+  const person = personOf(ctx, identifier);
+  if (!person) return identifier;
+
+  return hasBaselineSeatOnApp(ctx, spec.application, person.code) ? identifier : emailOf(ctx, person.code);
+};
+
 /** The one template of the dataset: `email,last_active_date`, the last day of activity (empty for a member with none). */
 function generic(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   const rows = spec.rows.map(
-    (row) => `${row.identifier},${row.lastActivityDaysAgo === null ? '' : dayOf(ctx, row.lastActivityDaysAgo)}`,
+    (row) =>
+      `${reportEmailOf(ctx, spec, row.identifier)},${row.lastActivityDaysAgo === null ? '' : dayOf(ctx, row.lastActivityDaysAgo)}`,
   );
 
   return {
@@ -71,11 +97,12 @@ const M365_HEADER =
 function m365(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   const assigned = dayOf(ctx, 130);
   const rows = spec.rows.map((row) => {
+    const email = reportEmailOf(ctx, spec, row.identifier);
     const last = row.lastActivityDaysAgo === null ? '' : dayOf(ctx, row.lastActivityDaysAgo);
     const teams = row.lastActivityDaysAgo === null ? '' : dayOf(ctx, Math.max(0, row.lastActivityDaysAgo - 1));
     const cells = [
       dayOf(ctx, spec.windowToDaysAgo),
-      row.identifier,
+      email,
       nameOf(ctx, row.identifier),
       'False',
       '',
@@ -125,11 +152,12 @@ const JIRA_COLUMN = 'Last seen in Jira - saas-sentry-demo';
 /** Atlassian `Export users`: the last seen of the Jira workspace, empty or the word "Never" for a person who never came in. */
 function jira(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   const rows = spec.rows.map((row, index) => {
+    const email = reportEmailOf(ctx, spec, row.identifier);
     const seen = row.never ? 'Never' : row.lastActivityDaysAgo === null ? '' : dayOf(ctx, row.lastActivityDaysAgo);
     const cells = [
       `712020:0000demo-${String(index + 1).padStart(4, '0')}`,
       nameOf(ctx, row.identifier),
-      row.identifier,
+      email,
       'Active',
       dayOf(ctx, 130),
       'None',
@@ -169,7 +197,7 @@ function figma(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
       [
         type,
         nameOf(ctx, row.identifier),
-        row.identifier,
+        reportEmailOf(ctx, spec, row.identifier),
         `${dayOf(ctx, daysAgo)} ${time}`,
         type === 'Signed in' ? '' : 'Figma Design',
         type === 'Signed in' ? '' : 'Design Team',
@@ -211,12 +239,13 @@ const splitName = (full: string): { first: string; last: string } => {
 /** Adobe `Export users list to CSV` (fields of the documentation): a roster with no activity, so it can only tell who is a member. */
 function adobe(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   const rows = spec.rows.map((row) => {
+    const email = reportEmailOf(ctx, spec, row.identifier);
     const { first, last } = splitName(nameOf(ctx, row.identifier));
     const cells = [
       'Adobe ID',
-      row.identifier,
+      email,
       ctx.fixture.emailDomain,
-      row.identifier,
+      email,
       first,
       last,
       'VN',
@@ -253,11 +282,10 @@ function adobe(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
 
 /** GitHub organization `People › Export`: the vendor does not publish the columns, so the structure is the one its description gives (members, role, 2FA). */
 function github(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
-  const rows = spec.rows.map((row) =>
-    [row.identifier.split('@')[0], nameOf(ctx, row.identifier), row.identifier, 'member', 'true']
-      .map(csvCell)
-      .join(','),
-  );
+  const rows = spec.rows.map((row) => {
+    const email = reportEmailOf(ctx, spec, row.identifier);
+    return [email.split('@')[0], nameOf(ctx, row.identifier), email, 'member', 'true'].map(csvCell).join(',');
+  });
 
   return {
     identifierType: 'EMAIL',
@@ -275,7 +303,9 @@ function github(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
 /** ChatGPT Business `Members › Export CSV` (real header): who is in the workspace and with which seat, no activity. */
 function chatgpt(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   const rows = spec.rows.map((row) =>
-    [nameOf(ctx, row.identifier), row.identifier, 'standard-user', 'default'].map(csvCell).join(','),
+    [nameOf(ctx, row.identifier), reportEmailOf(ctx, spec, row.identifier), 'standard-user', 'default']
+      .map(csvCell)
+      .join(','),
   );
 
   return {
@@ -297,7 +327,7 @@ function chatgptLeaderboard(ctx: DemoRunContext, spec: DemoUsageSource): VendorF
       index + 1,
       `user-DEMO-${index + 1}`,
       nameOf(ctx, row.identifier),
-      row.identifier,
+      reportEmailOf(ctx, spec, row.identifier),
       0,
       0,
       'USD',

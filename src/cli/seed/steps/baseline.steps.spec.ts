@@ -21,6 +21,26 @@ describe('the lines of the baseline seat file', () => {
       expect(kind).toBe('personal');
     }
   });
+
+  it('Debt 97: keeps fixture company email on baseline seats even when SEED_DEMO_*_EMAIL overrides are set', () => {
+    const overridden = {
+      fixture: SHARED_DEMO_V5,
+      today: '2026-11-10',
+      demoEmails: {
+        finance: 'real.fin@gmail.com',
+        itAdmin: 'real.it@gmail.com',
+        spendingApprover: 'real.ceo@gmail.com',
+      },
+    } as unknown as DemoRunContext;
+    for (const holder of ['NV-FIN1', 'NV-ITA2', 'NV-CEO']) {
+      const holderSeats = SHARED_DEMO_V5.seats.filter((s) => s.holder === holder);
+      expect(holderSeats.length).toBeGreaterThan(0);
+      for (const seat of holderSeats) {
+        const [, accountIdentifier] = lineOf(overridden, seat).split(',');
+        expect(accountIdentifier).toMatch(/@saoviet\.example$/);
+      }
+    }
+  });
 });
 
 /** Q-C (ii): the seats of the people of T1 are granted at different days so the spending of a department grows month by month; a day is never before the subscription or the person exists. */
