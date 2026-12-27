@@ -92,7 +92,7 @@ export class VendorImportWriteService {
 
   /** Writes what the verified rows promise and completes the import; returns what was written. */
   async write(tx: DbTx, context: WriteContext, fresh: readonly JudgedRow[]): Promise<ImportResult> {
-    const { actor, organizationId, source, current, input } = context;
+    const { actor, organizationId, source, current } = context;
     const today = await this.organizationReads.businessToday(undefined, tx);
     const noticesSent = await this.notices.tellHolders(tx, {
       organizationId,
@@ -100,7 +100,7 @@ export class VendorImportWriteService {
       activityDefinition: source.activityDefinition,
       today,
     });
-    await this.repo.markNotice(tx, current.id, input.notice ?? null);
+    await this.repo.markNotice(tx, current.id, context.input.notice ?? null);
     const daysWritten = await this.repo.writeDays(tx, {
       organizationId,
       sourceId: source.id,
@@ -141,6 +141,12 @@ export class VendorImportWriteService {
       ...people,
       noticesSent,
     };
+    await this.finish(tx, context, result, now);
+    return result;
+  }
+
+  private async finish(tx: DbTx, context: WriteContext, result: ImportResult, now: Date): Promise<void> {
+    const { actor, current, source, input } = context;
     await this.repo.markCompleted(tx, current.id, {
       result,
       confirmKey: input.idempotencyKey,
@@ -154,8 +160,6 @@ export class VendorImportWriteService {
       applicationId: source.applicationId,
       coverageTo: current.coverageTo,
     });
-
-    return result;
   }
 
   /** The days two reports of the source both cover go to the one that covers later; the other keeps them marked as given up (`US-08-07` AC-3). */

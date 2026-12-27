@@ -22,7 +22,8 @@ it('VD-I3 persists the default or explicitly selected workspace and rejects fore
   const source = await h.source(applicationId, EVENT_SOURCE);
   const report = h.report(['email', 'day', 'event'], [['a@acme.vn', today, 'open']]);
   const first = await h.previewReport(source.id, report);
-  expect(first.workspace).toEqual({ id: expect.any(String), name: expect.any(String) });
+  expect(typeof first.workspace?.id).toBe('string');
+  expect(typeof first.workspace?.name).toBe('string');
   const secondId = randomUUID();
   await h.ctx.sql.query(
     `INSERT INTO workspaces (id, organization_id, vendor_id, name, normalized_name,
@@ -66,10 +67,7 @@ it('VD-I3 persists the default or explicitly selected workspace and rejects fore
     .query({ sourceId: source.id })
     .set(h.as(h.it1))
     .expect(200);
-  expect(h.dataOf(history)).toMatchObject({
-    items: expect.arrayContaining([
-      expect.objectContaining({ id: first.id, workspace: first.workspace }),
-      expect.objectContaining({ id: second.id, workspace: second.workspace }),
-    ]),
-  });
+  const items = h.dataOf<{ items: { id: string; workspace: unknown }[] }>(history).items;
+  expect(items.find(({ id }) => id === first.id)?.workspace).toEqual(first.workspace);
+  expect(items.find(({ id }) => id === second.id)?.workspace).toEqual(second.workspace);
 });
