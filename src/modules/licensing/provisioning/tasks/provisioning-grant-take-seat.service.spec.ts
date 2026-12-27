@@ -20,7 +20,12 @@ const actor = {
   roles: ['IT_ADMIN'],
   sessionId: 'sess-1',
 } as unknown as AuthenticatedPrincipal;
-
+const stock = (id: string, free: number) => ({
+  free,
+  freeSubscriptionIds: free > 0 ? [id] : [],
+  freeBySubscription: new Map([[id, free]]),
+  inRevocationBySubscription: new Map(),
+});
 function makeWriter(overrides: {
   provisioningType: 'K1' | 'K2' | 'K4';
   subscriptionLineId?: string | null;
@@ -95,7 +100,7 @@ function makeWriter(overrides: {
       assertK4LotGrantable: jest.fn().mockResolvedValue(undefined),
       judgePurchase: jest.fn().mockResolvedValue({
         decision: overrides.purchased ? { purchased: true, kind: 'POOL_TOP_UP', reason: null } : { purchased: false },
-        stock: { free: 0, inRevocation: 0, freeSubscriptionIds: [], freeBySubscription: new Map([['sub-1', 0]]) },
+        stock: stock('sub-1', 0),
       }),
     } as unknown as SharedPoolService,
     {
@@ -242,12 +247,7 @@ describe('ProvisioningGrantWriter.takeSeat (W3-18 K2 shortcut + K1 legacy)', () 
         assertK4LotGrantable: jest.fn().mockResolvedValue(undefined),
         judgePurchase: jest.fn().mockResolvedValue({
           decision: { purchased: false },
-          stock: {
-            free: 2,
-            inRevocation: 0,
-            freeSubscriptionIds: ['lot-1'],
-            freeBySubscription: new Map([['lot-1', 2]]),
-          },
+          stock: stock('lot-1', 2),
         }),
       } as unknown as SharedPoolService,
       {

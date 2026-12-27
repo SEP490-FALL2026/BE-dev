@@ -318,7 +318,13 @@ export class TaskIdParamDto extends createZodDto(taskIdParamSchema) {}
 export class TaskResponseDto extends createZodDto(successEnvelopeSchema(z.strictObject({ task: taskSchema }))) {}
 export class GrantResponseDto extends createZodDto(
   successEnvelopeSchema(
-    z.strictObject({ task: taskSchema, warnings: z.array(z.enum(['DEPARTMENT_WITHOUT_IT_ADMIN'])) }),
+    z.strictObject({
+      task: taskSchema,
+      warnings: z.array(z.enum(['DEPARTMENT_WITHOUT_IT_ADMIN', 'SAME_PLAN_OTHER_WORKSPACE'])),
+      otherWorkspaces: z.array(z.strictObject({ id: z.uuid(), name: z.string() })).meta({
+        description: 'Named workspaces where the beneficiary already holds a personal seat for this K2 plan.',
+      }),
+    }),
   ),
 ) {}
 export class TaskPageResponseDto extends createZodDto(

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as inPlaceQueries from './in-place-switch.repo';
+import { NOT_PENDING_IN_PLACE } from '../seat-history/in-place-switch-pending.policy';
 import { pageOf } from '../../../core/application/pagination';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
@@ -398,7 +399,7 @@ export class AssignmentRepo {
     if (ids.length === 0) return [];
     const rows = await (tx ?? this.prisma).licenseAssignment.groupBy({
       by: ['subscriptionId', 'planId', 'employeeId'],
-      where: { subscriptionId: { in: [...ids] }, ...HOLDING(day), ...inPlaceQueries.NOT_PENDING_IN_PLACE },
+      where: { subscriptionId: { in: [...ids] }, ...HOLDING(day), ...NOT_PENDING_IN_PLACE },
       _count: { _all: true },
       orderBy: [{ subscriptionId: 'asc' }, { planId: 'asc' }, { employeeId: 'asc' }],
     });
@@ -465,7 +466,7 @@ export class AssignmentRepo {
       planId: { in: [...planIds] },
       validFrom: { lte: toDateColumn(day) },
       ...HOLDING(day),
-      ...inPlaceQueries.NOT_PENDING_IN_PLACE,
+      ...NOT_PENDING_IN_PLACE,
     };
     const read = async (client: DbTx) => {
       const rows = await client.licenseAssignment.findMany({
@@ -499,7 +500,7 @@ export class AssignmentRepo {
       where: {
         validFrom: { lte: date },
         OR: [{ validUntil: null }, { validUntil: { gt: date } }],
-        ...inPlaceQueries.NOT_PENDING_IN_PLACE,
+        ...NOT_PENDING_IN_PLACE,
       },
       _count: { _all: true },
     });
@@ -578,7 +579,7 @@ export class AssignmentRepo {
         kind: 'PERSONAL',
         validFrom: { lte: toDateColumn(day) },
         ...HOLDING(day),
-        ...inPlaceQueries.NOT_PENDING_IN_PLACE,
+        ...NOT_PENDING_IN_PLACE,
         AND: [{ OR: eligible.map((pair) => ({ employeeId: pair.employeeId, planId: { in: [...pair.planIds] } })) }],
       },
       select: { employeeId: true, planId: true },

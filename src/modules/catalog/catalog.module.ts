@@ -292,6 +292,7 @@ import { WorkspacesController } from './workspace/workspaces.controller';
   // (`public/catalog-responsibility.api.ts`), and the facade `usage` reads the applications of a contract through (`public/catalog-contract.api.ts`), and the facade licensing reads and locks the lots of licenses through (`public/license-lot.api.ts`); the capability services and repos stay private.
   exports: [
     CatalogApi,
+    WorkspaceApi,
     EvidenceReadAccess,
     CatalogPlanTermsApi,
     CatalogContractApi,
