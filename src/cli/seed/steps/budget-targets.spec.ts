@@ -97,9 +97,9 @@ describe('what a department is expected to have spent, held and waiting (expecte
   });
 
   it.each([
-    ['2026-11-17', { ENG: 6_471_000, ITO: 10_794_097, DES: 5_700_000, FIN: 9_660_000 }],
-    ['2026-10-01', { ENG: 7_704_000, ITO: 14_013_290, DES: 7_600_000, FIN: 12_751_333 }],
-    ['2026-12-31', { ENG: 6_471_000, ITO: 10_573_667, DES: 5_700_000, FIN: 9_660_000 }],
+    ['2026-11-17', { ENG: 6_471_000, ITO: 14_493_097, DES: 5_700_000, FIN: 5_961_000 }],
+    ['2026-10-01', { ENG: 7_704_000, ITO: 18_945_290, DES: 7_600_000, FIN: 7_819_333 }],
+    ['2026-12-31', { ENG: 6_471_000, ITO: 14_272_667, DES: 5_700_000, FIN: 5_961_000 }],
   ])('charges the actual days from the grant through the last closed month at %s', (today, spent) => {
     for (const [department, total] of Object.entries(spent)) {
       expect(expectedOf(F, department, today).spentThrough).toBe(total);
@@ -297,8 +297,8 @@ describe('the budget of next year of a department (FIX-1 A, VD-2: all active K1+
   it.each([
     ['ENG', 83_052_000, 91_358_000],
     ['DES', 49_800_000, 54_780_000],
-    ['FIN', 44_640_000, 49_104_000],
-    ['ITO', 45_168_000, 49_685_000],
+    ['FIN', 29_844_000, 32_829_000],
+    ['ITO', 59_964_000, 65_961_000],
     ['HCN', 9_756_000, 10_732_000],
   ])('VD-2: counts all active K1+K2 seats at D0 for %s (annual=%i, proposed=%i)', (department, annual, proposed) => {
     expect(nextYearBaselineAmount(F, department)).toBe(annual);

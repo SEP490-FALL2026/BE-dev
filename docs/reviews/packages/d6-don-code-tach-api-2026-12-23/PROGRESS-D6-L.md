@@ -1,5 +1,13 @@
 # Tiến độ Đợt 6 — lát L
 
+## Kiểm thử trên nhánh L
+
+- #79 so tập người nhận và mã thông báo khi các bản ghi trùng thời điểm. Bộ kiểm thử hủy hồ sơ có người hưởng lợi đã rời công ty qua PostgreSQL.
+- #115 và #116 qua unit. Bỏ phép so tier cũ hoặc điều kiện cùng dòng xét duyệt đều làm test tương ứng đỏ. Đã phục hồi mã sau khi chạy.
+- #102 cho GitHub và Jira bắt đầu từ đầu tháng thứ ba trước tháng seed. Kiểm đủ 365 ngày năm 2027 và chạy PostgreSQL ngày 15/01/2027. Bước `demo.invoice-period-tasks` kết thúc `done`, toàn lượt không có bước báo `partial`. Lượt chẩn đoán trên nền F1 trả mã 4 do R44, R56, R57, R21, quyết định khuyến nghị và rà soát kho. VD-L1 tổng thể còn phải chạy lại sau khi tích hợp các phần liên quan.
+- #92 giữ năm seat Standard với giá 649.000 đ/tháng, thêm gói tham chiếu Premium 2.595.000 đ/tháng. Tổng danh mục tăng đúng một bản ghi gói. Unit catalog, giá, dự toán và kỳ hóa đơn qua 77 ca.
+- #107 chuyển ba seat từ FIN sang ITO. Tại 31/12/2026, thực chi dự kiến của FIN giảm 3.699.000 đ, ITO tăng cùng số. Chi phí seat cơ sở năm tới chuyển 14.796.000 đ giữa hai phòng. Unit nhân sự, usage và dự toán qua 62 ca. Còn kiểm bằng luồng và seed đầy đủ.
+
 ## L #98 — lịch xếp phòng và tiền seat-tháng của seed
 
 Tách từ `int/d6-dev` tại `0a84e09c8` để xử lý trước lát F theo xác nhận ngày 26/12. CI F2 ghi chênh lệch 33.909.000 đ ở VD-3 và dùng 191,49% quỹ kho ở VD-12. Các tháng được đánh dấu đã tính khi chưa có chi phí seat, còn phần lớn người giữ seed được xếp phòng từ ngày chạy.

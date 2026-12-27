@@ -69,7 +69,7 @@ describe('ChatGPT Business roster and Tokens fixture', () => {
       } else {
         expect(forecast).toBeLessThanOrEqual(plan!.base);
         expect(forecast * 100).toBeGreaterThanOrEqual(70 * plan!.base); // GREEN, not UNDER.
-        expect(expected.spentThrough).toBe(9_588_000 + 3 * (649_000 - 625_000)); // Three FIN ChatGPT seat-months through November.
+        expect(expected.spentThrough).toBe(5_961_000); // Through November after moving the CEO's three seats to ITO.
       }
     }
   });
