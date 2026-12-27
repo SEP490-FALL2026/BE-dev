@@ -341,3 +341,12 @@ Cả ba lượt chạy Codex `gpt-6.2-sol` high, chỉ đọc.
 | [21](21-readiness-1.12-sua-R2-codex-sol-2026-12-27.md) | 1.12 | 6 điểm đóng, 4 Critical, 12 Required | nhận hết, sửa ở 1.13 |
 | [22](22-readiness-1.13-sua-R2-codex-sol-2026-12-27.md), lượt cuối | 1.13 | 4 Critical, 8 Required, đều có câu thay ngắn | áp hết ở 1.14, chỉ phiên điều phối đọc lại, chưa soát độc lập. VD-74(b) ở §13 đổi mã lỗi vì mã cũ không có trong sản phẩm |
 | [23](23-readiness-1.15-sua-R2-codex-sol-2026-12-27.md), soát hẹp, Owner cho thêm | 1.15 | 11/12 điểm cũ đóng; 1 Critical, 4 Required, đều ở câu chữ | áp hết ở 1.16; coder nhận bằng tin bổ sung vì đang làm theo 1.14 |
+
+## Soát §15 (lượt sửa R3), 27/12/2026
+
+Codex `gpt-6.2-sol` high, chỉ đọc.
+
+| Lượt | Bản | Kết quả | Xử lý |
+| --- | --- | --- | --- |
+| [24](24-readiness-1.17-sua-R3-codex-sol-2026-12-27.md) | 1.17 | 9 Required | nhận hết, sửa ở 1.18 |
+| [25](25-readiness-1.18-sua-R3-codex-sol-2026-12-27.md) | 1.18 | 7/9 điểm cũ đóng phần luật; còn 10 Required, đều có câu thay ngắn | áp hết ở 1.19, chỉ phiên điều phối đọc lại, chưa soát độc lập |
