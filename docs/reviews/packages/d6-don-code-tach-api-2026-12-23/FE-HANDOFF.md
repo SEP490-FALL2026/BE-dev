@@ -51,7 +51,7 @@ Không còn trả: `SUBSCRIPTION.LINES_XOR_PLAN`, `PERPETUAL_IS_LICENSE_LOT`, `S
 | Mua thêm seat | Còn chỗ ở workspace **khác** không còn chặn mua; `freeSeats` của 409 `PURCHASE_NOT_ALLOWED` là số của workspace | Bỏ câu _gói còn chỗ_, đổi thành _workspace này còn chỗ_ | I |
 | Số liệu máy (IT) | `POST /devices/{id}/usage-corrections`: `from`, `to`, `tool`, `reason` | Thêm nút xóa số liệu sai, bắt buộc lý do | I |
 | Nhập tệp thành viên | Ô `workspaceId`; 422 `USAGE_IMPORT.WORKSPACE_REQUIRED`, `WORKSPACE_MISMATCH` | Thêm ô chọn workspace khi phần mềm có từ hai workspace | I |
-| Tổng quan Super Admin | KPI-1 kèm tử và mẫu; có thể trống | Thêm một ô số; trống thì hiện _chưa có dữ liệu_ | I |
+| Tổng quan Super Admin | KPI-1 (_Tỷ lệ chi phí phần mềm đã tính cho phòng_) kèm ba số: phòng, phòng chưa có Cost Center, kho; có thể trống | Thêm một ô số; trống thì hiện _chưa có dữ liệu_ | I |
 | Hồ sơ của tôi | `GET /me/personal-data` trả tệp JSON; 429 `PERSONAL_DATA.RATE_LIMITED` từ lần thứ sáu trong 24 giờ | Thêm nút _Tải dữ liệu của tôi_ | J |
 | Tổng quan Người duyệt chi | `GET /dashboards/spending-approver`: số đang chờ, quá hạn, tổng tiền, phiên bản ngân sách chờ duyệt, ba mục dẫn | Màn tổng quan mới | J |
 | Ngân sách phòng (Trưởng phòng) | **Đã có sẵn:** `GET /departments/{id}/budget-cycles`, `id` lấy ở `managerScope.departmentId` của `/me` | Đổi ô nhập năm thành danh sách chọn; danh sách rỗng thì ghi _chưa có kỳ ngân sách nào_; người sắp làm trưởng lấy năm từ `upcomingUnits` | J |

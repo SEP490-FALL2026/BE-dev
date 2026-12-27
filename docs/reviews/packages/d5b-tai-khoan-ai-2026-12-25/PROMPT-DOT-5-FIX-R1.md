@@ -2,11 +2,11 @@
 
 **Bối cảnh:** máy chủ 5B gần xong. Tool còn hai lỗi nặng: bản có app không tự gửi được lượt nào, và bản nguồn có thể gửi công cụ nhân viên chưa đồng ý. Ngoài ra Tool có thể tính lượt dùng cho nhầm tài khoản. Hầu hết lỗi lọt vì test gọi tắt vào giữa, không đi đường thật giữa app và worker. Bảng lỗi: [review/REVIEW-DOT-5-2026-12-27.md](review/REVIEW-DOT-5-2026-12-27.md).
 
-**Thứ tự ưu tiên:** `SPEC-DOT-5.md` **1.9 §13** > các mục khác của SPEC > prompt này > `PLAN-DOT-5.md` > skill.
+**Thứ tự ưu tiên:** `SPEC-DOT-5.md` **1.10 §13** > các mục khác của SPEC > prompt này > `PLAN-DOT-5.md` > skill.
 
 ## Điều kiện bắt đầu (tự kiểm, thiếu ⟹ dừng, báo)
 
-- `SPEC-DOT-5.md` ghi bản **1.9**, có §13, **trên `origin/dev`** sau `git fetch`; chưa thấy ⟹ PR tài liệu chưa vào, dừng và báo. Đọc SPEC, prompt này và thư mục `review/` bằng `git show origin/dev:…` của repo BE: bản nằm trong nhánh máy chủ còn là 1.5.
+- `SPEC-DOT-5.md` ghi bản **1.10**, có §13, **trên `origin/dev`** sau `git fetch`; chưa thấy ⟹ PR tài liệu chưa vào, dừng và báo. Đọc SPEC, prompt này và thư mục `review/` bằng `git show origin/dev:…` của repo BE: bản nằm trong nhánh máy chủ còn là 1.5.
 - Máy chủ: `feat/5b-b-account-usage` từ `411692ff5`, worktree `D:/FPT/FALL2026/worktrees/be-5b-b`.
 - Tool: `feat/5b-t-account-usage` từ `dcd3aa9`, worktree `D:/FPT/FALL2026/worktrees/tool-5a`. Sửa cả phần lịch trên nhánh này, không quay lại `feat/5a-t2-delivery`.
 - Owner không đang thi hay trình bày trên máy này.
@@ -53,7 +53,7 @@ Mỗi task một commit, test đỏ **trước**, dán dòng đỏ vào PROGRESS
 2. **VD-65:** đồng hồ của lượt lịch phải cách lần xác minh 24 giờ. Ghim hai mốc bằng nhau thì không bao giờ thấy lỗi.
 3. **VD-79:** không ghi B vào sổ trước. Lần thấy B đầu tiên phải đến từ CLI giả, trong chính lượt gửi.
 4. **Không rõ của ai thì để chưa gắn.** Gắn sai có thể làm nhân viên mất seat oan.
-5. **Lịch:** test tự động không đọc, tạo hay xóa lịch thật; ngoại lệ duy nhất là bộ test gỡ cài đặt bản EXE như cũ. Đổi cách gọi lịch thì mở rộng bộ chặn ở `tests/_profile_guard.py` **trước**. `test_desktop_uninstall.py` phải kiểm hàm đang chạy ở `desktop_schedule.py`, xóa bản sao ở `desktop_uninstall.py`.
+5. **Lịch:** test tự động không đọc, tạo hay xóa lịch thật; ngoại lệ là bộ test gỡ cài đặt bản EXE như cũ, và VD-75 C: EXE đã đóng gói có **đọc** tên lịch thật khi mở, vì bộ chặn trong unittest không với tới tiến trình con. Trước mỗi lượt có hai bộ này, kiểm bằng lệnh riêng rằng máy **không** có lịch `AICollector-Daily-1700-UTC7`; có ⟹ không chạy, báo Owner. Test không được bấm _Có_ cho `SCHEDULE` trong EXE. Không thêm cửa sau cho test vào mã sản phẩm. Đổi cách gọi lịch thì mở rộng bộ chặn ở `tests/_profile_guard.py` **trước**. `test_desktop_uninstall.py` phải kiểm hàm đang chạy ở `desktop_schedule.py`, xóa bản sao ở `desktop_uninstall.py`.
 6. **PROGRESS:** tên test chép từ kết quả chạy. Trước khi báo xong, `git grep` từng tên; không có ⟹ chưa được ghi PASS.
 
 ## An toàn
@@ -71,4 +71,4 @@ Giữ nguyên mục _An toàn_ của `PROMPT-DOT-5.md`: hồ sơ giả đặt **
 
 ## Luật cứng
 
-Áp nguyên mục _Luật cứng_ của `PROMPT-DOT-5.md`, thay _SPEC-DOT-5 1.5_ bằng **1.9**; tên test ở máy chủ bắt đầu bằng mã VD, ở Tool bắt đầu `test_5B_VD_…`. GAP mới của Tool đánh số từ `GAP-49`, của máy chủ từ `GAP-BE-6`. Nhắc lại ba điều đã bị phạm ở lượt trước: không đổi dữ liệu của ví dụ; test có kỳ vọng ngoài bảng thì ghi GAP; SPEC đọc được hai nghĩa ở vùng nhạy cảm thì dừng task đó và hỏi.
+Áp nguyên mục _Luật cứng_ của `PROMPT-DOT-5.md`, thay _SPEC-DOT-5 1.5_ bằng **1.10**; tên test ở máy chủ bắt đầu bằng mã VD, ở Tool bắt đầu `test_5B_VD_…`. GAP mới của Tool đánh số từ `GAP-49`, của máy chủ từ `GAP-BE-6`. Nhắc lại ba điều đã bị phạm ở lượt trước: không đổi dữ liệu của ví dụ; test có kỳ vọng ngoài bảng thì ghi GAP; SPEC đọc được hai nghĩa ở vùng nhạy cảm thì dừng task đó và hỏi.

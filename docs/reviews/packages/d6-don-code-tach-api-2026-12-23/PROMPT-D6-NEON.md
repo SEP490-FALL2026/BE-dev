@@ -21,7 +21,7 @@
 | # | Lát | Tài liệu | Nhánh con | Gộp vào | Bắt đầu khi |
 | --- | --- | --- | --- | --- | --- |
 | 1 | J, luồng phụ | SPEC-D6-JKL 0.7, PLAN-D6-HIJKL 0.13 phần J | `feat/d6-j-flows` | `int/d6-dev` | ngay |
-| 2 | I4, I6, I7: số liệu dùng, `KPI-1` | SPEC-D6-I 0.7, PLAN-D6-I 0.7 | `feat/d6-i2-usage` | `int/d6-dev` | xong 1 |
+| 2 | I4, I6, I7: số liệu dùng, `KPI-1` | SPEC-D6-I 0.8, PLAN-D6-I 0.8 | `feat/d6-i2-usage` | `int/d6-dev` | xong 1 |
 | 3 | H1, H3, H4, H5: hóa đơn | SPEC-D6-H 0.9, PLAN-D6-HIJKL 0.13 phần H | `feat/d6-h-invoice` | `int/d6-dev` | lát F của Bảo đã ở `int/d6-dev` |
 | 4 | B, tách API nộp hóa đơn | SPEC-D6 0.12 mục 5, PLAN-D6 0.11 mục 3 | `feat/d6-b-invoice-routes` | `int/d6` | xong 3 và đã gộp `int/d6-dev` sang `int/d6`; chưa có `int/d6` thì bạn tạo từ `int/d6-dev` |
 | 5 | T, Tool: bảo vệ dữ liệu trên máy | SPEC-D6-T 0.4, PLAN-D6-T 0.4 | `feat/d6-tool-local-data`, repo Tool-SEP, tách từ commit cuối Phần 3 của Đợt 5 | không gộp | xong Đợt 5 |
@@ -49,7 +49,7 @@ Riêng việc 5 ở repo Tool: worktree `D:/FPT/FALL2026/worktrees/tool-d6-t`, *
 
 1. **J2:** ba mục dẫn chỉ trỏ tới màn sẵn có, không tính lại số. **J3:** thời hạn 90 ngày tính từ ngày đóng, hoặc ngày bị đánh dấu _Trùng_.
 2. **I4:** xóa số liệu sai phải xóa cả dòng theo tài khoản AI; Tool gửi lại sau khi xóa thì ngày đó có lại số, đúng luật.
-3. **I6:** `KPI-1` chưa có dữ liệu thì để trống, không hiện 0.
+3. **I6:** công thức `KPI-1` đã đổi ngày 27/12 (`D27-5`): tiền tính được cho phòng ÷ tổng tiền phần mềm. Dùng lại hàm của tổng quan năm. Chưa có dữ liệu thì để trống, không hiện 0.
 4. **H3:** Request `K1` năm **đã gửi từ trước** vẫn chạy tiếp, kể cả bị trả về rồi gửi lại.
 5. **H4:** hai migration, thêm giá trị enum trước, CHECK sau.
 6. **B:** service, luật tiền, quyền và mã lỗi không đổi; route xem trước **chưa** có `documentIds`.
