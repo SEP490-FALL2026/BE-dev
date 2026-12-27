@@ -15,7 +15,7 @@ import { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
 import { toRevocationFacts } from '../provisioning-task.types';
 import { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import { ProvisioningTaskViewService, type TaskSummaryView, type TaskView } from '../provisioning-task-view.service';
-import { ProvisioningGrantCompletion } from './provisioning-grant-completion.service';
+import { ProvisioningGrantCompletion } from '../grant-completion/provisioning-grant-completion.service';
 import { ProvisioningHolderService } from './provisioning-holder.service';
 
 export type TaskScope = 'ALL' | 'MINE';

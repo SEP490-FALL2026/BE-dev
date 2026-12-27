@@ -1,8 +1,8 @@
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
-import { ProvisioningHolderService } from './provisioning-holder.service';
-import { ProvisioningService } from './provisioning.service';
+import { ProvisioningHolderService } from '../tasks/provisioning-holder.service';
+import { ProvisioningService } from '../tasks/provisioning.service';
 
 const ACTOR: AuthenticatedPrincipal = {
   subject: 'app-it',
