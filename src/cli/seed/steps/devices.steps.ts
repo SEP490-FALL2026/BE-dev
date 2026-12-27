@@ -5,7 +5,7 @@ import { dayOffset } from '../demo-dates';
 import { as, listAll, person, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDevice } from '../fixture/demo-fixture.types';
-import { PREVIOUS_DEMO_MONITORING_NOTICE } from '../fixture/shared-demo-v5/devices';
+import { UPGRADEABLE_DEMO_MONITORING_NOTICES } from '../fixture/shared-demo-v5/devices';
 import { INSTALLATION } from '../fixture/shared-demo-v5/installation';
 import { uploadDocument, uploadEvidence } from './file-kit';
 import { signaturePdf } from './pdf-builders';
@@ -177,8 +177,8 @@ async function notice(ctx: DemoRunContext): Promise<StepOutcome> {
     );
     const matches = Object.entries(ctx.fixture.monitoringNotice).every(([key, value]) => current[key] === value);
     if (matches) return { status: 'present' };
-    const matchesPreviousFixture = Object.entries(PREVIOUS_DEMO_MONITORING_NOTICE).every(
-      ([key, value]) => current[key] === value,
+    const matchesPreviousFixture = UPGRADEABLE_DEMO_MONITORING_NOTICES.some((previous) =>
+      Object.entries(previous).every(([key, value]) => current[key] === value),
     );
     if (!matchesPreviousFixture) {
       return { status: 'conflict', detail: 'The monitoring notice differs from the required fixture' };

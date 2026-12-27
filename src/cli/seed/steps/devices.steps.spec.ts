@@ -126,6 +126,70 @@ describe('the monitoring notice and company devices', () => {
     );
   });
 
+  it('VD-62: upgrades pre-5B and first-5B fixture notices, skips current notice, refuses custom notice, and includes all 4 disclosure points plus 14 days', async () => {
+    const notice = fixture.monitoringNotice;
+    expect(notice).toMatchObject({
+      includesToolStatus: true,
+      includesAccountIdentity: true,
+      requiresReacknowledgement: true,
+    });
+    expect(notice.collected).not.toContain('email không gửi lên hệ thống');
+    expect(notice.collected).toContain('tối đa 14 ngày');
+    expect(notice.collected).toContain('tới khi gỡ ghi danh');
+    expect(notice.retention).toContain('IT Admin');
+    expect(notice.retention).toContain('email tài khoản AI');
+    expect(notice.retention).toContain('trưởng phòng');
+    expect(notice.retention).toContain('không thấy email');
+    expect(notice.retention).toContain('tài khoản ngoài công ty');
+    expect(notice.retention).toContain('đồng nghiệp');
+
+    const step = DEVICE_INITIAL_STEPS.find(({ key }) => key === 'devices.notice')!;
+    const first5bNotice = {
+      collected:
+        'Số lượt phản hồi và tổng token theo công cụ AI và ngày; trạng thái đăng nhập, hạn mức và cửa sổ sử dụng trên máy công ty. Bộ thu thập đọc và gửi kèm email tài khoản AI cùng số dùng theo từng tài khoản để đối soát tài khoản công ty với tài khoản ngoài công ty; tại máy lưu 30 ngày để hiển thị cho bạn. Bộ thu thập gửi mỗi ngày lúc 17:00 (tối đa 7 ngày gần nhất) và có thể sửa cấu hình của Claude Code và Antigravity để đếm lượt dùng.',
+      notCollected: PREVIOUS_DEMO_MONITORING_NOTICE.notCollected,
+      purpose: PREVIOUS_DEMO_MONITORING_NOTICE.purpose,
+      retention:
+        'Số dùng theo ngày trên hệ thống lưu 6 tháng (và xóa sau 30 ngày kể từ ngày làm việc cuối khi người giữ máy nghỉ việc); bằng chứng đã đưa vào một khuyến nghị lưu theo khuyến nghị đó. Chỉ IT Admin và chính bạn xem chi tiết.',
+      stopRight: PREVIOUS_DEMO_MONITORING_NOTICE.stopRight,
+      includesToolStatus: true,
+      includesAccountIdentity: true,
+    };
+    const makeCtx = (call: jest.Mock) =>
+      ({
+        fixture,
+        superAdminEmail: 'sa@example.test',
+        mode: 'apply',
+        api: { call },
+      }) as unknown as DemoRunContext;
+
+    // 1. Pre-5B notice -> upgrades by publishing one new version
+    const callPre5b = jest
+      .fn()
+      .mockResolvedValueOnce({ id: 'pre-5b', ...PREVIOUS_DEMO_MONITORING_NOTICE })
+      .mockResolvedValueOnce({ id: 'notice-new' });
+    await expect(step.run(makeCtx(callPre5b))).resolves.toMatchObject({ status: 'done' });
+    expect(callPre5b).toHaveBeenCalledWith('sa@example.test', 'POST', '/monitoring-notice-versions', notice);
+
+    // 2. First 5B notice -> upgrades by publishing one new version
+    const callFirst5b = jest
+      .fn()
+      .mockResolvedValueOnce({ id: 'first-5b', ...first5bNotice })
+      .mockResolvedValueOnce({ id: 'notice-new' });
+    await expect(step.run(makeCtx(callFirst5b))).resolves.toMatchObject({ status: 'done' });
+    expect(callFirst5b).toHaveBeenCalledWith('sa@example.test', 'POST', '/monitoring-notice-versions', notice);
+
+    // 3. Already current notice -> present, no new version
+    const callCurrent = jest.fn().mockResolvedValueOnce({ id: 'current', ...notice });
+    await expect(step.run(makeCtx(callCurrent))).resolves.toMatchObject({ status: 'present' });
+    expect(callCurrent).toHaveBeenCalledTimes(1);
+
+    // 4. Custom notice -> conflict, no overwrite
+    const callCustom = jest.fn().mockResolvedValueOnce({ id: 'custom', ...notice, collected: 'Custom org notice' });
+    await expect(step.run(makeCtx(callCustom))).resolves.toMatchObject({ status: 'conflict' });
+    expect(callCustom).toHaveBeenCalledTimes(1);
+  });
+
   it('refuses an existing notice whose text differs from the required fixture', async () => {
     const step = DEVICE_INITIAL_STEPS.find(({ key }) => key === 'devices.notice')!;
     const call = jest.fn().mockResolvedValue({ id: 'old', ...fixture.monitoringNotice, collected: 'Old notice' });
