@@ -621,5 +621,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D27-2 | 5B: một tài khoản Claude trong một ngày mà sổ trên máy ghi hai email, dòng thứ hai không khớp lượt nào | **Xét cả sổ**: hai email là không rõ tài khoản, giữ seat (đúng chữ VD-32c) |
 | D27-3 | Tool: đã bật tự gửi Codex, công ty bỏ Codex và chỉ còn cho Claude, lịch không còn gì để gửi | **Hỏi một lần** riêng cho Claude, chưa đọc gì trước khi đồng ý |
 | D27-4 | Tool: gỡ ghi danh mà Windows chưa xóa được lịch, hai câu SPEC ngược nhau về nút | **Vẫn cho bấm _Không_** để xóa lại; nút _Có_ khóa |
+| D27-5 | `KPI-1`: công thức ở `D24-35` luôn ra 100 %, vì luồng chi ngoài quy trình đã bỏ (`QĐ-130b`) | **Đổi công thức** (thay `D24-35`): tiền phần mềm đã tính được cho một phòng ÷ tổng tiền phần mềm trong năm. Hệ thống vẫn tự tính (`D24-15`) |
+| D27-6 | `QĐ-155`: khi nào ghi vào `Docs` | **Một lần, sau khi review code Đợt 6** |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

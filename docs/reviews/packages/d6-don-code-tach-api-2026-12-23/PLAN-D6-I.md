@@ -1,6 +1,6 @@
 # PLAN Đợt 6 lát I — kho, workspace, số liệu dùng
 
-- **Bản:** 0.7 (25/12/2026), theo [SPEC-D6-I.md](SPEC-D6-I.md) 0.7. **Chưa giao.** Tên tệp phần `licensing` đã kiểm ở `origin/dev` `f40d30661`; phần `usage` coder kiểm lại sau khi 5B đã vào `int/d6-dev`.
+- **Bản:** 0.8 (27/12/2026), theo [SPEC-D6-I.md](SPEC-D6-I.md) 0.8: chỉ mục 6 (I6) đổi. **Chưa giao.** Tên tệp phần `licensing` đã kiểm ở `origin/dev` `f40d30661`; phần `usage` coder kiểm lại sau khi 5B đã vào `int/d6-dev`.
 - Ba nhánh: `feat/d6-i1-workspace` (I1, I2), `feat/d6-i3-import-workspace` (I3, khi 5B đã vào `int/d6-dev`) và `feat/d6-i2-usage` (I4, I6, I7), bắt đầu theo [PLAN-D6](PLAN-D6.md) mục 1a. Bảo làm hai nhánh đầu, Neon làm nhánh cuối; I3 và I4 cùng thêm migration ở `usage`, nhánh gộp sau đổi mốc thời gian.
 - Trước khi viết dòng đầu: `git grep` lại từng tên dưới đây trên `dev` lúc đó. Lệch ⟹ GAP (d).
 
@@ -188,17 +188,17 @@ Không có việc.
 
 ```ts
 // budgets/public/budgets-read.api.ts
-/** Hóa đơn ghi sổ trong năm theo tháng dịch vụ, chưa thuế, tiền báo cáo. */
-catalogMatchedSpendOf(year: number, tx?: DbTx): Promise<{ matchedMinor: bigint; outOfProcessMinor: bigint }>;
+/** Tiền phần mềm của năm, chia theo nơi chịu: phòng, phòng chưa có Cost Center, kho. Cùng nguồn với tổng quan năm. */
+softwareSpendSplitOf(year: number): Promise<{ departmentMinor: bigint; withoutCostCenterMinor: bigint; poolMinor: bigint }>;
 // dashboards/super-admin/kpi1.policy.ts
-export function kpi1Of(input: { matchedMinor: bigint; outOfProcessMinor: bigint }): { ratioBp: number | null };
+export function kpi1Of(split: { departmentMinor: bigint; withoutCostCenterMinor: bigint; poolMinor: bigint }): { ratioBp: number | null; poolMinor: bigint };
 ```
 
-- [ ] Đọc một bảng `invoices`: `purchase_invoice_id` khác `null` ⟹ tử; `out_of_process_case_id` khác `null` ⟹ mẫu thêm. Lấy `net_minor`, `service_month` trong năm. Hóa đơn cũ có `service_month = null` lấy năm của `issued_on`. Dòng không có cả hai mã ⟹ không tính.
-- [ ] `ratioBp` là phần vạn, làm tròn xuống; mẫu 0 ⟹ `null`. `invoices.currency` khác tiền báo cáo ⟹ dừng, GAP: hiện mọi dòng ghi VND.
-- [ ] `SuperAdminDashboard` thêm trường riêng `kpi1: { year: number; ratioBp: number | null; matchedMinor: string; outOfProcessMinor: string }` cạnh `calendar`; tiền là chuỗi, vì `bigint` làm `JSON.stringify` ném lỗi. Câu đọc ở `budgets/budget/invoice.repo.ts`. **Không** nhét vào `sections`, vì mỗi phần ở đó chỉ mang số đếm. Sửa câu _never a total of spending_ trong chú thích của service và mô tả OpenAPI _no seat, approval or spending total_ của route.
-- [ ] `DashboardsModule` nhập `BudgetsReadFacadeModule` (`BudgetsModule` không export `BudgetsReadApi`): chạy `pnpm arch:check`, `pnpm arch:graph`.
-- [ ] VD-I6, I6b.
+- [ ] Tách phần lấy `spent`, `yearTotals`, `yearFigures` trong `budget-table-view.service.ts` thành một hàm; `summary` và `softwareSpendSplitOf` cùng gọi. Có dòng ngân sách bằng tiền khác tiền báo cáo ⟹ dừng, GAP.
+- [ ] `kpi1Of`: kho âm ⟹ 0; mẫu 0 ⟹ `null`; phần vạn, làm tròn xuống.
+- [ ] `SuperAdminDashboard` thêm trường riêng `kpi1: { year: number; ratioBp: number | null; departmentMinor: string; withoutCostCenterMinor: string; poolMinor: string }` cạnh `calendar`; tiền là chuỗi, vì `bigint` làm `JSON.stringify` ném lỗi. **Không** nhét vào `sections`, vì mỗi phần ở đó chỉ mang số đếm. Sửa câu _never a total of spending_ trong chú thích của service và mô tả OpenAPI _no seat, approval or spending total_ của route.
+- [ ] `DashboardsModule` nhập `BudgetsReadFacadeModule` (`BudgetsModule` không export `BudgetsReadApi`): chạy `pnpm arch:check`, `pnpm arch:graph`. Facade kéo theo vòng phụ thuộc ⟹ dừng, GAP.
+- [ ] VD-I6 (so với số của `GET` tổng quan năm trong cùng test), I6b.
 
 ## 7. I7 — việc nhỏ
 

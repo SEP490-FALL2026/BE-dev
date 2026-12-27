@@ -20,7 +20,7 @@
 | 1 | #141, ngày cứng trong test | PLAN-D6-KL 0.5 mục L-1 | `test/d6-l1-test-dates`, tách từ `origin/dev` | `int/d6-dev` | ngay; xong **trước 01/01/2027** |
 | 2 | G, thu hồi và gia hạn | SPEC-D6-G 0.8, PLAN-D6-G 0.8 | `feat/d6-g1-revocation`, rồi `feat/d6-g2-renewal-locks` | `int/d6-dev` | xong 1 |
 | 3 | F, tiền và ngân sách | SPEC-D6-F 0.11, PLAN-D6-F 0.11 | `feat/d6-f1-money`, `feat/d6-f2-year-turn`, `feat/d6-f3-budget-view` | `int/d6-dev` | xong 2 |
-| 4 | I1, I2, rồi I3: workspace | SPEC-D6-I 0.7, PLAN-D6-I 0.7 | `feat/d6-i1-workspace`; `feat/d6-i3-import-workspace` | `int/d6-dev` | I1, I2: xong 3. I3: 5B đã ở `int/d6-dev`; chưa có thì làm việc 5, 6 trước rồi quay lại |
+| 4 | I1, I2, rồi I3: workspace | SPEC-D6-I 0.8, PLAN-D6-I 0.8 (khác 0.7 chỉ ở I6 của Neon) | `feat/d6-i1-workspace`; `feat/d6-i3-import-workspace` | `int/d6-dev` | I1, I2: xong 3. I3: 5B đã ở `int/d6-dev`; chưa có thì làm việc 5, 6 trước rồi quay lại |
 | 5 | L, seed và test (trừ #141) | SPEC-D6-JKL 0.7, PLAN-D6-KL 0.5 mục 2 | `test/d6-l-seed-tests` | `int/d6-dev` | I1, I2 đã gộp |
 | 6 | A, tách API cấp và thu hồi | SPEC-D6 0.12, PLAN-D6 0.11 | `feat/d6-a-provisioning-routes` | `int/d6` | xong 2 và I1; bạn tạo `int/d6` từ `int/d6-dev` lúc này nếu chưa có |
 | 7 | C, tách API thuê bao, gia hạn | như A | `feat/d6-c-subscription-routes` | `int/d6` | xong 6 |
