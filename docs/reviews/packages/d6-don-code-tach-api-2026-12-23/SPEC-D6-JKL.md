@@ -1,6 +1,6 @@
 # SPEC Đợt 6 lát J, K, L — luồng phụ, AI, seed và test
 
-- **Bản:** 0.8 (27/12/2026): J1 bổ sung ba trường theo luật có sẵn (`D27-15`), phần seed chuyển sang Đợt 7 (`D27-13`); lượt sửa này chưa soát độc lập. Bản 0.7 (25/12/2026), theo EGM hai lượt và readiness ([tổng hợp](egm/00-TONG-HOP.md)). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 9, 10; `D25-38`, `D25-43` → `D25-45`). PLAN: [H, J](PLAN-D6-HIJKL.md), [K, L](PLAN-D6-KL.md). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh; lát K đọc `origin/feat/ai-g4-fix`.
+- **Bản:** 0.8 (27/12/2026): J1 bổ sung ba trường theo luật có sẵn (`D27-15`), phần seed chuyển sang Đợt 7 trừ #98 đã làm (`D27-13`); lượt sửa này chưa soát độc lập. Bản 0.7 (25/12/2026), theo EGM hai lượt và readiness ([tổng hợp](egm/00-TONG-HOP.md)). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 9, 10; `D25-38`, `D25-43` → `D25-45`). PLAN: [H, J](PLAN-D6-HIJKL.md), [K, L](PLAN-D6-KL.md). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh; lát K đọc `origin/feat/ai-g4-fix`.
 - **Quyết định:** `D24-5`, `D24-16`, `D24-17`. Đã đóng hoặc dời: #93, #118, #151.
 - **Bắt đầu khi:** theo [PLAN-D6](PLAN-D6.md) mục 1a; #141 làm ngay; K làm cuối, khi AI Gói 4 đã vào `dev` (`D26-3`).
 
@@ -80,7 +80,7 @@ Làm sau Gói 4. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau 
 
 ### L1. Seed — **chuyển sang Đợt 7** (`D27-13`), không làm ở lát L
 
-> Năm dòng dưới, `VD-L1` và các test đi kèm làm ở [SPEC Đợt 7](../d7-seed-ci-2026-12-27/SPEC.md). Giữ lại ở đây để tra.
+> Trừ **#98 đã làm ở Đợt 6** (`PROGRESS-D6-L.md` trên `int/d6-dev`), các dòng dưới, `VD-L1` và test đi kèm làm ở [SPEC Đợt 7](../d7-seed-ci-2026-12-27/SPEC.md). Giữ lại ở đây để tra.
 
 | Nợ | Luật |
 | --- | --- |

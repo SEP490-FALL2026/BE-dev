@@ -140,6 +140,8 @@ export const dayOfTestYear = (monthDay: `${number}-${number}`, year?: number): s
 
 ### L-3. Seed — **chuyển sang Đợt 7** (`D27-13`), không làm ở lát L
 
+> Ngoại lệ: **#98 và mục L-3a đã làm** trên `int/d6-dev` trước `D27-13`. Giữ nguyên, không gỡ, không làm lại.
+
 | Nợ | Tệp | Việc |
 | --- | --- | --- |
 | #98 | `steps/organization.steps.ts`, `demo-fixture.types.ts`, `fixture/shared-demo-v5/organization.ts`, `LocalDemoPlacementApi` | Đổi `LocalDemoPlacementApi.backdateFirstPlacement(tx, { employeeId, today, startsOn })`: chỉ dời kỳ xếp phòng duy nhất đang bắt đầu hôm nay về `startsOn`, với `hireDate ≤ startsOn < today`. Đổi cả đường gọi: `DemoAccountsApi.backdatePlacement(organizationId, employeeCode, startsOn: BusinessDate, attribution)`, kiểu ở `demo-run.types.ts`, chỗ nối ở `seed-run.ts`, spec `demo-accounts.api.spec.ts`, `local-demo-placement.api.spec.ts`. Bước seed gọi cho **mọi** người có phòng, `startsOn` là ngày vào làm. Bỏ `placedDaysAgo`; **giữ** audit `DEMO_DATASET.PLACEMENT_BACKDATED`, `after` bỏ `days`, giữ `validFrom`, `environment`; bước nhận ra việc đã làm bằng audit, không bằng ngày. Sửa `docs/rules/operational-commands.md`, README `installation`, `demo-backdate-placement.integration-spec.ts`. Tiền seat các tháng trước phải là số thật, sửa **cùng commit**, theo mục L-3a |

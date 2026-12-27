@@ -330,3 +330,13 @@ Dừng soát ở đây: ba lượt gần nhất chỉ còn ca hiếm, và mỗi 
 | [17](17-readiness-1.7-sua-R1-codex-sol-2026-12-27.md), như trên                 | 1.7 | chưa sẵn sàng, 11 điểm còn, 9 điểm mới | nhận hết, sửa ở 1.8. Điểm 12: không lưu thêm thư mục trạng thái, vì xóa lịch không cần so thư mục đó                                                                                                                                                                      |
 | [18](18-readiness-1.8-sua-R1-codex-sol-2026-12-27.md), như trên, lượt cuối      | 1.8 | chưa sẵn sàng, 3 điểm còn, 3 điểm mới  | sửa 5 điểm ở 1.9, chỉ phiên điều phối đọc lại. **Không nhận** điểm _Critical_ ở VD-83(a): máy chủ giữ email cũ của `ref` nên đồng nghiệp được tính thêm một ngày dùng. Hướng này giữ seat, không thu hồi oan (`D25-8`), đúng thiết kế ở §6; sửa thì phải đổi hợp đồng API |
 | [19](19-readiness-1.9-sua-R1-codex-sol-2026-12-27.md), như trên, Owner yêu cầu thêm | 1.9 | 5 điểm sửa đã đóng; không có ca phản chứng cho điểm không nhận ở VD-83(a); 3 điểm mới, đều ở Tool | sửa ở 1.10. Điểm _bấm tạm dừng lúc lô cuối_: chốt ngược đề xuất, giữ `COMPLETE`, vì mọi ngày đã gửi xong và báo _đã dừng_ là sai. VD-75 C: cho EXE đọc lịch thật khi máy không có lịch, không thêm cửa sau cho test |
+
+## Lượt sửa R2 sau review R1 (27/12/2026), SPEC §14
+
+Cả ba lượt chạy Codex `gpt-6.2-sol` high, chỉ đọc.
+
+| Lượt | Bản | Kết quả | Xử lý |
+| --- | --- | --- | --- |
+| [20](20-readiness-1.11-sua-R2-codex-sol-2026-12-27.md) | 1.11 | chưa giao được, 22 điểm | viết lại §14 ở 1.12. Không nhận R-22 (phân loại lỗi SQLite theo mã): sau `D27-18` không còn đổi ngày được gửi. Chủ của thư mục cũ đã có luật ở §12.1 khoản 7, không hỏi lại Owner |
+| [21](21-readiness-1.12-sua-R2-codex-sol-2026-12-27.md) | 1.12 | 6 điểm đóng, 4 Critical, 12 Required | nhận hết, sửa ở 1.13 |
+| [22](22-readiness-1.13-sua-R2-codex-sol-2026-12-27.md), lượt cuối | 1.13 | 4 Critical, 8 Required, đều có câu thay ngắn | áp hết ở 1.14, chỉ phiên điều phối đọc lại, chưa soát độc lập. VD-74(b) ở §13 đổi mã lỗi vì mã cũ không có trong sản phẩm |
