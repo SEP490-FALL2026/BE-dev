@@ -49,7 +49,7 @@ const EXPECTED_COUNTS = {
   superAdminPlacements: 0,
   // E7 adds NV-ITOH, NV-HCN1 and NV-HCN2.
   employees: 29,
-  // D-v6-2 + FIX-1 C + R2: +1 internal app HR Portal (K5) from accepted NEW_APPLICATION proposal -> 10 active apps, 16 active plans.
+  // D-v6-2 adds HR Portal (K5). L #92 adds one ChatGPT Premium reference plan.
   catalog: { applications: 10, plans: 17, subscriptions: 8, lots: 4 },
   r52InAnAcceptedState: 1,
   singleRequests: {
@@ -133,10 +133,10 @@ const EXPECTED_COUNTS = {
   seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 2, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 28 },
   vendorAccountReview: { 'NO_ASSIGNMENT:OPEN': 2, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155 },
-  // D-v6-12: 5 contracts (MS, Claude, Figma, GitHub, Jira); 16 fixture + 3 historical + 1 GitHub period invoice = 20 total (CONFIRMED 9, SUBMITTED 9, RETURNED 2).
+  // L #102 creates the two previously missing period invoices: Jira P3 (submitted) and GitHub P2 (returned).
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 9, SUBMITTED: 9, RETURNED: 2 },
-  invoiceTasks: { 'DONE:INVOICED': 1 },
+  purchaseInvoices: { CONFIRMED: 9, SUBMITTED: 10, RETURNED: 3 },
+  invoiceTasks: { 'DONE:INVOICED': 2, 'OPEN:NONE': 1 },
   invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
   invoicesWithSnapshot: 9,
 };

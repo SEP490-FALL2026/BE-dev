@@ -6,7 +6,9 @@
 - #115 và #116 qua unit. Bỏ phép so tier cũ hoặc điều kiện cùng dòng xét duyệt đều làm test tương ứng đỏ. Đã phục hồi mã sau khi chạy.
 - #102 cho GitHub và Jira bắt đầu từ đầu tháng thứ ba trước tháng seed. Kiểm đủ 365 ngày năm 2027 và chạy PostgreSQL ngày 15/01/2027. Bước `demo.invoice-period-tasks` kết thúc `done`, toàn lượt không có bước báo `partial`. Lượt chẩn đoán trên nền F1 trả mã 4 do R44, R56, R57, R21, quyết định khuyến nghị và rà soát kho. VD-L1 tổng thể còn phải chạy lại sau khi tích hợp các phần liên quan.
 - #92 giữ năm seat Standard với giá 649.000 đ/tháng, thêm gói tham chiếu Premium 2.595.000 đ/tháng. Tổng danh mục tăng đúng một bản ghi gói. Unit catalog, giá, dự toán và kỳ hóa đơn qua 77 ca.
-- #107 chuyển ba seat từ FIN sang ITO. Tại 31/12/2026, thực chi dự kiến của FIN giảm 3.699.000 đ, ITO tăng cùng số. Chi phí seat cơ sở năm tới chuyển 14.796.000 đ giữa hai phòng. Unit nhân sự, usage và dự toán qua 62 ca. Còn kiểm bằng luồng và seed đầy đủ.
+- #107 chuyển ba seat từ FIN sang ITO. Tại 31/12/2026, thực chi dự kiến của FIN giảm 3.699.000 đ, ITO tăng cùng số. Chi phí seat cơ sở năm tới chuyển 14.796.000 đ giữa hai phòng. Unit nhân sự, usage và dự toán qua 62 ca. Luồng demo qua 71 ca, 9 ca skip.
+- #145 VD-5 có thuê bao lịch sử vẫn ở trạng thái `ACTIVE` nhưng đã ghi `closed_at`. PostgreSQL trả đúng hai admin hợp lệ. Bỏ lọc `closedAt: null` làm kết quả có ba admin, test đỏ. Đã phục hồi mã sau khi chạy.
+- CI của bộ seed chạy chậm xác nhận #102 tạo thêm đúng hai chứng từ kỳ mà fixture yêu cầu. Jira P3 thêm một `SUBMITTED` và một tác vụ `DONE:INVOICED`. GitHub P2 thêm một `RETURNED` và một tác vụ `OPEN:NONE`. Hai lượt seed chạy lại kiểm các số đếm mới với cùng dữ liệu.
 
 ## L #98 — lịch xếp phòng và tiền seat-tháng của seed
 

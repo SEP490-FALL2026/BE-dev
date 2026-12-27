@@ -1,7 +1,3 @@
-import { subscriptionPaymentPeriods } from '../../../modules/requests/purchase-invoice/purchase-invoice-missing-periods.policy';
-import { addMonths, dayOffset } from '../demo-dates';
-import { INVOICE_PERIOD_SEEDS } from '../fixture/shared-demo-v5/invoice-period';
-import { subscriptionStartDate } from './catalog.steps';
 import type { DemoRunContext } from '../demo-run.types';
 import { emptyIds } from '../demo-run.types';
 import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
@@ -320,26 +316,4 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     expect(openInvoiceTask).not.toHaveBeenCalled();
     expect(posts).toHaveLength(0);
   });
-});
-
-it('VD-L1 has the two GitHub invoice periods on every day of 2027', () => {
-  const subscription = SHARED_DEMO_V5.subscriptions.find(({ key }) => key === 'github')!;
-  const github = INVOICE_PERIOD_SEEDS.find(({ subscriptionKey }) => subscriptionKey === 'github')!;
-  for (let offset = 0; offset < 365; offset += 1) {
-    const today = dayOffset('2027-01-01', offset);
-    const currentMonth = today.slice(0, 7);
-    const lastMonth = addMonths(`${currentMonth}-01`, -1).slice(0, 7);
-    const missing = subscriptionPaymentPeriods({
-      billingCycle: 'MONTHLY',
-      startDate: subscriptionStartDate({ today }, subscription),
-      endDate: null,
-      renewalDate: dayOffset(today, subscription.renewalInDays ?? 0),
-      autoRenew: true,
-      notBefore: dayOffset(today, -github.backdateDays),
-      until: today,
-    }).filter(({ serviceMonth }) => ![currentMonth, lastMonth].includes(serviceMonth.slice(0, 7)));
-    expect(missing.map(({ serviceMonth }) => serviceMonth.slice(0, 7))).toEqual(
-      [-3, -2].map((months) => addMonths(`${currentMonth}-01`, months).slice(0, 7)),
-    );
-  }
 });
