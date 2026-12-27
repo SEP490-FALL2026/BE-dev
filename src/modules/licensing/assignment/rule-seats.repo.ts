@@ -44,7 +44,7 @@ export class RuleSeatsRepo {
   async listOpen(
     filter: { asOf: BusinessDate; applicationIds?: readonly string[]; employeeIds?: readonly string[] },
     tx?: DbTx,
-  ): Promise<RuleSeat[]> {
+  ): Promise<Array<Omit<RuleSeat, 'workspaceId'>>> {
     const db = tx ?? this.prisma;
     const day = toDateColumn(filter.asOf);
     const rows = await db.licenseAssignment.findMany({

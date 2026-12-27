@@ -20,7 +20,7 @@ export interface VendorSourceFacts {
   coverageFrom: BusinessDate;
   coverageTo: BusinessDate;
   /** The days each confirmed report covers, oldest first: the days between two reports that no report covers are not covered (`FR-4.14a`(3)). */
-  windows: Array<{ from: BusinessDate; to: BusinessDate }>;
+  windows: Array<{ from: BusinessDate; to: BusinessDate; workspaceId: string | null }>;
 }
 
 export interface VendorDay {
@@ -71,14 +71,15 @@ export class UsageEvidenceRepo {
         cap_event_detail: boolean;
         coverage_from: string;
         coverage_to: string;
-        windows: Array<{ from: string; to: string }>;
+        windows: VendorSourceFacts['windows'];
       }>
     >`
       SELECT s.id, s.name, s.report_shape::text AS report_shape, s.template, s.activity_definition,
              s.definition_strictness::text AS definition_strictness,
              s.evidence_direction::text AS evidence_direction, s.cap_member_list, s.cap_last_activity, s.cap_event_detail,
              to_char(min(i.coverage_from), 'YYYY-MM-DD') AS coverage_from, to_char(max(i.coverage_to), 'YYYY-MM-DD') AS coverage_to,
-             json_agg(json_build_object('from', to_char(i.coverage_from, 'YYYY-MM-DD'), 'to', to_char(i.coverage_to, 'YYYY-MM-DD')) ORDER BY i.coverage_from, i.coverage_to) AS windows
+             json_agg(json_build_object('from', to_char(i.coverage_from, 'YYYY-MM-DD'), 'to', to_char(i.coverage_to, 'YYYY-MM-DD'),
+                        'workspaceId', i.workspace_id) ORDER BY i.coverage_from, i.coverage_to, i.id) AS windows
         FROM usage_sources s
         JOIN usage_imports i ON i.source_id = s.id AND i.status = 'COMPLETED'
        WHERE s.application_id = ${applicationId}::uuid

@@ -15,6 +15,7 @@ import {
 } from '../vendor-import.errors';
 import { VendorImportRepo } from '../vendor-import.repo';
 import type { ImportRecord, ImportResult, NoticeMode, StoredRow } from '../vendor-import.types';
+import { ImportWorkspaceService } from '../workspace/import-workspace.service';
 import {
   daysToWrite,
   planOverlaps,
@@ -49,6 +50,7 @@ export class VendorImportWriteService {
     private readonly catalog: CatalogApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly listeners: UsageImportListeners,
+    private readonly workspaces: ImportWorkspaceService,
   ) {}
 
   /** The rows judged again, or the reason the confirmation cannot go on: stale, event types nobody sorted, the holders not told. */
@@ -63,8 +65,16 @@ export class VendorImportWriteService {
       throw new UsageImportPreviewStaleError(current.previewVersion, []);
     }
 
+    const today = await this.organizationReads.businessToday(undefined, tx);
+    const serving = await this.workspaces.servingOf(source.applicationId, today, tx);
     await this.previews.requireRoster(
-      { source, rosterImportId: current.rosterImportId, coverageTo: current.coverageTo },
+      {
+        source,
+        rosterImportId: current.rosterImportId,
+        coverageTo: current.coverageTo,
+        workspaceId: current.workspaceId,
+        serving,
+      },
       tx,
     );
 
@@ -99,7 +109,13 @@ export class VendorImportWriteService {
       identifierType: source.identifierType,
       days: daysToWrite(fresh),
     });
-    const daysSuperseded = await this.shareDays(tx, current, source.template.columns.activityAmount !== undefined);
+    const serving = await this.workspaces.servingOf(source.applicationId, today, tx);
+    const daysSuperseded = await this.shareDays(
+      tx,
+      current,
+      source.template.columns.activityAmount !== undefined,
+      serving,
+    );
     const now = new Date();
     const people = await this.people.record(
       tx,
@@ -143,12 +159,19 @@ export class VendorImportWriteService {
   }
 
   /** The days two reports of the source both cover go to the one that covers later; the other keeps them marked as given up (`US-08-07` AC-3). */
-  private async shareDays(tx: DbTx, current: ImportRecord, windowed: boolean): Promise<number> {
+  private async shareDays(
+    tx: DbTx,
+    current: ImportRecord,
+    windowed: boolean,
+    serving: readonly { id: string }[],
+  ): Promise<number> {
     const others = await this.repo.completedOverlapping(tx, {
       sourceId: current.sourceId,
       from: current.coverageFrom,
       to: current.coverageTo,
       exceptId: current.id,
+      workspaceId: current.workspaceId,
+      serving,
     });
     if (windowed) {
       let superseded = 0;

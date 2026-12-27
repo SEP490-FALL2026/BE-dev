@@ -40,6 +40,7 @@ export function toImportView(record: ImportRecord): ImportView {
   return {
     id: record.id,
     sourceId: record.sourceId,
+    workspaceId: record.workspaceId,
     rosterImportId: record.rosterImportId,
     format: record.format,
     status: record.status,
@@ -95,7 +96,14 @@ export class VendorImportService {
    */
   async upload(
     actor: AuthenticatedPrincipal,
-    input: { sourceId: string; bytes: Buffer; coverageFrom?: string; coverageTo?: string; rosterImportId?: string },
+    input: {
+      sourceId: string;
+      bytes: Buffer;
+      coverageFrom?: string;
+      coverageTo?: string;
+      rosterImportId?: string;
+      workspaceId?: string;
+    },
   ): Promise<ImportView> {
     const organization = await this.organizationReads.getOrganization();
     if (!organization) throw new Error('A usage report was imported before installation');
@@ -107,12 +115,19 @@ export class VendorImportService {
     await this.requireResponsible(source.applicationId, actor.employeeId);
 
     const today = await this.organizationReads.businessToday();
+    const { workspaceId, serving } = await this.previews.chooseWorkspace(
+      source.applicationId,
+      input.workspaceId,
+      today,
+    );
     const { parsed, format } = this.read(input, source, application.name, today, organization.timeZone);
 
     await this.previews.requireRoster({
       source,
       rosterImportId: input.rosterImportId ?? null,
       coverageTo: parsed.window.to,
+      workspaceId,
+      serving,
     });
 
     const trackingNoticeRequired = !(await this.repo.hasCompletedForApplication(source.applicationId));
@@ -124,6 +139,7 @@ export class VendorImportService {
       const createdId = await this.repo.create(tx, {
         organizationId: organization.id,
         sourceId: source.id,
+        workspaceId,
         ...(input.rosterImportId ? { rosterImportId: input.rosterImportId } : {}),
         format,
         window: parsed.window,
@@ -137,6 +153,7 @@ export class VendorImportService {
         tx,
         usageAuditEvent(actor, organization.id, 'USAGE_IMPORT.UPLOADED', 'UsageImport', createdId, null, {
           sourceId: source.id,
+          workspaceId,
           format,
           fileFingerprint: contentHash,
           coverageFrom: parsed.window.from,

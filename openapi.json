@@ -88484,6 +88484,7 @@
                 "properties": {
                   "file": { "type": "string", "format": "binary" },
                   "sourceId": { "type": "string", "format": "uuid" },
+                  "workspaceId": { "type": "string", "format": "uuid" },
                   "rosterImportId": { "type": "string", "format": "uuid" },
                   "coverageFrom": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
                   "coverageTo": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
@@ -88819,6 +88820,28 @@
                         "code": "USAGE_IMPORT.ROSTER_INVALID",
                         "message": "The usage report cannot be imported: ROSTER_INVALID.",
                         "details": { "reason": "DATE_MISMATCH" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.WORKSPACE_REQUIRED": {
+                    "summary": "The usage report cannot be imported: WORKSPACE_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.WORKSPACE_REQUIRED",
+                        "message": "The usage report cannot be imported: WORKSPACE_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.WORKSPACE_MISMATCH": {
+                    "summary": "The usage report cannot be imported: WORKSPACE_MISMATCH.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.WORKSPACE_MISMATCH",
+                        "message": "The usage report cannot be imported: WORKSPACE_MISMATCH.",
                         "requestId": "req_example"
                       }
                     }
@@ -154565,6 +154588,13 @@
             "properties": {
               "id": { "type": "string", "format": "uuid" },
               "sourceId": { "type": "string", "format": "uuid" },
+              "workspace": {
+                "type": "object",
+                "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "nullable": true
+              },
               "rosterImportId": { "type": "string", "format": "uuid", "nullable": true },
               "format": { "type": "string", "enum": ["JSON", "CSV"] },
               "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED", "CANCELLED"] },
@@ -154675,6 +154705,7 @@
             "required": [
               "id",
               "sourceId",
+              "workspace",
               "rosterImportId",
               "format",
               "status",
@@ -154715,6 +154746,13 @@
                       "required": ["id", "name"],
                       "additionalProperties": false
                     },
+                    "workspace": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                      "required": ["id", "name"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
                     "application": {
                       "type": "object",
                       "properties": {
@@ -154747,6 +154785,7 @@
                   "required": [
                     "id",
                     "source",
+                    "workspace",
                     "application",
                     "status",
                     "format",
@@ -154900,6 +154939,13 @@
                 "properties": {
                   "id": { "type": "string", "format": "uuid" },
                   "sourceId": { "type": "string", "format": "uuid" },
+                  "workspace": {
+                    "type": "object",
+                    "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                    "required": ["id", "name"],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "rosterImportId": { "type": "string", "format": "uuid", "nullable": true },
                   "format": { "type": "string", "enum": ["JSON", "CSV"] },
                   "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED", "CANCELLED"] },
@@ -155018,6 +155064,7 @@
                 "required": [
                   "id",
                   "sourceId",
+                  "workspace",
                   "rosterImportId",
                   "format",
                   "status",
