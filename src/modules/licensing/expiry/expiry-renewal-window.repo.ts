@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
+import { SQL_NOT_PENDING_IN_PLACE } from '../seat-history/in-place-switch-pending.policy';
 
 /** A right whose renewal window is due to open: personal, open, ending within the window, with nothing following it yet. */
 export interface WindowCandidate {

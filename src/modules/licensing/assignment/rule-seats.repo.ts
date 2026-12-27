@@ -3,7 +3,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { NOT_PENDING_IN_PLACE } from './in-place-switch.repo';
+import { NOT_PENDING_IN_PLACE } from '../seat-history/in-place-switch-pending.policy';
 import type { RevocationTaskStanding, RuleSeat, RuleSeatRevocation } from '../public/licensing-ghost-seat.types';
 import type { RevocationSource } from '../public/licensing.types';
 

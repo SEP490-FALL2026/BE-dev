@@ -3,8 +3,6 @@ import { toDateColumn } from '../../../core/business-date';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 
-export { NOT_PENDING_IN_PLACE, SQL_NOT_PENDING_IN_PLACE } from '../seat-history/in-place-switch-pending.policy';
-
 const holdingOn = (day: BusinessDate): Prisma.LicenseAssignmentWhereInput => ({
   failedAt: null,
   cancelledAt: null,
