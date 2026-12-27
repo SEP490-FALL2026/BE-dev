@@ -1,7 +1,19 @@
-import { choosePoolLine, judgePurchase, workspaceChoicesOf, type PoolStock } from './shared-pool.policy';
+import {
+  choosePoolLine,
+  judgePurchase,
+  stockOfWorkspace,
+  workspaceChoicesOf,
+  type PoolStock,
+} from './shared-pool.policy';
 import { PurchaseNotAllowedError, PurchaseNotApplicableError, PurchaseReasonRequiredError } from './shared-pool.errors';
 
-const EMPTY: PoolStock = { free: 0, inRevocation: 0, freeSubscriptionIds: [], freeBySubscription: new Map() };
+const EMPTY: PoolStock = {
+  free: 0,
+  inRevocation: 0,
+  freeSubscriptionIds: [],
+  freeBySubscription: new Map(),
+  inRevocationBySubscription: new Map(),
+};
 
 describe('judgePurchase', () => {
   it('BR-MF1-09a: a grant with no purchase is not judged', () => {
@@ -10,6 +22,7 @@ describe('judgePurchase', () => {
 
   it('BR-MF1-09a: refuses a purchase while the pool still has a free seat of the plan', () => {
     const stock: PoolStock = {
+      ...EMPTY,
       free: 2,
       inRevocation: 0,
       freeSubscriptionIds: ['s1'],
@@ -91,6 +104,7 @@ describe('choosePoolLine', () => {
       isPrimaryForPlan: false,
     };
     const stock: PoolStock = {
+      ...EMPTY,
       free: 2,
       inRevocation: 0,
       freeSubscriptionIds: ['sub-2', 'sub-3'],
@@ -122,6 +136,7 @@ describe('choosePoolLine', () => {
       isPrimaryForPlan: true,
     };
     const stock: PoolStock = {
+      ...EMPTY,
       free: 0,
       inRevocation: 0,
       freeSubscriptionIds: [],
@@ -163,5 +178,34 @@ describe('workspaceChoicesOf', () => {
       { workspaceId: 'workspace-a', subscriptionId: 'a-open', freeSeats: 2 },
       { workspaceId: null, subscriptionId: 'b', freeSeats: 1 },
     ]);
+  });
+});
+
+it('VD-I1d: stock for purchasing counts free and revoking seats only in the selected workspace', () => {
+  const stock = {
+    ...EMPTY,
+    freeBySubscription: new Map([
+      ['full', 0],
+      ['local', 1],
+      ['other', 7],
+      ['legacy', 2],
+    ]),
+    inRevocationBySubscription: new Map([
+      ['full', 1],
+      ['other', 5],
+    ]),
+  };
+  const workspaces = new Map([
+    ['full', 'a'],
+    ['local', 'a'],
+    ['other', 'b'],
+    ['legacy', null],
+  ]);
+  const local = stockOfWorkspace(stock, workspaces, 'a');
+  expect(local).toMatchObject({ free: 1, inRevocation: 1, freeSubscriptionIds: ['local'] });
+  expect(stockOfWorkspace(stock, workspaces, null)).toMatchObject({
+    free: 2,
+    inRevocation: 0,
+    freeSubscriptionIds: ['legacy'],
   });
 });

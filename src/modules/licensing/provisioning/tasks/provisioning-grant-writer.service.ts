@@ -257,6 +257,7 @@ export class ProvisioningGrantWriter {
     }
     const { decision, stock } = await this.sharedPool.judgePurchase(tx, {
       planId: plan.planId,
+      subscriptionId: target.subscriptionId,
       provisioningType: plan.provisioningType,
       today,
       purchase: facts.requested,

@@ -20,6 +20,10 @@ export class WorkspaceApi {
     return this.repo.idOfSubscription(subscriptionId, tx);
   }
 
+  workspaceIdsOfSubscriptions(ids: readonly string[], tx?: DbTx): Promise<Map<string, string | null>> {
+    return this.repo.idsOfSubscriptions(ids, tx);
+  }
+
   /** Display names of these workspaces, in one read. */
   namesOf(workspaceIds: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
     return this.repo.namesOf(workspaceIds, tx);

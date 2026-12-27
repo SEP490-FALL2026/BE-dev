@@ -293,6 +293,16 @@ export class WorkspaceRepo {
     return row?.workspaceId ?? null;
   }
 
+  /** Workspace of each existing subscription, including periods that no longer serve grants. */
+  async idsOfSubscriptions(ids: readonly string[], tx?: DbTx): Promise<Map<string, string | null>> {
+    if (ids.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).subscription.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, workspaceId: true },
+    });
+    return new Map(rows.map(({ id, workspaceId }) => [id, workspaceId]));
+  }
+
   /** Display names keyed by id for these workspaces (absent ids are omitted). */
   async namesOf(ids: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();

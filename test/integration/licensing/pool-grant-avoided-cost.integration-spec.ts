@@ -13,6 +13,16 @@ const h = new ProvisioningHarness();
 describe('the cost avoided by a grant from the pool, and the grant that names no subscription (integration, real PostgreSQL)', () => {
   let counter = 0;
   const person = () => h.person(`E-AV-${(counter += 1)}`);
+  const secondWorkspaceSubscription = async (planId: string) =>
+    declareSubscription(h.ctx, h.it1.accessToken, {
+      planId,
+      kind: 'TERM',
+      billingCycle: 'MONTHLY',
+      unitPrice: { amount: '1000000', currency: 'VND' },
+      purchasedQuantity: 1,
+      startDate: '2026-01-05',
+      workspaceId: await h.secondWorkspaceFor(planId),
+    });
   const avoided = async (taskId: string) =>
     (
       await h.ctx.sql.query<{
@@ -65,6 +75,61 @@ describe('the cost avoided by a grant from the pool, and the grant that names no
     await h.granted(await person(), planId);
 
     expect(await quantityOf(subscriptionId)).toBe(before);
+  });
+
+  it('VD-I1b still chooses the free line when two subscriptions serve the same workspace', async () => {
+    const older = await h.subscription(1, 'K2');
+    const planId = await h.planOf(older);
+    await h.granted(await person(), planId, { subscriptionId: older });
+    const newer = await secondWorkspaceSubscription(planId);
+    await h.ctx.sql.query(
+      `UPDATE subscription_lines SET closed_reason = 'RENEWED', closed_on = $2::date + 10 WHERE subscription_id = $1`,
+      [older, h.today()],
+    );
+    await h.ctx.sql.query(
+      `UPDATE subscriptions s SET workspace_id = older.workspace_id FROM subscriptions older
+       WHERE s.id = $1 AND older.id = $2`,
+      [newer, older],
+    );
+
+    expect((await h.granted(await person(), planId)).subscriptionId).toBe(newer);
+  });
+
+  it('VD-I1c completes a reserved grant after another workspace starts serving the plan', async () => {
+    const first = await h.subscription(1, 'K2');
+    const planId = await h.planOf(first);
+    const held = await h.granted(await person(), planId);
+    await secondWorkspaceSubscription(planId);
+
+    await worked(held.id);
+    const task = h.dataOf<{ task: { subscriptionId: string; status: string } }>(
+      await h.getTask(held.id).expect(200),
+    ).task;
+    expect(task).toMatchObject({ subscriptionId: first, status: 'COMPLETED' });
+  });
+  it('VD-I2 grants another seat for the same person and names their existing workspace in the warning', async () => {
+    const first = await h.subscription(2, 'K2');
+    const planId = await h.planOf(first);
+    const employee = await person();
+    const old = await h.granted(employee, planId, { subscriptionId: first });
+    await worked(old.id);
+    const second = await secondWorkspaceSubscription(planId);
+    const {
+      rows: [workspace],
+    } = await h.ctx.sql.query<{ id: string; name: string }>(
+      `SELECT w.id, w.name FROM subscriptions s JOIN workspaces w ON w.id = s.workspace_id WHERE s.id = $1`,
+      [first],
+    );
+    const body = { requestId: h.gate.grantable(employee, planId), subscriptionId: second };
+    const result = await h.grant(body).expect(201);
+    h.gate.answer({ status: 'ENDED' }, body.requestId);
+    const replay = await h.grant(body).expect(201);
+    expect(h.dataOf<unknown>(result)).toMatchObject({
+      task: { subscriptionId: second },
+      warnings: ['SAME_PLAN_OTHER_WORKSPACE'],
+      otherWorkspaces: [workspace],
+    });
+    expect(h.dataOf<unknown>(replay)).toMatchObject({ warnings: [], otherWorkspaces: [] });
   });
 
   it('VD-I1: a K2 grant asks for a workspace and accepts an explicit subscription', async () => {

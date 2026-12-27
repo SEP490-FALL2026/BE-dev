@@ -18,9 +18,11 @@ import type { PlanStock } from '../public/licensing.types';
 import type { SubscriptionOccupancy } from './shared-pool-capacity.repo';
 import { SharedPoolAvoidedCostRepo } from './shared-pool-avoided-cost.repo';
 import { SharedPoolCapacityRepo } from './shared-pool-capacity.repo';
+import { SharedPoolPendingRepo } from './shared-pool-pending.repo';
 import {
   choosePoolLine,
   judgePurchase,
+  stockOfWorkspace,
   workspaceChoicesOf,
   type PoolStock,
   type PurchaseDecision,
@@ -58,16 +60,19 @@ function stockFrom(
   let inRevocation = 0;
   const freeSubscriptionIds: string[] = [];
   const freeBySubscription = new Map<string, number>();
+  const inRevocationBySubscription = new Map<string, number>();
   for (const subscription of subscriptions) {
     const taken = occupancy.get(subscription.subscriptionId);
     const left = freeSeatsOfSubscription(subscription, taken, keys, ledgerSeats, today);
     free += left;
-    inRevocation += taken?.inRevocation ?? 0;
+    const revoking = taken?.inRevocation ?? 0;
+    inRevocation += revoking;
+    inRevocationBySubscription.set(subscription.subscriptionId, revoking);
     freeBySubscription.set(subscription.subscriptionId, left);
     if (left > 0) freeSubscriptionIds.push(subscription.subscriptionId);
   }
 
-  return { free, inRevocation, freeSubscriptionIds, freeBySubscription };
+  return { free, inRevocation, freeSubscriptionIds, freeBySubscription, inRevocationBySubscription };
 }
 
 function lotStockFrom(candidates: readonly LicenseLotStockItem[], requestId: string | null): PoolStock {
@@ -86,7 +91,7 @@ function lotStockFrom(candidates: readonly LicenseLotStockItem[], requestId: str
     if (available > 0) freeSubscriptionIds.push(lot.id);
   }
 
-  return { free, inRevocation: 0, freeSubscriptionIds, freeBySubscription };
+  return { free, inRevocation: 0, freeSubscriptionIds, freeBySubscription, inRevocationBySubscription: new Map() };
 }
 
 function planOccupancySlice(
@@ -118,6 +123,7 @@ export class SharedPoolService {
     private readonly lotStock: LicenseLotStockApi,
     private readonly gate: GrantRequestGateHook,
     private readonly workspaces: WorkspaceApi,
+    private readonly pending: SharedPoolPendingRepo,
   ) {}
 
   async isEnding(tx: DbTx, subscriptionId: string): Promise<boolean> {
@@ -151,7 +157,13 @@ export class SharedPoolService {
     options?: { requestId?: string | null },
   ): Promise<PoolStock> {
     if (provisioningType === 'K1') {
-      return { free: 0, inRevocation: 0, freeSubscriptionIds: [], freeBySubscription: new Map() };
+      return {
+        free: 0,
+        inRevocation: 0,
+        freeSubscriptionIds: [],
+        freeBySubscription: new Map(),
+        inRevocationBySubscription: new Map(),
+      };
     }
     if (provisioningType === 'K4') {
       return this.stockOfLots(tx, planId, options?.requestId ?? null);
@@ -460,6 +472,30 @@ export class SharedPoolService {
     };
   }
 
+  /** Pending grants in this workspace may be waiting on a previous period or have no subscription yet. */
+  async purchaseDemandOfWorkspace(tx: DbTx, input: { planId: string; subscriptionId: string; day: BusinessDate }) {
+    const stock = await this.stockOf(tx, input.planId, input.day, 'K2');
+    const pendingIds = await this.pending.subscriptionIdsOfOpenGrants(tx, input.planId);
+    const scope = await this.purchaseWorkspaceOf(tx, input.subscriptionId, stock, pendingIds);
+    return {
+      stock: scope.stock,
+      pendingCount: pendingIds.filter((id) => id === null || scope.workspaceOf.get(id) === scope.workspaceId).length,
+    };
+  }
+
+  private async purchaseWorkspaceOf(
+    tx: DbTx,
+    subscriptionId: string,
+    stock: PoolStock,
+    pendingIds: readonly (string | null)[] = [],
+  ) {
+    const workspaceId = await this.workspaces.workspaceOfSubscription(subscriptionId, tx);
+    const ids = new Set([...stock.freeBySubscription.keys(), ...pendingIds.filter((id) => id !== null)]);
+    const workspaceOf = await this.workspaces.workspaceIdsOfSubscriptions([...ids], tx);
+    workspaceOf.set(subscriptionId, workspaceId);
+    return { workspaceId, workspaceOf, stock: stockOfWorkspace(stock, workspaceOf, workspaceId) };
+  }
+
   /**
    * Whether the purchase the IT Admin asks for with a grant may be recorded (`BR-MF1-09a`, `BR-MF1-09b`), with the stock the answer was
    * read from. A K2 or K4 grant always reads the stock: the grant that buys nothing is told how many seats the other subscriptions of the plan
@@ -469,6 +505,7 @@ export class SharedPoolService {
     tx: DbTx,
     input: {
       planId: string;
+      subscriptionId: string | null;
       provisioningType: ProvisioningType;
       today: BusinessDate;
       purchase: { reason?: string } | undefined;
@@ -480,8 +517,16 @@ export class SharedPoolService {
       ? await this.stockOf(tx, input.planId, input.today, input.provisioningType, { requestId: input.requestId })
       : null;
 
+    const purchaseStock =
+      input.purchase !== undefined && input.provisioningType === 'K2' && stock !== null && input.subscriptionId !== null
+        ? (await this.purchaseWorkspaceOf(tx, input.subscriptionId, stock)).stock
+        : stock;
     return {
-      decision: judgePurchase({ provisioningType: input.provisioningType, purchase: input.purchase, stock }),
+      decision: judgePurchase({
+        provisioningType: input.provisioningType,
+        purchase: input.purchase,
+        stock: purchaseStock,
+      }),
       stock,
     };
   }

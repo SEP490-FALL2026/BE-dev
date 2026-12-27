@@ -74,10 +74,19 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     await h.stop();
   });
 
-  it('BR-MF1-09a (AC-2): refuses a purchase while the pool has free seats of the plan, even in another subscription of it, and keeps the refusal', async () => {
+  it('VD-I1e refuses a purchase when a second period in the same workspace has two free seats', async () => {
     const full = await k2(1);
     await h.seat({ subscriptionId: full.subscriptionId }, code());
     const spare = await another(full.planId, { ...priced, purchasedQuantity: 2 });
+    await h.ctx.sql.query(
+      `UPDATE subscription_lines SET closed_reason = 'RENEWED', closed_on = $2::date WHERE subscription_id = $1`,
+      [spare, h.inDays(10)],
+    );
+    await h.ctx.sql.query(
+      `UPDATE subscriptions s SET workspace_id = active.workspace_id FROM subscriptions active
+       WHERE s.id = $1 AND active.id = $2`,
+      [spare, full.subscriptionId],
+    );
     const before = await rows();
     const requestId = h.gate.grantable(person(), full.planId);
 
@@ -97,6 +106,23 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
         after: { requestId, planId: full.planId, freeSeats: 2, subscriptionIds: [spare] },
       },
     ]);
+  });
+
+  it('VD-I1d buys a seat in a full workspace while another workspace has a seat free', async () => {
+    const full = await k2(1);
+    await h.seat({ subscriptionId: full.subscriptionId }, code());
+    const spare = await another(full.planId, { ...priced, purchasedQuantity: 1 });
+    const created = await h
+      .grant({
+        requestId: await h.realGrantable(person(), full.planId),
+        subscriptionId: full.subscriptionId,
+        purchase: {},
+      })
+      .expect(201);
+
+    expect(h.dataOf<{ task: { purchase: unknown } }>(created).task.purchase).toMatchObject({ kind: 'POOL_TOP_UP' });
+    expect(await quantityOf(full.subscriptionId)).toBe(2);
+    expect(await quantityOf(spare)).toBe(1);
   });
 
   it('BR-MF1-09a (AC-2): refuses a purchase while the subscription named itself has free seats', async () => {
