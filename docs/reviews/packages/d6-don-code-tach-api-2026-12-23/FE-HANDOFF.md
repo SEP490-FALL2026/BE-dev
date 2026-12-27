@@ -55,3 +55,18 @@ Không còn trả: `SUBSCRIPTION.LINES_XOR_PLAN`, `PERPETUAL_IS_LICENSE_LOT`, `S
 | Hồ sơ của tôi | `GET /me/personal-data` trả tệp JSON; 429 `PERSONAL_DATA.RATE_LIMITED` từ lần thứ sáu trong 24 giờ | Thêm nút _Tải dữ liệu của tôi_ | J |
 | Tổng quan Người duyệt chi | `GET /dashboards/spending-approver`: số đang chờ, quá hạn, tổng tiền, phiên bản ngân sách chờ duyệt, ba mục dẫn | Màn tổng quan mới | J |
 | Ngân sách phòng (Trưởng phòng) | **Đã có sẵn:** `GET /departments/{id}/budget-cycles`, `id` lấy ở `managerScope.departmentId` của `/me` | Đổi ô nhập năm thành danh sách chọn; danh sách rỗng thì ghi _chưa có kỳ ngân sách nào_; người sắp làm trưởng lấy năm từ `upcomingUnits` | J |
+## Operation ID của các route hoàn tất
+
+| Đoạn cuối route | Operation ID |
+| --- | --- |
+| `personal-completion` | `provisioningTaskCompletePersonal` |
+| `seat-completion` | `provisioningTaskCompleteSeat` |
+| `key-completion` | `provisioningTaskCompleteKey` |
+| `internal-completion` | `provisioningTaskCompleteInternal` |
+| `extension-completion` | `provisioningTaskCompleteExtension` |
+| `personal-revocation` | `provisioningTaskRevokePersonal` |
+| `seat-revocation` | `provisioningTaskRevokeSeat` |
+| `key-revocation` | `provisioningTaskRevokeKey` |
+| `internal-revocation` | `provisioningTaskRevokeInternal` |
+
+Khi nhận `PROVISIONING.COMPLETION_ROUTE_MISMATCH`, đọc `details.expected` để tìm route tương ứng. Giá trị `null` báo kiểu cấp quyền hiện tại chưa có route hoàn tất.
