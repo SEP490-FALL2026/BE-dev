@@ -116,6 +116,27 @@ export class AiUsageRepo {
     );
   }
 
+  /** Returns `tool|YYYY-MM-DD` keys whose stored post-merge `responses > 0` inside the caller's transaction. */
+  async findPositiveDays(
+    tx: DbTx,
+    registrationId: string,
+    keys: readonly { tool: AiToolKey; date: BusinessDate }[],
+  ): Promise<Set<string>> {
+    if (keys.length === 0) return new Set();
+    const rows = await tx.$queryRaw<{ tool: string; usage_date: string }[]>`
+      SELECT d.tool::text AS tool, to_char(d.usage_date, 'YYYY-MM-DD') AS usage_date
+        FROM ai_usage_days d
+        JOIN unnest(
+          ${keys.map((key) => key.tool)}::text[],
+          ${keys.map((key) => key.date)}::date[]
+        ) AS k(tool, usage_date)
+          ON d.tool = k.tool::"AiToolKey" AND d.usage_date = k.usage_date
+       WHERE d.registration_id = ${registrationId}::uuid
+         AND d.responses > 0`;
+
+    return new Set(rows.map((row) => `${row.tool}|${row.usage_date}`));
+  }
+
   private async widenUnattributedAndGeneratedAt(
     tx: DbTx,
     context: UpsertContext,

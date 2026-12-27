@@ -35,14 +35,30 @@ function build(
   current: string[] = allowed,
   options: {
     changed?: Set<string>;
+    accountChanged?: Set<string>;
+    positive?: Set<string>;
     holders?: Array<{ registrationId: string; employeeId: string; validFrom: Date; validUntil: Date | null }>;
     appMap?: Record<string, string>;
   } = {},
 ) {
   const review = { fromUnlistedTools: jest.fn().mockResolvedValue(undefined) };
-  const usage = { upsertDays: jest.fn().mockResolvedValue(options.changed ?? new Set<string>()) };
+  const positiveByUpsert = new Set<string>();
+  const usage = {
+    upsertDays: jest
+      .fn()
+      .mockImplementation((_tx: DbTx, _ctx: unknown, rows: readonly { tool: string; date: string; responses: number }[]) => {
+        for (const row of rows) if (row.responses > 0) positiveByUpsert.add(`${row.tool}|${row.date}`);
+        return Promise.resolve(options.changed ?? new Set<string>());
+      }),
+    findPositiveDays: jest
+      .fn()
+      .mockImplementation((_tx: DbTx, _regId: string, keys: readonly { tool: string; date: string }[]) => {
+        const source = options.positive ?? positiveByUpsert;
+        return Promise.resolve(new Set(keys.map((key) => `${key.tool}|${key.date}`).filter((k) => source.has(k))));
+      }),
+  };
   const accounts = {
-    store: jest.fn().mockResolvedValue(new Set<string>()),
+    store: jest.fn().mockResolvedValue(options.accountChanged ?? new Set<string>()),
     affectedPairs: jest
       .fn()
       .mockImplementation(
@@ -282,5 +298,24 @@ describe('the days of usage a collector sends and the review of the accounts at 
 
     expect(emit).toHaveBeenCalledTimes(1);
     expect(emit).toHaveBeenCalledWith(TX, { pairs: [{ applicationId: 'app-shared', employeeId: 'emp-1' }] });
+  });
+
+  it('VD-60 (unit): emits collector usage when incoming responses is 0 but stored post-merge responses is positive', async () => {
+    const { service, emit } = build(['CODEX'], ['CODEX'], {
+      accountChanged: new Set(['CODEX|2026-11-10']),
+      positive: new Set(['CODEX|2026-11-10']),
+    });
+    await service.process(
+      'credential-1',
+      {
+        generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
+        days: [{ date: '2026-11-10', tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 0, totalTokens: 0 }] }],
+      },
+      NOW,
+    );
+
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(TX, { pairs: [{ applicationId: 'app-CODEX', employeeId: 'emp-1' }] });
   });
 });

@@ -332,6 +332,40 @@ describe('AI usage account breakdown order-independent merge and persistence (in
     }
   });
 
+  it('VD-61: raising counts on an already conflicted ref updates responses as ACCEPTED while keeping email null and conflicted', async () => {
+    const { registrationId, token, acceptFromAt } = await setupMachine();
+    const day = daysAgo(4);
+    const t0 = new Date(Date.now() - 10_000).toISOString();
+    const send = (responses: number, refResponses: number, email: string) =>
+      h.sendUsage(token, {
+        generatedAt: t0,
+        acceptFromAt,
+        days: [
+          {
+            date: day,
+            tools: [
+              {
+                tool: 'CODEX',
+                coverage: 'PARTIAL',
+                responses,
+                totalTokens: responses * 20,
+                accounts: [{ ref: REF_R, email, responses: refResponses, totalTokens: refResponses * 20 }],
+              },
+            ],
+          },
+        ],
+      });
+
+    await send(6, 3, 'a@saoviet.example').expect(200);
+    await send(6, 3, 'b@saoviet.example').expect(200);
+    const third = await send(8, 5, 'a@saoviet.example').expect(200);
+
+    expect(resultsOf(third)).toEqual([{ date: day, outcome: 'ACCEPTED', reasonCode: null }]);
+    expect(await accountsOf(registrationId, day)).toMatchObject([
+      { account_ref: REF_R, email: null, email_conflicted: true, responses: 5 },
+    ]);
+  });
+
   it('VD-8: per-account responses and totalTokens merge by independent field maxima in both orders', async () => {
     const { registrationId, token, acceptFromAt } = await setupMachine();
     const pairs = [

@@ -701,4 +701,57 @@ describe('Immediate pair-level collector negation for account owners (B12, real 
     // Once batch commits, weekly pass reads fresh data and negates Minh's G3
     expect(await recOf(recMinh)).toMatchObject({ state: 'CLOSED', close_reason: 'NEGATED' });
   });
+
+  it('VD-60: resending 0 responses with colleague seat email on an already positive day emits pair event, credits colleague and negates G3', async () => {
+    const app = await h.usageApp();
+    const lan = await nextPerson('M1-60L');
+    const minh = await nextPerson('M1-60M');
+    const minhSeatEmail = `minh-seat-only-${seq}@acme.vn`;
+    await h.seatsOn(app.subscriptionId!, [
+      { code: lan.code, grantedOn: usableOn() },
+      { code: minh.code, account: minhSeatEmail, grantedOn: usableOn() },
+    ]);
+    await publishAllowlist([{ tool: 'CODEX', applicationId: app.applicationId }]);
+    const colLan = await enrollCollector(lan.employeeId);
+    const recMinh = await seedG3({ employeeId: minh.employeeId, applicationId: app.applicationId });
+
+    // First send: Lan's machine reports 6 responses under ref(61) without email
+    await sendBatch(colLan.token, colLan.acceptFromAt, [
+      {
+        date: dayRecent(),
+        tools: [
+          {
+            tool: 'CODEX',
+            coverage: 'PARTIAL',
+            responses: 6,
+            totalTokens: 600,
+            accounts: [{ ref: refAt(61), email: null, responses: 6, totalTokens: 600 }],
+          },
+        ],
+      },
+    ]).expect(200);
+
+    // Second send: same day, 0 responses on tool and ref(61), now carrying Minh's seat-only email
+    const emitSpy = jest.spyOn(h.ctx.app.get(CollectorUsageListeners), 'emit');
+    const resend = await sendBatch(colLan.token, colLan.acceptFromAt, [
+      {
+        date: dayRecent(),
+        tools: [
+          {
+            tool: 'CODEX',
+            coverage: 'PARTIAL',
+            responses: 0,
+            totalTokens: 0,
+            accounts: [{ ref: refAt(61), email: minhSeatEmail, responses: 0, totalTokens: 0 }],
+          },
+        ],
+      },
+    ]).expect(200);
+
+    expect(h.dataOf<{ results: Array<{ outcome: string }> }>(resend).results[0].outcome).toBe('ACCEPTED');
+    const emittedPairs = emitSpy.mock.calls.flatMap(([, payload]) => payload.pairs as CollectorUsagePair[]);
+    expect(emittedPairs).toContainEqual({ applicationId: app.applicationId, employeeId: minh.employeeId });
+    expect(await activeDaysOf(app.applicationId, minh.employeeId)).toEqual([dayRecent()]);
+    expect(await recOf(recMinh)).toMatchObject({ state: 'CLOSED', close_reason: 'NEGATED' });
+  });
 });
