@@ -640,5 +640,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D27-21 | Tool: câu hỏi riêng cho một công cụ, nhân viên đã đồng ý nhưng lượt bị hủy trước khi gửi vì thông tin phiên vừa đổi | **Hỏi lại ngay** đúng câu đó, tick trống; cùng cách với D27-20 |
 | D27-22 | Tool: lịch 17:00 còn sót từ người dùng trước, người mới ghi danh trên cùng máy | **Để người mới tự trả lời.** App không ghi _Có_, không đổi lịch sang người mới; mục Lịch báo còn lịch cũ |
 | D27-23 | Tool: đã gửi xong, máy chủ từ chối một ngày, nhân viên bấm _Tạm dừng_ trước khi dựng báo cáo | **Giữ kết quả _gửi một phần_**; tạm dừng áp từ lượt sau |
+| D27-24 | Tool: số liệu đã gửi đủ nhưng tạo báo cáo HTML trên máy bị hỏng, vd. ổ đầy | **Kết quả vẫn là đã gửi đủ**, màn thêm câu _Chưa tạo được báo cáo mới_, tệp trạng thái có dấu lỗi báo cáo |
+| D27-25 | Mức sửa lỗi của Tool sau review R3, và lúc sửa phần nạp dữ liệu demo năm 2027 (bảo vệ từ 08/01/2027) | **Sửa hết mọi lỗi**, giữ `D22-13`. Sửa seed vẫn **chờ hết Đợt 6** (`D27-12`) |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

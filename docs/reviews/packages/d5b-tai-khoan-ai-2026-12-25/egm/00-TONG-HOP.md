@@ -350,3 +350,12 @@ Codex `gpt-6.2-sol` high, chỉ đọc.
 | --- | --- | --- | --- |
 | [24](24-readiness-1.17-sua-R3-codex-sol-2026-12-27.md) | 1.17 | 9 Required | nhận hết, sửa ở 1.18 |
 | [25](25-readiness-1.18-sua-R3-codex-sol-2026-12-27.md) | 1.18 | 7/9 điểm cũ đóng phần luật; còn 10 Required, đều có câu thay ngắn | áp hết ở 1.19, chỉ phiên điều phối đọc lại, chưa soát độc lập |
+
+## Soát §16 (lượt sửa R4), 27/12/2026
+
+Codex `gpt-6.2-sol` high, chỉ đọc.
+
+| Lượt | Bản | Kết quả | Xử lý |
+| --- | --- | --- | --- |
+| [26](26-readiness-1.20-sua-R4-codex-sol-2026-12-27.md) | 1.20 | 1 Critical, 10 Required | R-01 không nhận: prompt ghi 1.21 vì đó là bản sẽ vào `dev`. Mười điểm còn lại nhận hết, sửa ở 1.21 |
+| [27](27-readiness-1.21-sua-R4-codex-sol-2026-12-27.md) | 1.21 | 5/10 điểm cũ đóng hẳn, 6 Required, đều có câu thay ngắn | áp hết ở 1.22, chỉ phiên điều phối đọc lại, chưa soát độc lập |
