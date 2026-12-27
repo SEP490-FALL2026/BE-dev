@@ -90,19 +90,19 @@ describe('the month the latest review closes (T9b)', () => {
   });
 });
 
-/**
- * What the first real seed showed (CP1, 18/11): a person the seed creates is placed from the day of the seed, so no seat has cost any department a month that
- * already ended and the review lines show spent = 0. What a department has is what its requests hold and wait for.
- */
 describe('what a department is expected to have spent, held and waiting (expectedOf)', () => {
   it('counts the seats of the pool through the month before the day of the seed', () => {
     expect(expectedOf(F, 'FIN', '2026-11-17')).toMatchObject({ month: 10 });
     expect(expectedOf(F, 'FIN', '2026-10-01')).toMatchObject({ month: 9 });
   });
 
-  it('charges no seat for a month that ended before the day of the seed: its holder was placed in the department that day', () => {
-    for (const department of ['ENG', 'ITO', 'DES', 'FIN']) {
-      for (const today of DAYS) expect(expectedOf(F, department, today).spentThrough).toBe(0);
+  it.each([
+    ['2026-11-17', { ENG: 6_471_000, ITO: 10_722_097, DES: 5_628_000, FIN: 9_588_000 }],
+    ['2026-10-01', { ENG: 8_628_000, ITO: 14_441_290, DES: 7_504_000, FIN: 12_867_333 }],
+    ['2026-12-31', { ENG: 6_471_000, ITO: 10_501_667, DES: 5_628_000, FIN: 9_588_000 }],
+  ])('charges the actual days from the grant through the last closed month at %s', (today, spent) => {
+    for (const [department, total] of Object.entries(spent)) {
+      expect(expectedOf(F, department, today).spentThrough).toBe(total);
     }
   });
 

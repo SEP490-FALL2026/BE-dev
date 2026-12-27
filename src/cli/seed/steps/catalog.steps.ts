@@ -251,12 +251,12 @@ interface SubscriptionRow {
 }
 
 /** Seats the baseline files put in the subscription, counted from the fixture. */
-export function baselineSeatsOf(ctx: DemoRunContext, subscriptionKey: string): number {
+export function baselineSeatsOf(ctx: Pick<DemoRunContext, 'fixture'>, subscriptionKey: string): number {
   return ctx.fixture.seats.filter((seat) => seat.subscription === subscriptionKey).length;
 }
 
 function lineQuantityOf(
-  ctx: DemoRunContext,
+  ctx: Pick<DemoRunContext, 'fixture'>,
   subscriptionKey: string,
   line: DemoSubscriptionLine,
   index: number,
@@ -267,7 +267,7 @@ function lineQuantityOf(
 }
 
 /** What is bought: the baseline seats and the free ones, the sum of `lines[]`, or the number the fixture names for a plan with no baseline file. */
-export function purchasedQuantityOf(ctx: DemoRunContext, subscription: DemoSubscription): number {
+export function purchasedQuantityOf(ctx: Pick<DemoRunContext, 'fixture'>, subscription: DemoSubscription): number {
   if (subscription.lines) {
     return subscription.lines.reduce(
       (total, line, index) => total + lineQuantityOf(ctx, subscription.key, line, index),

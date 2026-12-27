@@ -179,7 +179,7 @@ const PERSONNEL: DemoPersonnelEvent[] = [
   // Leaves suddenly today and nobody has handled it (MF-2): the record blocks access at once (BLOCK_NOW), the rights and the machine wait for IT. It comes after R51
   // and R52, which he sent, and the system closes R52 afterwards.
   { kind: 'OFFBOARDING', employee: 'NV-ENG6' },
-  // ITO -> ENG effective today (MF-3, `placedDaysAgo` of NV-ITO1): phase REVOKING immediately, R53 is closed.
+  // ITO -> ENG effective today (MF-3, NV-ITO1 is placed from his hire date): phase REVOKING immediately, R53 is closed.
   { kind: 'TRANSFER', employee: 'NV-ITO1', toDepartment: 'ENG', effectiveInDays: 0 },
   // Transfer DES -> FIN effective in 7 days (>= D0+3b demo window, FIX-1 D); he has no open Request.
   { kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 7 },

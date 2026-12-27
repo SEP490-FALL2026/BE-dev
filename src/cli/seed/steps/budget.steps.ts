@@ -12,7 +12,6 @@ import {
   tightBaseFor,
   tightPlanFor,
 } from './budget-targets';
-import { subscriptionPrimaryPlan } from './catalog.steps';
 import { uploadBudgetFile } from './file-kit';
 import { financePerson, money } from './finance-kit';
 
@@ -392,25 +391,8 @@ async function currentYear(ctx: DemoRunContext): Promise<StepOutcome> {
   });
 
   const outcome = summarize(await runYearPlans(ctx, year, entries));
-  if (ctx.mode === 'apply' && outcome.status !== 'conflict' && ctx.accounts.markClosedSeatMonths) {
-    const closedMonth = lastClosedMonth(ctx.today);
-    if (closedMonth >= 1) {
-      const k2Plans = new Set(
-        ctx.fixture.applications.flatMap((app) =>
-          app.plans.filter((plan) => plan.provisioningType === 'K2').map((plan) => plan.key),
-        ),
-      );
-      const k2SubscriptionIds = ctx.fixture.subscriptions
-        .filter((sub) => k2Plans.has(subscriptionPrimaryPlan(sub)))
-        .flatMap((sub) => {
-          const id = ctx.ids.subscriptions?.get(sub.key);
-
-          return id ? [id] : [];
-        });
-      if (k2SubscriptionIds.length > 0) {
-        await ctx.accounts.markClosedSeatMonths(year, closedMonth, k2SubscriptionIds);
-      }
-    }
+  if (ctx.mode === 'apply' && outcome.status !== 'conflict') {
+    await ctx.accounts.chargeClosedSeatMonths?.(year, lastClosedMonth(ctx.today));
   }
 
   return outcome;

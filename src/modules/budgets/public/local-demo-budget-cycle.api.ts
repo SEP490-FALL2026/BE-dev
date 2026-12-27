@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CycleRepo } from '../cycle/cycle.repo';
+import { SeatMonthService } from '../seat-month/seat-month.service';
 
 /**
  * Local-only budget cycle deadline move for the demo seed CLI, declared only in `BudgetsLocalSeedFacadeModule` and loaded by the seed graph: the seed
@@ -9,7 +10,10 @@ import { CycleRepo } from '../cycle/cycle.repo';
  */
 @Injectable()
 export class LocalDemoBudgetCycleApi {
-  constructor(private readonly cycles: CycleRepo) {}
+  constructor(
+    private readonly cycles: CycleRepo,
+    private readonly seatMonths: SeatMonthService,
+  ) {}
 
   /**
    * Locks the cycle row for `year`, sets its `submissionDeadline`, and returns the id of the cycle with the deadline it had (or `null` if absent).
@@ -27,31 +31,13 @@ export class LocalDemoBudgetCycleApi {
     return { id: cycle.id, previous: cycle.submissionDeadline };
   }
 
-  /**
-   * Seeds idempotent `seat_month_runs` marks (`rows = 0`, `skipDuplicates`) for closed months `1..upToMonth` of `year`
-   * before seeded requests run spend checks, matching `runningUncommitted`'s W3-08 formula (`budget-targets.ts`);
-   * `demo.budget-reviews` later recalculates real `rows` via `SeatMonthService.chargeMonth`.
-   */
-  async markClosedSeatMonths(
-    tx: DbTx,
-    organizationId: string,
-    year: number,
-    upToMonth: number,
-    subscriptionIds: readonly string[],
-  ): Promise<number> {
-    if (upToMonth < 1 || subscriptionIds.length === 0) return 0;
-    const now = new Date();
-    const data = subscriptionIds.flatMap((subscriptionId) =>
-      Array.from({ length: upToMonth }, (_, index) => ({
-        organizationId,
-        subscriptionId,
-        month: new Date(Date.UTC(year, index, 1)),
-        rows: 0,
-        completedAt: now,
-      })),
-    );
-    const created = await tx.seatMonthRun.createMany({ data, skipDuplicates: true });
-
-    return created.count;
+  /** Charges each closed month through the normal transactional seat-month path. */
+  async chargeClosedSeatMonths(year: number, upToMonth: number): Promise<number> {
+    let rows = 0;
+    for (let month = 1; month <= upToMonth; month++) {
+      const result = await this.seatMonths.chargeMonth(`${year}-${String(month).padStart(2, '0')}-01`);
+      rows += result.rows;
+    }
+    return rows;
   }
 }

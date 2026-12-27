@@ -1,5 +1,5 @@
 import type { AuditApi } from '../../audit/public/audit.api';
-import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
+import type { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
 import type { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import type { OrganizationHistoryApi } from '../../organization/public/organization-history.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -155,10 +155,19 @@ describe('SeatMonthSubscriptionService.charge', () => {
       ]),
     };
     const periods = {
-      linesOfSubscription: jest.fn().mockResolvedValue([
-        { id: 'l-1', planId: 'plan-std', monthlyUnitPriceMinor: 500_000n, closedReason: null },
-        { id: 'l-2', planId: 'plan-prm', monthlyUnitPriceMinor: 2_500_000n, closedReason: null },
-      ]),
+      linesOfSubscriptions: jest.fn((ids: string[]) =>
+        Promise.resolve(
+          new Map([
+            [
+              ids[0],
+              [
+                { id: 'l-1', planId: 'plan-std', monthlyUnitPriceMinor: 500_000n, closedReason: null },
+                { id: 'l-2', planId: 'plan-prm', monthlyUnitPriceMinor: 2_500_000n, closedReason: null },
+              ],
+            ],
+          ]),
+        ),
+      ),
       getPurchaseFacts: jest.fn().mockResolvedValue([{ monthlyPriceMinor: null }]),
     };
     const service = new SeatMonthSubscriptionService(
@@ -177,7 +186,7 @@ describe('SeatMonthSubscriptionService.charge', () => {
         getOrganization: () => Promise.resolve({ id: 'org' }),
         getUnitCostCenterIds: () => Promise.resolve(new Map([['d-1', 'cc-1']])),
       } as unknown as OrganizationReadApi,
-      periods as unknown as SubscriptionPeriodApi,
+      periods as unknown as CatalogPricingApi,
       { lockOfRequest: jest.fn().mockResolvedValue([]), lockById: jest.fn() } as unknown as CommitmentRepo,
       { lockOfCommitment: jest.fn().mockResolvedValue([]) } as unknown as CommitmentMonthFacadeService,
       { record: () => Promise.resolve() } as unknown as AuditApi,

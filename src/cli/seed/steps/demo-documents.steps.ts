@@ -422,24 +422,27 @@ async function oneInvoice(
 }
 
 /**
- * Builds historical CONFIRMED monthly invoices so company spend matches ended shared-pool unallocated cost
- * within <= 5% (VD-3), while leaving P3/P2 open for `demo.invoice-period-tasks` (GitHub, Jira) and staying well under the 20-OTP/hr cap.
+ * Records the demo's paid prior service periods independently of the seat charges.
+ * GitHub and Jira keep the unpaid periods used by `demo.invoice-period-tasks`.
+ * Claude has no historical seat charges in this fixture.
  */
 function historicalInvoiceSpecs(ctx: DemoRunContext): DemoInvoice[] {
   const currentMonth = ctx.today.slice(0, 7);
   const specs: DemoInvoice[] = [];
-  const targets: ReadonlyArray<{ subKey: string; offset: number }> = [
-    { subKey: 'github', offset: -1 },
-    { subKey: 'chatgpt', offset: -2 },
-    { subKey: 'google-workspace', offset: -2 },
+  const targets = [
+    { subKey: 'github', offset: -1, prefix: 'W10' },
+    { subKey: 'chatgpt', offset: -2, prefix: 'W10' },
+    { subKey: 'google-workspace', offset: -2, prefix: 'W10' },
+    ...['canva', 'figma', 'm365'].flatMap((subKey) => [-3, -2].map((offset) => ({ subKey, offset, prefix: 'L98' }))),
+    ...['chatgpt', 'google-workspace'].map((subKey) => ({ subKey, offset: -3, prefix: 'L98' })),
   ];
-  for (const { subKey, offset } of targets) {
+  for (const { subKey, offset, prefix } of targets) {
     const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === subKey);
     if (!sub || sub.billingCycle !== 'MONTHLY') continue;
     const month = invoiceMonth(ctx, offset);
     if (month < subscriptionStartDate(ctx, sub).slice(0, 7) || month >= currentMonth) continue;
     specs.push({
-      number: `W10-HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`,
+      number: `${prefix}-HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`,
       subscription: sub.key,
       quantity: purchasedQuantityOf(ctx, sub),
       serviceMonthOffset: offset,

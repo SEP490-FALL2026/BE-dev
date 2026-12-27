@@ -21,7 +21,7 @@ export interface AuditActionCallee {
 
 export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
   { file: 'catalog/catalog-audit-event.mapper.ts', name: 'catalogAuditEvent', line: 7, actionParamIndex: 3 },
-  { file: 'budgets/budget/budget-facts.service.ts', name: 'budgetAuditEvent', line: 48, actionParamIndex: 3 },
+  { file: 'budgets/budget/budget-facts.service.ts', name: 'budgetAuditEvent', line: 47, actionParamIndex: 3 },
   { file: 'finance/finance-audit-event.mapper.ts', name: 'financeAuditEvent', line: 5, actionParamIndex: 3 },
   { file: 'devices/devices-audit-event.mapper.ts', name: 'devicesEvent', line: 18, actionParamIndex: 3 },
   { file: 'licensing/licensing-audit-event.mapper.ts', name: 'licensingAuditEvent', line: 10, actionParamIndex: 3 },
@@ -95,7 +95,7 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
     actionParamIndex: 2,
   },
   { file: 'installation/public/installation.api.ts', name: 'record', line: 83, actionParamIndex: 2 },
-  { file: 'installation/public/demo-accounts.api.ts', name: 'record', line: 341, actionParamIndex: 1 },
+  { file: 'installation/public/demo-accounts.api.ts', name: 'record', line: 332, actionParamIndex: 1 },
   { file: 'operating-parameters/non-working-dates.service.ts', name: 'record', line: 134, actionParamIndex: 4 },
   {
     file: 'optimization/usage-rules/threshold/usage-rules-threshold.service.ts',
