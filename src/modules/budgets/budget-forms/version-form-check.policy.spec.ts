@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+﻿import ExcelJS from 'exceljs';
 import type { ProposalFormLine } from '../budget/budget.dto';
 import { checkVersionForm } from './version-form-check.policy';
 import { readVersionForm } from './version-form-reader.policy';
@@ -87,6 +87,24 @@ describe('checkVersionForm (BM-12)', () => {
     expect(result.problems).toEqual([
       expect.objectContaining({ kind: 'UNKNOWN_LINE_CODE', row: 10, actual: 'CP-Notion' }),
     ]);
+  });
+
+  it('trims surrounding spaces before matching a BM-10 line code', async () => {
+    const result = await check((sheet) => {
+      sheet.getCell('A11').value = ' BM10-6 ';
+    });
+    expect(result.problems).toEqual([]);
+    expect(result.lines).toContainEqual(expect.objectContaining({ lineCode: 'BM10-6', source: 'PROPOSAL' }));
+  });
+
+  it.each([
+    ['A10', 'cp-Notion', 'UNKNOWN_LINE_CODE'],
+    ['A11', 'BM10-', 'UNKNOWN_LINE_CODE'],
+  ])('keeps the existing validation of line code %s = %s', async (cell, code, expected) => {
+    const result = await check((sheet) => {
+      sheet.getCell(cell).value = code;
+    });
+    expect(result.problems.map(({ kind }) => kind)).toContain(expected);
   });
 
   it('C-7 compares the form reserve with the version reserve', async () => {

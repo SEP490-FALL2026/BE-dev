@@ -136,6 +136,25 @@ export const newApplicationAcceptanceOpenApiSchema = (() => {
   return schema;
 })();
 
+export const departmentSoftwareAcceptanceExamples = {
+  CATALOG: { summary: 'Chấp nhận đề xuất từ danh mục', value: {} },
+  NEW_APPLICATION: {
+    summary: 'Chấp nhận đề xuất phần mềm mới',
+    value: {
+      applicationId: '37f4cd09-277b-45aa-832f-af1991d5a3bf',
+      planId: '486977bb-649b-44be-9c74-a2b4a26afc52',
+      review: {
+        adminConsole: true,
+        sso: true,
+        memberExport: true,
+        controlLevel: 'FULL',
+        securityEvidence: 'SOC2',
+        dataLocation: 'Singapore',
+      },
+    } satisfies z.input<typeof newApplicationAcceptanceBodySchema>,
+  },
+};
+
 /** The rejection of a proposal: the reason is required (`QĐ-110t`). */
 export const softwareProposalRejectionBodySchema = z.strictObject({ reason: reasonSchema });
 

@@ -357,18 +357,28 @@ describe('proposal acceptance body contract (X1)', () => {
     }) => {
       const requestBody = doc.paths?.['/api/v1/department-software-proposals/{id}/acceptance']?.post?.requestBody;
       expect(requestBody?.required).toBe(false);
-      expect(requestBody?.description).toBe(
-        'Chỉ dùng cho đề xuất `NEW_APPLICATION`; đề xuất `CATALOG` không cần body, mọi body gửi kèm bị bỏ qua.',
-      );
-      const rawSchema = (
-        requestBody?.content as Record<string, { schema?: { $ref?: string } & Record<string, unknown> }> | undefined
-      )?.['application/json']?.schema;
+      expect(requestBody?.description).toContain('422 `VALIDATION_ERROR`');
+      const content = (
+        requestBody?.content as
+          | Record<
+              string,
+              { schema?: { $ref?: string } & Record<string, unknown>; examples?: Record<string, { value: unknown }> }
+            >
+          | undefined
+      )?.['application/json'];
+      const rawSchema = content?.schema;
       const schema = rawSchema?.$ref
         ? doc.components?.schemas?.[rawSchema.$ref.replace('#/components/schemas/', '')]
         : rawSchema;
       expect(schema?.anyOf).toBeUndefined();
       expect(schema?.oneOf).toBeUndefined();
       expect(schema?.required).toEqual(expect.arrayContaining(['applicationId', 'planId', 'review']));
+      expect(content?.examples?.CATALOG?.value).toEqual({});
+      expect(content?.examples?.NEW_APPLICATION?.value).toMatchObject({
+        applicationId: expect.any(String),
+        planId: expect.any(String),
+        review: { adminConsole: true, sso: true, memberExport: true, controlLevel: 'FULL' },
+      });
     };
 
     assertOperationBody(createOpenApiDocument(app) as unknown as Parameters<typeof assertOperationBody>[0]);

@@ -15,7 +15,10 @@ export type SourceKind = (typeof SOURCE_KINDS)[number];
 export const DATA_STATUSES = ['HAS_DATA', 'PARTIAL', 'NO_DATA'] as const;
 export type DataStatus = (typeof DATA_STATUSES)[number];
 
-/** The longest range a series is asked for: one report of a vendor covers at most this many days (`MAX_WINDOW_DAYS`, `INV-10`). */
+export const RANGE_BOUND_DESCRIPTION =
+  'A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused). Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).';
+
+/** Maximum number of inclusive days in a requested usage range. */
 export const MAX_RANGE_DAYS = 366;
 /** The range of a series asked for with nothing said: the last thirty days, today included. */
 export const DEFAULT_RANGE_DAYS = 30;
