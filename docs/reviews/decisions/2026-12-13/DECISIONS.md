@@ -623,5 +623,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D27-4 | Tool: gỡ ghi danh mà Windows chưa xóa được lịch, hai câu SPEC ngược nhau về nút | **Vẫn cho bấm _Không_** để xóa lại; nút _Có_ khóa |
 | D27-5 | `KPI-1`: công thức ở `D24-35` luôn ra 100 %, vì luồng chi ngoài quy trình đã bỏ (`QĐ-130b`) | **Đổi công thức** (thay `D24-35`): tiền phần mềm đã tính được cho một phòng ÷ tổng tiền phần mềm trong năm. Hệ thống vẫn tự tính (`D24-15`) |
 | D27-6 | `QĐ-155`: khi nào ghi vào `Docs` | **Một lần, sau khi review code Đợt 6** |
+| D27-7 | #141, GAP-3 và GAP-4: hai test tiền đỏ khi sang năm 2027 | **Mã đúng, sửa test.** Gói `K2` vẫn tính theo tháng lịch (`QĐ-104k`): xin 6 tháng từ 02/01 thì giữ tiền 7 tháng |
+| D27-8 | #141, GAP-2: mười suite nâng cấp gặp migration `20261231003000` chỉ chạy được trong năm 2026 | **Job CI riêng, đồng hồ cố định tháng 12/2026**; không sửa migration, không bỏ test |
+| D27-9 | #141, GAP-1: nạp seed demo từ 01/01/2027 sẽ hỏng (ngân sách phòng Kỹ thuật cố định, thuê bao không bắt đầu trước 01/01) | **Hai bước:** trước 01/01 các suite seed và job `flows` chạy tạm ở đồng hồ 2026; seed sửa ở **Đợt 7**, khi làm lại cả seed (dùng được cho năm sau) và CI (nhanh hơn, vẫn giữ các luồng, ca và ngoại lệ quan trọng). Trong lúc chờ không nạp lại demo trên VPS sau 31/12 |
+| D27-10 | Chữ của `QĐ-155` | **Duyệt cả 17 dòng** (27/12), sửa chữ năm dòng cho khớp SPEC; ghi vào `Docs` theo `D27-6` |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
