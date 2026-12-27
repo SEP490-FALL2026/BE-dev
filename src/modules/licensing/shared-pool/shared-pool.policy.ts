@@ -1,4 +1,5 @@
 import type { PoolSubscription } from '../../catalog/public/catalog.types';
+import type { WorkspaceChoice } from './shared-pool.types';
 import { PurchaseNotAllowedError, PurchaseNotApplicableError, PurchaseReasonRequiredError } from './shared-pool.errors';
 
 type ProvisioningType = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
@@ -73,4 +74,23 @@ export function choosePoolLine(candidates: readonly PoolSubscription[], stock: P
   pool.sort(compareLineCandidate);
 
   return pool[0] ?? null;
+}
+
+/** Groups all serving lines, including the group of subscriptions without a workspace. */
+export function workspaceChoicesOf(
+  candidates: readonly PoolSubscription[],
+  stock: PoolStock,
+): WorkspaceChoice[] | null {
+  const grouped = new Map<string | null, PoolSubscription[]>();
+  for (const candidate of [...candidates].sort(compareLineCandidate)) {
+    const group = grouped.get(candidate.workspaceId) ?? [];
+    group.push(candidate);
+    grouped.set(candidate.workspaceId, group);
+  }
+  if (grouped.size < 2) return null;
+  return [...grouped].map(([workspaceId, group]) => ({
+    workspaceId,
+    subscriptionId: (choosePoolLine(group, stock) ?? group[0]).subscriptionId,
+    freeSeats: group.reduce((sum, line) => sum + (stock.freeBySubscription.get(line.subscriptionId) ?? 0), 0),
+  }));
 }

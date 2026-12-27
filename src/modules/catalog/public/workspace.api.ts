@@ -20,6 +20,11 @@ export class WorkspaceApi {
     return this.repo.idOfSubscription(subscriptionId, tx);
   }
 
+  /** Display names of these workspaces, in one read. */
+  namesOf(workspaceIds: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
+    return this.repo.namesOf(workspaceIds, tx);
+  }
+
   /** The administrators of each of these workspaces, in one read; a workspace that does not exist is absent. */
   async adminsOf(workspaceIds: readonly string[], tx?: DbTx): Promise<Map<string, WorkspaceAdminView[]>> {
     const records = await this.repo.findMany(workspaceIds, tx);

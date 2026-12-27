@@ -3,6 +3,7 @@ import type { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicenseLotReservedForRequestError } from '../../catalog/public/catalog.errors';
 import type { LicenseLotStockApi } from '../../catalog/public/license-lot-stock.api';
 import type { SeatLedgerApi } from '../../catalog/public/seat-ledger.api';
+import type { WorkspaceApi } from '../../catalog/public/workspace.api';
 import type { GrantRequestGateHook } from '../public/licensing.extension-points';
 import type { SharedPoolAvoidedCostRepo } from './shared-pool-avoided-cost.repo';
 import type { SharedPoolCapacityRepo } from './shared-pool-capacity.repo';
@@ -16,6 +17,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
       getGrantableSubscriptions: jest.fn().mockResolvedValue([
         {
           subscriptionId: 'sub-1',
+          workspaceId: null,
           subscriptionLineId: 'line-1',
           lineCreatedAt: new Date('2026-07-01T00:00:00.000Z'),
           purchasedQuantity: 5,
@@ -46,6 +48,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
         chooseAccountLot: jest.fn(),
       } as unknown as LicenseLotStockApi,
       gate,
+      {} as WorkspaceApi,
     );
 
     const stock = await service.stockOf(tx, 'plan-1', '2026-11-21', 'K2');
@@ -60,6 +63,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
       getGrantableSubscriptions: jest.fn().mockResolvedValue([
         {
           subscriptionId: 'sub-old',
+          workspaceId: null,
           subscriptionLineId: 'line-old',
           lineCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
           purchasedQuantity: 2,
@@ -67,6 +71,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
         },
         {
           subscriptionId: 'sub-new',
+          workspaceId: null,
           subscriptionLineId: 'line-new',
           lineCreatedAt: new Date('2026-06-01T00:00:00.000Z'),
           purchasedQuantity: 3,
@@ -107,6 +112,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
         chooseAccountLot: jest.fn(),
       } as unknown as LicenseLotStockApi,
       gate,
+      {} as WorkspaceApi,
     );
 
     const chosen = await service.chooseLine(tx, {
@@ -130,6 +136,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
         chooseAccountLot: jest.fn(),
       } as unknown as LicenseLotStockApi,
       { isBound: () => true, get: () => ({ reservedForRequestLots: jest.fn() }) } as unknown as GrantRequestGateHook,
+      {} as WorkspaceApi,
     );
 
     expect(await service.chooseLine(tx, { planId: 'plan-k1', provisioningType: 'K1', today: '2026-11-21' })).toBeNull();
@@ -148,6 +155,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
             [
               {
                 subscriptionId: 'sub-full',
+                workspaceId: null,
                 subscriptionLineId: 'line-full',
                 lineCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
                 purchasedQuantity: 2,
@@ -155,6 +163,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
               },
               {
                 subscriptionId: 'sub-free',
+                workspaceId: null,
                 subscriptionLineId: 'line-free',
                 lineCreatedAt: new Date('2026-06-01T00:00:00.000Z'),
                 purchasedQuantity: 5,
@@ -197,6 +206,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
         chooseAccountLot: jest.fn(),
       } as unknown as LicenseLotStockApi,
       gate,
+      {} as WorkspaceApi,
     );
 
     const chosen = await service.chosenLinesOfPlans(['plan-1'], '2026-11-21', tx);
@@ -256,6 +266,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
       {} as unknown as SeatLedgerApi,
       lotStock,
       gate,
+      {} as WorkspaceApi,
     );
 
   it('F-17: K4 chooseLine takes purchase path (returns null) on RESERVED_FOR_REQUEST when allowPurchase is true', async () => {
@@ -380,6 +391,7 @@ describe('SharedPoolService (ledger seats & chooseLine)', () => {
       {} as unknown as SeatLedgerApi,
       {} as unknown as LicenseLotStockApi,
       new HookClass(),
+      {} as WorkspaceApi,
     );
     const c = {
       id: 'lot-duc',

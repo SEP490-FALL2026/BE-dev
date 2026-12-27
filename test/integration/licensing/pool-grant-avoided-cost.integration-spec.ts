@@ -6,7 +6,7 @@ const h = new ProvisioningHarness();
 
 /**
  * `BR-MF1-09c` / R-E06 / `QĐ-106e` / `QĐ-108d`, real PostgreSQL, on the fake gate of the harness: that a K1 grant is not from the pool, so it records no cost
- * avoided, that a K1 grant buys no seat, and that a grant with no subscription named takes the line with a free seat, the oldest first (`P0-05`, `S1-04`).
+ * avoided, that a K1 grant buys no seat, and that a K2 grant asks for a workspace when several can serve it (`VD-I1`, `S1-04`).
  * The cost a grant from the pool avoided (K2, K4) is recorded only when the real gate reports the outcome: it is covered in
  * `pool-grant-avoided-cost-real.integration-spec.ts` (D-38).
  */
@@ -67,7 +67,7 @@ describe('the cost avoided by a grant from the pool, and the grant that names no
     expect(await quantityOf(subscriptionId)).toBe(before);
   });
 
-  it('P0-05, QĐ-115c: with no subscription named, the grant takes the line with a free seat, the oldest line first (no primary subscription any more)', async () => {
+  it('VD-I1: a K2 grant asks for a workspace and accepts an explicit subscription', async () => {
     const planId = await h.plan('K2');
     // A workspace holds one live subscription of a plan: each subscription of the plan is in a workspace of its own.
     const declare = async (quantity: number, price: string) =>
@@ -83,11 +83,23 @@ describe('the cost avoided by a grant from the pool, and the grant that names no
     const older = await declare(1, '100');
     const newer = await declare(1, '900');
 
-    // The oldest line with a free seat takes the grant; it is then full, so the next one takes the other.
-    const first = await h.granted(await person(), planId);
-    const second = await h.granted(await person(), planId);
-
-    expect(first.subscriptionId).toBe(older);
-    expect(second.subscriptionId).toBe(newer);
+    const requestId = h.gate.grantable(await person(), planId);
+    const refused = await h.grant({ requestId }).expect(422);
+    expect(refused.body).toMatchObject({
+      error: {
+        code: 'PROVISIONING.WORKSPACE_CHOICE_REQUIRED',
+        details: {
+          workspaces: [
+            { subscriptionId: older, freeSeats: 1 },
+            { subscriptionId: newer, freeSeats: 1 },
+          ],
+        },
+      },
+    });
+    const task = h.dataOf<{ task: { id: string; subscriptionId: string } }>(
+      await h.grant({ requestId, subscriptionId: newer }).expect(201),
+    ).task;
+    expect(task.subscriptionId).toBe(newer);
+    await worked(task.id);
   });
 });

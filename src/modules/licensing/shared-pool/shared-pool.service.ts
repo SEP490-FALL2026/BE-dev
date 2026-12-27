@@ -10,13 +10,21 @@ import {
   type RequestLotReservation,
 } from '../../catalog/public/license-lot-stock.api';
 import type { PoolSubscription } from '../../catalog/public/catalog.types';
+import { WorkspaceApi } from '../../catalog/public/workspace.api';
+import { WorkspaceChoiceRequiredError } from './shared-pool.errors';
 import { SeatLedgerApi } from '../../catalog/public/seat-ledger.api';
 import { GrantRequestGateHook } from '../public/licensing.extension-points';
 import type { PlanStock } from '../public/licensing.types';
 import type { SubscriptionOccupancy } from './shared-pool-capacity.repo';
 import { SharedPoolAvoidedCostRepo } from './shared-pool-avoided-cost.repo';
 import { SharedPoolCapacityRepo } from './shared-pool-capacity.repo';
-import { choosePoolLine, judgePurchase, type PoolStock, type PurchaseDecision } from './shared-pool.policy';
+import {
+  choosePoolLine,
+  judgePurchase,
+  workspaceChoicesOf,
+  type PoolStock,
+  type PurchaseDecision,
+} from './shared-pool.policy';
 
 const idOf = (subscription: PoolSubscription): string => subscription.subscriptionId;
 
@@ -109,6 +117,7 @@ export class SharedPoolService {
     private readonly seatLedger: SeatLedgerApi,
     private readonly lotStock: LicenseLotStockApi,
     private readonly gate: GrantRequestGateHook,
+    private readonly workspaces: WorkspaceApi,
   ) {}
 
   async isEnding(tx: DbTx, subscriptionId: string): Promise<boolean> {
@@ -294,6 +303,17 @@ export class SharedPoolService {
     }
     const stock = await this.stockOfSubscriptions(tx, input.planId, subscriptions, input.today);
 
+    const choices = workspaceChoicesOf(subscriptions, stock);
+    if (choices !== null) {
+      const workspaceIds = choices.flatMap(({ workspaceId }) => (workspaceId === null ? [] : [workspaceId]));
+      const names = await this.workspaces.namesOf(workspaceIds, tx);
+      throw new WorkspaceChoiceRequiredError(
+        choices.map((choice) => ({
+          ...choice,
+          name: choice.workspaceId === null ? null : (names.get(choice.workspaceId) ?? null),
+        })),
+      );
+    }
     return choosePoolLine(subscriptions, stock)?.subscriptionId ?? null;
   }
 
@@ -343,7 +363,7 @@ export class SharedPoolService {
     return result.kind === 'SELECTED' ? result.lot.id : (result.lot?.id ?? null);
   }
 
-  /** Batch `chooseLine` resolution per K2 planId: which subscription/line receives the next seat grant for that plan. */
+  /** Read-only estimate of a K2 line per plan, even when making the grant requires specifying a workspace. */
   async chosenLinesOfPlans(
     planIds: readonly string[],
     today: BusinessDate,
