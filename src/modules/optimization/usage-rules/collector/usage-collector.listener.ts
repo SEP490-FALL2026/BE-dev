@@ -33,13 +33,10 @@ export class UsageCollectorListener implements OnModuleInit {
   }
 
   private async heard(tx: DbTx, event: CollectorUsageAcceptedEvent): Promise<void> {
-    if (event.applicationIds.length === 0 || event.employeeIds.length === 0) return;
-    const pairs = event.applicationIds.flatMap((applicationId) =>
-      event.employeeIds.map((employeeId) => ({ applicationId, employeeId })),
-    );
-    await this.rules.lockUsageEvidence(tx, pairs);
+    if (event.pairs.length === 0) return;
+    await this.rules.lockUsageEvidence(tx, event.pairs);
     const fenced = await this.rules.fenced(tx, async () => {
-      await this.negation.negateForPeople(tx, event, new Date());
+      await this.negation.negateForPeople(tx, event.pairs, new Date());
     });
     if (!fenced.kept) {
       this.logger.error(

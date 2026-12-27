@@ -48,6 +48,7 @@ const PRISMA_MODEL_OWNER: Readonly<Record<string, string>> = {
   CollectorAllowlistVersion: 'usage',
   CollectorAllowlistEntry: 'usage',
   AiUsageDay: 'usage',
+  AiUsageAccountDay: 'usage',
   ToolStatusSnapshot: 'usage',
   ToolStatusWindow: 'usage',
   IntakeRejection: 'usage',

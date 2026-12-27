@@ -1,4 +1,6 @@
 import { headEvidenceOf } from '../ghost-seat/ghost-seat-state.policy';
+import type { GhostSeatRecord } from '../ghost-seat/ghost-seat.types';
+import { toDetailWire } from './board.mapper';
 import {
   canReclaim,
   confidenceLabelOf,
@@ -116,6 +118,62 @@ describe('headEvidenceOf — M5-44 (SoD-2, FR-4.12): a head reads the evidence i
       // `"ageDays"` as a key: `coverageDays`, which the head does read, also ends with those letters.
       /matchMethod|ALIAS_RULE|"ageDays"|activityDefinition|strictness|sourceId|reasons|employeeId/,
     );
+  });
+
+  it('toDetailWire attaches otherAccountDays to G3/G4 evidence for both IT Admin and head, preserving 0 vs null', () => {
+    const names = { planName: 'Team', applicationName: 'Codex', holder: { employeeCode: 'NV-1' } };
+    const makeRecord = (otherAccountDays: number | null): GhostSeatRecord => ({
+      id: '00000000-0000-4000-8000-000000000010',
+      organizationId: '00000000-0000-4000-8000-000000000011',
+      group: 'G4',
+      state: 'AWAITING_DECISION',
+      closeReason: null,
+      tier: 'REVIEW',
+      applicationId: '00000000-0000-4000-8000-000000000012',
+      planId: evidence.planId,
+      subscriptionId: null,
+      assignmentId: null,
+      seatChainId: null,
+      employeeId: evidence.employeeId,
+      departmentId: null,
+      freeSeats: null,
+      countsTowardVacantCost: null,
+      revocationTaskId: null,
+      holderLeftOn: null,
+      evidence,
+      createdRunId: '00000000-0000-4000-8000-000000000013',
+      createdAt: new Date('2026-12-22T00:00:00.000Z'),
+      updatedAt: new Date('2026-12-22T00:00:00.000Z'),
+      closedAt: null,
+      closedByAppUserId: null,
+      supersededById: null,
+      deciderDepartmentId: null,
+      routedAt: null,
+      decisionDueOn: null,
+      overdueNoticedAt: null,
+      returnCount: 0,
+      revocationNotBefore: null,
+      pausedAt: null,
+      pauseTransferId: null,
+      pausedForLeave: false,
+      usage: {
+        confidence: 'MEDIUM',
+        activityStatus: 'INACTIVE',
+        inactiveDays: 70,
+        lastActiveDate: '2026-06-20',
+        otherAccountDays,
+        previousRecommendationId: null,
+      },
+      activityAfterDecisionOn: null,
+    });
+
+    const head5 = toDetailWire(makeRecord(5), names, 'HEAD');
+    const it5 = toDetailWire(makeRecord(5), names, 'IT_ADMIN');
+    expect(head5.evidence).toEqual({ ...headEvidenceOf(evidence), otherAccountDays: 5 });
+    expect(it5.evidence).toEqual({ ...evidence, otherAccountDays: 5 });
+    expect(toDetailWire(makeRecord(0), names, 'HEAD').evidence.otherAccountDays).toBe(0);
+    expect(toDetailWire(makeRecord(null), names, 'HEAD').evidence.otherAccountDays).toBeNull();
+    expect(toDetailWire(makeRecord(null), names, 'IT_ADMIN').evidence.otherAccountDays).toBeNull();
   });
 });
 
