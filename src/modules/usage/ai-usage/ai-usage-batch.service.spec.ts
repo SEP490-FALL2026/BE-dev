@@ -46,10 +46,12 @@ function build(
   const usage = {
     upsertDays: jest
       .fn()
-      .mockImplementation((_tx: DbTx, _ctx: unknown, rows: readonly { tool: string; date: string; responses: number }[]) => {
-        for (const row of rows) if (row.responses > 0) positiveByUpsert.add(`${row.tool}|${row.date}`);
-        return Promise.resolve(options.changed ?? new Set<string>());
-      }),
+      .mockImplementation(
+        (_tx: DbTx, _ctx: unknown, rows: readonly { tool: string; date: string; responses: number }[]) => {
+          for (const row of rows) if (row.responses > 0) positiveByUpsert.add(`${row.tool}|${row.date}`);
+          return Promise.resolve(options.changed ?? new Set<string>());
+        },
+      ),
     findPositiveDays: jest
       .fn()
       .mockImplementation((_tx: DbTx, _regId: string, keys: readonly { tool: string; date: string }[]) => {
