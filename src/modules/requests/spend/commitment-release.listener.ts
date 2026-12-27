@@ -1,4 +1,5 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CommitmentReleaseGuardHook, type CommitmentReleaseGuard } from '../../budgets/public/budgets.extension-points';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestState } from '../access-request/access-request.types';
@@ -29,5 +30,11 @@ export class RequestCommitmentReleaseGuard implements CommitmentReleaseGuard, On
     const request = await this.requests.findById(requestId);
 
     return request === null || ENDED.includes(request.state);
+  }
+
+  async openRequestIdsOf(requestIds: readonly string[], tx?: DbTx): Promise<ReadonlySet<string>> {
+    if (requestIds.length === 0) return new Set();
+    const requests = await this.requests.findByIds(requestIds, tx);
+    return new Set(requests.filter((request) => !ENDED.includes(request.state)).map((request) => request.id));
   }
 }

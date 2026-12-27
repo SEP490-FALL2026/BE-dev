@@ -201,6 +201,7 @@ export interface CommitmentRequestFacts {
 /** A context that knows whether the request a commitment is held for has ended, so that Finance may let the remainder go. */
 export interface CommitmentReleaseGuard {
   canReleaseRemainder(requestId: string): Promise<boolean>;
+  openRequestIdsOf(requestIds: readonly string[], tx?: DbTx): Promise<ReadonlySet<string>>;
 }
 
 /**

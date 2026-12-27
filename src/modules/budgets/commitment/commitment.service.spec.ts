@@ -59,9 +59,13 @@ function build(
   );
   const requestFacts = new CommitmentRequestFactsHook();
   requestFacts.bind({ factsOf });
+  const heldRequestIdsOf = jest.fn().mockResolvedValue(['req-1', 'req-2']);
+  const openRequestIdsOf = jest.fn().mockResolvedValue(new Set(['req-2']));
+  const releaseGuard = new CommitmentReleaseGuardHook();
+  releaseGuard.bind({ canReleaseRemainder: jest.fn(), openRequestIdsOf });
   const service = new CommitmentService(
     {} as TransactionRunner,
-    { page, invoiceFiguresOf: figuresOf } as unknown as CommitmentRepo,
+    { page, heldRequestIdsOf, invoiceFiguresOf: figuresOf } as unknown as CommitmentRepo,
     {
       today: jest.fn().mockResolvedValue('2027-01-02'),
       headedCostCenters: jest.fn().mockResolvedValue([COST_CENTER]),
@@ -71,16 +75,31 @@ function build(
       formatter: jest.fn().mockResolvedValue((minor: bigint) => ({ amount: minor.toString(), currency: 'VND' })),
     } as unknown as BudgetFactsService,
     {} as AuditApi,
-    new CommitmentReleaseGuardHook(),
+    releaseGuard,
     requestFacts,
     {} as CommitmentMonthService,
     {} as ThresholdAlertService,
   );
 
-  return { service, page, factsOf, figuresOf };
+  return { service, page, factsOf, figuresOf, heldRequestIdsOf, openRequestIdsOf };
 }
 
 describe('CommitmentService.page', () => {
+  it('passes the scoped open-request exclusion and HELD condition to pagination', async () => {
+    const f = build([commitmentRow(1)]);
+    const actor = { employeeId: 'head', roles: ['MANAGER'] } as AuthenticatedPrincipal;
+    await f.service.list(actor, { year: 2027, releasable: true, page: 2, pageSize: 5 });
+
+    expect(f.heldRequestIdsOf).toHaveBeenCalledWith(
+      expect.objectContaining({ costCenterIds: [COST_CENTER], year: 2027 }),
+    );
+    expect(f.openRequestIdsOf).toHaveBeenCalledTimes(1);
+    expect(f.openRequestIdsOf).toHaveBeenCalledWith(['req-1', 'req-2']);
+    expect(f.page).toHaveBeenCalledWith(
+      expect.objectContaining({ heldOnly: true, excludeRequestIds: ['req-2'], skip: 5, take: 5 }),
+    );
+  });
+
   it('rejects an unknown stored flag instead of returning it through the closed response enum', async () => {
     const f = build([{ ...commitmentRow(1), flags: ['UNRECOGNIZED_FLAG'] }]);
     await expect(f.service.page({ page: 1, pageSize: 20 })).rejects.toThrow(ZodError);

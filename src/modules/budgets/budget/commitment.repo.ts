@@ -13,6 +13,11 @@ import type {
   CommitmentFlag,
 } from '../public/budgets.types';
 import { BudgetCommitmentNotHoldableError } from '../public/budgets.errors';
+import {
+  commitmentPage,
+  heldRequestIdsOf,
+  type CommitmentPageFilter,
+} from '../commitment/commitment-release-list.repo';
 import { BudgetYearLockRepo } from './budget-year-lock.repo';
 import { InvoiceRepo } from './invoice.repo';
 import {
@@ -505,32 +510,12 @@ export class CommitmentRepo {
   }
 
   /** One page of the commitments, the newest first; `attached` narrows to the ones attached to a budget or waiting for one. */
-  async page(filter: {
-    id?: string;
-    attached?: boolean;
-    year?: number;
-    costCenterId?: string;
-    /** Only the commitments of these Cost Centers (a head reads those of the department they head); an empty list is none. */
-    costCenterIds?: readonly string[];
-    /** Only what is still held: the long-term commitments of the quarterly review (`QĐ-111aj`), of the `year` asked for. */
-    heldOnly?: boolean;
-    requestId?: string;
-    state?: 'HELD' | 'RELEASED' | 'EXPENSED';
-    skip: number;
-    take: number;
-  }) {
-    const where = { AND: [commitmentPageWhere(filter), filter.heldOnly ? { state: 'HELD' as const } : {}] };
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.budgetCommitment.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: filter.skip,
-        take: filter.take,
-      }),
-      this.prisma.budgetCommitment.count({ where }),
-    ]);
+  page(filter: CommitmentPageFilter) {
+    return commitmentPage(this.prisma, filter);
+  }
 
-    return { rows, total };
+  heldRequestIdsOf(filter: Parameters<typeof commitmentPageWhere>[0]): Promise<string[]> {
+    return heldRequestIdsOf(this.prisma, filter);
   }
 
   /**
