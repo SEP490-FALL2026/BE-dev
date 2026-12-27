@@ -39,9 +39,7 @@ import {
   queryVd1718TierNaming,
 } from '../../support/seed-v6-queries';
 import { queryB14Fin1DemoIssues, queryVdA27TransferPhases } from '../../support/seed-d2-queries';
-
-// A-04 (RA-08): the slow relay and production timeout catch P2028 from transactions that grow with the fixture.
-/** SEED-TABLE §6, as the real seed of 01/12/2026 gave it (the states and counts do not depend on the day). */
+/** SEED-TABLE §6 (01/12/2026). A-04 uses the slow relay and production timeout to catch unbounded transactions. */
 const EXPECTED_COUNTS = {
   departments: 6,
   // Owner 02/12/2026: the starting department ADMIN is retired and the Super Admin is in no department.
