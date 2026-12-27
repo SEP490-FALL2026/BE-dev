@@ -5,7 +5,7 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { byUser, devicesEvent } from '../devices-audit-event.mapper';
 import { MonitoringNoticeNotPublishedError, MonitoringNoticeReacknowledgementRequiredError } from './notice.errors';
-import { addsToolStatusWithoutReacknowledgement } from './notice.policy';
+import { needsReacknowledgement } from './notice.policy';
 import { NoticeRepo, type NoticeRecord } from './notice.repo';
 
 export interface NoticeInput {
@@ -15,6 +15,7 @@ export interface NoticeInput {
   retention: string;
   stopRight: string;
   includesToolStatus: boolean;
+  includesAccountIdentity: boolean;
   requiresReacknowledgement: boolean;
 }
 
@@ -47,7 +48,7 @@ export class NoticeService {
     return this.runner.run(async (tx) => {
       await this.repo.lockNumbering(tx, organization.id);
       const current = await this.repo.current(organization.id, tx);
-      if (addsToolStatusWithoutReacknowledgement(current, input)) {
+      if (needsReacknowledgement(current, input) && !input.requiresReacknowledgement) {
         throw new MonitoringNoticeReacknowledgementRequiredError();
       }
       const notice = await this.repo.insert(tx, {
@@ -68,6 +69,7 @@ export class NoticeService {
           {
             versionNumber: notice.versionNumber,
             includesToolStatus: notice.includesToolStatus,
+            includesAccountIdentity: notice.includesAccountIdentity,
             requiresReacknowledgement: notice.requiresReacknowledgement,
             registrationsAskedAgain: reset,
           },

@@ -66,8 +66,13 @@ export class AiUsageController {
     {
       status: HttpStatus.FORBIDDEN,
       description:
-        'The credential is not an AI collector’s (DEVICE.WRONG_COLLECTOR_KIND), the holder has not acknowledged the notice (DEVICE.NOT_ACKNOWLEDGED) or collection was stopped (DEVICE.COLLECTION_STOPPED).',
-      examples: [EXAMPLES.WRONG_COLLECTOR_KIND, EXAMPLES.NOT_ACKNOWLEDGED, EXAMPLES.COLLECTION_STOPPED],
+        'The credential is not an AI collector’s (DEVICE.WRONG_COLLECTOR_KIND), the holder has not acknowledged the notice (DEVICE.NOT_ACKNOWLEDGED), collection was stopped (DEVICE.COLLECTION_STOPPED), or the batch includes account entries without acknowledged account-identity collection (DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED).',
+      examples: [
+        EXAMPLES.WRONG_COLLECTOR_KIND,
+        EXAMPLES.NOT_ACKNOWLEDGED,
+        EXAMPLES.COLLECTION_STOPPED,
+        EXAMPLES.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED,
+      ],
     },
     {
       status: HttpStatus.CONFLICT,

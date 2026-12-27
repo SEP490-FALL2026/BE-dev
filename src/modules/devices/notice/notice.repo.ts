@@ -11,6 +11,7 @@ export interface NoticeRecord {
   retention: string;
   stopRight: string;
   includesToolStatus: boolean;
+  includesAccountIdentity: boolean;
   requiresReacknowledgement: boolean;
   publishedAt: Date;
 }
@@ -24,6 +25,7 @@ const SELECT = {
   retention: true,
   stopRight: true,
   includesToolStatus: true,
+  includesAccountIdentity: true,
   requiresReacknowledgement: true,
   publishedAt: true,
 } as const;

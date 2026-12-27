@@ -151,9 +151,10 @@ const recommendationSummarySchema = z.strictObject({
   activityAfterDecisionOn: responseBusinessDate.nullable().meta({
     description: 'The first day of activity after a reclaim was decided: the IT Admin weighs giving the seat back.',
   }),
-  usageLabels: z
-    .array(z.string())
-    .meta({ description: 'What the days rest on that is weaker than a vendor report (P-05), and LOW_CONFIDENCE.' }),
+  usageLabels: z.array(z.string()).meta({
+    description:
+      'Additional evidence labels: P-05 (collector source), LOW_CONFIDENCE, and OTHER_ACCOUNT (used on a company device with an outside account).',
+  }),
   potentialSaving: potentialSavingSchema.nullable(),
   createdAt: z.iso.datetime(),
 });
@@ -161,7 +162,7 @@ const recommendationSummarySchema = z.strictObject({
 const recommendationDetailSchema = recommendationSummarySchema.extend({
   evidence: z.record(z.string(), z.unknown()).meta({
     description:
-      'What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2).',
+      'What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2). For G3/G4 both include otherAccountDays (days the holder used an outside account on a company device with no credited use; null for older recommendations, never emails).',
   }),
   holderLeftOn: responseBusinessDate.nullable(),
   terminatingUntil: responseBusinessDate.nullable(),
