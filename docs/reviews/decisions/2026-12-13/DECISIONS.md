@@ -617,5 +617,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D26-1 | Đợt 6 lát C: khai thuê bao để trống số ghế (hôm nay ra bản nháp không ai điền tiếp được, lại chặn khai lại) | **Từ chối, báo thiếu số ghế.** Để trống giá vẫn ra bản nháp |
 | D26-2 | Lúc bắt đầu Đợt 6, vì hai coder làm xong hết thì chat mới mới review (`D25-42`); thay `D24-50` | **Bảo làm ngay, Neon nối sau khi xong Đợt 5.** Đợt 6 gom ở nhánh chung, không đụng `dev` |
 | D26-3 | Hai phần của Đợt 6 cần AI Gói 4: tên hãng trên hóa đơn (H2) và lát K | **Làm cuối.** Hết việc khác mà Gói 4 vẫn chưa vào `dev` thì để lại hai phần này, báo Owner |
+| D27-1 | Tool: lịch 17:00 gọi PowerShell nên có thể nháy cửa sổ terminal mỗi ngày, và còn nháy khi người dùng xóa thẳng thư mục Tool | Bản EXE: lịch **chạy thẳng `AICollector.exe`**, không qua PowerShell; lịch dạng cũ được đổi khi mở app |
+| D27-2 | 5B: một tài khoản Claude trong một ngày mà sổ trên máy ghi hai email, dòng thứ hai không khớp lượt nào | **Xét cả sổ**: hai email là không rõ tài khoản, giữ seat (đúng chữ VD-32c) |
+| D27-3 | Tool: đã bật tự gửi Codex, công ty bỏ Codex và chỉ còn cho Claude, lịch không còn gì để gửi | **Hỏi một lần** riêng cho Claude, chưa đọc gì trước khi đồng ý |
+| D27-4 | Tool: gỡ ghi danh mà Windows chưa xóa được lịch, hai câu SPEC ngược nhau về nút | **Vẫn cho bấm _Không_** để xóa lại; nút _Có_ khóa |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
