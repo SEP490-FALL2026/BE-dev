@@ -20,6 +20,35 @@ const coverage = (over: Partial<SeatCoverage> = {}): SeatCoverage => ({
 });
 
 describe('seat-release policy W3-07 F1 / F2 / F15 monthly-sliced K2 breakdowns', () => {
+  it.each([
+    { held: 0, revoked: [], late: [] },
+    { held: 2, revoked: ['2027-02-01'], late: ['2027-01-01', '2027-02-01'] },
+  ])('F14 caps releases at the $held months held for that person', ({ held, revoked, late }) => {
+    const yearStart = commitment({
+      year: 2027,
+      origin: 'YEAR_START',
+      months: ['2027-01-01', '2027-02-01', '2027-03-01', '2027-04-01'],
+    });
+    const byPerson = { ...coverage(), yearStartMonths: held };
+
+    expect(
+      revocationBreakdown({
+        commitment: yearStart,
+        coverage: byPerson,
+        endsOn: '2027-02-01',
+        currentYear: 2027,
+      }).months.map((item) => item.month),
+    ).toEqual(revoked);
+    expect(
+      lateGrantBreakdown({
+        commitment: yearStart,
+        coverage: byPerson,
+        grantedOn: '2027-04-01',
+        currentYear: 2027,
+      }).months.map((item) => item.month),
+    ).toEqual(late);
+  });
+
   it('F2: uses min/max month from commitment.months instead of SeatCoverage lastMonthBeginsOn (15/03..14/06 -> rows 3..6, revoked 10/04)', () => {
     const k2Commitment = commitment({
       year: 2027,

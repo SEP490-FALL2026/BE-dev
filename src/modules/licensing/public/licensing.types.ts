@@ -527,6 +527,7 @@ export interface GrantOutcomeFacts {
  */
 export interface RightChain {
   assignmentId: string;
+  employeeId?: string;
   grantRequestId: string | null;
   chainAssignmentIds: string[];
   /** Top-most ancestor across `predecessor_id`, used for Tier 0 `k1-allocation` locking. */
@@ -632,6 +633,7 @@ export interface CompletedInPlaceSwitch {
   endedOn: BusinessDate;
   newAssignment: {
     id: string;
+    employeeId: string;
     grantedOn: BusinessDate;
     effectiveFrom: BusinessDate;
     expectedEndDate: BusinessDate | null;

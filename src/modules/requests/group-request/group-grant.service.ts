@@ -5,9 +5,9 @@ import { BudgetsApi } from '../../budgets/public/budgets.api';
 import type { ReleasedCommitment } from '../../budgets/public/budgets.types';
 import type { GrantOutcome } from '../../licensing/public/licensing.types';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
+import { GroupSeatReleaseService } from '../late-grant/group-seat-release.service';
 import { RequestOutcomeService } from '../outcome/request-outcome.service';
 import { GroupResolutionService } from './group-resolution.service';
-import { shareToRelease } from '../spend/line-allocation.policy';
 import { LineAmountRepo } from './line-amount.repo';
 import { RequestLineRepo } from './request-line.repo';
 
@@ -27,6 +27,7 @@ export class GroupGrantService {
     private readonly budgets: BudgetsApi,
     private readonly audit: AuditApi,
     private readonly outcomes: RequestOutcomeService,
+    private readonly seatRelease: GroupSeatReleaseService,
   ) {}
 
   /** The person's line, approved, becomes the one being carried out; the request is being carried out from the first. */
@@ -98,12 +99,12 @@ export class GroupGrantService {
     reason: 'GRANT_FAILED' | 'PARTICIPANT_WITHDRAWN' | 'REQUEST_CANCELLED',
     now: Date,
   ): Promise<ReleasedCommitment[]> {
-    const shares = shareToRelease(await this.amounts.of(requestId, employeeId, tx));
-    if (shares.length === 0) return [];
+    const amounts = await this.seatRelease.amountsOf(tx, requestId, [employeeId]);
+    if (amounts.length === 0) return [];
     const released = await this.budgets.releaseForRequest(tx, {
       requestId,
       reason,
-      amounts: shares.map((share) => ({ year: share.year, amountMinor: share.amountMinor })),
+      amounts,
       now,
     });
     await this.amounts.markReleased(tx, requestId, employeeId, now);

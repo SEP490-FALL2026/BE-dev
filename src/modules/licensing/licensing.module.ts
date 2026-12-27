@@ -133,8 +133,10 @@ import { ProvisioningK1Checklist } from './provisioning/k1-checklist/provisionin
 import { RevocationCompletionService } from './provisioning/revocation-completion/revocation-completion.service';
 import { RevocationLeaverAlert } from './provisioning/revocation-completion/revocation-leaver-alert.service';
 import { RevocationAftermath } from './provisioning/revocation-completion/revocation-aftermath.service';
+import { RecordedRevocationCompletionService } from './provisioning/revocation-completion/recorded-revocation-completion.service';
 import { OpenGrantTaskRepo } from './provisioning/open-grants/open-grant-task.repo';
 import { OpenGrantTaskService } from './provisioning/open-grants/open-grant-task.service';
+import { OrdinaryCompletedTasksRepo } from './provisioning/open-grants/ordinary-completed-tasks.repo';
 import { RevocationReadRepo } from './provisioning/revocation-read.repo';
 import { RevocationViewService } from './provisioning/revocation-view.service';
 import { RevocationRecorder } from './provisioning/revocation-recorder.service';
@@ -310,10 +312,12 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ProvisioningK1Checklist,
     RevocationLeaverAlert,
     RevocationAftermath,
+    RecordedRevocationCompletionService,
     RevocationReadRepo,
     RevocationViewService,
     OpenGrantTaskRepo,
     OpenGrantTaskService,
+    OrdinaryCompletedTasksRepo,
     ExpiryReminderRepo,
     ExpiryReminderService,
     ExpiryReminderSweeper,

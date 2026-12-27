@@ -4,6 +4,8 @@ import { DONG, MAX_AMOUNT_MINOR, type Money } from '../../../core/money/money';
 import { roundHalfAway, seatLastDay } from '../../../core/seat-month-cost';
 import type { BillingCycleCode } from '../access-request/access-request.types';
 import { monthlyPriceOf, requestAmountOf } from '../access-request/pricing.policy';
+import { settledSeatMonthsOf } from '../late-grant/settled-next-year.policy';
+import type { NewSeatHold, SettledYearStartSeat } from '../late-grant/settled-next-year.types';
 
 /**
  * What the commitment made on 01/01 holds (`FR-5.8`(6), `BR-MF1-09`, `QĐ-109a`, `QĐ-111ak`), as pure decisions. A request whose right goes on
@@ -25,6 +27,8 @@ export const YEAR_START_PLAN_KINDS: readonly string[] = ['K1', 'K2'];
  * is not granted yet: the department of the request then).
  */
 export interface YearStartSeat {
+  beneficiaryEmployeeId?: string | null;
+  settled?: SettledYearStartSeat;
   expectedEndDate: BusinessDate | null;
   validUntil: BusinessDate | null;
   departmentId: string | null;
@@ -311,10 +315,10 @@ export function yearStartAmountOf(input: {
   let total = 0n;
   let savedMonthlyMinor: bigint | null = null;
   for (const seat of counted) {
-    const kept = keptAmountOf(seat, yearStart);
+    const kept = approvedSeatAmountOf(seat, input.year, yearStart);
     if (kept !== null) {
-      savedMonthlyMinor ??= approvalMonthlyOfNonTermSeat(seat);
-      total += kept;
+      savedMonthlyMinor ??= kept.monthlyMinor;
+      total += kept.amountMinor;
       continue;
     }
     groupSeatByTerm(seatsByTerm, seat);
@@ -334,6 +338,16 @@ export function yearStartAmountOf(input: {
   if (seatMonthlyMinor === null) return { status: 'SKIPPED', reason: 'NO_PRICE' };
 
   return { status: 'PRICED', amountMinor: total, seatMonthlyMinor, currency: DONG };
+}
+
+function approvedSeatAmountOf(seat: YearStartSeat, year: number, yearStart: BusinessDate) {
+  if (seat.settled !== undefined) {
+    const { monthlyMinor } = seat.settled;
+    const months = settledSeatMonthsOf({ ...seat.settled, year, lastDay: lastDayOfSeat(seat) });
+    return { amountMinor: BigInt(months.length) * monthlyMinor, monthlyMinor };
+  }
+  const amountMinor = keptAmountOf(seat, yearStart);
+  return amountMinor === null ? null : { amountMinor, monthlyMinor: approvalMonthlyOfNonTermSeat(seat) };
 }
 
 export type YearStartJudgement =
@@ -415,13 +429,7 @@ export function yearStartMonthsOf(input: {
   const counts = new Map<number, number>();
   for (const seat of input.seats) {
     if (!seatCountsOn(seat, yearStart)) continue;
-    const last = lastDayOfSeat(seat);
-    const lastYear = last === null ? input.year + 1 : Number(last.slice(0, 4));
-    const lastMonth = last === null || lastYear > input.year ? 12 : Number(last.slice(5, 7));
-    const first = seat.countsFrom && seat.countsFrom > yearStart ? seat.countsFrom : yearStart;
-    for (let m = Number(first.slice(5, 7)); m <= lastMonth; m++) {
-      counts.set(m, (counts.get(m) ?? 0) + 1);
-    }
+    for (const month of coveredMonthsOf(seat, input.year, yearStart)) counts.set(month, (counts.get(month) ?? 0) + 1);
   }
 
   return [...counts.entries()]
@@ -430,6 +438,37 @@ export function yearStartMonthsOf(input: {
       month: `${input.year}-${String(m).padStart(2, '0')}-01`,
       seatCount,
     }));
+}
+
+function coveredMonthsOf(seat: YearStartSeat, year: number, yearStart: BusinessDate): number[] {
+  const last = lastDayOfSeat(seat);
+  if (seat.settled !== undefined) return settledSeatMonthsOf({ ...seat.settled, year, lastDay: last });
+  const lastMonth = last === null || Number(last.slice(0, 4)) > year ? 12 : Number(last.slice(5, 7));
+  const firstDay = seat.countsFrom && seat.countsFrom > yearStart ? seat.countsFrom : yearStart;
+  const first = Number(firstDay.slice(5, 7));
+  return Array.from({ length: lastMonth - first + 1 }, (_, index) => first + index);
+}
+
+/** Rows to save only when creating the request's year-start commitment. */
+export function yearStartSeatHoldsOf(requestId: string, year: number, seats: readonly YearStartSeat[]): NewSeatHold[] {
+  return seats.flatMap((seat) => {
+    const settled = seat.settled;
+    if (settled === undefined) return [];
+    const months = seatCountsOn(seat, `${year}-01-01`)
+      ? settledSeatMonthsOf({ ...settled, year, lastDay: lastDayOfSeat(seat) }).length
+      : 0;
+    return [
+      {
+        requestId,
+        budgetYear: year,
+        employeeId: settled.employeeId,
+        months,
+        monthlyMinor: settled.monthlyMinor,
+        grantedOn: settled.grantedOn,
+        extraMonths: Math.max(0, months - (settled.months - settled.extraMonths)),
+      },
+    ];
+  });
 }
 
 /** Extracts `planId`s for K1 annual (`12`-month commitment) plans from seat targets. */

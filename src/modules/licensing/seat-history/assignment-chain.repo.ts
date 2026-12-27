@@ -29,14 +29,16 @@ export class AssignmentChainRepo {
   async grantOfChain(
     tx: DbTx,
     assignmentId: string,
-  ): Promise<{ requestId: string; startDate: BusinessDate; endDate: BusinessDate | null } | null> {
-    const rows = await tx.$queryRaw<{ request_id: string; start_date: string; end_date: string | null }[]>`
+  ): Promise<{ requestId: string; employeeId: string; startDate: BusinessDate; endDate: BusinessDate | null } | null> {
+    const rows = await tx.$queryRaw<
+      { request_id: string; employee_id: string; start_date: string; end_date: string | null }[]
+    >`
       WITH RECURSIVE chain AS (
         SELECT "id", "predecessor_id" FROM "license_assignments" WHERE "id" = ${assignmentId}::uuid
         UNION
         SELECT a."id", a."predecessor_id" FROM "license_assignments" a JOIN chain c ON a."id" = c."predecessor_id"
       )
-      SELECT t."request_id" AS request_id, to_char(s."valid_from", 'YYYY-MM-DD') AS start_date,
+      SELECT t."request_id" AS request_id, s."employee_id" AS employee_id, to_char(s."valid_from", 'YYYY-MM-DD') AS start_date,
              to_char(s."expected_end_date", 'YYYY-MM-DD') AS end_date
         FROM "provisioning_tasks" t
         JOIN "license_assignments" s ON s."id" = t."assignment_id"
@@ -49,7 +51,12 @@ export class AssignmentChainRepo {
 
     return rows[0] === undefined
       ? null
-      : { requestId: rows[0].request_id, startDate: rows[0].start_date, endDate: rows[0].end_date };
+      : {
+          requestId: rows[0].request_id,
+          employeeId: rows[0].employee_id,
+          startDate: rows[0].start_date,
+          endDate: rows[0].end_date,
+        };
   }
 
   /**

@@ -175,6 +175,7 @@ import { PoliciesTemplateFacadeModule } from '../policies/policies-template-faca
 import { BudgetProposalTemplateListener } from './proposal/budget-proposal-template.listener';
 import { CarriedOverController } from './carried-over/carried-over.controller';
 import { CarriedOverService } from './carried-over/carried-over.service';
+import { CarriedOverCommitmentRepo } from './carried-over/carried-over-commitment.repo';
 
 /**
  * The budgets context (C5, ADR-0016): the proposals the heads of department send for a Cost Center and a fiscal year, and
@@ -303,6 +304,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     PendingSpendContributions,
     CarriedOverContributions,
     CarriedOverService,
+    CarriedOverCommitmentRepo,
     BaselineFlags,
     BaselineCatalogFacts,
     SeatMonthRepo,

@@ -11,6 +11,8 @@ import { LicensingOpenGrantsApi } from '../../licensing/public/licensing-open-gr
 import type { K1AnnualPaidSeat } from '../../licensing/public/licensing-open-grants.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
+import { SettledNextYearService } from '../late-grant/settled-next-year.service';
+import type { NewSeatHold, SettledNextYearLookup } from '../late-grant/settled-next-year.types';
 import { YearStartCommitmentsRepo, keptLinesOfGroups, type YearStartCandidate } from './year-start-commitments.repo';
 import {
   YEAR_START_PLAN_KINDS,
@@ -25,6 +27,7 @@ import {
   judgeYearStart,
   k1AnnualPlanIdsOf,
   yearStartMonthsOf,
+  yearStartSeatHoldsOf,
   type YearStartPrice,
   type YearStartSeat,
   type YearStartSkipReason,
@@ -32,6 +35,10 @@ import {
 
 /** How many requests one transaction takes: their rows stay locked until it ends, so it is kept short. */
 export const YEAR_START_BATCH_SIZE = 100;
+
+function hasSeatTerm(candidate: YearStartCandidate | undefined, expectedEndDate: BusinessDate | null): boolean {
+  return candidate?.termMonths != null || expectedEndDate !== null;
+}
 
 export interface YearStartPassContext {
   organizationId: string;
@@ -77,6 +84,7 @@ export interface YearStartJudgedBatch {
   items: HoldItem[];
   leftOut: LeftOut[];
   ignored: IgnoredSaved[];
+  seatHolds?: NewSeatHold[];
 }
 
 /** The price of a seat each request counted with at its approval (`QĐ-111ak`), by request. */
@@ -128,6 +136,7 @@ export class YearStartCommitmentsBatchService {
     private readonly organization: OrganizationReadApi,
     private readonly audit: AuditApi,
     private readonly checklists: PolicyChecklistApi,
+    private readonly settledNextYear: SettledNextYearService,
   ) {}
 
   async commitBatch(tx: DbTx, pass: YearStartPassContext, afterId: string | null): Promise<YearStartBatchResult> {
@@ -149,6 +158,13 @@ export class YearStartCommitmentsBatchService {
     if (held.refused.length > 0) {
       throw new Error(
         `The approved budget of the year ${pass.year} is not in dong: ${held.refused.length} commitment(s) of 01/01 cannot be held`,
+      );
+    }
+    if (judged.seatHolds) {
+      const created = new Set(held.created.map((item) => item.requestId));
+      await this.settledNextYear.recordHolds(
+        tx,
+        judged.seatHolds.filter((seat) => created.has(seat.requestId)),
       );
     }
     const k1ApplyItems = held.created.flatMap((created) => {
@@ -261,7 +277,7 @@ export class YearStartCommitmentsBatchService {
     confirmedInvoices?: ReadonlyMap<string, string[]>,
   ): Promise<YearStartJudgedBatch> {
     const yearStart: BusinessDate = `${pass.year}-01-01`;
-    const { seats, ignored } = await this.seatsOf(tx, candidates, pass.year, kindsByPlan, confirmedInvoices);
+    const { seats, ignored } = await this.seatsOf(tx, candidates, pass, kindsByPlan, confirmedInvoices);
     const bearing = new Map(
       candidates.map((candidate) => [
         candidate.id,
@@ -275,6 +291,7 @@ export class YearStartCommitmentsBatchService {
     const costCenters = await this.organization.getUnitCostCenterIds([...new Set(bearing.values())], tx);
     const prices = await this.pricesOf(tx, candidates, yearStart);
     const items: HoldItem[] = [];
+    const seatHolds: NewSeatHold[] = [];
     const leftOut: LeftOut[] = [];
     for (const candidate of candidates) {
       const candidateSeats = seats.get(candidate.id) ?? [];
@@ -301,9 +318,10 @@ export class YearStartCommitmentsBatchService {
         currency: judgement.currency,
         ...(months && months.length > 0 ? { months } : {}),
       });
+      seatHolds.push(...yearStartSeatHoldsOf(candidate.id, pass.year, candidateSeats));
     }
 
-    return { items, leftOut, ignored };
+    return { items, leftOut, ignored, ...(seatHolds.length > 0 ? { seatHolds } : {}) };
   }
 
   /** Only the grants of a plan that costs money every month a seat is held: `K1` and `K2` (a key, or free software, holds nothing on 01/01). */
@@ -347,10 +365,12 @@ export class YearStartCommitmentsBatchService {
   private async seatsOf(
     tx: DbTx,
     candidates: readonly YearStartCandidate[],
-    year: number,
+    pass: YearStartPassContext,
     kindsByPlan: ReadonlyMap<string, string>,
     confirmedInvoices?: ReadonlyMap<string, string[]>,
   ): Promise<{ seats: Map<string, YearStartSeat[]>; ignored: IgnoredSaved[] }> {
+    const { year } = pass;
+    const settled = await this.settledNextYear.settledOf(candidates, pass, tx);
     const { keptOf, ignored } = await this.keptNumbersOf(tx, candidates, year);
     const priceOf = approvalPriceOf(candidates);
     const chargedFromByRequest = new Map<string, BusinessDate | null>();
@@ -361,12 +381,16 @@ export class YearStartCommitmentsBatchService {
     }
     const seats = new Map<string, YearStartSeat[]>();
     for (const [requestId, seat] of [
-      ...(await this.unclaimedSeatsOf(tx, candidates, year, keptOf)),
+      ...(await this.unclaimedSeatsOf(tx, candidates, year, keptOf, settled)),
       ...(await this.grantedSeatsOf(tx, candidates, year, keptOf, kindsByPlan, confirmedInvoices)),
     ]) {
       const approvalPrice = seatApprovalPrice(seat, priceOf(requestId));
       const countsFrom = chargedFromByRequest.get(requestId) ?? null;
-      seats.set(requestId, [...(seats.get(requestId) ?? []), { ...seat, approvalPrice, countsFrom }]);
+      const hold = settled.of(requestId, seat.beneficiaryEmployeeId ?? null);
+      seats.set(requestId, [
+        ...(seats.get(requestId) ?? []),
+        { ...seat, approvalPrice, countsFrom, settled: hold ?? undefined },
+      ]);
     }
 
     return { seats, ignored };
@@ -433,6 +457,7 @@ export class YearStartCommitmentsBatchService {
     candidates: readonly YearStartCandidate[],
     year: number,
     keptOf: KeptOf,
+    settled: SettledNextYearLookup,
   ): Promise<[string, YearStartSeat][]> {
     const termOf = new Map(candidates.map((candidate) => [candidate.id, candidate.termMonths]));
     const seats: [string, YearStartSeat][] = [];
@@ -440,11 +465,15 @@ export class YearStartCommitmentsBatchService {
       const termMonths = termOf.get(requestId) ?? null;
       for (const seat of waiting) {
         const savedMinor = keptOf(requestId, seat.employeeId);
-        const derivedEnd = savedMinor === null && termMonths !== null ? termEndOf(`${year}-01-01`, termMonths) : null;
+        const derivedEnd =
+          settled.of(requestId, seat.employeeId) === null && savedMinor === null && termMonths !== null
+            ? termEndOf(`${year}-01-01`, termMonths)
+            : null;
         seats.push([
           requestId,
           {
             expectedEndDate: seat.expectedEndDate ?? derivedEnd,
+            beneficiaryEmployeeId: seat.employeeId,
             validUntil: null,
             departmentId: null,
             termLimited: termMonths !== null || seat.expectedEndDate !== null,
@@ -489,23 +518,25 @@ export class YearStartCommitmentsBatchService {
       tx,
       combined.flatMap((seat) => seat.laterAssignmentIds),
     );
-    const paidSeatByKey = new Map(extraPaid.map((seat) => [`${seat.requestId}:${seat.rootAssignmentId}`, seat]));
+    const paidThroughByKey = new Map(
+      extraPaid.map((seat) => [`${seat.requestId}:${seat.rootAssignmentId}`, annualPaidThroughOn(seat)]),
+    );
 
     return combined.map((seat): [string, YearStartSeat] => {
       const candidate = candidateById.get(seat.requestId);
       const nextRenewal = seat.laterAssignmentIds
         .map((id) => renewedBy.get(id))
         .find((renewal) => renewal !== undefined && renewal.requestId !== seat.requestId);
-      const paidSeat = paidSeatByKey.get(`${seat.requestId}:${seat.rootAssignmentId}`);
-      const paidThrough = paidSeat ? annualPaidThroughOn(paidSeat) : null;
+      const paidThrough = paidThroughByKey.get(`${seat.requestId}:${seat.rootAssignmentId}`) ?? null;
 
       return [
         seat.requestId,
         {
           expectedEndDate: nextRenewal?.previousExpectedEndDate ?? seat.expectedEndDate ?? paidThrough,
-          validUntil: nextRenewal || paidSeat ? null : seat.validUntil,
+          beneficiaryEmployeeId: seat.rootEmployeeId ?? seat.employeeId,
+          validUntil: nextRenewal || paidThrough ? null : seat.validUntil,
           departmentId: seat.owningDepartmentId,
-          termLimited: nextRenewal !== undefined || candidate?.termMonths != null || seat.expectedEndDate !== null,
+          termLimited: nextRenewal !== undefined || hasSeatTerm(candidate, seat.expectedEndDate),
           rollingMonthAnchor:
             kindsByPlan.get(seat.planId) === 'K1'
               ? rollingMonthStartOf(seat.rootValidFrom, candidate?.renewalPreviousEnd)

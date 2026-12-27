@@ -9,12 +9,12 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { accessRequestAuditEvent } from '../access-request/access-request-audit-event.mapper';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import type { LineRecord } from '../access-request/group-request.types';
+import { GroupSeatReleaseService } from '../late-grant/group-seat-release.service';
 import { RequestOutcomeService } from '../outcome/request-outcome.service';
-import { shareToRelease } from '../spend/line-allocation.policy';
 
 const firstOfMonth = (day: string): string => `${day.slice(0, 7)}-01`;
 import { GroupResolutionService } from './group-resolution.service';
-import { releasedByYear, withdrawalAuditOf, type Withdrawn } from './group-withdrawal.policy';
+import { withdrawalAuditOf, type Withdrawn } from './group-withdrawal.policy';
 import { LineAmountRepo } from './line-amount.repo';
 
 /**
@@ -32,6 +32,7 @@ export class GroupWithdrawalAftermath {
     private readonly resolution: GroupResolutionService,
     private readonly lots: LicenseLotApi,
     private readonly orgs: OrganizationReadApi,
+    private readonly seatRelease: GroupSeatReleaseService,
   ) {}
 
   /** Gives back what the people hold, once for all of them, says what happened to each and lets the request follow its lines. */
@@ -48,11 +49,11 @@ export class GroupWithdrawalAftermath {
     if (invoicedLot) {
       await this.adjustInvoicedLotWithdrawals(tx, request, invoicedLot.id, toRelease, now);
     } else {
-      const shares: { year: number; amountMinor: bigint }[][] = [];
-      for (const entry of toRelease) {
-        shares.push(shareToRelease(await this.amounts.of(request.id, entry.line.employeeId, tx)));
-      }
-      const amounts = releasedByYear(shares);
+      const amounts = await this.seatRelease.amountsOf(
+        tx,
+        request.id,
+        toRelease.map((entry) => entry.line.employeeId),
+      );
       if (amounts.length > 0) {
         await this.budgets.releaseForRequest(tx, { requestId: request.id, reason: why.release, amounts, now });
         for (const entry of toRelease) await this.amounts.markReleased(tx, request.id, entry.line.employeeId, now);

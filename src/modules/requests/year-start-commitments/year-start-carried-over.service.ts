@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { CarriedOverRow } from '../../budgets/public/budgets.extension-points';
+import type { CarriedOverRow, LateGrantCarry } from '../../budgets/public/budgets.extension-points';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { CarriedOverRowsService, type ApprovedCarriedItem } from '../carried-over-rows/carried-over-rows.service';
+import { SettledNextYearRepo } from '../late-grant/settled-next-year.repo';
+import type { NewSeatHold } from '../late-grant/settled-next-year.types';
 import {
   YEAR_START_BATCH_SIZE,
   YearStartCommitmentsBatchService,
@@ -37,6 +39,7 @@ export class YearStartCarriedOverService {
     private readonly batches: YearStartCommitmentsBatchService,
     private readonly organization: OrganizationReadApi,
     private readonly rowsService: CarriedOverRowsService,
+    private readonly settledRepo: SettledNextYearRepo,
   ) {}
 
   /** Each Cost Center that carries something into `year`, with the amount; one that carries nothing is not in the answer. Reads in `tx`, or in a transaction of its own. */
@@ -75,6 +78,7 @@ export class YearStartCarriedOverService {
     now: Date,
     today: BusinessDate,
     consideredIds?: Set<string>,
+    extra?: LateGrantCarry[],
   ): Promise<ApprovedCarriedItem[]> {
     const pass: YearStartPassContext = { organizationId, year, now, today };
     const approved: ApprovedCarriedItem[] = [];
@@ -85,7 +89,16 @@ export class YearStartCarriedOverService {
       afterId = rows[rows.length - 1].id;
       const byId = new Map(rows.map((row) => [row.id, row]));
       if (consideredIds) for (const row of rows) consideredIds.add(row.id);
-      for (const item of (await this.batches.judgeBatch(tx, pass, rows))?.items ?? []) {
+      const judged = await this.batches.judgeBatch(tx, pass, rows);
+      if (extra && judged?.seatHolds) {
+        const byRequest = new Map(judged.items.map(({ requestId, costCenterId }) => [requestId, costCenterId]));
+        extra.push(
+          ...judged.seatHolds
+            .filter((seat) => seat.extraMonths > 0)
+            .map((seat) => carryOf(seat, byRequest.get(seat.requestId) ?? null)),
+        );
+      }
+      for (const item of judged?.items ?? []) {
         const candidate = byId.get(item.requestId);
         if (!candidate) continue;
         approved.push({
@@ -100,6 +113,24 @@ export class YearStartCarriedOverService {
     }
 
     return approved;
+  }
+
+  async lateGrantCarriesOf(year: number, tx?: DbTx): Promise<LateGrantCarry[]> {
+    const read = async (own: DbTx) => {
+      const organization = await this.organization.getOrganization(own);
+      if (!organization) return [];
+      const now = new Date();
+      const today = await this.organization.businessToday(now, own);
+      const preview: LateGrantCarry[] = [];
+      await this.judgeApproved(own, organization.id, year, now, today, undefined, preview);
+      const held = await this.settledRepo.holdsForYear(own, organization.id, year);
+      const persisted = new Set(held.map(({ requestId }) => requestId));
+      return [
+        ...preview.filter(({ requestId }) => !persisted.has(requestId)),
+        ...held.filter(({ extraMonths }) => extraMonths > 0).map((seat) => carryOf(seat, null)),
+      ];
+    };
+    return tx ? read(tx) : this.runner.run(read);
   }
 
   private async read(tx: DbTx, costCenterIds: readonly string[], year: number): Promise<Map<string, bigint>> {
@@ -123,4 +154,16 @@ export class YearStartCarriedOverService {
 
     return carriedOverByCostCenter(commitments, costCenterIds);
   }
+}
+
+function carryOf(seat: NewSeatHold, costCenterId: string | null): LateGrantCarry {
+  const { requestId, employeeId, extraMonths, monthlyMinor, grantedOn } = seat;
+  return {
+    requestId,
+    costCenterId,
+    employeeId,
+    extraMonths,
+    amountMinor: BigInt(extraMonths) * monthlyMinor,
+    grantedOn,
+  };
 }

@@ -29,6 +29,15 @@ const carriedOverItemSchema = z.strictObject({
 const carriedOverResponseSchema = successEnvelopeSchema(
   z.strictObject({
     items: z.array(carriedOverItemSchema),
+    lateGrantCarries: z.array(
+      z.strictObject({
+        requestId: z.uuid(),
+        employeeId: z.uuid(),
+        extraMonths: z.number().int().positive().max(12),
+        amount: moneyView,
+        grantedOn: z.iso.date().nullable(),
+      }),
+    ),
     pagination,
     totals: z.strictObject({
       approved: moneyView.meta({

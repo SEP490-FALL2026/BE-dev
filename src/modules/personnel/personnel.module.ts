@@ -114,6 +114,7 @@ import { TransferPreviewController } from './impact-preview/transfer-preview.con
 import { TransferPreviewService } from './impact-preview/transfer-preview.service';
 import { TransferOldRightsService } from './transfer-effect/transfer-old-rights.service';
 import { TransferRevocationService } from './transfer-effect/transfer-revocation.service';
+import { YearStartTransfersListener } from './transfer-effect/year-start-transfers.listener';
 import { TransferTellingService } from './transfer-effect/transfer-telling.service';
 import { TransferChangeWriter } from './transfer/transfer-change-writer.service';
 import { TransferChangeService } from './transfer/transfer-change.service';
@@ -228,6 +229,7 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     TransferClosureListener,
     TransferTellingService,
     TransferRevocationService,
+    YearStartTransfersListener,
     TransferOldRightsService,
     MyTransferService,
     RevocationOverdueService,

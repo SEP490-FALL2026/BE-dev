@@ -109,7 +109,7 @@ flowchart BT
   licensing -->|24| identity_access
   licensing -->|15| notifications
   licensing -->|8| operating_parameters
-  licensing -->|84| organization
+  licensing -->|85| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import
@@ -140,21 +140,21 @@ flowchart BT
   personnel -->|6| notifications
   personnel -->|6| operating_parameters
   personnel -->|104| organization
-  personnel -->|7| requests
+  personnel -->|9| requests
   policies -->|5| audit
   policies -->|4| identity_access
   policies -->|2| notifications
   policies -->|7| organization
   requests -->|68| audit
-  requests -->|50| budgets
-  requests -->|74| catalog
+  requests -->|52| budgets
+  requests -->|76| catalog
   requests -->|2| devices
   requests -->|11| finance
   requests -->|50| identity_access
-  requests -->|82| licensing
+  requests -->|84| licensing
   requests -->|19| notifications
   requests -->|18| operating_parameters
-  requests -->|113| organization
+  requests -->|116| organization
   requests -->|41| policies
   usage -->|13| audit
   usage -->|3| budgets

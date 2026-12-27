@@ -23,17 +23,28 @@ function build() {
   const previousRequestOf = jest.fn().mockResolvedValue(previous);
   const requestOfRecord = jest.fn().mockResolvedValue('previous');
   const pricedMonthsOf = jest.fn().mockResolvedValue(new Map());
+  const boundaryMonthsOf = jest.fn().mockResolvedValue(null);
   const service = new RenewalBoundaryService(
     { previousRenewalOf, previousRequestOf } as unknown as RenewalRequestRepo,
     { requestOfRecord } as unknown as LicensingSeatMonthApi,
     { pricedMonthsOf } as unknown as BudgetsReadApi,
     {} as CatalogPricingApi,
+    { boundaryMonthsOf } as never,
   );
 
-  return { service, previousRenewalOf, previousRequestOf, requestOfRecord, pricedMonthsOf };
+  return { service, previousRenewalOf, previousRequestOf, requestOfRecord, pricedMonthsOf, boundaryMonthsOf };
 }
 
 describe('RenewalBoundaryService', () => {
+  it('uses the months held for the person before falling back to group approval handling', async () => {
+    const { service, previousRequestOf, boundaryMonthsOf, pricedMonthsOf } = build();
+    previousRequestOf.mockResolvedValue({ ...previous, budgetYear: 2026, type: 'GROUP_GRANT' });
+    boundaryMonthsOf.mockResolvedValue(3);
+
+    await expect(service.chargedFromOf(tx, seat)).resolves.toBe('2027-04-01');
+    expect(pricedMonthsOf).not.toHaveBeenCalled();
+  });
+
   it.each([
     { lastPricedMonth: 3, previousEnd: '2027-03-15', start: '2027-03-16', chargedFrom: '2027-04-01' },
     { lastPricedMonth: 2, previousEnd: '2027-03-01', start: '2027-03-02', chargedFrom: '2027-03-02' },

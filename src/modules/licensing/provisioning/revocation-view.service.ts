@@ -15,6 +15,15 @@ import type {
 import { ProvisioningK1Checklist } from './k1-checklist/provisioning-k1-checklist.service';
 import { RevocationReadRepo } from './revocation-read.repo';
 
+function grantChainFacts(grant: Awaited<ReturnType<AssignmentChainRepo['grantOfChain']>>) {
+  return {
+    ...(grant ? { employeeId: grant.employeeId } : {}),
+    grantRequestId: grant?.requestId ?? null,
+    grantedStartDate: grant?.startDate ?? null,
+    grantedEndDate: grant?.endDate ?? null,
+  };
+}
+
 /**
  * What the lists that come after a revocation read through the facade (`g6-offboarding-record`, `g6-transfer-tool-review`): the
  * personal seats of a person, with how each is taken away and the revocation that is under way, and the K1 seats whose access
@@ -154,9 +163,7 @@ export class RevocationViewService {
       const k1Terms = await this.chains.k1TermsOf(tx, assignmentId);
       found.push({
         assignmentId,
-        grantRequestId: grant?.requestId ?? null,
-        grantedStartDate: grant?.startDate ?? null,
-        grantedEndDate: grant?.endDate ?? null,
+        ...grantChainFacts(grant),
         chainAssignmentIds: await this.chains.chainOf(tx, assignmentId),
         k1RootAssignmentId: await this.chains.k1RootOf(tx, assignmentId),
         personalCommitmentMonths: k1Terms?.personalCommitmentMonths ?? null,

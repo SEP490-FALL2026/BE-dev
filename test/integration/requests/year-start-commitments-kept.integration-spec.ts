@@ -1,3 +1,4 @@
+import request from 'supertest';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { GroupHarness, type Colleague } from '../../support/group-harness';
 import { k1Checklist } from '../../support/k1-checklist';
@@ -150,7 +151,16 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     await h.complete(task.id, { evidence: 'Invited by work email' }).expect(200);
   };
 
-  it('T-RQ2 (K1): 600.000 for 9 months approved on 15/11 holds 1.200.000 and keeps 4.200.000; the price of 01/01 is 650.000 and the commitment of 01/01 is still 4.200.000', async () => {
+  const grantMonthlyK1 = async (requestId: string, subscriptionId: string, day: string) => {
+    pretendBusinessToday(h.ctx.app, day);
+    const task = h.dataOf<{ task: { id: string } }>(
+      await h.grantLine({ requestId, subscriptionId }, h.it1).expect(201),
+    ).task;
+    await h.claim(task.id).expect(200);
+    await h.complete(task.id, { k1Checklist: k1Checklist('GRANT', 'Confirmed with the vendor') }).expect(200);
+  };
+
+  it('T-RQ2 (K1): ungranted on 01/01, holds nine months in the new year at the approved price', async () => {
     const u = await unit();
     const { subscription, plan } = await planAt('K1', 600_000);
     const id = await approvedOn(u, plan, 9, `${h.year}-11-15`);
@@ -160,11 +170,11 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     await passOn();
 
     expect(await rows(id)).toEqual([
-      { year: h.next, amount_minor: '4200000', origin: 'YEAR_START', seat_monthly_minor: '650000' },
+      { year: h.next, amount_minor: '5400000', origin: 'YEAR_START', seat_monthly_minor: '600000' },
     ]);
   });
 
-  it('T-RQ2 (K2, 12 months): 375.000 approved on 20/11 holds 750.000 and keeps 4.125.000 (11 calendar months); even when the price of 01/01 is 400.000, the commitment stays 4.125.000 at the approval price', async () => {
+  it('T-RQ2 (K2): an ungranted twelve-month request holds twelve months in the new year at the approved price', async () => {
     const u = await unit();
     const { subscription, plan } = await planAt('K2', 375_000);
     const id = await approvedOn(u, plan, 12, `${h.year}-11-20`);
@@ -174,12 +184,12 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     await passOn();
 
     expect(await rows(id)).toEqual([
-      { year: h.next, amount_minor: '4125000', origin: 'YEAR_START', seat_monthly_minor: '400000' },
+      { year: h.next, amount_minor: '4500000', origin: 'YEAR_START', seat_monthly_minor: '375000' },
     ]);
   });
 
   // A request for a group is for a plan of a shared pool (`K2`, W3-02 calendar months): 9 months from 15/11 ends 14/08, so next year holds 8 calendar months (Jan..Aug).
-  it('T-XY1: a group of three at 600.000 for 9 months from 15/11 keeps 3 × 4.800.000 = 14.400.000 (W3-02), and every person approved and not yet granted holds it on 01/01', async () => {
+  it('T-XY1: each of the three ungranted people holds ten approved calendar months on 01/01', async () => {
     const u = await unit();
     const { subscription, plan } = await planAt('K2', 600_000);
     const group = await people(u, 3);
@@ -194,7 +204,135 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     await setPrice(subscription, 650_000);
     await passOn();
 
-    expect((await rows(id)).map((row) => row.amount_minor)).toEqual(['14400000']);
+    expect((await rows(id)).map((row) => row.amount_minor)).toEqual(['18000000']);
+  });
+
+  it('VD-F14 carries the delayed December grant into January at its approved price', async () => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K2', 300_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-01`);
+    const dayGranted = `${h.year}-12-10`;
+    pretendBusinessToday(h.ctx.app, dayGranted);
+    const task = h.dataOf<{ task: { id: string } }>(
+      await h.grantLine({ requestId: id, subscriptionId: subscription }, h.it1).expect(201),
+    ).task;
+    await h.claim(task.id).expect(200);
+    await h.complete(task.id, { evidence: 'Invited by work email' }).expect(200);
+    const approval = await h.ctx.sql.query<{ cost_center_id: string; released_minor: string }>(
+      `SELECT cost_center_id, released_minor::text FROM budget_commitments WHERE request_id = $1 AND year = $2`,
+      [id, h.year],
+    );
+    expect(approval.rows[0].released_minor).toBe('387097');
+    const carried = () =>
+      request(h.server())
+        .get(`/api/v1/budget-cycles/${h.next}/carried-over?costCenterId=${approval.rows[0].cost_center_id}`)
+        .set(h.as(h.finance))
+        .expect(200);
+    const extra = {
+      requestId: id,
+      employeeId: u.member.employeeId,
+      extraMonths: 1,
+      amount: { amount: '300000', currency: 'VND' },
+      grantedOn: dayGranted,
+    };
+    expect(h.dataOf<{ lateGrantCarries: unknown[] }>(await carried()).lateGrantCarries).toContainEqual(extra);
+    const detail = await request(h.server())
+      .get(`/api/v1/access-requests/${id}`)
+      .set(h.as(u.member.account))
+      .expect(200);
+    expect(h.dataOf<{ request: { cost: unknown } }>(detail).request.cost).toMatchObject({
+      currentYear: { amount: { amount: '300000' } },
+      nextYear: { amount: { amount: '600000' } },
+    });
+    await passOn();
+    expect(await rows(id)).toEqual([
+      { year: h.next, amount_minor: '600000', origin: 'YEAR_START', seat_monthly_minor: '300000' },
+    ]);
+    const holds = await h.ctx.sql.query(
+      `SELECT months, extra_months, monthly_minor::text, granted_on::text
+         FROM year_start_seat_holds WHERE request_id = $1 AND budget_year = $2`,
+      [id, h.next],
+    );
+    expect(holds.rows).toEqual([{ months: 2, extra_months: 1, monthly_minor: '300000', granted_on: dayGranted }]);
+    expect(h.dataOf<{ lateGrantCarries: unknown[] }>(await carried()).lateGrantCarries).toEqual([extra]);
+    await expect(
+      h.ctx.sql.query('UPDATE year_start_seat_holds SET months = 3 WHERE request_id = $1 AND budget_year = $2', [
+        id,
+        h.next,
+      ]),
+    ).rejects.toMatchObject({ code: '55000', constraint: 'year_start_seat_holds_immutable' });
+  });
+
+  it.each(['before', 'after'] as const)(
+    'VD-F14c keeps the same January release when the grant completes %s the pass',
+    async (sequence) => {
+      const u = await unit();
+      const { subscription, plan } = await planAt('K2', 300_000);
+      const id = await approvedOn(u, plan, 3, `${h.year}-11-01`);
+      await setPrice(subscription, 350_000);
+      if (sequence === 'after') await passOn();
+      const dayGranted = `${h.next}-01-05`;
+      pretendBusinessToday(h.ctx.app, dayGranted);
+      const task = h.dataOf<{ task: { id: string } }>(
+        await h.grantLine({ requestId: id, subscriptionId: subscription }, h.it1).expect(201),
+      ).task;
+      await h.claim(task.id).expect(200);
+      await h.complete(task.id, { evidence: 'Invited by work email' }).expect(200);
+      if (sequence === 'before') await passOn(dayGranted);
+
+      expect(await rows(id)).toEqual([
+        { year: h.next, amount_minor: '900000', origin: 'YEAR_START', seat_monthly_minor: '300000' },
+      ]);
+      const months = await h.ctx.sql.query(
+        `SELECT m.month::text, m.share_minor::text, m.released_minor::text
+         FROM budget_commitment_months m JOIN budget_commitments c ON c.id = m.commitment_id
+        WHERE c.request_id = $1 AND c.year = $2 ORDER BY m.month`,
+        [id, h.next],
+      );
+      expect(months.rows).toEqual([
+        { month: `${h.next}-01-01`, share_minor: '300000', released_minor: '38710' },
+        { month: `${h.next}-02-01`, share_minor: '300000', released_minor: '0' },
+        { month: `${h.next}-03-01`, share_minor: '300000', released_minor: '0' },
+      ]);
+    },
+  );
+
+  it.each([
+    { label: 'VD-F14w December', grantMonth: '12-10', release: '500000', next: '1000000', grantFirst: true },
+    {
+      label: 'VD-F14x January before the pass',
+      grantMonth: '01-05',
+      release: '1000000',
+      next: '1500000',
+      grantFirst: true,
+    },
+    {
+      label: 'VD-F14x January after the pass',
+      grantMonth: '01-05',
+      release: '1000000',
+      next: '1500000',
+      grantFirst: false,
+    },
+  ])('$label uses the approved K1 monthly price and returns only the unused approval months', async (scenario) => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K1', 500_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-01`);
+    expect(await kept(id)).toEqual({ amount_minor: '1000000', next_year_amount_minor: '500000' });
+    const december = scenario.grantMonth.startsWith('12-');
+    const grantedOn = `${december ? h.year : h.next}-${scenario.grantMonth}`;
+    if (!december) await setPrice(subscription, 650_000);
+    if (!scenario.grantFirst) await passOn();
+    await grantMonthlyK1(id, subscription, grantedOn);
+    if (scenario.grantFirst) await passOn(december ? undefined : grantedOn);
+
+    const result = await h.ctx.sql.query(
+      'SELECT year, amount_minor::text, released_minor::text, seat_monthly_minor::text FROM budget_commitments WHERE request_id = $1 ORDER BY year',
+      [id],
+    );
+    expect(result.rows).toEqual([
+      { year: h.year, amount_minor: '1000000', released_minor: scenario.release, seat_monthly_minor: '500000' },
+      { year: h.next, amount_minor: scenario.next, released_minor: '0', seat_monthly_minor: '500000' },
+    ]);
   });
 
   it('T-XY1: the same group, granted, one person leaves (their seat is closed before 31/12): 01/01 holds 2 × 4.800.000 = 9.600.000', async () => {
@@ -312,7 +450,7 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     expect((await rows(id)).map((row) => row.amount_minor)).toEqual([String(3 * 650_000)]);
   });
 
-  it('commits the January rolling month of a granted K1 seat with no saved amount', async () => {
+  it('F14 holds nothing in the new year when the monthly K1 approval kept no amount and all approved months began before January', async () => {
     const u = await unit();
     const { subscription, plan } = await planAt('K1', 600_000);
     const id = await approvedOn(u, plan, 3, `${h.year}-11-16`);
@@ -325,9 +463,7 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
 
     await passOn();
 
-    expect(await rows(id)).toEqual([
-      { year: h.next, amount_minor: '600000', origin: 'YEAR_START', seat_monthly_minor: '600000' },
-    ]);
+    expect(await rows(id)).toEqual([]);
   });
 
   it('non-term-limited request keeps its approval price (100.000/month -> 1.200.000) across both year 1 and year 2 even when catalog price rises to 120.000', async () => {
