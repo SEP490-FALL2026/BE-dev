@@ -14,11 +14,38 @@ import {
   countHeldOnDay,
   poolPeriodMonthCost,
   trailingVacantDays,
+  unplacedOfSeat,
   type HeldSeatInterval,
   type PoolLineFlag,
   type PoolPeriodSpec,
   type VacancyLine,
 } from './shared-pool-line.policy';
+
+export function unplacedForPeriod(input: {
+  seats: readonly SeatOfMonth[];
+  month: BusinessDate;
+  daysInMonth: number;
+  allocations: ReadonlyMap<string, { days: number; price: bigint | null }>;
+  prices: ReadonlyMap<string, bigint>;
+  fallbackPrice: bigint | null;
+}) {
+  let minor = 0n;
+  let mismatch = false;
+  for (const seat of input.seats) {
+    if (seat.roleRight || seat.kind === 'SERVICE') continue;
+    const allocation = input.allocations.get(seat.assignmentId);
+    const cost = unplacedOfSeat({
+      heldDays: activeMonthDates(input.month, seat.heldFrom, seat.heldUntil).length,
+      chargedDays: allocation?.days ?? 0,
+      monthlyMinor: allocation?.price ?? input.prices.get(seat.planId) ?? input.fallbackPrice,
+      daysInMonth: input.daysInMonth,
+    });
+    minor += cost.minor;
+    mismatch ||= cost.mismatch;
+  }
+
+  return { minor, mismatch };
+}
 
 function lineEndExclusiveOf(fact: SubscriptionPurchaseFacts, line: SubscriptionLineRecord): BusinessDate | null {
   if (line.closedOn === null) return fact.endExclusive;

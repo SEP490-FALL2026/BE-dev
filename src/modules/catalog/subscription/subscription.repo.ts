@@ -43,21 +43,23 @@ const WITH_PLAN = {
 } as const;
 type Row = Prisma.SubscriptionGetPayload<{ include: typeof WITH_PLAN }>;
 /** The columns the payment days of a subscription are worked out from, including line closures (F-4) and invoicedLater (F-7). */
-export type PaidTermRow = Prisma.SubscriptionGetPayload<{
-  select: {
-    id: true;
-    planId: true;
-    responsibleItAdminEmployeeId: true;
-    billingCycle: true;
-    startDate: true;
-    endDate: true;
-    renewalDate: true;
-    autoRenew: true;
-    invoicedLater: true;
-    createdAt: true;
-    lines: { select: { closedOn: true; closedReason: true } };
-  };
-}>;
+const PAID_TERM_FIELDS = {
+  id: true,
+  planId: true,
+  responsibleItAdminEmployeeId: true,
+  billingCycle: true,
+  startDate: true,
+  endDate: true,
+  renewalDate: true,
+  autoRenew: true,
+  invoicedLater: true,
+  createdAt: true,
+  renewedFromId: true,
+  renewedBy: { select: { startDate: true } },
+  lines: { select: { closedOn: true, closedReason: true } },
+} satisfies Prisma.SubscriptionSelect;
+
+export type PaidTermRow = Prisma.SubscriptionGetPayload<{ select: typeof PAID_TERM_FIELDS }>;
 /** A subscription that runs a period (`QĐ-111o`): not a purchase made once, not a draft, not a period a later one continues. */
 const RUNS_A_PERIOD: Prisma.SubscriptionWhereInput = { kind: 'TERM', status: 'ACTIVE', renewedBy: null };
 
@@ -533,23 +535,12 @@ export class SubscriptionRepo {
   listPaidTerms(tx?: DbTx): Promise<PaidTermRow[]> {
     return (tx ?? this.prisma).subscription.findMany({
       where: {
-        ...RUNS_A_PERIOD,
+        kind: 'TERM',
+        status: 'ACTIVE',
         startDate: { not: null },
         billingCycle: { in: ['MONTHLY', 'QUARTERLY', 'ANNUAL'] },
       },
-      select: {
-        id: true,
-        planId: true,
-        responsibleItAdminEmployeeId: true,
-        billingCycle: true,
-        startDate: true,
-        endDate: true,
-        renewalDate: true,
-        autoRenew: true,
-        invoicedLater: true,
-        createdAt: true,
-        lines: { select: { closedOn: true, closedReason: true } },
-      },
+      select: PAID_TERM_FIELDS,
       orderBy: { id: 'asc' },
     });
   }

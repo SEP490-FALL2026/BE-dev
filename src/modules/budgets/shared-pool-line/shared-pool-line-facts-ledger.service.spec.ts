@@ -68,6 +68,7 @@ describe('SharedPoolLineFactsService — ledger & label (1) (W3-22 & B2-R7)', ()
   const build = () => {
     const poolRepo = {
       invoiceVariancesBySubscriptionMonth: jest.fn().mockResolvedValue([]),
+      subscriptionIdsWithRunsForMonth: jest.fn().mockResolvedValue([]),
       invoiceVariancesTotals: jest.fn().mockResolvedValue({ varianceMinor: 0n, varianceInReviewMinor: 0n }),
       seatMonthTotalsBySubscriptionMonth: jest.fn().mockResolvedValue([]),
       monthlyFigures: jest.fn().mockResolvedValue([]),

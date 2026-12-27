@@ -114,13 +114,17 @@ function factsOf(
 /** Max `closedOn` when the subscription has >=1 non-REMOVED line and every non-REMOVED line is closed; null otherwise (F-4, S2.2, M-L2-3). */
 export function endsOnOfPaidTermLines(
   lines: readonly { closedOn: Date | null; closedReason?: string | null }[],
+  nextStart: Date | null = null,
 ): BusinessDate | null {
-  return endsOnOfSubscriptionLines(
+  const lineEnd = endsOnOfSubscriptionLines(
     lines.map((line) => ({
       closedOn: line.closedOn ? fromDateColumn(line.closedOn) : null,
       closedReason: line.closedReason ?? null,
     })),
   );
+  if (nextStart === null) return lineEnd;
+  const boundary = addDays(fromDateColumn(nextStart), -1);
+  return lineEnd === null || boundary < lineEnd ? boundary : lineEnd;
 }
 
 /** The payment schedule of a row that has what one needs (a cycle and a start day); a row that lacks one has no payment day. */
@@ -130,6 +134,7 @@ function scheduleOf(row: PaidTermRow): PaymentScheduleFacts | null {
 
   return {
     subscriptionId: row.id,
+    renewedFromId: row.renewedFromId,
     planId: row.planId,
     responsibleItAdminEmployeeId: row.responsibleItAdminEmployeeId,
     billingCycle: row.billingCycle,
@@ -137,7 +142,7 @@ function scheduleOf(row: PaidTermRow): PaymentScheduleFacts | null {
     endDate: row.endDate ? fromDateColumn(row.endDate) : null,
     renewalDate: row.renewalDate ? fromDateColumn(row.renewalDate) : null,
     autoRenew: row.autoRenew,
-    endsOn: endsOnOfPaidTermLines(row.lines),
+    endsOn: endsOnOfPaidTermLines(row.lines, row.renewedBy?.startDate),
     invoicedLater: row.invoicedLater,
     recordedAt: row.createdAt,
   };

@@ -20,6 +20,7 @@ import {
   type SubscriptionPeriodInvoiceFact,
 } from './period-coverage/purchase-invoice-period-coverage.service';
 import {
+  owedFromOf,
   coveredMonthsOf,
   lastDayOfSeats,
   liveLineIdsOn,
@@ -468,7 +469,7 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     knownOn: BusinessDate,
     today: BusinessDate,
   ): RichUnpaidPeriod[] {
-    return subscriptionPaymentPeriods({ ...schedule, notBefore: knownOn, until: today })
+    return subscriptionPaymentPeriods({ ...schedule, notBefore: owedFromOf(schedule, knownOn), until: today })
       .filter(
         (period) =>
           !periodCoverage({

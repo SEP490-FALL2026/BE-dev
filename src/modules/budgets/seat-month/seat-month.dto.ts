@@ -55,6 +55,11 @@ const poolLineSchema = z.strictObject({
     description:
       'The cost of idle paid seats for the month; null when monthly price or purchased quantity is not known.',
   }),
+  roleRight: moneyView.nullable(),
+  emergencySeat: moneyView.nullable(),
+  unplaced: moneyView.meta({
+    description: 'The price of ordinary seat days held without placement in a charged month.',
+  }),
   idleCostByLabel: idleCostByLabelSchema.meta({
     description: 'Breakdown of idle seat cost by adjustment-window label.',
   }),

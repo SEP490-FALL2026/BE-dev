@@ -9,6 +9,7 @@ import { dataStatements, QueryCounter } from '../../support/query-count';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 import { takeOwnerOff } from '../../support/shared-pool-subscription';
 import type { Unit } from '../../support/spend-harness';
+import { lineWorld } from '../../support/w3-lines-world';
 
 const h = new GroupHarness();
 const M = 1_000_000;
@@ -318,5 +319,73 @@ describe('the periods that have no invoice over PostgreSQL (PI-2, T-PI)', () => 
 
     expect(rowsAfter).toBeGreaterThan(rowsBefore + 5);
     expect(await statementsOf()).toBe(before);
+  });
+
+  async function paidContinuation(kind: 'ANNUAL' | 'MONTHLY', recorded: string) {
+    const start = '2026-12-01';
+    const previousStart = kind === 'ANNUAL' ? '2025-12-01' : '2026-10-01';
+    const world = await lineWorld(h.ctx.sql);
+    const { vendorId, workspaceId } = await world.vendor('Figma payment schedules');
+    const plan = await world.plan(vendorId, 'Figma monthly seats');
+    const previousId = await world.period(plan, workspaceId, {
+      startDate: previousStart,
+      endDate: '2026-11-30',
+      quantity: 1,
+      autoRenew: true,
+    });
+    const previousLine = await world.line(previousId, workspaceId, plan, {
+      ledgerOpenedOn: previousStart,
+      closedOn: '2026-11-30',
+      closedReason: 'RENEWED',
+    });
+    const nextId = await world.period(plan, workspaceId, {
+      startDate: start,
+      endDate: '2027-11-30',
+      quantity: 1,
+      renewedFromId: previousId,
+      autoRenew: true,
+    });
+    const line = await world.line(nextId, workspaceId, plan, {
+      ledgerOpenedOn: start,
+      renewedFromLineId: previousLine,
+    });
+    await world.adjust(previousLine, previousStart, 1);
+    await world.adjust(line, start, 1, 'RENEWAL');
+    for (const [id, knownOn] of [
+      [previousId, previousStart],
+      [nextId, recorded],
+    ]) {
+      await h.ctx.sql.query(
+        `UPDATE subscriptions SET billing_cycle = $2, commitment_term_months = $3,
+           responsible_it_admin_employee_id = $4, created_at = $5::date + time '03:00', invoiced_later = false, renewal_date = $6
+          WHERE id = $1`,
+        [id, kind, kind === 'ANNUAL' ? 12 : 1, h.it1.employeeId, knownOn, id === previousId ? start : '2027-12-01'],
+      );
+    }
+
+    return { previousId, nextId };
+  }
+
+  it('VD-F3 includes the December 1 annual payment when a renewal is recorded December 15', async () => {
+    const { nextId } = await paidContinuation('ANNUAL', '2026-12-15');
+    day('2026-12-16');
+    expect((await ofSubscription(h.it1, nextId)).map((row) => row.paymentDate)).toEqual(['2026-12-01']);
+  });
+
+  it('VD-F3c keeps October and November on the unbilled previous subscription and December on its continuation', async () => {
+    const { previousId, nextId } = await paidContinuation('MONTHLY', '2026-12-01');
+    const asPair = ({ subscriptionId, paymentDate }: MissingWire) => [subscriptionId, paymentDate];
+    day('2026-12-01');
+    expect((await ofSubscription(h.it1, previousId)).map(asPair)).toEqual([
+      [previousId, '2026-10-01'],
+      [previousId, '2026-11-01'],
+    ]);
+    expect(await ofSubscription(h.it1, nextId)).toEqual([]);
+    day('2026-12-10');
+    expect((await ofSubscription(h.it1, previousId)).map(asPair)).toEqual([
+      [previousId, '2026-10-01'],
+      [previousId, '2026-11-01'],
+    ]);
+    expect((await ofSubscription(h.it1, nextId)).map(asPair)).toEqual([[nextId, '2026-12-01']]);
   });
 });

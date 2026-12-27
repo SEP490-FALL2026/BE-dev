@@ -44,6 +44,7 @@ const seat = (requestId: string, over: Partial<GrantedSeatOfRequest> = {}): Gran
   ...over,
 });
 const schedule = (over: Partial<PaymentScheduleFacts> = {}): PaymentScheduleFacts => ({
+  renewedFromId: null,
   subscriptionId: 's-1',
   planId: 'plan-k2',
   responsibleItAdminEmployeeId: 'it-1',
