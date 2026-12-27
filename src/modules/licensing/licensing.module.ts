@@ -116,7 +116,7 @@ import { ProvisioningPurchaseRefusal } from './provisioning/tasks/provisioning-p
 import { ProvisioningGrantWriter } from './provisioning/tasks/provisioning-grant-writer.service';
 import { ProvisioningGrantTaskService } from './provisioning/tasks/provisioning-grant-task.service';
 import { ProvisioningReplacementService } from './provisioning/tasks/provisioning-replacement.service';
-import { ProvisioningService } from './provisioning/tasks/provisioning.service';
+import { ProvisioningService } from './provisioning/tasks/provisioning-tasks.service';
 import { GhostSeatRevocationOverdueJob } from './provisioning/revocation-due/ghost-seat-revocation-overdue.job';
 import { GhostSeatRevocationOverdueRepo } from './provisioning/revocation-due/ghost-seat-revocation-overdue.repo';
 import { GhostSeatRevocationOverdueService } from './provisioning/revocation-due/ghost-seat-revocation-overdue.service';
@@ -127,6 +127,7 @@ import { ProvisioningTaskFrame } from './provisioning/provisioning-task-frame.se
 import { ProvisioningTaskViewService } from './provisioning/provisioning-task-view.service';
 import { ProvisioningTaskRepo } from './provisioning/provisioning-task.repo';
 import { ProvisioningTasksController } from './provisioning/tasks/provisioning-tasks.controller';
+import { GrantCompletionTasksController } from './provisioning/grant-completion/grant-completion-tasks.controller';
 import { RevocationTasksController } from './provisioning/revocation-completion/revocation-tasks.controller';
 import { DepartmentOpenWorkReader } from './provisioning/department-use/department-open-work.listener';
 import { ProvisioningDepartmentUseRepo } from './provisioning/department-use/provisioning-department-use.repo';
@@ -231,6 +232,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     DepartmentSoftwareProposalsController,
     SeatBaselineController,
     ProvisioningTasksController,
+    GrantCompletionTasksController,
     RevocationTasksController,
     LicenseKeysController,
     LicenseLotCreateController,

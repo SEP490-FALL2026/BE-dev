@@ -13,7 +13,6 @@ import { CurrentPrincipal } from '../../../../infrastructure/security/models/cur
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import {
   CloseFailedBodyDto,
-  CompleteBodyDto,
   FailureBodyDto,
   GrantBodyDto,
   GrantResponseDto,
@@ -30,21 +29,8 @@ import {
 } from '../provisioning.http-errors';
 import { ProvisioningDecisionService } from './provisioning-decision.service';
 import { ProvisioningGrantService } from './provisioning-grant.service';
-import { ProvisioningService } from './provisioning.service';
+import { ProvisioningService } from './provisioning-tasks.service';
 import { toSummaryWire, toWire } from '../provisioning-task.mapper';
-
-const COMPLETE_CONFLICT_EXAMPLES = [
-  PROVISIONING_ERROR_EXAMPLES.NOT_MANUAL,
-  PROVISIONING_ERROR_EXAMPLES.NOT_IN_PROGRESS,
-  PROVISIONING_ERROR_EXAMPLES.IS_REVOCATION,
-  PROVISIONING_ERROR_EXAMPLES.PLAN_BOUND_TO_DEVICE,
-  PROVISIONING_ERROR_EXAMPLES.EMPLOYEE_NOT_STARTED,
-  PROVISIONING_ERROR_EXAMPLES.KEY_NOT_IN_STORE,
-  PROVISIONING_ERROR_EXAMPLES.KEY_WITHDRAWN,
-  PROVISIONING_ERROR_EXAMPLES.KEY_SUBSCRIPTION_MISMATCH,
-  PROVISIONING_ERROR_EXAMPLES.SWITCH_SOURCE_BUSY,
-  PROVISIONING_ERROR_EXAMPLES.SWITCH_SOURCE_CHANGED,
-] as const;
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const IT_ONLY = {
@@ -203,57 +189,6 @@ export class ProvisioningTasksController {
   async claim(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: TaskIdParamDto) {
     try {
       return { task: toWire(await this.provisioning.claim(actor, params.id)) };
-    } catch (error) {
-      throw toProvisioningApiException(error);
-    }
-  }
-
-  @Post(':id/complete')
-  @RequireRoles('IT_ADMIN')
-  @ApiOperation({ operationId: 'provisioningTaskComplete', summary: 'Complete a provisioning task with evidence' })
-  @ApiSuccessResponse(TaskResponseDto, {
-    message: 'PROVISIONING_TASK.COMPLETED',
-    description:
-      'The task is completed under the name of this acting IT Admin for the task department. Attach 1 to 3 uploaded PROVISIONING_EVIDENCE files. The completion note is optional. A K4 grant names the free key of the store its seat is given (licenseKeyId; a key bought with the grant is imported into the store first): the key becomes ASSIGNED to the seat in the same transaction (LICENSE_KEY.ASSIGNED in the audit trail). A K2 or K4 grant taken from the pool with nothing bought records the cost it avoided; the request of a K4 grant taken from the pool gives back all of its commitment (GRANTED_FROM_POOL). A task of the kind EXTEND (the extension of a right whose renewal was approved) grants nothing: completing it writes the record that follows the renewed one and completes the renewal. The grant of a K1 seat is completed with k1Checklist: both steps of the card ticked (done true, each with the instant it was done, in the order of the card); an optional note may be written in k1Checklist.evidence or beside it; the steps are kept with the task and shown on its card. Another kind of grant, and an extension, take no k1Checklist.',
-  })
-  @ApiErrorResponses(
-    ...AUTH_ERRORS,
-    TASK_WORKER_FORBIDDEN,
-    {
-      status: HttpStatus.NOT_FOUND,
-      description:
-        'The task does not exist (PROVISIONING_TASK.NOT_FOUND) or the key named does not (LICENSE_KEY.NOT_FOUND).',
-      examples: [PROVISIONING_ERROR_EXAMPLES.TASK_NOT_FOUND, PROVISIONING_ERROR_EXAMPLES.KEY_NOT_FOUND],
-    },
-    {
-      status: HttpStatus.CONFLICT,
-      description:
-        'PROVISIONING_TASK.NOT_MANUAL or NOT_IN_PROGRESS, IS_REVOCATION (a revocation is completed by its own route), PROVISIONING.PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), PROVISIONING.SWITCH_SOURCE_BUSY (the old seat of an in-place plan switch has a live revocation task: details.sourceAssignmentId, details.reason REVOCATION_OPEN and details.revocationTaskId), PROVISIONING.SWITCH_SOURCE_CHANGED (the old seat or target plan of an in-place plan switch changed after opening so the task must be closed: details.sourceAssignmentId and details.reason — NEXT_PERIOD_RECORDED, TARGET_NOT_SERVING, MACHINE_ACCOUNT, CARRIED, ENDS_LATER or SUPERSEDED); or the key named is not free in the store (LICENSE_KEY.NOT_IN_STORE: another grant took it), was withdrawn from it (LICENSE_KEY.WITHDRAWN) or belongs to another purchase than the seat (LICENSE_KEY.SUBSCRIPTION_MISMATCH). Nothing is written.',
-      examples: COMPLETE_CONFLICT_EXAMPLES,
-    },
-    {
-      status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description:
-        'The request is invalid (VALIDATION_ERROR), has no evidence files (EVIDENCE_FILE_REQUIRED), a K4 grant names no key (PROVISIONING.KEY_REQUIRED) or a grant of another kind names one (PROVISIONING.KEY_NOT_APPLICABLE), or the checklist of a K1 grant is refused: a step missing, not ticked or with no time, or no checklist (PROVISIONING.K1_CHECKLIST_INCOMPLETE), a step timed before one that comes first (PROVISIONING.K1_CHECKLIST_OUT_OF_ORDER), a step the grant does not have or sent twice, or a checklist sent for a grant that takes none (PROVISIONING.K1_CHECKLIST_NOT_ALLOWED). A refused checklist of a K1 grant tells details.variant (GRANT) and details.codes, the steps expected in order. The task is unchanged. Invalid evidence files return PROVISIONING_TASK.EVIDENCE_FILE_INVALID with details.problem.',
-      examples: [
-        VALIDATION_EXAMPLE,
-        PROVISIONING_ERROR_EXAMPLES.EVIDENCE_FILE_INVALID,
-        PROVISIONING_ERROR_EXAMPLES.COMPLETION_FILES_REQUIRED,
-        PROVISIONING_ERROR_EXAMPLES.KEY_REQUIRED,
-        PROVISIONING_ERROR_EXAMPLES.KEY_NOT_APPLICABLE,
-        PROVISIONING_ERROR_EXAMPLES.GRANT_K1_CHECKLIST_INCOMPLETE,
-        PROVISIONING_ERROR_EXAMPLES.GRANT_K1_CHECKLIST_OUT_OF_ORDER,
-        PROVISIONING_ERROR_EXAMPLES.GRANT_K1_CHECKLIST_NOT_ALLOWED,
-      ],
-    },
-  )
-  async complete(
-    @CurrentPrincipal() actor: AuthenticatedPrincipal,
-    @Param() params: TaskIdParamDto,
-    @Body() body: CompleteBodyDto,
-  ) {
-    try {
-      return { task: toWire(await this.provisioning.complete(actor, params.id, body)) };
     } catch (error) {
       throw toProvisioningApiException(error);
     }

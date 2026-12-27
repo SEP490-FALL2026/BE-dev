@@ -213,6 +213,10 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     en: 'This seat already has an open plan-switch request and cannot be renewed.',
     rawEnDefaults: ['The renewal is refused: SWITCH_PENDING.'],
   },
+  'PROVISIONING.COMPLETION_ROUTE_MISMATCH': {
+    vi: 'Chọn thao tác hoàn tất phù hợp với loại tác vụ cấp hoặc thu hồi quyền.',
+    en: 'This route does not complete this type of provisioning task.',
+  },
   'PROVISIONING.SWITCH_SAME_SUBSCRIPTION': {
     vi: 'Chưa đổi gói tại chỗ được trong cùng thuê bao cho trường hợp này; xem lý do trong chi tiết lỗi.',
     en: 'An in-place plan switch within the same subscription is unavailable for this case. See the reason in the error details.',

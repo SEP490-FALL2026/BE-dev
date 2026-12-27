@@ -31,7 +31,11 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
     );
 
     await expect(
-      service.complete(ACTOR, 'task-1', { completion: 'ACCOUNT_REMOVED', evidence: 'done' }),
+      service.complete(ACTOR, 'task-1', {
+        expected: 'seat-revocation',
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'done',
+      }),
     ).rejects.toBeInstanceOf(ProvisioningNotInChargeError);
 
     await expect(
@@ -122,7 +126,11 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
       } as never,
     );
 
-    await service.complete(ACTOR, 'task-1', { completion: 'ACCOUNT_REMOVED', evidence: 'done' });
+    await service.complete(ACTOR, 'task-1', {
+      expected: 'seat-revocation',
+      completion: 'ACCOUNT_REMOVED',
+      evidence: 'done',
+    });
 
     expect(lockPeriodsAndLines).toHaveBeenCalledWith(tx, ['sub-slack'], ['line-slack']);
     expect(order).toEqual(['lines', 'assignment']);
@@ -191,7 +199,7 @@ describe('revocation completion evidence files', () => {
     const h = evidenceCompletion('2026-12-01');
     h.attach.mockRejectedValue(new EvidenceFileRequiredError('evidenceDocumentIds', 'PROVISIONING_EVIDENCE', 3));
     await expect(
-      h.service.complete(ACTOR, 'task', { completion: 'ACCOUNT_REMOVED', evidence: '' }),
+      h.service.complete(ACTOR, 'task', { expected: 'seat-revocation', completion: 'ACCOUNT_REMOVED', evidence: '' }),
     ).rejects.toMatchObject({
       name: 'ProvisioningTaskNotBeforeError',
     });
@@ -206,6 +214,7 @@ describe('revocation completion evidence files', () => {
       h.attach.mockResolvedValue(['a', 'b']);
       if (route === 'complete')
         await h.service.complete(ACTOR, 'task', {
+          expected: 'seat-revocation',
           completion: 'ACCOUNT_REMOVED',
           evidence: 'done',
           evidenceDocumentIds: ['b', 'a'],
@@ -237,6 +246,7 @@ describe('revocation completion evidence files', () => {
     const operation =
       route === 'complete'
         ? h.service.complete(ACTOR, 'task', {
+            expected: 'seat-revocation',
             completion: 'ACCOUNT_REMOVED',
             evidence: 'done',
             evidenceDocumentIds: ['bad'],
@@ -268,7 +278,11 @@ describe('revocation completion evidence files', () => {
       );
       const operation =
         route === 'complete'
-          ? h.service.complete(ACTOR, 'task', { completion: 'ACCOUNT_REMOVED', evidence: 'done' })
+          ? h.service.complete(ACTOR, 'task', {
+              expected: 'seat-revocation',
+              completion: 'ACCOUNT_REMOVED',
+              evidence: 'done',
+            })
           : h.service.recordAccessCut(ACTOR, 'task', { accessCutOn: '2026-11-28', evidence: 'cut' });
       await expect(operation).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED' });
       expect(h.after()).toBeUndefined();
@@ -278,6 +292,7 @@ describe('revocation completion evidence files', () => {
     const h = evidenceCompletion();
     h.attach.mockResolvedValue(['a']);
     await h.service.complete(ACTOR, 'task', {
+      expected: 'seat-revocation',
       completion: 'ALREADY_GONE',
       evidence: '',
       note: 'confirmed gone',
