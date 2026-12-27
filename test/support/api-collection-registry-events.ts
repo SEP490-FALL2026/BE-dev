@@ -74,11 +74,8 @@ export const removedByDecision = (key: string, from: NestedClassification): Regi
   reason: 'The project capability and the profile fields were retired by the Owner decision.',
 });
 
-/**
- * Every difference between INITIAL_EXCEPTION_KEYS / INITIAL_NESTED_ARRAYS and COLLECTION_EXCEPTIONS / NESTED_ARRAYS,
- * one event each (P28-07). The gate fails on a difference without an event (a silent rewrite) and on an event without
- * its difference. Prompt 10 (23/10/2026, commit 4cc9a47) closed these with the remediation items of the G0-G4 review.
- */
+/** One event per difference from the initial registries (P28-07).
+ * Prompt 10 (23/10/2026, 4cc9a47) recorded the changes from the G0-G4 review. */
 export const REGISTRY_EVENTS_SINCE_INITIAL: readonly RegistryEvent[] = [
   ...PROVISIONING_EVIDENCE_REGISTRY_EVENTS,
   F14_REGISTRY_EVENT,
