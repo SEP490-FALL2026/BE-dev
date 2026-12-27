@@ -13,11 +13,7 @@ import type {
   CommitmentFlag,
 } from '../public/budgets.types';
 import { BudgetCommitmentNotHoldableError } from '../public/budgets.errors';
-import {
-  commitmentPage,
-  heldRequestIdsOf,
-  type CommitmentPageFilter,
-} from './commitment-release-list.repo';
+import { commitmentPage, heldRequestIdsOf, type CommitmentPageFilter } from './commitment-release-list.repo';
 import { BudgetYearLockRepo } from './budget-year-lock.repo';
 import { InvoiceRepo } from './invoice.repo';
 import {
