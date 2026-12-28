@@ -328,3 +328,15 @@ export interface LotWithdrawalAfterInvoiceInput {
   reference: string;
   now: Date;
 }
+
+/** Brief summary of a SENT budget version awaiting Spending Approver decision. */
+export interface VersionAwaitingBrief {
+  versionId: string;
+  year: number;
+  number: number;
+  kind: string;
+  costCenterId: string;
+  totalMinor: bigint;
+  currency: string;
+  sentAt: string | null;
+}

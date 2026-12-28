@@ -1,7 +1,12 @@
 import { Module } from '@nestjs/common';
+import { DatabaseModule } from '../../infrastructure/database/database.module';
+import { AccountRateLimitModule } from '../../infrastructure/security/account-rate-limit.module';
+import { AuditModule } from '../audit/audit.module';
+import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { DevicesModule } from '../devices/devices.module';
 import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
+import { IdentityAccessProfileFacadeModule } from '../identity-access/identity-access-profile-facade.module';
 import { LicensingModule } from '../licensing/licensing.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 import { OrganizationModule } from '../organization/organization.module';
@@ -16,9 +21,14 @@ import { ItAdminDashboardFactsService } from './it-admin/it-admin-dashboard-fact
 import { ItAdminDashboardService } from './it-admin/it-admin-dashboard.service';
 import { ManagerDashboardController } from './manager/manager-dashboard.controller';
 import { ManagerDashboardService } from './manager/manager-dashboard.service';
+import { PersonalDataController } from './personal-data/personal-data.controller';
+import { PersonalDataFactsService } from './personal-data/personal-data-facts.service';
+import { PersonalDataService } from './personal-data/personal-data.service';
 import { DashboardProgressService } from './progress/dashboard-progress.service';
 import { RevocationSlaController } from './revocation-sla/revocation-sla.controller';
 import { RevocationSlaQueryService } from './revocation-sla/revocation-sla-query.service';
+import { SpendingApproverDashboardController } from './spending-approver/spending-approver-dashboard.controller';
+import { SpendingApproverDashboardService } from './spending-approver/spending-approver-dashboard.service';
 import { SuperAdminDashboardController } from './super-admin/super-admin-dashboard.controller';
 import { SuperAdminDashboardService } from './super-admin/super-admin-dashboard.service';
 
@@ -29,10 +39,15 @@ import { SuperAdminDashboardService } from './super-admin/super-admin-dashboard.
  */
 @Module({
   imports: [
+    DatabaseModule,
+    AuditModule,
+    AccountRateLimitModule,
+    BudgetsReadFacadeModule,
     CatalogModule,
     DevicesModule,
     OrganizationModule,
     IdentityAccessFacadeModule,
+    IdentityAccessProfileFacadeModule,
     LicensingModule,
     OperatingParametersModule,
     OptimizationModule,
@@ -46,6 +61,8 @@ import { SuperAdminDashboardService } from './super-admin/super-admin-dashboard.
     ItAdminDashboardController,
     SuperAdminDashboardController,
     RevocationSlaController,
+    PersonalDataController,
+    SpendingApproverDashboardController,
   ],
   providers: [
     DashboardProgressService,
@@ -55,6 +72,9 @@ import { SuperAdminDashboardService } from './super-admin/super-admin-dashboard.
     ItAdminDashboardService,
     SuperAdminDashboardService,
     RevocationSlaQueryService,
+    PersonalDataFactsService,
+    PersonalDataService,
+    SpendingApproverDashboardService,
   ],
 })
 export class DashboardsModule {}

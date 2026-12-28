@@ -221,3 +221,10 @@ export interface RoleHolderRecord {
   employeeCode: string;
   fullName: string;
 }
+
+/** What the person's own profile contributes to `GET /me/personal-data` (`QĐ-111at`, `D24-16`). */
+export interface PersonalSelfServiceProfile {
+  workPhone: string | null;
+  avatar: { contentType: string; base64: string } | null;
+  avatarUnavailable: boolean;
+}

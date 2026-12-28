@@ -524,5 +524,7 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/dashboards/it-admin` | [dashboards/it-admin/it-admin-dashboard.controller.ts](../../src/modules/dashboards/it-admin/it-admin-dashboard.controller.ts) → `get` | [ItAdminDashboardService](../../src/modules/dashboards/it-admin/it-admin-dashboard.service.ts) |
 | GET | `/dashboards/super-admin` | [dashboards/super-admin/super-admin-dashboard.controller.ts](../../src/modules/dashboards/super-admin/super-admin-dashboard.controller.ts) → `get` | [SuperAdminDashboardService](../../src/modules/dashboards/super-admin/super-admin-dashboard.service.ts) |
 | GET | `/reports/revocation-sla` | [dashboards/revocation-sla/revocation-sla.controller.ts](../../src/modules/dashboards/revocation-sla/revocation-sla.controller.ts) → `get` | [RevocationSlaQueryService](../../src/modules/dashboards/revocation-sla/revocation-sla-query.service.ts) |
+| GET | `/me/personal-data` | [dashboards/personal-data/personal-data.controller.ts](../../src/modules/dashboards/personal-data/personal-data.controller.ts) → `export` | [PersonalDataService](../../src/modules/dashboards/personal-data/personal-data.service.ts) |
+| GET | `/dashboards/spending-approver` | [dashboards/spending-approver/spending-approver-dashboard.controller.ts](../../src/modules/dashboards/spending-approver/spending-approver-dashboard.controller.ts) → `get` | [SpendingApproverDashboardService](../../src/modules/dashboards/spending-approver/spending-approver-dashboard.service.ts) |
 
-519 operations.
+521 operations.

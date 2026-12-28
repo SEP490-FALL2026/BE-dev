@@ -187,6 +187,17 @@ export class GhostSeatRepo {
     return toRecord(row);
   }
 
+  /** Returns ids of leave-paused recommendations for `employeeId` ordered deterministically by id. */
+  async pausedForLeaveOfEmployee(tx: DbTx, employeeId: string): Promise<string[]> {
+    const rows = await tx.ghostSeatRecommendation.findMany({
+      where: { employeeId, state: 'PAUSED', pausedForLeave: true },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map((row) => row.id);
+  }
+
   /** The recommendation locked `FOR UPDATE` until the transaction ends, or null. Services lock it before they call licensing. */
   async lock(tx: DbTx, id: string): Promise<GhostSeatRecord | null> {
     const locked = await tx.$queryRaw<{ id: string }[]>`

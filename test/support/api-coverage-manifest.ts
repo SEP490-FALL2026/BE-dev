@@ -387,6 +387,8 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'GET /api/v1/devices/{id}/intake-rejections',
   'GET /api/v1/me/devices/{id}/usage',
   'GET /api/v1/me/devices/{id}/tool-status',
+  'GET /api/v1/dashboards/spending-approver',
+  'GET /api/v1/me/personal-data',
   ...API_COVERAGE_BUDGET_LITE_STOCK,
   ...API_COVERAGE_BRV2,
 ];

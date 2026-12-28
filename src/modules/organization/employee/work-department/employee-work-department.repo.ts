@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type BusinessDate } from '../../../../core/business-date';
+import { fromDateColumn, type BusinessDate } from '../../../../core/business-date';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../../infrastructure/database/transaction-runner';
 
@@ -81,5 +81,23 @@ export class EmployeeWorkDepartmentRepo {
          )`;
 
     return new Set(rows.map((row) => row.employee_id));
+  }
+
+  /** Department placement history for personal-data export, oldest first. */
+  async personalPlacementsOf(
+    employeeId: string,
+    tx?: DbTx,
+  ): Promise<{ departmentName: string; validFrom: BusinessDate; validTo: BusinessDate | null }[]> {
+    const rows = await (tx ?? this.prisma).employeePlacement.findMany({
+      where: { employeeId },
+      orderBy: [{ validFrom: 'asc' }, { id: 'asc' }],
+      select: { validFrom: true, validTo: true, department: { select: { name: true } } },
+    });
+
+    return rows.map((row) => ({
+      departmentName: row.department.name,
+      validFrom: fromDateColumn(row.validFrom),
+      validTo: row.validTo ? fromDateColumn(row.validTo) : null,
+    }));
   }
 }

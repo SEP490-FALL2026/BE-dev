@@ -127,7 +127,7 @@ export class SaasIssueViewService {
     today: string,
   ): Promise<string[] | undefined> {
     if (departmentId !== undefined && !actor.roles.includes('IT_ADMIN')) throw new SaasIssueError('SCOPE_FORBIDDEN');
-    if (scope === 'mine' && departmentId === undefined) return undefined;
+    if ((scope === 'mine' || scope === 'assigned') && departmentId === undefined) return undefined;
     const actingDepts = await this.organizationReads.getItAdminActingScope(actor.employeeId, (ids) =>
       this.identity.findUsableItAdminEmployeeIds(ids),
     );
@@ -208,6 +208,7 @@ export class SaasIssueViewService {
     if (!record) throw new SaasIssueError('NOT_FOUND');
     if (record.reporterEmployeeId === actor.employeeId) return record;
     if (!actor.roles.includes('IT_ADMIN')) throw new SaasIssueError('NOT_FOUND');
+    if (record.assignedItAdminEmployeeId === actor.employeeId) return record;
     const today = await this.organizationReads.businessToday();
     const departmentId =
       (await this.organizationReads.workDepartmentsOf([record.reporterEmployeeId], today)).get(

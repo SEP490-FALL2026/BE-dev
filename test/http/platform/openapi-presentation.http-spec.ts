@@ -207,9 +207,11 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       'notificationUnreadCount',
       'onboardingChecklistGet',
       'operatingParameterList',
+      'personalDataExport',
       'reportingCurrencyGet',
       'seatBaselineClose',
       'seatBaselineGet',
+      'spendingApproverDashboardGet',
       'superAdminDashboardGet',
       'superAdminWatchGet',
     ];
@@ -321,7 +323,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // D3-B adds the department cycle list and the review explanation attachment declaration.
       // D6 A replaces two general completion operations with nine typed operations.
       // D6 C adds workspace-change and cancellation and removes the historical outcome operation.
-      expect(operations).toHaveLength(519);
+      // D6-J adds personalDataExport (GET /me/personal-data) and spendingApproverDashboardGet (GET /dashboards/spending-approver).
+      expect(operations).toHaveLength(521);
       expect(missing).toEqual([]);
     });
 
