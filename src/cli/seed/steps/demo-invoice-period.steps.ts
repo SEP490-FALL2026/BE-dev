@@ -145,8 +145,8 @@ async function submitAndTransitionPeriodInvoice(
       netAmount,
     });
     const documentId = await uploadDocument(ctx, admin, 'PURCHASE_DOCUMENT', pdf);
-    row = await ctx.api.call<InvoiceRow>(admin, 'POST', '/purchase-invoices', {
-      link: { subscriptionId },
+    row = await ctx.api.call<InvoiceRow>(admin, 'POST', '/purchase-invoices/subscription', {
+      subscriptionId,
       vendorInvoiceNumber: number,
       issuedOn: ctx.today,
       servicePeriodMonth: slot.servicePeriodMonth,

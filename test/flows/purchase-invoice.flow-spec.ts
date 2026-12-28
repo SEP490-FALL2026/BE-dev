@@ -45,15 +45,15 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     return id;
   };
 
-  const invoiceBody = async (
+  const invoiceBody = async <L extends Record<string, string>>(
     code: string,
-    link: Record<string, string>,
+    link: L,
     number: string,
     quantity: number,
     unitPrice: number,
     servicePeriodMonth: string = call().today().slice(0, 7),
   ) => ({
-    link,
+    ...link,
     vendorInvoiceNumber: number,
     issuedOn: call().today(),
     servicePeriodMonth,
@@ -104,7 +104,7 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     const freeMonth = await freeMonthOf(subscriptionId);
     const sent = await call().post(
       'NV-ITA2',
-      '/purchase-invoices',
+      '/purchase-invoices/subscription',
       await invoiceBody('NV-ITA2', { subscriptionId }, 'FLOW-PI-001', 6, 625000, freeMonth),
     );
     expect(sent.status).toBe(201);
@@ -156,7 +156,7 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     const freeMonth = await freeMonthOf(subscriptionId);
     const sent = await call().post(
       'NV-ITA1',
-      '/purchase-invoices',
+      '/purchase-invoices/subscription',
       await invoiceBody('NV-ITA1', { subscriptionId }, 'FLOW-PI-002', 8, 212000, freeMonth),
     );
     expect(sent.status).toBe(201);
@@ -171,8 +171,15 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     expect(await stateOf(id)).toBe('RETURNED');
 
     // Sent again it names no link: it is the same subscription as the one returned, with everything else said again.
-    const { link, ...resent0 } = await invoiceBody('NV-ITA1', { subscriptionId }, 'FLOW-PI-002B', 8, 212000, freeMonth);
-    expect(link).toEqual({ subscriptionId });
+    const { subscriptionId: resentSub, ...resent0 } = await invoiceBody(
+      'NV-ITA1',
+      { subscriptionId },
+      'FLOW-PI-002B',
+      8,
+      212000,
+      freeMonth,
+    );
+    expect(resentSub).toBe(subscriptionId);
     const again = await call().post('NV-ITA1', `/purchase-invoices/${id}/resubmission`, resent0);
     expect(again.status).toBe(201);
     const resent = wire<{ id: string }>(again).id;
@@ -189,7 +196,7 @@ describe('Mua/chứng từ: nộp hóa đơn → ký → thực chi tháng kỳ 
     ).id;
     const sent = await call().post(
       'NV-ITA1',
-      '/purchase-invoices',
+      '/purchase-invoices/request',
       await invoiceBody('NV-ITA1', { requestId }, 'FLOW-PI-003', 1, 500000),
     );
     expect(sent.status).toBe(201);

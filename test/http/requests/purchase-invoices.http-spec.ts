@@ -11,7 +11,7 @@ const ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11';
 const FILE = '8a1d2c3e-4f5a-4b6c-9d7e-0f1a2b3c4d5e';
 
 const form = (over: Record<string, unknown> = {}) => ({
-  link: { requestId: ID },
+  requestId: ID,
   vendorInvoiceNumber: 'INV-1',
   issuedOn: '2026-11-02',
   servicePeriodMonth: '2026-11',
@@ -22,6 +22,20 @@ const form = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const submission = (over: Record<string, unknown> = {}) => ({ ...form(), documentIds: [FILE], ...over });
+const subscriptionPreview = (over: Record<string, unknown> = {}) => {
+  const { requestId: _ignored, ...rest } = form(over);
+  void _ignored;
+  return { subscriptionId: ID, ...rest };
+};
+const seatPurchasePreview = (over: Record<string, unknown> = {}) => ({
+  ...subscriptionPreview(over),
+  seatPurchaseId: ID,
+});
+const licenseLotPreview = (over: Record<string, unknown> = {}) => {
+  const { requestId: _ignored, ...rest } = form(over);
+  void _ignored;
+  return { licenseLotId: ID, ...rest };
+};
 
 /**
  * The routes of purchase invoices (`PI-1`, `QĐ-111u`): who may call each, and what a body or a query must carry, judged before anything is read
@@ -83,8 +97,14 @@ describe('the routes of purchase invoices (e2e, no database)', () => {
   });
 
   it.each([
-    ['preview', 'post', `${URL}/preview`],
-    ['submission', 'post', URL],
+    ['request preview', 'post', `${URL}/request/preview`],
+    ['request submission', 'post', `${URL}/request`],
+    ['subscription preview', 'post', `${URL}/subscription/preview`],
+    ['subscription submission', 'post', `${URL}/subscription`],
+    ['seat purchase preview', 'post', `${URL}/seat-purchase/preview`],
+    ['seat purchase submission', 'post', `${URL}/seat-purchase`],
+    ['license lot preview', 'post', `${URL}/license-lot/preview`],
+    ['license lot submission', 'post', `${URL}/license-lot`],
     ['resubmission', 'post', `${URL}/${ID}/resubmission`],
     ['list', 'get', URL],
     ['periods without an invoice', 'get', `${URL}/missing-periods`],
@@ -101,9 +121,15 @@ describe('the routes of purchase invoices (e2e, no database)', () => {
     ['Finance, who signs but never submits', ['FINANCE']],
   ])('refuses the preview, the submission and the resubmission to %s with 403', async (_name, roles) => {
     for (const [url, body] of [
-      [`${URL}/preview`, form()],
-      [URL, submission()],
-      [`${URL}/${ID}/resubmission`, { ...submission(), link: undefined }],
+      [`${URL}/request/preview`, form()],
+      [`${URL}/request`, submission()],
+      [`${URL}/subscription/preview`, subscriptionPreview()],
+      [`${URL}/subscription`, { ...subscriptionPreview(), documentIds: [FILE] }],
+      [`${URL}/seat-purchase/preview`, seatPurchasePreview()],
+      [`${URL}/seat-purchase`, { ...seatPurchasePreview(), documentIds: [FILE] }],
+      [`${URL}/license-lot/preview`, licenseLotPreview()],
+      [`${URL}/license-lot`, { ...licenseLotPreview(), documentIds: [FILE] }],
+      [`${URL}/${ID}/resubmission`, { ...submission(), requestId: undefined }],
     ] as const) {
       const response = await request(app.getHttpServer())
         .post(url)
@@ -128,9 +154,8 @@ describe('the routes of purchase invoices (e2e, no database)', () => {
     ['no file (a purchase invoice needs at least one)', { documentIds: [] }],
     ['twenty-one files (at most twenty)', { documentIds: Array.from({ length: 21 }, () => FILE) }],
     ['a file that is not an id', { documentIds: ['hoa-don.pdf'] }],
-    ['no link', { link: {} }],
-    ['a request and a subscription together', { link: { requestId: ID, subscriptionId: ID } }],
-    ['a task with a subscription', { link: { subscriptionId: ID, provisioningTaskId: ID } }],
+    ['no requestId', { requestId: undefined }],
+    ['a subscriptionId mixed into request submission', { subscriptionId: ID }],
     ['a month that is not a month', { servicePeriodMonth: '2026-13' }],
     ['a day instead of a month', { servicePeriodMonth: '2026-11-01' }],
     ['a count of 0', { quantity: 0 }],
@@ -149,7 +174,7 @@ describe('the routes of purchase invoices (e2e, no database)', () => {
     ['a field the form does not have', { departmentId: ID }],
   ])('refuses a submission with %s with 422', async (_name, over) => {
     const response = await request(app.getHttpServer())
-      .post(URL)
+      .post(`${URL}/request`)
       .set('Authorization', as(['IT_ADMIN']))
       .send(submission(over))
       .expect(422);
@@ -159,7 +184,7 @@ describe('the routes of purchase invoices (e2e, no database)', () => {
 
   it('refuses issuedOn before 2000-01-01 with 422 VALIDATION_ERROR on path issuedOn', async () => {
     const response = await request(app.getHttpServer())
-      .post(URL)
+      .post(`${URL}/request`)
       .set('Authorization', as(['IT_ADMIN']))
       .send(submission({ issuedOn: '1999-12-31' }))
       .expect(422);
@@ -169,9 +194,42 @@ describe('the routes of purchase invoices (e2e, no database)', () => {
     expect(JSON.stringify(error.details)).toContain('issuedOn');
   });
 
-  it('refuses a preview that carries files, and a resubmission that names a link, with 422', async () => {
+  it('VD-22 returns 404 on the removed legacy submit and preview routes', async () => {
     for (const [url, body] of [
-      [`${URL}/preview`, submission()],
+      [`${URL}/preview`, form()],
+      [URL, submission()],
+    ] as const) {
+      await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(['IT_ADMIN']))
+        .send(body)
+        .expect(404);
+    }
+  });
+
+  it('VD-12 refuses foreign link fields across the four split preview/submit routes with 422', async () => {
+    for (const [url, body] of [
+      [`${URL}/subscription/preview`, { ...subscriptionPreview(), seatPurchaseId: ID }],
+      [`${URL}/subscription`, { ...subscriptionPreview(), seatPurchaseId: ID, documentIds: [FILE] }],
+      [`${URL}/subscription`, { ...subscriptionPreview(), provisioningTaskId: ID, documentIds: [FILE] }],
+      [`${URL}/seat-purchase/preview`, subscriptionPreview()],
+      [`${URL}/license-lot`, { ...licenseLotPreview(), subscriptionId: ID, documentIds: [FILE] }],
+      [`${URL}/request`, { ...submission(), link: { requestId: ID } }],
+    ] as const) {
+      const response = await request(app.getHttpServer())
+        .post(url)
+        .set('Authorization', as(['IT_ADMIN']))
+        .send(body)
+        .expect(422);
+
+      expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+    }
+  });
+
+  it('refuses a preview that carries files, and a resubmission that names a link field, with 422', async () => {
+    for (const [url, body] of [
+      [`${URL}/request/preview`, submission()],
+      [`${URL}/subscription/preview`, { ...subscriptionPreview(), documentIds: [FILE] }],
       [`${URL}/${ID}/resubmission`, submission()],
     ] as const) {
       const response = await request(app.getHttpServer())

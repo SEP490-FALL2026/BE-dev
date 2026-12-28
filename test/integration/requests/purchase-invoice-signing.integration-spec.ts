@@ -45,10 +45,10 @@ describe('Purchase invoice OTP signing with Redis store, concurrency, and append
     const next = ++seq;
     const servicePeriodMonth = addMonths(`${h.today().slice(0, 7)}-01`, -(next - 1)).slice(0, 7);
     const res = await request(h.server())
-      .post('/api/v1/purchase-invoices')
+      .post('/api/v1/purchase-invoices/subscription')
       .set(h.as(h.it1))
       .send({
-        link: { subscriptionId },
+        subscriptionId,
         vendorInvoiceNumber: `SIGN-INT-${next}`,
         issuedOn: h.today(),
         servicePeriodMonth,

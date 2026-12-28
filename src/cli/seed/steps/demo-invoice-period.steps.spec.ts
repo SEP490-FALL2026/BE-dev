@@ -47,13 +47,13 @@ function makeContext(opts: {
     if (method === 'GET' && path.startsWith('/purchase-invoices/missing-periods')) {
       return Promise.resolve({ items: missingPeriods, pagination: { totalPages: 1 } });
     }
-    if (method === 'GET' && path.startsWith('/purchase-invoices')) {
+    if (method === 'GET' && path.startsWith('/purchase-invoices?')) {
       return Promise.resolve({ items: existingInvoices, pagination: { totalPages: 1 } });
     }
     if (method === 'GET' && path.startsWith('/subscriptions/')) {
       return Promise.resolve({ id: path.slice('/subscriptions/'.length), createdAt });
     }
-    if (method === 'POST' && path === '/purchase-invoices') {
+    if (method === 'POST' && path === '/purchase-invoices/subscription') {
       posts.push({ path, body });
       const b = body as { vendorInvoiceNumber: string };
       const created = { id: `inv-${seq++}`, state: 'SUBMITTED', vendorInvoiceNumber: b.vendorInvoiceNumber };
@@ -168,7 +168,7 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
       expect(outcome.status).toBe('done');
       expect(openInvoiceTask).toHaveBeenCalledTimes(1);
       const submitted = posts
-        .filter((p) => p.path === '/purchase-invoices')
+        .filter((p) => p.path === '/purchase-invoices/subscription')
         .map((p) => (p.body as { vendorInvoiceNumber: string }).vendorInvoiceNumber);
       expect(submitted).toEqual([wantInvoice]);
     },
@@ -201,7 +201,7 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
 
     expect(outcome.status).toBe('done');
     const submitted = posts
-      .filter((p) => p.path === '/purchase-invoices')
+      .filter((p) => p.path === '/purchase-invoices/subscription')
       .map((p) => (p.body as { vendorInvoiceNumber: string }).vendorInvoiceNumber);
     expect(submitted).toEqual(['W9-INV-GITHUB-202610', 'W9-INV-JIRA-202609']);
     expect(submitted).not.toContain('W9-INV-GITHUB-202611');
@@ -245,7 +245,7 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
       dueOn: '2026-10-02',
     });
     const submitted = posts
-      .filter((p) => p.path === '/purchase-invoices')
+      .filter((p) => p.path === '/purchase-invoices/subscription')
       .map((p) => (p.body as { vendorInvoiceNumber: string }).vendorInvoiceNumber);
     expect(submitted).toEqual(['W9-INV-GITHUB-202609', 'W9-INV-GITHUB-202610', 'W9-INV-JIRA-202609']);
     const returned = posts.filter((p) => p.path.endsWith('/return'));
@@ -268,7 +268,7 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     const outcome = await step.run(ctx);
 
     expect(outcome.status).toBe('done');
-    expect(posts.filter((p) => p.path === '/purchase-invoices')).toHaveLength(3);
+    expect(posts.filter((p) => p.path === '/purchase-invoices/subscription')).toHaveLength(3);
   });
 
   it('returns partial detail without error when D0=2027-02-15 has fewer than 2 periods before D0 month (Q-9)', async () => {

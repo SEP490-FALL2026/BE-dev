@@ -84,9 +84,10 @@ async function document(account: ApiAccount) {
 }
 
 const submitBody = async (account: ApiAccount) => ({ ...form(), documentIds: [await document(account)] });
+const submitPath = (link: object) => ('seatPurchaseId' in link ? '/seat-purchase' : '/subscription');
 const submit = async (account: ApiAccount, link: object, status = 201) =>
-  api('post', '', account)
-    .send({ ...(await submitBody(account)), link })
+  api('post', submitPath(link), account)
+    .send({ ...(await submitBody(account)), ...link })
     .expect(status);
 const resend = async (invoiceId: string, account: ApiAccount, status = 201) =>
   api('post', `/${invoiceId}/resubmission`, account)
@@ -126,8 +127,8 @@ async function checkRead(id: string, account: ApiAccount, status: number) {
 
 it('VD-58 lets the purchase recorder preview, submit and read their own invoice', async () => {
   const { link } = await purchase();
-  await api('post', '/preview', recorder)
-    .send({ ...form(), link })
+  await api('post', '/seat-purchase/preview', recorder)
+    .send({ ...form(), ...link })
     .expect(200);
   const invoice = invoiceOf(await submit(recorder, link));
   expect(await auditOf(invoice.id)).toMatchObject({
@@ -157,8 +158,8 @@ it('VD-60 refuses outsiders and a recorder using their purchase against the wron
     [outsider, { ...link, seatPurchaseId: randomUUID() }],
     [recorder, { ...link, seatPurchaseId: another.seatPurchaseId }],
   ] as const) {
-    const preview = await api('post', '/preview', caller)
-      .send({ ...form(), link: candidate })
+    const preview = await api('post', '/seat-purchase/preview', caller)
+      .send({ ...form(), ...candidate })
       .expect(403);
     expect(errorOf(preview)).toMatchObject({ code: 'PURCHASE_INVOICE.NOT_RESPONSIBLE' });
     expect(errorOf(await submit(caller, candidate, 403))).toMatchObject({
@@ -184,11 +185,11 @@ it('VD-61 still refuses period, line, and renewal invoices from a recorder', asy
     subscriptionId,
     `${h.year}-11-05`,
   ]);
-  const renewal = await api('post', '', recorder)
+  const renewal = await api('post', '/subscription', recorder)
     .send({
       ...(await submitBody(recorder)),
       servicePeriodMonth: `${h.year}-11`,
-      link: { subscriptionId },
+      subscriptionId,
     })
     .expect(403);
   expect(errorOf(renewal)).toMatchObject({ code: 'PURCHASE_INVOICE.NOT_RESPONSIBLE' });
@@ -251,9 +252,9 @@ it('VD-64 reminds usable recorder and responsible IT once each, and skips a lock
 it('VD-65 returns the same eight preview fields for the recorder and the responsible IT Admin', async () => {
   const { link, lineId } = await purchase();
   await h.ctx.sql.query('UPDATE subscription_lines SET monthly_unit_price_minor = 800000 WHERE id = $1', [lineId]);
-  const input = { ...form(), link };
-  const byRecorder = h.dataOf<object>(await api('post', '/preview', recorder).send(input).expect(200));
-  const byResponsible = h.dataOf<object>(await api('post', '/preview', h.it1).send(input).expect(200));
+  const input = { ...form(), ...link };
+  const byRecorder = h.dataOf<object>(await api('post', '/seat-purchase/preview', recorder).send(input).expect(200));
+  const byResponsible = h.dataOf<object>(await api('post', '/seat-purchase/preview', h.it1).send(input).expect(200));
   expect(byRecorder).toEqual(byResponsible);
   expect(Object.keys(byRecorder).sort()).toEqual([
     'chargedCostCenter',
@@ -322,11 +323,11 @@ it('VD-62 serializes competing invoices at the seat purchase unique constraint',
     process.stderr.write('VD-62 requests did not finish within 15 s\n');
   }, 15_000);
   const httpCalls = [
-    api('post', '', recorder)
-      .send({ ...first, link })
+    api('post', '/seat-purchase', recorder)
+      .send({ ...first, ...link })
       .then((result) => result),
-    api('post', '', h.it1)
-      .send({ ...second, link })
+    api('post', '/seat-purchase', h.it1)
+      .send({ ...second, ...link })
       .then((result) => result),
   ];
   try {

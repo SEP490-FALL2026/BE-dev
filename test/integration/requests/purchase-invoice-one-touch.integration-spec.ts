@@ -50,7 +50,7 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
     );
 
     const basePayload = async () => ({
-      link: { subscriptionId },
+      subscriptionId,
       vendorInvoiceNumber: `FX-INT-${++seq}`,
       issuedOn: today,
       servicePeriodMonth: today.slice(0, 7),
@@ -63,7 +63,7 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
 
     // 1) EXCHANGE_CURRENCY_MISMATCH
     const mismatch = await request(h.server())
-      .post('/api/v1/purchase-invoices')
+      .post('/api/v1/purchase-invoices/subscription')
       .set(h.as(h.it1))
       .send({
         ...(await basePayload()),
@@ -85,7 +85,7 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
     // 2) EXCHANGE_RATE_AFTER_ISSUE
     const tomorrow = addDays(today, 1);
     const afterIssue = await request(h.server())
-      .post('/api/v1/purchase-invoices')
+      .post('/api/v1/purchase-invoices/subscription')
       .set(h.as(h.it1))
       .send({
         ...(await basePayload()),
@@ -106,7 +106,7 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
 
     // 3) EXCHANGE_RATE_NOT_IN_TABLE
     const notInTable = await request(h.server())
-      .post('/api/v1/purchase-invoices')
+      .post('/api/v1/purchase-invoices/subscription')
       .set(h.as(h.it1))
       .send({
         ...(await basePayload()),
@@ -127,7 +127,7 @@ describe('Purchase invoice one-touch FX, prefill, empty-body confirm, and confir
 
     // 4) Valid RATE_TABLE submit writes purchase_invoice_exchange_records and returns detail.exchange
     const created = await request(h.server())
-      .post('/api/v1/purchase-invoices')
+      .post('/api/v1/purchase-invoices/subscription')
       .set(h.as(h.it1))
       .send({
         ...(await basePayload()),

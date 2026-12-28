@@ -1,7 +1,7 @@
 import { z } from 'zod';
+import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
-import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
 /** The most files that come with one purchase invoice (`D9`). */
 export const PURCHASE_INVOICE_DOCUMENTS_MAX = 20;
@@ -25,51 +25,8 @@ const serviceMonth = z
   .refine((value) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value), { message: 'Must be a month as YYYY-MM.' })
   .meta({ description: 'A calendar month as YYYY-MM.' });
 
-const link = z
-  .strictObject({
-    requestId: z.uuid().optional().meta({ description: 'The request the purchase was approved for.' }),
-    provisioningTaskId: z
-      .uuid()
-      .optional()
-      .meta({ description: 'The task of the grant the purchase belongs to; only with a request.' }),
-    subscriptionId: z
-      .uuid()
-      .optional()
-      .meta({ description: 'The subscription the invoice renews; instead of a request or a license lot.' }),
-    licenseLotId: z
-      .uuid()
-      .optional()
-      .meta({ description: 'The license lot the invoice pays for; instead of a request or a subscription.' }),
-    seatPurchaseId: z
-      .uuid()
-      .optional()
-      .meta({ description: 'The seat purchase recorded on this subscription; only with a subscription.' }),
-    subscriptionLineIds: z
-      .array(z.uuid())
-      .min(1)
-      .max(PURCHASE_INVOICE_LINES_MAX)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'Each subscription line may appear only once.' })
-      .meta({
-        uniqueItems: true,
-        description: 'Selected subscription lines covered by a split period invoice; only with a subscription.',
-      })
-      .optional(),
-  })
-  .refine(
-    (value) =>
-      [value.requestId, value.subscriptionId, value.licenseLotId].filter((v) => v !== undefined).length === 1 &&
-      (value.provisioningTaskId === undefined || value.requestId !== undefined) &&
-      (value.seatPurchaseId === undefined || value.subscriptionId !== undefined) &&
-      (value.subscriptionLineIds === undefined || value.subscriptionId !== undefined) &&
-      !(value.seatPurchaseId !== undefined && value.subscriptionLineIds !== undefined),
-    {
-      message:
-        'Name exactly one of a request (with optional task), a subscription (with optional seatPurchaseId or subscriptionLineIds), or a license lot.',
-    },
-  );
-
-/** What the invoice says and how it was paid, the same for a preview, a submission and a new submission of a returned one. */
-const invoiceFields = {
+/** What the invoice says and how it was paid, shared across submission, preview and resubmission (`B1`). */
+export const invoiceFields = {
   vendorInvoiceNumber: z
     .string()
     .trim()
@@ -112,16 +69,6 @@ const invoiceFields = {
     })
     .optional(),
 };
-
-/** The form without files: what the preview reads. */
-export const purchaseInvoicePreviewSchema = z.strictObject({ link, ...invoiceFields });
-
-/** The submission: the form with one to twenty files, each a finished upload of purpose `PURCHASE_DOCUMENT` of the person who submits. */
-export const purchaseInvoiceSubmitSchema = z.strictObject({
-  link,
-  ...invoiceFields,
-  documentIds: z.array(z.uuid()).min(1).max(PURCHASE_INVOICE_DOCUMENTS_MAX),
-});
 
 /** A new submission of a returned invoice: it keeps the link, and says the rest again with its own files. */
 export const purchaseInvoiceResubmitSchema = z.strictObject({
@@ -288,8 +235,6 @@ const pagination = z.strictObject({
 });
 
 export class PurchaseInvoiceIdParamDto extends createZodDto(z.strictObject({ id: z.uuid() })) {}
-export class PurchaseInvoicePreviewBodyDto extends createZodDto(purchaseInvoicePreviewSchema) {}
-export class PurchaseInvoiceSubmitBodyDto extends createZodDto(purchaseInvoiceSubmitSchema) {}
 export class PurchaseInvoiceResubmitBodyDto extends createZodDto(purchaseInvoiceResubmitSchema) {}
 export class PurchaseInvoiceListQueryDto extends createZodDto(purchaseInvoiceListQuerySchema) {}
 export class PurchaseInvoiceMissingPeriodQueryDto extends createZodDto(purchaseInvoiceMissingPeriodQuerySchema) {}
@@ -298,7 +243,6 @@ export class PurchaseInvoiceResponseDto extends createZodDto(successEnvelopeSche
 export class PurchaseInvoiceListResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(summarySchema), pagination })),
 ) {}
-
 export class PurchaseInvoiceMissingPeriodListResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(missingPeriodSchema), pagination })),
 ) {}
@@ -307,5 +251,21 @@ export type PurchaseInvoiceSummaryWire = z.infer<typeof summarySchema>;
 export type PurchaseInvoiceMissingPeriodWire = z.infer<typeof missingPeriodSchema>;
 export type PurchaseInvoiceDetailWire = z.infer<typeof detailSchema>;
 export type PurchaseInvoicePreviewWire = z.infer<typeof previewSchema>;
-export type PurchaseInvoiceFormInput = z.infer<typeof purchaseInvoicePreviewSchema>;
-export type PurchaseInvoiceSubmitInput = z.infer<typeof purchaseInvoiceSubmitSchema>;
+
+/** Resolved link sent by each split submission/preview controller to PurchaseInvoiceSubmissionService. */
+export interface PurchaseInvoiceLinkInput {
+  requestId?: string;
+  provisioningTaskId?: string;
+  subscriptionId?: string;
+  licenseLotId?: string;
+  seatPurchaseId?: string;
+  subscriptionLineIds?: string[];
+}
+
+export type PurchaseInvoiceFormInput = Omit<z.infer<typeof purchaseInvoiceResubmitSchema>, 'documentIds'> & {
+  link: PurchaseInvoiceLinkInput;
+};
+
+export type PurchaseInvoiceSubmitInput = PurchaseInvoiceFormInput & {
+  documentIds: string[];
+};

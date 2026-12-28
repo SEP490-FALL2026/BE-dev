@@ -59,7 +59,7 @@ describe('purchase invoice date and service-month bounds (integration; Q1 = A)',
     numbers += 1;
 
     return {
-      link: { requestId },
+      requestId,
       vendorInvoiceNumber: `PIDATE-${numbers}`,
       issuedOn: `${h.year}-11-30`,
       servicePeriodMonth: `${h.year}-11`,
@@ -95,7 +95,7 @@ describe('purchase invoice date and service-month bounds (integration; Q1 = A)',
       const before = await countInvoices();
 
       for (const badMonth of ['0023-10', tooEarly, tooLate]) {
-        const previewRes = await api('/preview')
+        const previewRes = await api('/request/preview')
           .send(form({ servicePeriodMonth: badMonth }))
           .expect(422);
         expect(code(previewRes)).toBe('PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE');
@@ -105,38 +105,38 @@ describe('purchase invoice date and service-month bounds (integration; Q1 = A)',
           latest,
         });
 
-        const submitRes = await api('')
+        const submitRes = await api('/request')
           .send({ ...form({ servicePeriodMonth: badMonth }), documentIds: [await document()] })
           .expect(422);
         expect(code(submitRes)).toBe('PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE');
       }
 
-      const futurePreview = await api('/preview')
+      const futurePreview = await api('/request/preview')
         .send(form({ issuedOn: futureDay }))
         .expect(422);
       expect(code(futurePreview)).toBe('PURCHASE_INVOICE.ISSUED_IN_FUTURE');
       expect(details(futurePreview)).toMatchObject({ issuedOn: futureDay, today: fakeToday });
 
-      const futureSubmit = await api('')
+      const futureSubmit = await api('/request')
         .send({ ...form({ issuedOn: futureDay }), documentIds: [await document()] })
         .expect(422);
       expect(code(futureSubmit)).toBe('PURCHASE_INVOICE.ISSUED_IN_FUTURE');
 
-      const ancientPreview = await api('/preview')
+      const ancientPreview = await api('/request/preview')
         .send(form({ issuedOn: '1999-12-31' }))
         .expect(422);
       expect(code(ancientPreview)).toBe('VALIDATION_ERROR');
 
       expect(await countInvoices()).toBe(before);
 
-      await api('/preview')
+      await api('/request/preview')
         .send(form({ servicePeriodMonth: earliest }))
         .expect(200);
-      await api('/preview')
+      await api('/request/preview')
         .send(form({ servicePeriodMonth: latest }))
         .expect(200);
       const created = h.dataOf<{ id: string }>(
-        await api('')
+        await api('/request')
           .send({ ...form({ servicePeriodMonth: earliest }), documentIds: [await document()] })
           .expect(201),
       );
@@ -144,8 +144,8 @@ describe('purchase invoice date and service-month bounds (integration; Q1 = A)',
 
       // Finance returns the invoice; resubmission must enforce the same issue-date and service-month bounds.
       await api(`/${created.id}/return`, h.finance).send({ reason: 'Sai kỳ dịch vụ' }).expect(201);
-      const { link: _ignoredLink, ...resubmitBase } = form({ servicePeriodMonth: '0023-10' });
-      void _ignoredLink;
+      const { requestId: _ignoredRequestId, ...resubmitBase } = form({ servicePeriodMonth: '0023-10' });
+      void _ignoredRequestId;
       const badResubmit = await api(`/${created.id}/resubmission`)
         .send({ ...resubmitBase, documentIds: [await document()] })
         .expect(422);

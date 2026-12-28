@@ -160,10 +160,10 @@ describe('Slice H1 & H5 #12: unpaid K4 lots, 0->paid reopen, and batched recipie
 
     // VD-H1b: submitting an invoice removes it from missing-periods.
     await request(h.server())
-      .post('/api/v1/purchase-invoices')
+      .post('/api/v1/purchase-invoices/license-lot')
       .set(h.as(h.it1))
       .send({
-        link: { licenseLotId: lotId },
+        licenseLotId: lotId,
         vendorInvoiceNumber: `LOT-H1-${lotId.slice(0, 8)}`,
         issuedOn: '2026-11-09',
         servicePeriodMonth: '2026-11',
