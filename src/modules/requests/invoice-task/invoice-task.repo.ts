@@ -29,9 +29,21 @@ const toRow = (row: Prisma.InvoiceTaskGetPayload<object>): InvoiceTaskRow => ({
   createdAt: row.createdAt,
 });
 
-const subjectWhere = (subjects: readonly InvoiceTaskSubjectRef[]): Prisma.InvoiceTaskWhereInput => ({
-  OR: subjects.map((s) => ({ subjectKind: s.kind, subjectId: s.id })),
-});
+function subjectWhere(subjects: readonly InvoiceTaskSubjectRef[]): Prisma.InvoiceTaskWhereInput {
+  const byKind = new Map<InvoiceTaskSubjectKind, Set<string>>();
+  for (const subject of subjects) {
+    const ids = byKind.get(subject.kind) ?? new Set<string>();
+    ids.add(subject.id);
+    byKind.set(subject.kind, ids);
+  }
+  const branches: Prisma.InvoiceTaskWhereInput[] = [...byKind.entries()].map(([subjectKind, ids]) => ({
+    subjectKind,
+    subjectId: { in: [...ids] },
+  }));
+  if (branches.length === 0) return { OR: [] };
+
+  return branches.length === 1 ? branches[0] : { OR: branches };
+}
 
 @Injectable()
 export class InvoiceTaskRepo {
@@ -74,10 +86,10 @@ export class InvoiceTaskRepo {
     return result.count > 0;
   }
 
-  /** Reopens the task only if currently DONE with reason INVOICED. */
-  async reopen(tx: DbTx, id: string): Promise<boolean> {
+  /** Reopens the task if DONE with the expected prior `closedReason` (INVOICED, or ENDED for K4 lots). */
+  async reopen(tx: DbTx, id: string, closedReason: InvoiceTaskClosedReason = 'INVOICED'): Promise<boolean> {
     const result = await tx.invoiceTask.updateMany({
-      where: { id, state: 'DONE', closedReason: 'INVOICED' },
+      where: { id, state: 'DONE', closedReason },
       data: { state: 'OPEN', closedReason: null, closedAt: null, updatedAt: new Date() },
     });
 
@@ -94,11 +106,24 @@ export class InvoiceTaskRepo {
     return rows.map(toRow);
   }
 
-  /** All OPEN tasks plus DONE INVOICED tasks whose payment_date is at or after `since`. */
-  async listToReconcile(since: BusinessDate, tx?: DbTx): Promise<InvoiceTaskRow[]> {
+  /** All OPEN tasks, DONE INVOICED tasks since `since`, and (when given) DONE ENDED lot tasks since `lotEndedSince`. */
+  async listToReconcile(since: BusinessDate, lotEndedSince?: BusinessDate, tx?: DbTx): Promise<InvoiceTaskRow[]> {
     const rows = await this.db(tx).invoiceTask.findMany({
       where: {
-        OR: [{ state: 'OPEN' }, { state: 'DONE', closedReason: 'INVOICED', paymentDate: { gte: toDateColumn(since) } }],
+        OR: [
+          { state: 'OPEN' },
+          { state: 'DONE', closedReason: 'INVOICED', paymentDate: { gte: toDateColumn(since) } },
+          ...(lotEndedSince
+            ? [
+                {
+                  subjectKind: 'LICENSE_LOT',
+                  state: 'DONE' as const,
+                  closedReason: 'ENDED' as const,
+                  paymentDate: { gte: toDateColumn(lotEndedSince) },
+                },
+              ]
+            : []),
+        ],
       },
       orderBy: [{ dueOn: 'asc' }, { id: 'asc' }],
     });

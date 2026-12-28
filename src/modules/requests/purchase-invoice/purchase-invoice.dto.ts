@@ -250,9 +250,10 @@ const detailSchema = summarySchema.extend({
 
 /** A period of a right paid by the month or the year whose invoice has not come past its due day. */
 const missingPeriodSchema = z.strictObject({
-  linkKind: z.enum(['REQUEST', 'SUBSCRIPTION']),
+  linkKind: z.enum(['REQUEST', 'SUBSCRIPTION', 'LICENSE_LOT']),
   requestId: z.uuid().nullable(),
   subscriptionId: z.uuid().nullable(),
+  licenseLotId: z.uuid().nullable(),
   label,
   servicePeriodMonth: serviceMonth,
   periodIndex: z.number().int().positive().nullable(),

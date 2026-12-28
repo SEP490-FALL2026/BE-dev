@@ -1,23 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
-import { LicenseLotApi } from '../../../catalog/public/license-lot.api';
 import type {
   InvoicePeriodKey,
-  InvoicePeriodLotSummary,
   InvoicePeriodSource,
   InvoicePeriodState,
   UnpaidInvoicePeriod,
+  UnpaidLot,
 } from '../../invoice-task/invoice-period-source.types';
 import { invoicePeriodKeyOf } from '../../invoice-task/invoice-task.policy';
 import { PurchaseInvoiceMissingPeriodsQueryService } from '../purchase-invoice-missing-periods-query.service';
+import { PurchaseInvoiceCoverageService } from './purchase-invoice-period-coverage.service';
 
-/** Bridges `InvoicePeriodSource` (L1a) to `PurchaseInvoiceMissingPeriodsQueryService` (L2) and `LicenseLotApi` (T1a.7, F-4). */
+/** Bridges `InvoicePeriodSource` (L1a) to `PurchaseInvoiceMissingPeriodsQueryService` (L2) and `PurchaseInvoiceCoverageService`. */
 @Injectable()
 export class InvoicePeriodSourceService implements InvoicePeriodSource {
   constructor(
     private readonly missingPeriods: PurchaseInvoiceMissingPeriodsQueryService,
-    private readonly lots: LicenseLotApi,
+    private readonly coverage: PurchaseInvoiceCoverageService,
   ) {}
 
   unpaidPeriods(tx?: DbTx): Promise<UnpaidInvoicePeriod[]> {
@@ -36,7 +36,7 @@ export class InvoicePeriodSourceService implements InvoicePeriodSource {
     return result;
   }
 
-  listLotsPurchasedSince(since: BusinessDate, tx?: DbTx): Promise<InvoicePeriodLotSummary[]> {
-    return this.lots.listLotsPurchasedSince(since, tx);
+  unpaidLots(today: BusinessDate, tx?: DbTx): Promise<UnpaidLot[]> {
+    return this.coverage.unpaidLots(today, tx);
   }
 }

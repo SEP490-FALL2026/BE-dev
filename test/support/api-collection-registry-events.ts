@@ -1,5 +1,6 @@
 import { F14_REGISTRY_EVENT } from './api-collection-registry-events-d6-f';
 import { J2_REGISTRY_EVENTS } from './api-collection-registry-events-d6-j';
+import { H4_REGISTRY_EVENTS } from './api-collection-registry-events-d6-h';
 import { PROVISIONING_EVIDENCE_REGISTRY_EVENTS } from './api-collection-registry-events-provisioning-evidence';
 import type { NestedClassification, RegistryEvent } from './api-collection-registry';
 import { W2_REGISTRY_EVENTS } from './api-collection-registry-events-w2';
@@ -76,6 +77,7 @@ export const REGISTRY_EVENTS_SINCE_INITIAL: readonly RegistryEvent[] = [
   ...PROVISIONING_EVIDENCE_REGISTRY_EVENTS,
   F14_REGISTRY_EVENT,
   ...J2_REGISTRY_EVENTS,
+  ...H4_REGISTRY_EVENTS,
   ...W2_REGISTRY_EVENTS,
   ...W8_REGISTRY_EVENTS,
   ...W3_REGISTRY_EVENTS,

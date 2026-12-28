@@ -279,12 +279,12 @@ describe('transfer moneyBack preview and history (SPEC 1.7 §4.1, VD-1..VD-7f, M
     });
     expect((await readTransfer(pending.id)).moneyBack).toBeNull();
 
-    // VD-5: K1 12-month right -> unusedRightMonths empty in preview and history.
+    // VD-5: legacy K1 12-month right -> unusedRightMonths empty in preview and history.
     setDay(dayOfTestYear('12-01', h.year));
     const u5 = await makeUnit('TMB-VD5');
     const k1Plan = await makePlanAt('K1', 500_000);
-    await h.ctx.sql.query(`UPDATE plans SET reference_commitment_months = 12 WHERE id = $1`, [k1Plan.planId]);
     const k1Req = await approveRequest(u5, k1Plan.planId, 12);
+    await h.ctx.sql.query(`UPDATE plans SET reference_commitment_months = 12 WHERE id = $1`, [k1Plan.planId]);
     const k1Task = h.dataOf<{ task: { id: string } }>(
       await h.grant({ requestId: k1Req, subscriptionId: k1Plan.subscriptionId! }).expect(201),
     ).task;

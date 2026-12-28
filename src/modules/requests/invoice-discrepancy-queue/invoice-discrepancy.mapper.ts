@@ -1,3 +1,4 @@
+import type { EvidenceFile } from '../../catalog/public/catalog.types';
 import { fromDateColumn } from '../../../core/business-date';
 import { DONG, formatAmount } from '../../../core/money/money';
 import type { InvoiceDiscrepancyRow } from '../invoice-discrepancy/invoice-discrepancy.repo';
@@ -57,7 +58,11 @@ export function toSummary(row: InvoiceDiscrepancyRow, units: MinorUnitsOf): Invo
   };
 }
 
-export function toDetail(row: InvoiceDiscrepancyRow, units: MinorUnitsOf): InvoiceDiscrepancyDetailWire {
+export function toDetail(
+  row: InvoiceDiscrepancyRow,
+  units: MinorUnitsOf,
+  evidenceFiles: readonly EvidenceFile[] = [],
+): InvoiceDiscrepancyDetailWire {
   return {
     ...toSummary(row, units),
     closure:
@@ -75,5 +80,9 @@ export function toDetail(row: InvoiceDiscrepancyRow, units: MinorUnitsOf): Invoi
             closedAt: row.closedAt.toISOString(),
           }
         : null,
+    evidenceFiles: evidenceFiles.map(({ attachedAt, ...file }) => ({
+      ...file,
+      attachedAt: attachedAt.toISOString(),
+    })),
   };
 }

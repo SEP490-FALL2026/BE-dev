@@ -111,7 +111,11 @@ function serviceIn(world: World) {
   const getItAdminScope = jest.fn().mockResolvedValue(world.scope ?? ['d-1']);
   const service = new PurchaseInvoiceMissingPeriodsQueryService(
     { completedTermGrants, openServiceMonths } as unknown as PurchaseInvoiceRepo,
-    { subscriptionPeriodInvoices: subInvoices(world) } as unknown as PurchaseInvoiceCoverageService,
+    {
+      subscriptionPeriodInvoices: subInvoices(world),
+      unpaidLots: jest.fn().mockResolvedValue([]),
+      lotCoverage: jest.fn().mockResolvedValue({ existingIds: new Set(), coveredIds: new Set() }),
+    } as unknown as PurchaseInvoiceCoverageService,
     { findPlanSeatTargets, getPlanSummariesWithLogo } as unknown as CatalogApi,
     {
       listPaymentSchedules,
@@ -164,6 +168,7 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
           linkKind: 'REQUEST',
           requestId: 'r-1',
           subscriptionId: null,
+          licenseLotId: null,
           label: 'NEW_PURCHASE',
           servicePeriodMonth: '2026-11',
           periodIndex: 1,

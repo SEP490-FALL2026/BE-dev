@@ -131,6 +131,10 @@ export const REQUESTS_NEED_ERROR_MESSAGES: Readonly<Record<string, UserMessageEn
     vi: 'Không tìm thấy gói phần mềm.',
     en: 'The plan does not exist.',
   },
+  'ACCESS_REQUEST.PLAN_NOT_OFFERED': {
+    vi: 'Gói phần mềm này hiện chưa mở cho yêu cầu mới.',
+    en: 'This plan is not currently offered for new requests.',
+  },
   'ACCESS_REQUEST.REASON_REQUIRED': {
     vi: 'Cần nhập lý do khi thực hiện thao tác này.',
     en: 'A reason is required for this request action.',
