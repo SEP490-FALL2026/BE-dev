@@ -292,7 +292,7 @@ describe('what an update of a subscription makes of its state, and when it is a 
     expect(nextStateOf(current, { responsibleItAdminEmployeeId: 'it-2' } as never)).toEqual(current);
   });
 
-  it('takes what the update gives, and clears the four dates and the notice period when it says null', () => {
+  it('updates the terms and keeps the quantity, primary flag and responsible admin', () => {
     const next = {
       purchasedQuantity: 12,
       billingCycle: 'MONTHLY',
@@ -309,6 +309,7 @@ describe('what an update of a subscription makes of its state, and when it is a 
     };
     expect(nextStateOf(current, next)).toEqual({
       ...next,
+      purchasedQuantity: current.purchasedQuantity,
       isPrimaryForPlan: current.isPrimaryForPlan,
       responsibleItAdminEmployeeId: 'it-1',
     });
