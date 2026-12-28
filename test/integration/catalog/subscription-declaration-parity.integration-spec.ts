@@ -39,7 +39,7 @@ it.each([
   [3, null],
   [8, 5],
 ] as const)(
-  '%i seats at minimum %s preserve the legacy single-plan row and ledger (VD-14/14c)',
+  'VD-14/14c preserves the legacy single-plan row and ledger (%i seats at minimum %s)',
   async (quantity, minimum) => {
     const result = await declare({
       quantity,
@@ -89,7 +89,10 @@ it('keeps the annual cycle price derived from the stored monthly amount', async 
   expect(result.stored).toMatchObject({ status: 'ACTIVE', monthly_price: '625000', cycle_price: '7500000' });
 });
 
-it.each([false, true])('VD-14d/14e refuses a missing seat count before writing (multiple lines: %s)', async (multi) => {
+it.each([
+  ['VD-14b', false],
+  ['VD-14d', true],
+] as const)('%s refuses a missing seat count before writing (multiple lines: %s)', async (_example, multi) => {
   const vendorName = h.unique('Shared vendor');
   const first = await h.plan({ vendorName, pricing: multi ? 'FLAT_RATE' : 'PER_SEAT' });
   const second = multi ? await h.plan({ vendorName, pricing: 'PER_SEAT' }) : null;
@@ -108,19 +111,26 @@ it.each([false, true])('VD-14d/14e refuses a missing seat count before writing (
   expect(rows.rows).toEqual([]);
 });
 
-it('VD-15 reports missing price and subscription fields for a multi-line declaration', async () => {
+it.each([true, false])('VD-14d reports a missing price on the second line (complete header: %s)', async (complete) => {
   const vendorName = h.unique('Shared vendor');
   const first = await h.plan({ vendorName });
   const second = await h.plan({ vendorName });
   const response = await h
     .create({
+      ...(complete ? { billingCycle: 'MONTHLY', startDate: day } : {}),
       lines: [
         { planId: first.planId, monthlyUnitPrice: price, quantity: 3 },
-        { planId: second.planId, monthlyUnitPrice: { amount: '0', currency: 'VND' }, quantity: 4 },
+        { planId: second.planId, quantity: 4 },
       ],
     })
     .expect(422);
 
   expect(h.codeOf(response)).toBe('SUBSCRIPTION.STILL_DRAFT');
-  expect(h.detailsOf(response)).toMatchObject({ missing: ['START_DATE', 'BILLING_CYCLE', 'UNIT_PRICE'] });
+  expect(h.detailsOf(response)).toMatchObject({
+    missing: complete ? ['UNIT_PRICE'] : ['START_DATE', 'BILLING_CYCLE', 'UNIT_PRICE'],
+  });
+  const { rows } = await h.ctx.sql.query('SELECT id FROM subscriptions WHERE plan_id = ANY($1::uuid[])', [
+    [first.planId, second.planId],
+  ]);
+  expect(rows).toEqual([]);
 });
