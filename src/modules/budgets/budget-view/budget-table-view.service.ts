@@ -72,17 +72,9 @@ export class BudgetTableViewService {
   }
 
   async summary(year: number): Promise<BudgetSummaryWire> {
-    const rows = await this.repo.rows(year);
-    const numbers = await this.numbers.totals(rows);
-    const sums = new Map<string, SummarySums>();
-    for (const row of rows) {
-      const sum = sums.get(row.currency) ?? emptySums();
-      addToSummary(sum, row, numbers.get(`${row.costCenterId}:${row.year}`)!);
-      sums.set(row.currency, sum);
-    }
+    const { sums, cycle, company, lines } = await this.loadYearFigures(year);
     const totals: BudgetSummaryWire['totals'] = {};
     for (const [currency, sum] of sums) totals[currency] = await this.summaryTotal(currency, sum);
-    const cycle = await this.numbers.cycle(year);
     const money = cycle ? await this.facts.formatter(cycle.currency) : null;
     const reserve = cycle
       ? effectiveReserveOf(
@@ -91,7 +83,7 @@ export class BudgetTableViewService {
         )
       : null;
     const spent = spendInCycle(sums, cycle);
-    const pool = await this.poolFigures(year, reserve, money, spent);
+    const pool = await this.poolFigures(year, reserve, money, spent, company, lines);
     return {
       year,
       totals,
@@ -102,12 +94,51 @@ export class BudgetTableViewService {
     };
   }
 
+  /** Annual software spend split (P, C, K) shared between Finance budget summary and Super Admin KPI-1 (`SPEC-D6-I` I6). */
+  async softwareSpendSplitOf(year: number): Promise<{
+    departmentMinor: bigint;
+    withoutCostCenterMinor: bigint;
+    poolMinor: bigint;
+  }> {
+    const { sums, cycle, company, lines } = await this.loadYearFigures(year);
+    if (sums.size > 1 || (sums.size === 1 && cycle !== null && !sums.has(cycle.currency))) {
+      throw new Error(`Budget year ${year} mixes or uses non-reporting currencies.`);
+    }
+    const departmentMinor = sums.size === 0 ? 0n : [...sums.values()][0].spent;
+
+    return {
+      departmentMinor,
+      withoutCostCenterMinor: company.withoutCostCenterMinor,
+      poolMinor: lines.unallocatedMinor,
+    };
+  }
+
+  private async loadYearFigures(year: number) {
+    const rows = await this.repo.rows(year);
+    const numbers = await this.numbers.totals(rows);
+    const sums = new Map<string, SummarySums>();
+    for (const row of rows) {
+      const sum = sums.get(row.currency) ?? emptySums();
+      addToSummary(sum, row, numbers.get(`${row.costCenterId}:${row.year}`)!);
+      sums.set(row.currency, sum);
+    }
+    const [cycle, company, lines] = await Promise.all([
+      this.numbers.cycle(year),
+      this.seatMonths.yearTotals(year),
+      this.poolFacts.yearFigures(year),
+    ]);
+
+    return { sums, cycle, company, lines };
+  }
+
   /** What the year cost the company, with the pool in it, and the line of the pool against the reserve of the cycle (`MG-03`, `QĐ-104i`). */
   private async poolFigures(
     year: number,
     reserveMinor: bigint | null,
     money: ((minor: bigint) => MoneyView) | null,
     spent: bigint | null,
+    company: Awaited<ReturnType<SeatMonthRepo['yearTotals']>>,
+    lines: Awaited<ReturnType<SharedPoolLineFactsService['yearFigures']>>,
   ): Promise<
     Pick<
       BudgetSummaryWire,
@@ -119,8 +150,6 @@ export class BudgetTableViewService {
       | 'spendTimingDifference'
     >
   > {
-    const company = await this.seatMonths.yearTotals(year);
-    const lines = await this.poolFacts.yearFigures(year);
     const roleRightForecast = money ? await this.roleRights.ofYear(year) : 0n;
     const overReserve = reserveMinor === null ? null : lines.unallocatedMinor > reserveMinor;
 

@@ -57,6 +57,7 @@ enum IntakeRejectionReason {
   FUTURE_OBSERVED_AT
   INVALID_COVERAGE
   INVALID_QUOTA
+  VALUE_OUT_OF_RANGE
 }
 
 model CollectorAllowlistVersion {

@@ -68,6 +68,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'AuditModule: AuditApi',
   // G5 (ADR-0016): the budgets facade the check of a request reads the figures through, and registers its listener with.
   'BudgetsModule: BudgetsApi',
+  'BudgetsModule: BudgetsDashboardApi',
   // The worker prices and checks conversions through read-only contracts, without mounting the HTTP contexts.
   'BudgetsReadFacadeModule: BudgetsReadApi',
   'CatalogPricingFacadeModule: CatalogPricingApi',

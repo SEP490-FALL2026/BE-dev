@@ -305,6 +305,12 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['Organization'],
   },
   {
+    action: 'COLLECTOR_DATA.CORRECTED',
+    label: 'Xóa dữ liệu collector sai do IT Admin hiệu chỉnh',
+    module: 'usage',
+    resourceTypes: ['Device'],
+  },
+  {
     action: 'DEMO_DATASET.ALLOWLIST_PUBLISHED_AS_OF',
     label: 'Phát hành danh sách collector tại thời điểm lịch sử của dữ liệu demo',
     module: 'usage',

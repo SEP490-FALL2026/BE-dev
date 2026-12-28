@@ -346,6 +346,7 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | POST | `/ai-usage-batches` | [usage/ai-usage/ai-usage.controller.ts](../../src/modules/usage/ai-usage/ai-usage.controller.ts) → `create` | [AiUsageBatchService](../../src/modules/usage/ai-usage/ai-usage-batch.service.ts) |
 | GET | `/devices/{id}/usage` | [usage/ai-usage/ai-usage.controller.ts](../../src/modules/usage/ai-usage/ai-usage.controller.ts) → `ofDevice` | [AiUsageQueryService](../../src/modules/usage/ai-usage/ai-usage-query.service.ts) |
 | GET | `/me/devices/{id}/usage` | [usage/ai-usage/ai-usage.controller.ts](../../src/modules/usage/ai-usage/ai-usage.controller.ts) → `ofMyDevice` | [AiUsageQueryService](../../src/modules/usage/ai-usage/ai-usage-query.service.ts) |
+| POST | `/devices/{id}/usage-corrections` | [usage/ai-usage/correction/usage-correction.controller.ts](../../src/modules/usage/ai-usage/correction/usage-correction.controller.ts) → `apply` | [UsageCorrectionService](../../src/modules/usage/ai-usage/correction/usage-correction.service.ts) |
 | POST | `/ai-tool-status-snapshots` | [usage/tool-status/tool-status.controller.ts](../../src/modules/usage/tool-status/tool-status.controller.ts) → `create` | [ToolStatusSnapshotService](../../src/modules/usage/tool-status/tool-status-snapshot.service.ts) |
 | GET | `/devices/{id}/tool-status` | [usage/tool-status/tool-status.controller.ts](../../src/modules/usage/tool-status/tool-status.controller.ts) → `ofDevice` | [ToolStatusQueryService](../../src/modules/usage/tool-status/tool-status-query.service.ts) |
 | GET | `/me/devices/{id}/tool-status` | [usage/tool-status/tool-status.controller.ts](../../src/modules/usage/tool-status/tool-status.controller.ts) → `ofMyDevice` | [ToolStatusQueryService](../../src/modules/usage/tool-status/tool-status-query.service.ts) |
@@ -519,4 +520,4 @@ Find a route, open its controller, then the service it calls. Module of a file =
 | GET | `/me/personal-data` | [dashboards/personal-data/personal-data.controller.ts](../../src/modules/dashboards/personal-data/personal-data.controller.ts) → `export` | [PersonalDataService](../../src/modules/dashboards/personal-data/personal-data.service.ts) |
 | GET | `/dashboards/spending-approver` | [dashboards/spending-approver/spending-approver-dashboard.controller.ts](../../src/modules/dashboards/spending-approver/spending-approver-dashboard.controller.ts) → `get` | [SpendingApproverDashboardService](../../src/modules/dashboards/spending-approver/spending-approver-dashboard.service.ts) |
 
-513 operations.
+514 operations.

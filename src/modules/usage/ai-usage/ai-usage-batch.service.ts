@@ -22,7 +22,8 @@ import { AiUsageRepo } from './ai-usage.repo';
 export interface DayResult {
   date: BusinessDate;
   outcome: 'ACCEPTED' | 'UNCHANGED' | 'REJECTED';
-  reasonCode: 'OUTSIDE_WINDOW' | 'NOT_IN_ALLOWLIST' | 'FUTURE_GENERATED_AT' | 'INVALID_COVERAGE' | null;
+  reasonCode:
+    'OUTSIDE_WINDOW' | 'NOT_IN_ALLOWLIST' | 'FUTURE_GENERATED_AT' | 'INVALID_COVERAGE' | 'VALUE_OUT_OF_RANGE' | null;
 }
 
 /** The error a gate reason is told to the tool with, once the refusal has been written down. */
@@ -167,7 +168,8 @@ export class AiUsageBatchService {
     const unlisted = days.flatMap((day, index) =>
       verdicts[index].reason === null ||
       verdicts[index].reason === 'NOT_IN_ALLOWLIST' ||
-      verdicts[index].reason === 'INVALID_COVERAGE'
+      verdicts[index].reason === 'INVALID_COVERAGE' ||
+      verdicts[index].reason === 'VALUE_OUT_OF_RANGE'
         ? day.tools.filter((tool) => !current.has(tool.tool)).map((tool) => ({ tool: tool.tool, date: day.date }))
         : [],
     );

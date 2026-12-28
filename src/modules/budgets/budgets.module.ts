@@ -31,6 +31,7 @@ import { BudgetViewNumbersService } from './budget-view/budget-view-numbers.serv
 import { BudgetTableViewService } from './budget-view/budget-table-view.service';
 import { BudgetViewService } from './budget-view/budget-view.service';
 import { BudgetsController } from './budget-view/budgets.controller';
+import { BudgetsDashboardApi } from './public/budgets-dashboard.api';
 import { BudgetsApi } from './public/budgets.api';
 import { BaselineCatalogFacts } from './cycle/baseline-catalog-facts.service';
 import { BaselineFlags } from './cycle/baseline-flags.service';
@@ -380,9 +381,11 @@ import { CarriedOverCommitmentRepo } from './carried-over/carried-over-commitmen
     PurchaseInvoiceRecorderService,
     OutOfProcessSpendRecorderService,
     BudgetsApi,
+    BudgetsDashboardApi,
   ],
   exports: [
     BudgetsApi,
+    BudgetsDashboardApi,
     PendingSpendContributions,
     CarriedOverContributions,
     CommitmentReleaseGuardHook,

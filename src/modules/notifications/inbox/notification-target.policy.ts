@@ -91,6 +91,7 @@ export const TARGET_BY_CODE: Readonly<Partial<Record<InAppNotificationCode, Rout
   REVOCATION_CANCELLED: ME_RIGHTS,
   USAGE_TRACKING_NOTICE: null, // the route wants the recipient's own employee id, which the notice does not carry
   USAGE_SOURCE_STALE: route('usageSourceList'),
+  COLLECTOR_DATA_CORRECTED: route('myDeviceUsageList', { id: 'deviceId' }),
   // SBF-03: the holder reads their rights, the head and the IT Admin the reminders.
   LICENSE_EXPIRY_REMINDER: {
     by: 'audience',

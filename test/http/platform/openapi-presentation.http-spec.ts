@@ -322,7 +322,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 507 with D3 A-req (R12): removed the 10 case-B proposal / assessment / catalog-link routes.
       // D3-B adds the department cycle list and the review explanation attachment declaration.
       // D6-J adds personalDataExport (GET /me/personal-data) and spendingApproverDashboardGet (GET /dashboards/spending-approver).
-      expect(operations).toHaveLength(513);
+      // D6-I2 adds deviceUsageCorrectionCreate (POST /devices/{id}/usage-corrections).
+      expect(operations).toHaveLength(514);
       expect(missing).toEqual([]);
     });
 
