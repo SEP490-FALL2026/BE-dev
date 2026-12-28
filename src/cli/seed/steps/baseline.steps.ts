@@ -1,5 +1,5 @@
 import { dayOffset } from '../demo-dates';
-import { as, emailOf, listAll, summarize } from '../demo-step-kit';
+import { as, listAll, person, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoSeat } from '../fixture/demo-fixture.types';
 import { catalogAdmin, subscriptionStartDate } from './catalog.steps';
@@ -37,7 +37,9 @@ export function lineOf(ctx: DemoRunContext, seat: DemoSeat): string {
   const wanted = seat.endInDays === undefined ? '' : dayOffset(ctx.today, seat.endInDays);
   const end = wanted !== '' && wanted < granted ? granted : wanted;
 
-  return [seat.holder, emailOf(ctx, seat.holder), 'personal', granted, end].map(csvCell).join(',');
+  const seatAccount = `${person(ctx, seat.holder).email}@${ctx.fixture.emailDomain}`;
+
+  return [seat.holder, seatAccount, 'personal', granted, end].map(csvCell).join(',');
 }
 
 interface ImportPreview {

@@ -6,6 +6,7 @@ import type { DeviceIntakeContext } from '../../devices/public/devices.types';
 import { AllowlistFactsService } from '../allowlist/allowlist-facts.service';
 import {
   DeviceAcceptWindowChangedError,
+  DeviceAccountIdentityNotAcknowledgedError,
   DeviceCollectionStoppedError,
   DeviceNotAcknowledgedError,
   DeviceToolStatusNotAcknowledgedError,
@@ -14,6 +15,7 @@ import { judgeIntakeState, type GateReason } from '../intake-gate/intake-gate.po
 import { IntakeRejectionRepo, type NewRejection } from '../intake-gate/intake-rejection.repo';
 import { CollectorUsageListeners } from '../public/usage.extension-points';
 import { VendorAccountIntakeService } from '../vendor-account-review/vendor-account-intake.service';
+import { AiUsageAccountService } from './ai-usage-account.service';
 import { evaluateDays, type DayVerdict, type UsageDayInput } from './ai-usage-day.policy';
 import { AiUsageRepo } from './ai-usage.repo';
 
@@ -50,6 +52,7 @@ export class AiUsageBatchService {
     private readonly devices: DevicesApi,
     private readonly allowlist: AllowlistFactsService,
     private readonly usage: AiUsageRepo,
+    private readonly accounts: AiUsageAccountService,
     private readonly rejections: IntakeRejectionRepo,
     private readonly review: VendorAccountIntakeService,
     private readonly runner: TransactionRunner,
@@ -76,13 +79,18 @@ export class AiUsageBatchService {
       if (context.acknowledgedFrom !== null && context.acknowledgedFrom.getTime() > input.acceptFromAt.getTime()) {
         throw new DeviceAcceptWindowChangedError();
       }
+      if (
+        !context.accountIdentityAcknowledged &&
+        input.days.some((day) => day.tools.some((tool) => tool.accounts !== undefined))
+      ) {
+        throw new DeviceAccountIdentityNotAcknowledgedError();
+      }
       const verdicts = await this.judgeBatchDays(tx, context, input, now);
       await this.recordUnlistedTools(tx, context.organizationId, input.days, verdicts, now);
-      const changed = await this.usage.upsertDays(
-        tx,
-        { ...context, generatedAt: input.generatedAt },
-        verdicts.flatMap((verdict) => verdict.rows.map((row) => ({ ...row, date: verdict.date }))),
-      );
+      const acceptedRows = verdicts.flatMap((verdict) => verdict.rows.map((row) => ({ ...row, date: verdict.date })));
+      const dayChanged = await this.usage.upsertDays(tx, { ...context, generatedAt: input.generatedAt }, acceptedRows);
+      const accountChanged = await this.accounts.store(tx, context.registrationId, acceptedRows);
+      const changed = new Set([...dayChanged, ...accountChanged]);
       const results = this.resultsOf(verdicts, changed);
       if (results.some((result) => result.outcome === 'ACCEPTED'))
         await this.devices.recordAccepted(tx, credentialId, now);
@@ -101,20 +109,21 @@ export class AiUsageBatchService {
     verdicts: readonly DayVerdict[],
     changed: ReadonlySet<string>,
   ): Promise<void> {
-    const applicationIds = [
-      ...new Set(
-        verdicts.flatMap((verdict) =>
-          verdict.rows
-            .filter((row) => row.responses > 0 && changed.has(`${row.tool}|${verdict.date}`))
-            .map((row) => row.applicationId),
-        ),
-      ),
-    ].sort();
-    if (applicationIds.length === 0) return;
+    const changedRows = verdicts.flatMap((verdict) =>
+      verdict.rows
+        .filter((row) => changed.has(`${row.tool}|${verdict.date}`))
+        .map((row) => ({ applicationId: row.applicationId, tool: row.tool, date: verdict.date })),
+    );
+    if (changedRows.length === 0) return;
+    const positiveKeys = await this.usage.findPositiveDays(tx, registrationId, changedRows);
+    const changedPositive = changedRows.filter((row) => positiveKeys.has(`${row.tool}|${row.date}`));
+    if (changedPositive.length === 0) return;
     const holders = await this.devices.registrationHolders([registrationId], tx);
     const employeeIds = [...new Set(holders.map((holder) => holder.employeeId))].sort();
     if (employeeIds.length === 0) return;
-    await this.collectorUsage.emit(tx, { applicationIds, employeeIds });
+    const pairs = await this.accounts.affectedPairs(tx, registrationId, employeeIds, changedPositive);
+    if (pairs.length === 0) return;
+    await this.collectorUsage.emit(tx, { pairs });
   }
 
   private async judgeBatchDays(

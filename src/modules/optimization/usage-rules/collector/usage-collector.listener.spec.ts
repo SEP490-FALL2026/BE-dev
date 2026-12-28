@@ -39,21 +39,18 @@ describe('UsageCollectorListener and UsageNegationService.negateForPeople (SPEC 
     } as unknown as UsageRulesRepo);
     listener.onModuleInit();
 
-    await listeners.emit(TX, { applicationIds: ['app-1', 'app-2'], employeeIds: ['emp-1'] });
-
-    expect(order).toEqual(['lock', 'fenced:start', 'negate', 'fenced:end']);
-    expect(lockUsageEvidence).toHaveBeenCalledWith(TX, [
+    const pairs = [
       { applicationId: 'app-1', employeeId: 'emp-1' },
       { applicationId: 'app-2', employeeId: 'emp-1' },
-    ]);
-    expect(negateForPeople).toHaveBeenCalledWith(
-      TX,
-      { applicationIds: ['app-1', 'app-2'], employeeIds: ['emp-1'] },
-      expect.any(Date),
-    );
+    ];
+    await listeners.emit(TX, { pairs });
+
+    expect(order).toEqual(['lock', 'fenced:start', 'negate', 'fenced:end']);
+    expect(lockUsageEvidence).toHaveBeenCalledWith(TX, pairs);
+    expect(negateForPeople).toHaveBeenCalledWith(TX, pairs, expect.any(Date));
   });
 
-  it('does nothing when applicationIds or employeeIds is empty', async () => {
+  it('does nothing when pairs is empty', async () => {
     const listeners = new CollectorUsageListeners();
     const lockUsageEvidence = jest.fn();
     const fenced = jest.fn();
@@ -64,8 +61,7 @@ describe('UsageCollectorListener and UsageNegationService.negateForPeople (SPEC 
     } as unknown as UsageRulesRepo);
     listener.onModuleInit();
 
-    await listeners.emit(TX, { applicationIds: [], employeeIds: ['emp-1'] });
-    await listeners.emit(TX, { applicationIds: ['app-1'], employeeIds: [] });
+    await listeners.emit(TX, { pairs: [] });
 
     expect(lockUsageEvidence).not.toHaveBeenCalled();
     expect(fenced).not.toHaveBeenCalled();
@@ -86,14 +82,16 @@ describe('UsageCollectorListener and UsageNegationService.negateForPeople (SPEC 
       .mockImplementation(() => undefined);
     listener.onModuleInit();
 
-    await expect(listeners.emit(TX, { applicationIds: ['app-1'], employeeIds: ['emp-1'] })).resolves.toBeUndefined();
+    await expect(
+      listeners.emit(TX, { pairs: [{ applicationId: 'app-1', employeeId: 'emp-1' }] }),
+    ).resolves.toBeUndefined();
     expect(errorSpy).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
   });
 
-  it('VD-23(d): negateForPeople returns 0 without querying when employeeIds or applicationIds is empty', async () => {
+  it('VD-23(d): negateForPeople returns 0 without querying when pairs is empty', async () => {
     const repo = {
-      unclosedUsageIdsOfPeople: jest.fn(),
+      unclosedUsageIdsOfPairs: jest.fn(),
       lockMany: jest.fn(),
     };
     const organizationReads = { getOrganization: jest.fn(), businessToday: jest.fn() };
@@ -108,22 +106,9 @@ describe('UsageCollectorListener and UsageNegationService.negateForPeople (SPEC 
       organizationReads as unknown as OrganizationReadApi,
     );
 
-    expect(
-      await service.negateForPeople(
-        TX,
-        { applicationIds: ['app-1'], employeeIds: [] },
-        new Date('2026-12-15T08:00:00Z'),
-      ),
-    ).toBe(0);
-    expect(
-      await service.negateForPeople(
-        TX,
-        { applicationIds: [], employeeIds: ['emp-1'] },
-        new Date('2026-12-15T08:00:00Z'),
-      ),
-    ).toBe(0);
+    expect(await service.negateForPeople(TX, [], new Date('2026-12-15T08:00:00Z'))).toBe(0);
     expect(organizationReads.getOrganization).not.toHaveBeenCalled();
-    expect(repo.unclosedUsageIdsOfPeople).not.toHaveBeenCalled();
+    expect(repo.unclosedUsageIdsOfPairs).not.toHaveBeenCalled();
     expect(repo.lockMany).not.toHaveBeenCalled();
     expect(usage.evidenceFor).not.toHaveBeenCalled();
     expect(licensingUsage.listAssignmentIntervals).not.toHaveBeenCalled();

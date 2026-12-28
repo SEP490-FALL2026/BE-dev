@@ -78,6 +78,7 @@ describe('the evidence of the usage of an application, vendors and collector thr
           activeDates: ['2026-08-30'],
           appeared: true,
           lastAuthOnlyDate: null,
+          otherAccountDates: [],
           weakestMethod: null,
           mappingChangedOn: null,
         },

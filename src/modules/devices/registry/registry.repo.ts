@@ -445,4 +445,16 @@ export class RegistryRepo {
     for (const row of rows) result.get(row.holderEmployeeId)?.push(row.deviceId);
     return result;
   }
+
+  /** Every registration these people ever held, ended or not, by id. */
+  async registrationIdsOfHolders(employeeIds: readonly string[], tx?: DbTx): Promise<string[]> {
+    if (employeeIds.length === 0) return [];
+    const rows = await (tx ?? this.prisma).deviceRegistration.findMany({
+      where: { holderEmployeeId: { in: [...employeeIds] } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map((row) => row.id);
+  }
 }

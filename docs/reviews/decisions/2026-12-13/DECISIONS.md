@@ -570,5 +570,87 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D24-53 | Gói khẩn cấp, GAP-7 và GAP-8 của Bảo | **Duyệt cả hai:** quá hạn năm mà còn Request mở thì từ chối hủy (409 `CANCEL_NOT_ALLOWED`); chọn tăng, giảm hoặc gia hạn mà mọi dòng bằng 0 thì từ chối (422 `QUANTITY_INVALID`). |
 | D24-54 | Tool 5A: còn bảy ca _Gỡ ghi danh_ sai khi tệp bị giữ hoặc chỉ đọc | **Sửa tận gốc bằng ba luật kiểm cuối** trong một lượt R6, không vá từng ca. SPEC-5A 0.9.14 §10.7. |
 | D25-1 | Tool 5A: tệp trạng thái bị chương trình khác giữ hoặc hỏng đúng lúc bấm _Gỡ ghi danh_ thì máy vẫn có thể thu lại sau đó | **Sửa tận gốc ở R7:** bấm _Gỡ_ là ghi cờ dừng vào binding trước tiên, không phụ thuộc các tệp trạng thái; thay cách của `D24-54`. SPEC-5A 0.9.15 §10.8. |
+| D25-2 | Thuê bao nhiều dòng: IT đã hủy hoặc giảm mà hãng vẫn gia hạn khác đi thì không ghi được đúng số (backlog 159) | **Không làm,** coi là ca ngoại lệ khó xử lý. Không diễn ca này khi demo. Thuê bao một dòng vẫn ghi được. |
+| D25-3 | Use Case (FB-27): tách nhiều hình theo vai hay giữ một hình | **Giữ một hình tổng thể.** Chỉ sửa lỗi vẽ. |
+| D25-4 | Sơ đồ kiến trúc (FB-26): model Qwen ở khung hệ thống hay khung bên thứ ba | **Giữ hình hiện tại.** Qwen là model của bên thứ ba, nhóm gọi về chạy; dịch vụ AI (FastAPI trên Modal), phần xử lý và chạy model thuộc hệ thống. |
+| D25-5 | Tool 5A: Neon làm xong R8 thì dừng chờ review hay làm T2 luôn | **Làm luôn T2** trên nhánh riêng, vì bản sửa R8 đã thử trước. Review R8 chạy song song; có lỗi thì sửa ở nhánh T1 rồi gộp sang. Xong T2 thì dừng chờ review. |
+| D25-6 | Thứ tự việc trước demo | **Làm trọn 5A và 5B trước demo** (trước 31/12); việc khác lùi. Thay phần 5B của `D21-16` |
+| D25-7 | 5B: Tool gửi gì | Gửi số liệu theo **từng tài khoản AI kèm email**; máy chủ chia nhóm |
+| D25-8 | 5B: khi nào seat tính là có dùng | Dùng bằng tài khoản công ty **hoặc** không rõ tài khoản. Chỉ dùng tài khoản khác thì không giữ seat |
+| D25-9 | 5B: nhân viên chưa xác nhận thông báo mới | Dừng thu tới khi xác nhận |
+| D25-10 | 5B: công cụ và quyền xem | Cả ba công cụ, Antigravity cuối. IT phụ trách và chính nhân viên xem được email; trưởng phòng chỉ thấy có dùng tài khoản ngoài |
+| D25-11 | 5B: dùng tài khoản công ty của người khác | Tính cho chủ tài khoản, không tính cho người giữ máy |
+| D25-12 | Tool T2: báo cáo HTML sau lần gửi thứ hai chỉ còn 1–2 ngày | Báo cáo **luôn đủ 14 ngày**: mỗi lượt đọc trọn cửa sổ, chỉ gửi ngày còn thiếu |
+| D25-13 | Tool T2: ngày không dùng bị hiện _Ngày thiếu log nguồn_ | Đổi câu thành _Chưa đủ dữ liệu để xác nhận các ngày_; vẫn thử gửi lại như cũ |
+| D25-14 | 5B: một công cụ trong một ngày trên một máy có hơn 20 tài khoản AI | Gửi 20 tài khoản nhiều lượt nhất, phần còn lại là không rõ (vẫn giữ seat) |
+| D25-15 | 5B: màn tổng quan theo phòng và theo nhân viên | Giữ số đo theo máy, ghi rõ nhãn; chỉ phần xét thu hồi seat dùng luật theo tài khoản |
+| D25-16 | 5B: phát hành thông báo bằng màn cũ của FE, thân request vắng cờ gửi email tài khoản AI | **Coi như tắt.** Màn cũ vẫn dùng được; hệ quả là ngừng nhận email tới khi bật và xác nhận lại |
+| D25-17 | 5B: deploy hỏng, máy chủ chạy lại bản cũ (RF-1) | **Không chặn** bản cũ nhận số liệu; giữ đường tự khôi phục, chấp nhận một ca rất hiếm |
+| D25-18 | 5B: email thuộc tên miền công ty mà chưa ghi trên quyền nào | Là **không rõ**, vẫn giữ seat; IT thấy email để sửa. Chỉ email ngoài tên miền công ty mới không giữ seat |
+| D25-19 | 5B: xóa số liệu bộ thu thập khi nhân viên nghỉ việc (`QĐ-131g` đang để sau demo) | **Làm luôn trong 5B:** 30 ngày sau ngày làm việc cuối |
+| D25-20 | Ai làm 5B, thứ tự | **Neon** làm cả hai làn: R9 → 5B máy chủ → T3 → 5B Tool |
+| D25-21 | 5B: IT ánh xạ email làm xuất hiện ngày dùng mới khi đề nghị thu hồi đang mở | Chờ lượt quét tuần đóng, như báo cáo hãng hiện nay |
+| D25-22 | 5B: đồng nghiệp dùng tài khoản của mình trên máy người đã nghỉ | Xóa hết số liệu của máy đó, chấp nhận mất các ngày này |
+| D25-23 | 5B: BRD §7.5 đòi xóa cả bản xác nhận khi nghỉ việc, DB đang cấm xóa | Chỉ xóa số liệu, **giữ** bản xác nhận và bản ký `BM-06`; sửa câu trong BRD |
+| D25-24 | Codex hết credit thì ai làm thay | Cho Opus làm thay phần việc đang chờ của Codex; Codex có credit lại thì quay về Codex |
+| D25-25 | 5B: danh sách tài khoản ở hai GET số liệu máy, trả đủ hay đặt trần | **Trả đủ**, không đặt trần |
+| D25-26 | Cách giao phần còn lại của Đợt 5 | **Một SPEC, một PLAN, một prompt**, Neon làm liền máy chủ 5B → lịch tự gửi → Tool 5B, không dừng chờ review giữa các phần |
+| D25-27 | Tool: đã bật tự gửi mà bấm _Tạm dừng lịch_ | Lịch 17:00 **không gửi**; bấm _Tiếp tục_ là tự gửi lại, không phải chọn lại |
+| D25-28 | Tool: ô _Từ nay tự gửi hằng ngày_ hiện ở lượt nào | **Chỉ ở lượt gửi**, không hiện ở lượt chỉ cập nhật báo cáo tại máy |
+| D25-29 | Tool: gỡ ghi danh thì lịch 17:00 của Windows ra sao | **Xóa luôn lịch**; ghi danh lại thì hỏi lại |
+| D25-30 | Phạm vi Đợt 6, vì `D24-43` và `D25-6` ngược nhau | **Làm trọn Đợt 6, chấp nhận trễ demo.** Đợt 5 vẫn đi trước (`D24-50`) |
+| D25-31 | Dọn workspace | Chỉ dọn **prompt, SPEC nháp và thư mục BE không dùng**. Prompt của gói đã xong gỡ khỏi repo, xem lại bằng lịch sử Git; SPEC, PLAN, báo cáo chính thức giữ nguyên |
+| D25-32 | Thứ tự phần còn lại của Đợt 5 (sửa thứ tự ở `D25-20`) | **R10 → lịch tự gửi (T3) → máy chủ 5B → Tool 5B**, gom vào một prompt, Neon làm liền không chờ. SPEC, PLAN, prompt phải soát kỹ **trước** khi giao |
+| D25-33 | Tool: bật tự gửi cả Codex và Claude, tới giờ lịch thì Claude đang bị đăng xuất | **Vẫn gửi Codex**, báo Claude chưa gửi và lý do; đăng nhập lại thì lượt sau gửi bù trong 14 ngày |
+| D25-34 | Tool: đang _Tạm dừng lịch_ mà chưa từng bật tự gửi, lịch 17:00 chạy | **Im lặng**: không đọc, không gửi, không hỏi |
+| D25-35 | SPEC-DOT-5 §12 đã qua ba lượt soát, bản 1.3 sửa nhiều | **Soát thêm một lượt** trước khi giao Neon, một subagent Opus chỉ đọc |
+| D25-36 | Duyệt thiết kế và nợ Đợt 6 (`coordinator/2026-12-25/DOT-6-TAT-CA-DE-DUYET.md`) | **Duyệt trọn theo đề xuất**, 11 điểm thiết kế và 5 dòng nợ: xem `D25-37` → `D25-39`. Dòng đánh dấu ✂️ (12, 13, 19, 117, 122, 136, 137, 82, 153) vẫn làm, theo đúng cách ghi trong tệp |
+| D25-37 | Đợt 6, 11 điểm thiết kế | (1) Cấp trễ sang năm mới: giữ đủ tiền số tháng đã duyệt, Finance thấy ở danh sách chuyển năm. (2) Phòng chưa có mã chi phí: bỏ qua khi xét _mọi phòng đã duyệt_. (3) Thu hồi trong ngày cuối: hộp thư khóa từ hôm sau. (4) Hủy hồ sơ nghỉ sau khi đã thu: không tự cấp lại. (5) Lý do thu hồi bị rút sau khi thuê bao sang kỳ mới: quyền không tự sống lại. (6) Lô khóa giá 0: không nhắc hóa đơn. (7) Có từ hai workspace cùng gói: IT phải chọn. (8) IT không tự gắn hay gỡ định danh của chính mình. (9) Tải dữ liệu của tôi: tối đa 5 lần mỗi ngày. (10) Người báo lỗi chuyển phòng: IT được giao vẫn đọc được phiếu, không ghi được. (11) Tên hãng trên hóa đơn khác: cảnh báo IT và Finance, IT không tắt được |
+| D25-38 | Năm dòng nợ chưa ai nhận | **Làm ở Đợt 6:** 31 (mã hóa dữ liệu Tool trên máy, khóa quyền thư mục), 37 (dọn khi bỏ chọn công cụ, gỡ phần Claude Enterprise; bỏ ý che email trong báo cáo), `BUG-08` (danh sách năm cho trưởng phòng, nhóm J). **Sau demo:** 30. **Bỏ:** 34 |
+| D25-39 | Ba dòng ngoài mọi nhóm: 26, 36, 39 | **Bỏ.** 26 chỉ là nghiên cứu; 36 đã chốt giữ việc gửi tổng token (`QĐ-101c`); 39 là ghi chú nhỏ, một phần thuộc Shadow IT đã bỏ |
+| D25-40 | Đợt 6 lát I: mua thêm seat khi phần mềm có từ hai workspace, workspace của người cần cấp đã hết seat mà workspace khác còn | **Xét chỗ trống theo từng workspace**: được mua thêm cho đúng workspace đó (đổi `BR-MF1-09a` cho ca nhiều workspace) |
+| D25-41 | Đợt 6 lát F: gói cá nhân `K1` trả tháng cũng thiếu tiền giữ năm sau khi cấp trễ vắt qua năm (`D25-37` điểm 1 mới nói `K2`) | **Làm luôn trong lát F** |
+| D25-42 | Soạn prompt và handoff | Soát xong mọi SPEC/PLAN của Đợt 5, 6 rồi mới soạn prompt cho Neon, Bảo và handoff; hai coder làm xong hết thì chat mới review và nhận việc tiếp |
+| D25-43 | `BUG-08` (trưởng phòng xem danh sách năm): `GET /departments/{id}/budget-cycles` đã có từ #265 theo `D16-F` | **Bỏ khỏi Đợt 6**, FE dùng API đã có; sửa phần `BUG-08` của `D25-38` |
+| D25-44 | Tệp minh chứng của phiếu báo lỗi SaaS bị đánh dấu _Trùng_ | **Cũng xóa sau 90 ngày**, tính từ ngày bị đánh dấu (bổ sung `QĐ-108g`) |
+| D25-45 | Trang tổng quan Người duyệt chi: `QĐ-121k` có tổng chi, đèn ngân sách, biên bản rà soát quý | **Thêm ba mục dẫn** tới màn sẵn có, không tính lại số |
+| D26-1 | Đợt 6 lát C: khai thuê bao để trống số ghế (hôm nay ra bản nháp không ai điền tiếp được, lại chặn khai lại) | **Từ chối, báo thiếu số ghế.** Để trống giá vẫn ra bản nháp |
+| D26-2 | Lúc bắt đầu Đợt 6, vì hai coder làm xong hết thì chat mới mới review (`D25-42`); thay `D24-50` | **Bảo làm ngay, Neon nối sau khi xong Đợt 5.** Đợt 6 gom ở nhánh chung, không đụng `dev` |
+| D26-3 | Hai phần của Đợt 6 cần AI Gói 4: tên hãng trên hóa đơn (H2) và lát K | **Làm cuối.** Hết việc khác mà Gói 4 vẫn chưa vào `dev` thì để lại hai phần này, báo Owner |
+| D27-1 | Tool: lịch 17:00 gọi PowerShell nên có thể nháy cửa sổ terminal mỗi ngày, và còn nháy khi người dùng xóa thẳng thư mục Tool | Bản EXE: lịch **chạy thẳng `AICollector.exe`**, không qua PowerShell; lịch dạng cũ được đổi khi mở app |
+| D27-2 | 5B: một tài khoản Claude trong một ngày mà sổ trên máy ghi hai email, dòng thứ hai không khớp lượt nào | **Xét cả sổ**: hai email là không rõ tài khoản, giữ seat (đúng chữ VD-32c) |
+| D27-3 | Tool: đã bật tự gửi Codex, công ty bỏ Codex và chỉ còn cho Claude, lịch không còn gì để gửi | **Hỏi một lần** riêng cho Claude, chưa đọc gì trước khi đồng ý |
+| D27-4 | Tool: gỡ ghi danh mà Windows chưa xóa được lịch, hai câu SPEC ngược nhau về nút | **Vẫn cho bấm _Không_** để xóa lại; nút _Có_ khóa |
+| D27-5 | `KPI-1`: công thức ở `D24-35` luôn ra 100 %, vì luồng chi ngoài quy trình đã bỏ (`QĐ-130b`) | **Đổi công thức** (thay `D24-35`): tiền phần mềm đã tính được cho một phòng ÷ tổng tiền phần mềm trong năm. Hệ thống vẫn tự tính (`D24-15`) |
+| D27-6 | `QĐ-155`: khi nào ghi vào `Docs` | **Một lần, sau khi review code Đợt 6** |
+| D27-7 | #141, GAP-3 và GAP-4: hai test tiền đỏ khi sang năm 2027 | **Mã đúng, sửa test.** Gói `K2` vẫn tính theo tháng lịch (`QĐ-104k`): xin 6 tháng từ 02/01 thì giữ tiền 7 tháng |
+| D27-8 | #141, GAP-2: mười suite nâng cấp gặp migration `20261231003000` chỉ chạy được trong năm 2026 | **Job CI riêng, đồng hồ cố định tháng 12/2026**; không sửa migration, không bỏ test |
+| D27-9 | #141, GAP-1: nạp seed demo từ 01/01/2027 sẽ hỏng (ngân sách phòng Kỹ thuật cố định, thuê bao không bắt đầu trước 01/01) | **Hai bước:** trước 01/01 các suite seed và job `flows` chạy tạm ở đồng hồ 2026; seed sửa ở **Đợt 7**, khi làm lại cả seed (dùng được cho năm sau) và CI (nhanh hơn, vẫn giữ các luồng, ca và ngoại lệ quan trọng). Trong lúc chờ không nạp lại demo trên VPS sau 31/12 |
+| D27-10 | Chữ của `QĐ-155` | **Duyệt cả 17 dòng** (27/12), sửa chữ năm dòng cho khớp SPEC; ghi vào `Docs` theo `D27-6` |
+| D27-11 | `QĐ-155`: ghi vào `Docs` khi nào (thay `D27-6`) | **Ghi ngay 27/12**, kèm nhãn _chưa code_ như `QĐ-154`; code Đợt 6 đổi thì sửa lại đúng chỗ đó |
+| D27-12 | Đợt 7 (seed và CI): bắt đầu khi nào | **Viết SPEC ngay**; PLAN và prompt chốt sau khi Đợt 6 xong |
+| D27-13 | Năm nợ seed của lát L (#83, #92, #98, #102, #107) | **Chuyển sang Đợt 7**; Bảo vẫn làm phần test và việc vặt của lát L. _Bổ sung 27/12:_ #98 đã làm xong và gộp vào `int/d6-dev` (`b4b62f7c4`) trước quyết định này, lát F cần nó để số khớp ⟹ **giữ #98 ở Đợt 6**, review cùng Đợt 6. Còn bốn nợ sang Đợt 7: #83, #92, #102, #107 |
+| D27-14 | Chín màn mobile của Đợt 9 (#59 → #67) | **BE không có việc.** Team Mobile gọi cùng API với web và tự chia màn. Đợt 9 đóng phía mình; sửa `D12-42` cho phần mobile |
+| D27-15 | Đợt 6 J1: tệp dữ liệu cá nhân thiếu số điện thoại công việc, ảnh đại diện, quyền phần mềm gắn máy so với `QĐ-111at`, `QĐ-116p` | **Bổ sung đủ ba thứ**; sửa SPEC trước khi Neon code |
+| D27-16 | Đợt 7, seed nạp đầu năm: cần dữ liệu năm trước tới đâu | **Ba tháng gần nhất**: hóa đơn, seat, số liệu dùng. Không dựng ngân sách năm trước |
+| D27-17 | Đợt 7, CI: mỗi PR vào `dev` chạy gì | **Luôn chạy trọn bộ**, mục tiêu dưới 25 phút sau khi tối ưu |
+| D27-18 | Tool 5B: sổ tài khoản trên máy bị hỏng hoặc vừa dựng lại, các ngày trước đã gửi xong | **Không gửi lại.** Mất sổ không phải bằng chứng mới; chỉ gửi lại khi thấy đổi tài khoản thật hoặc một tài khoản có hai email |
+| D27-19 | Tool: ổ đĩa đầy nên không lưu được ghi chú về lịch lúc gỡ ghi danh (sửa phần này của SPEC-DOT-5 §13 khoản 15) | **Vẫn gỡ ghi danh**, vẫn thử xóa lịch; xóa lỗi thì màn báo lịch có thể còn sót |
+| D27-20 | Tool: đồng ý câu hỏi riêng cho Claude kèm bật tự gửi, nhưng Claude đang đăng xuất nên lượt hỏng | **Hỏi lại đúng Claude**; tự gửi vẫn bật |
+| D27-21 | Tool: câu hỏi riêng cho một công cụ, nhân viên đã đồng ý nhưng lượt bị hủy trước khi gửi vì thông tin phiên vừa đổi | **Hỏi lại ngay** đúng câu đó, tick trống; cùng cách với D27-20 |
+| D27-22 | Tool: lịch 17:00 còn sót từ người dùng trước, người mới ghi danh trên cùng máy | **Để người mới tự trả lời.** App không ghi _Có_, không đổi lịch sang người mới; mục Lịch báo còn lịch cũ |
+| D27-23 | Tool: đã gửi xong, máy chủ từ chối một ngày, nhân viên bấm _Tạm dừng_ trước khi dựng báo cáo | **Giữ kết quả _gửi một phần_**; tạm dừng áp từ lượt sau |
+| D27-24 | Tool: số liệu đã gửi đủ nhưng tạo báo cáo HTML trên máy bị hỏng, vd. ổ đầy | **Kết quả vẫn là đã gửi đủ**, màn thêm câu _Chưa tạo được báo cáo mới_, tệp trạng thái có dấu lỗi báo cáo |
+| D27-25 | Mức sửa lỗi của Tool sau review R3, và lúc sửa phần nạp dữ liệu demo năm 2027 (bảo vệ từ 08/01/2027) | **Sửa hết mọi lỗi**, giữ `D22-13`. Sửa seed vẫn **chờ hết Đợt 6** (`D27-12`) |
+| D27-26 | Ba nợ seed #92, #102, #107: Bảo đã làm xong theo prompt ngày 26/12, trước khi `D27-13` chuyển chúng sang Đợt 7 (sửa `D27-13`) | **Giữ ở Đợt 6**, review cùng Đợt 6. Đợt 7 còn #83 và phần seed chạy được ở năm 2027 |
+| D28-1 | Tool: đã gửi đủ nhưng tệp trạng thái bị chương trình khác giữ nên không ghi được báo cáo | **Hiện câu báo** _Chưa tạo được báo cáo mới_, vẫn tính là gửi đủ, ghi nhật ký; cùng cách với `D27-24` |
+| D28-2 | Tool: gỡ ghi danh rồi, sau đó xóa được lịch còn sót | **Giữ câu nhắc IT** thu hồi thiết bị; chỉ câu về lịch mất |
+| D28-3 | Tool: đang làm mới số liệu thì máy bắt đầu gỡ ghi danh | **Giữ câu _Ứng dụng đang trong quá trình gỡ cài đặt_** (`uninstalling`) |
+| D28-4 | Ai code lượt sửa R5 của Tool sau review R4 | **Một subagent Sonnet 5.6** thay Neon; chat điều phối review lại đủ 16 dòng |
+| D28-5 | Chín chỗ mã máy chủ khác tài liệu nghiệp vụ, thấy khi viết mô tả API (Owner 28/12: _làm theo đề xuất, với điều kiện chuẩn nghiệp vụ, code và kiến trúc_) | Kiểm lại từng chỗ, bốn chỗ sửa mã: `D28-6` → `D28-9`. Đánh dấu phiếu _Trùng_ từ trạng thái chờ: giữ mã, sửa câu chữ `QĐ-108h`. Người giữ máy tự mở lại bản `BM-06`: sau bảo vệ, `BACKLOG` 154. Ba thông báo không nơi gửi: đã chốt ở `D24-40`, lát E. Tệp mô tả seed ghi sai: Đợt 7. Duyệt chi hàng loạt khi có câu _Không_: mã đúng `BR-MF1-07`, không sửa |
+| D28-6 | Mua thêm ghế một lần cho nhiều Request đang chờ cấp luôn bị từ chối 422 `SEAT_PURCHASE.ITEM_NOT_PENDING`, vì máy chủ đòi mỗi người đã có tác vụ cấp mở | **Sửa theo `QĐ-115h`, `QĐ-110v`:** nhận Request đã duyệt đang chờ cấp, kể cả chưa bấm _Cấp_. Chạy thật trên `dev` 28/12: Request chờ của GitHub và Microsoft 365 đều bị từ chối. `BACKLOG` 150 |
+| D28-7 | Khai lô khóa mua dự trữ mà gửi kèm `requestId` thì lỗi 500 | **Trả 422 có mã rõ** trước khi ghi DB. `BACKLOG` 151 |
+| D28-8 | IT Admin phòng khác nhắn được vào phiếu báo lỗi phần mềm mà họ không đọc được (đọc 404, nhắn 201) | **Chỉ IT làm được cho phòng của người báo mới nhắn được** (`QĐ-118d`). `BACKLOG` 152 |
+| D28-9 | Phát hành thông báo theo dõi mới mà người giữ máy không được báo | **Gửi thông báo trong ứng dụng** cho người giữ máy đang thu số liệu (`FR-10.4`, `US-09-03` AC-3, AC-8), nói rõ có cần xác nhận lại hay không. `BACKLOG` 153 |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

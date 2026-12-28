@@ -34,3 +34,20 @@ export interface AccountIdentifierHolder {
   normalizedAccountIdentifier: string;
   employeeId: string;
 }
+
+export interface AccountOwnerFilter {
+  applicationIds: readonly string[];
+  from: BusinessDate;
+  to: BusinessDate;
+  by: { normalizedIdentifiers: readonly string[] } | { employeeIds: readonly string[] };
+}
+
+export interface AccountOwner {
+  applicationId: string;
+  normalizedIdentifier: string;
+  employeeId: string;
+  from: BusinessDate;
+  /** Exclusive; null while open. */
+  until: BusinessDate | null;
+  isMachineAccount: boolean;
+}

@@ -61,14 +61,14 @@ Mỗi gói: SPEC/PLAN, review SPEC, prompt cho coder, log/quyết định qua đ
 
 | Thư mục | Đọc đầu | Số file | Nội dung |
 | --- | --- | --- | --- |
-| [seed-vps-timing-2026-12-22](packages/seed-vps-timing-2026-12-22/) | [PROMPT-NEON.md](packages/seed-vps-timing-2026-12-22/PROMPT-NEON.md) | 1 | Seed demo không phụ thuộc giờ chạy của job nền |
-| [deps-dependabot-2026-12-22](packages/deps-dependabot-2026-12-22/) | [PROMPT-NEON.md](packages/deps-dependabot-2026-12-22/PROMPT-NEON.md) | 1 | Dọn cảnh báo Dependabot |
-| [deps-mysql2-2026-12-22](packages/deps-mysql2-2026-12-22/) | [PROMPT-NEON.md](packages/deps-mysql2-2026-12-22/PROMPT-NEON.md) | 2 | Gỡ `mysql2` khỏi cây phụ thuộc |
+| [seed-vps-timing-2026-12-22](packages/seed-vps-timing-2026-12-22/) | `PROMPT-NEON.md` (đã dọn, còn trong lịch sử Git) | 1 | Seed demo không phụ thuộc giờ chạy của job nền |
+| [deps-dependabot-2026-12-22](packages/deps-dependabot-2026-12-22/) | `PROMPT-NEON.md` (đã dọn, còn trong lịch sử Git) | 1 | Dọn cảnh báo Dependabot |
+| [deps-mysql2-2026-12-22](packages/deps-mysql2-2026-12-22/) | `PROMPT-NEON.md` (đã dọn, còn trong lịch sử Git) | 2 | Gỡ `mysql2` khỏi cây phụ thuộc |
 | [d5-tool-2026-12-21](packages/d5-tool-2026-12-21/) | [SPEC-5A.md](packages/d5-tool-2026-12-21/SPEC-5A.md) | 23 | Đợt 5A: Tool gửi số lần dùng AI theo máy |
 | [emergency-seat-2026-12-21](packages/emergency-seat-2026-12-21/) | [SPEC.md](packages/emergency-seat-2026-12-21/SPEC.md) | 24 | Tài khoản quản trị khẩn cấp chiếm seat |
 | [seat-admin-2026-12-21](packages/seat-admin-2026-12-21/) | [SPEC.md](packages/seat-admin-2026-12-21/SPEC.md) | 19 | Seat của admin workspace đi qua Request |
 | [ai-fix-2026-12-18](packages/ai-fix-2026-12-18/) | [PLAN.md](packages/ai-fix-2026-12-18/PLAN.md) | 50 | Sửa AI theo kết quả kiểm định, chia gói G1–G4 |
-| [ai-audit-2026-12-17](packages/ai-audit-2026-12-17/) | [PROMPT-NEON.md](packages/ai-audit-2026-12-17/PROMPT-NEON.md) | 6 | Kiểm định AI toàn phần |
+| [ai-audit-2026-12-17](packages/ai-audit-2026-12-17/) | `PROMPT-NEON.md` (đã dọn, còn trong lịch sử Git) | 6 | Kiểm định AI toàn phần |
 | [d4-chu-va-doi-goi-2026-12-17](packages/d4-chu-va-doi-goi-2026-12-17/) | [PLAN.md](packages/d4-chu-va-doi-goi-2026-12-17/PLAN.md) | 56 | Đợt 4: sửa chữ hiển thị (làn T), đổi gói tại chỗ (làn S) |
 | [d3b-quyen-theo-vai-2026-12-16](packages/d3b-quyen-theo-vai-2026-12-16/) | [PLAN.md](packages/d3b-quyen-theo-vai-2026-12-16/PLAN.md) | 43 | Đợt 3b: quyền theo vai |
 | [d3-luat-request-2026-12-16](packages/d3-luat-request-2026-12-16/) | [PLAN.md](packages/d3-luat-request-2026-12-16/PLAN.md) | 44 | Đợt 3: luật Request |
@@ -103,7 +103,7 @@ Mỗi gói: SPEC/PLAN, review SPEC, prompt cho coder, log/quyết định qua đ
 | [provisioning-evidence-2026-11-28](packages/provisioning-evidence-2026-11-28/) | [SPEC.md](packages/provisioning-evidence-2026-11-28/SPEC.md) | 11 | SPEC — File bằng chứng khi cấp/thu hồi (28/11/2026, bản 1.4) |
 | [qd113-2026-11-18](packages/qd113-2026-11-18/) | [HANDOFF-CHAT.md](packages/qd113-2026-11-18/HANDOFF-CHAT.md) | 7 | HANDOFF — chat điều phối QĐ-113 (18/11/2026, tối) |
 | [seed-demo-2026-12-02](packages/seed-demo-2026-12-02/) | [SPEC.md](packages/seed-demo-2026-12-02/SPEC.md) | 7 | SPEC — seed `shared-demo-v5`: SA không phòng, MF-2/MF-3 demo trong ngày D0 |
-| [seed-demo-2026-12-05](packages/seed-demo-2026-12-05/) | [PROMPT-NEON-SEED-DEMO.md](packages/seed-demo-2026-12-05/PROMPT-NEON-SEED-DEMO.md) | 5 | PROMPT chat Neon — làm lại seed demo `shared-demo-v5` cho buổi hội đồng 07/12 (05/12/2026, bản 1) |
+| [seed-demo-2026-12-05](packages/seed-demo-2026-12-05/) | `PROMPT-NEON-SEED-DEMO.md` (đã dọn, còn trong lịch sử Git) | 5 | PROMPT chat Neon — làm lại seed demo `shared-demo-v5` cho buổi hội đồng 07/12 (05/12/2026, bản 1) |
 | [seed-expansion-2026-11-17](packages/seed-expansion-2026-11-17/) | [SPEC.md](packages/seed-expansion-2026-11-17/SPEC.md) | 8 | SPEC — mở rộng seed demo `shared-demo-v4` (17/11/2026) |
 | [tool-vendor-2026-12-02](packages/tool-vendor-2026-12-02/) | [README.md](packages/tool-vendor-2026-12-02/README.md) | 8 | Gói Tool + vendor → BE (MF-5) — trạng thái 02/12/2026 |
 

@@ -63,6 +63,10 @@ export const BUSINESS_PATTERNS = [
   String.raw`^https:\/\/\S+$`,
   // The 6-digit code of the mail that confirms an act (budget-review-v2, `confirmationFieldsShape`).
   String.raw`^\d{6}$`,
+  // 64 lowercase hex digest for a collector AI account reference (5B).
+  '^[0-9a-f]{64}$',
+  // Email pattern emitted by z.email() for collector AI account identity (5B, SPEC-DOT-5 §3).
+  String.raw`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`,
 ];
 
 /** Visits every object node of the document with its JSON pointer, so a failure names the exact place. */
