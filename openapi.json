@@ -138246,7 +138246,7 @@
             "type": "object",
             "properties": {
               "kind": { "type": "string", "enum": ["NEW_APPLICATION"] },
-              "softwareName": { "type": "string", "minLength": 1, "maxLength": 200 },
+              "softwareName": { "type": "string" },
               "homepageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
               "vendorName": { "type": "string", "minLength": 1, "maxLength": 200 },
               "purpose": { "type": "string", "minLength": 1, "maxLength": 2000 },
@@ -138257,7 +138257,13 @@
               "alternativesConsidered": { "type": "string", "minLength": 1, "maxLength": 2000 },
               "internalSoftware": { "type": "boolean" },
               "expectedPlanNote": { "type": "string", "maxLength": 500, "nullable": true },
-              "referenceUrl": { "type": "string", "minLength": 1, "maxLength": 500, "nullable": true },
+              "referenceUrl": {
+                "anyOf": [
+                  { "type": "string", "minLength": 1, "maxLength": 500 },
+                  { "type": "string", "enum": [""] }
+                ],
+                "nullable": true
+              },
               "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
             },
             "required": [

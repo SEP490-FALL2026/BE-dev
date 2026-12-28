@@ -30,10 +30,10 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
     expect(rowOf('m365', 'NV-ITA3')?.lastActivityDaysAgo).toBe(6);
     expect(rowOf('m365', 'NV-DESH')?.lastActivityDaysAgo).toBe(80);
     expect(rowOf('m365', 'NV-FIN1')?.lastActivityDaysAgo).toBe(41);
-    expect(rowOf('m365', 'NV-CEO')?.lastActivityDaysAgo).toBe(45);
+    expect(rowOf('m365', 'NV-ITOH')?.lastActivityDaysAgo).toBe(45);
     expect(rowOf('m365', 'NV-ENGH')?.lastActivityDaysAgo).toBe(47);
     for (const code of holders.filter(
-      (code) => !['NV-HCN1', 'NV-DESH', 'NV-FIN1', 'NV-CEO', 'NV-ENGH', 'NV-DES2'].includes(code),
+      (code) => !['NV-HCN1', 'NV-DESH', 'NV-FIN1', 'NV-ITOH', 'NV-ENGH', 'NV-DES2'].includes(code),
     ))
       expect(rowOf('m365', code)!.lastActivityDaysAgo!).toBeLessThanOrEqual(7);
     expect(rowOf('m365', 'NV-ENG3')).toBeUndefined();
@@ -65,7 +65,7 @@ describe('shared dataset v5: usage, ghost seats and the people who leave (SEED-T
 
   it('keeps the traps silent: a seat 5 days old, an identity nobody could tie (D-24), a source older than a week', () => {
     expect(F.seats.find((seat) => seat.subscription === 'figma' && seat.holder === 'NV-FIN1')?.grantedDaysAgo).toBe(5);
-    expect(rowOf('figma', 'NV-CEO')).toBeUndefined();
+    expect(rowOf('figma', 'NV-ITOH')).toBeUndefined();
     expect(sourceOf('figma').rows.some((row) => row.identifier.endsWith('saoviet-old.example'))).toBe(true);
     expect(sourceOf('github').windowToDaysAgo).toBeGreaterThan(7);
     for (const source of F.usageSources.filter((candidate) => candidate.application !== 'github'))

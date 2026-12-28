@@ -7,6 +7,7 @@ import { proposalFile, versionFile } from './budget-files';
 import {
   DEFAULT_RESERVE_PERCENT,
   baseFor,
+  baseForFixedBudget,
   lastClosedMonth,
   nextYearProposedAmount,
   tightBaseFor,
@@ -360,7 +361,7 @@ export function yearPlanOf(
   if (!choice) {
     const tight = tightBaseFor(ctx.fixture, plan.department, ctx.today);
 
-    return { base: tight === null ? plan.base : String(tight), label: '' };
+    return { base: String(tight ?? baseForFixedBudget(ctx.fixture, plan, ctx.today)), label: '' };
   }
   const label = choice.reachable
     ? ` (đèn ${choice.wanted})`
@@ -392,7 +393,8 @@ async function currentYear(ctx: DemoRunContext): Promise<StepOutcome> {
 
   const outcome = summarize(await runYearPlans(ctx, year, entries));
   if (ctx.mode === 'apply' && outcome.status !== 'conflict') {
-    await ctx.accounts.chargeClosedSeatMonths?.(year, lastClosedMonth(ctx.today));
+    const closedMonth = lastClosedMonth(ctx.today);
+    await ctx.accounts.chargeClosedSeatMonths?.(closedMonth === 0 ? year - 1 : year, closedMonth || 12);
   }
 
   return outcome;

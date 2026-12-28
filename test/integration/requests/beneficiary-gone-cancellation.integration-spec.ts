@@ -390,11 +390,14 @@ describe('the system closes the open requests of a person who is gone (integrati
 
       const told = (await h.noticesAbout(waiting))
         .filter((notice) => notice.code === 'REQUEST_CANCELLED_BENEFICIARY_GONE')
-        .map((notice) => [notice.recipient_employee_id, notice.code]);
-      expect(told).toEqual([
-        [person.employeeId, 'REQUEST_CANCELLED_BENEFICIARY_GONE'],
-        [h.finance.employeeId, 'REQUEST_CANCELLED_BENEFICIARY_GONE'],
-      ]);
+        .map((notice) => [notice.recipient_employee_id, notice.code])
+        .sort();
+      expect(told).toEqual(
+        [
+          [person.employeeId, 'REQUEST_CANCELLED_BENEFICIARY_GONE'],
+          [h.finance.employeeId, 'REQUEST_CANCELLED_BENEFICIARY_GONE'],
+        ].sort(),
+      );
       expect((await h.noticesOf(person.employeeId, 'REQUEST_CANCELLED_BENEFICIARY_GONE'))[0].params).toMatchObject({
         reasonKind: 'TRANSFER',
       });

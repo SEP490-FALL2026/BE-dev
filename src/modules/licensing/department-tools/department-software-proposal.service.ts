@@ -380,6 +380,9 @@ export class DepartmentSoftwareProposalService {
           state,
           departmentId: proposal.departmentId,
           ...place(proposal),
+          ...(state === 'ACCEPTED' && proposal.kind === 'NEW_APPLICATION'
+            ? { kind: proposal.kind, proposalId: proposal.id }
+            : {}),
           ...(bySubstitute ? { bySubstitute: true } : {}),
         },
       ),
