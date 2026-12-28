@@ -228,7 +228,8 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
 
       beforeAll(async () => {
         intern = await h.staff(design.department, 'AMT-INTERN');
-        contractEnd = addDays(h.today(), 75);
+        // After year-end so wall-clock submitted_at never exceeds contractEnd, while still cutting a 9-month term from 06-01.
+        contractEnd = dayOfTestYear('01-15', year + 1);
         await h.ctx.sql.query(`UPDATE employees SET employment_type = 'INTERN', contract_end_date = $2 WHERE id = $1`, [
           intern.employeeId,
           contractEnd,
