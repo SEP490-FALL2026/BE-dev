@@ -165,4 +165,64 @@ describe('ghost seat recommendations during long leave', () => {
     const afterScan = await w.ghostRows('employee_id = $1', [holder.employeeId]);
     expect(afterScan.filter((row) => row.group === 'G2')).toHaveLength(1);
   });
+
+  it('VD-J4b: supersedes leave-paused G4 by chainRootId when the holder seat was carried over via RENEWAL_CARRY', async () => {
+    const today = '2026-09-09';
+    pretendBusinessToday(w.ctx.app, today);
+    const holder = await w.seatIn('E-VDJ4B-LEFT', w.worldDepartment);
+    const paused = await w.seedRecommendation({
+      group: 'G4',
+      state: 'OPEN',
+      tier: 'REVIEW',
+      assignmentId: holder.assignmentId,
+    });
+    await w.ctx.sql.query(
+      `UPDATE ghost_seat_recommendations SET state = 'PAUSED', paused_at = now(), paused_for_leave = true WHERE id = $1`,
+      [paused],
+    );
+    await w.ctx.sql.query(`UPDATE license_assignments SET valid_until = valid_from + 1 WHERE id = $1`, [
+      holder.assignmentId,
+    ]);
+    await w.ctx.sql.query(
+      `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+         normalized_account_identifier, valid_from, valid_from_basis, predecessor_id, owning_department_id, created_by_app_user_id)
+       SELECT gen_random_uuid(), organization_id, kind, 'RENEWAL_CARRY', plan_id, subscription_id, employee_id, account_identifier,
+              normalized_account_identifier, valid_from + 1, 'RECORDED', id, owning_department_id, created_by_app_user_id
+         FROM license_assignments WHERE id = $1`,
+      [holder.assignmentId],
+    );
+
+    const created = await request(w.server())
+      .post('/api/v1/offboarding-cases')
+      .set('Authorization', `Bearer ${w.admin}`)
+      .send({
+        employeeId: holder.employeeId,
+        accessBlockMode: 'WITH_LAST_DAY',
+        lastWorkingDay: today,
+        groundsNote: 'Leave-to-left renewed seat offboarding for VD-J4b',
+      })
+      .expect(201);
+    const caseId = w.dataOf<{ id: string }>(created).id;
+    await request(w.server())
+      .post(`/api/v1/offboarding-cases/${caseId}/departure`)
+      .set('Authorization', `Bearer ${w.admin}`)
+      .send({})
+      .expect(200);
+
+    const beforeScan = await w.ctx.sql.query<{
+      id: string;
+      group: string;
+      state: string;
+      close_reason: string | null;
+      superseded_by_id: string | null;
+    }>(
+      `SELECT id, "group"::text AS "group", state::text AS state, close_reason::text AS close_reason, superseded_by_id
+         FROM ghost_seat_recommendations WHERE employee_id = $1`,
+      [holder.employeeId],
+    );
+    const oldRow = beforeScan.rows.find((row) => row.id === paused);
+    const g2Rows = beforeScan.rows.filter((row) => row.group === 'G2');
+    expect(g2Rows).toHaveLength(1);
+    expect(oldRow).toMatchObject({ state: 'CLOSED', close_reason: 'SUPERSEDED', superseded_by_id: g2Rows[0].id });
+  });
 });
