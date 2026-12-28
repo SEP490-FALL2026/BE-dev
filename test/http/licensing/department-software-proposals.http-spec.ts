@@ -374,9 +374,11 @@ describe('proposal acceptance body contract (X1)', () => {
       expect(schema?.oneOf).toBeUndefined();
       expect(schema?.required).toEqual(expect.arrayContaining(['applicationId', 'planId', 'review']));
       expect(content?.examples?.CATALOG?.value).toEqual({});
-      expect(content?.examples?.NEW_APPLICATION?.value).toMatchObject({
-        applicationId: expect.any(String),
-        planId: expect.any(String),
+      const example = content?.examples?.NEW_APPLICATION?.value as
+        { applicationId?: unknown; planId?: unknown } | undefined;
+      expect(typeof example?.applicationId).toBe('string');
+      expect(typeof example?.planId).toBe('string');
+      expect(example).toMatchObject({
         review: { adminConsole: true, sso: true, memberExport: true, controlLevel: 'FULL' },
       });
     };
