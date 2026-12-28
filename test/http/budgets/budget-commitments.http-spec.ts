@@ -72,6 +72,23 @@ describe('GET /budget-commitments (HTTP contract, no database)', () => {
     );
   });
 
+  it.each([
+    ['true', 422],
+    ['false', 200],
+  ] as const)('validates releasable=%s with state RELEASED', async (releasable, status) => {
+    await request(app.getHttpServer())
+      .get('/api/v1/budget-commitments')
+      .query({ releasable, state: 'RELEASED' })
+      .set('Authorization', bearer(principal(['FINANCE'])))
+      .expect(status);
+    if (status === 422) expect(list).not.toHaveBeenCalled();
+    else
+      expect(list).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ releasable: false, state: 'RELEASED' }),
+      );
+  });
+
   it('lets the head of a department read, and passes the long-term filter down as a boolean (RV-3)', async () => {
     await request(app.getHttpServer())
       .get('/api/v1/budget-commitments')

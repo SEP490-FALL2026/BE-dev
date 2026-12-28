@@ -18,6 +18,7 @@ export interface SnapshotInput {
   assessment: UsageAssessment;
   thresholds: Thresholds;
   confidence: ConfidenceResult;
+  otherAccountDays: number;
   expectedEndDate: BusinessDate | null;
   potentialSaving: GhostSeatPotentialSaving | null;
   previousDecision: GhostSeatUsageEvidence['previousDecision'];
@@ -34,11 +35,16 @@ const sourceOf = (source: EvidenceSource): GhostSeatEvidenceSource => ({
   strictness: source.strictness,
 });
 
-/** The labels a reader of the table sees beside a recommendation: what the days rest on that is weaker than a vendor's report (`P-05`). */
-export function labelsOf(sources: readonly EvidenceSource[], confidence: ConfidenceResult): string[] {
+/** The labels a reader of the table sees beside a recommendation: what the days rest on that is weaker than a vendor's report (`P-05`), `LOW_CONFIDENCE`, and `OTHER_ACCOUNT`. */
+export function labelsOf(
+  sources: readonly EvidenceSource[],
+  confidence: ConfidenceResult,
+  otherAccountDays = 0,
+): string[] {
   const labels: string[] = [];
   if (sources.some((source) => source.kind === 'COLLECTOR')) labels.push('P-05');
   if (confidence.level === 'LOW') labels.push('LOW_CONFIDENCE');
+  if (otherAccountDays > 0) labels.push('OTHER_ACCOUNT');
 
   return labels;
 }
@@ -66,7 +72,7 @@ export function snapshotOf(input: SnapshotInput): GhostSeatUsageEvidence {
       origin: thresholds.origin,
     },
     confidence: input.confidence,
-    labels: labelsOf(input.sources, input.confidence),
+    labels: labelsOf(input.sources, input.confidence, input.otherAccountDays),
     timeBound: input.expectedEndDate ? { expectedEndDate: input.expectedEndDate } : null,
     potentialSaving: input.potentialSaving,
     previousDecision: input.previousDecision ?? null,

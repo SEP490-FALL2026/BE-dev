@@ -122,16 +122,9 @@ describe('SeatPurchaseRouteService line switch (replacesFromLineId, W3-19 Ca 5)'
     } as unknown as SeatLedgerApi;
 
     const sharedPool = {
-      stockOf: jest.fn((_tx, planId: string) =>
-        Promise.resolve({
-          free: planId === 'plan-pro' ? 0 : oldFree,
-          inRevocation: 0,
-          freeSubscriptionIds: [],
-          freeBySubscription: new Map([
-            ['sub-1', oldFree],
-            ['sub-2', 0],
-          ]),
-        }),
+      stockOf: jest.fn().mockResolvedValue({ freeBySubscription: new Map([['sub-1', oldFree]]) }),
+      purchaseDemandOfWorkspace: jest.fn((_tx, input: { planId: string }) =>
+        Promise.resolve({ stock: { free: input.planId === 'plan-pro' ? 0 : oldFree }, pendingCount: 1 }),
       ),
     } as unknown as SharedPoolService;
 
@@ -145,7 +138,6 @@ describe('SeatPurchaseRouteService line switch (replacesFromLineId, W3-19 Ca 5)'
         findOpenGrantTasksForItems: jest
           .fn()
           .mockResolvedValue([{ taskId: 't-1', requestId: REQ_1, employeeId: EMP_1 }]),
-        countPendingGrantTasksOfPlan: jest.fn().mockResolvedValue(1),
       } as unknown as ProvisioningTaskRepo,
       {
         get: () => ({ checkSeatPurchaseItems: jest.fn().mockResolvedValue(new Set([`${REQ_1}:${EMP_1}`])) }),

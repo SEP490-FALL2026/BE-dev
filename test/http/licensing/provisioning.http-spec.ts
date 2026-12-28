@@ -28,7 +28,7 @@ describe('provisioning queue routes (e2e, no database)', () => {
     await app?.close();
   });
 
-  it.each(['complete', 'revocation-completion'])('VD-1: the former %s route answers 404', async (route) => {
+  it.each(['complete', 'revocation-completion'])('VD-22: the former %s route answers 404', async (route) => {
     await request(app.getHttpServer())
       .post(`${BASE}/${ID}/${route}`)
       .set('Authorization', bearer(principal(['IT_ADMIN'])))
@@ -36,17 +36,19 @@ describe('provisioning queue routes (e2e, no database)', () => {
       .expect(404);
   });
 
-  it.each(['personal-completion', 'key-completion', 'personal-revocation', 'seat-revocation'])(
-    'rejects missing kind-specific fields on %s',
-    async (route) => {
-      const result = await request(app.getHttpServer())
-        .post(`${BASE}/${ID}/${route}`)
-        .set('Authorization', bearer(principal(['IT_ADMIN'])))
-        .send({ evidenceDocumentIds: [ID] })
-        .expect(422);
-      expect(bodyOf(result).error.code).toBe('VALIDATION_ERROR');
-    },
-  );
+  it.each([
+    ['VD-4: rejects a missing checklist', 'personal-completion'],
+    ['rejects a missing key ID', 'key-completion'],
+    ['rejects missing access fields and checklist', 'personal-revocation'],
+    ['rejects a missing outcome', 'seat-revocation'],
+  ])('%s on %s', async (_example, route) => {
+    const result = await request(app.getHttpServer())
+      .post(`${BASE}/${ID}/${route}`)
+      .set('Authorization', bearer(principal(['IT_ADMIN'])))
+      .send({ evidenceDocumentIds: [ID] })
+      .expect(422);
+    expect(bodyOf(result).error.code).toBe('VALIDATION_ERROR');
+  });
 
   it.each([
     ['get', BASE],

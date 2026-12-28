@@ -49,7 +49,12 @@ function build(requests: ReturnType<typeof request>[], groupLines: Record<string
     keptPerpetualLines: jest.fn().mockResolvedValue(new Map()),
   };
   const runner = { run: jest.fn(<T>(work: (tx: DbTx) => Promise<T>) => work(TX)) };
-  const service = new YearStartKeptSeatsService(runner as unknown as TransactionRunner, repo as never);
+  const service = new YearStartKeptSeatsService(
+    runner as unknown as TransactionRunner,
+    repo as never,
+    noSettledNextYear,
+    { businessToday: () => Promise.resolve('2026-12-01') } as never,
+  );
 
   return { service, repo };
 }
@@ -142,3 +147,4 @@ describe('YearStartKeptSeatsService', () => {
     expect(kept.size).toBe(1);
   });
 });
+import { noSettledNextYear } from '../../../../test/support/year-start-batch-harness';

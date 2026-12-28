@@ -98,6 +98,8 @@ describe('DecisionService batch reclaim processing order', () => {
   it('forwards tx to getHeadedDepartment and reclaims.graceDays', async () => {
     const getHeadedDepartment = jest.fn(() => Promise.resolve({ departmentId: 'dept-1' }));
     const graceDays = jest.fn(() => Promise.resolve(7));
+    const pauseBeforeDecision = jest.fn();
+    const lockMany = jest.fn(() => Promise.resolve(new Map([['rec-1', makeRecord('rec-1')]])));
     const organizationReads = {
       getOrganization: jest.fn(() => Promise.resolve({ id: 'org-1' })),
       businessToday: jest.fn(() => Promise.resolve('2026-11-23')),
@@ -111,13 +113,11 @@ describe('DecisionService batch reclaim processing order', () => {
 
     const service = new DecisionService(
       runner,
-      {
-        lockMany: jest.fn(() => Promise.resolve(new Map([['rec-1', makeRecord('rec-1')]]))),
-      } as unknown as GhostSeatRepo,
+      { lockMany } as unknown as GhostSeatRepo,
       { insertDecision: jest.fn(() => Promise.resolve({ id: 'dec-1' })) } as unknown as GhostSeatDecisionRepo,
       { transition: jest.fn() } as unknown as GhostSeatService,
       organizationReads,
-      { pauseBeforeDecision: jest.fn() } as unknown as DecisionFollowUpService,
+      { pauseBeforeDecision } as unknown as DecisionFollowUpService,
       reclaims,
       {
         judge: jest.fn(() => Promise.resolve({ verdict: 'OK' })),
@@ -138,6 +138,8 @@ describe('DecisionService batch reclaim processing order', () => {
 
     expect(getHeadedDepartment).toHaveBeenCalledWith('head-1', '2026-11-23', tx);
     expect(graceDays).toHaveBeenCalledWith(tx);
+    expect(pauseBeforeDecision).toHaveBeenCalledWith(['rec-1'], '2026-11-23', new Date('2026-11-23T00:00:00Z'));
+    expect(pauseBeforeDecision.mock.invocationCallOrder[0]).toBeLessThan(lockMany.mock.invocationCallOrder[0]);
   });
 });
 
@@ -173,6 +175,7 @@ describe('DecisionQueueService — Task 1 (SoD-2): ghost-seat-queue returns shor
       activityStatus: 'INACTIVE',
       inactiveDays: 70,
       lastActiveDate: '2026-09-20',
+      otherAccountDays: null,
       previousRecommendationId: null,
     },
     activityAfterDecisionOn: null,
@@ -271,6 +274,7 @@ describe('DecisionQueueService — Task 1 (SoD-2): ghost-seat-queue returns shor
       activityStatus: 'INACTIVE',
       lastActiveDate: '2026-09-20',
       inactiveDays: 70,
+      otherAccountDays: null,
       coverageDays: 91,
       thresholds: { values: { monitor: 30, review: 60, action: 90 }, origin: 'DEFAULT' },
       confidence: { level: 'MEDIUM' },
@@ -305,7 +309,7 @@ describe('DecisionQueueService — Task 1 (SoD-2): ghost-seat-queue returns shor
       'IT_ADMIN',
     );
 
-    expect(detail.evidence).toEqual(G3_RECORD.evidence);
+    expect(detail.evidence).toEqual({ ...G3_RECORD.evidence, otherAccountDays: null });
     expect(detail.evidence).toHaveProperty('matchMethod', 'ALIAS_RULE');
     expect(detail.evidence).toHaveProperty('confidence.reasons', ['matched by alias rule']);
   });

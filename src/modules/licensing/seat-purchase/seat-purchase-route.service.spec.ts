@@ -154,7 +154,6 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
           { taskId: 'task-2', requestId: REQ_2, employeeId: EMP_2, status: 'IN_PROGRESS' },
         ],
       ),
-      countPendingGrantTasksOfPlan: jest.fn().mockResolvedValue(over.pendingCount ?? 2),
     } as unknown as ProvisioningTaskRepo;
 
     const gate = {
@@ -166,11 +165,9 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     } as unknown as GrantRequestGateHook;
 
     const sharedPool = {
-      stockOf: jest.fn().mockResolvedValue({
-        free: over.free ?? 0,
-        inRevocation: 0,
-        freeSubscriptionIds: [],
-        freeBySubscription: new Map(),
+      purchaseDemandOfWorkspace: jest.fn().mockResolvedValue({
+        stock: { free: over.free ?? 0 },
+        pendingCount: over.pendingCount ?? 2,
       }),
     } as unknown as SharedPoolService;
 

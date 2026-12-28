@@ -60,6 +60,8 @@
 
 ## Storage and jobs
 
+- The deployment assumes one API instance runs the in-process scheduled jobs. Review each scheduler's database claims and locking before deploying multiple API instances.
+
 - The API mounts object storage for contract files and signed links (ADR-0014). Production requires an HTTPS storage
   endpoint. A storage outage returns 503. The BullMQ worker relays outbox IDs from PostgreSQL to Redis and delivers via
   SMTP after commit (ADR-0012, ADR-0020). PostgreSQL owns the lease, retry count and schedule. Delivery is at-least-once.

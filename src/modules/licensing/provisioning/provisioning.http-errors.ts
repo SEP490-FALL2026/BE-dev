@@ -46,6 +46,7 @@ import type { K1ChecklistExpectation } from '../public/licensing.types';
 import { toLicensingApiException } from '../licensing.http-errors';
 import {
   PurchaseNotAllowedError,
+  WorkspaceChoiceRequiredError,
   PurchaseNotApplicableError,
   PurchaseReasonRequiredError,
 } from '../shared-pool/shared-pool.errors';
@@ -203,6 +204,16 @@ export function toProvisioningApiException(error: unknown): unknown {
   if (error instanceof ProvisioningAnotherItAdminNeededError) {
     return refuse(HttpStatus.FORBIDDEN, 'PROVISIONING.ANOTHER_IT_ADMIN_NEEDED', error.message);
   }
+  if (error instanceof WorkspaceChoiceRequiredError) {
+    return refuse(UNPROCESSABLE, 'PROVISIONING.WORKSPACE_CHOICE_REQUIRED', error.message, {
+      workspaces: error.workspaces.map(({ workspaceId, name, subscriptionId, freeSeats }) => ({
+        workspaceId,
+        name,
+        subscriptionId,
+        freeSeats,
+      })),
+    });
+  }
   if (error instanceof PurchaseNotApplicableError) {
     return refuse(UNPROCESSABLE, 'PROVISIONING.PURCHASE_NOT_APPLICABLE', error.message);
   }
@@ -351,6 +362,12 @@ export const PROVISIONING_GRANT_EXAMPLES = {
     example(new EmployeeNotStartedError()),
   ],
   UNPROCESSABLE: [
+    example(
+      new WorkspaceChoiceRequiredError([
+        { workspaceId: '<workspace-id>', name: 'Workspace A', subscriptionId: '<subscription-id>', freeSeats: 2 },
+        { workspaceId: null, name: null, subscriptionId: '<legacy-subscription-id>', freeSeats: 0 },
+      ]),
+    ),
     example(new GrantRequestRefusedError('BENEFICIARY_REQUIRED')),
     example(new ProvisioningPersonalAccountError()),
     example(new ProvisioningAccountIdentifierRequiredError()),

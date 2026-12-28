@@ -362,9 +362,9 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(await h.revocationOf(today)).toMatchObject({ status: 'IN_PROGRESS' });
     });
 
-    it('US-10-07 AC-18 hoàn tất: a task in progress whose day not before moved back (a reason with none was withdrawn) is not completed before it', async () => {
+    it('VD-8c / US-10-07 AC-18 checks the restored end date before the route of a revocation in progress', async () => {
       const assignmentId = await h.seat({ subscriptionId: k2 }, code());
-      const notBefore = h.inDays(5);
+      const notBefore = h.inDays(1);
       const { taskId } = await h.open(assignmentId, 'GHOST_SEAT', {
         timing: { notBefore },
         decision: { referenceId: randomUUID(), referenceKind: 'REVIEW' },

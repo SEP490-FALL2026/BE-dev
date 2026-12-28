@@ -52,14 +52,16 @@ describe('the baseline of a period with two plans: a row for each plan, the idle
     h.dataOf<BaselineWire>(
       await request(h.server()).get(`/api/v1/budget-cycles/${h.year}/baseline`).set(h.as(h.finance)).expect(200),
     );
-  const seatOf = async (employeeId: string, planId: string) => {
+  const seatOf = async (employeeId: string, planId: string, roleRight = false) => {
     await h.ctx.sql.query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
-         account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id, granted_on)
-       SELECT gen_random_uuid(), e.organization_id, 'PERSONAL', 'REQUEST', $2, $3, e.id, e.employee_code || '@acme.vn',
-              lower(e.employee_code) || '@acme.vn', $4::date, 'ACTUAL', gen_random_uuid(), $4::date
-         FROM employees e WHERE e.id = $1`,
-      [employeeId, planId, subscriptionId, `${h.year}-01-05`],
+         account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id, granted_on,
+         role_right, role_right_origin_id)
+       SELECT a.id, e.organization_id, 'PERSONAL', CASE WHEN $5 THEN 'ROLE_RIGHT' ELSE 'REQUEST' END::"AssignmentSource",
+              $2, $3, e.id, e.employee_code || '@acme.vn', lower(e.employee_code) || '@acme.vn', $4::date, 'ACTUAL',
+              gen_random_uuid(), $4::date, $5, CASE WHEN $5 THEN a.id END
+         FROM employees e CROSS JOIN (SELECT gen_random_uuid() AS id) a WHERE e.id = $1`,
+      [employeeId, planId, subscriptionId, `${h.year}-01-05`, roleRight],
     );
   };
   const openLedger = async (lineId: string, seats: number) => {
@@ -156,5 +158,28 @@ describe('the baseline of a period with two plans: a row for each plan, the idle
     expect(rows[1].application).toBe('Premium app idle');
     expect(rows[0].application).not.toBe('Premium app idle');
     expect(department?.estimatedAnnualCost.amount).toBe('37200000');
+  });
+
+  it('VD-F6 keeps a fully occupied plan in the pool when some seats are held by role', async () => {
+    for (const code of ['PI1-R1', 'PI1-R2', 'PI1-R3']) {
+      await seatOf((await h.staff(unit.department, code)).employeeId, premiumPlanId, true);
+    }
+
+    const { departments, sharedPoolUnallocated: pool } = await baselineOf();
+    const department = departments.find((row) => row.departmentId === unit.department.id);
+    expect(department?.software.find((row) => row.planId === premiumPlanId)?.seatsAssigned).toBe(2);
+    expect(pool?.software.find((row) => row.planId === premiumPlanId)).toMatchObject({
+      seatsPurchased: 5,
+      seatsIdle: 0,
+      seatsEmergency: 0,
+      seatsRoleRight: 3,
+      roleRightAnnualCost: { amount: '28800000' },
+    });
+    expect(pool).toMatchObject({
+      seatsIdle: 7,
+      seatsRoleRight: 3,
+      roleRightAnnualCost: { amount: '28800000' },
+      estimatedAnnualCost: { amount: '70800000' },
+    });
   });
 });

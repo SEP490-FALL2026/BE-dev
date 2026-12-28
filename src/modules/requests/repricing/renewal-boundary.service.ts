@@ -7,6 +7,7 @@ import { BudgetsReadApi } from '../../budgets/public/budgets-read.api';
 import { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
 import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import type { RenewalRecord } from '../access-request/access-request.types';
+import { SettledNextYearService } from '../late-grant/settled-next-year.service';
 import { RenewalRequestRepo, type PreviousRequestPricing } from '../renewal-apply/renewal-request.repo';
 
 interface RenewalBoundary {
@@ -32,6 +33,7 @@ export class RenewalBoundaryService {
     private readonly licensing: LicensingSeatMonthApi,
     private readonly budgets: BudgetsReadApi,
     private readonly catalog: CatalogPricingApi,
+    private readonly settled: SettledNextYearService,
   ) {}
 
   async chargedFromOf(tx: DbTx, facts: RenewalBoundary): Promise<BusinessDate> {
@@ -68,10 +70,13 @@ export class RenewalBoundaryService {
       if (requestId === null) return !previousEnd.endsWith('-01');
       previous = await this.renewals.previousRequestOf(tx, requestId);
     }
-    if (previous === null || previous.type === 'GROUP_GRANT') return false;
+    if (previous === null) return false;
 
     const year = fiscalYearOf(previousEnd);
     const month = monthOf(previousEnd);
+    const settledMonths = await this.settled.boundaryMonthsOf(tx, settlementFactsOf(previous), year, assignmentId);
+    if (settledMonths !== null) return settledMonths >= month;
+    if (previous.type === 'GROUP_GRANT') return false;
     // A finite right with no saved next-year amount is priced by its end in the January batch.
     if (previous.budgetYear === year - 1 && previous.termMonths !== null && !previous.nextYearAmountMinor) {
       return true;
@@ -104,4 +109,12 @@ export class RenewalBoundaryService {
     }
     return months;
   }
+}
+
+function settlementFactsOf(previous: PreviousRequestPricing) {
+  return {
+    ...previous,
+    expectedEndDate: previous.expectedEndDate === null ? null : fromDateColumn(previous.expectedEndDate),
+    beneficiaryEmployeeIds: previous.beneficiaries?.map(({ employeeId }) => employeeId),
+  };
 }

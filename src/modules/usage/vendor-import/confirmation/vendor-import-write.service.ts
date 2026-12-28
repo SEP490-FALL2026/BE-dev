@@ -15,6 +15,7 @@ import {
 } from '../vendor-import.errors';
 import { VendorImportRepo } from '../vendor-import.repo';
 import type { ImportRecord, ImportResult, NoticeMode, StoredRow } from '../vendor-import.types';
+import { ImportWorkspaceService } from '../workspace/import-workspace.service';
 import {
   daysToWrite,
   planOverlaps,
@@ -49,6 +50,7 @@ export class VendorImportWriteService {
     private readonly catalog: CatalogApi,
     private readonly organizationReads: OrganizationReadApi,
     private readonly listeners: UsageImportListeners,
+    private readonly workspaces: ImportWorkspaceService,
   ) {}
 
   /** The rows judged again, or the reason the confirmation cannot go on: stale, event types nobody sorted, the holders not told. */
@@ -63,8 +65,16 @@ export class VendorImportWriteService {
       throw new UsageImportPreviewStaleError(current.previewVersion, []);
     }
 
+    const today = await this.organizationReads.businessToday(undefined, tx);
+    const serving = await this.workspaces.servingOf(source.applicationId, today, tx);
     await this.previews.requireRoster(
-      { source, rosterImportId: current.rosterImportId, coverageTo: current.coverageTo },
+      {
+        source,
+        rosterImportId: current.rosterImportId,
+        coverageTo: current.coverageTo,
+        workspaceId: current.workspaceId,
+        serving,
+      },
       tx,
     );
 
@@ -82,7 +92,7 @@ export class VendorImportWriteService {
 
   /** Writes what the verified rows promise and completes the import; returns what was written. */
   async write(tx: DbTx, context: WriteContext, fresh: readonly JudgedRow[]): Promise<ImportResult> {
-    const { actor, organizationId, source, current, input } = context;
+    const { actor, organizationId, source, current } = context;
     const today = await this.organizationReads.businessToday(undefined, tx);
     const noticesSent = await this.notices.tellHolders(tx, {
       organizationId,
@@ -90,7 +100,7 @@ export class VendorImportWriteService {
       activityDefinition: source.activityDefinition,
       today,
     });
-    await this.repo.markNotice(tx, current.id, input.notice ?? null);
+    await this.repo.markNotice(tx, current.id, context.input.notice ?? null);
     const daysWritten = await this.repo.writeDays(tx, {
       organizationId,
       sourceId: source.id,
@@ -99,7 +109,13 @@ export class VendorImportWriteService {
       identifierType: source.identifierType,
       days: daysToWrite(fresh),
     });
-    const daysSuperseded = await this.shareDays(tx, current, source.template.columns.activityAmount !== undefined);
+    const serving = await this.workspaces.servingOf(source.applicationId, today, tx);
+    const daysSuperseded = await this.shareDays(
+      tx,
+      current,
+      source.template.columns.activityAmount !== undefined,
+      serving,
+    );
     const now = new Date();
     const people = await this.people.record(
       tx,
@@ -125,6 +141,12 @@ export class VendorImportWriteService {
       ...people,
       noticesSent,
     };
+    await this.finish(tx, context, result, now);
+    return result;
+  }
+
+  private async finish(tx: DbTx, context: WriteContext, result: ImportResult, now: Date): Promise<void> {
+    const { actor, current, source, input } = context;
     await this.repo.markCompleted(tx, current.id, {
       result,
       confirmKey: input.idempotencyKey,
@@ -138,17 +160,22 @@ export class VendorImportWriteService {
       applicationId: source.applicationId,
       coverageTo: current.coverageTo,
     });
-
-    return result;
   }
 
   /** The days two reports of the source both cover go to the one that covers later; the other keeps them marked as given up (`US-08-07` AC-3). */
-  private async shareDays(tx: DbTx, current: ImportRecord, windowed: boolean): Promise<number> {
+  private async shareDays(
+    tx: DbTx,
+    current: ImportRecord,
+    windowed: boolean,
+    serving: readonly { id: string }[],
+  ): Promise<number> {
     const others = await this.repo.completedOverlapping(tx, {
       sourceId: current.sourceId,
       from: current.coverageFrom,
       to: current.coverageTo,
       exceptId: current.id,
+      workspaceId: current.workspaceId,
+      serving,
     });
     if (windowed) {
       let superseded = 0;

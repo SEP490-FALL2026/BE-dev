@@ -15,6 +15,9 @@ export interface SharedPoolFigures {
   annualCeilingMinor: bigint | null;
   overReserve: boolean | null;
   idleCostMinor?: bigint;
+  roleRightMinor?: bigint;
+  unplacedMinor?: bigint;
+  emergencySeatMinor?: bigint;
   invoiceVarianceMinor?: bigint;
   invoiceVarianceInReviewMinor?: bigint;
   deviceLotPurchasesMinor?: bigint;
@@ -53,6 +56,9 @@ export class BudgetReviewPoolWatchService {
       annualCeilingMinor: cycle?.annualCeilingMinor ?? null,
       overReserve: sharedPoolOverReserve(poolYear.unallocatedMinor, reserveMinor),
       idleCostMinor: poolYear.idleCostMinor,
+      roleRightMinor: poolYear.roleRightMinor,
+      unplacedMinor: poolYear.unplacedMinor,
+      emergencySeatMinor: poolYear.emergencySeatMinor,
       invoiceVarianceMinor: poolYear.invoiceVarianceMinor,
       invoiceVarianceInReviewMinor: poolYear.invoiceVarianceInReviewMinor,
       deviceLotPurchasesMinor: poolYear.deviceLotPurchasesMinor,

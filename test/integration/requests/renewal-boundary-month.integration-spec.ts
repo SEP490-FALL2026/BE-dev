@@ -375,13 +375,16 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     ]);
   });
 
-  it('charges March on the renewal when the initial grant was late', async () => {
+  it('keeps March on the late initial grant and charges the renewal from April (F14)', async () => {
     on('2027-02-25');
-    expect(await slicesOf(s5.requestId, 2027)).toContainEqual({ month: '2027-03-01', share: '0', applied: '0' });
+    expect(await slicesOf(s5.requestId, 2027)).toContainEqual({
+      month: '2027-03-01',
+      share: '600000',
+      applied: '600000',
+    });
     const renewed = await renew(late, s5.assignmentId);
-    expect(renewed.pricing).toMatchObject({ months: 4, amount: { amount: '2400000' } });
+    expect(renewed.pricing).toMatchObject({ months: 3, amount: { amount: '1800000' } });
     expect((await slicesOf(renewed.id, 2027)).map(({ month }) => month)).toEqual([
-      '2027-03-01',
       '2027-04-01',
       '2027-05-01',
       '2027-06-01',

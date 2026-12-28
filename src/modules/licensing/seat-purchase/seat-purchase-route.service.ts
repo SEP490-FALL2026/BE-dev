@@ -123,7 +123,11 @@ export class SeatPurchaseRouteService {
       periodStartDate: context.period.startDate,
     });
     await this.verifyPendingItems(tx, input.items, context.plan.id);
-    await this.verifyStock(tx, context.plan.id, input.purchasedOn, input.items.length);
+    await this.verifyStock(
+      tx,
+      { planId: context.plan.id, subscriptionId: context.period.id, day: input.purchasedOn },
+      input.items.length,
+    );
   }
 
   private async executeStandard(
@@ -331,7 +335,11 @@ export class SeatPurchaseRouteService {
       });
     }
     await this.verifyPendingItems(tx, input.items, newContext.plan.id);
-    await this.verifyStock(tx, newContext.plan.id, input.purchasedOn, 1);
+    await this.verifyStock(
+      tx,
+      { planId: newContext.plan.id, subscriptionId: newContext.period.id, day: input.purchasedOn },
+      1,
+    );
     const oldStock = await this.sharedPool.stockOf(tx, oldContext.plan.id, input.purchasedOn, 'K2');
     const oldFree = oldStock.freeBySubscription.get(oldContext.period.id);
     if (oldFree !== undefined && oldFree < 1) throw new SeatLedgerBelowOccupancyError();
@@ -403,9 +411,12 @@ export class SeatPurchaseRouteService {
     if (failed.length > 0) throw new SeatPurchaseItemNotPendingError(failed);
   }
 
-  private async verifyStock(tx: DbTx, planId: string, purchasedOn: string, requestedCount: number): Promise<void> {
-    const pendingCount = await this.tasks.countPendingGrantTasksOfPlan(tx, planId);
-    const stock = await this.sharedPool.stockOf(tx, planId, purchasedOn, 'K2');
+  private async verifyStock(
+    tx: DbTx,
+    input: { planId: string; subscriptionId: string; day: BusinessDate },
+    requestedCount: number,
+  ): Promise<void> {
+    const { stock, pendingCount } = await this.sharedPool.purchaseDemandOfWorkspace(tx, input);
     assertStockAllowsSeatPurchase({ requestedCount, pendingCount, freeOnPurchasedOn: stock.free });
   }
 

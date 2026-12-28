@@ -194,7 +194,7 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     ]);
   });
 
-  it('BR-MF1-09: refuses a withdrawal with no reason, another way for K4, and the fields of a key on K2; nothing moves', async () => {
+  it('VD-8 and VD-8b / BR-MF1-09 reject missing key disposition, the seat route, and key fields on K2', async () => {
     const seat = await heldSeat();
 
     const noReason = await h

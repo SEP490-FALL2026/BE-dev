@@ -20,7 +20,7 @@ export interface VendorSourceFacts {
   coverageFrom: BusinessDate;
   coverageTo: BusinessDate;
   /** The days each confirmed report covers, oldest first: the days between two reports that no report covers are not covered (`FR-4.14a`(3)). */
-  windows: Array<{ from: BusinessDate; to: BusinessDate }>;
+  windows: Array<{ from: BusinessDate; to: BusinessDate; workspaceId: string | null }>;
 }
 
 export interface VendorDay {
@@ -33,8 +33,18 @@ export interface VendorDay {
 
 export interface CollectorDay {
   registrationId: string;
+  tool: string;
   date: BusinessDate;
-  active: boolean;
+  responses: number;
+  attributedResponses: number;
+}
+
+export interface CollectorAccountRow {
+  registrationId: string;
+  tool: string;
+  date: BusinessDate;
+  email: string | null;
+  responses: number;
 }
 
 /**
@@ -61,14 +71,15 @@ export class UsageEvidenceRepo {
         cap_event_detail: boolean;
         coverage_from: string;
         coverage_to: string;
-        windows: Array<{ from: string; to: string }>;
+        windows: VendorSourceFacts['windows'];
       }>
     >`
       SELECT s.id, s.name, s.report_shape::text AS report_shape, s.template, s.activity_definition,
              s.definition_strictness::text AS definition_strictness,
              s.evidence_direction::text AS evidence_direction, s.cap_member_list, s.cap_last_activity, s.cap_event_detail,
              to_char(min(i.coverage_from), 'YYYY-MM-DD') AS coverage_from, to_char(max(i.coverage_to), 'YYYY-MM-DD') AS coverage_to,
-             json_agg(json_build_object('from', to_char(i.coverage_from, 'YYYY-MM-DD'), 'to', to_char(i.coverage_to, 'YYYY-MM-DD')) ORDER BY i.coverage_from, i.coverage_to) AS windows
+             json_agg(json_build_object('from', to_char(i.coverage_from, 'YYYY-MM-DD'), 'to', to_char(i.coverage_to, 'YYYY-MM-DD'),
+                        'workspaceId', i.workspace_id) ORDER BY i.coverage_from, i.coverage_to, i.id) AS windows
         FROM usage_sources s
         JOIN usage_imports i ON i.source_id = s.id AND i.status = 'COMPLETED'
        WHERE s.application_id = ${applicationId}::uuid
@@ -196,7 +207,7 @@ export class UsageEvidenceRepo {
     return rows.map((row) => row.registrationId);
   }
 
-  /** The days of these registrations on or before `asOf` that a collector observed, and whether the tool answered on them. */
+  /** The days of these registrations on or before `asOf` that a collector observed, with response and attributed counts. */
   async collectorDays(
     applicationId: string,
     registrationIds: readonly string[],
@@ -205,17 +216,100 @@ export class UsageEvidenceRepo {
   ): Promise<CollectorDay[]> {
     if (registrationIds.length === 0) return [];
     const rows = await (tx ?? this.prisma).$queryRaw<
-      Array<{ registration_id: string; usage_date: string; responses: number }>
+      Array<{
+        registration_id: string;
+        tool: string;
+        usage_date: string;
+        responses: number;
+        attributed_responses: number;
+      }>
     >`
-      SELECT registration_id, to_char(usage_date, 'YYYY-MM-DD') AS usage_date, responses
+      SELECT registration_id, tool::text AS tool, to_char(usage_date, 'YYYY-MM-DD') AS usage_date,
+             responses, attributed_responses
         FROM ai_usage_days
        WHERE application_id = ${applicationId}::uuid AND registration_id = ANY(${[...registrationIds]}::uuid[])
          AND coverage IN ('COVERED', 'PARTIAL') AND usage_date <= ${asOf}::date`;
 
     return rows.map((row) => ({
       registrationId: row.registration_id,
+      tool: row.tool,
       date: row.usage_date,
-      active: row.responses > 0,
+      responses: row.responses,
+      attributedResponses: row.attributed_responses,
+    }));
+  }
+
+  /** Positive per-account breakdown rows on the given registrations, on covered/partial days up to `asOf`. */
+  async collectorAccountsForDays(
+    applicationId: string,
+    registrationIds: readonly string[],
+    asOf: BusinessDate,
+    tx?: DbTx,
+  ): Promise<CollectorAccountRow[]> {
+    if (registrationIds.length === 0) return [];
+    const rows = await (tx ?? this.prisma).$queryRaw<
+      Array<{
+        registration_id: string;
+        tool: string;
+        usage_date: string;
+        email: string | null;
+        responses: number;
+      }>
+    >`
+      SELECT a.registration_id, a.tool::text AS tool, to_char(a.usage_date, 'YYYY-MM-DD') AS usage_date,
+             a.email, a.responses
+        FROM ai_usage_account_days a
+        JOIN ai_usage_days d
+          ON d.registration_id = a.registration_id AND d.tool = a.tool AND d.usage_date = a.usage_date
+       WHERE d.application_id = ${applicationId}::uuid
+         AND d.registration_id = ANY(${[...registrationIds]}::uuid[])
+         AND d.coverage IN ('COVERED', 'PARTIAL')
+         AND d.usage_date <= ${asOf}::date
+         AND a.responses > 0`;
+
+    return rows.map((row) => ({
+      registrationId: row.registration_id,
+      tool: row.tool,
+      date: row.usage_date,
+      email: row.email,
+      responses: row.responses,
+    }));
+  }
+
+  /** Positive per-account rows matching candidate emails across any device in the organization, indexed by `(email, usage_date)`. */
+  async collectorExternalAccountRows(
+    applicationId: string,
+    emails: readonly string[],
+    asOf: BusinessDate,
+    tx?: DbTx,
+  ): Promise<CollectorAccountRow[]> {
+    if (emails.length === 0) return [];
+    const rows = await (tx ?? this.prisma).$queryRaw<
+      Array<{
+        registration_id: string;
+        tool: string;
+        usage_date: string;
+        email: string | null;
+        responses: number;
+      }>
+    >`
+      SELECT a.registration_id, a.tool::text AS tool, to_char(a.usage_date, 'YYYY-MM-DD') AS usage_date,
+             a.email, a.responses
+        FROM ai_usage_account_days a
+        JOIN ai_usage_days d
+          ON d.registration_id = a.registration_id AND d.tool = a.tool AND d.usage_date = a.usage_date
+       WHERE a.email = ANY(${[...emails]}::text[])
+         AND a.usage_date <= ${asOf}::date
+         AND a.responses > 0
+         AND d.application_id = ${applicationId}::uuid
+         AND d.coverage IN ('COVERED', 'PARTIAL')`;
+
+    return rows.map((row) => ({
+      registrationId: row.registration_id,
+      tool: row.tool,
+      date: row.usage_date,
+      email: row.email,
+      responses: row.responses,
     }));
   }
 

@@ -95,6 +95,11 @@ describe('plan-switch K1 commitment release on revocation completion (AC-14, Pos
       MONTH.toString(),
     ]);
 
+    // The exact term below is seeded after opening the task. Suppress the late-grant calculation for this setup grant.
+    await h.ctx.sql.query('UPDATE access_requests SET expected_end_date = make_date($2, 12, 31) WHERE id = $1', [
+      plusReqId,
+      h.year,
+    ]);
     // 2. Grant K1 Plus through real provisioning routes.
     const plusGrantRes = await request(h.server())
       .post('/api/v1/provisioning-tasks')
@@ -104,6 +109,8 @@ describe('plan-switch K1 commitment release on revocation completion (AC-14, Pos
     const plusTaskId = h.dataOf<{ task: { id: string } }>(plusGrantRes).task.id;
     await request(h.server()).post(`/api/v1/provisioning-tasks/${plusTaskId}/claim`).set(h.as(h.it1)).expect(200);
     await h.complete(plusTaskId, { evidence: 'Granted K1 Plus', k1Checklist: k1Checklist('GRANT') }).expect(200);
+
+    await h.ctx.sql.query('UPDATE access_requests SET expected_end_date = NULL WHERE id = $1', [plusReqId]);
 
     const { rows: plusSeatRows } = await h.ctx.sql.query<{ id: string }>(
       `SELECT assignment_id AS id FROM provisioning_tasks WHERE request_id = $1 AND kind = 'GRANT' LIMIT 1`,

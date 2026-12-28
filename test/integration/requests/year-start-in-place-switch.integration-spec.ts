@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { SubscriptionRenewalRepo } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal.repo';
-import { InPlaceSwitchYearStartListener } from '../../../src/modules/requests/grant/in-place-switch-year-start.listener';
+import { YearStartCatchUpListener } from '../../../src/modules/requests/grant/year-start-catch-up.listener';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
@@ -212,7 +212,7 @@ describe('year-start commitments catch-up for completed in-place plan switches (
       .get(TransactionRunner)
       .run((tx) =>
         h.ctx.app
-          .get(InPlaceSwitchYearStartListener, { strict: false })
+          .get(YearStartCatchUpListener, { strict: false })
           .handle(tx, { organizationId: h.seed.organizationId, year: 2027, now: new Date('2027-01-05T03:00:00Z') }),
       );
     expect(

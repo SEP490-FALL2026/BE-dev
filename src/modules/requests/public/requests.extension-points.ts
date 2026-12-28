@@ -1,8 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { Hook } from '../../../core/extension/hook';
+import { Contributions } from '../../../core/extension/contributions';
 import { Listeners } from '../../../core/extension/listeners';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { PurchaseInvoiceReconciliationSnapshot } from './requests-invoice-reconciliation.types';
+import type { TransferReleaseInput } from './requests.types';
 
 export interface PurchaseInvoiceReconciliationSnapshotProvider {
   snapshotOf(tx: DbTx, invoiceId: string): Promise<PurchaseInvoiceReconciliationSnapshot>;
@@ -100,5 +103,22 @@ export interface YearStartPassCompleted {
 export class YearStartPassCompletedListeners extends Listeners<YearStartPassCompleted, DbTx> {
   constructor() {
     super('requests.year-start-pass-completed');
+  }
+}
+
+export interface YearStartTransferSource {
+  appliedFrom(tx: DbTx, organizationId: string, fromDate: BusinessDate): Promise<TransferReleaseInput[]>;
+}
+
+@Injectable()
+export class YearStartTransferReader extends Contributions<YearStartTransferSource> {
+  constructor() {
+    super('requests.year-start-transfers');
+  }
+
+  async appliedFrom(tx: DbTx, organizationId: string, fromDate: BusinessDate): Promise<TransferReleaseInput[]> {
+    const rows: TransferReleaseInput[] = [];
+    for (const source of this.all()) rows.push(...(await source.appliedFrom(tx, organizationId, fromDate)));
+    return rows;
   }
 }

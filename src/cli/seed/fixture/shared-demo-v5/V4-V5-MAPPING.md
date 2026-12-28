@@ -1,5 +1,7 @@
 # Ánh xạ v4 → v5 (shared-demo-v5)
 
+NV-CEO giữ vai trò Người duyệt chi và có phòng trống. NV-ITOH giữ ba seat Microsoft 365, Google Workspace và Figma trước đây gán cho NV-CEO.
+
 Nguồn: `docs/reviews/redesign/w8-2026-12-01/SEED-TABLE.md` §7. Email v4 được **giữ** cho mọi người còn tồn tại, để harness cũ chạy tiếp. Dùng cho FE và nhánh AI-upgrade (`seed-map.json`, SPEC §3.1).
 
 | Mã v4                                               | Mã v5                                           | Email (giữ nguyên)                                              | Ghi chú                                                                                                                              |

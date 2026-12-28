@@ -4,6 +4,7 @@ import type { AllowlistFactsService } from '../allowlist/allowlist-facts.service
 import type { IntakeRejectionRepo } from '../intake-gate/intake-rejection.repo';
 import { CollectorUsageListeners } from '../public/usage.extension-points';
 import type { VendorAccountIntakeService } from '../vendor-account-review/vendor-account-intake.service';
+import type { AiUsageAccountService } from './ai-usage-account.service';
 import { AiUsageBatchService } from './ai-usage-batch.service';
 import type { AiUsageRepo } from './ai-usage.repo';
 
@@ -19,6 +20,7 @@ const context = {
   acceptFromAt: new Date('2026-11-01T00:00:00.000Z'),
   acceptUntilAt: null,
   toolStatusAcknowledged: true,
+  accountIdentityAcknowledged: true,
   timeZone: 'Asia/Ho_Chi_Minh',
 };
 const tool = (name: 'CODEX' | 'CLAUDE_CODE' | 'ANTIGRAVITY_CLI') => ({
@@ -33,12 +35,50 @@ function build(
   current: string[] = allowed,
   options: {
     changed?: Set<string>;
+    accountChanged?: Set<string>;
+    positive?: Set<string>;
     holders?: Array<{ registrationId: string; employeeId: string; validFrom: Date; validUntil: Date | null }>;
     appMap?: Record<string, string>;
   } = {},
 ) {
   const review = { fromUnlistedTools: jest.fn().mockResolvedValue(undefined) };
-  const usage = { upsertDays: jest.fn().mockResolvedValue(options.changed ?? new Set<string>()) };
+  const positiveByUpsert = new Set<string>();
+  const usage = {
+    upsertDays: jest
+      .fn()
+      .mockImplementation(
+        (_tx: DbTx, _ctx: unknown, rows: readonly { tool: string; date: string; responses: number }[]) => {
+          for (const row of rows) if (row.responses > 0) positiveByUpsert.add(`${row.tool}|${row.date}`);
+          return Promise.resolve(options.changed ?? new Set<string>());
+        },
+      ),
+    findPositiveDays: jest
+      .fn()
+      .mockImplementation((_tx: DbTx, _regId: string, keys: readonly { tool: string; date: string }[]) => {
+        const source = options.positive ?? positiveByUpsert;
+        return Promise.resolve(new Set(keys.map((key) => `${key.tool}|${key.date}`).filter((k) => source.has(k))));
+      }),
+  };
+  const accounts = {
+    store: jest.fn().mockResolvedValue(options.accountChanged ?? new Set<string>()),
+    affectedPairs: jest
+      .fn()
+      .mockImplementation(
+        (_tx: DbTx, _regId: string, employeeIds: readonly string[], rows: readonly { applicationId: string }[]) => {
+          const map = new Map<string, { applicationId: string; employeeId: string }>();
+          for (const row of rows) {
+            for (const employeeId of employeeIds) {
+              map.set(`${row.applicationId}|${employeeId}`, { applicationId: row.applicationId, employeeId });
+            }
+          }
+          return Promise.resolve(
+            [...map.values()].sort(
+              (a, b) => a.applicationId.localeCompare(b.applicationId) || a.employeeId.localeCompare(b.employeeId),
+            ),
+          );
+        },
+      ),
+  };
   const rejections = { insertMany: jest.fn().mockResolvedValue(undefined) };
   const registrationHolders = jest
     .fn()
@@ -71,6 +111,7 @@ function build(
         ),
     } as unknown as AllowlistFactsService,
     usage as unknown as AiUsageRepo,
+    accounts as unknown as AiUsageAccountService,
     rejections as unknown as IntakeRejectionRepo,
     review as unknown as VendorAccountIntakeService,
     {
@@ -213,7 +254,7 @@ describe('the days of usage a collector sends and the review of the accounts at 
 
     expect(registrationHolders).toHaveBeenCalledWith(['registration-1'], TX);
     expect(emit).toHaveBeenCalledTimes(1);
-    expect(emit).toHaveBeenCalledWith(TX, { applicationIds: ['app-CODEX'], employeeIds: ['emp-1'] });
+    expect(emit).toHaveBeenCalledWith(TX, { pairs: [{ applicationId: 'app-CODEX', employeeId: 'emp-1' }] });
   });
 
   it('VD-23(d): does not emit when registrationHolders returns empty', async () => {
@@ -258,6 +299,25 @@ describe('the days of usage a collector sends and the review of the accounts at 
     );
 
     expect(emit).toHaveBeenCalledTimes(1);
-    expect(emit).toHaveBeenCalledWith(TX, { applicationIds: ['app-shared'], employeeIds: ['emp-1'] });
+    expect(emit).toHaveBeenCalledWith(TX, { pairs: [{ applicationId: 'app-shared', employeeId: 'emp-1' }] });
+  });
+
+  it('VD-60 (unit): emits collector usage when incoming responses is 0 but stored post-merge responses is positive', async () => {
+    const { service, emit } = build(['CODEX'], ['CODEX'], {
+      accountChanged: new Set(['CODEX|2026-11-10']),
+      positive: new Set(['CODEX|2026-11-10']),
+    });
+    await service.process(
+      'credential-1',
+      {
+        generatedAt: NOW,
+        acceptFromAt: context.acceptFromAt,
+        days: [{ date: '2026-11-10', tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 0, totalTokens: 0 }] }],
+      },
+      NOW,
+    );
+
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(TX, { pairs: [{ applicationId: 'app-CODEX', employeeId: 'emp-1' }] });
   });
 });

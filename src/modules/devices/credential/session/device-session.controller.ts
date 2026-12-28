@@ -44,6 +44,7 @@ export class DeviceSessionController {
         timezone: session.timezone,
         acceptFromAt: session.acceptFromAt ? session.acceptFromAt.toISOString() : null,
         acceptUntilAt: session.acceptUntilAt ? session.acceptUntilAt.toISOString() : null,
+        accountIdentityAcknowledged: session.accountIdentityAcknowledged,
         allowlist: session.allowlist,
       };
     } catch (error) {

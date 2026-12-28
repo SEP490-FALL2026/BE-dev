@@ -40,6 +40,7 @@ export function toImportView(record: ImportRecord): ImportView {
   return {
     id: record.id,
     sourceId: record.sourceId,
+    workspaceId: record.workspaceId,
     rosterImportId: record.rosterImportId,
     format: record.format,
     status: record.status,
@@ -95,7 +96,14 @@ export class VendorImportService {
    */
   async upload(
     actor: AuthenticatedPrincipal,
-    input: { sourceId: string; bytes: Buffer; coverageFrom?: string; coverageTo?: string; rosterImportId?: string },
+    input: {
+      sourceId: string;
+      bytes: Buffer;
+      coverageFrom?: string;
+      coverageTo?: string;
+      rosterImportId?: string;
+      workspaceId?: string;
+    },
   ): Promise<ImportView> {
     const organization = await this.organizationReads.getOrganization();
     if (!organization) throw new Error('A usage report was imported before installation');
@@ -107,12 +115,19 @@ export class VendorImportService {
     await this.requireResponsible(source.applicationId, actor.employeeId);
 
     const today = await this.organizationReads.businessToday();
+    const { workspaceId, serving } = await this.previews.chooseWorkspace(
+      source.applicationId,
+      input.workspaceId,
+      today,
+    );
     const { parsed, format } = this.read(input, source, application.name, today, organization.timeZone);
 
     await this.previews.requireRoster({
       source,
       rosterImportId: input.rosterImportId ?? null,
       coverageTo: parsed.window.to,
+      workspaceId,
+      serving,
     });
 
     const trackingNoticeRequired = !(await this.repo.hasCompletedForApplication(source.applicationId));
@@ -120,28 +135,43 @@ export class VendorImportService {
     const contentHash = createHash('sha256').update(input.bytes).digest('hex');
     const summary = await this.warnOfDuplicate(judged, source.id, contentHash);
 
-    const id = await this.runner.run(async (tx) => {
-      const createdId = await this.repo.create(tx, {
-        organizationId: organization.id,
-        sourceId: source.id,
-        ...(input.rosterImportId ? { rosterImportId: input.rosterImportId } : {}),
-        format,
-        window: parsed.window,
-        contentHash,
-        summary,
-        expiresAt: new Date(Date.now() + PREVIEW_TTL_MS),
-        uploadedByAppUserId: actor.appUserId,
-        rows,
-      });
+    const id = await this.persistPreview(actor, {
+      organizationId: organization.id,
+      sourceId: source.id,
+      workspaceId,
+      ...(input.rosterImportId ? { rosterImportId: input.rosterImportId } : {}),
+      format,
+      window: parsed.window,
+      contentHash,
+      summary,
+      expiresAt: new Date(Date.now() + PREVIEW_TTL_MS),
+      uploadedByAppUserId: actor.appUserId,
+      rows,
+    });
+
+    const record = await this.repo.find(id);
+    if (!record) throw new UsageImportNotFoundError();
+
+    return toImportView(record);
+  }
+
+  private persistPreview(
+    actor: AuthenticatedPrincipal,
+    preview: Parameters<VendorImportRepo['create']>[1],
+  ): Promise<string> {
+    const { organizationId, sourceId, workspaceId, format, contentHash, window, summary } = preview;
+    return this.runner.run(async (tx) => {
+      const createdId = await this.repo.create(tx, preview);
       await this.audit.record(
         tx,
-        usageAuditEvent(actor, organization.id, 'USAGE_IMPORT.UPLOADED', 'UsageImport', createdId, null, {
-          sourceId: source.id,
+        usageAuditEvent(actor, organizationId, 'USAGE_IMPORT.UPLOADED', 'UsageImport', createdId, null, {
+          sourceId,
+          workspaceId,
           format,
           fileFingerprint: contentHash,
-          coverageFrom: parsed.window.from,
-          coverageTo: parsed.window.to,
-          coverageBasis: parsed.window.basis,
+          coverageFrom: window.from,
+          coverageTo: window.to,
+          coverageBasis: window.basis,
           totalRows: summary.totalRows,
           matched: summary.matched,
           unmatched: summary.unmatched,
@@ -149,14 +179,8 @@ export class VendorImportService {
           invalid: summary.invalid,
         }),
       );
-
       return createdId;
     });
-
-    const record = await this.repo.find(id);
-    if (!record) throw new UsageImportNotFoundError();
-
-    return toImportView(record);
   }
 
   /**

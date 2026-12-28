@@ -216,8 +216,8 @@ describe('ProvisioningService.complete evidence audit', () => {
 
 describe('grant deadlock retry', () => {
   it('VD-G9d rebuilds the plan and uses the new IT Admin before the second transaction', async () => {
-    const first = { inCharge: { itAdminEmployeeId: 'original' } };
-    const second = { inCharge: { itAdminEmployeeId: 'successor' } };
+    const first = { inCharge: { itAdminEmployeeId: 'original' }, plan: { provisioningType: 'K1' } };
+    const second = { inCharge: { itAdminEmployeeId: 'successor' }, plan: { provisioningType: 'K1' } };
     const record = { id: 'task' };
     const actor = {} as never;
     const input = { requestId: 'request' };
@@ -237,9 +237,10 @@ describe('grant deadlock retry', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
-    await expect(service.grant(actor, input)).resolves.toEqual({ task: record, warnings: [] });
+    await expect(service.grant(actor, input)).resolves.toEqual({ task: record, warnings: [], otherWorkspaces: [] });
     expect(plan.mock.calls).toEqual([
       [actor, input],
       [actor, input],

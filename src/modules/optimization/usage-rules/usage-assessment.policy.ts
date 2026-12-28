@@ -150,6 +150,7 @@ const METHOD_STRENGTH: Record<EvidenceMatchMethod, number> = {
 /** What every source says of one person, put together: the days of activity (a stale source's too: a positive fact does not expire), whether they appear at all, and how they were tied. */
 export interface PersonEvidence {
   activeDates: BusinessDate[];
+  otherAccountDates: BusinessDate[];
   appeared: boolean;
   weakestMethod: EvidenceMatchMethod | null;
   lastAuthOnlyDate: BusinessDate | null;
@@ -159,6 +160,7 @@ export interface PersonEvidence {
 
 const emptyEvidence = (): PersonEvidence => ({
   activeDates: [],
+  otherAccountDates: [],
   appeared: false,
   weakestMethod: null,
   lastAuthOnlyDate: null,
@@ -175,10 +177,12 @@ const weakerOf = (a: EvidenceMatchMethod | null, b: EvidenceMatchMethod | null):
 export function personEvidenceOf(sources: readonly EvidenceSource[], employeeId: string): PersonEvidence {
   const out = emptyEvidence();
   const days = new Set<BusinessDate>();
+  const otherDays = new Set<BusinessDate>();
   for (const source of sources) {
     const person = source.employees.find((employee) => employee.employeeId === employeeId);
     if (!person) continue;
     person.activeDates.forEach((day) => days.add(day));
+    person.otherAccountDates.forEach((day) => otherDays.add(day));
     out.appeared ||= person.appeared;
     out.inCollector ||= person.appeared && source.kind === 'COLLECTOR';
     out.weakestMethod = weakerOf(out.weakestMethod, person.weakestMethod);
@@ -186,6 +190,7 @@ export function personEvidenceOf(sources: readonly EvidenceSource[], employeeId:
     out.mappingChangedOn = laterOf(out.mappingChangedOn, person.mappingChangedOn);
   }
   out.activeDates = [...days].sort();
+  out.otherAccountDates = [...otherDays].filter((day) => !days.has(day)).sort();
   out.appeared ||= out.activeDates.length > 0;
 
   return out;
@@ -208,6 +213,8 @@ export function chainEvidenceOf(
   const whole = personEvidenceOf(sources, employeeId);
   const sinceVendor = personEvidenceOf(reachingVendors, employeeId);
   const activeDates = daysOfChain(whole.activeDates, usableOn);
+  const activeSet = new Set(activeDates);
+  const otherAccountDates = daysOfChain(whole.otherAccountDates, usableOn).filter((day) => !activeSet.has(day));
   const collectorActiveDates = daysOfChain(personEvidenceOf(collectorSources, employeeId).activeDates, usableOn);
   const lastAuthOnlyDate =
     whole.lastAuthOnlyDate !== null && whole.lastAuthOnlyDate >= usableOn ? whole.lastAuthOnlyDate : null;
@@ -215,6 +222,7 @@ export function chainEvidenceOf(
   return {
     ...whole,
     activeDates,
+    otherAccountDates,
     appeared: sinceVendor.appeared || activeDates.length > 0 || lastAuthOnlyDate !== null,
     inCollector: collectorActiveDates.length > 0,
     lastAuthOnlyDate,

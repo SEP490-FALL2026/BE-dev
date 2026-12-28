@@ -192,7 +192,7 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
     ];
     const { ctx, posts } = makeContext({
       today: '2026-12-07',
-      createdAt: '2026-09-18T02:00:00.000Z',
+      createdAt: '2026-08-08T02:00:00.000Z',
       existingInvoices: [{ id: 'inv-prior', state: 'SUBMITTED', vendorInvoiceNumber: 'W9-INV-GITHUB-202609' }],
       missingPeriods,
     });
@@ -223,7 +223,7 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
 
     expect(outcome.status).toBe('done');
     expect(backdateSubscription).toHaveBeenCalledTimes(2);
-    expect(backdateSubscription).toHaveBeenCalledWith('sub-github', 80);
+    expect(backdateSubscription).toHaveBeenCalledWith('sub-github', 120);
     expect(backdateSubscription).toHaveBeenCalledWith('sub-jira', 80);
     expect(openInvoiceTask).toHaveBeenCalledTimes(3);
     expect(openInvoiceTask).toHaveBeenCalledWith({
@@ -301,7 +301,7 @@ describe('demo.invoice-period-tasks (SPEC S7.4)', () => {
   it('returns present and makes zero writes on rerun when already backdated and 3 invoices exist', async () => {
     const { ctx, posts, backdateSubscription, openInvoiceTask } = makeContext({
       today: '2026-12-07',
-      createdAt: '2026-09-18T02:00:00.000Z',
+      createdAt: '2026-08-08T02:00:00.000Z',
       existingInvoices: [
         { id: 'i1', state: 'SUBMITTED', vendorInvoiceNumber: 'W9-INV-GITHUB-202609' },
         { id: 'i2', state: 'RETURNED', vendorInvoiceNumber: 'W9-INV-GITHUB-202610' },

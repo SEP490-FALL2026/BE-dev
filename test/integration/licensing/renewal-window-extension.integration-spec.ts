@@ -194,7 +194,7 @@ describe('the window and the IT extension of a renewal (integration, real Postgr
   });
 
   describe('BR-MF1-08d RV-03: approval opens an IT task EXTEND; the IT Admin extends the right', () => {
-    it('approval leaves the right as it is and opens the task; completing it writes the record that follows', async () => {
+    it('VD-3 refuses the seat route for an extension and writes the next right on the extension route', async () => {
       const { unit, assignmentId, end } = await holder(10);
       const newEnd = endAfter(end, 3);
       const { request } = await h.renewed(unit.member.account, body(assignmentId, 3));

@@ -156,12 +156,12 @@ describe('VD-26: emergency accounts in the demo seed and its rerun', () => {
       [google.subscription_line_id, today],
     );
     expect(rights.map(({ employee_code }) => employee_code)).toEqual([
-      'NV-CEO',
       'NV-ENG1',
       'NV-ENG2',
       'NV-ENG6',
       'NV-ITA1',
       'NV-ITA2',
+      'NV-ITOH',
     ]);
 
     const before = await seedRows();

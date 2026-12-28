@@ -49,6 +49,7 @@ export interface NoticeWire {
   id: string;
   versionNumber: number;
   includesToolStatus: boolean;
+  includesAccountIdentity: boolean;
   requiresReacknowledgement: boolean;
   publishedAt: string;
 }
@@ -97,4 +98,5 @@ export interface SessionWire {
   timezone: string;
   acceptFromAt: string | null;
   acceptUntilAt: string | null;
+  accountIdentityAcknowledged: boolean;
 }

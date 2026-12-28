@@ -150,7 +150,9 @@ export function evidenceGateOf(
   if (verdict.kind === 'NO_DATA') return skip('NO_DATA', { reason: 'no source has any usage of the application' });
   if (verdict.kind === 'STALE') {
     return skip('STALE_SOURCE', {
-      reason: 'every report of the vendor is older than a week',
+      reason: verdict.staleSources.every((source) => source.coverage === null)
+        ? 'no report covers the workspace of this seat'
+        : 'every report of the vendor is older than a week',
       sourceName: verdict.staleSources[0]?.name,
     });
   }

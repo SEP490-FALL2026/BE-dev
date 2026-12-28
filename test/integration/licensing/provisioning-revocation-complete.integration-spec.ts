@@ -39,11 +39,17 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
   });
 
   describe('K2: the member is removed from the workspace (US-07-05 AC-1, AC-2, AC-4)', () => {
-    it('AC-1, AC-2, AC-17: the seat is free only once the account is removed, and nothing about money changes', async () => {
+    it('VD-9 refuses the grant route before and after claim and frees the seat only after removal', async () => {
       const subscriptionId = await h.subscription(3, 'K2');
       await h.seat({ subscriptionId }, code());
       await h.seat({ subscriptionId }, code());
-      const { assignmentId, taskId } = await taken({ subscriptionId });
+      const assignmentId = await h.seat({ subscriptionId }, code());
+      const { taskId } = await h.open(assignmentId, 'MANAGER_NOT_NEEDED');
+      expect(h.codeOf(await h.complete(taskId, { evidence: 'xong' }).expect(409))).toBe(
+        'PROVISIONING_TASK.IS_REVOCATION',
+      );
+      expect(await h.revocationOf(taskId)).toMatchObject({ status: 'QUEUED' });
+      await h.claim(taskId).expect(200);
       const money = await h.untouched();
       expect(await h.freeSeats(subscriptionId)).toBe(0);
 
@@ -153,7 +159,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       await unchanged(assignmentId, taskId);
     });
 
-    it('AC-4: an account the person removed themselves still needs a file and keeps the optional confirmation note', async () => {
+    it('VD-6 / AC-4: stores ALREADY_GONE and ends the seat today, with the confirmation file and note', async () => {
       const subscriptionId = await h.subscription(1, 'K2');
       const { assignmentId, taskId } = await taken({ subscriptionId });
 
@@ -174,6 +180,9 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
         evidence: null,
         revocation: { completion: 'ALREADY_GONE', completionNote: 'người dùng tự xóa tài khoản' },
       });
+      const { rows } = await h.ctx.sql.query('SELECT completion FROM provisioning_tasks WHERE id = $1', [taskId]);
+      expect(rows).toEqual([{ completion: 'ALREADY_GONE' }]);
+      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: h.today() });
       expect(await h.freeSeats(subscriptionId)).toBe(1);
     });
 
