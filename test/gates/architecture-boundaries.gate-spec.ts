@@ -158,6 +158,7 @@ const PRISMA_MODEL_OWNER: Readonly<Record<string, string>> = {
   BudgetVersionHistoryEntry: 'budgets',
   BudgetVersionDecision: 'budgets',
   BudgetCommitment: 'budgets',
+  YearStartSeatHold: 'requests',
   BudgetCommitmentMonth: 'budgets',
   InvoicePoolVarianceResolution: 'budgets',
   BudgetCycle: 'budgets',

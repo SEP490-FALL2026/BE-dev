@@ -146666,6 +146666,31 @@
                   "additionalProperties": false
                 }
               },
+              "lateGrantCarries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": { "type": "string", "format": "uuid" },
+                    "employeeId": { "type": "string", "format": "uuid" },
+                    "extraMonths": { "type": "integer", "exclusiveMinimum": true, "maximum": 12, "minimum": 0 },
+                    "amount": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false
+                    },
+                    "grantedOn": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "A calendar date as YYYY-MM-DD.",
+                      "nullable": true
+                    }
+                  },
+                  "required": ["requestId", "employeeId", "extraMonths", "amount", "grantedOn"],
+                  "additionalProperties": false
+                }
+              },
               "pagination": {
                 "type": "object",
                 "properties": {
@@ -146704,7 +146729,7 @@
                 "additionalProperties": false
               }
             },
-            "required": ["items", "pagination", "totals"],
+            "required": ["items", "lateGrantCarries", "pagination", "totals"],
             "additionalProperties": false,
             "nullable": true
           }

@@ -44,8 +44,9 @@ import {
   PurchaseInvoiceReconciliationSnapshotHook,
   RequestOutcomeListeners,
   YearStartPassCompletedListeners,
+  YearStartTransferReader,
 } from './public/requests.extension-points';
-import { InPlaceSwitchYearStartListener } from './grant/in-place-switch-year-start.listener';
+import { YearStartCatchUpListener } from './grant/year-start-catch-up.listener';
 import { RequestOutcomeService } from './outcome/request-outcome.service';
 import { AccessRequestQueryService } from './request-view/access-request-query.service';
 import { AccessRequestViewFactsService } from './request-view/access-request-view-facts.service';
@@ -86,6 +87,8 @@ import { RequestPreviewService } from './request-submission/request-preview.serv
 import { SimilarSeatsService } from './need-decision/similar-seats.service';
 import { GroupCandidateService } from './group-request-submission/group-candidate.service';
 import { GroupGrantService } from './group-request/group-grant.service';
+import { GroupSeatReleaseService } from './group-request/seat-release/group-seat-release.service';
+import { RequestsLateGrantReadFacadeModule } from './requests-late-grant-read-facade.module';
 import { GroupLineQueryService } from './group-line-decisions/group-line-query.service';
 import { GroupLineCloser } from './line-closure/group-line-closer.service';
 import { GroupLineClosureService } from './line-closure/group-line-closure.service';
@@ -286,6 +289,7 @@ const HTTP_FACING_SERVICES = [
 
 @Module({
   imports: [
+    RequestsLateGrantReadFacadeModule,
     RequestsRoutingFacadeModule,
     DatabaseModule,
     AccountRateLimitModule,
@@ -413,6 +417,7 @@ const HTTP_FACING_SERVICES = [
     GroupSpendChecklist,
     GroupSpendPreconditions,
     GroupGrantService,
+    GroupSeatReleaseService,
     GroupLineWithdrawer,
     GroupWithdrawalAftermath,
     GroupLineCloser,
@@ -437,7 +442,8 @@ const HTTP_FACING_SERVICES = [
     CarriedOverListener,
     YearStartCommitmentsService,
     YearStartPassCompletedListeners,
-    InPlaceSwitchYearStartListener,
+    YearStartTransferReader,
+    YearStartCatchUpListener,
     YearStartCommitmentsSweeper,
     ...HTTP_FACING_SERVICES,
     PurchaseInvoiceCoverageRepo,
@@ -455,6 +461,7 @@ const HTTP_FACING_SERVICES = [
     RequestOutcomeListeners,
     InvoiceDiscrepancyReferralListeners,
     YearStartPassCompletedListeners,
+    YearStartTransferReader,
     PurchaseInvoiceReconciliationSnapshotHook,
     RequestsDashboardApi,
     RequestsPurchaseInvoiceReadApi,

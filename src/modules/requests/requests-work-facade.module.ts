@@ -1,5 +1,6 @@
 import { OneStepConversionService } from './reassignment/one-step-conversion.service';
 import { RequestsRoutingFacadeModule } from './requests-routing-facade.module';
+import { RequestsLateGrantReadFacadeModule } from './requests-late-grant-read-facade.module';
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AuditModule } from '../audit/audit.module';
@@ -54,6 +55,7 @@ import { YearStartKeptSeatsService } from './year-start-commitments/year-start-k
  */
 @Module({
   imports: [
+    RequestsLateGrantReadFacadeModule,
     RequestsRoutingFacadeModule,
     BudgetsReadFacadeModule,
     DatabaseModule,

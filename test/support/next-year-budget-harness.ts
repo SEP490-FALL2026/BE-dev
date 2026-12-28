@@ -1,3 +1,4 @@
+import { noSettledNextYear } from './year-start-batch-harness';
 import type { DbTx, TransactionRunner } from '../../src/infrastructure/database/transaction-runner';
 import type { BudgetFactsRepo } from '../../src/modules/budgets/budget/budget-facts.repo';
 import { BudgetsReadApi } from '../../src/modules/budgets/public/budgets-read.api';
@@ -217,6 +218,7 @@ export function build(input: {
     organizationReads,
     { record: jest.fn() } as never,
     { confirmedCrossCheckRequests: jest.fn() } as never,
+    noSettledNextYear,
   );
   const runner = { run: jest.fn(<T>(work: (tx: DbTx) => Promise<T>) => work({} as DbTx)) };
   const rowsService = new CarriedOverRowsService(
@@ -233,6 +235,7 @@ export function build(input: {
     batches,
     organizationReads,
     rowsService,
+    { holdsForYear: jest.fn().mockResolvedValue([]) } as never,
   );
 
   // The seats in force: the ones the grants completed, and the ones nobody asked for.
