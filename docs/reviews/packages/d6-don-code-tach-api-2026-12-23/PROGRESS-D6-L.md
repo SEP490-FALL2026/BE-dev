@@ -20,6 +20,8 @@ Kiểm thử tại máy đã qua 26 ca catalog seed, 51 ca đơn vị dò trùng
 
 ## Kiểm thử trên nhánh L
 
+- Sau khi đưa L lên nền F3 và I3, [CI 52232868087](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52232868087) phát hiện ca Debt 97 phụ thuộc `NV-CEO` có ghế trong fixture. Fixture hiện vẫn có tài khoản này, nên unit test dựng trực tiếp một dòng ghế rồi đối chiếu địa chỉ ghi ra với email công ty và xác nhận cấu hình đổi email đăng nhập có hiệu lực. Bộ `baseline.steps.spec.ts` xanh 13/13. Số đếm và dữ liệu seed vẫn được kiểm ở các ca tích hợp.
+- Trên nền tích hợp, bộ seed và lịch nghiệp vụ chạy tại máy xanh 14/14. Lượt seed qua kết nối mô phỏng 100 ms tại máy vượt giới hạn 600 giây ở lần áp dụng đầu, làm các ca sau gặp khóa của lượt đang chạy. Cần đối chiếu kết quả bộ đầy đủ trên CI của commit cuối.
 - #79 so tập người nhận và mã thông báo khi các bản ghi trùng thời điểm. Bộ kiểm thử hủy hồ sơ có người hưởng lợi đã rời công ty qua PostgreSQL.
 - #115 và #116 qua unit. Bỏ phép so tier cũ hoặc điều kiện cùng dòng xét duyệt đều làm test tương ứng đỏ. Đã phục hồi mã sau khi chạy.
 - #102 cho GitHub và Jira bắt đầu từ đầu tháng thứ ba trước tháng seed. Kiểm đủ 365 ngày năm 2027 và chạy PostgreSQL ngày 15/01/2027. Bước `demo.invoice-period-tasks` kết thúc `done`, toàn lượt không có bước báo `partial`. Lượt chẩn đoán trên nền F1 trả mã 4 do R44, R56, R57, R21, quyết định khuyến nghị và rà soát kho. VD-L1 tổng thể còn phải chạy lại sau khi tích hợp các phần liên quan.
