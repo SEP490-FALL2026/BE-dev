@@ -1,4 +1,5 @@
 import type { DemoRunContext } from '../demo-run.types';
+import { emailOf } from '../demo-step-kit';
 import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { grantedOnOf, lineOf } from './baseline.steps';
 import { subscriptionStartDate } from './catalog.steps';
@@ -23,22 +24,21 @@ describe('the lines of the baseline seat file', () => {
   });
 
   it('Debt 97: keeps fixture company email on baseline seats even when SEED_DEMO_*_EMAIL overrides are set', () => {
-    const overridden = {
-      fixture: SHARED_DEMO_V5,
-      today: '2026-11-10',
-      demoEmails: {
-        finance: 'real.fin@gmail.com',
-        itAdmin: 'real.it@gmail.com',
-        spendingApprover: 'real.ceo@gmail.com',
-      },
-    } as unknown as DemoRunContext;
-    for (const holder of ['NV-FIN1', 'NV-ITA2', 'NV-CEO']) {
-      const holderSeats = SHARED_DEMO_V5.seats.filter((s) => s.holder === holder);
-      expect(holderSeats.length).toBeGreaterThan(0);
-      for (const seat of holderSeats) {
-        const [, accountIdentifier] = lineOf(overridden, seat).split(',');
-        expect(accountIdentifier).toMatch(/@saoviet\.example$/);
-      }
+    const demoEmails = {
+      finance: 'finance@example.net',
+      itAdmin: 'it@example.net',
+      spendingApprover: 'approver@example.net',
+    };
+    const overridden: DemoRunContext = { ...ctx, demoEmails };
+    const people = [
+      { holder: 'NV-FIN1', override: demoEmails.finance },
+      { holder: 'NV-ITA2', override: demoEmails.itAdmin },
+      { holder: 'NV-CEO', override: demoEmails.spendingApprover },
+    ];
+    for (const { holder, override } of people) {
+      const [, accountIdentifier] = lineOf(overridden, { subscription: 'figma', holder }).split(',');
+      expect(emailOf(overridden, holder)).toBe(override);
+      expect(accountIdentifier).toBe(emailOf(ctx, holder));
     }
   });
 });

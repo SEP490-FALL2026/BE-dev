@@ -62,8 +62,8 @@ const person = (
 ): DemoPerson => ({ code, fullName, email, department, employmentType, account, jobTitle, hireDaysAgo });
 
 const PEOPLE: DemoPerson[] = [
-  // Finance, spending approval and the Finance person (FIN).
-  person('NV-CEO', 'Nguyễn Văn An', 'an.nguyen', 'FIN', 'EMPLOYEE', 'Giám đốc điều hành', 1095),
+  // Organization-wide spending approver and the Finance department.
+  person('NV-CEO', 'Nguyễn Văn An', 'an.nguyen', null, 'EMPLOYEE', 'Giám đốc điều hành', 1095),
   person('NV-FINH', 'Phan Thị Ngọc', 'ngoc.phan', 'FIN', 'MANAGER', 'Trưởng phòng Tài chính - Kế toán', 980),
   person('NV-FIN1', 'Trịnh Văn Phúc', 'phuc.trinh', 'FIN', 'FINANCE', 'Chuyên viên Tài chính', 760),
   person('NV-FIN2', 'Dương Thị Thảo', 'thao.duong', 'FIN', 'EMPLOYEE', 'Kế toán tổng hợp', 540),

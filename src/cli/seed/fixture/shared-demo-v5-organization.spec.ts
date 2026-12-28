@@ -39,10 +39,10 @@ describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
     expect(O.departments.find((d) => d.code === 'ITO')!.itAdmin).toBe('NV-ITA3');
   });
 
-  it('has exactly one Finance account, one spending approver prepared as EMPLOYEE for the role step (NV-CEO in FIN)', () => {
+  it('has one Finance account and a spending approver with no department', () => {
     expect(O.people.filter((p) => p.account === 'FINANCE')).toHaveLength(1);
     expect(person(O.approvalRoles.SPENDING_APPROVER).account).toBe('EMPLOYEE');
-    expect(person('NV-CEO').department).toBe('FIN');
+    expect(person('NV-CEO').department).toBeNull();
   });
 
   it('has 24 people with an account (one of them locked) and one invitation waiting, which has no account yet', () => {
