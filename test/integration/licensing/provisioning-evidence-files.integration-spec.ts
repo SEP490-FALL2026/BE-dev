@@ -200,6 +200,26 @@ describe('provisioning evidence files (integration, real PostgreSQL, fake storag
     await inProgress(task.id);
   });
 
+  it('VD-10 returns the department guard before the key-route mismatch', async () => {
+    const task = await grant();
+    const file = await uploaded(PNG, it2);
+    const response = await h
+      .complete(
+        task.id,
+        {
+          evidence: 'Completed at the vendor',
+          licenseKeyId: randomUUID(),
+          evidenceDocumentIds: [file.id],
+        },
+        it2,
+        'key-completion',
+      )
+      .expect(403);
+    expect(h.codeOf(response)).toBe('PROVISIONING.NOT_IN_CHARGE');
+    expect(await stateOf(file.id)).toEqual({ status: 'PENDING_ATTACH', provisioning_task_id: null });
+    await inProgress(task.id);
+  });
+
   it('case 7: reads only for current responsible IT or Super Admin and issues audited, uncached links', async () => {
     const taskId = completedTask.id;
     const fileId = completedFiles[0].id;

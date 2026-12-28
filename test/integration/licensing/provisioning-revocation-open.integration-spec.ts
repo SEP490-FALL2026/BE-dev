@@ -379,6 +379,16 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(h.detailsOf(refused)).toMatchObject({ notBefore });
       expect(await h.revocationOf(taskId)).toMatchObject({ status: 'IN_PROGRESS' });
       expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: null });
+
+      const wrongRoute = await h
+        .revoked(taskId, {
+          completion: 'KEY_DEACTIVATED',
+          keyDisposition: 'RETURN_TO_STORE',
+          evidence: 'Valid key completion input',
+        })
+        .expect(409);
+      expect(h.codeOf(wrongRoute)).toBe('PROVISIONING_TASK.NOT_BEFORE');
+      expect(h.detailsOf(wrongRoute)).toMatchObject({ notBefore });
     });
 
     it('R-J08: these sources are taken at once and nobody is told, including those with a deadline', async () => {
