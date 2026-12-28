@@ -136,11 +136,12 @@ describe('Finance transfers between a department and the pool over HTTP and emai
       .expect(200);
     const made = await c.made(make(body('FROM_SHARED_POOL', 50_000_000n, { toCostCenterId: fresh.department.unitId })));
     expect(made.createdVersionId).not.toBeNull();
-    const row = await h.ctx.sql.query<{ origin: string; base: string }>(
-      'SELECT origin::text, base_minor::text AS base FROM budget_versions WHERE id = $1',
+    const row = await h.ctx.sql.query<{ origin: string; base: string; decider_role: string }>(
+      `SELECT v.origin::text, v.base_minor::text AS base, d.decider_role
+         FROM budget_versions v JOIN budget_version_decisions d ON d.version_id = v.id WHERE v.id = $1`,
       [made.createdVersionId],
     );
-    expect(row.rows[0]).toEqual({ origin: 'ADJUSTMENT', base: '50000000' });
+    expect(row.rows[0]).toEqual({ origin: 'ADJUSTMENT', base: '50000000', decider_role: 'FINANCE' });
   });
   it('VD-11: rejects invalid pool shapes, transferReason and disallowed request ids on challenge and create', async () => {
     for (const payload of [

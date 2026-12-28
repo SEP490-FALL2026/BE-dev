@@ -16,6 +16,7 @@ import type {
   RightChain,
 } from '../../licensing/public/licensing.types';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { SettledNextYearService } from '../late-grant/settled-next-year.service';
 import type {
   TransferReleaseInput,
   TransferReleasePreviewInput,
@@ -36,6 +37,14 @@ import {
 } from './seat-release.policy';
 import { SeatReleaseRepo } from './seat-release.repo';
 
+function heldYearsOf(commitments: readonly SeatCommitment[]): Map<number, string[]> {
+  const years = new Map<number, string[]>();
+  for (const { origin, requestId, year } of commitments) {
+    if (origin === 'YEAR_START') years.set(year, [...(years.get(year) ?? []), requestId]);
+  }
+  return years;
+}
+
 /**
  * Gives back by the day what a request holds for one seat (`RV-07`, `M-06`, `M-10`), in the transaction of the event: when the revocation of
  * the right is completed, the days after its end; when a K2 right is granted after its commitment began, the days before the grant; when the
@@ -52,6 +61,7 @@ export class SeatReleaseService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly repo: SeatReleaseRepo,
     private readonly licensing: LicensingApi,
+    private readonly settled: SettledNextYearService,
   ) {}
 
   /**
@@ -66,20 +76,13 @@ export class SeatReleaseService {
     const outcome = k1RevocationOutcome(completed);
     const endsOn = outcome.endsOn;
     if (endsOn === null) return;
-    const coverages = await this.repo.coverageOf(tx, {
-      requestIds: completed.grantRequestId === null ? [] : [completed.grantRequestId],
-      assignmentIds: completed.chainAssignmentIds,
-      grant: {
-        requestId: completed.grantRequestId,
-        startDate: completed.grantedStartDate,
-        endDate: completed.grantedEndDate,
-      },
-    });
+    const coverages = await this.revocationCoverage(tx, completed);
     const k1PaidThrough =
       completed.provisioningType === 'K1' && completed.personalCommitmentMonths === 12 ? outcome.paidThroughOn : null;
     await this.give(tx, coverages, now, {
       reason: 'REVOKED',
       reference: `revocationTask:${task.id}`,
+      employeeId: task.employeeId,
       breakdownOf: (commitment, coverage, currentYear) => {
         if (givenAtTransfer(commitment, completed.chainAssignmentIds)) return { amountMinor: 0n, months: [] };
         if (k1PaidThrough !== null && commitment.year <= fiscalYearOf(k1PaidThrough)) {
@@ -105,6 +108,7 @@ export class SeatReleaseService {
       chains,
       commitments,
       coverage,
+      releaseTerms: await this.settled.releaseTermsOf(tx, heldYearsOf(commitments)),
       effectiveOn: input.effectiveOn,
     });
     const byRequest = new Map<string, bigint>();
@@ -136,6 +140,7 @@ export class SeatReleaseService {
       chains,
       commitments,
       coverage,
+      releaseTerms: await this.settled.releaseTermsOf(tx, heldYearsOf(commitments)),
       effectiveOn: input.effectiveOn,
       alreadyReleasedByRequest: input.alreadyReleasedByRequest,
     });
@@ -182,6 +187,27 @@ export class SeatReleaseService {
     return [...coverages.keys()];
   }
 
+  async requestIdsForTransfer(tx: DbTx, input: TransferReleaseInput): Promise<string[]> {
+    return (await this.loadTransferFacts(tx, input)).requestIds;
+  }
+
+  async requestIdsForRevocation(tx: DbTx, task: RevocationTaskFacts): Promise<string[]> {
+    if (task.status !== 'COMPLETED' || !task.completed) return [];
+    return [...(await this.revocationCoverage(tx, task.completed)).keys()];
+  }
+
+  private revocationCoverage(tx: DbTx, completed: NonNullable<RevocationTaskFacts['completed']>) {
+    return this.repo.coverageOf(tx, {
+      requestIds: completed.grantRequestId === null ? [] : [completed.grantRequestId],
+      assignmentIds: completed.chainAssignmentIds,
+      grant: {
+        requestId: completed.grantRequestId,
+        startDate: completed.grantedStartDate,
+        endDate: completed.grantedEndDate,
+      },
+    });
+  }
+
   /**
    * Locks all tier-9 commitments (and then their tier-9b month slices) for `source`'s money scope union `requestId`
    * in one ordered call before `afterGrant` and `afterInPlaceSwitch` (`SPEC-S 2.0 §5.4`).
@@ -215,6 +241,7 @@ export class SeatReleaseService {
     await this.give(tx, coverages, now, {
       reason: 'REVOKED',
       reference: `planSwitchInPlace:${input.grantTaskId}`,
+      employeeId: input.source.employeeId ?? null,
       currentYear: fiscalYearOf(input.endedOn),
       breakdownOf: (commitment, coverage, currentYear) => {
         if (givenAtTransfer(commitment, input.source.chainAssignmentIds)) return { amountMinor: 0n, months: [] };
@@ -224,8 +251,15 @@ export class SeatReleaseService {
     });
   }
 
-  /** The grant of `requestId` was completed: a K2 right granted after its commitment began gives back the days before it. */
-  async afterGrant(tx: DbTx, requestId: string, facts: GrantOutcomeFacts, now: Date): Promise<void> {
+  /** Gives back unused approval months for monthly K1 and the days before grant for K2. */
+  async afterGrant(
+    tx: DbTx,
+    requestId: string,
+    employeeId: string | null,
+    facts: GrantOutcomeFacts,
+    now: Date,
+  ): Promise<void> {
+    if (facts.provisioningType === 'K1') return this.afterK1Grant(tx, requestId, facts, now);
     if (!releasesBeforeGrant(facts.provisioningType)) return;
     const grantedOn: BusinessDate = facts.grantedOn;
     const coverages = await this.repo.coverageOf(tx, {
@@ -236,8 +270,29 @@ export class SeatReleaseService {
     await this.give(tx, coverages, now, {
       reason: 'LATE_GRANT',
       reference: `grantAssignment:${facts.assignmentId}`,
+      employeeId,
       breakdownOf: (commitment, coverage, currentYear) =>
         lateGrantBreakdown({ commitment, coverage, grantedOn, currentYear }),
+    });
+  }
+
+  private async afterK1Grant(tx: DbTx, requestId: string, facts: GrantOutcomeFacts, now: Date): Promise<void> {
+    const release = await this.settled.unusedK1ApprovalOf(tx, requestId, facts.grantedOn, facts.expectedEndDate);
+    if (!release || release.amountMinor <= 0n) return;
+    const commitments = await this.budgets.lockSeatCommitments(tx, [requestId], release.year);
+    const approval = commitments.find((row) => row.origin === 'APPROVAL' && row.year === release.year);
+    if (!approval || approval.heldMinor <= 0n) return;
+    await this.budgets.releaseForRequest(tx, {
+      requestId,
+      reason: 'LATE_GRANT',
+      reference: `grantAssignment:${facts.assignmentId}`,
+      amounts: [
+        {
+          year: release.year,
+          amountMinor: approval.heldMinor < release.amountMinor ? approval.heldMinor : release.amountMinor,
+        },
+      ],
+      now,
     });
   }
 
@@ -272,6 +327,7 @@ export class SeatReleaseService {
     by: {
       reason: Extract<CommitmentReleaseReason, 'REVOKED' | 'LATE_GRANT' | 'TRANSFER_EFFECTIVE'>;
       reference: string;
+      employeeId: string | null;
       currentYear?: number;
       breakdownOf: (commitment: SeatCommitment, coverage: SeatCoverage, currentYear: number) => SeatReleaseBreakdown;
     },
@@ -281,11 +337,13 @@ export class SeatReleaseService {
     // The years before the year of today are closed: their commitments are left as they are.
     const currentYear = by.currentYear ?? fiscalYearOf(await this.organizationReads.businessToday(now, tx));
     const commitments = await this.budgets.lockSeatCommitments(tx, [...coverages.keys()], currentYear);
+    const releaseTerms = await this.settled.releaseTermsOf(tx, heldYearsOf(commitments));
     const amounts = new Map<string, NonNullable<CommitmentReleaseInput['amounts']>[number][]>();
     for (const commitment of commitments) {
       const coverage = coverages.get(commitment.requestId);
       if (coverage === undefined) continue;
-      const breakdown = by.breakdownOf(commitment, coverage, currentYear);
+      const terms = releaseTerms(commitment.requestId, commitment.year, by.employeeId);
+      const breakdown = by.breakdownOf(commitment, terms ? { ...coverage, ...terms } : coverage, currentYear);
       if (breakdown.amountMinor <= 0n) continue;
       const entry =
         breakdown.months.length > 0

@@ -9,12 +9,16 @@ import { YEAR_START_REQUEST_STATES } from '../year-start-commitments/year-start-
 const previousRequestPricing = {
   id: true,
   type: true,
+  planId: true,
   budgetYear: true,
   termMonths: true,
+  termUntilYearEnd: true,
   amountMonths: true,
+  amountCurrency: true,
   monthlyPriceMinor: true,
   nextYearAmountMinor: true,
   expectedEndDate: true,
+  beneficiaries: { select: { employeeId: true } },
 } satisfies Prisma.AccessRequestSelect;
 
 export type PreviousRequestPricing = Prisma.AccessRequestGetPayload<{ select: typeof previousRequestPricing }>;

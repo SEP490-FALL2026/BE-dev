@@ -9,6 +9,7 @@ import type {
   RevocationSource,
 } from '../../public/licensing.types';
 import { ProvisioningTaskReasonRepo } from '../provisioning-task-reason.repo';
+import { k1ChecklistJson } from './provisioning-k1-checklist.json';
 import { ProvisioningK1ChecklistRepo } from './provisioning-k1-checklist.repo';
 import {
   k1ChecklistCard,
@@ -20,6 +21,11 @@ import {
   type K1ChecklistClaim,
   type K1ChecklistPlan,
 } from './provisioning-k1-checklist.policy';
+
+export function keptK1ChecklistFacts(value: unknown) {
+  const checklist = k1ChecklistJson.decode(value);
+  return checklist ? { variant: checklist.variant, doneCodes: checklist.items.map(({ code }) => code) } : null;
+}
 
 /** The sources the reasons that stand give a K1 revocation, and the one that opened it for a task whose reasons are not known. */
 const sourcesOf = (

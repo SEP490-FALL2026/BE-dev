@@ -17,6 +17,7 @@ describe('RequestCostViewService', () => {
   const service = new RequestCostViewService(
     organization as unknown as OrganizationReadApi,
     new PricingViewService(finance as never, { getVendorChargeContext: jest.fn().mockResolvedValue(null) } as never),
+    { adjustedCostOf: jest.fn().mockResolvedValue(null) } as never,
   );
 
   const dong = (amountMinor: bigint) => ({ amountMinor, currency: 'VND' });

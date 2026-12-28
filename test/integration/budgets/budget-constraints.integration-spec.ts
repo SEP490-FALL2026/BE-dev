@@ -246,6 +246,7 @@ describe('budgets (integration, PostgreSQL constraints)', () => {
 
     it('takes an approval with no reason, and a refusal or a request to look again with one', async () => {
       expect((await decision()).state).toBeNull();
+      expect((await decision({ decider_role: 'FINANCE' })).state).toBeNull();
       expect((await decision({ decision: 'REJECTED', reason: 'Too high' })).state).toBeNull();
       expect((await decision({ decision: 'CHANGES_REQUESTED', reason: 'Look again' })).state).toBeNull();
     });
@@ -254,7 +255,7 @@ describe('budgets (integration, PostgreSQL constraints)', () => {
       ['a refusal with no reason', { decision: 'REJECTED' }],
       ['a refusal with a blank reason', { decision: 'REJECTED', reason: ' ' }],
       ['an approval that gives a reason', { reason: 'Because' }],
-      ['a role that is not the spending approver', { decider_role: 'FINANCE' }],
+      ['an unknown role', { decider_role: 'MANAGER' }],
       ['a negative total', { total_minor: -1 }],
     ])('refuses %s', async (_name, over) => {
       expect((await decision(over)).state).toBe(CHECK);

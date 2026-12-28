@@ -1,3 +1,4 @@
+import type { SeatHolding } from '../../licensing/public/licensing.types';
 import type { BusinessDate } from '../../../core/business-date';
 import type { BaselineVersionRefusal } from '../budget/budget.errors';
 
@@ -105,6 +106,7 @@ export interface SeatAllocation {
   held: Map<string, number>;
   /** The same seats held in all, by subscription and the plan of the seat: what each plan of a period has left idle. */
   heldByPlan: Map<string, Map<string, number>>;
+  roleRightByPlan: Map<string, number>;
 }
 
 /**
@@ -112,32 +114,42 @@ export interface SeatAllocation {
  * departments as its holders are in, whatever department may own the subscription. A holder placed in no department is counted in `held`
  * only (the seat is taken, so it is not idle), never in a department.
  */
+function addSeats(totals: Map<string, number>, key: string, seats: number): void {
+  totals.set(key, (totals.get(key) ?? 0) + seats);
+}
+
 export function allocateSeats(
-  holdings: readonly { subscriptionId: string; planId: string; employeeId: string; seats: number }[],
+  holdings: readonly SeatHolding[],
   departmentOf: ReadonlyMap<string, string>,
 ): SeatAllocation {
   const byDepartment = new Map<string, Map<string, number>>();
   const byDepartmentPlan = new Map<string, Map<string, Map<string, number>>>();
   const held = new Map<string, number>();
   const heldByPlan = new Map<string, Map<string, number>>();
+  const roleRightByPlan = new Map<string, number>();
   for (const holding of holdings) {
-    held.set(holding.subscriptionId, (held.get(holding.subscriptionId) ?? 0) + holding.seats);
+    addSeats(held, holding.subscriptionId, holding.seats);
     const plansHeld = heldByPlan.get(holding.subscriptionId) ?? new Map<string, number>();
-    plansHeld.set(holding.planId, (plansHeld.get(holding.planId) ?? 0) + holding.seats);
+    addSeats(plansHeld, holding.planId, holding.seats);
     heldByPlan.set(holding.subscriptionId, plansHeld);
+    if (holding.roleRight) {
+      const pair = `${holding.subscriptionId}:${holding.planId}`;
+      addSeats(roleRightByPlan, pair, holding.seats);
+      continue;
+    }
     const departmentId = departmentOf.get(holding.employeeId);
     if (departmentId === undefined) continue;
     const seats = byDepartment.get(departmentId) ?? new Map<string, number>();
-    seats.set(holding.subscriptionId, (seats.get(holding.subscriptionId) ?? 0) + holding.seats);
+    addSeats(seats, holding.subscriptionId, holding.seats);
     byDepartment.set(departmentId, seats);
     const plansOf = byDepartmentPlan.get(departmentId) ?? new Map<string, Map<string, number>>();
     const plans = plansOf.get(holding.subscriptionId) ?? new Map<string, number>();
-    plans.set(holding.planId, (plans.get(holding.planId) ?? 0) + holding.seats);
+    addSeats(plans, holding.planId, holding.seats);
     plansOf.set(holding.subscriptionId, plans);
     byDepartmentPlan.set(departmentId, plansOf);
   }
 
-  return { byDepartment, byDepartmentPlan, held, heldByPlan };
+  return { byDepartment, byDepartmentPlan, held, heldByPlan, roleRightByPlan };
 }
 
 /** A `K2` or `K4` purchase is the shared pool of the company (`QĐ-103d`): its idle seats belong to no department. */

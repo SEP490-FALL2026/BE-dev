@@ -5,6 +5,7 @@ import { BudgetCycleNotFoundError, BudgetNotYourCostCenterError } from '../budge
 import { BudgetFactsService } from '../budget/budget-facts.service';
 import { CycleRepo } from '../cycle/cycle.repo';
 import { CarriedOverContributions } from '../public/budgets.extension-points';
+import { CarriedOverCommitmentRepo } from './carried-over-commitment.repo';
 import type { CarriedOverItemWire, CarriedOverPageWire, CarriedOverQueryDto } from './carried-over.dto';
 
 /**
@@ -18,6 +19,7 @@ export class CarriedOverService {
     private readonly facts: BudgetFactsService,
     private readonly cycles: CycleRepo,
     private readonly carried: CarriedOverContributions,
+    private readonly commitments: CarriedOverCommitmentRepo,
   ) {}
 
   /**
@@ -31,7 +33,25 @@ export class CarriedOverService {
     const cycle = await this.cycles.findByYear(await this.facts.organizationId(), year);
     if (!cycle) throw new BudgetCycleNotFoundError();
 
-    const [money, allRows] = await Promise.all([this.facts.formatter(cycle.currency), this.carried.rowsOf(year)]);
+    const [money, allRows, extras] = await Promise.all([
+      this.facts.formatter(cycle.currency),
+      this.carried.rowsOf(year),
+      this.carried.lateGrantCarriesOf(year),
+    ]);
+    const persistedCenters = await this.commitments.costCentersOf(
+      extras.filter((row) => row.costCenterId === null).map((row) => row.requestId),
+      year,
+    );
+    const lateGrantCarries = extras
+      .filter((row) => (row.costCenterId ?? persistedCenters.get(row.requestId)) === query.costCenterId)
+      .sort((a, b) => a.requestId.localeCompare(b.requestId) || a.employeeId.localeCompare(b.employeeId))
+      .map(({ requestId, employeeId, extraMonths, amountMinor, grantedOn }) => ({
+        requestId,
+        employeeId,
+        extraMonths,
+        amount: money(amountMinor),
+        grantedOn,
+      }));
     const matching = allRows
       .filter((row) => row.costCenterId === query.costCenterId && row.amountMinor > 0n)
       .sort((a, b) => a.group.localeCompare(b.group) || a.requestId.localeCompare(b.requestId));
@@ -56,6 +76,7 @@ export class CarriedOverService {
 
     return {
       ...pageOf(items, matching.length, query.page, query.pageSize),
+      lateGrantCarries,
       totals: {
         approved: money(approvedMinor),
         pendingSpend: money(pendingSpendMinor),

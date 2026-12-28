@@ -59978,6 +59978,12 @@
             "schema": { "type": "string", "enum": ["HELD", "RELEASED", "EXPENSED"] }
           },
           {
+            "name": "releasable",
+            "required": false,
+            "in": "query",
+            "schema": { "type": "string", "enum": ["true", "false"] }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -146151,14 +146157,21 @@
                     "additionalProperties": false,
                     "description": "The known part of estimatedAnnualCost for emergency seats."
                   },
+                  "roleRightAnnualCost": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
                   "hasUnknownCost": { "type": "boolean" },
                   "seatsIdle": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                   "seatsEmergency": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                  "seatsRoleRight": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                   "softwareTotal": {
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "description": "How many rows there are in all: a row for each (subscription, plan) with idle or emergency seats."
+                    "description": "How many rows there are in all: a row for each (subscription, plan) with idle, emergency or role-right seats."
                   },
                   "software": {
                     "maxItems": 50,
@@ -146197,12 +146210,20 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "seatsRoleRight": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                         "emergencyAnnualCost": {
                           "type": "object",
                           "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                           "required": ["amount", "currency"],
                           "additionalProperties": false,
                           "description": "The part of estimatedAnnualCost for emergency seats; null when the price is unknown.",
+                          "nullable": true
+                        },
+                        "roleRightAnnualCost": {
+                          "type": "object",
+                          "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                          "required": ["amount", "currency"],
+                          "additionalProperties": false,
                           "nullable": true
                         },
                         "monthlyUnitPrice": {
@@ -146218,7 +146239,7 @@
                           "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                           "required": ["amount", "currency"],
                           "additionalProperties": false,
-                          "description": "(Idle seats + emergency seats) × monthly price × months running; null when the price is unknown.",
+                          "description": "(Idle seats + emergency seats + role rights) × monthly price × months running; null when the price is unknown.",
                           "nullable": true
                         }
                       },
@@ -146231,23 +146252,27 @@
                         "seatsAssigned",
                         "seatsIdle",
                         "seatsEmergency",
+                        "seatsRoleRight",
                         "emergencyAnnualCost",
+                        "roleRightAnnualCost",
                         "monthlyUnitPrice",
                         "monthsRunning",
                         "estimatedAnnualCost"
                       ],
                       "additionalProperties": false
                     },
-                    "description": "One row for each (subscription, plan) of a K2/K4 period with idle or emergency seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are."
+                    "description": "One row for each (subscription, plan) with idle, emergency or role-right seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are."
                   }
                 },
                 "required": [
                   "line",
                   "estimatedAnnualCost",
                   "emergencyAnnualCost",
+                  "roleRightAnnualCost",
                   "hasUnknownCost",
                   "seatsIdle",
                   "seatsEmergency",
+                  "seatsRoleRight",
                   "softwareTotal",
                   "software"
                 ],
@@ -146729,6 +146754,31 @@
                   "additionalProperties": false
                 }
               },
+              "lateGrantCarries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": { "type": "string", "format": "uuid" },
+                    "employeeId": { "type": "string", "format": "uuid" },
+                    "extraMonths": { "type": "integer", "exclusiveMinimum": true, "maximum": 12, "minimum": 0 },
+                    "amount": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false
+                    },
+                    "grantedOn": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "A calendar date as YYYY-MM-DD.",
+                      "nullable": true
+                    }
+                  },
+                  "required": ["requestId", "employeeId", "extraMonths", "amount", "grantedOn"],
+                  "additionalProperties": false
+                }
+              },
               "pagination": {
                 "type": "object",
                 "properties": {
@@ -146767,7 +146817,7 @@
                 "additionalProperties": false
               }
             },
-            "required": ["items", "pagination", "totals"],
+            "required": ["items", "lateGrantCarries", "pagination", "totals"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -148039,6 +148089,27 @@
                         "required": ["amount", "currency"],
                         "additionalProperties": false
                       },
+                      "roleRight": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "unplaced": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "emergencySeat": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
                       "invoiceVariance": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -148080,6 +148151,9 @@
                     },
                     "required": [
                       "idleCost",
+                      "roleRight",
+                      "unplaced",
+                      "emergencySeat",
                       "invoiceVariance",
                       "invoiceVarianceInReview",
                       "deviceLotPurchases",
@@ -148089,7 +148163,7 @@
                       "overReserve"
                     ],
                     "additionalProperties": false,
-                    "description": "Snapshot breakdown of the shared-pool line into idle seat cost, confirmed variances, variances in review, device-lot purchases, and replacement keys; null when not recorded.",
+                    "description": "Snapshot breakdown of the shared-pool line. Role-right, unplaced and emergency seat costs are null for earlier snapshots.",
                     "nullable": true
                   },
                   "annualCeiling": {
@@ -148246,6 +148320,27 @@
                               "required": ["amount", "currency"],
                               "additionalProperties": false
                             },
+                            "roleRight": {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
+                            "unplaced": {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
+                            "emergencySeat": {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
                             "invoiceVariance": {
                               "type": "object",
                               "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -148287,6 +148382,9 @@
                           },
                           "required": [
                             "idleCost",
+                            "roleRight",
+                            "unplaced",
+                            "emergencySeat",
                             "invoiceVariance",
                             "invoiceVarianceInReview",
                             "deviceLotPurchases",
@@ -148296,7 +148394,7 @@
                             "overReserve"
                           ],
                           "additionalProperties": false,
-                          "description": "Snapshot breakdown of the shared-pool line into idle seat cost, confirmed variances, variances in review, device-lot purchases, and replacement keys; null when not recorded.",
+                          "description": "Snapshot breakdown of the shared-pool line. Role-right, unplaced and emergency seat costs are null for earlier snapshots.",
                           "nullable": true
                         },
                         "annualCeiling": {
@@ -148472,6 +148570,27 @@
                             "required": ["amount", "currency"],
                             "additionalProperties": false
                           },
+                          "roleRight": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
+                          "unplaced": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
+                          "emergencySeat": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
                           "invoiceVariance": {
                             "type": "object",
                             "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -148513,6 +148632,9 @@
                         },
                         "required": [
                           "idleCost",
+                          "roleRight",
+                          "unplaced",
+                          "emergencySeat",
                           "invoiceVariance",
                           "invoiceVarianceInReview",
                           "deviceLotPurchases",
@@ -148522,7 +148644,7 @@
                           "overReserve"
                         ],
                         "additionalProperties": false,
-                        "description": "Snapshot breakdown of the shared-pool line into idle seat cost, confirmed variances, variances in review, device-lot purchases, and replacement keys; null when not recorded.",
+                        "description": "Snapshot breakdown of the shared-pool line. Role-right, unplaced and emergency seat costs are null for earlier snapshots.",
                         "nullable": true
                       },
                       "annualCeiling": {

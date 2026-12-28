@@ -301,11 +301,30 @@ model AccessRequestBeneficiary {
   request  AccessRequest      @relation(fields: [requestId], references: [id], onDelete: Restrict)
   employee Employee           @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   line     AccessRequestLine?
+  yearStartSeatHolds YearStartSeatHold[]
 
   @@id([requestId, employeeId])
   @@unique([requestId, position])
   @@index([employeeId])
   @@map("access_request_beneficiaries")
+}
+
+// The immutable months the year-start pass held for one approved beneficiary, at the price used in the approval.
+model YearStartSeatHold {
+  requestId    String    @map("request_id") @db.Uuid
+  budgetYear   Int       @map("budget_year")
+  employeeId   String    @map("employee_id") @db.Uuid
+  months       Int
+  monthlyMinor BigInt    @map("monthly_minor")
+  extraMonths  Int       @map("extra_months")
+  grantedOn    DateTime? @map("granted_on") @db.Date
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  beneficiary AccessRequestBeneficiary @relation(fields: [requestId, employeeId], references: [requestId, employeeId], onDelete: Restrict)
+
+  @@id([requestId, budgetYear, employeeId])
+  @@index([budgetYear])
+  @@map("year_start_seat_holds")
 }
 
 enum AccessRequestLineState {
