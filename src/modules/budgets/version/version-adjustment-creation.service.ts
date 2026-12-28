@@ -5,7 +5,7 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { commitmentAttachedAfter } from '../budget/budget.policy';
 import { budgetAuditEvent } from '../budget/budget-facts.service';
 import { CommitmentRepo } from '../budget/commitment.repo';
-import { DecisionRepo } from '../budget/decision.repo';
+import { DecisionRepo, type NewDecision } from '../budget/decision.repo';
 import { VersionRepo } from '../budget/version.repo';
 import { VersionFigures } from './version-figures.service';
 
@@ -19,6 +19,7 @@ export interface AdjustmentVersionInput {
   currency: string;
   /** Finance, who asked for the adjustment, and the day it was approved. */
   madeByEmployeeId: string;
+  deciderRole: NewDecision['deciderRole'];
   now: Date;
 }
 
@@ -66,7 +67,7 @@ export class VersionAdjustmentCreationService {
       versionId: id,
       decision: 'APPROVED',
       decidedByEmployeeId: actor.employeeId,
-      deciderRole: 'SPENDING_APPROVER',
+      deciderRole: input.deciderRole,
       reason: null,
       totalMinor: input.amountMinor,
       previousTotalMinor: null,

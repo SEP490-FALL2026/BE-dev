@@ -270,7 +270,7 @@ describe('in-place plan switch read-path exclusion, refusals, and year-start (SP
 
     const holding = await h.ctx.app.get(AssignmentRepo).countHoldingByHolder([f.subId], '2026-12-17');
     expect(holding).toEqual([
-      { subscriptionId: f.subId, planId: f.planCollab, employeeId: f.holder.employeeId, seats: 1 },
+      { subscriptionId: f.subId, planId: f.planCollab, employeeId: f.holder.employeeId, seats: 1, roleRight: false },
     ]);
     const needed = await h.ctx.app
       .get(SubscriptionRenewalSeatRepo)

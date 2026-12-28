@@ -132,6 +132,7 @@ export interface SeatHolding {
   planId: string;
   employeeId: string;
   seats: number;
+  roleRight: boolean;
 }
 
 export interface SeatUsage {

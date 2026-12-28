@@ -71,3 +71,14 @@ Migration `20261231012000_requests_year_start_seat_holds` ghi phần giữ của
 Theo SPEC F14, các ca T-RQ2 và T-XY1 chưa cấp giữ 5.400.000 đ, 4.500.000 đ và 18.000.000 đ theo giá đã duyệt. Ca K1 có hai tháng giá đã duyệt, cả hai tháng bắt đầu trong năm duyệt và không có số lưu năm sau, giữ 0 đ ở năm sau. B1A-04 giữ 11.400.000 đ. Những nơi đọc `nextYearAmount` lúc gửi, định giá lại, kiểm ngân sách chờ duyệt và chốt duyệt tiếp tục dùng giá lưu. Hai màn đọc chi phí Request và ảnh chụp duyệt chi lấy phép phân bổ mới qua `RequestCostViewService` khi có tháng tăng.
 
 CI đầy đủ phát hiện các ca kế thừa còn dùng giả định cũ. SPEC F14 giữ đủ số tháng chưa cấp khi bước sang năm mới (ca 123 tr trước mốc, 124 tr sau mốc), giữ tháng 3 khi cấp trễ nên kỳ tiếp tục bắt đầu tính từ tháng 4, và không giữ thêm khi dữ liệu duyệt chỉ có đủ số tháng đã dùng trong năm cũ. VD-30 bổ sung phần 6 tháng năm sau đã duyệt còn thiếu trong fixture. Hai ca AC-14 kiểm riêng khoản thu hồi. Bộ sáu suite PostgreSQL đã qua 32 ca trong lượt đầu, ca AC-14 còn lại đã được kiểm lại cùng ca song song, 2/2. Hợp đồng HTTP qua 21 ca và cổng danh sách qua 37 ca.
+
+## F3 — bộ lọc cam kết, số cơ sở và kỳ review
+
+| Ca | Bằng chứng |
+| --- | --- |
+| VD-F4 | HTTP kiểm `releasable=true`, `false` và từ chối `state` khác `HELD`. PostgreSQL kiểm đúng tổng của trang và trả cam kết qua luồng chính. |
+| VD-F6 | PostgreSQL giữ dòng Premium có 3 seat theo vai khi không còn seat trống. Phòng chỉ có 2 seat thường. Kho ghi 28.800.000 đ tiền theo vai trong tổng 70.800.000 đ. |
+| VD-F8, VD-F8b | Chốt tháng 9 và đọc lại 500.000 đ theo vai, 100.000 đ chưa phân bổ, 200.000 đ khẩn cấp, tổng 800.000 đ. PostgreSQL từ chối sửa từng cột trước ký. Ảnh cũ vẫn đọc tổng 250.000 đ và ba khoản `null`. Ca chốt dựng số đầu vào tại `yearFigures`. |
+| VD-F10, VD-F10b | Chuyển từ kho sang phòng tạo phiên bản do `FINANCE` quyết. Nâng cấp fixture cũ sửa 1 hàng có bằng chứng audit và giữ 1 hàng thiếu bằng chứng, dù tài khoản hiện không còn vai Finance. UPDATE và DELETE vẫn trả `23001`. |
+
+Migration ghi số hàng đã sửa và số hàng thiếu bằng chứng vào NOTICE. Hai số trên là kết quả trên DB kiểm thử.
