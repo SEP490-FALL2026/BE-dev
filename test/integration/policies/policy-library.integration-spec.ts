@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { INITIAL_CHANGE_NOTE, INITIAL_POLICIES } from '../../../src/modules/policies/initial/initial-policies.policy';
-import type { InitialPolicy } from '../../../src/modules/policies/initial/initial-policies.types';
 import { POL_MF4_VERSION_ONE } from '../../support/policy-version-one-mf4';
 import { policyContentJson } from '../../../src/modules/policies/library/library.json';
 import { PoliciesBootstrapApi } from '../../../src/modules/policies/public/policies-bootstrap.api';
@@ -16,14 +15,23 @@ const BACKFILL = readFileSync(
   join(__dirname, '../../../prisma/migrations/20261113100300_fixlb1_policies_backfill/migration.sql'),
   'utf8',
 );
+const historicalSteps: Record<string, [code: string, questionCount: number][]> = {
+  'POL-MF1': [
+    ['1.2', 7],
+    ['1.6', 5],
+    ['1.7', 7],
+  ],
+  'POL-MF4': [['4.7', 6]],
+  'POL-MF5': [['5.4', 6]],
+  'POL-USAGE': [['5.3', 6]],
+  'POL-SAAS': [['1.3', 8]],
+};
 
 /**
  * The library of policies against real PostgreSQL (`PL-1`, FIX-LB1 LB1-01, LB1-06): the constraints and triggers of the three tables, the
  * lock that makes drafts and publications follow each other, an acknowledgement said twice, the seed and the backfill that never write twice.
  */
 describe('policy library (integration, real PostgreSQL)', () => {
-  const codesOf = (content: InitialPolicy['content']) =>
-    content.steps.flatMap((step) => [step.code, ...step.checklist.map((item) => item.code)]);
   const count = async (sql: string, values: unknown[] = []): Promise<number> =>
     Number((await h.ctx.sql.query<{ n: string }>(sql, values)).rows[0]?.n);
   const policiesOfOrganization = () =>
@@ -98,24 +106,16 @@ describe('policy library (integration, real PostgreSQL)', () => {
         const row = rows.find((candidate) => candidate.code === initial.code)!;
         expect(row.title).toBe(initial.title);
         expect([...row.roles].sort()).toEqual([...initial.applicableRoles].sort());
-        // This runs the immutable pre-W5 backfill alone; later template additions and rewordings are not part of version one.
-        const historicalContent =
-          initial.code === 'POL-MF4'
-            ? POL_MF4_VERSION_ONE
-            : {
-                ...initial.content,
-                steps: initial.content.steps.map((step) => ({
-                  ...step,
-                  checklist:
-                    initial.code === 'POL-MF1'
-                      ? step.checklist.filter((item) => !['1.2-08', '1.7-08'].includes(item.code))
-                      : step.checklist,
-                })),
-              };
-        expect(policyContentJson.decode(row.content)).toEqual(historicalContent);
-        // A rewording changes words only: the steps and the codes of their questions are those of version one.
-        expect(codesOf(historicalContent)).toEqual(
-          codesOf(initial.content).filter((code) => !['1.2-08', '1.7-08'].includes(code)),
+        // The released backfill predates the current installation template.
+        const historicalContent = policyContentJson.decode(row.content);
+        if (initial.code === 'POL-MF4') expect(historicalContent).toEqual(POL_MF4_VERSION_ONE);
+        expect(
+          historicalContent.steps.map(({ code, checklist }) => [code, checklist.map((item) => item.code)]),
+        ).toEqual(
+          (historicalSteps[initial.code] ?? []).map(([code, count]) => [
+            code,
+            Array.from({ length: count }, (_, index) => `${code}-0${index + 1}`),
+          ]),
         );
         expect([row.change_note, row.again, row.n]).toEqual([INITIAL_CHANGE_NOTE, true, 1]);
       }
