@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import request from 'supertest';
 import { nthWorkingDayFrom } from '../../../src/core/working-days';
 import { AssignmentRepo } from '../../../src/modules/licensing/assignment/assignment.repo';
@@ -8,6 +9,7 @@ import { OperatingParametersApi } from '../../../src/modules/operating-parameter
 import type { ApiAccount } from '../../support/api-accounts';
 import { declareSubscription } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
+import { waitForLockWaiters } from '../../support/lock-wait';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { RevocationHarness } from '../../support/revocation-harness';
 
@@ -224,7 +226,21 @@ describe('role rights after a failed role-end revocation (integration, PostgreSQ
     const times = await storedTimes(approver, first.id);
     expect(times.revokedAt).toBeGreaterThanOrEqual(times.closedAt);
 
-    await Promise.all([sweep(), sweep()]);
+    const holder = new Client({ connectionString: h.ctx.database.url });
+    await holder.connect();
+    const sweeps: Promise<number>[] = [];
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT id FROM license_assignments WHERE id = $1 FOR UPDATE', [assignmentId]);
+      sweeps.push(sweep(), sweep());
+      await waitForLockWaiters(h.ctx.sql, 2);
+      await holder.query('COMMIT');
+      expect(await Promise.all(sweeps)).toEqual(expect.arrayContaining([0, 1]));
+    } finally {
+      await holder.query('ROLLBACK').catch(() => undefined);
+      await holder.end();
+      await Promise.allSettled(sweeps);
+    }
 
     const live = (await tasksOf(assignmentId)).filter((task) => !['CLOSED_FAILED', 'CANCELLED'].includes(task.status));
     expect(live).toMatchObject([{ source: 'ROLE_ENDED' }]);

@@ -9,7 +9,7 @@ describe('the evidence of a G3/G4 (TC-3, FR-4.14, QĐ-101i)', () => {
     sourceId: '2f8c2b6c-7a64-4a35-9d0b-0f3f6f2f6a10',
     name: 'Figma',
     coverage: { from: '2026-06-01', to: '2026-09-01' },
-    windows: [{ from: '2026-06-01', to: '2026-09-01' }],
+    windows: [{ from: '2026-06-01', to: '2026-09-01', workspaceId: null }],
     ageDays: 1,
     stale: false,
     strictness: 'STRICT' as const,

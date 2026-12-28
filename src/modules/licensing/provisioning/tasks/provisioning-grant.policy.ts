@@ -50,11 +50,16 @@ export function grantTaskAudit(
   };
 }
 
-/** The department has nobody in charge of the queue of the IT Admin: the grant is made, and the warning says so. */
-export const grantWarnings = (
+/** Warnings returned after the grant is written. */
+export function grantWarnings(
   inCharge: { itAdminEmployeeId: string | null } | null,
-): 'DEPARTMENT_WITHOUT_IT_ADMIN'[] =>
-  inCharge && inCharge.itAdminEmployeeId === null ? ['DEPARTMENT_WITHOUT_IT_ADMIN'] : [];
+  samePlanOtherWorkspace = false,
+): ('DEPARTMENT_WITHOUT_IT_ADMIN' | 'SAME_PLAN_OTHER_WORKSPACE')[] {
+  const warnings: ReturnType<typeof grantWarnings> = [];
+  if (inCharge && inCharge.itAdminEmployeeId === null) warnings.push('DEPARTMENT_WITHOUT_IT_ADMIN');
+  if (samePlanOtherWorkspace) warnings.push('SAME_PLAN_OTHER_WORKSPACE');
+  return warnings;
+}
 
 /**
  * Effective date for a `MEMBER` `TOP_UP +1` grant (`B2-R14`): if the line already has a future `MEMBER`

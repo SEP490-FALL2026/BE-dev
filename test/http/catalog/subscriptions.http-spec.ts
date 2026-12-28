@@ -2,15 +2,12 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { PlanReferenceCommitmentNotApplicableError } from '../../../src/modules/catalog/plan/plan.errors';
+import { SubscriptionLinePlanNotK2Error } from '../../../src/modules/catalog/subscription-line/subscription-line.errors';
 import { PlanService } from '../../../src/modules/catalog/plan/plan.service';
 import { SubscriptionChangeService } from '../../../src/modules/catalog/subscription/subscription-change.service';
 import {
-  SubscriptionK1HasNoSubscriptionError,
-  SubscriptionPerpetualIsLicenseLotError,
   SubscriptionPriceMismatchError,
   SubscriptionPriceOnLinesError,
-  SubscriptionPrimaryRetiredError,
-  SubscriptionSeatCountViaLedgerError,
   SubscriptionStaleError,
 } from '../../../src/modules/catalog/subscription/subscription.errors';
 import { SubscriptionService } from '../../../src/modules/catalog/subscription/subscription.service';
@@ -19,10 +16,7 @@ import { bearer, createHttpContractApp, principal } from '../../support/http-con
 
 const ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11';
 const BASE_CREATE = {
-  planId: ID,
-  kind: 'TERM',
-  purchasedQuantity: 10,
-  monthlyUnitPrice: { amount: '500000', currency: 'VND' },
+  lines: [{ planId: ID, quantity: 10, monthlyUnitPrice: { amount: '500000', currency: 'VND' } }],
   billingCycle: 'ANNUAL',
   commitmentTermMonths: 12,
   startDate: '2026-01-01',
@@ -80,19 +74,15 @@ describe('W3-02 & W3-03 catalog HTTP contract cases (e2e, no database)', () => {
     },
   );
 
-  it('POST /subscriptions maps SubscriptionPriceMismatchError to 422 SUBSCRIPTION.PRICE_MISMATCH with expectedUnitPrice', async () => {
-    declare.mockRejectedValueOnce(new SubscriptionPriceMismatchError(6_000_000n));
-
+  it('POST /subscriptions rejects a top-level unitPrice before reaching the service', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/subscriptions')
       .set('Authorization', bearer(principal(['IT_ADMIN'])))
       .send({ ...BASE_CREATE, unitPrice: { amount: '6000001', currency: 'VND' } })
       .expect(422);
 
-    expect(bodyOf(response).error).toMatchObject({
-      code: 'SUBSCRIPTION.PRICE_MISMATCH',
-      details: { expectedUnitPrice: { amount: '6000000', currency: 'VND' } },
-    });
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+    expect(declare).not.toHaveBeenCalled();
   });
 
   it('PATCH /subscriptions/:id maps SubscriptionPriceMismatchError to 422 SUBSCRIPTION.PRICE_MISMATCH', async () => {
@@ -120,7 +110,7 @@ describe('W3-02 & W3-03 catalog HTTP contract cases (e2e, no database)', () => {
     const response = await request(app.getHttpServer())
       .patch(`/api/v1/subscriptions/${ID}`)
       .set('Authorization', bearer(principal(['IT_ADMIN'])))
-      .send({ purchasedQuantity: 11, expectedUpdatedAt: '2026-11-25T09:00:00.000Z' })
+      .send({ autoRenew: false, expectedUpdatedAt: '2026-11-25T09:00:00.000Z' })
       .expect(409);
 
     expect(bodyOf(response).error).toMatchObject({
@@ -129,22 +119,19 @@ describe('W3-02 & W3-03 catalog HTTP contract cases (e2e, no database)', () => {
     });
   });
 
-  // W3-27: what a subscription no longer takes. The four refusals, with the code a client reads.
-  it('PATCH /subscriptions/:id with purchasedQuantity answers 409 SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER with the routes that change the seats', async () => {
-    update.mockRejectedValueOnce(
-      new SubscriptionSeatCountViaLedgerError(['subscriptionLineSeatPurchase', 'subscriptionLineSeatCorrection']),
-    );
-
+  it.each([
+    { purchasedQuantity: 11 },
+    { quantityChangeReason: 'New seats' },
+    { isPrimaryForPlan: true },
+    { workspaceId: ID },
+  ])('PATCH /subscriptions/:id refuses retired fields %j before the service runs', async (body) => {
     const response = await request(app.getHttpServer())
       .patch(`/api/v1/subscriptions/${ID}`)
       .set('Authorization', bearer(principal(['IT_ADMIN'])))
-      .send({ purchasedQuantity: 11, expectedUpdatedAt: '2026-11-25T09:00:00.000Z' })
-      .expect(409);
-
-    expect(bodyOf(response).error).toMatchObject({
-      code: 'SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER',
-      details: { routes: ['subscriptionLineSeatPurchase', 'subscriptionLineSeatCorrection'] },
-    });
+      .send(body)
+      .expect(422);
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('PATCH /subscriptions/:id on a lined period answers 409 SUBSCRIPTION.PRICE_ON_LINES', async () => {
@@ -160,20 +147,8 @@ describe('W3-02 & W3-03 catalog HTTP contract cases (e2e, no database)', () => {
     expect(bodyOf(response).error.message).toContain('/subscription-lines/{id}');
   });
 
-  it('PATCH /subscriptions/:id with isPrimaryForPlan true answers 422 SUBSCRIPTION.PRIMARY_RETIRED', async () => {
-    update.mockRejectedValueOnce(new SubscriptionPrimaryRetiredError());
-
-    const response = await request(app.getHttpServer())
-      .patch(`/api/v1/subscriptions/${ID}`)
-      .set('Authorization', bearer(principal(['IT_ADMIN'])))
-      .send({ isPrimaryForPlan: true })
-      .expect(422);
-
-    expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.PRIMARY_RETIRED');
-  });
-
-  it('POST /subscriptions for a plan of personal accounts answers 422 SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION', async () => {
-    declare.mockRejectedValueOnce(new SubscriptionK1HasNoSubscriptionError());
+  it('POST /subscriptions for a plan of personal accounts answers 422 SUBSCRIPTION_LINE.PLAN_NOT_K2', async () => {
+    declare.mockRejectedValueOnce(new SubscriptionLinePlanNotK2Error());
 
     const response = await request(app.getHttpServer())
       .post('/api/v1/subscriptions')
@@ -181,12 +156,10 @@ describe('W3-02 & W3-03 catalog HTTP contract cases (e2e, no database)', () => {
       .send(BASE_CREATE)
       .expect(422);
 
-    expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION');
+    expect(bodyOf(response).error.code).toBe('SUBSCRIPTION_LINE.PLAN_NOT_K2');
   });
 
-  it('POST /subscriptions with kind PERPETUAL answers 422 SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT', async () => {
-    declare.mockRejectedValueOnce(new SubscriptionPerpetualIsLicenseLotError());
-
+  it('POST /subscriptions with kind PERPETUAL answers 422 VALIDATION_ERROR', async () => {
     const response = await request(app.getHttpServer())
       .post('/api/v1/subscriptions')
       .set('Authorization', bearer(principal(['IT_ADMIN'])))
@@ -198,7 +171,7 @@ describe('W3-02 & W3-03 catalog HTTP contract cases (e2e, no database)', () => {
       })
       .expect(422);
 
-    expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT');
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
   });
 
   it('POST /plans maps PlanReferenceCommitmentNotApplicableError to 422 PLAN.REFERENCE_COMMITMENT_NOT_APPLICABLE', async () => {

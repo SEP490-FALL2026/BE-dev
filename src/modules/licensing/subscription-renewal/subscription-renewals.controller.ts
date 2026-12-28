@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
@@ -12,7 +12,6 @@ import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-
 import { AuthenticatedOnly, RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { RenewalOutcomeService } from './outcome/renewal-outcome.service';
 import { RenewalRecordService } from './record/renewal-record.service';
 import {
   SubscriptionDeadlineEventPageResponseDto,
@@ -23,7 +22,7 @@ import {
   SubscriptionRenewalMissedAdjustmentKpiQueryDto,
   SubscriptionRenewalMissedAdjustmentKpiResponseDto,
   SubscriptionRenewalProposeBodyDto,
-  SubscriptionRenewalOutcomeBodyDto,
+  SubscriptionRenewalCancelBodyDto,
   SubscriptionRenewalIdParamDto,
   SubscriptionRenewalPageResponseDto,
   SubscriptionRenewalResponseDto,
@@ -80,14 +79,13 @@ const PROPOSE_UNPROCESSABLE: ErrorResponseDeclaration = {
 // The renewal of a subscription at its point of adjustment (QĐ-103e, SBF-20): the IT Admin records the result once
 // (the seats the system counts for the next period, what the vendor did and the new period), and the case is written complete: decided by the
 // IT Admin in charge, outcome recorded. No head confirms and the person who decides spending takes no part. Nothing here renews, cancels or
-// pays a vendor, and it holds no budget commitment. A case decided before this rule still takes its outcome through its own route.
+// pays a vendor, and it holds no budget commitment.
 @ApiTags('subscription-renewals')
 @Controller({ version: '1' })
 export class SubscriptionRenewalsController {
   constructor(
     private readonly views: RenewalViewService,
     private readonly records: RenewalRecordService,
-    private readonly outcomes: RenewalOutcomeService,
   ) {}
 
   @Get('subscription-renewals')
@@ -201,7 +199,7 @@ export class SubscriptionRenewalsController {
     status: HttpStatus.CREATED,
     message: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
     description:
-      'The usable IT Admin responsible for the subscription records, once per period and from its point of adjustment, what was done with the vendor: the choice (renew as it is, reduce, increase or cancel) with the seats the system counts for the next period (read them first; a number that is not that count is refused, and one above it is accepted only as the vendor minimum with the evidence in note), what the vendor did (as decided, refused, did otherwise; a result the vendor has not confirmed is recorded once it has) and the new period it confirmed, which starts on the renewal day and which a renewal, a reduction or an increase must carry (only a vendor that refused a plan by the month may leave it out) and so must a cancellation the vendor refused or did otherwise (it made a period anyway: an incident is raised for it). A cancellation is accepted only when no seat is needed, none is in effect and no request for the plan is open, and needs closure.dataExported and closure.adminsTransferred. The case is written complete in one transaction (state OUTCOME_RECORDED, deciderRole IT_ADMIN_IN_CHARGE): the new period continues the old one. Eligible seats carry from the latest of the new period start, seat start and grant day. A seat ending on the renewal day stays on the old period. Writing after the renewal day is allowed (a late renewal). Finance is told. It opens no revocation, asks no head and creates no budget commitment. releasedAssignmentIds is no longer taken.',
+      'The responsible IT Admin records the outcome of renewing, reducing or increasing a subscription at its adjustment point. Read the seat targets first and give the new period when the vendor confirmed one. The decision and outcome commit together, and the new period continues the old one with its eligible seats.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -214,13 +212,12 @@ export class SubscriptionRenewalsController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'The subscription has no point of adjustment, missing contract dates, before adjustment point, quantity mismatch, cancel not allowed, already proposed, excess seats in use, open provisioning tasks, or next period refused. PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null when another writer inserted it concurrently).',
+        'The subscription has no point of adjustment, missing contract dates, before adjustment point, quantity mismatch, already proposed, excess seats in use, open provisioning tasks, or next period refused. PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null when another writer inserted it concurrently).',
       examples: [
         EXAMPLES.NOT_RENEWABLE,
         EXAMPLES.CONTRACT_DATA_INCOMPLETE,
         EXAMPLES.BEFORE_ADJUSTMENT_POINT,
         EXAMPLES.QUANTITY_NOT_SEATS_NEEDED,
-        EXAMPLES.CANCEL_NOT_ALLOWED,
         EXAMPLES.ALREADY_PROPOSED,
         EXAMPLES.EXCESS_NOT_REVOKED,
         EXAMPLES.SEATS_HAVE_OPEN_TASKS,
@@ -240,17 +237,17 @@ export class SubscriptionRenewalsController {
     }
   }
 
-  @Post('subscription-renewals/:id/outcome')
-  @HttpCode(HttpStatus.OK)
+  @Post('subscription-renewals/cancellations')
   @RequireRoles('IT_ADMIN')
   @ApiOperation({
-    operationId: 'subscriptionRenewalRecordOutcome',
-    summary: 'Record the outcome of a renewal decided before (legacy)',
+    operationId: 'subscriptionRenewalCancel',
+    summary: 'Record the result of cancelling a subscription period',
   })
   @ApiSuccessResponse(SubscriptionRenewalResponseDto, {
+    status: HttpStatus.CREATED,
     message: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
     description:
-      'Legacy: only for a case a head decided before the one-write renewal (state DECIDED). Record a new result with POST /subscription-renewals. The IT Admin records what happened outside the system. A vendor refusal or different outcome requires proof files and may include a note. Vendor outcomes that differ from the decision or are still unconfirmed leave a follow-up open. A confirmed new period continues the old one once. Eligible seats carry from the latest of the new period start, seat start and grant day. The system refuses the continuation while more seats are held than the new period buys. A cancellation as decided requires every seat taken back first. The system records savings for an outcome as decided when the new period has the same length and costs less in total. Nothing creates a budget commitment.',
+      'The responsible IT Admin records cancellation at the adjustment point. If the vendor cancelled as decided, confirm data export and transfer of administration. If the vendor continued the subscription, give the next period and evidence of its outcome.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
@@ -258,10 +255,13 @@ export class SubscriptionRenewalsController {
     NOT_FOUND,
     {
       status: HttpStatus.CONFLICT,
-      description:
-        'The case is not waiting for its outcome (SUBSCRIPTION_RENEWAL.NOT_AWAITING_OUTCOME); more seats are held than the new period buys, or a cancelled subscription still has seats (SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED, details.seatsInUse, details.quantity); a seat to carry has an open task (SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS); the new period cannot be recorded as the continuation, for example the period was already continued, or its unit price is not in dong: a price is entered in dong only (SUBSCRIPTION_RENEWAL.PERIOD_REFUSED, details.reason ALREADY_RENEWED, PRICE_NOT_VND and the others; details.planId names the plan when details.reason is APPLICATION_RETIRED). PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null after a concurrent insert). Nothing is written.',
+      description: 'The subscription cannot be cancelled or the resulting period cannot be recorded.',
       examples: [
-        EXAMPLES.NOT_AWAITING_OUTCOME,
+        EXAMPLES.NOT_RENEWABLE,
+        EXAMPLES.CONTRACT_DATA_INCOMPLETE,
+        EXAMPLES.BEFORE_ADJUSTMENT_POINT,
+        EXAMPLES.CANCEL_NOT_ALLOWED,
+        EXAMPLES.ALREADY_PROPOSED,
         EXAMPLES.EXCESS_NOT_REVOKED,
         EXAMPLES.SEATS_HAVE_OPEN_TASKS,
         EXAMPLES.PERIOD_REFUSED,
@@ -270,29 +270,25 @@ export class SubscriptionRenewalsController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description:
-        'A field is invalid (VALIDATION_ERROR), an outcome as decided fails to match the decision (SUBSCRIPTION_RENEWAL.OUTCOME_MISMATCH), proof files are missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or the price of the new period has decimals (MONEY_SCALE_EXCEEDED, details.allowedDecimals 0) or is out of range (MONEY_OUT_OF_RANGE). Both money errors identify nextPeriod.unitPrice in details.path.',
+      description: 'A field, evidence file, price, or cancellation outcome is invalid.',
       examples: [
         VALIDATION_EXAMPLE,
+        EXAMPLES.REDUCTION_AFTER_DEADLINE,
+        EXAMPLES.NEXT_PERIOD_REQUIRED,
         EXAMPLES.OUTCOME_MISMATCH,
+        EXAMPLES.LINES_REQUIRED,
+        EXAMPLES.QUANTITY_INVALID,
         EXAMPLES.FILE_REQUIRED,
         EXAMPLES.FILE_INVALID,
-        EXAMPLES.QUANTITY_INVALID,
-        EXAMPLES.LINES_REQUIRED,
         EXAMPLES.MONEY_SCALE_EXCEEDED,
         EXAMPLES.MONEY_OUT_OF_RANGE,
       ],
     },
   )
-  async recordOutcome(
-    @CurrentPrincipal() actor: AuthenticatedPrincipal,
-    @Param() params: SubscriptionRenewalIdParamDto,
-    @Body() body: SubscriptionRenewalOutcomeBodyDto,
-  ) {
+  async cancel(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: SubscriptionRenewalCancelBodyDto) {
     try {
-      const recorded = await this.outcomes.record(actor, params.id, body);
-
-      return { renewal: await this.views.detailOf(recorded, actor) };
+      const created = await this.records.record(actor, { ...body, choice: 'CANCEL' });
+      return { renewal: await this.views.detailOf(created, actor) };
     } catch (error) {
       throw toRenewalApiException(error);
     }

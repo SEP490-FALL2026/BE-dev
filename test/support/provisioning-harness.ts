@@ -1,3 +1,4 @@
+import { grantCompletionPath } from './provisioning-completion';
 import request from 'supertest';
 import { LicensingApi } from '../../src/modules/licensing/public/licensing.api';
 import { GrantRequestGateHook } from '../../src/modules/licensing/public/licensing.extension-points';
@@ -143,11 +144,22 @@ export class ProvisioningHarness extends SeatHarness {
     request(this.server()).post('/api/v1/provisioning-tasks').set(this.as(account)).send(body);
   claim = (id: string, account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/provisioning-tasks/${id}/claim`).set(this.as(account));
-  complete = (id: string, body: object, account: ApiAccount = this.it1) =>
+  complete = (
+    id: string,
+    body: object,
+    account: ApiAccount = this.it1,
+    route?: Parameters<typeof grantCompletionPath>[2],
+  ) =>
     request(this.server())
-      .post(`/api/v1/provisioning-tasks/${id}/complete`)
+      .post(grantCompletionPath(id, body, route))
       .set(this.as(account))
       .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
+  completeInternal = (id: string, body: object, account: ApiAccount = this.it1) =>
+    this.complete(id, body, account, 'internal-completion');
+
+  completeExtension = (id: string, body: object, account: ApiAccount = this.it1) =>
+    this.complete(id, body, account, 'extension-completion');
+
   fail = (id: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/provisioning-tasks/${id}/report-failure`).set(this.as(account)).send(body);
   getTask = (id: string, account: ApiAccount = this.it1) =>

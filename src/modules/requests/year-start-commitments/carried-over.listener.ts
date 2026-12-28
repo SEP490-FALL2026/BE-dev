@@ -43,4 +43,8 @@ export class CarriedOverListener implements CarriedOverContribution, OnModuleIni
       tx,
     );
   }
+
+  lateGrantCarriesOf(year: number, tx?: DbTx) {
+    return this.carried.lateGrantCarriesOf(year, tx);
+  }
 }

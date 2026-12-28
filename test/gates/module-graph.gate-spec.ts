@@ -90,6 +90,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'BudgetsModule: PurchaseInvoiceFactsHook',
   // G4 (ADR-0013): the catalog facade licensing reads the seat targets (subscription or internal plan) through.
   'CatalogModule: CatalogApi',
+  // I1 and I2 read the workspaces of seat subscriptions through this public API.
+  'CatalogModule: WorkspaceApi',
   // B2D-01 (`US-04-13` AC-15): the usage module reads which applications rest on a contract through this facade, to show their sources at the contract.
   'CatalogModule: CatalogContractApi',
   // X-IT.2: what an IT Admin answers for in the catalog (subscriptions and applications), counted and handed over by the hand-over of personnel.
@@ -265,6 +267,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // RC-1 (QĐ-111y, R-29): the extension point the review of the accounts at the vendor adds its listener to — a case of an invoice that differs closed as a suspicion (public/requests.extension-points.ts).
   'RequestsModule: InvoiceDiscrepancyReferralListeners',
   'RequestsModule: PurchaseInvoiceReconciliationSnapshotHook',
+  // F9: personnel contributes transfer snapshots to the ordered year-start catch-up in requests.
+  'RequestsModule: YearStartTransferReader',
   // The two entry services of `pnpm ops:recover` (Q6; E7): the holder's own account, and the role transfer.
   'IdentityAccessRecoveryCliModule: HolderRecoveryApi',
   'IdentityAccessRecoveryCliModule: RoleTransferRecoveryApi',

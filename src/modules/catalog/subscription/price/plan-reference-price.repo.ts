@@ -91,18 +91,20 @@ export class PlanReferencePriceRepo {
       planId: string;
       provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
       monthlyUnitPriceMinor: bigint | null;
+      referenceCommitmentMonths: number | null;
     }>
   > {
     if (planIds.length === 0) return [];
     const rows = await (tx ?? this.prisma).plan.findMany({
       where: { id: { in: [...planIds] } },
-      select: { id: true, provisioningType: true, referencePriceMinor: true },
+      select: { id: true, provisioningType: true, referencePriceMinor: true, referenceCommitmentMonths: true },
     });
 
     return rows.map((row) => ({
       planId: row.id,
       provisioningType: row.provisioningType,
       monthlyUnitPriceMinor: row.referencePriceMinor ?? null,
+      referenceCommitmentMonths: row.referenceCommitmentMonths,
     }));
   }
 }

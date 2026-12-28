@@ -300,7 +300,7 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
     await h.claim(opened.taskId).expect(200);
 
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${opened.taskId}/seat-revocation`)
       .set(h.as(h.it1))
       .send({
         evidenceDocumentIds: [
@@ -310,7 +310,7 @@ describe('the day a transfer takes effect (integration, real PostgreSQL)', () =>
             purpose: 'PROVISIONING_EVIDENCE',
           }),
         ],
-        completion: 'ACCOUNT_REMOVED',
+        outcome: 'ACCOUNT_REMOVED',
         evidence: 'Removed from the workspace',
       })
       .expect(200);

@@ -76,11 +76,8 @@ describe('workspaceGet and workspaceList live subscriptionCount (integration, re
         .post('/api/v1/subscriptions')
         .set(h.as(khoa))
         .send({
-          planId: planLive1,
+          lines: [{ planId: planLive1, quantity: 1, monthlyUnitPrice: { amount: '500000', currency: 'VND' } }],
           workspaceId: ws.id,
-          kind: 'TERM',
-          purchasedQuantity: 1,
-          unitPrice: { amount: '500000', currency: 'VND' },
           billingCycle: 'MONTHLY',
           commitmentTermMonths: 1,
           startDate: addDays(today, -28),
@@ -125,9 +122,8 @@ describe('workspaceGet and workspaceList live subscriptionCount (integration, re
       .post('/api/v1/subscriptions')
       .set(h.as(khoa))
       .send({
-        planId: planLive2,
+        lines: [{ planId: planLive2, quantity: 1 }],
         workspaceId: ws.id,
-        kind: 'TERM',
         startDate: today,
       })
       .expect(201);

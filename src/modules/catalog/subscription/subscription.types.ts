@@ -251,19 +251,13 @@ export type ExpiryState = 'SOON' | 'EXPIRED';
 
 export interface DeclareSubscriptionLineInput {
   planId: string;
-  monthlyUnitPrice: { amount: string; currency: string };
-  quantity: number;
+  monthlyUnitPrice?: { amount: string; currency: string };
+  quantity?: number;
   minimumSeats?: number;
 }
 
 export interface DeclareSubscriptionInput {
-  planId?: string;
-  lines?: DeclareSubscriptionLineInput[];
-  kind: SubscriptionKind;
-  purchasedQuantity?: number;
-  /** The unit price in dong (`QĐ-111an`); another currency is refused with SubscriptionPriceNotVndError. */
-  unitPrice?: { amount: string; currency: string };
-  monthlyUnitPrice?: { amount: string; currency: string };
+  lines: DeclareSubscriptionLineInput[];
   /** The price the vendor quoted in another currency, only kept beside the price in dong (R-44). */
   originalPrice?: { amount: string; currency: string };
   billingCycle?: BillingCycle;
@@ -275,7 +269,6 @@ export interface DeclareSubscriptionInput {
   noticePeriodDays?: number;
   autoRenew?: boolean;
   allowsMidTermReduction?: boolean;
-  vendorMinimumSeats?: number;
   /** The workspace the subscription is held in; left out, the default of the vendor for a plan the company administers there. */
   workspaceId?: string;
   seatCounting?: SeatCounting;

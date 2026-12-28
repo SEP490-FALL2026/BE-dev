@@ -1,3 +1,4 @@
+import { subscriptionFixtureBody } from '../../support/builders/catalog.builder';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { SubscriptionHttpHarness, type SubscriptionWire, VND_1_2M } from '../../support/subscription-http-harness';
@@ -131,7 +132,7 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
       await request(server())
         .post('/api/v1/subscriptions')
         .set(asSuperAdmin)
-        .send({ planId, kind: 'TERM' })
+        .send(subscriptionFixtureBody({ planId, kind: 'TERM' }))
         .expect(403);
       await request(server())
         .patch(`/api/v1/subscriptions/${created.id}`)
@@ -154,7 +155,7 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
       const before = await n('subscriptions');
 
       expect(codeOf(await create({ planId: internal.planId, kind: 'TERM' }).expect(422))).toBe(
-        'SUBSCRIPTION.PLAN_HAS_NO_SUBSCRIPTION',
+        'SUBSCRIPTION_LINE.PLAN_NOT_K2',
       );
       expect(codeOf(await create({ planId: randomUUID(), kind: 'TERM' }).expect(422))).toBe(
         'SUBSCRIPTION.PLAN_NOT_FOUND',
@@ -178,7 +179,7 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
       const { planId } = await plan();
       const before = await n('subscriptions');
 
-      const response = await create({ planId, kind: 'TERM', ...extra }).expect(422);
+      const response = await create({ planId, kind: 'TERM', purchasedQuantity: 1, ...extra }).expect(422);
 
       expect(codeOf(response)).toBe('SUBSCRIPTION.DATES_INVALID');
       expect(detailsOf(response)).toEqual({ reason });
@@ -215,9 +216,9 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
       expect(codeOf(await patch(randomUUID(), { autoRenew: true }).expect(404))).toBe('SUBSCRIPTION.NOT_FOUND');
       expect(
         codeOf(
-          await patch(randomUUID(), { purchasedQuantity: 1, expectedUpdatedAt: new Date().toISOString() }).expect(409),
+          await patch(randomUUID(), { purchasedQuantity: 1, expectedUpdatedAt: new Date().toISOString() }).expect(422),
         ),
-      ).toBe('SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER');
+      ).toBe('VALIDATION_ERROR');
       expect(codeOf(await complete(randomUUID()).expect(404))).toBe('SUBSCRIPTION.NOT_FOUND');
       expect(codeOf(await patch(created.id, {}).expect(422))).toBe('SUBSCRIPTION.UPDATE_EMPTY');
       for (const body of [

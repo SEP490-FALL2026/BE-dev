@@ -1,3 +1,4 @@
+import { subscriptionFixtureBody } from '../../support/builders/catalog.builder';
 import request from 'supertest';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
 import {
@@ -293,11 +294,13 @@ describe('the onboarding checklist over HTTP (integration, real PostgreSQL)', ()
     await request(server())
       .post('/api/v1/subscriptions')
       .set(as(it1))
-      .send({
-        planId: (plan.body as { data: { id: string } }).data.id,
-        kind: 'TERM',
-        purchasedQuantity: 100,
-      })
+      .send(
+        subscriptionFixtureBody({
+          planId: (plan.body as { data: { id: string } }).data.id,
+          kind: 'TERM',
+          purchasedQuantity: 100,
+        }),
+      )
       .expect(201);
 
     const [, , contracts, seats] = await steps();

@@ -49,6 +49,7 @@ export class BudgetAdjustmentApplyService {
       amountMinor: adjustment.amountMinor,
       currency: adjustment.currency,
       madeByEmployeeId: adjustment.createdByEmployeeId,
+      deciderRole: 'FINANCE',
       now,
     });
     await this.thresholds.settle(tx, watch, now);

@@ -17,6 +17,7 @@ export interface SourceWire {
 
 export interface UsageImportWire {
   id: string;
+  workspace: { id: string; name: string } | null;
   sourceId: string;
   status: string;
   previewVersion: number;
@@ -148,13 +149,14 @@ export class UsageHarness extends SeatHarness {
   uploadReport(
     sourceId: string,
     bytes: Buffer | null,
-    fields: { coverageFrom?: string; coverageTo?: string } = {},
+    fields: { coverageFrom?: string; coverageTo?: string; workspaceId?: string } = {},
     account: ApiAccount = this.it1,
     fileName = 'report.csv',
   ) {
     let call = request(this.server()).post('/api/v1/usage-imports').set(this.as(account)).field('sourceId', sourceId);
     if (fields.coverageFrom) call = call.field('coverageFrom', fields.coverageFrom);
     if (fields.coverageTo) call = call.field('coverageTo', fields.coverageTo);
+    if (fields.workspaceId) call = call.field('workspaceId', fields.workspaceId);
     if (bytes) call = call.attach('file', bytes, fileName);
 
     return call;
@@ -163,7 +165,7 @@ export class UsageHarness extends SeatHarness {
   async previewReport(
     sourceId: string,
     bytes: Buffer,
-    fields: { coverageFrom?: string; coverageTo?: string } = {},
+    fields: { coverageFrom?: string; coverageTo?: string; workspaceId?: string } = {},
   ): Promise<UsageImportWire> {
     return this.dataOf<UsageImportWire>(await this.uploadReport(sourceId, bytes, fields).expect(201));
   }

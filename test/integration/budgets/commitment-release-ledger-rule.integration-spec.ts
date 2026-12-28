@@ -110,7 +110,7 @@ describe('a commitment goes back once for the transfer of its right, by its own 
     );
     await h.claim(opened.taskId).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${opened.taskId}/seat-revocation`)
       .set(h.as(h.it1))
       .send({
         evidenceDocumentIds: [
@@ -120,7 +120,7 @@ describe('a commitment goes back once for the transfer of its right, by its own 
             purpose: 'PROVISIONING_EVIDENCE',
           }),
         ],
-        completion: 'ACCOUNT_REMOVED',
+        outcome: 'ACCOUNT_REMOVED',
         evidence: 'Removed from the workspace',
       })
       .expect(200);

@@ -78,7 +78,6 @@ describe('the body of a subscription the dataset declares', () => {
     expect(body).not.toHaveProperty('purchasedQuantity');
     expect(body).not.toHaveProperty('noticeDeadline');
     expect(body).toMatchObject({
-      kind: 'TERM',
       billingCycle: 'ANNUAL',
       commitmentTermMonths: 12,
       minimumSeatsTotal: 2,
@@ -90,7 +89,7 @@ describe('the body of a subscription the dataset declares', () => {
     });
   });
 
-  it('commits to a year that renews on the day the fixture says, and sets vendorMinimumSeats when the fixture names one', () => {
+  it('commits to a year that renews on the day the fixture says, and sets the line minimum when the fixture names one', () => {
     expect(subscriptionBody(ctx, { ...ANNUAL, renewalInDays: undefined }, 'plan-1')).toMatchObject({
       billingCycle: 'ANNUAL',
       commitmentTermMonths: 12,
@@ -103,24 +102,24 @@ describe('the body of a subscription the dataset declares', () => {
       ),
     ).toMatchObject({
       billingCycle: 'ANNUAL',
-      purchasedQuantity: 50,
-      vendorMinimumSeats: 50,
-      monthlyUnitPrice: { amount: '150000', currency: 'VND' },
-      unitPrice: { amount: '1800000', currency: 'VND' },
+      lines: [
+        { planId: 'plan-1', quantity: 50, minimumSeats: 50, monthlyUnitPrice: { amount: '150000', currency: 'VND' } },
+      ],
     });
   });
 
   it('writes the price in dong for monthly (Jira 212k, QĐ-119e) and annual plans', () => {
     const jira = subscriptionBody(ctx, subscription('jira'), 'plan-1');
     expect(jira).toMatchObject({
-      monthlyUnitPrice: { amount: '212000', currency: 'VND' },
-      unitPrice: { amount: '212000', currency: 'VND' },
+      lines: [{ planId: 'plan-1', monthlyUnitPrice: { amount: '212000', currency: 'VND' } }],
     });
     expect(jira).not.toHaveProperty('originalPrice');
     const original = subscriptionBody(ctx, subscription('github'), 'plan-1');
     expect(original).toMatchObject({ originalPrice: { amount: '4.00', currency: 'USD' } });
     const annual = subscriptionBody(ctx, ANNUAL, 'plan-1');
-    expect(annual).toMatchObject({ monthlyUnitPrice: { amount: '316667', currency: 'VND' } });
+    expect(annual).toMatchObject({
+      lines: [{ planId: 'plan-1', monthlyUnitPrice: { amount: '316667', currency: 'VND' } }],
+    });
     expect(annual).not.toHaveProperty('unitPrice');
   });
 
@@ -153,8 +152,9 @@ describe('the workspace profile the dataset records for the plans that need admi
           SHARED_DEMO_V5.subscriptions.some((s) => s.plan === p.key || s.lines?.some((l) => l.plan === p.key)) ||
           SHARED_DEMO_V5.lots.some((lot) => lot.plan === p.key),
       );
-    expect(needing).toHaveLength(10);
+    expect(needing).toHaveLength(11);
     expect(needing.map((p) => p.key)).toContain('claude-team-standard');
+    expect(needing.map((p) => p.key)).toContain('canva-business-annual');
     for (const needed of needing) {
       const body = workspaceProfileBody(ctx, needed)!;
       const responsible = (SHARED_DEMO_V5.subscriptions.find(
@@ -282,7 +282,11 @@ describe('the days of a subscription counted from the day of the seed (T5)', () 
   );
 
   it('gives the eight monthly K2 plans a payment day 20 days away, except Canva and GitHub (5 days: their point of adjustment has come)', () => {
-    for (const subscription of SHARED_DEMO_V5.subscriptions) {
+    const monthlySubscriptions = SHARED_DEMO_V5.subscriptions.filter(
+      (subscription) => subscription.billingCycle === 'MONTHLY',
+    );
+    expect(monthlySubscriptions).toHaveLength(8);
+    for (const subscription of monthlySubscriptions) {
       expect(subscription.renewalInDays).toBe(['canva', 'github'].includes(subscription.key) ? 5 : 20);
     }
   });
@@ -297,7 +301,7 @@ describe('the workspace profiles of the plans of the dataset', () => {
   it('records a profile for each K2 plan with a subscription, and none for the K1 and K4 with no console plans', () => {
     const withProfile = plans.filter((plan) => workspaceProfileBody(ctx, plan) !== null).map((plan) => plan.key);
 
-    expect(withProfile).toHaveLength(10);
+    expect(withProfile).toHaveLength(11);
     for (const key of ['chatgpt-plus', 'm365-office-2024', 'm365-visio-2024']) expect(withProfile).not.toContain(key);
   });
 

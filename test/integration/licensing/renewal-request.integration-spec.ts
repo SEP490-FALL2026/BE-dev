@@ -113,7 +113,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
       )
     ).rows;
     await h.claim(task.id).expect(200);
-    await h.complete(task.id, { evidence: 'Extended with the vendor' }).expect(200);
+    await h.completeExtension(task.id, { evidence: 'Extended with the vendor' }).expect(200);
   };
 
   describe('a request of its own, which approval turns into the record that follows (AC-1)', () => {

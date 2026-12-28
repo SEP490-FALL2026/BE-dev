@@ -139,7 +139,7 @@ describe('the money held for the old rights of a transfer goes back once, the da
     );
     await h.claim(opened.taskId).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${opened.taskId}/seat-revocation`)
       .set(h.as(h.it1))
       .send({
         evidenceDocumentIds: [
@@ -149,7 +149,7 @@ describe('the money held for the old rights of a transfer goes back once, the da
             purpose: 'PROVISIONING_EVIDENCE',
           }),
         ],
-        completion: 'ACCOUNT_REMOVED',
+        outcome: 'ACCOUNT_REMOVED',
         evidence: 'Removed from the workspace',
       })
       .expect(200);
@@ -236,7 +236,7 @@ describe('the money held for the old rights of a transfer goes back once, the da
     );
     await h.claim(opened.taskId).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${opened.taskId}/seat-revocation`)
       .set(h.as(h.it1))
       .send({
         evidenceDocumentIds: [
@@ -246,7 +246,7 @@ describe('the money held for the old rights of a transfer goes back once, the da
             purpose: 'PROVISIONING_EVIDENCE',
           }),
         ],
-        completion: 'ACCOUNT_REMOVED',
+        outcome: 'ACCOUNT_REMOVED',
         evidence: 'Removed from the workspace',
       })
       .expect(200);

@@ -100,6 +100,18 @@ export function preflightOf(input: {
  * What the counted seats say of the choice (`SBF-20` §4.4 step 6): the problem of the rule of the seats needed with the numbers the IT Admin reads
  * to count again (`QĐ-104d`); null when the choice is the one the count asks for.
  */
+export function cancellationDetailsOf(counts: SeatsNeededCounts) {
+  return {
+    seatsNeeded: counts.seatsNeeded,
+    emergencySeats: counts.emergencySeats,
+    heldPastRenewal: counts.heldPastRenewal,
+    pendingContinuations: counts.pendingContinuations,
+    approvedAwaitingGrant: counts.approvedAwaitingGrant,
+    activeSeatsToday: counts.activeSeatsToday,
+    openRequests: counts.openRequests,
+  };
+}
+
 export function countsRefusal(
   counts: SeatsNeededCounts,
   input: { choice: RenewalChoice; quantity: number | null },
@@ -109,15 +121,7 @@ export function countsRefusal(
   if (problem === 'CANCEL_NOT_ALLOWED') {
     return {
       problem,
-      details: {
-        seatsNeeded: counts.seatsNeeded,
-        emergencySeats: counts.emergencySeats,
-        heldPastRenewal: counts.heldPastRenewal,
-        pendingContinuations: counts.pendingContinuations,
-        approvedAwaitingGrant: counts.approvedAwaitingGrant,
-        activeSeatsToday: counts.activeSeatsToday,
-        openRequests: counts.openRequests,
-      },
+      details: cancellationDetailsOf(counts),
     };
   }
   return {
@@ -166,7 +170,7 @@ export function nextStartProblem(adjustment: PeriodAdjustment, startDate: Busine
 
 /**
  * The case that already stands for the period (`SBF-20` §4.4 step 7, R2-1): the live case of the same deadline, or a case left `DECIDED` before
- * the one-write renewal, whose base date followed the old rule and still waits for its outcome (the route of the outcome closes it first). Null
+ * the one-write renewal, whose base date followed the old rule and still waits for its outcome. Null
  * when none does. A `STALE` case is not among the cases given.
  */
 export function existingCaseOf(cases: readonly RenewalRecord[], deadline: BusinessDate): RenewalRecord | null {
@@ -179,8 +183,8 @@ export function existingCaseOf(cases: readonly RenewalRecord[], deadline: Busine
 
 /**
  * The case of a cancellation decided before the one-write renewal that still waits for its outcome (`V-3`, `SBF-20` §4.4 step 7, R2-1). The company
- * still ends that subscription (`ending`), but the IT Admin must close the case first, on the route of the outcome, so a write or a read of the
- * adjustment answers it as `ALREADY_PROPOSED` with the case, before it answers `NOT_RENEWABLE` / `CANCELLED`, which is for a cancellation already
+ * still ends that subscription (`ending`), and the pending historical case takes precedence when a write or read of the
+ * adjustment answers `ALREADY_PROPOSED` with the case, before it answers `NOT_RENEWABLE` / `CANCELLED`, which is for a cancellation already
  * recorded as decided. Null when there is none.
  */
 export function decidedCancelOf(cases: readonly RenewalRecord[]): RenewalRecord | null {

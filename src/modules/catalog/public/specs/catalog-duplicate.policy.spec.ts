@@ -64,6 +64,14 @@ describe('duplicateOf (QĐ-111b: the same name or the same domain is the same so
     });
   });
 
+  it.each([
+    ['www.figma.com', 'figma.com'],
+    ['figma.com', 'www.figma.com'],
+  ])('matches %s against stored %s', (candidate, stored) => {
+    const entry = { ...figma, domains: [stored] };
+    expect(duplicateOf({ name: 'Another name', domains: [candidate] }, [entry])).toEqual({ entry, by: 'DOMAIN' });
+  });
+
   it('says NAME when both the name and a domain match: the name is the first thing a person typed', () => {
     expect(duplicateOf({ name: 'Figma', domains: ['figma.com'] }, entries)).toEqual({ entry: figma, by: 'NAME' });
   });

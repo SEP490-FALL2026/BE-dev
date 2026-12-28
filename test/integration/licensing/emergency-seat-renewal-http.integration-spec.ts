@@ -5,22 +5,23 @@ import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-
 import { NotificationsApi } from '../../../src/modules/notifications/public/notifications.api';
 import { emergencySeatFixture, insertEmergencySeat } from '../../support/emergency-seat-db';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { RenewalHarness, type RenewalUnit } from '../../support/renewal-harness';
+import { RenewalHarness } from '../../support/renewal-harness';
 
 describe('recording a renewal with an emergency seat over HTTP', () => {
   const h = new RenewalHarness();
-  let decider: RenewalUnit['head'];
 
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
-    decider = (await h.unit(0)).head;
   }, 300_000);
 
   afterAll(async () => h.stop());
   afterEach(() => jest.restoreAllMocks());
 
-  async function moveBeforeLateRenewal(fixture: Awaited<ReturnType<typeof emergencySeatFixture>>) {
+  async function moveBeforeLateRenewal(
+    fixture: Awaited<ReturnType<typeof emergencySeatFixture>>,
+    emergencyStartsOn?: string,
+  ) {
     const { subscriptionId, vendorId, world } = fixture;
     const destination = randomUUID();
     await h.ctx.sql.query(
@@ -34,10 +35,10 @@ describe('recording a renewal with an emergency seat over HTTP', () => {
         WHERE id = $1`,
       [subscriptionId, h.it1.employeeId],
     );
-    await insertEmergencySeat(h.ctx.sql, fixture);
+    await insertEmergencySeat(h.ctx.sql, fixture, { from: emergencyStartsOn });
     pretendBusinessToday(h.ctx.app, '2028-01-02');
     await request(h.server())
-      .patch(`/api/v1/subscriptions/${subscriptionId}`)
+      .post(`/api/v1/subscriptions/${subscriptionId}/workspace-change`)
       .set(h.as(h.it1))
       .send({ expectedUpdatedAt: await h.subscriptionVersionOf(subscriptionId), workspaceId: destination })
       .expect(200);
@@ -46,87 +47,76 @@ describe('recording a renewal with an emergency seat over HTTP', () => {
     return destination;
   }
 
-  it.each([
-    ['one-step', 3],
-    ['one-step', 2],
-    ['legacy outcome', 3],
-    ['legacy outcome', 2],
-  ] as const)(
-    'VD-42 records a late renewal after a workspace move through %s with %i seats',
-    async (route, quantity) => {
-      const fixture = await emergencySeatFixture(h.ctx.sql);
-      const { subscriptionId } = fixture;
-      await h.ctx.sql.query('UPDATE license_assignments SET granted_on = valid_from WHERE subscription_id = $1', [
-        subscriptionId,
-      ]);
-      const destination = await moveBeforeLateRenewal(fixture);
-      const body = {
-        outcome: quantity === 3 ? 'AS_DECIDED' : 'DIFFERENT',
-        evidenceDocumentIds: [await h.renewalEvidence()],
-        nextPeriod: {
-          billingCycle: 'ANNUAL',
-          purchasedQuantity: quantity,
-          unitPrice: { amount: '1000000', currency: 'VND' },
-          autoRenew: true,
-          allowsMidTermReduction: false,
-          startDate: '2028-01-01',
-          endDate: '2028-12-31',
-          noticeDeadline: '2028-12-01',
-        },
-      };
-      if (route === 'one-step') {
-        await h.propose({ ...body, subscriptionId, choice: 'RENEW', proposedQuantity: 3 }).expect(201);
-      } else {
-        const id = await h.legacyDecidedRenewal(subscriptionId, {
-          choice: 'RENEW',
-          quantity: 3,
-          decidedBy: decider,
-        });
-        await h.outcome(id, body).expect(200);
-      }
-      const { rows } = await h.ctx.sql.query(
-        `SELECT subscription_id, valid_from::text, valid_until::text, end_reason
+  it.each([3, 2])('VD-42 records a late renewal after a workspace move with %i seats', async (quantity) => {
+    const fixture = await emergencySeatFixture(h.ctx.sql);
+    const { subscriptionId } = fixture;
+    await h.ctx.sql.query('UPDATE license_assignments SET granted_on = valid_from WHERE subscription_id = $1', [
+      subscriptionId,
+    ]);
+    const destination = await moveBeforeLateRenewal(fixture);
+    const body = {
+      outcome: quantity === 3 ? 'AS_DECIDED' : 'DIFFERENT',
+      evidenceDocumentIds: [await h.renewalEvidence()],
+      nextPeriod: {
+        billingCycle: 'ANNUAL',
+        purchasedQuantity: quantity,
+        unitPrice: { amount: '1000000', currency: 'VND' },
+        autoRenew: true,
+        allowsMidTermReduction: false,
+        startDate: '2028-01-01',
+        endDate: '2028-12-31',
+        noticeDeadline: '2028-12-01',
+      },
+    };
+    await h.propose({ ...body, subscriptionId, choice: 'RENEW', proposedQuantity: 3 }).expect(201);
+    const { rows } = await h.ctx.sql.query(
+      `SELECT subscription_id, valid_from::text, valid_until::text, end_reason
        FROM workspace_emergency_seats WHERE workspace_id = $1 OR workspace_id = $2`,
-        [fixture.workspaceId, destination],
-      );
-      expect(rows).toEqual([
-        {
-          subscription_id: subscriptionId,
-          valid_from: '2027-01-10',
-          valid_until: '2028-01-01',
-          end_reason: 'WORKSPACE_CHANGED',
-        },
-      ]);
-      if (quantity === 3) {
-        const {
-          rows: [line],
-        } = await h.ctx.sql.query<{ subscription_id: string; monthly: string }>(
-          `SELECT l.subscription_id, l.monthly_unit_price_minor::text AS monthly
+      [fixture.workspaceId, destination],
+    );
+    expect(rows).toEqual([
+      {
+        subscription_id: subscriptionId,
+        valid_from: '2027-01-10',
+        valid_until: '2028-01-01',
+        end_reason: 'WORKSPACE_CHANGED',
+      },
+    ]);
+    if (quantity === 3) {
+      const {
+        rows: [line],
+      } = await h.ctx.sql.query<{ subscription_id: string; monthly: string }>(
+        `SELECT l.subscription_id, l.monthly_unit_price_minor::text AS monthly
            FROM subscription_lines l JOIN subscriptions s ON s.id = l.subscription_id WHERE s.renewed_from_id = $1`,
-          [subscriptionId],
-        );
-        const [cost] = await h.ctx.app
-          .get(SharedPoolLineFactsService)
-          .reviewLinesOfMonth('2028-01-01', line.subscription_id);
-        expect(cost.emergencySeatMinor).toBe(0n);
-        expect((cost.idleCostMinor ?? 0n) + (cost.emergencySeatMinor ?? 0n)).toBe(BigInt(line.monthly));
-      }
-    },
-  );
+        [subscriptionId],
+      );
+      const [cost] = await h.ctx.app
+        .get(SharedPoolLineFactsService)
+        .reviewLinesOfMonth('2028-01-01', line.subscription_id);
+      expect(cost.emergencySeatMinor).toBe(0n);
+      expect((cost.idleCostMinor ?? 0n) + (cost.emergencySeatMinor ?? 0n)).toBe(BigInt(line.monthly));
+    }
+  });
 
-  it('VD-42(c) trims the old workspace interval silently when the legacy renewal drops its line', async () => {
-    const fixture = await emergencySeatFixture(h.ctx.sql, { rights: 0 });
+  it('VD-42(c) trims the old workspace interval silently when the renewal drops its line', async () => {
+    const fixture = await emergencySeatFixture(h.ctx.sql, { rights: 0, seats: 0 });
     const { world, vendorId, workspaceId, subscriptionId, lineId } = fixture;
     const otherPlan = await world.plan(vendorId, 'Retained plan');
     const otherLine = await world.line(subscriptionId, workspaceId, otherPlan, { ledgerOpenedOn: '2027-01-01' });
     await world.adjust(otherLine, '2027-01-01', 2);
-    await moveBeforeLateRenewal(fixture);
-    const id = await h.legacyDecidedRenewal(subscriptionId, { choice: 'REDUCE', quantity: 2, decidedBy: decider });
+    await world.adjust(lineId, '2027-12-25', 3);
+    await moveBeforeLateRenewal(fixture, '2027-12-25');
     const notify = jest.spyOn(h.ctx.app.get(NotificationsApi), 'notifyInApp');
     const audit = jest.spyOn(h.ctx.app.get(AuditApi), 'record');
 
     await h
-      .outcome(id, {
+      .propose({
+        subscriptionId,
+        choice: 'REDUCE',
+        lines: [
+          { subscriptionLineId: lineId, quantity: 0 },
+          { subscriptionLineId: otherLine, quantity: 2 },
+        ],
         outcome: 'AS_DECIDED',
         nextPeriod: {
           billingCycle: 'ANNUAL',
@@ -141,7 +131,9 @@ describe('recording a renewal with an emergency seat over HTTP', () => {
           ],
         },
       })
-      .expect(200);
+      .expect((response) => {
+        if (response.status !== 201) throw new Error(JSON.stringify(response.body));
+      });
 
     expect(notify.mock.calls.map(([, event]) => event.code)).not.toContain('WORKSPACE_EMERGENCY_SEAT_ENDED');
     expect(audit.mock.calls.map(([, event]) => event.after?.endReason)).not.toContain('NO_NEXT_LINE');

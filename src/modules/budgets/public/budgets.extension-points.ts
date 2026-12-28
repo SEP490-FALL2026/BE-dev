@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Contributions } from '../../../core/extension/contributions';
 import { Hook } from '../../../core/extension/hook';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 
 // The points the budgets open for the contexts above them (ADR-0016, `core/extension`): they add to them or bind them from a
@@ -63,6 +64,15 @@ export interface CarriedOverRow {
   state: string;
 }
 
+export interface LateGrantCarry {
+  requestId: string;
+  costCenterId: string | null;
+  employeeId: string;
+  extraMonths: number;
+  amountMinor: bigint;
+  grantedOn: BusinessDate | null;
+}
+
 export function totalsOfRows(rows: readonly CarriedOverRow[], costCenterIds: readonly string[]) {
   const approved = new Map<string, bigint>();
   const pendingSpend = new Map<string, bigint>();
@@ -86,6 +96,7 @@ export interface CarriedOverContribution {
   carriedOverOf(costCenterIds: readonly string[], year: number, tx?: DbTx): Promise<Map<string, bigint>>;
   /** Every row of the organization that carries into `year` (`APPROVED` and `PENDING_SPEND`). */
   carriedOverRowsOf(year: number, tx?: DbTx): Promise<CarriedOverRow[]>;
+  lateGrantCarriesOf?(year: number, tx?: DbTx): Promise<LateGrantCarry[]>;
 }
 
 /** The contexts that tell the budgets what is carried over into a year. The answers are added up; with nobody added, nothing is carried over. */
@@ -116,6 +127,12 @@ export class CarriedOverContributions extends Contributions<CarriedOverContribut
     }
 
     return rows;
+  }
+
+  async lateGrantCarriesOf(year: number, tx?: DbTx): Promise<LateGrantCarry[]> {
+    const items: LateGrantCarry[] = [];
+    for (const source of this.all()) items.push(...((await source.lateGrantCarriesOf?.(year, tx)) ?? []));
+    return items;
   }
 
   /** Both `APPROVED` and `PENDING_SPEND` totals for `costCenterIds` in one pass over `rowsOf`. */
@@ -201,6 +218,7 @@ export interface CommitmentRequestFacts {
 /** A context that knows whether the request a commitment is held for has ended, so that Finance may let the remainder go. */
 export interface CommitmentReleaseGuard {
   canReleaseRemainder(requestId: string): Promise<boolean>;
+  openRequestIdsOf(requestIds: readonly string[], tx?: DbTx): Promise<ReadonlySet<string>>;
 }
 
 /**

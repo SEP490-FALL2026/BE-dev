@@ -65,7 +65,6 @@ describe('in-place plan switch DB constraints and wire (SPEC-S 2.0 S1)', () => {
       .post('/api/v1/subscriptions')
       .set(h.as(h.it1))
       .send({
-        kind: 'TERM',
         billingCycle: 'MONTHLY',
         commitmentTermMonths: 1,
         startDate: '2026-01-05',

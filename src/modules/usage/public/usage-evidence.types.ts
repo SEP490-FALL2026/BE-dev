@@ -13,6 +13,12 @@ export type EvidenceSourceKind = 'VENDOR' | 'COLLECTOR';
 export type RowMeaning = 'EVENT_LOG' | 'LAST_ACTIVITY' | 'ACTIVE_DATES' | 'ACTIVE_IN_WINDOW' | 'MEMBER_LIST';
 export type EvidenceMatchMethod = 'EXACT_EMAIL' | 'ACCOUNT_IDENTIFIER' | 'ALIAS_RULE' | 'MANUAL';
 
+export interface EvidenceWindow {
+  from: BusinessDate;
+  to: BusinessDate;
+  workspaceId: string | null;
+}
+
 /**
  * What one source says of one person, in days only: never the volume of use, the tokens or an event (`QĐ-101i`, `US-10-04` AC-10). The
  * days of activity are those no later report took over; being seen at all (`appeared`, an `AUTH_ONLY` event included) is not activity.
@@ -44,7 +50,7 @@ export interface EvidenceSource {
   /** The days the confirmed reports cover together (a vendor), or the first and the last day collected (a collector); null when there is none. */
   coverage: { from: BusinessDate; to: BusinessDate } | null;
   /** The days each confirmed report covers (a vendor), or the one run of the collector; the days between two reports are not covered. */
-  windows: Array<{ from: BusinessDate; to: BusinessDate }>;
+  windows: EvidenceWindow[];
   /** The days from the end of the coverage to the day of the request; null without coverage. */
   ageDays: number | null;
   /** The source is older than a source of its kind may be to conclude anything from its silence (7 days a vendor, 14 a collector). */
@@ -71,6 +77,7 @@ export interface UnmatchedEvidence {
 export interface ApplicationUsageEvidence {
   applicationId: string;
   asOf: BusinessDate;
+  servingWorkspaceIds: string[];
   /** The vendor sources with a confirmed report, and the collector when it collected anything of the application. */
   sources: EvidenceSource[];
   unmatchedIdentities: UnmatchedEvidence[];

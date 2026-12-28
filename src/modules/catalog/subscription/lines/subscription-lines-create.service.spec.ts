@@ -5,7 +5,6 @@ import type { AuditApi } from '../../../audit/public/audit.api';
 import type { LockedPlan, PlanFactsService } from '../../plan/plan-facts.service';
 import type { SubscriptionPeriodLinesService } from '../../subscription-line/subscription-period-lines.service';
 import type { SubscriptionPoolService } from '../pool/subscription-pool.service';
-import { SubscriptionLinesXorPlanError } from '../subscription.errors';
 import { toSubscriptionApiException } from '../subscription.http-errors';
 import { SubscriptionMultiLineService } from './subscription-lines.service';
 import type { SubscriptionPricingService } from '../subscription-pricing.service';
@@ -92,45 +91,6 @@ const baseRecord = (over: Partial<SubscriptionRecord> = {}): SubscriptionRecord 
 });
 
 describe('SubscriptionService lines[] & draft activation (W3-15)', () => {
-  it('refuses body having both lines and planId, or neither, with 422 SUBSCRIPTION.LINES_XOR_PLAN', async () => {
-    const tx = {} as DbTx;
-    const runner = { run: (work: (t: DbTx) => unknown) => Promise.resolve(work(tx)) } as unknown as TransactionRunner;
-    const service = new SubscriptionService(
-      {} as SubscriptionRepo,
-      {} as PlanFactsService,
-      { read: jest.fn(), readOriginal: jest.fn(), priceToday: jest.fn() } as unknown as SubscriptionPricingService,
-      { viewAll: jest.fn() } as unknown as SubscriptionViewService,
-      {
-        requireOrganizationId: jest.fn().mockResolvedValue('org-1'),
-        createForPeriod: jest.fn(),
-        activatePeriod: jest.fn(),
-        hasLines: jest.fn().mockResolvedValue(false),
-        declare: jest.fn(),
-      } as unknown as SubscriptionMultiLineService,
-      { requireItAdmin: jest.fn() } as unknown as SubscriptionPoolService,
-      { record: jest.fn() } as unknown as AuditApi,
-      runner,
-    );
-
-    const errBoth = await service
-      .declare(actor, {
-        planId: 'plan-a',
-        lines: [{ planId: 'plan-b', monthlyUnitPrice: { amount: '375000', currency: 'VND' }, quantity: 5 }],
-        kind: 'TERM',
-      } as never)
-      .catch((e: unknown) => e);
-    expect(errBoth).toBeInstanceOf(SubscriptionLinesXorPlanError);
-    const httpBoth = toSubscriptionApiException(errBoth) as {
-      getStatus: () => number;
-      getResponse: () => { code: string };
-    };
-    expect(httpBoth.getStatus()).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
-    expect(httpBoth.getResponse().code).toBe('SUBSCRIPTION.LINES_XOR_PLAN');
-
-    const errNeither = await service.declare(actor, { kind: 'TERM' } as never).catch((e: unknown) => e);
-    expect(errNeither).toBeInstanceOf(SubscriptionLinesXorPlanError);
-  });
-
   it('locks plans in ascending id order after workspace (5b -> 7), writes lines, and opens ledger on ACTIVE create', async () => {
     const lockOrder: string[] = [];
     const tx = {} as DbTx;
@@ -167,7 +127,7 @@ describe('SubscriptionService lines[] & draft activation (W3-15)', () => {
       {
         read: jest.fn((m: { amount: string }) => Promise.resolve({ amountMinor: BigInt(m.amount), currency: 'VND' })),
         readOriginal: jest.fn(),
-        priceToday: jest.fn().mockResolvedValue({ unitPrice: null, priceSnapshot: null }),
+        priceToday: jest.fn().mockResolvedValue({ unitPrice: { currency: 'VND' }, priceSnapshot: {} }),
       } as unknown as SubscriptionPricingService,
       periodLines,
       {
@@ -184,7 +144,6 @@ describe('SubscriptionService lines[] & draft activation (W3-15)', () => {
     const service = new SubscriptionService(
       {} as SubscriptionRepo,
       {} as PlanFactsService,
-      {} as SubscriptionPricingService,
       {
         viewAll: jest.fn().mockResolvedValue([{ id: 'sub-1' } as SubscriptionView]),
       } as unknown as SubscriptionViewService,
@@ -195,7 +154,6 @@ describe('SubscriptionService lines[] & draft activation (W3-15)', () => {
     );
 
     await service.declare(actor, {
-      kind: 'TERM',
       billingCycle: 'MONTHLY',
       commitmentTermMonths: 1,
       startDate: '2026-11-01',
@@ -241,7 +199,6 @@ describe('SubscriptionService lines[] & draft activation (W3-15)', () => {
         lookups: jest.fn().mockResolvedValue([planA]),
         lockExclusive: jest.fn().mockResolvedValue(planA),
       } as unknown as PlanFactsService,
-      { read: jest.fn(), readOriginal: jest.fn(), priceToday: jest.fn() } as unknown as SubscriptionPricingService,
       {
         viewAll: jest.fn().mockResolvedValue([{ id: 'sub-1' } as SubscriptionView]),
       } as unknown as SubscriptionViewService,
@@ -267,62 +224,6 @@ describe('SubscriptionService lines[] & draft activation (W3-15)', () => {
     expect(activatePeriod).toHaveBeenCalledWith(tx, active, 'emp-khoa');
   });
 
-  it('F-2: does not create a 0-price line when declaring a K2 draft without price', async () => {
-    const tx = {} as DbTx;
-    const runner = { run: (work: (t: DbTx) => unknown) => Promise.resolve(work(tx)) } as unknown as TransactionRunner;
-    const createForPeriod = jest.fn();
-    const unpricedDraft = baseRecord({
-      status: 'DRAFT',
-      purchasedQuantity: 5,
-      unitPrice: null,
-      monthlyUnitPriceMinor: null,
-      priceSnapshot: null,
-    });
-    const service = new SubscriptionService(
-      { insert: jest.fn().mockResolvedValue(unpricedDraft) } as unknown as SubscriptionRepo,
-      {
-        lookups: jest.fn().mockResolvedValue([planA]),
-        lockExclusive: jest.fn().mockResolvedValue(planA),
-      } as unknown as PlanFactsService,
-      {
-        read: jest.fn(),
-        readOriginal: jest.fn(),
-        priceToday: jest.fn().mockResolvedValue({ unitPrice: null, priceSnapshot: null }),
-      } as unknown as SubscriptionPricingService,
-      {
-        viewAll: jest.fn().mockResolvedValue([{ id: 'sub-1' } as SubscriptionView]),
-      } as unknown as SubscriptionViewService,
-      {
-        requireOrganizationId: jest.fn().mockResolvedValue('org-1'),
-        createForPeriod,
-        activatePeriod: jest.fn(),
-        hasLines: jest.fn().mockResolvedValue(false),
-        hasPricedLines: jest.fn().mockResolvedValue(false),
-        declare: jest.fn(),
-      } as unknown as SubscriptionMultiLineService,
-      {
-        workspaceFor: jest.fn().mockResolvedValue('ws-1'),
-        assertNoLiveDuplicate: jest.fn(),
-        assert: jest.fn(),
-        assertVendorAdmins: jest.fn(),
-        requireItAdmin: jest.fn(),
-      } as unknown as SubscriptionPoolService,
-      { record: jest.fn() } as unknown as AuditApi,
-      runner,
-    );
-
-    await service.declare(actor, {
-      planId: 'plan-b',
-      kind: 'TERM',
-      purchasedQuantity: 5,
-      billingCycle: 'MONTHLY',
-      commitmentTermMonths: 1,
-      startDate: '2026-11-01',
-    });
-
-    expect(createForPeriod).not.toHaveBeenCalled();
-  });
-
   it('F-2: refuses completing a draft without priced lines with 422 SUBSCRIPTION.STILL_DRAFT missing=[UNIT_PRICE]', async () => {
     const tx = {} as DbTx;
     const runner = { run: (work: (t: DbTx) => unknown) => Promise.resolve(work(tx)) } as unknown as TransactionRunner;
@@ -344,7 +245,6 @@ describe('SubscriptionService lines[] & draft activation (W3-15)', () => {
         lookups: jest.fn().mockResolvedValue([planA]),
         lockExclusive: jest.fn().mockResolvedValue(planA),
       } as unknown as PlanFactsService,
-      { read: jest.fn(), readOriginal: jest.fn(), priceToday: jest.fn() } as unknown as SubscriptionPricingService,
       { viewAll: jest.fn() } as unknown as SubscriptionViewService,
       {
         requireOrganizationId: jest.fn().mockResolvedValue('org-1'),

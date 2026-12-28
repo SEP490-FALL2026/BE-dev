@@ -248,7 +248,6 @@ describe('SubscriptionPoolService.assertVendorAdmins and assertActivation', () =
             workspaceId: 'ws-a',
           } as never,
           input: { renewalDate: null },
-          actor: { employeeId: 'it-1' } as never,
           organizationId: 'org-1',
         })
         .catch((e: unknown) => e);
@@ -271,7 +270,6 @@ describe('SubscriptionPoolService.assertVendorAdmins and assertActivation', () =
             workspaceId: 'ws-b',
           } as never,
           input: { workspaceId: 'ws-b' },
-          actor: { employeeId: 'it-1' } as never,
           organizationId: 'org-1',
         })
         .catch((e: unknown) => e);

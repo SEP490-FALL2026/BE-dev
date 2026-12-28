@@ -3,11 +3,9 @@ import { businessDate, responseBusinessDate } from '../../../infrastructure/http
 import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
-import { WITHDRAWAL_REASON_MAX_LENGTH } from '../license-key/license-key.policy';
 import { K1_CHECKLIST_CODES, K1_CHECKLIST_VARIANTS, REVOCATION_SOURCES } from '../public/licensing.types';
 import { EVIDENCE_FILES_MAX } from './evidence-files/provisioning-evidence-files.policy';
 import { ACTING_IT_ADMINS_MAX, EVIDENCE_MAX_LENGTH, FAILURE_REASON_MAX_LENGTH } from './provisioning.policy';
-import { REVOCATION_NOTE_MAX_LENGTH } from './revocation.policy';
 
 /**
  * Only the shape and a generous bound are checked here, and no field can carry a secret: a grant names the request, the
@@ -42,7 +40,7 @@ const K1_CHECKLIST_MAX_ITEMS = 10;
  * missing, not ticked or timed badly (`K1_CHECKLIST_INCOMPLETE`), ticked out of its order (`K1_CHECKLIST_OUT_OF_ORDER`), or one the variant does not
  * have (`COMPLETION_NOT_ALLOWED` on a revocation, `K1_CHECKLIST_NOT_ALLOWED` on a grant). Only the shape is checked here.
  */
-const k1ChecklistBodySchema = z.strictObject({
+export const k1ChecklistBodySchema = z.strictObject({
   items: z
     .array(
       z.strictObject({
@@ -55,18 +53,15 @@ const k1ChecklistBodySchema = z.strictObject({
   evidence: z.string().max(EVIDENCE_MAX_LENGTH).optional(),
 });
 
-export const completeBodySchema = z.strictObject({
+export const completionEvidenceShape = {
   evidenceDocumentIds: evidenceDocumentIdsField('PROVISIONING_EVIDENCE', EVIDENCE_FILES_MAX),
   evidence: z.string().max(EVIDENCE_MAX_LENGTH).default('').meta({ description: 'Optional note.' }),
-  /** K4 only, and then required: the free key of the store the seat is given (`QĐ-103d`); a purchased key is imported first. */
-  licenseKeyId: z.uuid().optional(),
-  /** K1 grant only, and then required (422 `PROVISIONING.K1_CHECKLIST_INCOMPLETE`): the two steps done, each with the instant it was done (`QĐ-111az`). */
-  k1Checklist: k1ChecklistBodySchema.optional(),
-});
+};
 export const failureBodySchema = z.strictObject({ reason: z.string().max(FAILURE_REASON_MAX_LENGTH).default('') });
 /** A hand-off carries nothing: it changes only the channel, and the evidence is asked when the manual work completes (`QĐ-90a`). */
 export const handOffBodySchema = z.strictObject({});
 export const closeFailedBodySchema = failureBodySchema;
+
 const COMPLETIONS = [
   'ACCOUNT_REMOVED',
   'ALREADY_GONE',
@@ -74,27 +69,6 @@ const COMPLETIONS = [
   'OFF_SYSTEM_REVOKED',
   'KEY_DEACTIVATED',
 ] as const;
-
-/**
- * How a revocation was completed. Which way fits which kind of provisioning, which of the fields it needs (a K1 completion
- * needs the day the paid period ends and what is known of the access) and whether the evidence is enough are judged by the
- * policy and answer with their own codes; a note of evidence is never a password or a key.
- */
-export const revocationCompletionBodySchema = z.strictObject({
-  evidenceDocumentIds: evidenceDocumentIdsField('PROVISIONING_EVIDENCE', EVIDENCE_FILES_MAX),
-  completion: z.enum(COMPLETIONS),
-  evidence: z.string().max(EVIDENCE_MAX_LENGTH).default('').meta({ description: 'Optional note.' }),
-  note: z.string().max(REVOCATION_NOTE_MAX_LENGTH).optional().meta({ description: 'Optional confirmation note.' }),
-  paidThroughOn: businessDate.optional(),
-  accessState: z.enum(['CUT', 'UNTIL_PAID_END']).optional(),
-  accessCutOn: businessDate.optional(),
-  accessEvidence: z.string().max(EVIDENCE_MAX_LENGTH).optional().meta({ description: 'Optional access cut note.' }),
-  /** K4 only, required for K4 (422 `REVOCATION.KEY_DISPOSITION_REQUIRED`): the key goes back to the store, or is withdrawn from it at once (`WITHDRAW`, with a reason). */
-  keyDisposition: z.enum(['RETURN_TO_STORE', 'WITHDRAW']).optional(),
-  withdrawalReason: z.string().max(WITHDRAWAL_REASON_MAX_LENGTH).optional(),
-  /** K1 only, and then required (422 `REVOCATION.K1_CHECKLIST_INCOMPLETE`): the steps done, each with the instant it was done (P25). */
-  k1Checklist: k1ChecklistBodySchema.optional(),
-});
 export const accessCutBodySchema = z.strictObject({
   evidenceDocumentIds: evidenceDocumentIdsField('ACCESS_CUT_EVIDENCE', EVIDENCE_FILES_MAX),
   accessCutOn: businessDate,
@@ -307,18 +281,22 @@ const pagination = z.strictObject({
 });
 
 export class GrantBodyDto extends createZodDto(grantBodySchema) {}
-export class CompleteBodyDto extends createZodDto(completeBodySchema) {}
 export class FailureBodyDto extends createZodDto(failureBodySchema) {}
 export class HandOffBodyDto extends createZodDto(handOffBodySchema) {}
 export class CloseFailedBodyDto extends createZodDto(closeFailedBodySchema) {}
-export class RevocationCompletionBodyDto extends createZodDto(revocationCompletionBodySchema) {}
 export class AccessCutBodyDto extends createZodDto(accessCutBodySchema) {}
 export class ListTasksQueryDto extends createZodDto(listTasksQuerySchema) {}
 export class TaskIdParamDto extends createZodDto(taskIdParamSchema) {}
 export class TaskResponseDto extends createZodDto(successEnvelopeSchema(z.strictObject({ task: taskSchema }))) {}
 export class GrantResponseDto extends createZodDto(
   successEnvelopeSchema(
-    z.strictObject({ task: taskSchema, warnings: z.array(z.enum(['DEPARTMENT_WITHOUT_IT_ADMIN'])) }),
+    z.strictObject({
+      task: taskSchema,
+      warnings: z.array(z.enum(['DEPARTMENT_WITHOUT_IT_ADMIN', 'SAME_PLAN_OTHER_WORKSPACE'])),
+      otherWorkspaces: z.array(z.strictObject({ id: z.uuid(), name: z.string() })).meta({
+        description: 'Named workspaces where the beneficiary already holds a personal seat for this K2 plan.',
+      }),
+    }),
   ),
 ) {}
 export class TaskPageResponseDto extends createZodDto(

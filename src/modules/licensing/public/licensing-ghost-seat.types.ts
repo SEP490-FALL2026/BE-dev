@@ -39,6 +39,7 @@ export interface RuleSeat {
   planId: string;
   applicationId: string;
   subscriptionId: string | null;
+  workspaceId: string | null;
   owningDepartmentId: string | null;
   provisioningType: ProvisioningKind;
   pricingModel: 'PER_SEAT' | 'FLAT_RATE' | 'CONCURRENT' | 'CONSUMPTION' | 'PER_HOST' | null;

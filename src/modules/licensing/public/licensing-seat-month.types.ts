@@ -1,5 +1,13 @@
 import type { BusinessDate } from '../../../core/business-date';
 
+/** The actual grant and recorded final day from the original grant task of an approved person. */
+export interface SeatTermOfRequest {
+  requestId: string;
+  employeeId: string;
+  grantedOn: BusinessDate | null;
+  expectedEndDate: BusinessDate | null;
+}
+
 /**
  * A seat of a pool of K2 seats on a subscription that is in force on some day of a month, as the cost of the month reads it (`SM-1`): who holds
  * it, the days it is in force, and the request that asked for it (the commitment of the seat is the one of that request).

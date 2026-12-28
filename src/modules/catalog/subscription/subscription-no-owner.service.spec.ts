@@ -8,7 +8,7 @@ import { SubscriptionChangeGuard } from './subscription-change-guard.service';
 import { SubscriptionChangeService } from './subscription-change.service';
 import type { SubscriptionPricingService } from './subscription-pricing.service';
 import type { SubscriptionViewService } from './subscription-view.service';
-import { SubscriptionService } from './subscription.service';
+import { SubscriptionMultiLineService } from './lines/subscription-lines.service';
 import type { SubscriptionRepo } from './subscription.repo';
 import type { SubscriptionRecord } from './subscription.types';
 
@@ -22,6 +22,7 @@ describe('QĐ-113g: no owning department on a subscription', () => {
     provisioningType: 'K2',
     applicationKind: 'SAAS',
     applicationStatus: 'ACTIVE',
+    tier: 'Team',
     pricingModel: 'PER_SEAT',
   };
   const stored = (over: Partial<SubscriptionRecord> = {}) =>
@@ -57,39 +58,32 @@ describe('QĐ-113g: no owning department on a subscription', () => {
   const pricing = {
     priceToday: jest.fn(() => Promise.resolve({ unitPrice: null, priceSnapshot: null })),
   } as unknown as SubscriptionPricingService;
-  const multiLineStub = {
-    requireOrganizationId: jest.fn(() => Promise.resolve('org-1')),
-    createForPeriod: jest.fn(),
-    activatePeriod: jest.fn(),
-    hasLines: jest.fn(() => Promise.resolve(false)),
-  };
   const lockDepartmentShared = jest.fn();
 
   beforeEach(() => jest.clearAllMocks());
 
   it('declares a subscription: it has no department and none is looked at', async () => {
     const insert = jest.fn(() => Promise.resolve(stored({})));
-    const service = new SubscriptionService(
+    const service = new SubscriptionMultiLineService(
       { insert } as unknown as SubscriptionRepo,
       {
-        lockExclusive: jest.fn(() => Promise.resolve(plan)),
-        lookups: jest.fn(() => Promise.resolve([plan])),
+        lockSharedMany: jest.fn().mockResolvedValue([plan]),
+        lookups: jest.fn().mockResolvedValue([plan]),
+        vendorIdsOf: jest.fn().mockResolvedValue(new Map([['plan-1', 'vendor-1']])),
       } as unknown as PlanFactsService,
       pricing,
-      view,
-      multiLineStub as never,
+      { requireOrganizationId: jest.fn().mockResolvedValue('org-1') } as unknown as SubscriptionPeriodLinesService,
       {
         assertNoLiveDuplicate: jest.fn(),
-        workspaceFor: jest.fn(() => Promise.resolve(null)),
+        workspaceFor: jest.fn().mockResolvedValue(null),
         assert: jest.fn(),
-        assertVendorAdmins: jest.fn(),
         requireItAdmin: jest.fn(),
       } as unknown as SubscriptionPoolService,
       audit,
       runner,
     );
-
-    await service.declare(actor, { planId: 'plan-1', kind: 'TERM' });
+    const lines = [{ planId: 'plan-1', quantity: 5 }];
+    await service.declare(actor, { lines }, lines);
 
     expect((insert.mock.calls as unknown[][])[0]?.[1]).not.toHaveProperty('ownerDepartmentId');
     expect(lockDepartmentShared).not.toHaveBeenCalled();
@@ -121,195 +115,5 @@ describe('QĐ-113g: no owning department on a subscription', () => {
     await service.update(actor, 'sub-1', { autoRenew: true }, stored().updatedAt);
 
     expect(update).toHaveBeenCalledWith(tx, 'sub-1', expect.objectContaining({ autoRenew: true }));
-  });
-
-  it('declares TERM with monthlyUnitPrice 500.000 ANNUAL -> stores monthly 500.000 and unit 6.000.000, and defaults commitmentTermMonths from plan', async () => {
-    const insert = jest.fn((_t: unknown, data: object) => Promise.resolve(stored({ ...data })));
-    const planWithCommitment = { ...plan, provisioningType: 'K2', referenceCommitmentMonths: 12 as const };
-    const priceService = {
-      read: jest.fn((money: { amount: string; currency: string }) =>
-        Promise.resolve({ amountMinor: BigInt(money.amount), currency: money.currency }),
-      ),
-      priceToday: jest.fn((_t: unknown, money: { amountMinor: bigint; currency: string } | null) =>
-        Promise.resolve(
-          money
-            ? {
-                unitPrice: { ...money, recordedOn: '2026-11-25' },
-                priceSnapshot: {
-                  rate: 10_000_000_000n,
-                  rateDate: '2026-11-25',
-                  rateSource: 'SAME_CURRENCY',
-                  reportingMinor: money.amountMinor,
-                  reportingCurrency: 'VND',
-                  exchangeRateId: null,
-                },
-              }
-            : { unitPrice: null, priceSnapshot: null },
-        ),
-      ),
-    } as unknown as SubscriptionPricingService;
-    const service = new SubscriptionService(
-      { insert } as unknown as SubscriptionRepo,
-      {
-        lockExclusive: jest.fn(() => Promise.resolve(planWithCommitment)),
-        lookups: jest.fn(() => Promise.resolve([planWithCommitment])),
-      } as unknown as PlanFactsService,
-      priceService,
-      view,
-      multiLineStub as never,
-      {
-        assertNoLiveDuplicate: jest.fn(),
-        workspaceFor: jest.fn(() => Promise.resolve(null)),
-        assert: jest.fn(),
-        assertVendorAdmins: jest.fn(),
-        requireItAdmin: jest.fn(),
-      } as unknown as SubscriptionPoolService,
-      audit,
-      runner,
-    );
-
-    await service.declare(actor, {
-      planId: 'plan-1',
-      kind: 'TERM',
-      purchasedQuantity: 5,
-      billingCycle: 'ANNUAL',
-      startDate: '2026-11-01',
-      monthlyUnitPrice: { amount: '500000', currency: 'VND' },
-    });
-
-    expect(insert).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({
-        commitmentTermMonths: 12,
-        responsibleItAdminEmployeeId: 'it-1',
-        monthlyUnitPriceMinor: 500_000n,
-        unitPrice: { amountMinor: 6_000_000n, currency: 'VND', recordedOn: '2026-11-25' },
-      }),
-    );
-  });
-
-  it('declares a K2 TERM with a monthly price of 0 as a DRAFT without a price (no price, as on a line)', async () => {
-    const insert = jest.fn((_t: unknown, data: object) => Promise.resolve(stored({ ...data })));
-    const k2 = { ...plan, provisioningType: 'K2', referenceCommitmentMonths: 12 as const };
-    const priceToday = jest.fn((_t: unknown, money: { amountMinor: bigint; currency: string } | null) =>
-      Promise.resolve(
-        money
-          ? {
-              unitPrice: { ...money, recordedOn: '2026-11-25' },
-              priceSnapshot: {
-                rate: 10_000_000_000n,
-                rateDate: '2026-11-25',
-                rateSource: 'SAME_CURRENCY',
-                reportingMinor: money.amountMinor,
-                reportingCurrency: 'VND',
-                exchangeRateId: null,
-              },
-            }
-          : { unitPrice: null, priceSnapshot: null },
-      ),
-    );
-    const service = new SubscriptionService(
-      { insert } as unknown as SubscriptionRepo,
-      {
-        lockExclusive: jest.fn(() => Promise.resolve(k2)),
-        lookups: jest.fn(() => Promise.resolve([k2])),
-      } as unknown as PlanFactsService,
-      {
-        read: jest.fn((money: { amount: string; currency: string }) =>
-          Promise.resolve({ amountMinor: BigInt(money.amount), currency: money.currency }),
-        ),
-        priceToday,
-      } as unknown as SubscriptionPricingService,
-      view,
-      multiLineStub as never,
-      {
-        assertNoLiveDuplicate: jest.fn(),
-        workspaceFor: jest.fn(() => Promise.resolve(null)),
-        assert: jest.fn(),
-        assertVendorAdmins: jest.fn(),
-        requireItAdmin: jest.fn(),
-      } as unknown as SubscriptionPoolService,
-      audit,
-      runner,
-    );
-
-    await service.declare(actor, {
-      planId: 'plan-1',
-      kind: 'TERM',
-      purchasedQuantity: 5,
-      billingCycle: 'ANNUAL',
-      startDate: '2026-11-01',
-      monthlyUnitPrice: { amount: '0', currency: 'VND' },
-    });
-
-    expect(priceToday).toHaveBeenCalledWith(tx, null);
-    expect(insert).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({ status: 'DRAFT', unitPrice: null, priceSnapshot: null, monthlyUnitPriceMinor: null }),
-    );
-  });
-
-  it('declares TERM with unitPrice 1.000.001 ANNUAL -> writes monthly 83.333 and derived unitPrice 999.996', async () => {
-    const insert = jest.fn((_t: unknown, data: object) => Promise.resolve(stored({ ...data })));
-    const priceService = {
-      read: jest.fn((money: { amount: string; currency: string }) =>
-        Promise.resolve({ amountMinor: BigInt(money.amount), currency: money.currency }),
-      ),
-      priceToday: jest.fn((_t: unknown, money: { amountMinor: bigint; currency: string } | null) =>
-        Promise.resolve(
-          money
-            ? {
-                unitPrice: { ...money, recordedOn: '2026-11-25' },
-                priceSnapshot: {
-                  rate: 10_000_000_000n,
-                  rateDate: '2026-11-25',
-                  rateSource: 'SAME_CURRENCY',
-                  reportingMinor: money.amountMinor,
-                  reportingCurrency: 'VND',
-                  exchangeRateId: null,
-                },
-              }
-            : { unitPrice: null, priceSnapshot: null },
-        ),
-      ),
-    } as unknown as SubscriptionPricingService;
-    const service = new SubscriptionService(
-      { insert } as unknown as SubscriptionRepo,
-      {
-        lockExclusive: jest.fn(() => Promise.resolve({ ...plan, referenceCommitmentMonths: 1 })),
-        lookups: jest.fn(() => Promise.resolve([{ ...plan, referenceCommitmentMonths: 1 }])),
-      } as unknown as PlanFactsService,
-      priceService,
-      view,
-      multiLineStub as never,
-      {
-        assertNoLiveDuplicate: jest.fn(),
-        workspaceFor: jest.fn(() => Promise.resolve(null)),
-        assert: jest.fn(),
-        assertVendorAdmins: jest.fn(),
-        requireItAdmin: jest.fn(),
-      } as unknown as SubscriptionPoolService,
-      audit,
-      runner,
-    );
-
-    await service.declare(actor, {
-      planId: 'plan-1',
-      kind: 'TERM',
-      purchasedQuantity: 5,
-      billingCycle: 'ANNUAL',
-      commitmentTermMonths: 12,
-      startDate: '2026-11-01',
-      unitPrice: { amount: '1000001', currency: 'VND' },
-    });
-
-    expect(insert).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({
-        responsibleItAdminEmployeeId: 'it-1',
-        monthlyUnitPriceMinor: 83_333n,
-        unitPrice: { amountMinor: 999_996n, currency: 'VND', recordedOn: '2026-11-25' },
-      }),
-    );
   });
 });
