@@ -299,9 +299,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       expect(await heldK1(subscriptionId)).toBe(1);
 
       const done = taskOf(
-        await h
-          .revoked(taskId, renewal({ ...leaving(), paidThroughOn, accessState: 'UNTIL_PAID_END' }))
-          .expect(200),
+        await h.revoked(taskId, renewal({ ...leaving(), paidThroughOn, accessState: 'UNTIL_PAID_END' })).expect(200),
       );
 
       expect(done).toMatchObject({
