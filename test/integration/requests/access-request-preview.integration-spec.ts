@@ -356,15 +356,17 @@ describe('requests over HTTP: the preview before sending (integration, real Post
 
       // 10 % deducted and 5 % not, of the price of the months counted (`BR-MF1-06`): in units of 1 000 000 × months a part is exact.
       const net = 1_000_000 * k2MonthsInBudgetYear(10);
+      const deductible = net / 10;
+      const nonDeductible = net / 20;
       expect(preview.costEstimate).toMatchObject({
         label: 'ESTIMATE',
         basis: 'PROFILE',
         preTax: { amount: String(net), currency: 'VND' },
-        tax: { amount: String(net * 0.15) },
-        deductibleTax: { amount: String(net * 0.1) },
-        nonDeductibleTax: { amount: String(net * 0.05) },
-        estimatedCost: { amount: String(net * 1.05) },
-        totalPayable: { amount: String(net * 1.15) },
+        tax: { amount: String(deductible + nonDeductible) },
+        deductibleTax: { amount: String(deductible) },
+        nonDeductibleTax: { amount: String(nonDeductible) },
+        estimatedCost: { amount: String(net + nonDeductible) },
+        totalPayable: { amount: String(net + deductible + nonDeductible) },
       });
       expect(await missingForFinance()).not.toContain(vendor.id);
     });

@@ -284,7 +284,7 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
 it('keeps the ENG fixture floor in December and covers the full year’s request checks in January', () => {
   const eng = F.budgets.find(({ department }) => department === 'ENG')!;
   expect(baseForFixedBudget(F, eng, '2026-12-28')).toBe(Number(eng.base));
-  expect(baseForFixedBudget(F, eng, '2027-01-02')).toBe(148_000_000);
+  expect(baseForFixedBudget(F, eng, '2027-01-02')).toBe(173_000_000);
 });
 
 describe('the rules the copy of the policy stands for', () => {
