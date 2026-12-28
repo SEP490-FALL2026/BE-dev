@@ -135,11 +135,12 @@ describe('the periods that have no invoice over PostgreSQL (PI-2, T-PI)', () => 
   /** The invoice of one month that `it1` submits for a request or a subscription. */
   const submitted = async (link: { requestId: string } | { subscriptionId: string }, month: string) => {
     numbers += 1;
+    const path = 'requestId' in link ? '/request' : '/subscription';
     const response = await request(h.server())
-      .post('/api/v1/purchase-invoices')
+      .post(`/api/v1/purchase-invoices${path}`)
       .set(h.as(h.it1))
       .send({
-        link,
+        ...link,
         vendorInvoiceNumber: `MP-${numbers}`,
         issuedOn: `${month}-11`,
         servicePeriodMonth: month,

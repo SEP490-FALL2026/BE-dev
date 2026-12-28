@@ -234,13 +234,19 @@ function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: strin
   };
 }
 
+export function invoiceRoute(spec: DemoInvoice): string {
+  if (spec.lot) return '/purchase-invoices/license-lot';
+  if (spec.request) return '/purchase-invoices/request';
+  return '/purchase-invoices/subscription';
+}
+
 export function invoiceBody(
   ctx: DemoRunContext,
   spec: DemoInvoice,
   documentId: string,
   subscriptionLineIds?: readonly string[],
 ) {
-  return { link: invoiceLink(ctx, spec, subscriptionLineIds), ...invoiceFields(ctx, spec, documentId) };
+  return { ...invoiceLink(ctx, spec, subscriptionLineIds), ...invoiceFields(ctx, spec, documentId) };
 }
 
 /** The PDF of the invoice: a full Vietnamese VAT invoice from the fictitious reseller matching DB figures. */
@@ -385,7 +391,7 @@ async function createInvoiceRow(
   const created = await ctx.api.call<InvoiceRow>(
     admin,
     'POST',
-    '/purchase-invoices',
+    invoiceRoute(spec),
     invoiceBody(ctx, spec, documentId, lineIds),
   );
   rows.push(created);

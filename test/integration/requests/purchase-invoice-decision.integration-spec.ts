@@ -101,9 +101,9 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
   /** An invoice the IT Admin submitted for the request: 3.840.000 đ, one seat at 15 USD, for month 11 of the year of the commitments. */
   const submitted = async (requestId: string, over: Record<string, unknown> = {}): Promise<Wire> => {
     numbers += 1;
-    const response = await api('post', '', h.it1)
+    const response = await api('post', '/request', h.it1)
       .send({
-        link: { requestId },
+        requestId,
         vendorInvoiceNumber: `PD-${numbers}`,
         issuedOn: h.today(),
         servicePeriodMonth: `${h.year}-11`,
@@ -526,9 +526,9 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
     );
     numbers += 1;
     const purchase = h.dataOf<Wire>(
-      await api('post', '', h.it1)
+      await api('post', '/subscription', h.it1)
         .send({
-          link: { subscriptionId: owned },
+          subscriptionId: owned,
           vendorInvoiceNumber: `PDS-${numbers}`,
           issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,
@@ -560,9 +560,9 @@ describe('Finance signs or returns a purchase invoice over PostgreSQL (integrati
     );
     numbers += 1;
     const purchase = h.dataOf<Wire>(
-      await api('post', '', h.it1)
+      await api('post', '/subscription', h.it1)
         .send({
-          link: { subscriptionId: pool },
+          subscriptionId: pool,
           vendorInvoiceNumber: `PDP-${numbers}`,
           issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,

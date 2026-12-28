@@ -69,10 +69,10 @@ describe('Slice H4: invoice discrepancy closure evidence & authorization (integr
     const caseSubId = await createSub();
     const inv = h.dataOf<{ id: string }>(
       await request(h.server())
-        .post('/api/v1/purchase-invoices')
+        .post('/api/v1/purchase-invoices/subscription')
         .set(h.as(h.it1))
         .send({
-          link: { subscriptionId: caseSubId },
+          subscriptionId: caseSubId,
           vendorInvoiceNumber: `H4-INV-${seq}`,
           issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,

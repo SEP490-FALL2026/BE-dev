@@ -91,13 +91,11 @@ describe('purchase invoice line-overlap & concurrency lock (integration; F-9)', 
   async function submitPeriodInvoice(subscriptionId: string, subscriptionLineIds?: string[], preparedDoc?: string) {
     const d = preparedDoc ?? (await docId());
     return request(h.server())
-      .post('/api/v1/purchase-invoices')
+      .post('/api/v1/purchase-invoices/subscription')
       .set(h.as(h.it1))
       .send({
-        link: {
-          subscriptionId,
-          ...(subscriptionLineIds ? { subscriptionLineIds } : {}),
-        },
+        subscriptionId,
+        ...(subscriptionLineIds ? { subscriptionLineIds } : {}),
         vendorInvoiceNumber: nextNum('F9'),
         issuedOn: h.today(),
         servicePeriodMonth: `${h.year}-11`,
@@ -114,7 +112,14 @@ describe('purchase invoice line-overlap & concurrency lock (integration; F-9)', 
 
   it('[Standard] then whole-period returns 422 PURCHASE_INVOICE.LINE_ALREADY_INVOICED with details.lineIds=[Standard]', async () => {
     const sub = await multiLineK2Subscription();
-    expect((await submitPeriodInvoice(sub.subscriptionId, [sub.standardLineId])).status).toBe(201);
+    const created = await submitPeriodInvoice(sub.subscriptionId, [sub.standardLineId]);
+    expect(created.status).toBe(201);
+    const createdId = (created.body as { data: { id: string } }).data.id;
+    const stored = await h.ctx.sql.query<{ subscription_line_ids: string[] }>(
+      `SELECT subscription_line_ids::text[] FROM purchase_invoices WHERE id = $1::uuid`,
+      [createdId],
+    );
+    expect(stored.rows[0].subscription_line_ids).toEqual([sub.standardLineId]);
 
     const whole = await submitPeriodInvoice(sub.subscriptionId);
     expect(whole.status).toBe(422);

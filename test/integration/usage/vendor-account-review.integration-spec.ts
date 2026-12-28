@@ -249,8 +249,8 @@ describe('the review of the accounts at the vendors over PostgreSQL (integration
       const submit = async (servicePeriodMonth: string): Promise<string> => {
         numbers += 1;
         const fileId = await proof(h.it1);
-        const sent = await purchases('post', '', h.it1).send({
-          link: { subscriptionId: pooled },
+        const sent = await purchases('post', '/subscription', h.it1).send({
+          subscriptionId: pooled,
           vendorInvoiceNumber: `RC2-${numbers}`,
           issuedOn: h.today(),
           servicePeriodMonth,

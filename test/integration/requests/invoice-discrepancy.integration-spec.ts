@@ -148,9 +148,10 @@ describe('cases of invoices that differ over PostgreSQL (integration; RC-1.1, T-
     over: Record<string, unknown> = {},
   ): Promise<string> => {
     numbers += 1;
-    const response = await purchases('post', '', h.it1)
+    const path = 'requestId' in link ? '/request' : '/subscription';
+    const response = await purchases('post', path, h.it1)
       .send({
-        link,
+        ...link,
         vendorInvoiceNumber: `RC-${numbers}`,
         issuedOn: h.today(),
         servicePeriodMonth: `${h.year}-11`,

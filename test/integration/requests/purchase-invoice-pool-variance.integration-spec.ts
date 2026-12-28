@@ -187,9 +187,9 @@ describe('K2 pool expected figures & SBF-11a variance over PostgreSQL (integrati
 
     // Period invoice with quantity=11 (triggers QUANTITY mismatch) and net=12,000,000 (20% > 5% triggers EXPECTED_AMOUNT)
     const periodPurchase = h.dataOf<PurchaseWire>(
-      await api('post', '', h.it1)
+      await api('post', '/subscription', h.it1)
         .send({
-          link: { subscriptionId: subId },
+          subscriptionId: subId,
           vendorInvoiceNumber: `W305-MERGED-${++numbers}`,
           issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,
@@ -337,9 +337,9 @@ describe('K2 pool expected figures & SBF-11a variance over PostgreSQL (integrati
       const k1PlanId = await h.planOf(k1SubId);
       const k1Req = await approvedRequest(k1PlanId, 'P-W305-K1');
       const k1Purchase = h.dataOf<PurchaseWire>(
-        await api('post', '', h.it1)
+        await api('post', '/request', h.it1)
           .send({
-            link: { requestId: k1Req.requestId },
+            requestId: k1Req.requestId,
             vendorInvoiceNumber: `W305-K1-${++numbers}`,
             issuedOn: `${h.year}-11-05`,
             servicePeriodMonth: `${h.year}-11`,

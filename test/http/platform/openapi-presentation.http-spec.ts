@@ -325,7 +325,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // D6 C adds workspace-change and cancellation and removes the historical outcome operation.
       // D6-J adds personalDataExport (GET /me/personal-data) and spendingApproverDashboardGet (GET /dashboards/spending-approver).
       // D6-I2 adds deviceUsageCorrectionCreate (POST /devices/{id}/usage-corrections).
-      expect(operations).toHaveLength(522);
+      // D6-B splits POST /purchase-invoices and /preview into eight typed operations (-2 + 8 = +6).
+      expect(operations).toHaveLength(528);
       expect(missing).toEqual([]);
     });
 
@@ -334,8 +335,14 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
         /RATE_MISSING|NO_RATE|EXCHANGE_RATE|exchange rate|at the rate|rate entered|rate missing|no rate for/i;
       const FX_OPERATION_IDS = new Set([
         'exchangeRateList',
-        'purchaseInvoicePreview',
-        'purchaseInvoiceSubmit',
+        'purchaseInvoicePreviewForRequest',
+        'purchaseInvoicePreviewForSubscription',
+        'purchaseInvoicePreviewForSeatPurchase',
+        'purchaseInvoicePreviewForLicenseLot',
+        'purchaseInvoiceSubmitForRequest',
+        'purchaseInvoiceSubmitForSubscription',
+        'purchaseInvoiceSubmitForSeatPurchase',
+        'purchaseInvoiceSubmitForLicenseLot',
         'purchaseInvoiceResubmit',
       ]);
       const fxPathPrefixes = new Set<string>();

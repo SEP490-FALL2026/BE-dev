@@ -68,11 +68,10 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
 
     return id;
   };
-  const form = (requestId: string, over: Record<string, unknown> = {}) => {
+  const form = (over: Record<string, unknown> = {}) => {
     numbers += 1;
 
     return {
-      link: { requestId },
       vendorInvoiceNumber: `PIR-${numbers}`,
       issuedOn: h.today(),
       servicePeriodMonth: `${h.year}-11`,
@@ -84,7 +83,7 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
     };
   };
   const submit = async (requestId: string, over: Record<string, unknown> = {}, account: ApiAccount = h.it1) =>
-    api('post', '', account).send({ ...form(requestId, over), documentIds: [await document(account)] });
+    api('post', '/request', account).send({ ...form(over), requestId, documentIds: [await document(account)] });
   const wire = (response: request.Response) => h.dataOf<Wire>(response);
 
   describe('after the Super Admin changes who answers for a subscription or a lot, the one who answers now takes over what was returned (QĐ-118f, Owner 28/11/2026)', () => {
@@ -109,8 +108,7 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
         .send({ reason: 'Thiếu hóa đơn thuế' })
         .expect(201);
     const resend = async (id: string, number: string, account: ApiAccount) => {
-      const rest: Record<string, unknown> = form(randomUUID(), { quantity: 10, vendorInvoiceNumber: number });
-      delete rest.link;
+      const rest: Record<string, unknown> = form({ quantity: 10, vendorInvoiceNumber: number });
 
       return api('post', `/${id}/resubmission`, account).send({ ...rest, documentIds: [await document(account)] });
     };
@@ -128,9 +126,9 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
         [owned],
       );
       const first = wire(
-        await api('post', '', h.it1)
+        await api('post', '/subscription', h.it1)
           .send({
-            ...form(randomUUID(), { link: { subscriptionId: owned }, quantity: 10, vendorInvoiceNumber: 'RESP-1' }),
+            ...form({ subscriptionId: owned, quantity: 10, vendorInvoiceNumber: 'RESP-1' }),
             documentIds: [await document()],
           })
           .expect(201),
@@ -166,9 +164,9 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
         [owned],
       );
       const kept = wire(
-        await api('post', '', h.it1)
+        await api('post', '/subscription', h.it1)
           .send({
-            ...form(randomUUID(), { link: { subscriptionId: owned }, quantity: 10, vendorInvoiceNumber: 'RESP-2' }),
+            ...form({ subscriptionId: owned, quantity: 10, vendorInvoiceNumber: 'RESP-2' }),
             documentIds: [await document()],
           })
           .expect(201),
@@ -188,9 +186,9 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
         [lot, h.seed.organizationId, plan4, h.it1.employeeId],
       );
       const first = wire(
-        await api('post', '', h.it1)
+        await api('post', '/license-lot', h.it1)
           .send({
-            ...form(randomUUID(), { link: { licenseLotId: lot }, quantity: 3, vendorInvoiceNumber: 'RESP-3' }),
+            ...form({ licenseLotId: lot, quantity: 3, vendorInvoiceNumber: 'RESP-3' }),
             documentIds: [await document()],
           })
           .expect(201),
@@ -213,9 +211,9 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
         [owned],
       );
       const kept = wire(
-        await api('post', '', h.it1)
+        await api('post', '/subscription', h.it1)
           .send({
-            ...form(randomUUID(), { link: { subscriptionId: owned }, quantity: 10, vendorInvoiceNumber: 'RESP-5' }),
+            ...form({ subscriptionId: owned, quantity: 10, vendorInvoiceNumber: 'RESP-5' }),
             documentIds: [await document()],
           })
           .expect(201),
