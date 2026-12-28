@@ -1,6 +1,6 @@
 # PROGRESS Đợt 6 lát I
 
-Nhánh `feat/d6-i1-workspace` dựng trên `74faf091e`. Cần gộp nền tích hợp sau F rồi chạy CI lại trước khi gộp vào `int/d6-dev`.
+I1/I2 gộp từ ứng viên `6b0155273` vào `int/d6-dev` tại `f17637a7d`, sau F3 `5d5859464`. [CI ứng viên 52219111488](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52219111488), [CI tích hợp 52232803139](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52232803139) và [nightly 52232811972](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52232811972) đều xanh.
 
 | Ca | Bằng chứng |
 | --- | --- |
@@ -13,7 +13,7 @@ Nhánh `feat/d6-i1-workspace` dựng trên `74faf091e`. Cần gộp nền tích 
 Kỳ vọng cũ P0-05 đổi theo SPEC I1 từ tự chọn giữa hai workspace sang 422. Ca mua AC-2 nay dựng hai thuê bao cùng workspace theo VD-I1e. Trên nền F3, VD-I1b bắt MUT-I1. VD-I1d và VD-I1f bắt MUT-I1b khi đếm cả gói. VD-I1e bắt MUT-I1b khi bỏ chặn mua. VD-I1g bắt MUT-I1c. Đã khôi phục mã sau mỗi phép thử.
 ## I3 — Phạm vi workspace của tệp usage
 
-Nhánh dựa trên bản đồng bộ 5B và mã I1/I2. Migration thêm `usage_imports.workspace_id` nullable và chỉ mục theo nguồn, workspace, trạng thái. Bản ghi cũ giữ giá trị null.
+I3 dựa trên bản đồng bộ 5B và mã I1/I2. Gộp từ ứng viên `ce7bf3315` vào `int/d6-dev` tại `6cc30526c`, sau `f17637a7d`. [CI ứng viên 52222104643](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52222104643), [CI tích hợp 52238594172](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52238594172) và [nightly 52238598835](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52238598835) đều xanh. Migration thêm `usage_imports.workspace_id` nullable và chỉ mục theo nguồn, workspace, trạng thái. Bản ghi cũ giữ giá trị null.
 
 Upload chọn workspace theo dòng thuê bao đang phục vụ hoặc seat K2 còn người giữ. Xác nhận dùng workspace đã lưu. Tệp roster và quy tắc ghi đè kỳ báo cáo dùng workspace hiệu lực. Danh sách, chi tiết và audit lưu thông tin workspace. G3/G4 tính độ bao phủ và độ cũ từ báo cáo của workspace của seat, đồng thời giữ ngày có hoạt động. Thông báo báo cáo cũ mang tên workspace khi ứng dụng có nhiều workspace.
 
