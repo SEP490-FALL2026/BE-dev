@@ -42,6 +42,9 @@ export interface SeatCoverage {
   /** The year its amount was worked out for, and how many months of that year the amount covers (null for a one-time price). */
   budgetYear: number | null;
   amountMonths: number | null;
+  /** Months held for this beneficiary by the year-start batch, when it recorded per-seat holds. */
+  yearStartMonths?: number;
+  grantedOn?: BusinessDate | null;
 }
 
 /**
@@ -177,19 +180,21 @@ export interface SeatReleaseBreakdown {
 
 const ZERO_BREAKDOWN: SeatReleaseBreakdown = { amountMinor: 0n, months: [] };
 
+function heldMonthsFor(commitment: SeatCommitment, coverage: SeatCoverage): number | undefined {
+  return commitment.origin === 'YEAR_START' ? coverage.yearStartMonths : undefined;
+}
+
 function monthlyRevocationBreakdown(
   commitment: SeatCommitment & { seatMonthlyMinor: bigint },
   coverage: SeatCoverage,
   endsOn: BusinessDate,
 ): SeatReleaseBreakdown {
   const sliceMonths = [...(commitment.months ?? [])].sort();
-  if (sliceMonths.length === 0) return ZERO_BREAKDOWN;
-  const last = lastMonthOf(commitment.year, coverage.endDate);
+  const last = Math.min(lastMonthOf(commitment.year, coverage.endDate), heldMonthsFor(commitment, coverage) ?? 12);
   if (last <= 0) return ZERO_BREAKDOWN;
-  const first = monthOf(sliceMonths[0]);
   const endYear = fiscalYearOf(endsOn);
   const endMonth = monthOf(endsOn);
-  const allFromStart = commitment.year > endYear || endMonth < first;
+  const allFromStart = commitment.year > endYear;
   const months: MonthReleaseInput[] = [];
 
   for (const month of sliceMonths) {
@@ -208,17 +213,20 @@ function monthlyRevocationBreakdown(
 
 function monthlyLateGrantBreakdown(
   commitment: SeatCommitment & { seatMonthlyMinor: bigint },
+  coverage: SeatCoverage,
   grantedOn: BusinessDate,
 ): SeatReleaseBreakdown {
   const sliceMonths = [...(commitment.months ?? [])].sort();
   if (sliceMonths.length === 0) return ZERO_BREAKDOWN;
   const first = monthOf(sliceMonths[0]);
   const grantMonth = monthOf(grantedOn);
+  const last = heldMonthsFor(commitment, coverage) ?? 12;
   if (grantMonth < first) return ZERO_BREAKDOWN;
   const months: MonthReleaseInput[] = [];
 
   for (const month of sliceMonths) {
     const m = monthOf(month);
+    if (m > last) continue;
     if (m < grantMonth) {
       months.push({ month, amountMinor: commitment.seatMonthlyMinor });
     } else if (m === grantMonth) {
@@ -249,8 +257,23 @@ export function revocationBreakdown(input: {
   if ((commitment.months?.length ?? 0) > 0) {
     return monthlyRevocationBreakdown(commitment, coverage, endsOn);
   }
-  const first = firstMonthOf(commitment, coverage);
-  const last = lastMonthOf(commitment.year, lastDayOf(coverage));
+  return rollingRevocationBreakdown(commitment, coverage, endsOn, endYear);
+}
+
+function rollingRevocationBreakdown(
+  commitment: SeatCommitment & { seatMonthlyMinor: bigint },
+  coverage: SeatCoverage,
+  endsOn: BusinessDate,
+  endYear: number,
+): SeatReleaseBreakdown {
+  const heldMonths = heldMonthsFor(commitment, coverage);
+  const grantedOn = coverage.grantedOn;
+  const first =
+    heldMonths !== undefined && grantedOn && fiscalYearOf(grantedOn) === commitment.year
+      ? monthOf(grantedOn)
+      : firstMonthOf(commitment, coverage);
+  const last =
+    heldMonths === undefined ? lastMonthOf(commitment.year, lastDayOf(coverage)) : Math.min(12, first + heldMonths - 1);
   if (last < first) return ZERO_BREAKDOWN;
   const amount =
     commitment.year > endYear || monthOf(endsOn) < first
@@ -285,7 +308,7 @@ export function lateGrantBreakdown(input: {
   if (!releasable(commitment, input.currentYear)) return ZERO_BREAKDOWN;
   if (fiscalYearOf(grantedOn) !== commitment.year) return ZERO_BREAKDOWN;
   if ((commitment.months?.length ?? 0) > 0) {
-    return monthlyLateGrantBreakdown(commitment, grantedOn);
+    return monthlyLateGrantBreakdown(commitment, coverage, grantedOn);
   }
   const first = firstMonthOf(commitment, coverage);
   if (monthOf(grantedOn) < first) return ZERO_BREAKDOWN;

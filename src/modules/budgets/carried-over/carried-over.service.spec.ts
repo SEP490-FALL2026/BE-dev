@@ -99,10 +99,18 @@ describe('T7: BUDGET.BELOW_CARRIED_OVER & CarriedOverService (SPEC §4.2.3–4.2
       };
       const carried = {
         rowsOf: jest.fn().mockResolvedValue(overrides?.rows ?? []),
+        lateGrantCarriesOf: jest.fn().mockResolvedValue([]),
       };
 
       return {
-        service: new CarriedOverService(facts as never, cycles as never, carried as never),
+        service: new CarriedOverService(
+          facts as never,
+          cycles as never,
+          carried as never,
+          {
+            costCentersOf: jest.fn().mockResolvedValue(new Map()),
+          } as never,
+        ),
         cycles,
         carried,
       };

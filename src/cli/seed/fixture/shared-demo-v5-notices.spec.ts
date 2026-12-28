@@ -4,14 +4,15 @@ describe('shared dataset v5: notices, software lists and the policy (SEED-TABLE 
   it('states the exact collector scope, retention and stop limits (SPEC 2.2 §10.6)', () => {
     expect(F.monitoringNotice).toMatchObject({
       collected:
-        'Số lượt phản hồi và tổng token theo công cụ AI và ngày; trạng thái đăng nhập, hạn mức và cửa sổ sử dụng trên máy công ty. Tại máy, bộ thu thập đọc và lưu 30 ngày email tài khoản AI và số dùng theo ngày để hiển thị cho bạn; email không gửi lên hệ thống. Bộ thu thập gửi mỗi ngày lúc 17:00 (tối đa 7 ngày gần nhất) và có thể sửa cấu hình của Claude Code và Antigravity để đếm lượt dùng.',
+        'Số lượt phản hồi và tổng token theo công cụ AI và ngày; trạng thái đăng nhập, hạn mức và cửa sổ sử dụng trên máy công ty. Bộ thu thập đọc và gửi kèm email tài khoản AI cùng số dùng theo từng tài khoản để đối soát tài khoản công ty với tài khoản ngoài công ty; tại máy lưu số dùng 30 ngày để hiển thị cho bạn và lưu bảng mã tài khoản ⟷ email tới khi gỡ ghi danh. Bộ thu thập gửi mỗi ngày lúc 17:00 (tối đa 14 ngày gần nhất) và có thể sửa cấu hình của Claude Code và Antigravity để đếm lượt dùng.',
       notCollected:
         'Không gửi khỏi máy nội dung prompt, câu trả lời, mã nguồn, mật khẩu, token đăng nhập hoặc lịch sử duyệt web; bộ thu thập chỉ đọc tại máy để đếm.',
       retention:
-        'Số dùng theo ngày trên hệ thống lưu 6 tháng; bằng chứng đã đưa vào một khuyến nghị lưu theo khuyến nghị đó. Chỉ IT Admin và chính bạn xem chi tiết.',
+        'Số dùng theo ngày trên hệ thống lưu 6 tháng (và xóa sau 30 ngày kể từ ngày làm việc cuối khi người giữ máy nghỉ việc); bằng chứng đã đưa vào một khuyến nghị lưu theo khuyến nghị đó. Bạn và IT Admin phụ trách thấy chi tiết và email tài khoản AI (nếu bạn dùng tài khoản công ty của đồng nghiệp trên máy mình thì bạn và IT Admin phụ trách bạn thấy email đó); trưởng phòng chỉ thấy trạng thái hoạt động, ngày hoạt động gần nhất, căn cứ khuyến nghị và số ngày chỉ dùng tài khoản ngoài công ty, không thấy email hay số lượt/token chi tiết.',
       stopRight:
         'Người giữ máy gửi yêu cầu dừng trong Thiết bị của tôi; IT Admin xác nhận dừng thì hệ thống thôi nhận dữ liệu và bộ thu thập xóa dữ liệu chờ gửi. Bản hiện tại của bộ thu thập vẫn có thể ghi tại máy tới khi gỡ; chọn xóa dữ liệu khi gỡ để xóa dữ liệu đã lưu tại máy.',
       includesToolStatus: true,
+      includesAccountIdentity: true,
       requiresReacknowledgement: true,
     });
   });

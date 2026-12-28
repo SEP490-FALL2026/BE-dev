@@ -300,7 +300,9 @@ export class GhostSeatService {
   async reassess(
     tx: DbTx,
     record: GhostSeatRecord,
-    patch: Required<Pick<GhostSeatPatch, 'tier' | 'evidence' | 'confidence' | 'inactiveDays' | 'lastActiveDate'>>,
+    patch: Required<
+      Pick<GhostSeatPatch, 'tier' | 'evidence' | 'confidence' | 'inactiveDays' | 'lastActiveDate' | 'otherAccountDays'>
+    >,
     actor: GhostSeatActor,
   ): Promise<GhostSeatRecord> {
     const updated = await this.repo.update(tx, record.id, patch);

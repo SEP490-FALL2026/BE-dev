@@ -331,6 +331,7 @@ describe('GroupWithdrawalAftermath (F-18 lock tier 6a before reading invoiceActu
       {
         getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
       } as unknown as OrganizationReadApi,
+      { amountsOf: jest.fn() } as never,
     );
 
     await aftermath.after(
