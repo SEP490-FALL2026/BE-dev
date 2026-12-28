@@ -261,7 +261,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // What the person is told before the usage of an application they hold is written (`US-08-05` AC-2): the application by id (the interface turns it into a name), what counts as activity,
   // the kinds of data, why, how long the usage is kept, and where to read it. Words and one number; never a name or a figure of money.
   USAGE_TRACKING_NOTICE: ['applicationId', 'activityDefinition', 'dataKinds', 'purpose', 'retentionMonths', 'viewPath'],
-  // The application by id (the interface turns it into a name: no key may be a name), the source by its label, the last day the source covers and how old it is: words and days, no person.
+  // The application by id (the interface turns it into a name), the source and workspace by label, and the date and age of the coverage. No person is named.
   USAGE_SOURCE_STALE: ['applicationId', 'source', 'coverageTo', 'freshnessDays', 'audience', 'workspaceName'],
   // MF-2 (`QĐ-110b`–`QĐ-110e`): the people and the days of a departure, how many rights wait. `DEPARTURE_ACCESS_BLOCKED` is told at the block moment, once for
   // each `audience`: `SUPER_ADMIN` to mark the person as left; `IT_ADMIN` to **block** the company account (item 1a of `BM-08`: reset the password of the
