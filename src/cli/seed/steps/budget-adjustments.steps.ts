@@ -1,4 +1,3 @@
-import { DemoApiError } from '../demo-api-client';
 import { as, listAll, summarize, tag, yearOf } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoBudgetAdjustment } from '../fixture/demo-fixture.types';
@@ -64,18 +63,10 @@ async function oneTransfer(
   const label = spec.key;
   if (existing.some((row) => row.reason.startsWith(tag(ctx, spec.key)))) return { status: 'present', label };
   if (ctx.mode === 'plan') return { status: 'planned', label };
-  try {
-    await transferWithCode(ctx, finance, {
-      ...transferBody(ctx, spec, textOf(ctx, spec)),
-      ...(spec.transferReason ? { transferReason: spec.transferReason } : {}),
-    });
-  } catch (error) {
-    if (error instanceof DemoApiError && error.code === 'BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR') {
-      const { floorMinor, afterMinor } = error.details as { floorMinor: string; afterMinor: string };
-      return { status: 'conflict', label: `${spec.key} ${spec.from} floor=${floorMinor} after=${afterMinor}` };
-    }
-    throw error;
-  }
+  await transferWithCode(ctx, finance, {
+    ...transferBody(ctx, spec, textOf(ctx, spec)),
+    ...(spec.transferReason ? { transferReason: spec.transferReason } : {}),
+  });
 
   return { status: 'done', label };
 }
