@@ -1,6 +1,6 @@
 # Tiến độ Đợt 6 · Lát D
 
-Ứng viên `d390dcf2c` đã qua [CI 52222096853](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52222096853). D1 và D5 chờ route hóa đơn mới của lát B trên `int/d6`. SHA gộp, CI cuối và nightly sẽ được ghi sau khi các phần phụ thuộc đã vào nhánh chung.
+D2–D4 được gộp từ `b0220cb36` vào `int/d6` tại `9269b5953`, với cây mã trùng ứng viên `b4cf4a5f8`. [CI ứng viên 52300289734](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52300289734) · [CI tích hợp 52321614911](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52321614911) · [Nightly 52321620604](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52321620604)
 
 | Phần | Bằng chứng |
 | --- | --- |
@@ -13,4 +13,8 @@ MUT-9 làm trình đọc dùng tập mã bước hiện tại để giải mã p
 
 GAP-D-1 · Tệp nguồn chính sách bản 1.9 là bản điều phối đã công bố, blob `45dfa480`. Bộ khởi tạo dùng nội dung hiện hành. Bộ đọc, test backfill và số phiên bản giữ khả năng tương thích với dữ liệu được tạo từ migration đã phát hành.
 
-GAP-D-2 · VD-24 và VD-29 cần hợp đồng route của B. VD-25 cần seed đầy đủ và chạy lại trên `int/d6` sau khi gộp.
+GAP-D-2 · VD-24 và VD-29 đã được bổ sung sau khi B vào `int/d6`. VD-25 sẽ được đối chiếu với lượt seed của commit tích hợp cuối lát D.
+
+## D1 và D5
+
+B đã vào `int/d6` tại `5993e44fc`. D1 và D5 bắt đầu từ `91c56587e`. VD-24 đối chiếu đủ 99 tag đang dùng với 12 nhóm theo SPEC và thứ tự khai báo. VD-29 kiểm đúng năm operation và tag hồ sơ ngoài quy trình có mô tả theo QĐ-145a. Cổng kiểm mô tả giữ phép dò mã nội bộ và chấp nhận đúng câu D5 đã yêu cầu.

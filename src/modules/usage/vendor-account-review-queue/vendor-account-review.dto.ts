@@ -6,7 +6,9 @@ import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 /** The most proofs of payment one case outside the process is closed with. */
 export const OUT_OF_PROCESS_DOCUMENTS_MAX = 20;
 
-const source = z.enum(['NO_ASSIGNMENT', 'UNMATCHED_IDENTITY', 'INVOICE_DIFFERENCE', 'COLLECTOR_UNLISTED']);
+const source = z.enum(['NO_ASSIGNMENT', 'UNMATCHED_IDENTITY', 'INVOICE_DIFFERENCE', 'COLLECTOR_UNLISTED']).meta({
+  description: 'COLLECTOR_UNLISTED identifies a tool reported by a collector that is outside the collector allowlist.',
+});
 const discrepancyState = z.enum(['OPEN', 'DECIDED']);
 /** What a difference may be decided as now; rows decided before carry the two others (`LEGALIZE_VIA_REQUEST`, `REVOKE`; `QĐ-103m`). */
 const decision = z.enum(['FALSE_ALARM', 'OUT_OF_PROCESS']);

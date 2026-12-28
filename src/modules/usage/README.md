@@ -85,6 +85,7 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
   Policy thuần: `vendor-account-discrepancy.policy.ts` (hai giá trị, mốc 24 tháng), `out-of-process-case.policy.ts` (đóng ca), `out-of-process-revocation.policy.ts` (thu hồi).
 - `vendor-account-review-queue/` — L3: `GET /vendor-account-discrepancies` + `POST …/{id}/decision` (IT Admin), `GET /out-of-process-cases` +
   `POST …/{id}/closure` (Finance, IT Admin), mỗi ca kèm `revocation { required, waitingRequestId, waitUntil, due }`; tên ứng dụng của một trang đọc một lần (`CatalogApi.getCollectorApplications`).
+  Hồ sơ ngoài quy trình được giữ trong mã theo QĐ-145a, nằm ngoài phạm vi sản phẩm hiện tại và được ẩn khỏi menu.
 - `usage-evidence/` — L0: repo đọc (nối ánh xạ còn hiệu lực **lúc đọc**), policy (độ mới 7/14 ngày theo loại nguồn, năng lực), service.
 
 ## Luồng và khóa

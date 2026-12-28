@@ -8,6 +8,7 @@ import {
   VALIDATION_EXAMPLE,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
+import { OUTSIDE_PRODUCT_SCOPE_NOTICE } from '../../../infrastructure/http/openapi-scope-notice';
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -87,7 +88,11 @@ export class OutOfProcessCasesController {
 
   @Get()
   @RequireRoles('FINANCE', 'IT_ADMIN', 'SUPER_ADMIN')
-  @ApiOperation({ operationId: 'outOfProcessCaseList', summary: 'List the cases outside the process' })
+  @ApiOperation({
+    operationId: 'outOfProcessCaseList',
+    summary: 'List the cases outside the process',
+    description: OUTSIDE_PRODUCT_SCOPE_NOTICE,
+  })
   @ApiSuccessResponse(OutOfProcessListResponseDto, {
     message: 'OUT_OF_PROCESS_CASE.LISTED',
     description:
@@ -111,7 +116,11 @@ export class OutOfProcessCasesController {
 
   @Post(':id/closure')
   @RequireRoles('FINANCE', 'IT_ADMIN')
-  @ApiOperation({ operationId: 'outOfProcessCaseClose', summary: 'Close a case outside the process' })
+  @ApiOperation({
+    operationId: 'outOfProcessCaseClose',
+    summary: 'Close a case outside the process',
+    description: OUTSIDE_PRODUCT_SCOPE_NOTICE,
+  })
   @ApiSuccessResponse(OutOfProcessResponseDto, {
     status: HttpStatus.CREATED,
     message: 'OUT_OF_PROCESS_CASE.CLOSED',

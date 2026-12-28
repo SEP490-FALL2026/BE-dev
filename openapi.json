@@ -27453,6 +27453,7 @@
     },
     "/api/v1/vendors/{id}/tax-profile": {
       "get": {
+        "description": "Kept in the code but outside the current product scope (QĐ-145a); not shown in the menus.",
         "operationId": "vendorTaxProfileGet",
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
@@ -27626,6 +27627,7 @@
         "tags": ["vendors"]
       },
       "put": {
+        "description": "Kept in the code but outside the current product scope (QĐ-145a); not shown in the menus.",
         "operationId": "vendorTaxProfileSet",
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
@@ -27902,6 +27904,7 @@
     },
     "/api/v1/vendors/{id}/tax-profile/history": {
       "get": {
+        "description": "Kept in the code but outside the current product scope (QĐ-145a); not shown in the menus.",
         "operationId": "vendorTaxProfileHistory",
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } },
@@ -95079,6 +95082,7 @@
             "name": "source",
             "required": false,
             "in": "query",
+            "description": "COLLECTOR_UNLISTED identifies a tool reported by a collector that is outside the collector allowlist.",
             "schema": {
               "type": "string",
               "enum": ["NO_ASSIGNMENT", "UNMATCHED_IDENTITY", "INVOICE_DIFFERENCE", "COLLECTOR_UNLISTED"]
@@ -95557,6 +95561,7 @@
     },
     "/api/v1/out-of-process-cases": {
       "get": {
+        "description": "Kept in the code but outside the current product scope (QĐ-145a); not shown in the menus.",
         "operationId": "outOfProcessCaseList",
         "parameters": [
           {
@@ -95740,6 +95745,7 @@
     },
     "/api/v1/out-of-process-cases/{id}/closure": {
       "post": {
+        "description": "Kept in the code but outside the current product scope (QĐ-145a); not shown in the menus.",
         "operationId": "outOfProcessCaseClose",
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
@@ -131343,7 +131349,131 @@
     "version": "1.0",
     "contact": {}
   },
-  "tags": [],
+  "tags": [
+    { "name": "access-requests", "description": "[MF-1] Individual software requests." },
+    { "name": "group-requests", "description": "[MF-1] Software requests for a group of beneficiaries." },
+    { "name": "request-tickets", "description": "[MF-1] Request intake and ticket details." },
+    { "name": "requestable-software", "description": "[MF-1] Software available to request." },
+    { "name": "need-decisions", "description": "[MF-1] Decisions on whether software is needed." },
+    { "name": "budget-checks", "description": "[MF-1] Budget checks for software requests." },
+    { "name": "spend-submission", "description": "[MF-1] Submission of spending proposals." },
+    { "name": "spend-approvals", "description": "[MF-1] Decisions on proposed spending." },
+    { "name": "controlled-waits", "description": "[MF-1] Requests waiting on controlled conditions." },
+    { "name": "step-congestion", "description": "[MF-1] Backlogs by workflow step." },
+    { "name": "grant-queue", "description": "[MF-1] Work awaiting a grant." },
+    { "name": "provisioning-tasks", "description": "[MF-1] Work to grant, extend or revoke access." },
+    { "name": "evidence-files", "description": "[MF-1] Evidence attached to provisioning work." },
+    { "name": "license-assignments", "description": "[MF-1] Software rights assigned to holders." },
+    { "name": "purchase-invoices", "description": "[MF-1] Purchase invoices and their processing." },
+    { "name": "invoice-tasks", "description": "[MF-1] Work to prepare and process invoices." },
+    { "name": "purchase-invoice-readings", "description": "[MF-1] Reading and previewing purchase invoice documents." },
+    { "name": "offboarding-cases", "description": "[MF-2] Departure cases and their access changes." },
+    { "name": "personnel-notices", "description": "[MF-2] Notices about personnel changes." },
+    { "name": "device-return-tasks", "description": "[MF-2] Work to return company devices." },
+    { "name": "it-admin-handover", "description": "[MF-2] Handover of IT administration." },
+    { "name": "department-transfers", "description": "[MF-3] Transfers between departments." },
+    { "name": "budgets", "description": "[MF-4] Budget balances and summaries." },
+    { "name": "budget-cycles", "description": "[MF-4] Annual budget cycles." },
+    { "name": "budget-proposals", "description": "[MF-4] Proposals for department budgets." },
+    { "name": "budget-versions", "description": "[MF-4] Versions of department budgets." },
+    { "name": "budget-review-periods", "description": "[MF-4] Budget review periods." },
+    { "name": "budget-review-figures", "description": "[MF-4] Figures used in budget reviews." },
+    { "name": "budget-commitments", "description": "[MF-4] Software spending commitments." },
+    { "name": "budget-adjustments", "description": "[MF-4] Budget adjustment records." },
+    { "name": "budget-adjustment-requests", "description": "[MF-4] Requests to adjust budgets." },
+    { "name": "cost-centers", "description": "[MF-4] Cost centers and their relationships." },
+    { "name": "ghost-seats", "description": "[MF-5] Recommendations and decisions on unused seats." },
+    { "name": "usage-overview", "description": "[MF-5] Software usage by employee and department." },
+    { "name": "usage-imports", "description": "[MF-5] Imports of software usage and membership data." },
+    { "name": "usage-sources", "description": "[MF-5] Sources of usage data." },
+    { "name": "usage-identities", "description": "[MF-5] Mappings between usage and employee identities." },
+    { "name": "return-requests", "description": "[MF-5] Requests to return software rights." },
+    { "name": "applications", "description": "[Kho và thuê bao] Applications in the software catalog." },
+    { "name": "plans", "description": "[Kho và thuê bao] Plans offered for applications." },
+    { "name": "plan-terms", "description": "[Kho và thuê bao] Terms and pricing of plans." },
+    { "name": "vendors", "description": "[Kho và thuê bao] Software vendors." },
+    { "name": "vendor-dictionary", "description": "[Kho và thuê bao] Vendor names and aliases." },
+    { "name": "functional-groups", "description": "[Kho và thuê bao] Software grouped by function." },
+    { "name": "workspaces", "description": "[Kho và thuê bao] Vendor workspaces and their administration." },
+    { "name": "subscriptions", "description": "[Kho và thuê bao] Subscription periods and terms." },
+    { "name": "subscription-lines", "description": "[Kho và thuê bao] Plans and quantities within subscriptions." },
+    { "name": "subscription-renewals", "description": "[Kho và thuê bao] Renewal adjustments and outcomes." },
+    { "name": "license-lots", "description": "[Kho và thuê bao] Lots of purchased licenses." },
+    { "name": "license-keys", "description": "[Kho và thuê bao] Keys held in the license pool." },
+    { "name": "contracts", "description": "[Kho và thuê bao] Software contracts." },
+    { "name": "stock-summary", "description": "[Kho và thuê bao] Available and used software stock." },
+    { "name": "stock-reviews", "description": "[Kho và thuê bao] Reviews of software stock." },
+    { "name": "stock-idle-tasks", "description": "[Kho và thuê bao] Work on idle stock." },
+    { "name": "assignment-expiry", "description": "[Kho và thuê bao] Software rights approaching or past expiry." },
+    { "name": "seat-month-charges", "description": "[Kho và thuê bao] Monthly charges for seats." },
+    { "name": "currencies", "description": "[Kho và thuê bao] Supported currencies." },
+    { "name": "exchange-rates", "description": "[Kho và thuê bao] Currency conversion references for purchases." },
+    { "name": "department-software-list", "description": "[Hỗ trợ có demo] Software used by a department." },
+    { "name": "department-software-proposals", "description": "[Hỗ trợ có demo] Department proposals for software." },
+    { "name": "saas-issues", "description": "[Hỗ trợ có demo] Reported issues with SaaS applications." },
+    {
+      "name": "device-stop-requests",
+      "description": "[Hỗ trợ có demo] Requests to stop data collection from a device."
+    },
+    { "name": "devices", "description": "[Máy và thu thập usage] Devices and their registrations." },
+    { "name": "device-credentials", "description": "[Máy và thu thập usage] Credentials issued for devices." },
+    { "name": "device-enrollments", "description": "[Máy và thu thập usage] Enrollment of device collectors." },
+    { "name": "device-session", "description": "[Máy và thu thập usage] Sessions of enrolled devices." },
+    { "name": "my-devices", "description": "[Máy và thu thập usage] Devices associated with the signed-in person." },
+    { "name": "ai-usage", "description": "[Máy và thu thập usage] Usage collected from AI tools." },
+    { "name": "ai-tool-status", "description": "[Máy và thu thập usage] Status of AI tools on enrolled devices." },
+    { "name": "collector-allowlist", "description": "[Máy và thu thập usage] Tools a collector is allowed to report." },
+    { "name": "monitoring-notices", "description": "[Máy và thu thập usage] Notices about device monitoring." },
+    { "name": "intake-rejections", "description": "[Máy và thu thập usage] Rejected collector submissions." },
+    { "name": "ai-assist", "description": "[AI] Assistance with reading and reviewing information." },
+    { "name": "auth", "description": "[Nền: tài khoản, tổ chức, cấu hình] Sign-in and credentials for people." },
+    { "name": "me", "description": "[Nền: tài khoản, tổ chức, cấu hình] Data and actions for the signed-in person." },
+    { "name": "profile", "description": "[Nền: tài khoản, tổ chức, cấu hình] The signed-in person’s profile." },
+    { "name": "app-users", "description": "[Nền: tài khoản, tổ chức, cấu hình] Application user accounts." },
+    { "name": "employees", "description": "[Nền: tài khoản, tổ chức, cấu hình] Employee records." },
+    { "name": "employee-imports", "description": "[Nền: tài khoản, tổ chức, cấu hình] Imports of employee records." },
+    {
+      "name": "departments",
+      "description": "[Nền: tài khoản, tổ chức, cấu hình] Departments and organization structure."
+    },
+    { "name": "it-admins", "description": "[Nền: tài khoản, tổ chức, cấu hình] IT administration assignments." },
+    {
+      "name": "role-rights",
+      "description": "[Nền: tài khoản, tổ chức, cấu hình] Software rights associated with organizational roles."
+    },
+    {
+      "name": "super-admin-watch",
+      "description": "[Nền: tài khoản, tổ chức, cấu hình] Items for the Super Admin to monitor."
+    },
+    {
+      "name": "long-leaves",
+      "description": "[Nền: tài khoản, tổ chức, cấu hình] Long-leave cases and their handling."
+    },
+    { "name": "notifications", "description": "[Nền: tài khoản, tổ chức, cấu hình] In-app notifications." },
+    { "name": "documents", "description": "[Nền: tài khoản, tổ chức, cấu hình] Document uploads and downloads." },
+    { "name": "dashboards", "description": "[Nền: tài khoản, tổ chức, cấu hình] Role-specific dashboard views." },
+    { "name": "reports", "description": "[Nền: tài khoản, tổ chức, cấu hình] Reports and exports." },
+    { "name": "audit", "description": "[Nền: tài khoản, tổ chức, cấu hình] Audit history." },
+    { "name": "policies", "description": "[Nền: tài khoản, tổ chức, cấu hình] Published policies and drafts." },
+    {
+      "name": "operating-parameters",
+      "description": "[Nền: tài khoản, tổ chức, cấu hình] Operating parameters and their settings."
+    },
+    { "name": "onboarding", "description": "[Nền: tài khoản, tổ chức, cấu hình] Onboarding tasks and checklists." },
+    { "name": "seat-baseline", "description": "[Nền: tài khoản, tổ chức, cấu hình] Baseline software seat records." },
+    {
+      "name": "seat-baseline-imports",
+      "description": "[Nền: tài khoản, tổ chức, cấu hình] Imports of baseline seats."
+    },
+    { "name": "import-templates", "description": "[Nền: tài khoản, tổ chức, cấu hình] Templates for importing data." },
+    { "name": "health", "description": "[Nền: tài khoản, tổ chức, cấu hình] Application health." },
+    {
+      "name": "out-of-process-cases",
+      "description": "[Luồng phụ] Kept in the code but outside the current product scope (QĐ-145a); not shown in the menus."
+    },
+    { "name": "vendor-account-discrepancies", "description": "[Luồng phụ] Discrepancies in vendor account records." },
+    { "name": "invoice-discrepancies", "description": "[Luồng phụ] Discrepancies in purchase invoices." }
+  ],
   "servers": [],
   "components": {
     "securitySchemes": {
@@ -161621,7 +161751,8 @@
                     "id": { "type": "string", "format": "uuid" },
                     "source": {
                       "type": "string",
-                      "enum": ["NO_ASSIGNMENT", "UNMATCHED_IDENTITY", "INVOICE_DIFFERENCE", "COLLECTOR_UNLISTED"]
+                      "enum": ["NO_ASSIGNMENT", "UNMATCHED_IDENTITY", "INVOICE_DIFFERENCE", "COLLECTOR_UNLISTED"],
+                      "description": "COLLECTOR_UNLISTED identifies a tool reported by a collector that is outside the collector allowlist."
                     },
                     "state": { "type": "string", "enum": ["OPEN", "DECIDED"] },
                     "application": {
@@ -161762,7 +161893,8 @@
               "id": { "type": "string", "format": "uuid" },
               "source": {
                 "type": "string",
-                "enum": ["NO_ASSIGNMENT", "UNMATCHED_IDENTITY", "INVOICE_DIFFERENCE", "COLLECTOR_UNLISTED"]
+                "enum": ["NO_ASSIGNMENT", "UNMATCHED_IDENTITY", "INVOICE_DIFFERENCE", "COLLECTOR_UNLISTED"],
+                "description": "COLLECTOR_UNLISTED identifies a tool reported by a collector that is outside the collector allowlist."
               },
               "state": { "type": "string", "enum": ["OPEN", "DECIDED"] },
               "application": {
@@ -181454,5 +181586,125 @@
         "additionalProperties": false
       }
     }
-  }
+  },
+  "x-tagGroups": [
+    {
+      "name": "MF-1 Yêu cầu, duyệt, cấp quyền",
+      "tags": [
+        "access-requests",
+        "group-requests",
+        "request-tickets",
+        "requestable-software",
+        "need-decisions",
+        "budget-checks",
+        "spend-submission",
+        "spend-approvals",
+        "controlled-waits",
+        "step-congestion",
+        "grant-queue",
+        "provisioning-tasks",
+        "evidence-files",
+        "license-assignments"
+      ]
+    },
+    { "name": "MF-1 Hóa đơn", "tags": ["purchase-invoices", "invoice-tasks", "purchase-invoice-readings"] },
+    {
+      "name": "MF-2 Nghỉ việc",
+      "tags": ["offboarding-cases", "personnel-notices", "device-return-tasks", "it-admin-handover"]
+    },
+    { "name": "MF-3 Chuyển phòng", "tags": ["department-transfers"] },
+    {
+      "name": "MF-4 Ngân sách",
+      "tags": [
+        "budgets",
+        "budget-cycles",
+        "budget-proposals",
+        "budget-versions",
+        "budget-review-periods",
+        "budget-review-figures",
+        "budget-commitments",
+        "budget-adjustments",
+        "budget-adjustment-requests",
+        "cost-centers"
+      ]
+    },
+    {
+      "name": "MF-5 Thu hồi quyền không dùng",
+      "tags": ["ghost-seats", "usage-overview", "usage-imports", "usage-sources", "usage-identities", "return-requests"]
+    },
+    {
+      "name": "Kho và thuê bao",
+      "tags": [
+        "applications",
+        "plans",
+        "plan-terms",
+        "vendors",
+        "vendor-dictionary",
+        "functional-groups",
+        "workspaces",
+        "subscriptions",
+        "subscription-lines",
+        "subscription-renewals",
+        "license-lots",
+        "license-keys",
+        "contracts",
+        "stock-summary",
+        "stock-reviews",
+        "stock-idle-tasks",
+        "assignment-expiry",
+        "seat-month-charges",
+        "currencies",
+        "exchange-rates"
+      ]
+    },
+    {
+      "name": "Hỗ trợ có demo",
+      "tags": ["department-software-list", "department-software-proposals", "saas-issues", "device-stop-requests"]
+    },
+    {
+      "name": "Máy và thu thập usage",
+      "tags": [
+        "devices",
+        "device-credentials",
+        "device-enrollments",
+        "device-session",
+        "my-devices",
+        "ai-usage",
+        "ai-tool-status",
+        "collector-allowlist",
+        "monitoring-notices",
+        "intake-rejections"
+      ]
+    },
+    { "name": "AI", "tags": ["ai-assist"] },
+    {
+      "name": "Nền: tài khoản, tổ chức, cấu hình",
+      "tags": [
+        "auth",
+        "me",
+        "profile",
+        "app-users",
+        "employees",
+        "employee-imports",
+        "departments",
+        "it-admins",
+        "role-rights",
+        "super-admin-watch",
+        "long-leaves",
+        "notifications",
+        "documents",
+        "dashboards",
+        "reports",
+        "audit",
+        "policies",
+        "operating-parameters",
+        "onboarding",
+        "seat-baseline",
+        "seat-baseline-imports",
+        "import-templates",
+        "health"
+      ]
+    },
+    { "name": "Luồng phụ", "tags": ["out-of-process-cases", "vendor-account-discrepancies", "invoice-discrepancies"] }
+  ]
 }

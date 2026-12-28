@@ -6,6 +6,7 @@ import {
   SUCCESS_MESSAGE_METADATA,
 } from '../../../src/infrastructure/http/decorators/api-success-response.decorator';
 import { findOpenApi30Violations } from '../../../src/infrastructure/http/openapi-dialect';
+import { OUTSIDE_PRODUCT_SCOPE_NOTICE } from '../../../src/infrastructure/http/openapi-scope-notice';
 import { INestApplication } from '@nestjs/common';
 import { App } from 'supertest/types';
 import { createHttpContractApp } from '../../support/http-contract-app';
@@ -18,6 +19,7 @@ import {
   GENERATED_DATE_TIME_PATTERN,
   GENERATED_DATE_TIME_WITH_OFFSET_PATTERN,
   GENERATED_UUID_PATTERN,
+  HTTP_METHODS,
   INTERNAL_CODE,
   operationsOf,
   routeHandlersOf,
@@ -84,6 +86,64 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       expect(operations.find((operation) => operation.operationId === 'subscriptionLineSeatCorrection')?.summary).toBe(
         'Reconcile the seat count of a subscription line with the vendor',
       );
+    });
+
+    it('VD-24 groups each operation tag once and presents the tags in group order', () => {
+      const groups = (document as OpenAPIObject & { 'x-tagGroups'?: { name: string; tags: string[] }[] })[
+        'x-tagGroups'
+      ];
+      expect(groups?.map(({ name }) => name)).toEqual([
+        'MF-1 Yêu cầu, duyệt, cấp quyền',
+        'MF-1 Hóa đơn',
+        'MF-2 Nghỉ việc',
+        'MF-3 Chuyển phòng',
+        'MF-4 Ngân sách',
+        'MF-5 Thu hồi quyền không dùng',
+        'Kho và thuê bao',
+        'Hỗ trợ có demo',
+        'Máy và thu thập usage',
+        'AI',
+        'Nền: tài khoản, tổ chức, cấu hình',
+        'Luồng phụ',
+      ]);
+      const groupedTags = groups!.flatMap(({ tags }) => tags);
+      const operationTags = new Set(
+        Object.values(document.paths).flatMap((path) => HTTP_METHODS.flatMap((method) => path[method]?.tags ?? [])),
+      );
+      expect([...groupedTags].sort()).toEqual([...operationTags].sort());
+      expect(document.tags?.map(({ name }) => name)).toEqual(groupedTags);
+      expect(groups!.at(-1)?.tags).toEqual([
+        'out-of-process-cases',
+        'vendor-account-discrepancies',
+        'invoice-discrepancies',
+      ]);
+      for (const group of groups!) {
+        const prefix = group.name.match(/^MF-\d/)?.[0] ?? group.name;
+        for (const name of group.tags) {
+          expect(document.tags?.find((tag) => tag.name === name)?.description).toMatch(
+            new RegExp(`^\\[${prefix}\\] .+`),
+          );
+        }
+      }
+    });
+
+    it('VD-29 marks only the five operations and the one tag outside the current product scope', () => {
+      const notice = 'Kept in the code but outside the current product scope (QĐ-145a); not shown in the menus.';
+      const markedOperations = Object.values(document.paths)
+        .flatMap((path) => HTTP_METHODS.flatMap((method) => path[method] ?? []))
+        .filter((operation) => operation.description?.startsWith(notice))
+        .map((operation) => operation.operationId)
+        .sort();
+      expect(markedOperations).toEqual([
+        'outOfProcessCaseClose',
+        'outOfProcessCaseList',
+        'vendorTaxProfileGet',
+        'vendorTaxProfileHistory',
+        'vendorTaxProfileSet',
+      ]);
+      expect(document.tags?.filter((tag) => tag.description?.includes(notice))).toEqual([
+        { name: 'out-of-process-cases', description: `[Luồng phụ] ${notice}` },
+      ]);
     });
 
     it('every operation has a short summary of its own, not its operationId split into words', () => {
@@ -175,7 +235,9 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
         );
       const leaks: string[] = [];
       visit(document, '#', (node, at) => {
-        if (typeof node.description === 'string' && INTERNAL_CODE.test(node.description)) leaks.push(at);
+        if (typeof node.description !== 'string') return;
+        // D5 explicitly requires the decision reference in this exact notice.
+        if (INTERNAL_CODE.test(node.description.replace(OUTSIDE_PRODUCT_SCOPE_NOTICE, ''))) leaks.push(at);
       });
 
       expect(descriptionsOf('401').size).toBe(1);

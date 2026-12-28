@@ -11,6 +11,7 @@ import { withGlobalRateLimitResponse } from '../infrastructure/http/openapi-rate
 import { withRequestParserResponses } from '../infrastructure/http/openapi-request-parser';
 import { withSuccessMessageExamples } from '../infrastructure/http/openapi-success-examples';
 import { applyRequestBodyLimit } from '../infrastructure/http/request-body-limit';
+import { openApiTagGroups, openApiTags } from './openapi-tag-groups';
 
 interface ConfigurableHttpInstance {
   set: (setting: string, value: unknown) => void;
@@ -59,7 +60,7 @@ export function configureApplication(app: INestApplication, options: ConfigureAp
 }
 
 export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
-  const swaggerConfig = new DocumentBuilder()
+  const builder = new DocumentBuilder()
     .setTitle('Software License Management API')
     .setDescription(
       'Internal software license and technology cost API. A text field whose description says it is trimmed has its leading and ' +
@@ -79,7 +80,9 @@ export function createOpenApiDocument(app: INestApplication): OpenAPIObject {
       },
       'deviceCredential',
     )
-    .build();
+    .addExtension('x-tagGroups', openApiTagGroups);
+  for (const { name, description } of openApiTags) builder.addTag(name, description);
+  const swaggerConfig = builder.build();
 
   return withRequestParserResponses(
     withGlobalRateLimitResponse(
