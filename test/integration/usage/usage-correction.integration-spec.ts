@@ -232,11 +232,29 @@ describe('usage intake ceiling and IT correction route (integration, real Postgr
     );
     expect(remainingAccounts).toHaveLength(0);
 
-    const { rows: audits } = await sql().query<{ action: string; resource_type: string; resource_id: string }>(
-      `SELECT action, resource_type, resource_id FROM audit_events WHERE action = 'COLLECTOR_DATA.CORRECTED' AND resource_id = $1`,
+    const { rows: audits } = await sql().query<{
+      action: string;
+      resource_type: string;
+      resource_id: string;
+      after: Record<string, unknown>;
+    }>(
+      `SELECT action, resource_type, resource_id, after FROM audit_events WHERE action = 'COLLECTOR_DATA.CORRECTED' AND resource_id = $1`,
       [device.id],
     );
-    expect(audits).toHaveLength(1);
+    expect(audits).toEqual([
+      {
+        action: 'COLLECTOR_DATA.CORRECTED',
+        resource_type: 'Device',
+        resource_id: device.id,
+        after: {
+          tool: 'CODEX',
+          from: d1,
+          to: d2,
+          deletedDays: 2,
+          reason: 'Imported anomaly from local tool cache',
+        },
+      },
+    ]);
 
     const { rows: notices } = await sql().query<{ code: string; params: Record<string, unknown> }>(
       `SELECT code, params FROM in_app_notifications WHERE code = 'COLLECTOR_DATA_CORRECTED' AND recipient_employee_id = $1`,
@@ -265,6 +283,11 @@ describe('usage intake ceiling and IT correction route (integration, real Postgr
       })
       .expect(200);
     expect(resultsOf(resend)).toEqual([{ date: d1, outcome: 'ACCEPTED', reasonCode: null }]);
+    const { rows: restored } = await sql().query<{ responses: number; total_tokens: string }>(
+      `SELECT responses, total_tokens::text FROM ai_usage_days WHERE registration_id = $1 AND tool = 'CODEX' AND usage_date = $2::date`,
+      [registrationId, d1],
+    );
+    expect(restored).toEqual([{ responses: 12, total_tokens: '500' }]);
 
     // Repeating an identical clear is idempotent for the remaining range (`d2` already gone -> only `d1` left, then 0).
     await request(h.server())
@@ -400,5 +423,166 @@ describe('usage intake ceiling and IT correction route (integration, real Postgr
 
     const { rows } = await sql().query(`SELECT 1 FROM ai_usage_days WHERE registration_id = $1`, [registrationId]);
     expect(rows).toHaveLength(1);
+  });
+
+  it('A3: deletes only covered department rows when a device changed holders across two departments', async () => {
+    const today = h.today();
+    const d1 = addDays(today, -3);
+    const deptA = await createDepartment(h.ctx, h.admin, { code: 'A3-DEPTA', name: 'A3 Dept A' });
+    const deptB = await createDepartment(h.ctx, h.admin, { code: 'A3-DEPTB', name: 'A3 Dept B' });
+    const itA = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-ITA',
+      email: 'a3.ita@acme.vn',
+      role: 'IT_ADMIN',
+      departmentId: deptA.id,
+    });
+    const itB = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-ITB',
+      email: 'a3.itb@acme.vn',
+      role: 'IT_ADMIN',
+      departmentId: deptB.id,
+    });
+    await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [deptA.id, itA.employeeId]);
+    await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [deptB.id, itB.employeeId]);
+
+    const empA = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-EMPA',
+      email: 'a3.empa@acme.vn',
+      role: 'EMPLOYEE',
+      departmentId: deptA.id,
+    });
+    const empB = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-EMPB',
+      email: 'a3.empb@acme.vn',
+      role: 'EMPLOYEE',
+      departmentId: deptB.id,
+    });
+
+    const { device, registrationId: regB } = await collectRelativeDays(empB, itB, [
+      { date: d1, tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 30, totalTokens: 1500 }] },
+    ]);
+    const regA = randomUUID();
+    await sql().query(
+      `INSERT INTO device_registrations (id, organization_id, device_id, holder_employee_id, valid_from, valid_until, ended_at, end_cause, acknowledged_from, created_by_app_user_id)
+       VALUES ($1, $2, $3, $4, $5::date, $6::date, now() - interval '1 day', 'HOLDER_CHANGED'::"DeviceRegistrationEndCause", now() - interval '30 days', $7)`,
+      [regA, h.seed.organizationId, device.id, empA.employeeId, addDays(today, -30), addDays(today, -1), itA.appUserId],
+    );
+    await sql().query(
+      `INSERT INTO ai_usage_days (id, organization_id, device_id, registration_id, credential_id, tool, application_id, usage_date, coverage, responses, total_tokens, generated_at, content_hash)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 'CODEX', $5, $6::date, 'PARTIAL'::"UsageCoverage", 11, 500, now(), 'a3-h')`,
+      [h.seed.organizationId, device.id, regA, randomUUID(), apps.CODEX, d1],
+    );
+
+    const res = await request(h.server())
+      .post(`/api/v1/devices/${device.id}/usage-corrections`)
+      .set(h.as(itA))
+      .send({ from: d1, to: d1, tool: 'CODEX', reason: 'Clean only dept A holder data' })
+      .expect(200);
+    expect(res.body).toMatchObject({ data: { deletedDays: 1 } });
+
+    const { rows: leftA } = await sql().query(`SELECT 1 FROM ai_usage_days WHERE registration_id = $1`, [regA]);
+    const { rows: leftB } = await sql().query(`SELECT 1 FROM ai_usage_days WHERE registration_id = $1`, [regB]);
+    expect(leftA).toHaveLength(0);
+    expect(leftB).toHaveLength(1);
+
+    const { rows: noticesA } = await sql().query(
+      `SELECT 1 FROM in_app_notifications WHERE code = 'COLLECTOR_DATA_CORRECTED' AND recipient_employee_id = $1`,
+      [empA.employeeId],
+    );
+    const { rows: noticesB } = await sql().query(
+      `SELECT 1 FROM in_app_notifications WHERE code = 'COLLECTOR_DATA_CORRECTED' AND recipient_employee_id = $1`,
+      [empB.employeeId],
+    );
+    expect(noticesA).toHaveLength(1);
+    expect(noticesB).toHaveLength(0);
+  });
+
+  it('A3: allows an active IT substitute to correct usage and refuses an ended substitute with 403', async () => {
+    const today = h.today();
+    const d1 = addDays(today, -2);
+    const dept = await createDepartment(h.ctx, h.admin, { code: 'A3-SUBD', name: 'A3 Sub Dept' });
+    const itInCharge = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-SUB-MAIN',
+      email: 'a3.submain@acme.vn',
+      role: 'IT_ADMIN',
+      departmentId: dept.id,
+    });
+    const itSub = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-SUB-ACT',
+      email: 'a3.subact@acme.vn',
+      role: 'IT_ADMIN',
+      departmentId: dept.id,
+    });
+    await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [dept.id, itInCharge.employeeId]);
+    const emp = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-SUB-EMP',
+      email: 'a3.subemp@acme.vn',
+      role: 'EMPLOYEE',
+      departmentId: dept.id,
+    });
+    const { device, registrationId } = await collectRelativeDays(emp, itInCharge, [
+      { date: d1, tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 14, totalTokens: 600 }] },
+    ]);
+
+    const subId = randomUUID();
+    await sql().query(
+      `INSERT INTO department_it_substitutes (id, organization_id, department_id, substitute_employee_id, replaced_employee_id, reason, appointed_at, appointed_by_app_user_id)
+       VALUES ($1, $2, $3, $4, $5, 'Covering leave', now() - interval '2 days', $6)`,
+      [subId, h.seed.organizationId, dept.id, itSub.employeeId, itInCharge.employeeId, h.it1.appUserId],
+    );
+
+    const activeRes = await request(h.server())
+      .post(`/api/v1/devices/${device.id}/usage-corrections`)
+      .set(h.as(itSub))
+      .send({ from: d1, to: d1, tool: 'CODEX', reason: 'Substitute cleanup' })
+      .expect(200);
+    expect(activeRes.body).toMatchObject({ data: { deletedDays: 1 } });
+
+    await sql().query(
+      `UPDATE department_it_substitutes SET ended_at = now(), ended_by_app_user_id = $2, end_cause = 'REMOVED' WHERE id = $1`,
+      [subId, h.it1.appUserId],
+    );
+    await sql().query(
+      `INSERT INTO ai_usage_days (id, organization_id, device_id, registration_id, credential_id, tool, application_id, usage_date, coverage, responses, total_tokens, generated_at, content_hash)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 'CODEX', $5, $6::date, 'PARTIAL'::"UsageCoverage", 14, 600, now(), 'a3-sub-h')`,
+      [h.seed.organizationId, device.id, registrationId, randomUUID(), apps.CODEX, d1],
+    );
+    const endedRes = await request(h.server())
+      .post(`/api/v1/devices/${device.id}/usage-corrections`)
+      .set(h.as(itSub))
+      .send({ from: d1, to: d1, tool: 'CODEX', reason: 'Expired substitute attempt' })
+      .expect(403);
+    expect(h.codeOf(endedRes)).toBe('AUTHORIZATION.FORBIDDEN');
+  });
+
+  it('A3: accepts an inclusive 366-day range and rejects a 367-day range with 422', async () => {
+    const today = h.today();
+    const dept = await createDepartment(h.ctx, h.admin, { code: 'A3-RNGD', name: 'A3 Range Dept' });
+    const itAdmin = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-RNG-IT',
+      email: 'a3.rngit@acme.vn',
+      role: 'IT_ADMIN',
+      departmentId: dept.id,
+    });
+    await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [dept.id, itAdmin.employeeId]);
+    const emp = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-RNG-EMP',
+      email: 'a3.rngemp@acme.vn',
+      role: 'EMPLOYEE',
+      departmentId: dept.id,
+    });
+    const device = await h.registered(emp.employeeId, {}, itAdmin);
+
+    await request(h.server())
+      .post(`/api/v1/devices/${device.id}/usage-corrections`)
+      .set(h.as(itAdmin))
+      .send({ from: addDays(today, -365), to: today, tool: 'CODEX', reason: '366 days inclusive' })
+      .expect(200);
+
+    await request(h.server())
+      .post(`/api/v1/devices/${device.id}/usage-corrections`)
+      .set(h.as(itAdmin))
+      .send({ from: addDays(today, -366), to: today, tool: 'CODEX', reason: '367 days inclusive' })
+      .expect(422);
   });
 });
