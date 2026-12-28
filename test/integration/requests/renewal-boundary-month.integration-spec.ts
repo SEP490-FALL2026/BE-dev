@@ -89,9 +89,12 @@ async function approveRequest(unit: Unit, id: string): Promise<void> {
   await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
 }
 
-async function completeTask(id: string): Promise<void> {
+async function completeTask(
+  id: string,
+  route: 'seat-completion' | 'extension-completion' = 'seat-completion',
+): Promise<void> {
   await h.claim(id).expect(200);
-  await h.complete(id, { evidence: 'Confirmed with the vendor' }).expect(200);
+  await h.complete(id, { evidence: 'Confirmed with the vendor' }, h.it1, route).expect(200);
 }
 
 async function grant(
@@ -127,7 +130,7 @@ async function renew(unit: Unit, assignmentId: string, extensionMonths = 3) {
     "SELECT id FROM provisioning_tasks WHERE request_id = $1 AND kind = 'EXTEND'",
     [request.id],
   );
-  await completeTask(result.rows[0].id);
+  await completeTask(result.rows[0].id, 'extension-completion');
   return request;
 }
 

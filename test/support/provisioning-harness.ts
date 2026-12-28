@@ -154,6 +154,12 @@ export class ProvisioningHarness extends SeatHarness {
       .post(grantCompletionPath(id, body, route))
       .set(this.as(account))
       .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
+  completeInternal = (id: string, body: object, account: ApiAccount = this.it1) =>
+    this.complete(id, body, account, 'internal-completion');
+
+  completeExtension = (id: string, body: object, account: ApiAccount = this.it1) =>
+    this.complete(id, body, account, 'extension-completion');
+
   fail = (id: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/provisioning-tasks/${id}/report-failure`).set(this.as(account)).send(body);
   getTask = (id: string, account: ApiAccount = this.it1) =>

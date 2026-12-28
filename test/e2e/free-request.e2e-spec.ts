@@ -66,7 +66,7 @@ describe('an internal request with no fee, straight to its grant (e2e)', () => {
     task = h.dataOf<{ task: TaskWire }>(await h.grant({ requestId }).expect(201)).task;
     expect(task).toMatchObject({ kind: 'GRANT', status: 'IN_PROGRESS', subscriptionId: null });
 
-    await h.complete(task.id, { evidence: 'Added to the portal by IT1' }).expect(200);
+    await h.completeInternal(task.id, { evidence: 'Added to the portal by IT1' }).expect(200);
 
     expect((await requestOf(requestId)).state).toBe('COMPLETED');
     expect(await h.assignmentsOf({ employeeId: member.employeeId })).toEqual([

@@ -175,27 +175,24 @@ describe('provisioning in-charge, substitute, self-execution, and scope rules (i
         },
       ),
     );
-    expect(
-      h.codeOf(await completeRevocation(revTaskId, { completion: 'RENEWAL_CANCELLED', evidence: 'x' }, ha).expect(403)),
-    ).toBe('PROVISIONING.NOT_IN_CHARGE');
-    await h.claim(revTaskId, itB).expect(200);
-    await completeRevocation(
-      revTaskId,
-      {
-        completion: 'RENEWAL_CANCELLED',
-        evidence: 'Cancelled',
-        paidThroughOn: '2026-12-31',
-        accessState: 'UNTIL_PAID_END',
-        k1Checklist: {
-          items: [
-            { code: 'RENEWAL_DISABLED', done: true, doneAt: '2026-11-23T08:00:00Z' },
-            { code: 'EVIDENCE_RECORDED', done: true, doneAt: '2026-11-23T08:01:00Z' },
-          ],
-          evidence: 'Checklist done',
-        },
+    const revocation = {
+      completion: 'RENEWAL_CANCELLED',
+      evidence: 'Cancelled',
+      paidThroughOn: '2026-12-31',
+      accessState: 'UNTIL_PAID_END',
+      k1Checklist: {
+        items: [
+          { code: 'RENEWAL_DISABLED', done: true, doneAt: '2026-11-23T08:00:00Z' },
+          { code: 'EVIDENCE_RECORDED', done: true, doneAt: '2026-11-23T08:01:00Z' },
+        ],
+        evidence: 'Checklist done',
       },
-      itB,
-    ).expect(200);
+    };
+    expect(h.codeOf(await completeRevocation(revTaskId, revocation, ha).expect(403))).toBe(
+      'PROVISIONING.NOT_IN_CHARGE',
+    );
+    await h.claim(revTaskId, itB).expect(200);
+    await completeRevocation(revTaskId, revocation, itB).expect(200);
 
     expect(
       h.codeOf(await recordAccessCut(revTaskId, { accessCutOn: h.today(), evidence: 'Cut' }, ha).expect(403)),

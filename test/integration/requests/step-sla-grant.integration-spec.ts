@@ -85,9 +85,12 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
   const createGrantTask = (requestId: string) =>
     request(h.server()).post('/api/v1/provisioning-tasks').set(h.as(h.it1)).send({ requestId });
 
-  const completeGrantTask = async (taskId: string) =>
+  const completeGrantTask = async (
+    taskId: string,
+    route: 'internal-completion' | 'seat-completion' = 'internal-completion',
+  ) =>
     request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/internal-completion`)
+      .post(`/api/v1/provisioning-tasks/${taskId}/${route}`)
       .set(h.as(h.it1))
       .send({ evidence: 'Done', evidenceDocumentIds: [await insertProvisioningEvidenceFor(h, h.it1)] })
       .expect(200);
@@ -416,7 +419,7 @@ describe('grant SLA reminders and task due_on over PostgreSQL (TC-1007)', () => 
       .set(h.as(h.it1))
       .send({ requestId: sent.id, beneficiaryEmployeeId: p1.employeeId, subscriptionId: paidSubId })
       .expect(201);
-    await completeGrantTask(h.dataOf<{ task: { id: string } }>(created).task.id);
+    await completeGrantTask(h.dataOf<{ task: { id: string } }>(created).task.id, 'seat-completion');
     expect(await h.state(sent.id)).toBe('EXECUTING');
 
     await h.ctx.sql.query(`UPDATE access_requests SET submitted_at = $2 WHERE id = $1`, [sent.id, at(0, '09:00')]);

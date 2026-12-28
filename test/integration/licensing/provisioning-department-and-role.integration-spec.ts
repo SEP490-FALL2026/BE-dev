@@ -191,21 +191,25 @@ describe('the grant of a seat and the work on a task: the department of the seat
         const id = kind === 'K4' ? await keyTask() : await grantOfKind(kind);
         await h.claim(id).expect(200);
 
+        const route = {
+          K1: 'personal-completion',
+          K2: 'seat-completion',
+          K4: 'key-completion',
+          K5: 'internal-completion',
+        } as const;
+        const fields = {
+          ...(kind === 'K4' ? { licenseKeyId: k4Key } : {}),
+          ...(kind === 'K1' ? { k1Checklist: k1Checklist('GRANT') } : {}),
+        };
         for (const body of [{}, { evidence: '   ' }]) {
-          expect(h.codeOf(await h.complete(id, { ...body, evidenceDocumentIds: [] }).expect(422))).toBe(
-            'EVIDENCE_FILE_REQUIRED',
-          );
+          const response = await h
+            .complete(id, { ...fields, ...body, evidenceDocumentIds: [] }, h.it1, route[kind])
+            .expect(422);
+          expect(h.codeOf(response)).toBe('EVIDENCE_FILE_REQUIRED');
         }
         expect(await taskStatus(id)).toBe('IN_PROGRESS');
 
-        await h
-          .complete(id, {
-            evidence: `đã làm ${kind}`,
-            ...(kind === 'K4' ? { licenseKeyId: k4Key } : {}),
-            // The grant of a K1 seat is completed with its checklist as well as the evidence (QĐ-111az).
-            ...(kind === 'K1' ? { k1Checklist: k1Checklist('GRANT') } : {}),
-          })
-          .expect(200);
+        await h.complete(id, { ...fields, evidence: `completed ${kind}` }, h.it1, route[kind]).expect(200);
         expect(await taskStatus(id)).toBe('COMPLETED');
       },
     );

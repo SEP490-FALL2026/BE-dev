@@ -1,4 +1,4 @@
-import { ProvisioningTaskRepo } from './provisioning-task.repo';
+import { ProvisioningTaskRepo } from '../provisioning-task.repo';
 
 it('scopes an evidence task read to the organization without taking a lock', async () => {
   const findFirst = jest.fn().mockResolvedValue(null);
