@@ -297,20 +297,16 @@ function endFloorOf(ctx: DatedContext): string {
 }
 
 /**
- * The days of a monthly plan: the calendar year (or until the floor above when the seed is made late in the year), and a payment day `renewalInDays`
- * from today that stretches the year when it falls in the next one.
+ * Monthly plans keep the same history across January. The payment day can extend the period beyond the end of the current year.
  */
 function monthlyDates(ctx: DatedContext, subscription: DemoSubscription): Dates {
   const { year, lastDay } = yearOf(ctx);
   const floor = endFloorOf(ctx);
-  // Start at the first day of the month ~95 days before D0 (clamped to Jan 1) so 3 ended months fit within the 20-OTP/hr signing cap while keeping MF-5 >= 90d.
+  // Keep enough paid history for the prior-month stock review and the 90-day usage cases, including after a year change.
   const shifted = `${dayOffset(ctx.today, -95).slice(0, 7)}-01`;
-  const yearStart = `${year}-01-01`;
   const startDate =
     subscription.startMonthsAgo === undefined
-      ? shifted < yearStart
-        ? yearStart
-        : shifted
+      ? shifted
       : addMonths(`${ctx.today.slice(0, 7)}-01`, -subscription.startMonthsAgo);
   const dates = { startDate, endDate: lastDay < floor ? floor : lastDay };
   if (subscription.renewalInDays === undefined) return dates;
