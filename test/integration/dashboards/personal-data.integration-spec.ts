@@ -333,13 +333,7 @@ describe('personal data export (integration, real PostgreSQL, J1)', () => {
       expect(Object.keys(item).sort()).toEqual(['hostname', 'os', 'validFrom', 'validUntil']);
     }
     expect(lanJson.usageDays).toHaveLength(1);
-    expect(Object.keys(lanJson.usageDays[0]).sort()).toEqual([
-      'accounts',
-      'date',
-      'responses',
-      'tool',
-      'totalTokens',
-    ]);
+    expect(Object.keys(lanJson.usageDays[0]).sort()).toEqual(['accounts', 'date', 'responses', 'tool', 'totalTokens']);
     expect(lanJson.usageDays[0].accounts).toHaveLength(2);
     for (const account of lanJson.usageDays[0].accounts) {
       expect(Object.keys(account).sort()).toEqual(['email', 'group', 'responses', 'totalTokens']);

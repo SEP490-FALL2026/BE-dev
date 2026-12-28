@@ -513,7 +513,10 @@ describe('usage intake ceiling and IT correction route (integration, real Postgr
       role: 'IT_ADMIN',
       departmentId: dept.id,
     });
-    await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [dept.id, itInCharge.employeeId]);
+    await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [
+      dept.id,
+      itInCharge.employeeId,
+    ]);
     const emp = await buildActivatedAccount(h.ctx, h.seed, {
       code: 'A3-SUB-EMP',
       email: 'a3.subemp@acme.vn',

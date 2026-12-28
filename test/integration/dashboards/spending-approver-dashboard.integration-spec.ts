@@ -89,7 +89,14 @@ describe('spending approver dashboard (integration, real PostgreSQL, VD-J2)', ()
       await h.ctx.sql.query(
         `INSERT INTO access_request_steps (id, request_id, kind, sequence, state, assignee_employee_id, routing_row, sla_working_days, created_at, assigned_at)
          VALUES ($1, $2, 'SPEND_APPROVAL', 2, 'PENDING', $3, 9, $6, $4, $5)`,
-        [randomUUID(), reqId, opts.assignee, opts.createdAt, opts.assignedAt ?? opts.createdAt, opts.slaWorkingDays ?? 2],
+        [
+          randomUUID(),
+          reqId,
+          opts.assignee,
+          opts.createdAt,
+          opts.assignedAt ?? opts.createdAt,
+          opts.slaWorkingDays ?? 2,
+        ],
       );
       return reqId;
     };

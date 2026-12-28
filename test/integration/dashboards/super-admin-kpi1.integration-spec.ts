@@ -107,9 +107,9 @@ describe('Super Admin KPI-1 matches Budget summary split (integration, real Post
       withoutCostCenterMinor: '2000000',
       poolMinor: '6000000',
     });
-    expect(kpi1.departmentMinor).toBe(summary.totals[h.reporting].spent.amount);
-    expect(kpi1.withoutCostCenterMinor).toBe(summary.seatMonthsWithoutCostCenter?.amount);
-    expect(kpi1.poolMinor).toBe(summary.sharedPoolUnallocated?.amount);
+    expect(kpi1?.departmentMinor).toBe(summary.totals[h.reporting].spent.amount);
+    expect(kpi1?.withoutCostCenterMinor).toBe(summary.seatMonthsWithoutCostCenter?.amount);
+    expect(kpi1?.poolMinor).toBe(summary.sharedPoolUnallocated?.amount);
 
     // Empty year -> denominator is 0 -> ratioBp is null.
     const spy = pretendBusinessToday(h.ctx.app, `${h.year + 5}-06-15`);
