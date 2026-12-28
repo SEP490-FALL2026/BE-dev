@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { OperatingParametersApi } from '../../src/modules/operating-parameters/public/operating-parameters.api';
-import { ensureVendorAdmins } from './builders/catalog.builder';
+import { ensureVendorAdmins, subscriptionFixtureBody } from './builders/catalog.builder';
 import { pretendBusinessToday } from './pretend-today';
 import { ApiAccount, adminToken, createActivatedAccount } from './api-accounts';
 import {
@@ -179,7 +179,7 @@ export class SubscriptionHttpHarness {
     return request(this.server())
       .post('/api/v1/subscriptions')
       .set(this.as(account))
-      .send({ ...commitment, ...body });
+      .send(subscriptionFixtureBody({ ...commitment, ...body }));
   };
 
   patch = (id: string, body: object, account: ApiAccount = this.it1) =>
@@ -222,7 +222,9 @@ export class SubscriptionHttpHarness {
     request(this.server()).post(`/api/v1/subscriptions/${id}/completions`).set(this.as(account));
 
   subscription = async (planId: string, extra: object = {}): Promise<SubscriptionWire> =>
-    this.dataOf<SubscriptionWire>(await this.create({ planId, kind: 'TERM', ...extra }).expect(201));
+    this.dataOf<SubscriptionWire>(
+      await this.create({ planId, kind: 'TERM', purchasedQuantity: 1, ...extra }).expect(201),
+    );
 
   n = async (table: string): Promise<number> =>
     (await this.ctx.sql.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;

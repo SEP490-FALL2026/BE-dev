@@ -1,7 +1,7 @@
 import request from 'supertest';
 import type { ApiAccount } from '../../support/api-accounts';
 import { buildActivatedAccount } from '../../support/builders/account.builder';
-import { declareApplication } from '../../support/builders/catalog.builder';
+import { subscriptionFixtureBody, declareApplication } from '../../support/builders/catalog.builder';
 import { SeatHarness } from '../../support/seat-baseline-harness';
 
 const h = new SeatHarness();
@@ -64,7 +64,8 @@ describe('the vendor admins of a subscription: the gate and the read (integratio
         communication: NO,
       }),
     );
-  const declare = (body: object) => request(h.server()).post('/api/v1/subscriptions').set(h.as(h.it1)).send(body);
+  const declare = (body: object) =>
+    request(h.server()).post('/api/v1/subscriptions').set(h.as(h.it1)).send(subscriptionFixtureBody(body));
   const read = async (id: string) =>
     h.dataOf<SubscriptionWire>(
       await request(h.server()).get(`/api/v1/subscriptions/${id}`).set(h.as(h.it1)).expect(200),

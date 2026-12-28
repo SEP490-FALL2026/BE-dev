@@ -4,7 +4,7 @@ import request from 'supertest';
 import { PlanRepo } from '../../../src/modules/catalog/plan/plan.repo';
 import { AssignmentRepo } from '../../../src/modules/licensing/assignment/assignment.repo';
 import { waitForLockWaiters } from '../../support/lock-wait';
-import { declarePlan, ensureVendorAdmins } from '../../support/builders/catalog.builder';
+import { subscriptionFixtureBody, declarePlan, ensureVendorAdmins } from '../../support/builders/catalog.builder';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
 import { intakeBodyOf } from '../../support/application-body';
 
@@ -54,16 +54,18 @@ describe('the retirement of an application over HTTP (integration, real PostgreS
       await request(h.server())
         .post('/api/v1/subscriptions')
         .set(h.as(h.it1))
-        .send({
-          planId,
-          kind: 'TERM',
-          purchasedQuantity: 5,
-          unitPrice: { amount: '1000000', currency: 'VND' },
-          billingCycle: 'MONTHLY',
-          commitmentTermMonths: 1,
-          startDate: '2025-01-05',
-          ...extra,
-        })
+        .send(
+          subscriptionFixtureBody({
+            planId,
+            kind: 'TERM',
+            purchasedQuantity: 5,
+            unitPrice: { amount: '1000000', currency: 'VND' },
+            billingCycle: 'MONTHLY',
+            commitmentTermMonths: 1,
+            startDate: '2025-01-05',
+            ...extra,
+          }),
+        )
         .expect(201),
     ).id;
   const insertAssignment = async (

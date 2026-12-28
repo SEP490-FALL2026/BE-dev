@@ -10,33 +10,22 @@ import { catalogAuditEvent } from '../catalog-audit-event.mapper';
 import { PlanFactsService, type LockedPlan } from '../plan/plan-facts.service';
 import { SubscriptionMultiLineService } from './lines/subscription-lines.service';
 import {
-  SubscriptionApplicationRetiredError,
-  SubscriptionLinesXorPlanError,
   SubscriptionNotFoundError,
   SubscriptionPlanNotFoundError,
   SubscriptionStillDraftError,
   SubscriptionWorkspaceMovedError,
 } from './subscription.errors';
-import {
-  assertDeclarable,
-  assertSubscriptionShape,
-  declaredStateOf,
-  missingData,
-  resolveSubscriptionPrices,
-  subscriptionStatusOf,
-} from './subscription.policy';
+import { assertSubscriptionShape, declaredStateOf, missingData } from './subscription.policy';
 import { assertDeclarableCycle } from './pool/subscription-pool.policy';
 import { SubscriptionRepo } from './subscription.repo';
 import { snapshotOf, stateOf } from './subscription.mapper';
 import { SubscriptionPoolService, retryOnWorkspaceMove } from './pool/subscription-pool.service';
 import { isPricedInDong } from './price/subscription-price.policy';
-import { SubscriptionPricingService } from './subscription-pricing.service';
 import { SubscriptionViewService } from './subscription-view.service';
 import type {
   BillingCycle,
   CommitmentTermMonths,
   DeclareSubscriptionInput,
-  OriginalPriceRecord,
   SeatCounting,
   SubscriptionRecord,
   SubscriptionKind,
@@ -49,7 +38,6 @@ import type {
 
 /** The change of a subscription: the plan and the kind are not fields; only the four dates and the notice period clear. */
 export interface UpdateSubscriptionInput {
-  purchasedQuantity?: number;
   unitPrice?: { amount: string; currency: string };
   monthlyUnitPrice?: { amount: string; currency: string };
   /** `null` takes the recorded original price away. */
@@ -64,8 +52,6 @@ export interface UpdateSubscriptionInput {
   autoRenew?: boolean;
   allowsMidTermReduction?: boolean;
   vendorMinimumSeats?: number | null;
-  isPrimaryForPlan?: boolean;
-  quantityChangeReason?: string;
   /** Moves the subscription to another workspace of the same vendor. */
   workspaceId?: string;
   seatCounting?: SeatCounting;
@@ -85,7 +71,6 @@ export class SubscriptionService {
   constructor(
     private readonly subscriptions: SubscriptionRepo,
     private readonly plans: PlanFactsService,
-    private readonly pricing: SubscriptionPricingService,
     private readonly views: SubscriptionViewService,
     private readonly multiLine: SubscriptionMultiLineService,
     private readonly poolRules: SubscriptionPoolService,
@@ -156,181 +141,10 @@ export class SubscriptionService {
     return (await this.views.viewAll([record]))[0];
   }
 
-  /**
-   * Declares a subscription or a perpetual purchase. Throws SubscriptionPlanNotFoundError, the shape errors of
-   * `assertSubscriptionShape`, SubscriptionPriceNotVndError for a unit price that is not in dong, and the money errors of the
-   * finance facade for the unit price and the original price.
-   */
   async declare(actor: AuthenticatedPrincipal, input: DeclareSubscriptionInput): Promise<SubscriptionView> {
-    const hasLines = input.lines !== undefined;
-    const hasPlanId = input.planId !== undefined;
-    if (hasLines === hasPlanId) throw new SubscriptionLinesXorPlanError();
-    assertDeclarable(input.kind);
     assertDeclarableCycle(input.billingCycle);
-
-    if (input.lines) {
-      const created = await this.multiLine.declare(actor, input, input.lines);
-
-      return (await this.views.viewAll([created]))[0];
-    }
-
-    const planId = input.planId!;
-    const sentUnit = input.unitPrice ? await this.pricing.read(input.unitPrice, 'unitPrice') : undefined;
-    const sentMonthly = input.monthlyUnitPrice
-      ? await this.pricing.read(input.monthlyUnitPrice, 'monthlyUnitPrice')
-      : undefined;
-    const resolvedPrice = resolveSubscriptionPrices({
-      kind: input.kind,
-      billingCycle: input.billingCycle ?? null,
-      cycleChanged: false,
-      sentMonthly,
-      sentUnit,
-    });
-    const originalPrice = input.originalPrice ? await this.pricing.readOriginal(input.originalPrice) : null;
-    const organizationId = await this.requireOrganizationId();
-    // The IT Admin who declares answers for the subscription, so they must work as one now.
-    await this.poolRules.requireItAdmin(actor.employeeId);
-
-    const record = await this.runner.run((tx) =>
-      this.declareIn(
-        tx,
-        actor,
-        { ...input, planId },
-        {
-          money: resolvedPrice.unitMoney,
-          monthlyUnitPriceMinor: resolvedPrice.monthlyUnitPriceMinor,
-          originalPrice,
-          organizationId,
-        },
-      ),
-    );
-
-    return (await this.views.viewAll([record]))[0];
-  }
-
-  private async declareIn(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    input: DeclareSubscriptionInput & { planId: string },
-    ctx: {
-      money: { amountMinor: bigint; currency: string } | null;
-      monthlyUnitPriceMinor: bigint | null;
-      originalPrice: OriginalPriceRecord | null;
-      organizationId: string;
-    },
-  ): Promise<SubscriptionRecord> {
-    const { originalPrice, organizationId } = ctx;
-    // The workspace is locked `FOR UPDATE` first (tier 5b), so two declarations into one workspace take turns; its vendor is read from the plan
-    // without a lock, as it never changes.
-    const [unlocked] = await this.plans.lookups([input.planId], tx);
-    if (!unlocked) throw new SubscriptionPlanNotFoundError();
-    assertDeclarable(input.kind, unlocked.provisioningType);
-    const workspaceId = await this.poolRules.workspaceFor(tx, actor, organizationId, unlocked, input.workspaceId);
-    // The plan is locked `FOR UPDATE` before anything else: no row of this subscription exists yet to lock, so the plan is what two
-    // declarations of the same K2 or K4 plan take turns on (R-E02); every other writer locks a subscription first, then its plan.
-    const plan = await this.plans.lockExclusive(tx, input.planId);
-    if (!plan) throw new SubscriptionPlanNotFoundError();
-    if (plan.applicationStatus === 'RETIRED') throw new SubscriptionApplicationRetiredError(plan.id);
-    await this.poolRules.assertNoLiveDuplicate(tx, plan, null, workspaceId);
-    const commitmentTermMonths =
-      input.commitmentTermMonths ?? (input.kind === 'TERM' ? (plan.referenceCommitmentMonths ?? undefined) : undefined);
-    const state = {
-      ...declaredStateOf({ ...input, commitmentTermMonths }),
-      // The IT Admin who declares answers for the subscription; only a Super Admin moves it to another.
-      responsibleItAdminEmployeeId: actor.employeeId,
-    };
-    this.assertShape(plan, input.kind, state);
-
-    const { priced, monthlyUnitPriceMinor: monthlyMinor } = await this.pricedFor(tx, plan, input.kind, ctx);
-    const complete = subscriptionStatusOf(plan, input.kind, { ...state, ...priced });
-    this.poolRules.assert(plan, input.kind, state, complete === 'ACTIVE');
-    if (complete === 'ACTIVE') await this.poolRules.assertVendorAdmins(tx, plan, organizationId, workspaceId);
-
-    return this.persistDeclaredSubscription(tx, actor, {
-      plan,
-      kind: input.kind,
-      state,
-      priced,
-      monthlyUnitPriceMinor: monthlyMinor,
-      originalPrice,
-      status: complete,
-      organizationId,
-      workspaceId,
-    });
-  }
-
-  /** The price a declaration records today: a monthly price of zero on a K2 term is no price, as on a line, so the subscription stays a draft until one is given. */
-  private async pricedFor(
-    tx: DbTx,
-    plan: LockedPlan,
-    kind: SubscriptionKind,
-    ctx: { money: { amountMinor: bigint; currency: string } | null; monthlyUnitPriceMinor: bigint | null },
-  ) {
-    const noPrice =
-      plan.provisioningType === 'K2' && kind === 'TERM' && ctx.money !== null && ctx.money.amountMinor <= 0n;
-
-    return {
-      priced: await this.pricing.priceToday(tx, noPrice ? null : ctx.money),
-      monthlyUnitPriceMinor: noPrice ? null : ctx.monthlyUnitPriceMinor,
-    };
-  }
-
-  private async persistDeclaredSubscription(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    params: {
-      plan: LockedPlan;
-      kind: SubscriptionKind;
-      state: ReturnType<typeof declaredStateOf<BillingCycle, CommitmentTermMonths>> & {
-        responsibleItAdminEmployeeId: string | null;
-      };
-      priced: Awaited<ReturnType<SubscriptionPricingService['priceToday']>>;
-      monthlyUnitPriceMinor: bigint | null;
-      originalPrice: OriginalPriceRecord | null;
-      status: 'DRAFT' | 'ACTIVE';
-      organizationId: string;
-      workspaceId: string | null;
-    },
-  ): Promise<SubscriptionRecord> {
-    const { plan, kind, state, priced, monthlyUnitPriceMinor, originalPrice, status, organizationId, workspaceId } =
-      params;
-    const created = await this.subscriptions.insert(tx, {
-      organizationId,
-      planId: plan.id,
-      kind,
-      ...state,
-      ...priced,
-      monthlyUnitPriceMinor,
-      originalPrice,
-      status,
-      workspaceId,
-    });
-    await this.createK2TermLineIfNeeded({
-      tx,
-      actor,
-      plan,
-      kind,
-      state,
-      status,
-      subscriptionId: created.id,
-      monthlyUnitPriceMinor,
-      organizationId,
-      workspaceId,
-    });
-    await this.audit.record(
-      tx,
-      catalogAuditEvent(
-        actor,
-        organizationId,
-        'SUBSCRIPTION.CREATED',
-        'Subscription',
-        created.id,
-        null,
-        snapshotOf(created),
-      ),
-    );
-
-    return created;
+    const created = await this.multiLine.declare(actor, input, input.lines);
+    return (await this.views.viewAll([created]))[0];
   }
 
   /**

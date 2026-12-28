@@ -389,29 +389,27 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
       ).toBe('23514');
     }, 60_000);
 
-    it('B-5: a K4 plan is bought once, so a term cannot be declared for it (422 SUBSCRIPTION.K4_PERPETUAL_ONLY) and what is bought once is a lot of the lots route, not a subscription', async () => {
+    it('B-5: a K4 plan is bought once, so a term cannot be declared for it (422 SUBSCRIPTION_LINE.PLAN_NOT_K2) and what is bought once is a lot of the lots route, not a subscription', async () => {
       const k4 = await h.plan('K4');
       const declare = (body: object) =>
         request(h.server())
           .post('/api/v1/subscriptions')
           .set(as())
-          .send({ planId: k4, ...body });
+          .send({ lines: [{ planId: k4, quantity: 5 }], ...body });
       const before = (await sql().query<{ n: number }>(`SELECT count(*)::int AS n FROM subscriptions`)).rows[0].n;
 
       const term = await declare({
-        kind: 'TERM',
         billingCycle: 'MONTHLY',
         startDate: '2026-03-15',
-        purchasedQuantity: 5,
       });
 
       expect(term.status).toBe(422);
-      expect(h.codeOf(term)).toBe('SUBSCRIPTION.K4_PERPETUAL_ONLY');
+      expect(h.codeOf(term)).toBe('SUBSCRIPTION_LINE.PLAN_NOT_K2');
       expect((await sql().query<{ n: number }>(`SELECT count(*)::int AS n FROM subscriptions`)).rows[0].n).toBe(before);
       // Keys bought once are a lot since W3-24: the subscription route refuses a perpetual purchase and the route of the lots makes it.
-      const perpetual = await declare({ kind: 'PERPETUAL', startDate: '2026-03-15', purchasedQuantity: 5 });
+      const perpetual = await declare({ kind: 'PERPETUAL', startDate: '2026-03-15' });
       expect(perpetual.status).toBe(422);
-      expect(h.codeOf(perpetual)).toBe('SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT');
+      expect(h.codeOf(perpetual)).toBe('VALIDATION_ERROR');
       await request(h.server())
         .post('/api/v1/license-lots')
         .set(as())

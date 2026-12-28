@@ -23,11 +23,8 @@ const PLAN_ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11';
 const SUB_ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d22';
 const WS_ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d33';
 const BASE_MEMBERS = {
-  planId: PLAN_ID,
+  lines: [{ planId: PLAN_ID, quantity: 10, monthlyUnitPrice: { amount: '500000', currency: 'VND' } }],
   workspaceId: WS_ID,
-  kind: 'TERM',
-  purchasedQuantity: 10,
-  monthlyUnitPrice: { amount: '500000', currency: 'VND' },
   billingCycle: 'MONTHLY',
   commitmentTermMonths: 1,
   startDate: '2026-11-01',
@@ -35,6 +32,65 @@ const BASE_MEMBERS = {
   seatCounting: 'MEMBERS',
   minimumSeatsTotal: 25,
   invoicedLater: true,
+};
+
+const subscriptionView = {
+  id: SUB_ID,
+  planId: PLAN_ID,
+  planName: 'Claude Pro',
+  applicationId: PLAN_ID,
+  applicationName: 'Claude',
+  logoUrl: null,
+  vendor: { id: PLAN_ID, name: 'Anthropic' },
+  kind: 'TERM',
+  status: 'ACTIVE',
+  missingFinancialData: false,
+  missing: [],
+  purchasedQuantity: 10,
+  unitPrice: { amount: '500000', currency: 'VND' },
+  monthlyUnitPrice: { amount: '500000', currency: 'VND' },
+  originalPrice: null,
+  billingCycle: 'MONTHLY',
+  commitmentTermMonths: 1,
+  startDate: '2026-11-01',
+  endDate: null,
+  renewalDate: '2026-12-05',
+  noticePeriodDays: null,
+  autoRenew: true,
+  allowsMidTermReduction: false,
+  responsibleItAdminEmployeeId: null,
+  responsibleItAdmin: null,
+  vendorMinimumSeats: null,
+  workspace: { id: WS_ID, name: 'Anthropic' },
+  seatCounting: 'MEMBERS',
+  minimumSeatsTotal: 25,
+  invoicedLater: true,
+  isPrimaryForPlan: false,
+  expiry: null,
+  daysLeft: null,
+  deadlineKind: null,
+  seats: { purchased: 10, assigned: 0, free: 10, inRevocation: 0 },
+  noticeDeadline: { value: null, source: 'MISSING' },
+  alerts: { baseDate: null, dates: [] },
+  warnings: [],
+  mergeCandidateIds: [],
+  vendorAdmins: [],
+  ownerAccountEmail: null,
+  adminNote: null,
+  vendorAdminsBelowMinimum: false,
+  ownerAccountEmailMissing: false,
+  taxProfile: { status: 'MISSING', group: null },
+  taxEstimate: {
+    basis: 'NO_PRICE',
+    label: 'NO_PRICE',
+    group: null,
+    taxAmount: '0',
+    deductibleTaxAmount: '0',
+    nonDeductibleTaxAmount: '0',
+    estimatedCost: '0',
+  },
+  createdAt: new Date('2026-11-01T00:00:00.000Z'),
+  updatedAt: new Date('2026-11-01T00:00:00.000Z'),
 };
 
 describe('W3-11, W3-12, W3-14 workspace & seat-counting subscription HTTP contract cases (no database)', () => {
@@ -61,64 +117,7 @@ describe('W3-11, W3-12, W3-14 workspace & seat-counting subscription HTTP contra
   });
 
   it('POST /subscriptions forwards workspaceId, seatCounting, minimumSeatsTotal, and invoicedLater to service', async () => {
-    declare.mockResolvedValueOnce({
-      id: SUB_ID,
-      planId: PLAN_ID,
-      planName: 'Claude Pro',
-      applicationId: PLAN_ID,
-      applicationName: 'Claude',
-      logoUrl: null,
-      vendor: { id: PLAN_ID, name: 'Anthropic' },
-      kind: 'TERM',
-      status: 'ACTIVE',
-      missingFinancialData: false,
-      missing: [],
-      purchasedQuantity: 10,
-      unitPrice: { amount: '500000', currency: 'VND' },
-      monthlyUnitPrice: { amount: '500000', currency: 'VND' },
-      originalPrice: null,
-      billingCycle: 'MONTHLY',
-      commitmentTermMonths: 1,
-      startDate: '2026-11-01',
-      endDate: null,
-      renewalDate: '2026-12-05',
-      noticePeriodDays: null,
-      autoRenew: true,
-      allowsMidTermReduction: false,
-      responsibleItAdminEmployeeId: null,
-      responsibleItAdmin: null,
-      vendorMinimumSeats: null,
-      workspace: { id: WS_ID, name: 'Anthropic' },
-      seatCounting: 'MEMBERS',
-      minimumSeatsTotal: 25,
-      invoicedLater: true,
-      isPrimaryForPlan: false,
-      expiry: null,
-      daysLeft: null,
-      deadlineKind: null,
-      seats: { purchased: 10, assigned: 0, free: 10, inRevocation: 0 },
-      noticeDeadline: { value: null, source: 'MISSING' },
-      alerts: { baseDate: null, dates: [] },
-      warnings: [],
-      mergeCandidateIds: [],
-      vendorAdmins: [],
-      ownerAccountEmail: null,
-      adminNote: null,
-      vendorAdminsBelowMinimum: false,
-      ownerAccountEmailMissing: false,
-      taxProfile: { status: 'MISSING', group: null },
-      taxEstimate: {
-        basis: 'NO_PRICE',
-        label: 'NO_PRICE',
-        group: null,
-        taxAmount: '0',
-        deductibleTaxAmount: '0',
-        nonDeductibleTaxAmount: '0',
-        estimatedCost: '0',
-      },
-      createdAt: new Date('2026-11-01T00:00:00.000Z'),
-      updatedAt: new Date('2026-11-01T00:00:00.000Z'),
-    });
+    declare.mockResolvedValueOnce(subscriptionView);
 
     await request(app.getHttpServer())
       .post('/api/v1/subscriptions')
@@ -212,11 +211,11 @@ describe('W3-11, W3-12, W3-14 workspace & seat-counting subscription HTTP contra
     expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.MEMBERS_PAYMENT_DAY_REQUIRED');
   });
 
-  it('PATCH /subscriptions/:id maps SubscriptionDuplicatePlanError on workspace move to 409 SUBSCRIPTION.DUPLICATE_PLAN', async () => {
+  it('POST /subscriptions/:id/workspace-change maps SubscriptionDuplicatePlanError on workspace move to 409 SUBSCRIPTION.DUPLICATE_PLAN', async () => {
     update.mockRejectedValueOnce(new SubscriptionDuplicatePlanError([SUB_ID]));
 
     const response = await request(app.getHttpServer())
-      .patch(`/api/v1/subscriptions/${SUB_ID}`)
+      .post(`/api/v1/subscriptions/${SUB_ID}/workspace-change`)
       .set('Authorization', bearer(principal(['IT_ADMIN'])))
       .send({ workspaceId: WS_ID })
       .expect(409);
@@ -224,15 +223,28 @@ describe('W3-11, W3-12, W3-14 workspace & seat-counting subscription HTTP contra
     expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.DUPLICATE_PLAN');
   });
 
-  it('PATCH /subscriptions/:id maps WorkspaceNotFoundError to 422 SUBSCRIPTION.WORKSPACE_NOT_FOUND', async () => {
+  it('POST /subscriptions/:id/workspace-change maps WorkspaceNotFoundError to 422 SUBSCRIPTION.WORKSPACE_NOT_FOUND', async () => {
     update.mockRejectedValueOnce(new WorkspaceNotFoundError());
 
     const response = await request(app.getHttpServer())
-      .patch(`/api/v1/subscriptions/${SUB_ID}`)
+      .post(`/api/v1/subscriptions/${SUB_ID}/workspace-change`)
       .set('Authorization', bearer(principal(['IT_ADMIN'])))
       .send({ workspaceId: WS_ID })
       .expect(422);
 
     expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.WORKSPACE_NOT_FOUND');
+  });
+
+  it('VD-17 forwards only the workspace and optional concurrency version and returns 200', async () => {
+    const version = '2026-11-01T00:00:00.000Z';
+    update.mockResolvedValueOnce(subscriptionView);
+
+    await request(app.getHttpServer())
+      .post(`/api/v1/subscriptions/${SUB_ID}/workspace-change`)
+      .set('Authorization', bearer(principal(['IT_ADMIN'])))
+      .send({ workspaceId: WS_ID, expectedUpdatedAt: version })
+      .expect(200);
+
+    expect(update).toHaveBeenCalledWith(expect.anything(), SUB_ID, { workspaceId: WS_ID }, new Date(version));
   });
 });

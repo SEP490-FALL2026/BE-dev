@@ -6,7 +6,7 @@ import type { SubscriptionPeriodLinesService } from '../../subscription-line/sub
 import type { SubscriptionPoolService } from './subscription-pool.service';
 import { SubscriptionChangeGuard } from '../subscription-change-guard.service';
 import { SubscriptionChangeService } from '../subscription-change.service';
-import { SubscriptionNotFoundError, SubscriptionPrimaryRetiredError } from '../subscription.errors';
+import { SubscriptionNotFoundError } from '../subscription.errors';
 import type { SubscriptionPricingService } from '../subscription-pricing.service';
 import type { SubscriptionViewService } from '../subscription-view.service';
 import { SubscriptionService } from '../subscription.service';
@@ -79,31 +79,6 @@ describe('Subscription primary lock order', () => {
         tellSeatIncrease: jest.fn(),
       }) as unknown as SubscriptionChangeGuard;
 
-    it('refuses isPrimaryForPlan true before any lock is taken: the mark is retired (W3-27), the lock of the first wave stays for the completion', async () => {
-      const lockPrimaryCandidates = jest.fn();
-      const lockExclusive = jest.fn();
-      const service = new SubscriptionChangeService(
-        { find: jest.fn(), lockPrimaryCandidates } as unknown as SubscriptionRepo,
-        { lockExclusive, lookups: jest.fn() } as unknown as PlanFactsService,
-        pricing,
-        view,
-        audit,
-        runner,
-        makeGuard(),
-        {
-          activatePeriod: jest.fn(),
-          syncDraftUpdate: jest.fn(),
-          hasLines: jest.fn().mockResolvedValue(false),
-        } as unknown as SubscriptionPeriodLinesService,
-      );
-
-      await expect(service.update(actor, 'sub-1', { isPrimaryForPlan: true }, updatedAt)).rejects.toBeInstanceOf(
-        SubscriptionPrimaryRetiredError,
-      );
-      expect(lockPrimaryCandidates).not.toHaveBeenCalled();
-      expect(lockExclusive).not.toHaveBeenCalled();
-    });
-
     it('keeps lock + plans.lockShared for a change of the terms', async () => {
       const lock = jest.fn(() => Promise.resolve(stored()));
       const lockPrimaryCandidates = jest.fn();
@@ -162,7 +137,6 @@ describe('Subscription primary lock order', () => {
       const service = new SubscriptionService(
         { find, lockPrimaryCandidates, update } as unknown as SubscriptionRepo,
         { lockExclusive, lookups: jest.fn(() => Promise.resolve([plan])) } as unknown as PlanFactsService,
-        pricing,
         view,
         {
           requireOrganizationId: jest.fn(() => Promise.resolve('org-1')),
@@ -203,7 +177,6 @@ describe('Subscription primary lock order', () => {
       const service = new SubscriptionService(
         { find, lock, lockPrimaryCandidates, update } as unknown as SubscriptionRepo,
         { lockExclusive, lookups: jest.fn(() => Promise.resolve([plan])) } as unknown as PlanFactsService,
-        pricing,
         view,
         {
           requireOrganizationId: jest.fn(() => Promise.resolve('org-1')),
@@ -226,7 +199,6 @@ describe('Subscription primary lock order', () => {
       const service = new SubscriptionService(
         { find: jest.fn(() => Promise.resolve(null)) } as unknown as SubscriptionRepo,
         {} as unknown as PlanFactsService,
-        pricing,
         view,
         {
           requireOrganizationId: jest.fn(() => Promise.resolve('org-1')),

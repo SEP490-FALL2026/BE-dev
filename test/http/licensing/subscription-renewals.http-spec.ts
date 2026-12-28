@@ -1,7 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
-import { RenewalOutcomeService } from '../../../src/modules/licensing/subscription-renewal/outcome/renewal-outcome.service';
 import { RenewalRecordService } from '../../../src/modules/licensing/subscription-renewal/record/renewal-record.service';
 import { RenewalError } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal.errors';
 import { RenewalViewService } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal-view.service';
@@ -45,10 +44,6 @@ const ROUTES: Array<[string, Call]> = [
     (s) => request(s).get(`/api/v1/subscription-renewals/${ID}/seat-ranking`),
   ],
   ['POST /subscription-renewals', (s) => request(s).post('/api/v1/subscription-renewals').send(RECORD)],
-  [
-    'POST /subscription-renewals/{id}/outcome',
-    (s) => request(s).post(`/api/v1/subscription-renewals/${ID}/outcome`).send({ outcome: 'UNCONFIRMED' }),
-  ],
   ['GET /subscription-deadline-events', (s) => request(s).get('/api/v1/subscription-deadline-events')],
   [
     'GET /subscriptions/{id}/renewals/missed-adjustment-kpi',
@@ -117,7 +112,6 @@ describe('subscription renewal routes (e2e, no database)', () => {
           },
         },
         { token: RenewalRecordService, useValue: { record: throwing } },
-        { token: RenewalOutcomeService, useValue: { record: throwing } },
       ],
     });
   });
@@ -141,24 +135,27 @@ describe('subscription renewal routes (e2e, no database)', () => {
     expect(bodyOf(response).error.code).toBe('AUTHENTICATION_REQUIRED');
   });
 
-  describe('roles checked before any work', () => {
-    it.each([
-      ['FINANCE', 'propose'],
-      ['SPENDING_APPROVER', 'propose'],
-      ['EMPLOYEE', 'propose'],
-      ['SPENDING_APPROVER', 'record the outcome'],
-      ['FINANCE', 'record the outcome'],
-    ])('%s may not %s (SoD-3, SoD-7)', async (role, action) => {
-      const call =
-        action === 'propose'
-          ? request(app.getHttpServer()).post('/api/v1/subscription-renewals').send(RECORD)
-          : request(app.getHttpServer())
-              .post(`/api/v1/subscription-renewals/${ID}/outcome`)
-              .send({ outcome: 'UNCONFIRMED' });
-      const response = await call.set('Authorization', as([role])).expect(403);
+  it('VD-22 returns 404 for the removed outcome route', async () => {
+    await request(app.getHttpServer())
+      .post(`/api/v1/subscription-renewals/${ID}/outcome`)
+      .set('Authorization', as(['IT_ADMIN']))
+      .send({ outcome: 'UNCONFIRMED' })
+      .expect(404);
+  });
 
-      expect(bodyOf(response).error.code).toBe('AUTHORIZATION.FORBIDDEN');
-    });
+  describe('roles checked before any work', () => {
+    it.each(['FINANCE', 'SPENDING_APPROVER', 'EMPLOYEE'])(
+      '%s may not record a renewal (SoD-3, SoD-7)',
+      async (role) => {
+        const response = await request(app.getHttpServer())
+          .post('/api/v1/subscription-renewals')
+          .send(RECORD)
+          .set('Authorization', as([role]))
+          .expect(403);
+
+        expect(bodyOf(response).error.code).toBe('AUTHORIZATION.FORBIDDEN');
+      },
+    );
 
     it.each([['EMPLOYEE'], ['MANAGER'], ['SPENDING_APPROVER'], ['SUPER_ADMIN']])(
       '%s does not read the seats a subscription needs (SBF-20 §7: the IT Admin and Finance only)',
@@ -347,8 +344,8 @@ describe('subscription renewal routes (e2e, no database)', () => {
         'SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED',
         (s) =>
           request(s)
-            .post('/api/v1/subscription-renewals')
-            .send({ ...RECORD, choice: 'CANCEL', proposedQuantity: undefined, closure: CLOSURE }),
+            .post('/api/v1/subscription-renewals/cancellations')
+            .send({ subscriptionId: SUB, outcome: 'AS_DECIDED', closure: CLOSURE }),
         ['IT_ADMIN'],
       ],
       [
@@ -426,10 +423,7 @@ describe('subscription renewal routes (e2e, no database)', () => {
         new RenewalError('EXCESS_NOT_REVOKED', { seatsInUse: 89, quantity: 88 }),
         409,
         'SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED',
-        (s) =>
-          request(s)
-            .post(`/api/v1/subscription-renewals/${ID}/outcome`)
-            .send({ outcome: 'AS_DECIDED', nextPeriod: NEXT_PERIOD }),
+        (s) => request(s).post('/api/v1/subscription-renewals').send(RECORD),
         ['IT_ADMIN'],
       ],
       [
@@ -476,6 +470,25 @@ describe('subscription renewal routes (e2e, no database)', () => {
           request(s)
             .post('/api/v1/subscription-renewals')
             .send({ ...RECORD, choice: 'PAUSE' }),
+      ],
+      [
+        'a renewal with a zero seat count',
+        ['IT_ADMIN'],
+        (s) =>
+          request(s)
+            .post('/api/v1/subscription-renewals')
+            .send({ ...RECORD, proposedQuantity: 0 }),
+      ],
+      [
+        'a renewal with all lines at zero despite an explicit renewal choice',
+        ['IT_ADMIN'],
+        (s) =>
+          request(s)
+            .post('/api/v1/subscription-renewals')
+            .send({
+              ...RECORD,
+              lines: [{ subscriptionLineId: ID, quantity: 0 }],
+            }),
       ],
       [
         'a result with a negative quantity',
@@ -554,18 +567,17 @@ describe('subscription renewal routes (e2e, no database)', () => {
         ['IT_ADMIN'],
         (s) =>
           request(s)
-            .post('/api/v1/subscription-renewals')
-            .send({ subscriptionId: SUB, choice: 'CANCEL', outcome: 'AS_DECIDED' }),
+            .post('/api/v1/subscription-renewals/cancellations')
+            .send({ subscriptionId: SUB, outcome: 'AS_DECIDED' }),
       ],
       [
         'a cancellation whose closure is only half confirmed',
         ['IT_ADMIN'],
         (s) =>
           request(s)
-            .post('/api/v1/subscription-renewals')
+            .post('/api/v1/subscription-renewals/cancellations')
             .send({
               subscriptionId: SUB,
-              choice: 'CANCEL',
               outcome: 'AS_DECIDED',
               closure: { dataExported: true, adminsTransferred: false },
             }),
@@ -575,13 +587,16 @@ describe('subscription renewal routes (e2e, no database)', () => {
         ['IT_ADMIN'],
         (s) =>
           request(s)
-            .post(`/api/v1/subscription-renewals/${ID}/outcome`)
-            .send({ outcome: 'VENDOR_REFUSED', evidenceDocumentIds: null }),
+            .post('/api/v1/subscription-renewals')
+            .send({ ...RECORD, outcome: 'VENDOR_REFUSED', evidenceDocumentIds: null }),
       ],
       [
         'an outcome different from the decision with a non-string note',
         ['IT_ADMIN'],
-        (s) => request(s).post(`/api/v1/subscription-renewals/${ID}/outcome`).send({ outcome: 'DIFFERENT', note: [] }),
+        (s) =>
+          request(s)
+            .post('/api/v1/subscription-renewals')
+            .send({ ...RECORD, outcome: 'DIFFERENT', outcomeNote: [] }),
       ],
       [
         'a seat ranking asked proposedOnly with something that is not a flag',
@@ -591,25 +606,28 @@ describe('subscription renewal routes (e2e, no database)', () => {
       [
         'an outcome that does not exist',
         ['IT_ADMIN'],
-        (s) => request(s).post(`/api/v1/subscription-renewals/${ID}/outcome`).send({ outcome: 'DONE' }),
+        (s) =>
+          request(s)
+            .post('/api/v1/subscription-renewals')
+            .send({ ...RECORD, outcome: 'DONE' }),
       ],
       [
         'a new period with a date that does not exist',
         ['IT_ADMIN'],
         (s) =>
           request(s)
-            .post(`/api/v1/subscription-renewals/${ID}/outcome`)
-            .send({ outcome: 'AS_DECIDED', nextPeriod: { ...NEXT_PERIOD, startDate: '2027-02-30' } }),
+            .post('/api/v1/subscription-renewals')
+            .send({ ...RECORD, nextPeriod: { ...RECORD.nextPeriod, startDate: '2027-02-30' } }),
       ],
       [
         'a new period with a price as a number',
         ['IT_ADMIN'],
         (s) =>
           request(s)
-            .post(`/api/v1/subscription-renewals/${ID}/outcome`)
+            .post('/api/v1/subscription-renewals')
             .send({
-              outcome: 'AS_DECIDED',
-              nextPeriod: { ...NEXT_PERIOD, unitPrice: { amount: 120, currency: 'USD' } },
+              ...RECORD,
+              nextPeriod: { ...RECORD.nextPeriod, unitPrice: { amount: 120, currency: 'USD' } },
             }),
       ],
       [

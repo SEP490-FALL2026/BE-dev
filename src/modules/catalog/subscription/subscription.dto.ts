@@ -24,7 +24,6 @@ const seatCounting = z.enum(['FIXED', 'MEMBERS']).meta({
   description:
     'FIXED: a number of seats bought (the default). MEMBERS: the members the vendor counts; a one-month commitment only, with the payment day in renewalDate. It cannot change once the subscription is active.',
 });
-const quantity = z.number().int().min(0).max(1_000_000_000);
 /** The vendor admins a subscription lists: the members of the workspace profile of its plan, at most this many (X-IT.5, QĐ-110k). */
 export const VENDOR_ADMINS_MAX = 20;
 const noticeDays = z.number().int().min(0).max(3650);
@@ -46,20 +45,15 @@ export const SUBSCRIPTION_LINES_MAX = 20;
 
 const declareSubscriptionLineSchema = z.strictObject({
   planId: z.uuid(),
-  monthlyUnitPrice: monthlyUnitPrice,
-  quantity: z.number().int().min(0).max(1_000_000),
+  monthlyUnitPrice: money.optional().meta({ description: 'The monthly unit price per seat in dong (VND).' }),
+  quantity: z.number().int().min(0).max(1_000_000).optional(),
   minimumSeats: z.number().int().min(1).max(1_000_000).optional(),
 });
 
 export const declareSubscriptionBodySchema = z.strictObject({
-  planId: z.uuid().optional(),
-  lines: z.array(declareSubscriptionLineSchema).min(1).optional().meta({
+  lines: z.array(declareSubscriptionLineSchema).min(1).meta({
     description: 'The K2 plans in this period (at most 20 lines; more is refused with SUBSCRIPTION.LINES_LIMIT).',
   }),
-  kind,
-  purchasedQuantity: quantity.optional(),
-  unitPrice: unitPrice.optional(),
-  monthlyUnitPrice: monthlyUnitPrice.optional(),
   originalPrice: originalPrice.optional(),
   billingCycle: declarableBillingCycle.optional(),
   commitmentTermMonths: commitmentTermMonths.optional(),
@@ -70,7 +64,6 @@ export const declareSubscriptionBodySchema = z.strictObject({
   noticePeriodDays: noticeDays.optional(),
   autoRenew: z.boolean().optional(),
   allowsMidTermReduction: z.boolean().optional(),
-  vendorMinimumSeats: vendorMinimumSeats.optional(),
   workspaceId: z.uuid().optional().meta({
     description:
       'The workspace the subscription is held in; its vendor must be the vendor of the plan. Left out, a subscription of a plan the company administers at the vendor takes the only workspace of the vendor, or a workspace named after the vendor is made when it has none; with several the caller must say which.',
@@ -80,11 +73,17 @@ export const declareSubscriptionBodySchema = z.strictObject({
   invoicedLater: z.boolean().optional().meta({ description: 'The vendor invoices after the period.' }),
 });
 
+const expectedUpdatedAt = z.iso.datetime({ offset: true }).optional().meta({
+  description:
+    'When supplied, the updatedAt of the subscription as the client read it. A stale edit is refused without writing.',
+});
+
+export const subscriptionWorkspaceChangeBodySchema = z.strictObject({
+  workspaceId: z.uuid(),
+  expectedUpdatedAt,
+});
+
 export const updateSubscriptionBodySchema = z.strictObject({
-  purchasedQuantity: quantity.optional().meta({
-    description:
-      'No longer used to write: sending a value is refused. The seats of a subscription are bought, corrected and reduced on its lines and counted from their ledger.',
-  }),
   unitPrice: unitPrice.optional(),
   monthlyUnitPrice: monthlyUnitPrice.optional(),
   originalPrice: originalPrice.nullable().optional().meta({
@@ -100,25 +99,10 @@ export const updateSubscriptionBodySchema = z.strictObject({
   autoRenew: z.boolean().optional(),
   allowsMidTermReduction: z.boolean().optional(),
   vendorMinimumSeats: vendorMinimumSeats.nullable().optional(),
-  workspaceId: z.uuid().optional().meta({
-    description:
-      'Moves the subscription to another workspace of the same vendor, unless it would duplicate a live plan there.',
-  }),
   seatCounting: seatCounting.optional(),
   minimumSeatsTotal: minimumSeatsTotal.nullable().optional(),
   invoicedLater: z.boolean().optional(),
-  isPrimaryForPlan: z.boolean().optional().meta({
-    description:
-      'No longer used to write: marking a subscription as the one that prices its plan is refused. The price of a plan is read from the lines of its workspace.',
-  }),
-  quantityChangeReason: z.string().trim().min(1).max(500).optional().meta({
-    description:
-      'Reason for increasing purchasedQuantity on an active K2 subscription (1-500 characters after trimming; required when increasing, ignored when not increasing).',
-  }),
-  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional().meta({
-    description:
-      'The updatedAt of the subscription as the client read it. Required whenever purchasedQuantity is sent (missing gives SUBSCRIPTION.VERSION_REQUIRED); when sent and no longer current the change is refused (SUBSCRIPTION.STALE) and nothing is written.',
-  }),
+  expectedUpdatedAt,
 });
 
 const queryFlag = z.enum(['true', 'false']).transform((value) => value === 'true');
@@ -288,6 +272,7 @@ const subscriptionListItemSchema = z.strictObject({
 });
 
 export class DeclareSubscriptionBodyDto extends createZodDto(declareSubscriptionBodySchema) {}
+export class SubscriptionWorkspaceChangeBodyDto extends createZodDto(subscriptionWorkspaceChangeBodySchema) {}
 export class UpdateSubscriptionBodyDto extends createZodDto(updateSubscriptionBodySchema) {}
 export class ListSubscriptionsQueryDto extends createZodDto(listSubscriptionsQuerySchema) {}
 export class SubscriptionIdParamDto extends createZodDto(subscriptionIdParamSchema) {}

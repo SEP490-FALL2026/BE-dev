@@ -9,23 +9,33 @@ import { buildActivatedAccount } from '../../support/builders/account.builder';
 import { emergencySeatFixture, insertEmergencySeat } from '../../support/emergency-seat-db';
 import { waitForLockShape } from '../../support/lock-wait';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { RenewalHarness, type RenewalUnit } from '../../support/renewal-harness';
+import { RenewalHarness } from '../../support/renewal-harness';
 
 describe('resuming emergency occupancy after expiry', () => {
   const h = new RenewalHarness();
   const first = '2028-01-01';
   const today = '2028-01-03';
-  let decider: RenewalUnit['head'];
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
-    decider = (await h.unit(0)).head;
   }, 240_000);
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => h.stop());
 
-  async function prepare(renewalOn = '2027-12-31', billingCycle: 'ANNUAL' | 'MONTHLY' = 'ANNUAL', expire = true) {
-    const fixture = await emergencySeatFixture(h.ctx.sql);
+  async function prepare(
+    renewalOn = '2027-12-31',
+    billingCycle: 'ANNUAL' | 'MONTHLY' = 'ANNUAL',
+    expire = true,
+    topUpAfterDeadline = false,
+  ) {
+    const fixture = await emergencySeatFixture(h.ctx.sql, topUpAfterDeadline ? { seats: 0, rights: 0 } : {});
+    if (topUpAfterDeadline) {
+      const day = '2027-12-25';
+      await fixture.world.adjust(fixture.lineId, day, 3);
+      for (const code of ['LATE-1', 'LATE-2']) {
+        await fixture.world.seat(fixture.subscriptionId, fixture.planId, await fixture.world.person(code), day);
+      }
+    }
     await h.ctx.sql.query(
       `UPDATE subscriptions SET responsible_it_admin_employee_id = $2, billing_cycle = $3, renewal_date = $4,
           commitment_term_months = $5, notice_deadline = '2027-12-24', auto_renew = false WHERE id = $1`,
@@ -37,7 +47,7 @@ describe('resuming emergency occupancy after expiry', () => {
     );
     const {
       rows: [seat],
-    } = await insertEmergencySeat(h.ctx.sql, fixture);
+    } = await insertEmergencySeat(h.ctx.sql, fixture, { from: topUpAfterDeadline ? '2027-12-25' : undefined });
     if (expire) {
       pretendBusinessToday(h.ctx.app, '2028-01-02');
       await h.sweepOn('2028-01-02');
@@ -213,7 +223,7 @@ describe('resuming emergency occupancy after expiry', () => {
 
   async function move(subscriptionId: string, workspaceId: string) {
     return request(h.server())
-      .patch(`/api/v1/subscriptions/${subscriptionId}`)
+      .post(`/api/v1/subscriptions/${subscriptionId}/workspace-change`)
       .set(h.as(h.it1))
       .send({
         expectedUpdatedAt: await h.subscriptionVersionOf(subscriptionId),
@@ -286,7 +296,7 @@ describe('resuming emergency occupancy after expiry', () => {
   });
 
   it('VD-41(q) leaves a dropped, resumable interval out of the old period need after recording', async () => {
-    const fixture = await prepare();
+    const fixture = await prepare('2027-12-31', 'ANNUAL', true, true);
     const { workspaceId, subscriptionId, lineId, world, vendorId, planId } = fixture;
     const retainedPlan = await world.plan(vendorId, 'Retained plan');
     const retainedLine = await world.line(subscriptionId, workspaceId, retainedPlan, { ledgerOpenedOn: '2027-01-01' });
@@ -298,10 +308,15 @@ describe('resuming emergency occupancy after expiry', () => {
     const count = async () =>
       (await facts.emergencySeatsToCarry([subscriptionId])).get(`${subscriptionId}:${planId}`) ?? 0;
     expect(await count()).toBe(1);
-    const id = await h.legacyDecidedRenewal(subscriptionId, { choice: 'REDUCE', quantity: 2, decidedBy: decider });
     const before = await seats(workspaceId);
     await h
-      .outcome(id, {
+      .propose({
+        subscriptionId,
+        choice: 'REDUCE',
+        lines: [
+          { subscriptionLineId: lineId, quantity: 0 },
+          { subscriptionLineId: retainedLine, quantity: 2 },
+        ],
         outcome: 'AS_DECIDED',
         nextPeriod: {
           billingCycle: 'ANNUAL',
@@ -316,7 +331,9 @@ describe('resuming emergency occupancy after expiry', () => {
           ],
         },
       })
-      .expect(200);
+      .expect((response) => {
+        if (response.status !== 201) throw new Error(JSON.stringify(response.body));
+      });
     expect(await seats(workspaceId)).toEqual(before);
     expect(await count()).toBe(0);
   });

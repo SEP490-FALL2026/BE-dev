@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { ensureVendorAdmins } from '../../support/builders/catalog.builder';
+import { subscriptionFixtureBody, ensureVendorAdmins } from '../../support/builders/catalog.builder';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
 import { HttpTestApp, SeededInstallation, createHttpTestApp, seedInstallation } from '../../support/http-test-app';
 import { intakeBodyOf } from '../../support/application-body';
@@ -140,16 +140,18 @@ describe('plan terms and review alerts over HTTP (integration, real PostgreSQL)'
       await request(server())
         .post('/api/v1/subscriptions')
         .set(as(it1))
-        .send({
-          planId,
-          kind: 'TERM',
-          purchasedQuantity: 10,
-          unitPrice: { amount: '1000000', currency: 'VND' },
-          billingCycle: 'ANNUAL',
-          commitmentTermMonths: 12,
-          startDate: '2026-01-01',
-          ...extra,
-        })
+        .send(
+          subscriptionFixtureBody({
+            planId,
+            kind: 'TERM',
+            purchasedQuantity: 10,
+            unitPrice: { amount: '1000000', currency: 'VND' },
+            billingCycle: 'ANNUAL',
+            commitmentTermMonths: 12,
+            startDate: '2026-01-01',
+            ...extra,
+          }),
+        )
         .expect(201),
     ).id;
   const putTerms = (planId: string, body: object, account: ApiAccount = it1) =>
@@ -406,7 +408,7 @@ describe('plan terms and review alerts over HTTP (integration, real PostgreSQL)'
       await request(server())
         .post('/api/v1/subscriptions')
         .set(as(it1))
-        .send({ planId: drafted.planId, kind: 'TERM', endDate: '2026-12-31' })
+        .send({ lines: [{ planId: drafted.planId, quantity: 1 }], endDate: '2026-12-31' })
         .expect(201);
 
       for (const day of ['2026-03-20', '2026-11-20', '2026-12-20']) {

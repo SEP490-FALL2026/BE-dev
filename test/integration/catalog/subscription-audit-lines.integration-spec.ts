@@ -208,7 +208,11 @@ describe('the lines of a period: renewal price, zero price, move, declarer and r
           .rows[0].workspace_id;
       const before = await workspaceOf(period.id);
 
-      const refused = await h.patch(period.id, { workspaceId: otherWorkspace }).expect(409);
+      const refused = await request(h.server())
+        .post(`/api/v1/subscriptions/${period.id}/workspace-change`)
+        .set(h.as(h.it1))
+        .send({ workspaceId: otherWorkspace })
+        .expect(409);
 
       expect(h.codeOf(refused)).toBe('SUBSCRIPTION.DUPLICATE_PLAN');
       expect(await workspaceOf(period.id)).toBe(before);

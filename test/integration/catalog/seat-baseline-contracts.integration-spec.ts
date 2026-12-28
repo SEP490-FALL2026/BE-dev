@@ -4,7 +4,7 @@ import { OrganizationApi } from '../../../src/modules/organization/public/organi
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
-import { ensureVendorAdmins } from '../../support/builders/catalog.builder';
+import { subscriptionFixtureBody, ensureVendorAdmins } from '../../support/builders/catalog.builder';
 import {
   HttpTestApp,
   SeededInstallation,
@@ -88,13 +88,15 @@ describe('what licensing reads of catalog and organization (integration, real Po
       await request(server())
         .post('/api/v1/subscriptions')
         .set(as(it1))
-        .send({
-          planId,
-          kind: 'TERM',
-          // A subscription that becomes active names the months it commits to and the IT Admin who answers for it.
-          commitmentTermMonths: 1,
-          ...extra,
-        })
+        .send(
+          subscriptionFixtureBody({
+            planId,
+            kind: 'TERM',
+            // A subscription that becomes active names the months it commits to and the IT Admin who answers for it.
+            commitmentTermMonths: 1,
+            ...extra,
+          }),
+        )
         .expect(201),
     ).id;
 
@@ -156,9 +158,10 @@ describe('what licensing reads of catalog and organization (integration, real Po
 
     it('says the seats bought are not known while the subscription has no quantity', async () => {
       const app = await application('SAAS');
-      // A K1 plan has no subscription (QĐ-115m): the facade reads the seats bought from a draft of a K2 plan with none named.
       const p = await plan(app.id, 'K2', 'PER_SEAT');
-      const id = await subscription(p.id);
+      const id = await subscription(p.id, { purchasedQuantity: 1 });
+      // Earlier versions could store a seat-priced draft without a quantity.
+      await ctx.sql.query('UPDATE subscriptions SET purchased_quantity = NULL WHERE id = $1', [id]);
 
       expect(await catalog.findSeatTarget({ subscriptionId: id })).toMatchObject({
         provisioningType: 'K2',

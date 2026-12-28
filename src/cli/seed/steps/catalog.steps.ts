@@ -347,7 +347,6 @@ function subscriptionSharedTerms(ctx: DemoRunContext, subscription: DemoSubscrip
     ...(subscription.seatCounting ? { seatCounting: subscription.seatCounting } : {}),
     ...(subscription.invoicedLater !== undefined ? { invoicedLater: subscription.invoicedLater } : {}),
     ...(subscription.minimumSeatsTotal !== undefined ? { minimumSeatsTotal: subscription.minimumSeatsTotal } : {}),
-    ...(subscription.minimumSeats !== undefined ? { vendorMinimumSeats: subscription.minimumSeats } : {}),
   };
   const cycle = { billingCycle: subscription.billingCycle, commitmentTermMonths: subscription.termMonths };
   // A plan with no date to alert from: no end, no renewal, no notice (the warning `NO_ALERT_ANCHOR`, the refusal `CONTRACT_DATA_INCOMPLETE`).
@@ -377,29 +376,33 @@ function subscriptionSharedTerms(ctx: DemoRunContext, subscription: DemoSubscrip
 export function subscriptionPatchTerms(ctx: DemoRunContext, subscription: DemoSubscription): Record<string, unknown> {
   return {
     ...(!subscription.lines && subscription.unitPrice ? termOrPerpetualPriceFields(subscription) : {}),
+    ...(subscription.minimumSeats !== undefined ? { vendorMinimumSeats: subscription.minimumSeats } : {}),
     ...subscriptionSharedTerms(ctx, subscription),
   };
 }
 
-/** The terms of a subscription (everything but top-level `planId` and `kind`), as `POST /subscriptions` takes them. */
-export function subscriptionTerms(ctx: DemoRunContext, subscription: DemoSubscription): Record<string, unknown> {
-  if (subscription.lines) {
-    return {
-      lines: subscription.lines.map((line, index) => ({
+/** The K2 lines and terms accepted when declaring a subscription. */
+export function subscriptionTerms(
+  ctx: DemoRunContext,
+  subscription: DemoSubscription,
+  planId = ctx.ids.plans.get(subscriptionPrimaryPlan(subscription)) ?? '',
+): Record<string, unknown> {
+  const lines = subscription.lines
+    ? subscription.lines.map((line, index) => ({
         planId: ctx.ids.plans.get(line.plan) ?? '',
         monthlyUnitPrice: line.monthlyUnitPrice,
         quantity: lineQuantityOf(ctx, subscription.key, line, index),
         ...(line.minimumSeats !== undefined ? { minimumSeats: line.minimumSeats } : {}),
-      })),
-      ...subscriptionSharedTerms(ctx, subscription),
-    };
-  }
-
-  return {
-    purchasedQuantity: purchasedQuantityOf(ctx, subscription),
-    ...termOrPerpetualPriceFields(subscription),
-    ...subscriptionSharedTerms(ctx, subscription),
-  };
+      }))
+    : [
+        {
+          planId,
+          monthlyUnitPrice: termOrPerpetualPriceFields(subscription).monthlyUnitPrice,
+          quantity: purchasedQuantityOf(ctx, subscription),
+          ...(subscription.minimumSeats !== undefined ? { minimumSeats: subscription.minimumSeats } : {}),
+        },
+      ];
+  return { lines, ...subscriptionSharedTerms(ctx, subscription) };
 }
 
 export function subscriptionBody(
@@ -407,11 +410,7 @@ export function subscriptionBody(
   subscription: DemoSubscription,
   planId: string,
 ): Record<string, unknown> {
-  return {
-    ...(subscription.lines ? {} : { planId }),
-    kind: subscription.kind,
-    ...subscriptionTerms(ctx, subscription),
-  };
+  return subscriptionTerms(ctx, subscription, planId);
 }
 
 function termOrPerpetualPriceFields(subscription: DemoSubscription): Record<string, unknown> {

@@ -78,7 +78,6 @@ describe('the body of a subscription the dataset declares', () => {
     expect(body).not.toHaveProperty('purchasedQuantity');
     expect(body).not.toHaveProperty('noticeDeadline');
     expect(body).toMatchObject({
-      kind: 'TERM',
       billingCycle: 'ANNUAL',
       commitmentTermMonths: 12,
       minimumSeatsTotal: 2,
@@ -90,7 +89,7 @@ describe('the body of a subscription the dataset declares', () => {
     });
   });
 
-  it('commits to a year that renews on the day the fixture says, and sets vendorMinimumSeats when the fixture names one', () => {
+  it('commits to a year that renews on the day the fixture says, and sets the line minimum when the fixture names one', () => {
     expect(subscriptionBody(ctx, { ...ANNUAL, renewalInDays: undefined }, 'plan-1')).toMatchObject({
       billingCycle: 'ANNUAL',
       commitmentTermMonths: 12,
@@ -103,24 +102,24 @@ describe('the body of a subscription the dataset declares', () => {
       ),
     ).toMatchObject({
       billingCycle: 'ANNUAL',
-      purchasedQuantity: 50,
-      vendorMinimumSeats: 50,
-      monthlyUnitPrice: { amount: '150000', currency: 'VND' },
-      unitPrice: { amount: '1800000', currency: 'VND' },
+      lines: [
+        { planId: 'plan-1', quantity: 50, minimumSeats: 50, monthlyUnitPrice: { amount: '150000', currency: 'VND' } },
+      ],
     });
   });
 
   it('writes the price in dong for monthly (Jira 212k, QĐ-119e) and annual plans', () => {
     const jira = subscriptionBody(ctx, subscription('jira'), 'plan-1');
     expect(jira).toMatchObject({
-      monthlyUnitPrice: { amount: '212000', currency: 'VND' },
-      unitPrice: { amount: '212000', currency: 'VND' },
+      lines: [{ planId: 'plan-1', monthlyUnitPrice: { amount: '212000', currency: 'VND' } }],
     });
     expect(jira).not.toHaveProperty('originalPrice');
     const original = subscriptionBody(ctx, subscription('github'), 'plan-1');
     expect(original).toMatchObject({ originalPrice: { amount: '4.00', currency: 'USD' } });
     const annual = subscriptionBody(ctx, ANNUAL, 'plan-1');
-    expect(annual).toMatchObject({ monthlyUnitPrice: { amount: '316667', currency: 'VND' } });
+    expect(annual).toMatchObject({
+      lines: [{ planId: 'plan-1', monthlyUnitPrice: { amount: '316667', currency: 'VND' } }],
+    });
     expect(annual).not.toHaveProperty('unitPrice');
   });
 

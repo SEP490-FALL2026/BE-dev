@@ -1,3 +1,4 @@
+import { subscriptionFixtureBody } from '../../support/builders/catalog.builder';
 import request from 'supertest';
 import { CatalogApi } from '../../../src/modules/catalog/public/catalog.api';
 import { insertPendingEvidence } from '../../support/evidence-file';
@@ -143,15 +144,17 @@ describe('a subscription has no owning department: no finance gate on a change, 
         await request(h.server())
           .post('/api/v1/subscriptions')
           .set(h.as(h.it1))
-          .send({
-            planId,
-            kind: 'TERM',
-            purchasedQuantity: 5,
-            unitPrice: { amount, currency: 'VND' },
-            billingCycle: 'MONTHLY',
-            commitmentTermMonths: 1,
-            startDate: '2026-01-05',
-          })
+          .send(
+            subscriptionFixtureBody({
+              planId,
+              kind: 'TERM',
+              purchasedQuantity: 5,
+              unitPrice: { amount, currency: 'VND' },
+              billingCycle: 'MONTHLY',
+              commitmentTermMonths: 1,
+              startDate: '2026-01-05',
+            }),
+          )
           .expect(201),
       );
 
