@@ -6,12 +6,10 @@ import type { SubscriptionPeriodLinesService } from '../../subscription-line/sub
 import { SubscriptionChangeService } from '../subscription-change.service';
 import {
   SubscriptionPriceOnLinesError,
-  SubscriptionPrimaryRetiredError,
   SubscriptionStillDraftError,
   SubscriptionUpdateEmptyError,
 } from '../subscription.errors';
 import { toSubscriptionApiException } from '../subscription.http-errors';
-import { SEAT_LEDGER_ROUTES } from '../subscription.policy';
 import type { SubscriptionRecord, SubscriptionView } from '../subscription.types';
 import type { UpdateSubscriptionInput } from '../subscription.service';
 
@@ -155,67 +153,15 @@ function makeSut(stored: SubscriptionRecord = makeRecord()) {
 }
 
 describe('SubscriptionChangeService', () => {
-  it('refuses an update that only sends quantityChangeReason with SubscriptionUpdateEmptyError', async () => {
+  it('refuses an update without terms with SubscriptionUpdateEmptyError', async () => {
     const { service, runner } = makeSut();
 
-    const err = await service.update(actor, 'sub-1', { quantityChangeReason: 'Only reason' }).catch((e: unknown) => e);
+    const err = await service.update(actor, 'sub-1', {}).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(SubscriptionUpdateEmptyError);
     expect((toSubscriptionApiException(err) as { getResponse?: () => unknown }).getResponse?.()).toMatchObject({
       code: 'SUBSCRIPTION.UPDATE_EMPTY',
     });
     expect(runner.run).not.toHaveBeenCalled();
-  });
-
-  it.each<[string, UpdateSubscriptionInput, Date | undefined]>([
-    ['without the version', { purchasedQuantity: 12 }, undefined],
-    [
-      'reducing a 12-month subscription whose flags the body tries to change',
-      { purchasedQuantity: 8, commitmentTermMonths: 1, allowsMidTermReduction: true },
-      baseDate,
-    ],
-    ['increasing, without a reason', { purchasedQuantity: 12 }, baseDate],
-    ['increasing, with a reason', { purchasedQuantity: 12, quantityChangeReason: 'New engineering hires' }, baseDate],
-    ['reducing by one', { purchasedQuantity: 11 }, baseDate],
-  ])(
-    'refuses an edit of the seats (%s) with the routes that change them, before a transaction opens and with nothing written (W3-27)',
-    async (_name, input, version) => {
-      const { service, runner, recordAudit, guard } = makeSut();
-
-      const err = await service.update(actor, 'sub-1', input, version).catch((e: unknown) => e);
-      expect(err).toMatchObject({
-        name: 'SubscriptionSeatCountViaLedgerError',
-        routes: SEAT_LEDGER_ROUTES,
-      });
-      expect((toSubscriptionApiException(err) as { getResponse?: () => unknown }).getResponse?.()).toMatchObject({
-        code: 'SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER',
-      });
-      expect(runner.run).not.toHaveBeenCalled();
-      expect(recordAudit).not.toHaveBeenCalled();
-      expect(guard.tellSeatIncrease).not.toHaveBeenCalled();
-      expect(guard.tellSeatReduction).not.toHaveBeenCalled();
-    },
-  );
-
-  it('refuses to mark a subscription as the one that prices its plan, and lets the mark be taken off', async () => {
-    const { service, runner } = makeSut();
-
-    const err = await service.update(actor, 'sub-1', { isPrimaryForPlan: true }, baseDate).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(SubscriptionPrimaryRetiredError);
-    expect((toSubscriptionApiException(err) as { getResponse?: () => unknown }).getResponse?.()).toMatchObject({
-      code: 'SUBSCRIPTION.PRIMARY_RETIRED',
-    });
-    expect(runner.run).not.toHaveBeenCalled();
-    await expect(service.update(actor, 'sub-1', { isPrimaryForPlan: false }, baseDate)).resolves.toBeDefined();
-  });
-
-  it('ignores quantityChangeReason and omits it from audit when not increasing purchasedQuantity', async () => {
-    const { service, recordAudit } = makeSut();
-
-    await service.update(actor, 'sub-1', { endDate: '2027-01-31', quantityChangeReason: 'Ignored reason' });
-
-    expect(recordAudit).toHaveBeenCalledTimes(1);
-    const event = recordAudit.mock.calls[0][1];
-    expect(event.after).not.toHaveProperty('quantityChangeReason');
   });
 
   it('maps subscriptions_active_term_monthly_price CHECK violation to SubscriptionStillDraftError (422)', async () => {

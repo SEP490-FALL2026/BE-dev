@@ -66,6 +66,8 @@ export class RenewalHarness extends ExpiryHarness {
 
   propose = (body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post('/api/v1/subscription-renewals').set(this.as(account)).send(body);
+  cancel = (body: object, account: ApiAccount = this.it1) =>
+    request(this.server()).post('/api/v1/subscription-renewals/cancellations').set(this.as(account)).send(body);
   /** The adjustment of a subscription as the IT Admin or Finance reads it before recording (`GET /subscription-renewals/adjustment`). */
   adjustment = (subscriptionId: string, account: ApiAccount = this.it1) =>
     request(this.server())

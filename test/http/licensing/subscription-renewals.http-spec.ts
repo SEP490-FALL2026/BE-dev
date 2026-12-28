@@ -347,8 +347,8 @@ describe('subscription renewal routes (e2e, no database)', () => {
         'SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED',
         (s) =>
           request(s)
-            .post('/api/v1/subscription-renewals')
-            .send({ ...RECORD, choice: 'CANCEL', proposedQuantity: undefined, closure: CLOSURE }),
+            .post('/api/v1/subscription-renewals/cancellations')
+            .send({ subscriptionId: SUB, outcome: 'AS_DECIDED', closure: CLOSURE }),
         ['IT_ADMIN'],
       ],
       [
@@ -478,6 +478,25 @@ describe('subscription renewal routes (e2e, no database)', () => {
             .send({ ...RECORD, choice: 'PAUSE' }),
       ],
       [
+        'a renewal with a zero seat count',
+        ['IT_ADMIN'],
+        (s) =>
+          request(s)
+            .post('/api/v1/subscription-renewals')
+            .send({ ...RECORD, proposedQuantity: 0 }),
+      ],
+      [
+        'a renewal with all lines at zero despite an explicit renewal choice',
+        ['IT_ADMIN'],
+        (s) =>
+          request(s)
+            .post('/api/v1/subscription-renewals')
+            .send({
+              ...RECORD,
+              lines: [{ subscriptionLineId: ID, quantity: 0 }],
+            }),
+      ],
+      [
         'a result with a negative quantity',
         ['IT_ADMIN'],
         (s) =>
@@ -554,18 +573,17 @@ describe('subscription renewal routes (e2e, no database)', () => {
         ['IT_ADMIN'],
         (s) =>
           request(s)
-            .post('/api/v1/subscription-renewals')
-            .send({ subscriptionId: SUB, choice: 'CANCEL', outcome: 'AS_DECIDED' }),
+            .post('/api/v1/subscription-renewals/cancellations')
+            .send({ subscriptionId: SUB, outcome: 'AS_DECIDED' }),
       ],
       [
         'a cancellation whose closure is only half confirmed',
         ['IT_ADMIN'],
         (s) =>
           request(s)
-            .post('/api/v1/subscription-renewals')
+            .post('/api/v1/subscription-renewals/cancellations')
             .send({
               subscriptionId: SUB,
-              choice: 'CANCEL',
               outcome: 'AS_DECIDED',
               closure: { dataExported: true, adminsTransferred: false },
             }),

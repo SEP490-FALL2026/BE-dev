@@ -28536,7 +28536,7 @@
         },
         "responses": {
           "201": {
-            "description": "The subscription is stored: it has no owning department and a plan has one subscription; a K1 subscription is the shared record of the personal purchases of the plan, and each grant adds one seat to it. It is a draft while its data is incomplete, with what is missing; the unit price is in dong, and the price in the currency of the vendor is kept beside it when given.",
+            "description": "Stores a K2 subscription with one or more plan lines. A single line with incomplete dates or price may be saved as a draft, which lists the missing data.",
             "content": {
               "application/json": {
                 "schema": {
@@ -28710,7 +28710,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: SUBSCRIPTION.PLAN_NOT_FOUND and APPLICATION_RETIRED (declaring only), PLAN_HAS_NO_SUBSCRIPTION, PERPETUAL_NEEDS_LICENSED_APPLICATION, PERPETUAL_HAS_NO_TERM, DATES_INVALID or UPDATE_EMPTY; the shared-pool rules refuse COMMITMENT_TERM_REQUIRED (a term that becomes active names 1 or 12 months), COMMITMENT_TERM_NOT_ALLOWED (a perpetual purchase), K1_MONTHLY_ONLY (R-E01), K4_PERPETUAL_ONLY (a K4 plan is bought once: only a perpetual purchase is written for it), BILLING_LONGER_THAN_COMMITMENT (R-G01), BILLING_CYCLE_UNSUPPORTED (only MONTHLY and ANNUAL are written; QUARTERLY and OTHER stay readable on older data), RESPONSIBLE_REQUIRED (an active subscription names the IT Admin who answers for it), RESPONSIBLE_NOT_IT_ADMIN and VENDOR_ADMINS_REQUIRED (a plan that needs admins at the vendor, a K2 plan or a K4 plan with an admin console, is not activated as a new subscription, nor its pool made, once the seat baseline is closed while fewer than two different working IT Admins are recorded in its workspace profile; while the seat baseline is open it is let through and carries vendorAdminsBelowMinimum when read; the period a renewal continues is never asked, it only carries the flag vendorAdminsBelowMinimum), and an update may also be refused with PRIMARY_NOT_ELIGIBLE (details.reason); the unit price is refused with PRICE_NOT_VND (it is entered in dong only, details.currency) or PRICE_MISMATCH (when monthlyUnitPrice and unitPrice disagree, details.expectedUnitPrice), and the unit price and the original price with MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE or CURRENCY_NOT_SUPPORTED (the currency of the original price). The workspace the subscription is held in is judged too: WORKSPACE_NOT_FOUND (the workspace named does not exist), WORKSPACE_VENDOR_MISMATCH (it is held at another vendor than the plan), WORKSPACE_REQUIRED (the vendor has several workspaces and none is named, details.workspaceIds), MEMBERS_MONTHLY_ONLY (seats counted by the members commit for one month) and MEMBERS_PAYMENT_DAY_REQUIRED (an active one names its payment day in renewalDate); an update may also be refused with SEAT_COUNTING_FIXED (how the seats are counted does not change once active). A plan of personal accounts (K1) has no subscription: its rights are held per person (SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION); a perpetual purchase is a lot of licenses, made by the lot route (SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT).",
+            "description": "A K2 plan line or the subscription terms are invalid. A complete quantity is required for each seat-priced plan, and a multi-line declaration also requires the price of every line, the start date and the billing cycle.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -28723,6 +28723,28 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.PLAN_NOT_FOUND": {
+                    "summary": "The plan does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.PLAN_NOT_FOUND",
+                        "message": "The plan does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.APPLICATION_RETIRED": {
+                    "summary": "The application of the plan is retired: no subscription is declared for it.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.APPLICATION_RETIRED",
+                        "message": "The application of the plan is retired: no subscription is declared for it.",
                         "requestId": "req_example"
                       }
                     }
@@ -28783,62 +28805,6 @@
                       }
                     }
                   },
-                  "SUBSCRIPTION.PLAN_NOT_FOUND": {
-                    "summary": "The plan does not exist.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PLAN_NOT_FOUND",
-                        "message": "The plan does not exist.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.APPLICATION_RETIRED": {
-                    "summary": "The application of the plan is retired: no subscription is declared for it.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.APPLICATION_RETIRED",
-                        "message": "The application of the plan is retired: no subscription is declared for it.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.PLAN_HAS_NO_SUBSCRIPTION": {
-                    "summary": "A K5 plan of an internal application has no subscription.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PLAN_HAS_NO_SUBSCRIPTION",
-                        "message": "A K5 plan of an internal application has no subscription.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.PERPETUAL_NEEDS_LICENSED_APPLICATION": {
-                    "summary": "A perpetual purchase belongs to licensed software.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PERPETUAL_NEEDS_LICENSED_APPLICATION",
-                        "message": "A perpetual purchase belongs to licensed software.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.PERPETUAL_HAS_NO_TERM": {
-                    "summary": "A perpetual purchase has no end date, renewal, notice, billing cycle, auto renewal or mid-term reduction.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PERPETUAL_HAS_NO_TERM",
-                        "message": "A perpetual purchase has no end date, renewal, notice, billing cycle, auto renewal or mid-term reduction.",
-                        "details": { "fields": ["endDate"] },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
                   "SUBSCRIPTION.DATES_INVALID": {
                     "summary": "The dates are not in order.",
                     "value": {
@@ -28862,61 +28828,6 @@
                       }
                     }
                   },
-                  "SUBSCRIPTION.COMMITMENT_TERM_NOT_ALLOWED": {
-                    "summary": "A perpetual purchase commits to no term.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.COMMITMENT_TERM_NOT_ALLOWED",
-                        "message": "A perpetual purchase commits to no term.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.K1_MONTHLY_ONLY": {
-                    "summary": "A plan of provisioning type K1 commits to one month and is paid by the month.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.K1_MONTHLY_ONLY",
-                        "message": "A plan of provisioning type K1 commits to one month and is paid by the month.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.K4_PERPETUAL_ONLY": {
-                    "summary": "A plan of provisioning type K4 is bought once: its subscription is a perpetual purchase, not a term.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.K4_PERPETUAL_ONLY",
-                        "message": "A plan of provisioning type K4 is bought once: its subscription is a perpetual purchase, not a term.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION": {
-                    "summary": "A plan of personal accounts has no subscription: its accounts are granted and paid one by one.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION",
-                        "message": "A plan of personal accounts has no subscription: its accounts are granted and paid one by one.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT": {
-                    "summary": "A purchase made once is a lot of licenses: create it as a lot.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT",
-                        "message": "A purchase made once is a lot of licenses: create it as a lot.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
                   "SUBSCRIPTION.BILLING_LONGER_THAN_COMMITMENT": {
                     "summary": "The billing cycle cannot be longer than the commitment.",
                     "value": {
@@ -28936,17 +28847,6 @@
                         "code": "SUBSCRIPTION.BILLING_CYCLE_UNSUPPORTED",
                         "message": "A subscription is paid by the month (MONTHLY) or by the year (ANNUAL).",
                         "details": { "billingCycle": "OTHER" },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.RESPONSIBLE_REQUIRED": {
-                    "summary": "An active subscription needs the IT Admin who answers for it.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.RESPONSIBLE_REQUIRED",
-                        "message": "An active subscription needs the IT Admin who answers for it.",
                         "requestId": "req_example"
                       }
                     }
@@ -28982,18 +28882,6 @@
                         "code": "SUBSCRIPTION.PRICE_NOT_VND",
                         "message": "The unit price is entered in dong (VND). Convert it first and keep the price quoted by the vendor as the original price.",
                         "details": { "currency": "USD" },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.PRICE_MISMATCH": {
-                    "summary": "The provided unitPrice does not match monthlyUnitPrice multiplied by the billing cycle months.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PRICE_MISMATCH",
-                        "message": "The provided unitPrice does not match monthlyUnitPrice multiplied by the billing cycle months.",
-                        "details": { "expectedUnitPrice": { "amount": "6000000", "currency": "VND" } },
                         "requestId": "req_example"
                       }
                     }
@@ -29042,17 +28930,6 @@
                         "code": "SUBSCRIPTION.STILL_DRAFT",
                         "message": "The subscription still lacks data to be complete.",
                         "details": { "missing": ["UNIT_PRICE"] },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.LINES_XOR_PLAN": {
-                    "summary": "Send either lines or planId when declaring a subscription, never both or neither.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.LINES_XOR_PLAN",
-                        "message": "Send either lines or planId when declaring a subscription, never both or neither.",
                         "requestId": "req_example"
                       }
                     }
@@ -29127,7 +29004,7 @@
           }
         },
         "security": [{ "bearer": [] }],
-        "summary": "Declare a subscription or a perpetual purchase",
+        "summary": "Declare a K2 subscription",
         "tags": ["subscriptions"]
       }
     },
@@ -29424,22 +29301,11 @@
             }
           },
           "409": {
-            "description": "The unique index of the flag that makes a subscription the primary one of its plan refuses the loser of a race (SUBSCRIPTION.PRIMARY_CONFLICT); the plan is locked for the write, so it normally does not fire. When expectedUpdatedAt is sent and the subscription was changed since (by another edit, or by a seat bought for a grant), nothing is written (SUBSCRIPTION.STALE, details.currentUpdatedAt): read it again and redo the edit. Reducing purchasedQuantity on a 12-month active K2 subscription without mid-term reduction enabled is refused (SUBSCRIPTION.MID_TERM_REDUCTION_NOT_ALLOWED). Changing the price of a period that has plan lines is refused (SUBSCRIPTION.PRICE_ON_LINES): update each line via PATCH /subscription-lines/{id} instead. The number of seats is no longer written here: a seat is bought or reduced on the lines of the period (SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER, details.routes).",
+            "description": "An edit of an older version is refused. Change the price of a period with plan lines via PATCH /subscription-lines/{id}.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
-                  "SUBSCRIPTION.PRIMARY_CONFLICT": {
-                    "summary": "Another subscription of the plan was made the primary one at the same time. Read it again and retry.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PRIMARY_CONFLICT",
-                        "message": "Another subscription of the plan was made the primary one at the same time. Read it again and retry.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
                   "SUBSCRIPTION.STALE": {
                     "summary": "The subscription was changed by someone else since it was read: read it again before editing.",
                     "value": {
@@ -29448,29 +29314,6 @@
                         "code": "SUBSCRIPTION.STALE",
                         "message": "The subscription was changed by someone else since it was read: read it again before editing.",
                         "details": { "currentUpdatedAt": "2026-01-01T00:00:00.000Z" },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.MID_TERM_REDUCTION_NOT_ALLOWED": {
-                    "summary": "Reducing purchasedQuantity during a 12-month commitment is not allowed unless mid-term reduction is enabled.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.MID_TERM_REDUCTION_NOT_ALLOWED",
-                        "message": "Reducing purchasedQuantity during a 12-month commitment is not allowed unless mid-term reduction is enabled.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER": {
-                    "summary": "The seats of a subscription are not edited: buy, correct or reduce them on its lines.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER",
-                        "message": "The seats of a subscription are not edited: buy, correct or reduce them on its lines.",
-                        "details": { "routes": ["subscriptionLineSeatPurchase"] },
                         "requestId": "req_example"
                       }
                     }
@@ -29533,7 +29376,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: SUBSCRIPTION.PLAN_NOT_FOUND and APPLICATION_RETIRED (declaring only), PLAN_HAS_NO_SUBSCRIPTION, PERPETUAL_NEEDS_LICENSED_APPLICATION, PERPETUAL_HAS_NO_TERM, DATES_INVALID or UPDATE_EMPTY; the shared-pool rules refuse COMMITMENT_TERM_REQUIRED (a term that becomes active names 1 or 12 months), COMMITMENT_TERM_NOT_ALLOWED (a perpetual purchase), K1_MONTHLY_ONLY (R-E01), K4_PERPETUAL_ONLY (a K4 plan is bought once: only a perpetual purchase is written for it), BILLING_LONGER_THAN_COMMITMENT (R-G01), BILLING_CYCLE_UNSUPPORTED (only MONTHLY and ANNUAL are written; QUARTERLY and OTHER stay readable on older data), RESPONSIBLE_REQUIRED (an active subscription names the IT Admin who answers for it), RESPONSIBLE_NOT_IT_ADMIN and VENDOR_ADMINS_REQUIRED (a plan that needs admins at the vendor, a K2 plan or a K4 plan with an admin console, is not activated as a new subscription, nor its pool made, once the seat baseline is closed while fewer than two different working IT Admins are recorded in its workspace profile; while the seat baseline is open it is let through and carries vendorAdminsBelowMinimum when read; the period a renewal continues is never asked, it only carries the flag vendorAdminsBelowMinimum), and an update may also be refused with PRIMARY_NOT_ELIGIBLE (details.reason); the unit price is refused with PRICE_NOT_VND (it is entered in dong only, details.currency) or PRICE_MISMATCH (when monthlyUnitPrice and unitPrice disagree, details.expectedUnitPrice), and the unit price and the original price with MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE or CURRENCY_NOT_SUPPORTED (the currency of the original price). The workspace the subscription is held in is judged too: WORKSPACE_NOT_FOUND (the workspace named does not exist), WORKSPACE_VENDOR_MISMATCH (it is held at another vendor than the plan), WORKSPACE_REQUIRED (the vendor has several workspaces and none is named, details.workspaceIds), MEMBERS_MONTHLY_ONLY (seats counted by the members commit for one month) and MEMBERS_PAYMENT_DAY_REQUIRED (an active one names its payment day in renewalDate); an update may also be refused with SEAT_COUNTING_FIXED (how the seats are counted does not change once active). A plan of personal accounts (K1) has no subscription: its rights are held per person (SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION); a perpetual purchase is a lot of licenses, made by the lot route (SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT). Changing purchasedQuantity requires expectedUpdatedAt (SUBSCRIPTION.VERSION_REQUIRED) and increasing it on an active K2 subscription requires quantityChangeReason (SUBSCRIPTION.QUANTITY_REASON_REQUIRED). An update that would put the seats bought under the seats taken is refused with SUBSCRIPTION.QUANTITY_BELOW_OCCUPIED (details.occupied, details.requested). An active subscription is never lowered to a draft by an update: one still priced in another currency (an earlier release could not convert it) is refused with SUBSCRIPTION.STILL_DRAFT (details.missing is UNIT_PRICE) until the update enters the price in dong, and it stays active. A subscription of a retired plan cannot be made the primary one (SUBSCRIPTION.PRIMARY_RETIRED).",
+            "description": "The request or subscription terms are invalid. An update to a subscription still priced in another currency requires a price in dong. Sending both prices requires them to agree with the billing cycle.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -29557,40 +29400,6 @@
                       "error": {
                         "code": "SUBSCRIPTION.SEAT_COUNTING_FIXED",
                         "message": "How the seats of an active subscription are counted cannot change.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.WORKSPACE_NOT_FOUND": {
-                    "summary": "The workspace does not exist.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.WORKSPACE_NOT_FOUND",
-                        "message": "The workspace does not exist.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.WORKSPACE_VENDOR_MISMATCH": {
-                    "summary": "The workspace is held at another vendor than the plan.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.WORKSPACE_VENDOR_MISMATCH",
-                        "message": "The workspace is held at another vendor than the plan.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.WORKSPACE_REQUIRED": {
-                    "summary": "The vendor has several workspaces: name the one the subscription is held in.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.WORKSPACE_REQUIRED",
-                        "message": "The vendor has several workspaces: name the one the subscription is held in.",
-                        "details": { "workspaceIds": ["<workspace-id>", "<other-workspace-id>"] },
                         "requestId": "req_example"
                       }
                     }
@@ -29624,40 +29433,6 @@
                       "error": {
                         "code": "SUBSCRIPTION.UPDATE_EMPTY",
                         "message": "The update names no field to change.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.VERSION_REQUIRED": {
-                    "summary": "Send expectedUpdatedAt from the last read when changing purchasedQuantity.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.VERSION_REQUIRED",
-                        "message": "Send expectedUpdatedAt from the last read when changing purchasedQuantity.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.QUANTITY_REASON_REQUIRED": {
-                    "summary": "A quantityChangeReason is required when increasing purchasedQuantity of an active K2 subscription.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.QUANTITY_REASON_REQUIRED",
-                        "message": "A quantityChangeReason is required when increasing purchasedQuantity of an active K2 subscription.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.QUANTITY_BELOW_OCCUPIED": {
-                    "summary": "3 seats are taken: the number bought cannot go under it.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.QUANTITY_BELOW_OCCUPIED",
-                        "message": "3 seats are taken: the number bought cannot go under it.",
-                        "details": { "occupied": 3, "requested": 2 },
                         "requestId": "req_example"
                       }
                     }
@@ -29799,29 +29574,6 @@
                       }
                     }
                   },
-                  "SUBSCRIPTION.PRIMARY_NOT_ELIGIBLE": {
-                    "summary": "Only an active subscription that is not renewed can price its plan.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PRIMARY_NOT_ELIGIBLE",
-                        "message": "Only an active subscription that is not renewed can price its plan.",
-                        "details": { "reason": "NOT_ACTIVE" },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.PRIMARY_RETIRED": {
-                    "summary": "A subscription is no longer marked as the one that prices its plan.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PRIMARY_RETIRED",
-                        "message": "A subscription is no longer marked as the one that prices its plan.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
                   "SUBSCRIPTION.PRICE_NOT_VND": {
                     "summary": "The unit price is entered in dong (VND). Convert it first and keep the price quoted by the vendor as the original price.",
                     "value": {
@@ -29942,6 +29694,318 @@
         },
         "security": [{ "bearer": [] }],
         "summary": "Update a subscription",
+        "tags": ["subscriptions"]
+      }
+    },
+    "/api/v1/subscriptions/{id}/workspace-change": {
+      "post": {
+        "operationId": "subscriptionWorkspaceChange",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/SubscriptionWorkspaceChangeBodyDto" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The subscription in the requested workspace. The current workspace can be sent again without an audit event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/SubscriptionResponseDto" },
+                    { "properties": { "message": { "example": "SUBSCRIPTION.UPDATED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only an IT Admin declares or changes subscriptions.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The subscription does not exist (SUBSCRIPTION.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "SUBSCRIPTION.NOT_FOUND": {
+                    "summary": "The subscription does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.NOT_FOUND",
+                        "message": "The subscription does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The subscription was changed since it was read, or a live plan already uses the destination workspace.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "SUBSCRIPTION.STALE": {
+                    "summary": "The subscription was changed by someone else since it was read: read it again before editing.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.STALE",
+                        "message": "The subscription was changed by someone else since it was read: read it again before editing.",
+                        "details": { "currentUpdatedAt": "2026-01-01T00:00:00.000Z" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.DUPLICATE_PLAN": {
+                    "summary": "The plan already has a live subscription: add seats to it or renew it instead of declaring another.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.DUPLICATE_PLAN",
+                        "message": "The plan already has a live subscription: add seats to it or renew it instead of declaring another.",
+                        "details": { "subscriptionIds": ["<subscription-id>"] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The workspace is unknown, belongs to another vendor, or the subscription requires a price in dong.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.WORKSPACE_NOT_FOUND": {
+                    "summary": "The workspace does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.WORKSPACE_NOT_FOUND",
+                        "message": "The workspace does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.WORKSPACE_VENDOR_MISMATCH": {
+                    "summary": "The workspace is held at another vendor than the plan.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.WORKSPACE_VENDOR_MISMATCH",
+                        "message": "The workspace is held at another vendor than the plan.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION.STILL_DRAFT": {
+                    "summary": "The subscription still lacks data to be complete.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION.STILL_DRAFT",
+                        "message": "The subscription still lacks data to be complete.",
+                        "details": { "missing": ["UNIT_PRICE"] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Move a subscription to another workspace",
         "tags": ["subscriptions"]
       }
     },
@@ -50950,7 +51014,7 @@
         },
         "responses": {
           "201": {
-            "description": "The usable IT Admin responsible for the subscription records, once per period and from its point of adjustment, what was done with the vendor: the choice (renew as it is, reduce, increase or cancel) with the seats the system counts for the next period (read them first; a number that is not that count is refused, and one above it is accepted only as the vendor minimum with the evidence in note), what the vendor did (as decided, refused, did otherwise; a result the vendor has not confirmed is recorded once it has) and the new period it confirmed, which starts on the renewal day and which a renewal, a reduction or an increase must carry (only a vendor that refused a plan by the month may leave it out) and so must a cancellation the vendor refused or did otherwise (it made a period anyway: an incident is raised for it). A cancellation is accepted only when no seat is needed, none is in effect and no request for the plan is open, and needs closure.dataExported and closure.adminsTransferred. The case is written complete in one transaction (state OUTCOME_RECORDED, deciderRole IT_ADMIN_IN_CHARGE): the new period continues the old one. Eligible seats carry from the latest of the new period start, seat start and grant day. A seat ending on the renewal day stays on the old period. Writing after the renewal day is allowed (a late renewal). Finance is told. It opens no revocation, asks no head and creates no budget commitment. releasedAssignmentIds is no longer taken.",
+            "description": "The responsible IT Admin records the outcome of renewing, reducing or increasing a subscription at its adjustment point. Read the seat targets first and give the new period when the vendor confirmed one. The decision and outcome commit together, and the new period continues the old one with its eligible seats.",
             "content": {
               "application/json": {
                 "schema": {
@@ -51069,7 +51133,7 @@
             }
           },
           "409": {
-            "description": "The subscription has no point of adjustment, missing contract dates, before adjustment point, quantity mismatch, cancel not allowed, already proposed, excess seats in use, open provisioning tasks, or next period refused. PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null when another writer inserted it concurrently).",
+            "description": "The subscription has no point of adjustment, missing contract dates, before adjustment point, quantity mismatch, already proposed, excess seats in use, open provisioning tasks, or next period refused. PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null when another writer inserted it concurrently).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -51117,26 +51181,6 @@
                         "code": "SUBSCRIPTION_RENEWAL.QUANTITY_NOT_SEATS_NEEDED",
                         "message": "The quantity is not the seats the next period needs: read the count again and record that number.",
                         "details": { "seatsNeeded": 8, "vendorMinimumSeats": 5, "target": 8, "quantity": 7 },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED": {
-                    "summary": "The subscription cannot be cancelled while seats are needed, seats are still in effect or a request for the plan is open.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED",
-                        "message": "The subscription cannot be cancelled while seats are needed, seats are still in effect or a request for the plan is open.",
-                        "details": {
-                          "seatsNeeded": 8,
-                          "emergencySeats": 0,
-                          "heldPastRenewal": 6,
-                          "pendingContinuations": 1,
-                          "approvedAwaitingGrant": 1,
-                          "activeSeatsToday": 7,
-                          "openRequests": 1
-                        },
                         "requestId": "req_example"
                       }
                     }
@@ -52059,6 +52103,489 @@
         },
         "security": [{ "bearer": [] }],
         "summary": "List the seats in use ranked for a reduction",
+        "tags": ["subscription-renewals"]
+      }
+    },
+    "/api/v1/subscription-renewals/cancellations": {
+      "post": {
+        "operationId": "subscriptionRenewalCancel",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/SubscriptionRenewalCancelBodyDto" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The responsible IT Admin records cancellation at the adjustment point. If the vendor cancelled as decided, confirm data export and transfer of administration. If the vendor continued the subscription, give the next period and evidence of its outcome.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/SubscriptionRenewalResponseDto" },
+                    { "properties": { "message": { "example": "SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the usable IT Admin responsible for the subscription records its renewal (SUBSCRIPTION_RENEWAL.NOT_RESPONSIBLE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.NOT_RESPONSIBLE": {
+                    "summary": "Only the IT Admin responsible for the subscription records its renewal.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.NOT_RESPONSIBLE",
+                        "message": "Only the IT Admin responsible for the subscription records its renewal.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "There is no renewal with this id (SUBSCRIPTION_RENEWAL.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "SUBSCRIPTION_RENEWAL.NOT_FOUND": {
+                    "summary": "There is no renewal or subscription with this id.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.NOT_FOUND",
+                        "message": "There is no renewal or subscription with this id.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The subscription cannot be cancelled or the resulting period cannot be recorded.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "SUBSCRIPTION_RENEWAL.NOT_RENEWABLE": {
+                    "summary": "Only a fixed-seat live shared-pool term has an adjustment point (PERPETUAL, INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.NOT_RENEWABLE",
+                        "message": "Only a fixed-seat live shared-pool term has an adjustment point (PERPETUAL, INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
+                        "details": { "reason": "ALREADY_CONTINUED" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.CONTRACT_DATA_INCOMPLETE": {
+                    "summary": "The subscription has no cancellation deadline, renewal day or end date to count from: complete its contract data first.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.CONTRACT_DATA_INCOMPLETE",
+                        "message": "The subscription has no cancellation deadline, renewal day or end date to count from: complete its contract data first.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.BEFORE_ADJUSTMENT_POINT": {
+                    "summary": "The point of adjustment of this period has not come: the result is recorded from that day.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.BEFORE_ADJUSTMENT_POINT",
+                        "message": "The point of adjustment of this period has not come: the result is recorded from that day.",
+                        "details": { "adjustmentPointOn": "2026-11-24", "deadline": "2026-12-01" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED": {
+                    "summary": "The subscription cannot be cancelled while seats are needed, seats are still in effect or a request for the plan is open.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED",
+                        "message": "The subscription cannot be cancelled while seats are needed, seats are still in effect or a request for the plan is open.",
+                        "details": {
+                          "seatsNeeded": 8,
+                          "emergencySeats": 0,
+                          "heldPastRenewal": 6,
+                          "pendingContinuations": 1,
+                          "approvedAwaitingGrant": 1,
+                          "activeSeatsToday": 7,
+                          "openRequests": 1
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.ALREADY_PROPOSED": {
+                    "summary": "The result of this period is already recorded, or a renewal of before still waits for its outcome (details.renewalId, when it is known).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.ALREADY_PROPOSED",
+                        "message": "The result of this period is already recorded, or a renewal of before still waits for its outcome (details.renewalId, when it is known).",
+                        "details": { "renewalId": "<renewal-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED": {
+                    "summary": "More seats are still in use than the new period buys: take the excess back first.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED",
+                        "message": "More seats are still in use than the new period buys: take the excess back first.",
+                        "details": { "seatsInUse": 89, "quantity": 88 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS": {
+                    "summary": "A seat to carry to the new period still has an open task of the provisioning queue.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS",
+                        "message": "A seat to carry to the new period still has an open task of the provisioning queue.",
+                        "details": { "seats": 1 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.PERIOD_REFUSED": {
+                    "summary": "The new period cannot be recorded as the continuation of this one.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.PERIOD_REFUSED",
+                        "message": "The new period cannot be recorded as the continuation of this one.",
+                        "details": { "reason": "ALREADY_RENEWED" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.PLAN_ALREADY_SERVED": {
+                    "summary": "Another subscription already serves this plan in the workspace.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.PLAN_ALREADY_SERVED",
+                        "message": "Another subscription already serves this plan in the workspace.",
+                        "details": { "planId": "<plan-id>", "subscriptionId": "<subscription-id>" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "A field, evidence file, price, or cancellation outcome is invalid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.REDUCTION_AFTER_DEADLINE": {
+                    "summary": "Seat counts cannot be reduced below the deadline seat count after the annual deadline has passed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.REDUCTION_AFTER_DEADLINE",
+                        "message": "Seat counts cannot be reduced below the deadline seat count after the annual deadline has passed.",
+                        "details": { "lines": [{ "subscriptionLineId": "<line-id>", "minimum": 12 }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.NEXT_PERIOD_REQUIRED": {
+                    "summary": "Record the new period the vendor made, unless the cancellation was carried out or a monthly plan was refused.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.NEXT_PERIOD_REQUIRED",
+                        "message": "Record the new period the vendor made, unless the cancellation was carried out or a monthly plan was refused.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.OUTCOME_MISMATCH": {
+                    "summary": "This outcome is not the decision: record what the vendor did as a different outcome.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.OUTCOME_MISMATCH",
+                        "message": "This outcome is not the decision: record what the vendor did as a different outcome.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.LINES_REQUIRED": {
+                    "summary": "This subscription period has multiple lines: submit per-line quantities in `lines[]`.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.LINES_REQUIRED",
+                        "message": "This subscription period has multiple lines: submit per-line quantities in `lines[]`.",
+                        "details": { "lineCount": 2 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SUBSCRIPTION_RENEWAL.QUANTITY_INVALID": {
+                    "summary": "The quantity does not fit the choice: a renewal names the seats bought, a reduction fewer, an increase more, and a cancellation none.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SUBSCRIPTION_RENEWAL.QUANTITY_INVALID",
+                        "message": "The quantity does not fit the choice: a renewal names the seats bought, a reduction fewer, an increase more, and a cancellation none.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_REQUIRED": {
+                    "summary": "At least one evidence file is required (at most 3).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_REQUIRED",
+                        "message": "At least one evidence file is required (at most 3).",
+                        "details": { "field": "evidenceDocumentIds", "purpose": "RENEWAL_EVIDENCE", "maxFiles": 3 },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_INVALID": {
+                    "summary": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_INVALID",
+                        "message": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                        "details": { "problem": "PURPOSE_MISMATCH" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_SCALE_EXCEEDED": {
+                    "summary": "This currency allows at most 0 decimal digit(s).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_SCALE_EXCEEDED",
+                        "message": "This currency allows at most 0 decimal digit(s).",
+                        "details": { "allowedDecimals": 0, "path": "nextPeriod.unitPrice" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_OUT_OF_RANGE": {
+                    "summary": "The amount is outside the range a money value may hold.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_OUT_OF_RANGE",
+                        "message": "The amount is outside the range a money value may hold.",
+                        "details": { "path": "nextPeriod.unitPrice" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Record the result of cancelling a subscription period",
         "tags": ["subscription-renewals"]
       }
     },
@@ -134021,9 +134548,7 @@
       "DeclareSubscriptionBodyDto": {
         "type": "object",
         "properties": {
-          "planId": { "type": "string", "format": "uuid" },
           "lines": {
-            "description": "The K2 plans in this period (at most 20 lines; more is refused with SUBSCRIPTION.LINES_LIMIT).",
             "minItems": 1,
             "type": "array",
             "items": {
@@ -134031,43 +134556,22 @@
               "properties": {
                 "planId": { "type": "string", "format": "uuid" },
                 "monthlyUnitPrice": {
+                  "description": "The monthly unit price per seat in dong (VND).",
                   "type": "object",
                   "properties": {
                     "amount": { "type": "string", "maxLength": 40 },
                     "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
                   },
                   "required": ["amount", "currency"],
-                  "additionalProperties": false,
-                  "description": "The monthly unit price per seat in dong (VND). Preferred on new writes; when sent alongside unitPrice, unitPrice must equal monthlyUnitPrice multiplied by the billing cycle months (SUBSCRIPTION.PRICE_MISMATCH)."
+                  "additionalProperties": false
                 },
                 "quantity": { "type": "integer", "minimum": 0, "maximum": 1000000 },
                 "minimumSeats": { "type": "integer", "minimum": 1, "maximum": 1000000 }
               },
-              "required": ["planId", "monthlyUnitPrice", "quantity"],
+              "required": ["planId"],
               "additionalProperties": false
-            }
-          },
-          "kind": { "type": "string", "enum": ["TERM", "PERPETUAL"] },
-          "purchasedQuantity": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
-          "unitPrice": {
-            "type": "object",
-            "properties": {
-              "amount": { "type": "string", "maxLength": 40 },
-              "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
             },
-            "required": ["amount", "currency"],
-            "additionalProperties": false,
-            "description": "The unit price in dong for the billing cycle (or price of one license for K4): a decimal string in major units, currency VND. Another currency is refused (SUBSCRIPTION.PRICE_NOT_VND)."
-          },
-          "monthlyUnitPrice": {
-            "type": "object",
-            "properties": {
-              "amount": { "type": "string", "maxLength": 40 },
-              "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
-            },
-            "required": ["amount", "currency"],
-            "additionalProperties": false,
-            "description": "The monthly unit price per seat in dong (VND). Preferred on new writes; when sent alongside unitPrice, unitPrice must equal monthlyUnitPrice multiplied by the billing cycle months (SUBSCRIPTION.PRICE_MISMATCH)."
+            "description": "The K2 plans in this period (at most 20 lines; more is refused with SUBSCRIPTION.LINES_LIMIT)."
           },
           "originalPrice": {
             "type": "object",
@@ -134109,7 +134613,6 @@
           "noticePeriodDays": { "type": "integer", "minimum": 0, "maximum": 3650 },
           "autoRenew": { "type": "boolean" },
           "allowsMidTermReduction": { "type": "boolean" },
-          "vendorMinimumSeats": { "type": "integer", "minimum": 1, "maximum": 1000000000 },
           "workspaceId": {
             "description": "The workspace the subscription is held in; its vendor must be the vendor of the plan. Left out, a subscription of a plan the company administers at the vendor takes the only workspace of the vendor, or a workspace named after the vendor is made when it has none; with several the caller must say which.",
             "type": "string",
@@ -134128,7 +134631,7 @@
           },
           "invoicedLater": { "description": "The vendor invoices after the period.", "type": "boolean" }
         },
-        "required": ["kind"],
+        "required": ["lines"],
         "additionalProperties": false
       },
       "SubscriptionResponseDto": {
@@ -134512,12 +135015,6 @@
       "UpdateSubscriptionBodyDto": {
         "type": "object",
         "properties": {
-          "purchasedQuantity": {
-            "description": "No longer used to write: sending a value is refused. The seats of a subscription are bought, corrected and reduced on its lines and counted from their ledger.",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 1000000000
-          },
           "unitPrice": {
             "type": "object",
             "properties": {
@@ -134583,11 +135080,6 @@
           "autoRenew": { "type": "boolean" },
           "allowsMidTermReduction": { "type": "boolean" },
           "vendorMinimumSeats": { "type": "integer", "minimum": 1, "maximum": 1000000000, "nullable": true },
-          "workspaceId": {
-            "description": "Moves the subscription to another workspace of the same vendor, unless it would duplicate a live plan there.",
-            "type": "string",
-            "format": "uuid"
-          },
           "seatCounting": {
             "type": "string",
             "enum": ["FIXED", "MEMBERS"],
@@ -134601,22 +135093,25 @@
             "nullable": true
           },
           "invoicedLater": { "type": "boolean" },
-          "isPrimaryForPlan": {
-            "description": "No longer used to write: marking a subscription as the one that prices its plan is refused. The price of a plan is read from the lines of its workspace.",
-            "type": "boolean"
-          },
-          "quantityChangeReason": {
-            "description": "Reason for increasing purchasedQuantity on an active K2 subscription (1-500 characters after trimming; required when increasing, ignored when not increasing).",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 500
-          },
           "expectedUpdatedAt": {
-            "description": "The updatedAt of the subscription as the client read it. Required whenever purchasedQuantity is sent (missing gives SUBSCRIPTION.VERSION_REQUIRED); when sent and no longer current the change is refused (SUBSCRIPTION.STALE) and nothing is written.",
+            "description": "When supplied, the updatedAt of the subscription as the client read it. A stale edit is refused without writing.",
             "type": "string",
             "format": "date-time"
           }
         },
+        "additionalProperties": false
+      },
+      "SubscriptionWorkspaceChangeBodyDto": {
+        "type": "object",
+        "properties": {
+          "workspaceId": { "type": "string", "format": "uuid" },
+          "expectedUpdatedAt": {
+            "description": "When supplied, the updatedAt of the subscription as the client read it. A stale edit is refused without writing.",
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": ["workspaceId"],
         "additionalProperties": false
       },
       "AddSubscriptionLineBodyDto": {
@@ -141831,7 +142326,7 @@
         "type": "object",
         "properties": {
           "subscriptionId": { "type": "string", "format": "uuid" },
-          "choice": { "type": "string", "enum": ["RENEW", "REDUCE", "CANCEL", "INCREASE"] },
+          "choice": { "type": "string", "enum": ["RENEW", "REDUCE", "INCREASE"] },
           "proposedQuantity": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
           "lines": {
             "minItems": 1,
@@ -141921,11 +142416,92 @@
             },
             "required": ["billingCycle", "startDate", "autoRenew", "allowsMidTermReduction"],
             "additionalProperties": false
-          },
+          }
+        },
+        "required": ["subscriptionId", "outcome"],
+        "additionalProperties": false
+      },
+      "SubscriptionRenewalCancelBodyDto": {
+        "type": "object",
+        "properties": {
+          "subscriptionId": { "type": "string", "format": "uuid" },
+          "outcome": { "type": "string", "enum": ["AS_DECIDED", "VENDOR_REFUSED", "DIFFERENT"] },
           "closure": {
             "type": "object",
             "properties": { "dataExported": { "type": "boolean" }, "adminsTransferred": { "type": "boolean" } },
             "required": ["dataExported", "adminsTransferred"],
+            "additionalProperties": false
+          },
+          "outcomeNote": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "note": { "type": "string", "minLength": 1, "maxLength": 2000 },
+          "evidenceDocumentIds": {
+            "description": "IDs of uploaded RENEWAL_EVIDENCE documents. Attach 1 to 3 files when outcome is VENDOR_REFUSED or DIFFERENT.",
+            "maxItems": 20,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
+          },
+          "nextPeriod": {
+            "type": "object",
+            "properties": {
+              "purchasedQuantity": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+              "unitPrice": {
+                "type": "object",
+                "properties": {
+                  "amount": { "type": "string", "maxLength": 40 },
+                  "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+                },
+                "required": ["amount", "currency"],
+                "additionalProperties": false
+              },
+              "lines": {
+                "minItems": 1,
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "subscriptionLineId": { "type": "string", "format": "uuid" },
+                    "quantity": { "type": "integer", "minimum": 0, "maximum": 1000000000 },
+                    "monthlyUnitPrice": {
+                      "type": "object",
+                      "properties": {
+                        "amount": { "type": "string", "maxLength": 40 },
+                        "currency": { "type": "string", "pattern": "^[A-Z]{3}$" }
+                      },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": ["subscriptionLineId", "quantity"],
+                  "additionalProperties": false
+                }
+              },
+              "billingCycle": { "type": "string", "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER"] },
+              "startDate": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "endDate": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "renewalDate": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "noticeDeadline": {
+                "type": "string",
+                "format": "date",
+                "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+              },
+              "noticePeriodDays": { "type": "integer", "minimum": 0, "maximum": 3650 },
+              "autoRenew": { "type": "boolean" },
+              "allowsMidTermReduction": { "type": "boolean" }
+            },
+            "required": ["billingCycle", "startDate", "autoRenew", "allowsMidTermReduction"],
             "additionalProperties": false
           }
         },

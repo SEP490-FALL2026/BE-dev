@@ -13,18 +13,18 @@ beforeEach(() => {
 afterEach(() => h.afterEach());
 afterAll(() => h.stop());
 
-async function declare(extra: object) {
+async function declare(line: object, billingCycle: 'MONTHLY' | 'ANNUAL' = 'MONTHLY') {
   const { planId, vendorId } = await h.plan();
   const before = await h.ctx.sql.query<{ id: string }>('SELECT id FROM workspaces WHERE vendor_id = $1', [vendorId]);
   const response = await h
-    .create({ planId, kind: 'TERM', billingCycle: 'MONTHLY', startDate: day, purchasedQuantity: 3, ...extra })
+    .create({ lines: [{ planId, quantity: 3, ...line }], billingCycle, startDate: day })
     .expect(201);
   const { id, ...wire } = h.dataOf<SubscriptionWire>(response);
   const {
     rows: [stored],
   } = await h.ctx.sql.query<{ workspace_id: string | null }>(
     `SELECT s.status::text, s.purchased_quantity, s.monthly_unit_price_minor::text AS monthly_price,
-       s.unit_price_minor::text AS cycle_price, s.vendor_minimum_seats,
+       s.unit_price_minor::text AS cycle_price, s.vendor_minimum_seats, s.is_primary_for_plan,
        s.commitment_term_months, s.responsible_it_admin_employee_id, s.workspace_id,
        l.workspace_id AS line_workspace_id, l.monthly_unit_price_minor::text AS line_price,
        l.minimum_seats AS line_minimum, l.ledger_opened_on::text AS ledger_opened_on,
@@ -36,32 +36,36 @@ async function declare(extra: object) {
 }
 
 it.each([
-  [3, null, 'VD-14'],
-  [8, 5, 'VD-14c'],
-] as const)('%i seats at minimum %s preserve the legacy single-plan row and ledger (%s)', async (quantity, minimum) => {
-  const result = await declare({
-    purchasedQuantity: quantity,
-    monthlyUnitPrice: price,
-    ...(minimum === null ? {} : { vendorMinimumSeats: minimum }),
-  });
+  [3, null],
+  [8, 5],
+] as const)(
+  '%i seats at minimum %s preserve the legacy single-plan row and ledger (VD-14/14c)',
+  async (quantity, minimum) => {
+    const result = await declare({
+      quantity,
+      monthlyUnitPrice: price,
+      ...(minimum === null ? {} : { minimumSeats: minimum }),
+    });
 
-  expect(result.wire).toMatchObject({ status: 'ACTIVE', purchasedQuantity: quantity, unitPrice: price, missing: [] });
-  expect(result.stored).toMatchObject({
-    status: 'ACTIVE',
-    purchased_quantity: quantity,
-    monthly_price: '625000',
-    cycle_price: '625000',
-    vendor_minimum_seats: minimum,
-    commitment_term_months: 1,
-    responsible_it_admin_employee_id: h.it1.employeeId,
-    workspace_id: result.existingWorkspace ?? expect.any(String),
-    line_workspace_id: result.stored.workspace_id,
-    line_price: '625000',
-    line_minimum: minimum,
-    ledger_opened_on: day,
-    ledger_quantity: quantity,
-  });
-});
+    expect(result.wire).toMatchObject({ status: 'ACTIVE', purchasedQuantity: quantity, unitPrice: price, missing: [] });
+    expect(result.stored).toMatchObject({
+      status: 'ACTIVE',
+      purchased_quantity: quantity,
+      monthly_price: '625000',
+      cycle_price: '625000',
+      vendor_minimum_seats: minimum,
+      is_primary_for_plan: false,
+      commitment_term_months: 1,
+      responsible_it_admin_employee_id: h.it1.employeeId,
+      workspace_id: result.existingWorkspace ?? expect.any(String),
+      line_workspace_id: result.stored.workspace_id,
+      line_price: '625000',
+      line_minimum: minimum,
+      ledger_opened_on: day,
+      ledger_quantity: quantity,
+    });
+  },
+);
 
 it.each([undefined, { amount: '0', currency: 'VND' }])(
   'VD-14b keeps price %j empty in a draft',
@@ -79,3 +83,44 @@ it.each([undefined, { amount: '0', currency: 'VND' }])(
     });
   },
 );
+
+it('keeps the annual cycle price derived from the stored monthly amount', async () => {
+  const result = await declare({ monthlyUnitPrice: price }, 'ANNUAL');
+  expect(result.stored).toMatchObject({ status: 'ACTIVE', monthly_price: '625000', cycle_price: '7500000' });
+});
+
+it.each([false, true])('VD-14d/14e refuses a missing seat count before writing (multiple lines: %s)', async (multi) => {
+  const vendorName = h.unique('Shared vendor');
+  const first = await h.plan({ vendorName, pricing: multi ? 'FLAT_RATE' : 'PER_SEAT' });
+  const second = multi ? await h.plan({ vendorName, pricing: 'PER_SEAT' }) : null;
+  const planId = second?.planId ?? first.planId;
+  const lines = [
+    ...(multi ? [{ planId: first.planId, monthlyUnitPrice: price }] : []),
+    { planId, monthlyUnitPrice: price },
+  ];
+
+  const response = await h.create({ lines, billingCycle: 'MONTHLY', startDate: day }).expect(422);
+  expect(h.codeOf(response)).toBe('SUBSCRIPTION.STILL_DRAFT');
+  expect(h.detailsOf(response)).toMatchObject({ missing: ['QUANTITY'] });
+  const rows = await h.ctx.sql.query('SELECT id FROM subscriptions WHERE plan_id = ANY($1::uuid[])', [
+    lines.map((line) => line.planId),
+  ]);
+  expect(rows.rows).toEqual([]);
+});
+
+it('VD-15 reports missing price and subscription fields for a multi-line declaration', async () => {
+  const vendorName = h.unique('Shared vendor');
+  const first = await h.plan({ vendorName });
+  const second = await h.plan({ vendorName });
+  const response = await h
+    .create({
+      lines: [
+        { planId: first.planId, monthlyUnitPrice: price, quantity: 3 },
+        { planId: second.planId, monthlyUnitPrice: { amount: '0', currency: 'VND' }, quantity: 4 },
+      ],
+    })
+    .expect(422);
+
+  expect(h.codeOf(response)).toBe('SUBSCRIPTION.STILL_DRAFT');
+  expect(h.detailsOf(response)).toMatchObject({ missing: ['START_DATE', 'BILLING_CYCLE', 'UNIT_PRICE'] });
+});

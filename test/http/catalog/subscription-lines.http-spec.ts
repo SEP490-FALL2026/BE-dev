@@ -335,14 +335,13 @@ describe('Subscription lines HTTP routes (W3-15)', () => {
   });
 
   describe('POST /api/v1/subscriptions with lines[] and subscriptionGet/List shapes', () => {
-    it('creates subscription with lines[], rejects LINES_XOR_PLAN, and shapes get vs list', async () => {
+    it('creates subscription with lines[], rejects a top-level planId, and shapes get vs list', async () => {
       subSvc.declare.mockResolvedValueOnce({ ...subscriptionView, createdAt: new Date(TS), updatedAt: new Date(TS) });
 
       const created = await request(app.getHttpServer())
         .post('/api/v1/subscriptions')
         .set('Authorization', itAuth)
         .send({
-          kind: 'TERM',
           billingCycle: 'MONTHLY',
           commitmentTermMonths: 1,
           startDate: '2026-11-01',
@@ -354,19 +353,15 @@ describe('Subscription lines HTTP routes (W3-15)', () => {
         .expect(201);
       expect(dataOf<{ lines: unknown[] }>(created).lines).toHaveLength(1);
 
-      const { SubscriptionLinesXorPlanError } =
-        await import('../../../src/modules/catalog/subscription/subscription.errors');
-      subSvc.declare.mockRejectedValueOnce(new SubscriptionLinesXorPlanError());
       const xor = await request(app.getHttpServer())
         .post('/api/v1/subscriptions')
         .set('Authorization', itAuth)
         .send({
-          kind: 'TERM',
           planId: PLAN_1,
           lines: [{ planId: PLAN_2, monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 5 }],
         })
         .expect(422);
-      expect(bodyOf(xor).error.code).toBe('SUBSCRIPTION.LINES_XOR_PLAN');
+      expect(bodyOf(xor).error.code).toBe('VALIDATION_ERROR');
 
       subSvc.list.mockResolvedValueOnce({
         items: [{ ...subscriptionView, createdAt: new Date(TS), updatedAt: new Date(TS) }],
@@ -437,7 +432,6 @@ describe('Subscription lines HTTP routes (W3-15)', () => {
         .post('/api/v1/subscriptions')
         .set('Authorization', itAuth)
         .send({
-          kind: 'TERM',
           billingCycle: 'MONTHLY',
           commitmentTermMonths: 1,
           lines: [
@@ -476,7 +470,6 @@ describe('Subscription lines HTTP routes (W3-15)', () => {
         .post('/api/v1/subscriptions')
         .set('Authorization', itAuth)
         .send({
-          kind: 'TERM',
           billingCycle: 'ANNUAL',
           commitmentTermMonths: 12,
           startDate: '2026-11-01',
@@ -502,7 +495,6 @@ describe('Subscription lines HTTP routes (W3-15)', () => {
         .post('/api/v1/subscriptions')
         .set('Authorization', itAuth)
         .send({
-          kind: 'TERM',
           billingCycle: 'MONTHLY',
           commitmentTermMonths: 1,
           startDate: '2026-11-01',

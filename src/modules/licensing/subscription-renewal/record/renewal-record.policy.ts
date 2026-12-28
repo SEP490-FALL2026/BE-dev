@@ -100,6 +100,18 @@ export function preflightOf(input: {
  * What the counted seats say of the choice (`SBF-20` §4.4 step 6): the problem of the rule of the seats needed with the numbers the IT Admin reads
  * to count again (`QĐ-104d`); null when the choice is the one the count asks for.
  */
+export function cancellationDetailsOf(counts: SeatsNeededCounts) {
+  return {
+    seatsNeeded: counts.seatsNeeded,
+    emergencySeats: counts.emergencySeats,
+    heldPastRenewal: counts.heldPastRenewal,
+    pendingContinuations: counts.pendingContinuations,
+    approvedAwaitingGrant: counts.approvedAwaitingGrant,
+    activeSeatsToday: counts.activeSeatsToday,
+    openRequests: counts.openRequests,
+  };
+}
+
 export function countsRefusal(
   counts: SeatsNeededCounts,
   input: { choice: RenewalChoice; quantity: number | null },
@@ -109,15 +121,7 @@ export function countsRefusal(
   if (problem === 'CANCEL_NOT_ALLOWED') {
     return {
       problem,
-      details: {
-        seatsNeeded: counts.seatsNeeded,
-        emergencySeats: counts.emergencySeats,
-        heldPastRenewal: counts.heldPastRenewal,
-        pendingContinuations: counts.pendingContinuations,
-        approvedAwaitingGrant: counts.approvedAwaitingGrant,
-        activeSeatsToday: counts.activeSeatsToday,
-        openRequests: counts.openRequests,
-      },
+      details: cancellationDetailsOf(counts),
     };
   }
   return {

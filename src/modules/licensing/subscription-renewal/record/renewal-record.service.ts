@@ -24,6 +24,7 @@ import { SubscriptionRenewalRepo } from '../subscription-renewal.repo';
 import type { RenewalChoice, RenewalOutcomeKind, RenewalRecord } from '../subscription-renewal.types';
 import { RenewalRecordTrail, type RecordedBy } from './renewal-record-trail.service';
 import {
+  cancellationDetailsOf,
   countsRefusal,
   decidedCancelOf,
   existingCaseOf,
@@ -165,9 +166,11 @@ export class RenewalRecordService {
       decidedCancelOf(cases) === null;
     const computedLines = await this.lines.computeForPeriod(period, today, tx);
 
-    const proposal = input.lines
-      ? await this.checkLineProposal(tx, period, ending, today, input, computedLines)
-      : await this.checkLegacyOrSingleProposal(tx, period, ending, today, input, computedLines);
+    const cancelMultiple = input.choice === 'CANCEL' && computedLines.servingLines.length > 1;
+    const proposal =
+      input.lines || cancelMultiple
+        ? await this.checkLineProposal(tx, period, ending, today, input, computedLines)
+        : await this.checkLegacyOrSingleProposal(tx, period, ending, today, input, computedLines);
     const { adjustment, choice } = proposal;
 
     const standing = existingCaseOf(cases, adjustment.deadline);
@@ -202,26 +205,24 @@ export class RenewalRecordService {
         deadline: adjustment.deadline,
       });
     }
+    const implicitCancellation = input.choice === 'CANCEL' && input.lines === undefined;
+    const proposedLines =
+      input.lines ?? computedLines.lines.map(({ subscriptionLineId }) => ({ subscriptionLineId, quantity: 0 }));
+    const cancellationCounts = implicitCancellation
+      ? await this.checkLineCancellation(tx, period, today, adjustment, computedLines.lines)
+      : null;
     const verdict = validateProposeLines({
       targets: computedLines.lines,
-      minimumSeatsTotal: period.minimumSeatsTotal ?? null,
+      minimumSeatsTotal: implicitCancellation ? null : (period.minimumSeatsTotal ?? null),
       adjustment,
       today,
-      proposedLines: input.lines!,
+      proposedLines,
       minimumTotalHolderLineId: input.minimumTotalHolderLineId,
     });
     if ('refusal' in verdict) throw errorOf(verdict.refusal);
     const { accepted } = verdict;
-    const cancels = accepted.choice === 'CANCEL';
-    if (input.choice !== undefined && (input.choice === 'CANCEL') !== cancels) {
-      throw new RenewalError('QUANTITY_INVALID');
-    }
-
-    const counts = await this.readCounts(tx, period, adjustment, today);
-    if (cancels) {
-      const cancelRefusal = countsRefusal(counts, { choice: 'CANCEL', quantity: null });
-      if (cancelRefusal) throw errorOf(cancelRefusal);
-    }
+    const counts = cancellationCounts ?? (await this.readCounts(tx, period, adjustment, today));
+    if (!implicitCancellation) this.assertLineChoice(counts, input.choice, accepted.choice);
 
     return {
       adjustment,
@@ -231,6 +232,40 @@ export class RenewalRecordService {
       lineDecisions: accepted.lineDecisions,
       minimumEvidenceRequired: accepted.minimumEvidenceRequired,
     };
+  }
+
+  private assertLineChoice(
+    counts: SeatsNeededCounts,
+    requested: RenewalChoice | undefined,
+    accepted: RenewalChoice,
+  ): void {
+    const cancels = accepted === 'CANCEL';
+    if (requested !== undefined && (requested === 'CANCEL') !== cancels) throw new RenewalError('QUANTITY_INVALID');
+    if (!cancels) return;
+    const refusal = countsRefusal(counts, { choice: 'CANCEL', quantity: null });
+    if (refusal) throw errorOf(refusal);
+  }
+
+  private async checkLineCancellation(
+    tx: DbTx,
+    period: RenewalPeriodFacts,
+    today: BusinessDate,
+    adjustment: PeriodAdjustment,
+    targets: readonly ComputedLineTarget[],
+  ): Promise<SeatsNeededCounts> {
+    if (isLateAnnualProposal(adjustment, today)) {
+      const zeroByLine = new Map(targets.map(({ subscriptionLineId }) => [subscriptionLineId, 0]));
+      const refusal = validateLateAnnualProposal(targets, zeroByLine);
+      if (refusal) throw errorOf(refusal);
+    }
+    const counts = await this.readCounts(tx, period, adjustment, today);
+    const lines = targets
+      .filter(({ otherNeed }) => otherNeed > 0)
+      .map(({ subscriptionLineId, otherNeed }) => ({ subscriptionLineId, need: otherNeed }));
+    if (countsRefusal(counts, { choice: 'CANCEL', quantity: null }) || lines.length > 0) {
+      throw new RenewalError('CANCEL_NOT_ALLOWED', { ...cancellationDetailsOf(counts), lines });
+    }
+    return counts;
   }
 
   private async checkLegacyOrSingleProposal(

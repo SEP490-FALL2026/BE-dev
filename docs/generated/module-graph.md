@@ -62,8 +62,8 @@ flowchart BT
   budgets -->|8| policies
   catalog -->|38| audit
   catalog -->|12| finance
-  catalog -->|10| identity_access
-  catalog -->|6| notifications
+  catalog -->|9| identity_access
+  catalog -->|5| notifications
   catalog -->|4| operating_parameters
   catalog -->|45| organization
   dashboards -->|2| catalog

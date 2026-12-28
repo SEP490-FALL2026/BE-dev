@@ -64,17 +64,6 @@ export class SubscriptionUpdateEmptyError extends Error {
   }
 }
 
-/** The seats bought would go under the assignments that hold a seat: what was given out has to be taken back first. */
-export class SubscriptionQuantityBelowOccupiedError extends Error {
-  constructor(
-    readonly occupied: number,
-    readonly requested: number,
-  ) {
-    super(`${occupied} seats are taken: the number bought cannot go under it.`);
-    this.name = 'SubscriptionQuantityBelowOccupiedError';
-  }
-}
-
 /** A unit price is entered in dong only: the system has no exchange rate to turn another currency into it (`QĐ-111an`). */
 export class SubscriptionPriceNotVndError extends Error {
   constructor(readonly currency: string) {
@@ -170,14 +159,6 @@ export class SubscriptionResponsibleNotItAdminError extends Error {
 
 export type PrimaryRefusal = 'NOT_ACTIVE' | 'ALREADY_RENEWED';
 
-/** Only an active subscription that no later period continues prices its plan (Q-04). */
-export class SubscriptionPrimaryNotEligibleError extends Error {
-  constructor(readonly reason: PrimaryRefusal) {
-    super('Only an active subscription that is not renewed can price its plan.');
-    this.name = 'SubscriptionPrimaryNotEligibleError';
-  }
-}
-
 /** Another subscription became the one that prices the plan first; the unique index of the flag refused this one. */
 export class SubscriptionPrimaryConflictError extends Error {
   constructor() {
@@ -194,29 +175,6 @@ export class SubscriptionDuplicatePlanError extends Error {
   constructor(readonly subscriptionIds: readonly string[]) {
     super('The plan already has a live subscription: add seats to it or renew it instead of declaring another.');
     this.name = 'SubscriptionDuplicatePlanError';
-  }
-}
-
-export class SubscriptionVersionRequiredError extends Error {
-  constructor() {
-    super('Send expectedUpdatedAt from the last read when changing purchasedQuantity.');
-    this.name = 'SubscriptionVersionRequiredError';
-  }
-}
-
-export class SubscriptionMidTermReductionNotAllowedError extends Error {
-  constructor() {
-    super(
-      'Reducing purchasedQuantity during a 12-month commitment is not allowed unless mid-term reduction is enabled.',
-    );
-    this.name = 'SubscriptionMidTermReductionNotAllowedError';
-  }
-}
-
-export class SubscriptionQuantityReasonRequiredError extends Error {
-  constructor() {
-    super('A quantityChangeReason is required when increasing purchasedQuantity of an active K2 subscription.');
-    this.name = 'SubscriptionQuantityReasonRequiredError';
   }
 }
 
@@ -262,45 +220,6 @@ export class SubscriptionPriceMismatchError extends Error {
   ) {
     super('The provided unitPrice does not match monthlyUnitPrice multiplied by the billing cycle months.');
     this.name = 'SubscriptionPriceMismatchError';
-  }
-}
-
-/** The seats of a subscription are not set by editing it: they are bought, corrected and reduced on the lines of the subscription, and counted from its ledger. */
-export class SubscriptionSeatCountViaLedgerError extends Error {
-  constructor(readonly routes: readonly string[]) {
-    super('The seats of a subscription are not edited: buy, correct or reduce them on its lines.');
-    this.name = 'SubscriptionSeatCountViaLedgerError';
-  }
-}
-
-/** The subscription that prices its plan is no longer chosen by hand: the price of a plan is read from the line of the workspace. */
-export class SubscriptionPrimaryRetiredError extends Error {
-  constructor() {
-    super('A subscription is no longer marked as the one that prices its plan.');
-    this.name = 'SubscriptionPrimaryRetiredError';
-  }
-}
-
-/** A plan of personal accounts (K1) is paid by the month for each account and has no subscription. */
-export class SubscriptionK1HasNoSubscriptionError extends Error {
-  constructor() {
-    super('A plan of personal accounts has no subscription: its accounts are granted and paid one by one.');
-    this.name = 'SubscriptionK1HasNoSubscriptionError';
-  }
-}
-
-/** A purchase made once (K4) is a lot of licenses, not a subscription. */
-export class SubscriptionPerpetualIsLicenseLotError extends Error {
-  constructor() {
-    super('A purchase made once is a lot of licenses: create it as a lot.');
-    this.name = 'SubscriptionPerpetualIsLicenseLotError';
-  }
-}
-
-export class SubscriptionLinesXorPlanError extends Error {
-  constructor() {
-    super('Send either lines or planId when declaring a subscription, never both or neither.');
-    this.name = 'SubscriptionLinesXorPlanError';
   }
 }
 

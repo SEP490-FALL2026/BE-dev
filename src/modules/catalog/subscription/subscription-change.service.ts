@@ -30,11 +30,8 @@ function assertSeatCountingOpen(
 import { sameState, snapshotOf, stateOf } from './subscription.mapper';
 import {
   assertSubscriptionShape,
-  assertUpdateWritesNoRetiredField,
-  assertVersionForQuantityChange,
   deriveNotice,
   isStaleEdit,
-  judgeQuantityChange,
   missingDataOf,
   nextStateOf,
   noticeInputOf,
@@ -86,11 +83,9 @@ export class SubscriptionChangeService {
     input: UpdateSubscriptionInput,
     expectedUpdatedAt?: Date,
   ): Promise<SubscriptionView> {
-    if (Object.entries(input).every(([key, value]) => key === 'quantityChangeReason' || value === undefined)) {
+    if (Object.values(input).every((value) => value === undefined)) {
       throw new SubscriptionUpdateEmptyError();
     }
-    assertUpdateWritesNoRetiredField(input);
-    assertVersionForQuantityChange(input.purchasedQuantity, expectedUpdatedAt);
     assertDeclarableCycle(input.billingCycle);
     const sentUnit = input.unitPrice ? await this.pricing.read(input.unitPrice, 'unitPrice') : undefined;
     const sentMonthly = input.monthlyUnitPrice
@@ -136,9 +131,6 @@ export class SubscriptionChangeService {
     if ((sentUnit !== undefined || sentMonthly !== undefined) && (await this.periodLines.hasLines(current.id, tx))) {
       throw new SubscriptionPriceOnLinesError();
     }
-    const quantityChangeReason = this.quantityReasonOf(current, input);
-    await this.guard.assertNotBelowOccupied(tx, id, current.purchasedQuantity, input.purchasedQuantity);
-
     const next = { ...nextStateOf(current, input), workspaceId: input.workspaceId ?? current.workspace?.id ?? null };
     assertSubscriptionShape({
       kind: current.kind,
@@ -169,14 +161,13 @@ export class SubscriptionChangeService {
       originalPrice: originalPrice === undefined ? current.originalPrice : originalPrice,
       status: this.statusAfter(plan, current, { ...next, ...priced }),
     };
-    await this.guard.judgePool(tx, { plan, current, state, input, actor, organizationId });
+    await this.guard.judgePool(tx, { plan, current, state, input, organizationId });
     await this.assertLinesFitWorkspace(tx, current, input.workspaceId);
     if (sameState(state, stateOf(current))) return current;
 
     const updated = await this.saveState(tx, id, state, movingLines);
     await this.syncLinesAfterChange(tx, actor, organizationId, current, updated, movingLines);
-    await this.auditChange(tx, actor, { current, updated, organizationId, quantityChangeReason });
-    await this.notifySeatChange(tx, actor, current, updated, organizationId);
+    await this.auditChange(tx, actor, { current, updated, organizationId });
 
     return updated;
   }
@@ -255,24 +246,19 @@ export class SubscriptionChangeService {
 
   /**
    * The locks of a change, in the order of the lock table: the workspaces of a move first (tier 5b, N5: read without a lock, lock, lock the
-   * period, read again, a subscription that moved meanwhile starts the write again), then the period, then the plan (for writing when this subscription
-   * is to price it). Judges how the seats are counted on what is stored under the lock. Throws SubscriptionWorkspaceMovedError,
+   * period, read again, a subscription that moved meanwhile starts the write again), then the period, then the plan. Judges how the seats are counted on what is stored under the lock. Throws SubscriptionWorkspaceMovedError,
    * SubscriptionSeatCountingFixedError, SubscriptionPlanNotFoundError.
    */
   private async lockForChange(tx: DbTx, id: string, input: UpdateSubscriptionInput, expectedUpdatedAt?: Date) {
     const probe = input.workspaceId === undefined ? null : await this.subscriptions.find(id, tx);
     if (probe) await this.lockMove(tx, probe, input.workspaceId);
-    const current = input.isPrimaryForPlan
-      ? await this.lockForPrimaryChange(tx, id, expectedUpdatedAt)
-      : await this.lockFresh(tx, id, expectedUpdatedAt);
+    const current = await this.lockFresh(tx, id, expectedUpdatedAt);
     this.assertNotMoved(probe, current);
     const movingLines =
       input.workspaceId !== undefined && input.workspaceId !== current.workspace?.id
         ? await this.periodLines.lockLinesOf(tx, current.id)
         : [];
-    const plan = input.isPrimaryForPlan
-      ? await this.plans.lockExclusive(tx, current.planId)
-      : await this.plans.lockShared(tx, current.planId);
+    const plan = await this.plans.lockShared(tx, current.planId);
     if (!plan) throw new SubscriptionPlanNotFoundError();
     assertSeatCountingOpen(current, input.seatCounting);
 
@@ -293,81 +279,9 @@ export class SubscriptionChangeService {
     await this.guard.lockWorkspaces(tx, plan, [probe.workspace?.id ?? null, to ?? null]);
   }
 
-  private async notifySeatChange(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    current: SubscriptionRecord,
-    updated: SubscriptionRecord,
-    organizationId: string,
-  ): Promise<void> {
-    if (
-      current.purchasedQuantity !== null &&
-      updated.purchasedQuantity !== null &&
-      updated.purchasedQuantity < current.purchasedQuantity
-    ) {
-      await this.guard.tellSeatReduction(tx, {
-        organizationId,
-        subscriptionId: current.id,
-        planProvisioningType: current.planProvisioningType,
-        status: current.status,
-        responsibleItAdminEmployeeId: updated.responsibleItAdminEmployeeId,
-        from: current.purchasedQuantity,
-        to: updated.purchasedQuantity,
-        updatedAt: updated.updatedAt,
-        actor,
-      });
-
-      return;
-    }
-    // A rise of the seats of a K2 or K4 pool is told to the IT Admin who answers for it, whoever changed the number (`QĐ-110v`, SPEC P24).
-    await this.guard.tellSeatIncrease(tx, {
-      organizationId,
-      subscriptionId: current.id,
-      planProvisioningType: current.planProvisioningType,
-      status: current.status,
-      responsibleItAdminEmployeeId: updated.responsibleItAdminEmployeeId,
-      from: current.purchasedQuantity,
-      to: updated.purchasedQuantity,
-      requestId: null,
-      actor,
-    });
-  }
-
-  private quantityReasonOf(current: SubscriptionRecord, input: UpdateSubscriptionInput): string | undefined {
-    return judgeQuantityChange({
-      status: current.status,
-      planProvisioningType: current.planProvisioningType,
-      currentQuantity: current.purchasedQuantity,
-      requestedQuantity: input.purchasedQuantity,
-      commitmentTermMonths: current.commitmentTermMonths,
-      allowsMidTermReduction: current.allowsMidTermReduction,
-      quantityChangeReason: input.quantityChangeReason,
-    });
-  }
-
   /** The subscription, locked, when it is still the one the client read (`expectedUpdatedAt`); else SubscriptionNotFoundError or SubscriptionStaleError. */
   private async lockFresh(tx: DbTx, id: string, expectedUpdatedAt?: Date): Promise<SubscriptionRecord> {
     const current = await this.subscriptions.lock(tx, id);
-    if (!current) throw new SubscriptionNotFoundError();
-    if (isStaleEdit(expectedUpdatedAt, current.updatedAt)) throw new SubscriptionStaleError(current.updatedAt);
-
-    return current;
-  }
-
-  /**
-   * Locks every current primary subscription of the plan together with `id` in id order before locking the plan exclusively,
-   * then re-reads and checks optimistic concurrency.
-   *
-   * A known narrow window: when the plan has no primary at the moment of this read, the set locked is only `id`; a renewal completed by another transaction can
-   * make another subscription the primary of the plan and commit before this one locks the plan, and the flag taken off it afterwards is written on a row this
-   * transaction did not lock. It needs a second transaction that gives a seat on that very subscription at that very moment, the write is one flag of a row
-   * whose owner is waiting for the plan, and closing it needs the set of primaries read again after the plan is locked (a change of behaviour, so left to its own item).
-   */
-  private async lockForPrimaryChange(tx: DbTx, id: string, expectedUpdatedAt?: Date): Promise<SubscriptionRecord> {
-    const probe = await this.subscriptions.find(id, tx);
-    if (!probe) throw new SubscriptionNotFoundError();
-    await this.subscriptions.lockPrimaryCandidates(tx, probe.planId, [id]);
-    const current = await this.subscriptions.find(id, tx);
     if (!current) throw new SubscriptionNotFoundError();
     if (isStaleEdit(expectedUpdatedAt, current.updatedAt)) throw new SubscriptionStaleError(current.updatedAt);
 
@@ -399,11 +313,9 @@ export class SubscriptionChangeService {
       current: SubscriptionRecord;
       updated: SubscriptionRecord;
       organizationId: string;
-      quantityChangeReason?: string;
     },
   ): Promise<void> {
-    const { current, updated, organizationId, quantityChangeReason } = changed;
-    const after = quantityChangeReason ? { ...snapshotOf(updated), quantityChangeReason } : snapshotOf(updated);
+    const { current, updated, organizationId } = changed;
     await this.audit.record(
       tx,
       catalogAuditEvent(
@@ -413,7 +325,7 @@ export class SubscriptionChangeService {
         'Subscription',
         current.id,
         snapshotOf(current),
-        after,
+        snapshotOf(updated),
       ),
     );
     const before = deriveNotice(noticeInputOf(current));

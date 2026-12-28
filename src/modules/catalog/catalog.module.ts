@@ -70,7 +70,6 @@ import { SubscriptionFactsService } from './subscription/subscription-facts.serv
 import { SubscriptionNoticeService } from './subscription/subscription-notice.service';
 import { SubscriptionPeriodService } from './subscription/period/subscription-period.service';
 import { SubscriptionPeriodApi } from './public/subscription-period.api';
-import { SubscriptionSeatIncreaseService } from './subscription/seat-increase/subscription-seat-increase.service';
 import { SubscriptionGrantingRepo } from './subscription/subscription-granting.repo';
 import { SubscriptionChangeGuard } from './subscription/subscription-change-guard.service';
 import { SubscriptionChangeService } from './subscription/subscription-change.service';
@@ -251,7 +250,6 @@ import { WorkspacesController } from './workspace/workspaces.controller';
     SubscriptionResponsibleService,
     SubscriptionService,
     SubscriptionPoolService,
-    SubscriptionSeatIncreaseService,
     SubscriptionPricingService,
     SubscriptionPriceService,
     SubscriptionGrantingRepo,
