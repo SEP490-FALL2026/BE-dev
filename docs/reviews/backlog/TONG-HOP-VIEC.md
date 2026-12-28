@@ -10,7 +10,18 @@
 >
 > Mốc: hội đồng cho **bảo vệ lần 2 (dự kiến tuần 19–20)**; lý do chính là _số liệu lệch giữa các màn hình_. Hạn nội bộ của nhóm: trước 30/12/2026.
 
-> **Trạng thái 27/12/2026 (chat 39; thắng mọi bảng trạng thái bên dưới).** `dev` `23aef03c1`, `main` `5e2282436` (đã lên VPS 25/12).
+> **Trạng thái 28/12/2026 (chat 42; thắng mọi bảng trạng thái bên dưới).** `main` `0a77c0084` = `dev` `23049291e`.
+>
+> | Đợt | Trạng thái | Còn lại |
+> | --- | --- | --- |
+> | Đ1 → Đ5 | Code xong. Máy chủ đã ở `main`; Tool đã ở `main` của repo Tool-service (`9b06623`) | Owner thử VD-40 với hai tài khoản Codex thật; màn FE của FB-08, 09, 17, 18 |
+> | **Đ6** | Bảo: `int/d6-dev` có G, F1, F2, 5B, #98; các lát khác đang làm, chưa review. Neon bắt đầu | Cả các nợ 160 → 163 (`D28-6` → `D28-9`), cần SPEC trước. **#141 hạn 01/01/2027.** FE đổi màn cùng lượt với nhánh tách API |
+> | **Đ7** | SPEC 0.4 | Seed chạy được năm 2027, CI dưới 25 phút, Test Report FB-28/29, kịch bản demo FB-30, vòng test cuối NEW-07 |
+> | Đ8 | Mô tả API cho FE viết lại 28/12 | FB-01 nộp bài; FB-02, 03 slide; hình và ERD theo `QĐ-155`; nợ 68, 69, 70, 74; cập nhật mô tả API sau Đ6 |
+> | AI | Gói 1 → 3 đã ở `main` | Gói 4 đạt 90 %, Phân tích v5, chấm bộ giữ kín, deploy AI; 111 |
+> | Sau cùng | Chưa làm | Rà soát nghiệp vụ, bảng ca đủ năm luồng, rồi Prompt 4+6 |
+
+> **Trạng thái 27/12/2026 (chat 39, đã thay bằng bảng 28/12).** `dev` `23aef03c1`, `main` `5e2282436` (đã lên VPS 25/12).
 >
 > | Đợt | Trạng thái | Còn lại |
 > | --- | --- | --- |
