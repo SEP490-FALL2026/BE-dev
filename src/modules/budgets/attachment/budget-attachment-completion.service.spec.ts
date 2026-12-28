@@ -63,6 +63,7 @@ describe('BudgetAttachmentCompletionService: the copy and the upload around the 
         people: jest.fn(() => Promise.resolve(new Map())),
         today: jest.fn(() => Promise.resolve('2026-11-09')),
         requireHeadOfAnyUnit: jest.fn(() => Promise.resolve()),
+        requireHeadOrFutureHeadOfAnyUnit: jest.fn(() => Promise.resolve()),
       } as never,
       storage as never,
     );
