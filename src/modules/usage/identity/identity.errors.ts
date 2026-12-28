@@ -4,7 +4,8 @@ export type UsageIdentityProblem =
   | 'EMPLOYEE_NOT_FOUND'
   | 'ALREADY_MAPPED'
   | 'ALREADY_HANDLED'
-  | 'MAPPING_ENDED';
+  | 'MAPPING_ENDED'
+  | 'SELF_CHANGE_FORBIDDEN';
 
 /** An identifier of a vendor cannot be tied, dismissed or released: `problem` says why. */
 export class UsageIdentityRefusedError extends Error {

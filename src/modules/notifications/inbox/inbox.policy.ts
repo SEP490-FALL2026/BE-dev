@@ -263,6 +263,8 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   USAGE_TRACKING_NOTICE: ['applicationId', 'activityDefinition', 'dataKinds', 'purpose', 'retentionMonths', 'viewPath'],
   // The application by id (the interface turns it into a name), the source and workspace by label, and the date and age of the coverage. No person is named.
   USAGE_SOURCE_STALE: ['applicationId', 'source', 'coverageTo', 'freshnessDays', 'audience', 'workspaceName'],
+  // Device usage correction (`SPEC-D6-I` I4): machine id (for routing), tool, inclusive date range, and IT Admin reason.
+  COLLECTOR_DATA_CORRECTED: ['deviceId', 'tool', 'from', 'to', 'reason'],
   // MF-2 (`QĐ-110b`–`QĐ-110e`): the people and the days of a departure, how many rights wait. `DEPARTURE_ACCESS_BLOCKED` is told at the block moment, once for
   // each `audience`: `SUPER_ADMIN` to mark the person as left; `IT_ADMIN` to **block** the company account (item 1a of `BM-08`: reset the password of the
   // mailbox and sign out every session; the mailbox is not locked yet, that is item 1b) and to open the revocation no later than `revocationDueOn`;

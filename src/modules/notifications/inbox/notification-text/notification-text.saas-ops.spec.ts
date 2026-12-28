@@ -254,3 +254,26 @@ describe('department IT substitute and coverage missing notices', () => {
     }
   });
 });
+
+describe('collector data corrected notice', () => {
+  it('renders COLLECTOR_DATA_CORRECTED in both vi and en with formatted tool and dates', () => {
+    const params = {
+      deviceId: UUID,
+      tool: 'CODEX',
+      from: '2026-12-01',
+      to: '2026-12-05',
+      reason: 'Sai nhân viên trước khi bàn giao máy',
+    };
+    expect(render('COLLECTOR_DATA_CORRECTED', params, 'vi')).toEqual({
+      title: 'Số liệu sử dụng AI trên máy đã được xóa',
+      message:
+        'IT Admin đã xóa số liệu Codex từ ngày 01/12/2026 đến 05/12/2026. Lý do: Sai nhân viên trước khi bàn giao máy. Số liệu có thể có trở lại nếu máy gửi lại dữ liệu.',
+    });
+    expect(render('COLLECTOR_DATA_CORRECTED', params, 'en')).toEqual({
+      title: 'AI usage data cleared',
+      message:
+        'An IT Admin deleted Codex usage data from 01 Dec 2026 to 05 Dec 2026. Reason: Sai nhân viên trước khi bàn giao máy. Numbers may appear again if the device resends them.',
+    });
+    expect(nameRefsOf('COLLECTOR_DATA_CORRECTED', params, 'vi')).toEqual([]);
+  });
+});

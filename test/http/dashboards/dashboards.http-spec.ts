@@ -119,6 +119,13 @@ const ROUTES: Route[] = [
     answer: {
       asOf: '2026-10-23',
       calendar: CALENDAR,
+      kpi1: {
+        year: 2026,
+        ratioBp: 9200,
+        departmentMinor: '92000000',
+        withoutCostCenterMinor: '2000000',
+        poolMinor: '6000000',
+      },
       sections: {
         ...PROGRESS,
         congestion: AT_SOURCE,

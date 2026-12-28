@@ -1,4 +1,5 @@
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { BudgetsDashboardApi } from '../../budgets/public/budgets-dashboard.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { OnboardingFacts } from '../../organization/public/organization.types';
@@ -52,6 +53,11 @@ function serviceWith() {
   const findUsableItAdminEmployeeIds = jest.fn().mockResolvedValue(new Set(['it-1', 'it-3']));
   const noticesAwaitingHandling = jest.fn().mockResolvedValue(6);
   const read = jest.fn().mockResolvedValue(PROGRESS);
+  const softwareSpendSplitOf = jest.fn().mockResolvedValue({
+    departmentMinor: 0n,
+    withoutCostCenterMinor: 0n,
+    poolMinor: 0n,
+  });
   const service = new SuperAdminDashboardService(
     {
       businessToday: () => Promise.resolve('2026-10-23'),
@@ -60,9 +66,10 @@ function serviceWith() {
     { findUsableItAdminEmployeeIds } as unknown as IdentityAccessApi,
     { noticesAwaitingHandling } as unknown as PersonnelDashboardApi,
     { read } as unknown as DashboardProgressService,
+    { softwareSpendSplitOf } as unknown as BudgetsDashboardApi,
   );
 
-  return { service, findUsableItAdminEmployeeIds, read };
+  return { service, findUsableItAdminEmployeeIds, read, softwareSpendSplitOf };
 }
 
 describe('SuperAdminDashboardService', () => {

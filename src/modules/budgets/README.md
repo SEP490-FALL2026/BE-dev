@@ -11,6 +11,7 @@ audit, notifications. Được dùng bởi: requests; gốc `src/app/app.module.
 
 - `BudgetsReadApi` (`public/budgets-read.api.ts`) — `yearFacts` và `runningUncommittedOfYear` chỉ đọc, cùng `BudgetFactsRepo` và `RunningUncommittedFactsService` với `BudgetsApi`.
   `BudgetsReadFacadeModule` dùng cho kiểm ngân sách trong API và worker, không controller hoặc listener vòng đời.
+- `BudgetsDashboardApi` (`public/budgets-dashboard.api.ts`) — `softwareSpendSplitOf(year)` đọc bộ ba `(departmentMinor, withoutCostCenterMinor, poolMinor)` một đồng tiền cho KPI-1 của `dashboards` (chặn trộn nhiều đồng tiền; rỗng trả `0n`), dùng chung `loadYearFigures` với `summary`.
 - `LocalDemoBudgetCycleApi` (`public/local-demo-budget-cycle.api.ts`) — `setSubmissionDeadline` qua `BudgetsLocalSeedFacadeModule` cho đồ thị lệnh seed (đưa hạn nộp của kỳ về một ngày đã qua và để nguyên, để seed gửi phiên bản cho kỳ đã khóa thật; trả về id kỳ và hạn cũ cho Audit của lệnh).
 
 - `BudgetsApi` ([public/budgets.api.ts](public/budgets.api.ts)) — những gì request đọc và giữ; không hàm nào sửa

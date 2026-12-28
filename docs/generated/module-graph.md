@@ -67,7 +67,7 @@ flowchart BT
   catalog -->|4| operating_parameters
   catalog -->|45| organization
   dashboards -->|2| audit
-  dashboards -->|2| budgets
+  dashboards -->|4| budgets
   dashboards -->|2| catalog
   dashboards -->|3| devices
   dashboards -->|6| identity_access
@@ -158,16 +158,16 @@ flowchart BT
   requests -->|18| operating_parameters
   requests -->|116| organization
   requests -->|41| policies
-  usage -->|13| audit
+  usage -->|14| audit
   usage -->|3| budgets
   usage -->|22| catalog
-  usage -->|18| devices
+  usage -->|21| devices
   usage -->|3| finance
   usage -->|4| identity_access
   usage -->|15| licensing
-  usage -->|3| notifications
+  usage -->|4| notifications
   usage -->|2| operating_parameters
-  usage -->|23| organization
+  usage -->|24| organization
   usage -->|4| policies
   usage -->|4| requests
 ```

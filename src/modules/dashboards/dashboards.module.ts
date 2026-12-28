@@ -3,6 +3,7 @@ import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AccountRateLimitModule } from '../../infrastructure/security/account-rate-limit.module';
 import { AuditModule } from '../audit/audit.module';
 import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
+import { BudgetsModule } from '../budgets/budgets.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { DevicesModule } from '../devices/devices.module';
 import { IdentityAccessFacadeModule } from '../identity-access/identity-access-facade.module';
@@ -42,6 +43,7 @@ import { SuperAdminDashboardService } from './super-admin/super-admin-dashboard.
     DatabaseModule,
     AuditModule,
     AccountRateLimitModule,
+    BudgetsModule,
     BudgetsReadFacadeModule,
     CatalogModule,
     DevicesModule,
