@@ -126122,7 +126122,7 @@
         "responses": {
           "200": {
             "description": "The caller personal data exported as a downloadable JSON file.",
-            "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } }
+            "content": { "application/json": { "schema": { "type": "string", "format": "binary" } } }
           },
           "401": {
             "description": "Authentication is required or the token is no longer valid.",

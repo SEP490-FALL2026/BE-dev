@@ -114,7 +114,15 @@ export class PersonalDataFactsService {
           validFrom: row.validFrom,
           validUntil: row.validUntil,
         })),
-        usageDays,
+        usageDays: usageDays.map((day) => ({
+          ...day,
+          accounts: day.accounts.map((account) => ({
+            group: account.group,
+            email: account.group === 'COLLEAGUE' ? null : account.email,
+            responses: account.responses,
+            totalTokens: account.totalTokens,
+          })),
+        })),
       },
     };
   }
