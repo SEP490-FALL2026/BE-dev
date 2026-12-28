@@ -163,11 +163,17 @@ describe('the revocation the sweep opens and the commitment of the old right (in
     await h.setItAdminInCharge(dest.department, { employeeId: it2.employeeId, account: it2 });
     const { requestId, assignmentId } = await seatOfNewRequest(u);
     await h.moveToday(u.member, dest.department);
-    // The migration of m-17 gave this transfer a grace and gave nothing back: take the release of the day away, as the ledger had it before.
+    // The historical transfer had neither the release of the day nor the monthly commitment slices written by the current path.
     await h.ctx.sql.query('BEGIN');
     try {
       await h.ctx.sql.query('ALTER TABLE budget_commitment_releases DISABLE TRIGGER USER');
       await h.ctx.sql.query('ALTER TABLE budget_commitments DISABLE TRIGGER USER');
+      await h.ctx.sql.query('ALTER TABLE budget_commitment_months DISABLE TRIGGER USER');
+      await h.ctx.sql.query(
+        `DELETE FROM budget_commitment_months
+          WHERE commitment_id IN (SELECT id FROM budget_commitments WHERE request_id = $1)`,
+        [requestId],
+      );
       await h.ctx.sql.query(
         `DELETE FROM budget_commitment_releases WHERE reason = 'TRANSFER_EFFECTIVE'
             AND commitment_id IN (SELECT id FROM budget_commitments WHERE request_id = $1)`,
@@ -176,6 +182,7 @@ describe('the revocation the sweep opens and the commitment of the old right (in
       await h.ctx.sql.query('UPDATE budget_commitments SET released_minor = 0 WHERE request_id = $1', [requestId]);
       await h.ctx.sql.query('ALTER TABLE budget_commitment_releases ENABLE TRIGGER USER');
       await h.ctx.sql.query('ALTER TABLE budget_commitments ENABLE TRIGGER USER');
+      await h.ctx.sql.query('ALTER TABLE budget_commitment_months ENABLE TRIGGER USER');
       await h.ctx.sql.query('COMMIT');
     } catch (error) {
       await h.ctx.sql.query('ROLLBACK');

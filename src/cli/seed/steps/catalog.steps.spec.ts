@@ -217,6 +217,13 @@ describe('the days of a subscription counted from the day of the seed (T5)', () 
     });
   });
 
+  it('keeps enough monthly history for December stock and usage evidence when seeded on January 2', () => {
+    expect(subscriptionBody(ctxOn('2027-01-02'), declared('m365'), 'plan-1')).toMatchObject({
+      startDate: '2026-09-01',
+      endDate: '2027-12-31',
+    });
+  });
+
   it('ends a monthly plan no earlier than 45 days after a seed made late in the year (SEED-TABLE §0)', () => {
     // 30 days before the end of the year the calendar year would end in 15 days.
     expect(subscriptionBody(ctxOn('2026-12-01'), monthly(20), 'p')).toMatchObject({
