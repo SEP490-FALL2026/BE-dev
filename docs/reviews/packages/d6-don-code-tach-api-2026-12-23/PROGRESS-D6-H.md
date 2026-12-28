@@ -62,3 +62,5 @@ Nhánh `feat/d6-h-invoice` tách từ `feat/d6-i2-usage` (`f972911db7b4d76f3055b
 
 - `pnpm openapi:export`, `pnpm arch:graph`, `pnpm arch:routes` và kiểm sạch migration trên CSDL rỗng `d6_h_migcheck` (`prisma migrate deploy` + `prisma migrate diff --exit-code` = `0`): đạt.
 - Unit, HTTP, gate và integration chạm tới + full pre-CI: đạt trước khi gộp vào `int/d6-dev`.
+- Backend CI `feat/d6-h-invoice` (`1c6a7870d212c14c5346232b462f106387c1badd`): run `52340379959` **SUCCESS** (8/8 jobs; `integration (2)` chạy lại do vắt qua `00:00+07` giữa `seed-rerun`/`seed`).
+- Gộp `--no-ff` vào `int/d6-dev` tại `82a74860d958150075fe5ac130e6786eb8095d04`.
