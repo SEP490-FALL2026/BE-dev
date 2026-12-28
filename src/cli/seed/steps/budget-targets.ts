@@ -570,7 +570,9 @@ export function baseForFixedBudget(fixture: Basis, entry: DemoFixture['budgets']
   const outgoing = (fixture.budgetAdjustments ?? [])
     .filter((adjustment) => adjustment.from === department)
     .reduce((sum, adjustment) => sum + Number(adjustment.amount), 0);
-  const required = expected.spentThrough + expected.runningUncommitted + Math.max(peak, held + outgoing);
+  const forecast = expected.committed + expected.pending;
+  const required =
+    expected.spentThrough + expected.runningUncommitted + Math.max(peak, Math.max(held, forecast) + outgoing);
 
   return Math.max(Number(base), roundUpTo(required, 1_000_000));
 }

@@ -393,7 +393,8 @@ async function currentYear(ctx: DemoRunContext): Promise<StepOutcome> {
 
   const outcome = summarize(await runYearPlans(ctx, year, entries));
   if (ctx.mode === 'apply' && outcome.status !== 'conflict') {
-    await ctx.accounts.chargeClosedSeatMonths?.(year, lastClosedMonth(ctx.today));
+    const closedMonth = lastClosedMonth(ctx.today);
+    await ctx.accounts.chargeClosedSeatMonths?.(closedMonth === 0 ? year - 1 : year, closedMonth || 12);
   }
 
   return outcome;
