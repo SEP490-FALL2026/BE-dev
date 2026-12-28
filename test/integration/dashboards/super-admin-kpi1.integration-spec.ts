@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
@@ -17,7 +18,7 @@ interface SuperAdminOverviewWire {
     departmentMinor: string;
     withoutCostCenterMinor: string;
     poolMinor: string;
-  };
+  } | null;
 }
 
 interface SummaryWire {
@@ -126,6 +127,31 @@ describe('Super Admin KPI-1 matches Budget summary split (integration, real Post
       });
     } finally {
       spy.mockRestore();
+    }
+  });
+
+  it('returns kpi1: null with HTTP 200 and logs a warning when a budget row uses a non-reporting currency', async () => {
+    const unit = await h.departmentWithHead('KPI1-FX');
+    const year = h.year + 6;
+    await h.ctx.sql.query(
+      `INSERT INTO budget_commitments
+         (id, organization_id, request_id, cost_center_id, year, amount_minor, currency, state, unattached_reason, applied_minor)
+       VALUES ($1, $2, $3, $4, $5, 100000, 'USD', 'HELD', 'NO_BUDGET', 0)`,
+      [randomUUID(), h.seed.organizationId, await h.fixtureRequestId(), unit.department.unitId, year],
+    );
+
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const spy = pretendBusinessToday(h.ctx.app, `${year}-06-15`);
+    try {
+      const res = await request(h.server())
+        .get('/api/v1/dashboards/super-admin')
+        .set('Authorization', `Bearer ${h.admin}`)
+        .expect(200);
+      expect(h.dataOf<SuperAdminOverviewWire>(res).kpi1).toBeNull();
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('non-reporting'));
+    } finally {
+      spy.mockRestore();
+      warnSpy.mockRestore();
     }
   });
 });

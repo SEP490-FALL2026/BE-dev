@@ -111,6 +111,15 @@ describe('SuperAdminDashboardService', () => {
     expect(overview.sections.workspacesBelowVendorAdminMinimum.count).toBe(1);
   });
 
+  it('returns kpi1: null when budget spend split is unavailable (non-reporting or mixed currency)', async () => {
+    const { service, softwareSpendSplitOf } = serviceWith();
+    softwareSpendSplitOf.mockResolvedValueOnce(null);
+
+    const overview = await service.overview(actor(['SUPER_ADMIN']));
+
+    expect(overview.kpi1).toBeNull();
+  });
+
   it('refuses a caller without the Super Admin role', async () => {
     const { service } = serviceWith();
 
