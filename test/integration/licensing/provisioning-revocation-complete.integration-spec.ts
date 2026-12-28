@@ -289,17 +289,18 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       await unchanged(assignmentId, taskId);
     });
 
-    it('AC-19: a seat whose access runs on ends at the end of the paid period, terminating until then, and still counts', async () => {
+    it('VD-7 / AC-19 keeps the departed holder’s access until the paid period ends on 31 January', async () => {
       const subscriptionId = await h.subscription(1, 'K1');
       const { assignmentId, taskId } = await taken({ subscriptionId }, 'ABRUPT_DEPARTURE');
       const holder = (await h.assignmentsOf({ planId: await h.planOf(subscriptionId) }))[0].employeeId;
+      const paidThroughOn = `${Number(h.today().slice(0, 4)) + 1}-01-31`;
       // QĐ-115m: a K1 right has no subscription, so it has no free seats to count (the seat-usage of a K1 subscription of before says null).
       expect(await h.freeSeats(subscriptionId)).toBeNull();
       expect(await heldK1(subscriptionId)).toBe(1);
 
       const done = taskOf(
         await h
-          .revoked(taskId, renewal({ ...leaving(), paidThroughOn: x(), accessState: 'UNTIL_PAID_END' }))
+          .revoked(taskId, renewal({ ...leaving(), paidThroughOn, accessState: 'UNTIL_PAID_END' }))
           .expect(200),
       );
 
@@ -310,18 +311,18 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
           source: 'ABRUPT_DEPARTURE',
           completion: 'RENEWAL_CANCELLED',
           accessState: 'UNTIL_PAID_END',
-          paidThroughOn: x(),
+          paidThroughOn,
           terminating: true,
-          terminatingUntil: x(),
+          terminatingUntil: paidThroughOn,
         },
       });
-      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: x() });
+      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: paidThroughOn });
       expect(await h.freeSeats(subscriptionId)).toBeNull();
       expect(await heldK1(subscriptionId)).toBe(1);
       const listed = h.dataOf<{ items: RevocationTaskWire[] }>(await h.list({ pageSize: 100 }).expect(200)).items;
       expect(listed.find((item) => item.id === taskId)?.revocation).toMatchObject({
         terminating: true,
-        terminatingUntil: x(),
+        terminatingUntil: paidThroughOn,
       });
       const warning = await h.ctx.app.get(LicensingApi).listTerminatingAccess([holder]);
       expect(warning).toEqual([
@@ -332,7 +333,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
           // QĐ-115m: the right of a K1 plan names no subscription.
           subscriptionId: null,
           taskId,
-          accessUntil: x(),
+          accessUntil: paidThroughOn,
         },
       ]);
 
@@ -343,7 +344,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       expect(h.codeOf(await h.accessCut(taskId, { accessCutOn: h.today(), evidenceDocumentIds: [] }).expect(422))).toBe(
         'EVIDENCE_FILE_REQUIRED',
       );
-      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: x() });
+      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: paidThroughOn });
     });
 
     it('AC-19: cutting the access earlier brings the end of the seat forward, once', async () => {
