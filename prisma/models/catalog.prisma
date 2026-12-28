@@ -584,6 +584,7 @@ model Workspace {
   subscriptions      Subscription[]
   subscriptionLines  SubscriptionLine[]
   emergencySeats     WorkspaceEmergencySeat[]
+  usageImports       UsageImport[]
   licenseLots        LicenseLot[]
 
   @@unique([organizationId, vendorId, normalizedName])

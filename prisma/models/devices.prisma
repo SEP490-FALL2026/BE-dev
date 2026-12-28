@@ -200,6 +200,7 @@ model MonitoringNoticeVersion {
   retention                 String
   stopRight                 String   @map("stop_right")
   includesToolStatus        Boolean  @map("includes_tool_status")
+  includesAccountIdentity   Boolean  @default(false) @map("includes_account_identity")
   requiresReacknowledgement Boolean  @map("requires_reacknowledgement")
   publishedByAppUserId      String   @map("published_by_app_user_id") @db.Uuid
   publishedAt               DateTime @default(now()) @map("published_at") @db.Timestamptz(3)

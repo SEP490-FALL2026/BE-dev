@@ -136,8 +136,10 @@ import { RevocationEndingService } from './provisioning/revocation-completion/re
 import { RevocationCompletionService } from './provisioning/revocation-completion/revocation-completion.service';
 import { RevocationLeaverAlert } from './provisioning/revocation-completion/revocation-leaver-alert.service';
 import { RevocationAftermath } from './provisioning/revocation-completion/revocation-aftermath.service';
+import { RecordedRevocationCompletionService } from './provisioning/revocation-completion/recorded-revocation-completion.service';
 import { OpenGrantTaskRepo } from './provisioning/open-grants/open-grant-task.repo';
 import { OpenGrantTaskService } from './provisioning/open-grants/open-grant-task.service';
+import { OrdinaryCompletedTasksRepo } from './provisioning/open-grants/ordinary-completed-tasks.repo';
 import { RevocationReadRepo } from './provisioning/revocation-read.repo';
 import { RevocationViewService } from './provisioning/revocation-view.service';
 import { RevocationRecorder } from './provisioning/revocation-recorder.service';
@@ -163,7 +165,10 @@ import { SaasIssuesController } from './saas-issue/saas-issues.controller';
 import { SeatBaselineController } from './seat-baseline/seat-baseline.controller';
 import { SeatBaselinePhaseListener } from './seat-baseline/seat-baseline-phase.listener';
 import { SharedPoolAvoidedCostRepo } from './shared-pool/shared-pool-avoided-cost.repo';
+import { OtherWorkspaceSeatsRepo } from './shared-pool/other-workspace-seats.repo';
+import { OtherWorkspaceSeatsService } from './shared-pool/other-workspace-seats.service';
 import { SharedPoolCapacityRepo } from './shared-pool/shared-pool-capacity.repo';
+import { SharedPoolPendingRepo } from './shared-pool/shared-pool-pending.repo';
 import { SharedPoolService } from './shared-pool/shared-pool.service';
 import { SeatBaselineRepo } from './seat-baseline/seat-baseline.repo';
 import { SeatBaselineService } from './seat-baseline/seat-baseline.service';
@@ -278,7 +283,10 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SeatBaselineService,
     SeatBaselinePhaseListener,
     SeatBaselineClosedListeners,
+    OtherWorkspaceSeatsRepo,
+    OtherWorkspaceSeatsService,
     SharedPoolCapacityRepo,
+    SharedPoolPendingRepo,
     SharedPoolAvoidedCostRepo,
     SharedPoolService,
     SeatPurchaseRouteService,
@@ -315,10 +323,12 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ProvisioningK1Checklist,
     RevocationLeaverAlert,
     RevocationAftermath,
+    RecordedRevocationCompletionService,
     RevocationReadRepo,
     RevocationViewService,
     OpenGrantTaskRepo,
     OpenGrantTaskService,
+    OrdinaryCompletedTasksRepo,
     ExpiryReminderRepo,
     ExpiryReminderService,
     ExpiryReminderSweeper,

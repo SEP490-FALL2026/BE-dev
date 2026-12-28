@@ -148,6 +148,7 @@ type PoolLine = NonNullable<BaselineWire['sharedPoolUnallocated']>;
 
 /** What the idle seats of the shared pool are read from: the seats of each plan of a period, held and bought, and what a seat of it costs. */
 interface PoolReading extends Pick<Reading, 'year' | 'today' | 'ending' | 'format' | 'priceOf'> {
+  roleRightByPlan: ReadonlyMap<string, number>;
   /** The seats held by anyone, by subscription and plan. */
   heldByPlan: ReadonlyMap<string, ReadonlyMap<string, number>>;
   emergencyByPair: ReadonlyMap<string, number>;
@@ -171,6 +172,8 @@ export function sharedPoolLineOf(subscriptions: readonly BaselineSubscription[],
   let emergencyCost = 0n;
   let idleTotal = 0;
   let emergencyTotal = 0;
+  let roleRightTotal = 0;
+  let roleRightCost = 0n;
   let unknown = false;
   let counted = 0;
   for (const subscription of subscriptions) {
@@ -180,10 +183,12 @@ export function sharedPoolLineOf(subscriptions: readonly BaselineSubscription[],
       counted += 1;
       total += row.cost ?? 0n;
       emergencyCost += row.emergencyCost ?? 0n;
+      roleRightCost += row.roleRightCost ?? 0n;
       unknown ||= row.cost === null;
       if (!subscription.hasSuccessor) {
         idleTotal += row.wire.seatsIdle;
         emergencyTotal += row.wire.seatsEmergency;
+        roleRightTotal += row.wire.seatsRoleRight;
       }
       if (software.length < SOFTWARE_LISTED_MAX) software.push(row.wire);
     }
@@ -193,9 +198,11 @@ export function sharedPoolLineOf(subscriptions: readonly BaselineSubscription[],
     line: 'SHARED_POOL_UNALLOCATED',
     estimatedAnnualCost: reading.format(total),
     emergencyAnnualCost: reading.format(emergencyCost),
+    roleRightAnnualCost: reading.format(roleRightCost),
     hasUnknownCost: unknown,
     seatsIdle: idleTotal,
     seatsEmergency: emergencyTotal,
+    seatsRoleRight: roleRightTotal,
     softwareTotal: counted,
     software,
   };
@@ -206,27 +213,35 @@ function poolRowOf(
   subscription: BaselineSubscription,
   planId: string,
   reading: PoolReading,
-): { wire: PoolLine['software'][number]; cost: bigint | null; emergencyCost: bigint | null } | null {
+): {
+  wire: PoolLine['software'][number];
+  cost: bigint | null;
+  emergencyCost: bigint | null;
+  roleRightCost: bigint | null;
+} | null {
   const { year, today, heldByPlan, emergencyByPair, seatsOf, priceOf, planFactsOf, ending, format } = reading;
   const purchased = seatsOf(subscription.subscriptionId, planId);
   const holding = heldByPlan.get(subscription.subscriptionId)?.get(planId) ?? 0;
   const reserved = emergencyByPair.get(`${subscription.subscriptionId}:${planId}`) ?? 0;
-  const seats = poolSeats(subscription.provisioningType, purchased, holding, reserved);
-  if (seats === null) return null;
+  const seats = poolSeats(subscription.provisioningType, purchased, holding, reserved) ?? { idle: 0, emergency: 0 };
+  const roleRight = reading.roleRightByPlan.get(`${subscription.subscriptionId}:${planId}`) ?? 0;
+  if (seats.idle + seats.emergency + roleRight === 0) return null;
   const monthly = priceOf(subscription.subscriptionId, planId);
   const { months, costMinor } = subscriptionCostByPlan(
     year,
     today,
-    new Map([[planId, seats.idle + seats.emergency]]),
+    new Map([[planId, seats.idle + seats.emergency + roleRight]]),
     () => monthly,
     subscription,
     ending.has(subscription.subscriptionId),
   );
 
   const emergencyCost = estimatedCost(seats.emergency, monthly, months);
+  const roleRightCost = estimatedCost(roleRight, monthly, months);
   return {
     cost: costMinor,
     emergencyCost,
+    roleRightCost,
     wire: {
       subscriptionId: subscription.subscriptionId,
       planId,
@@ -236,7 +251,9 @@ function poolRowOf(
       seatsAssigned: holding,
       seatsIdle: seats.idle,
       seatsEmergency: seats.emergency,
+      seatsRoleRight: roleRight,
       emergencyAnnualCost: emergencyCost === null ? null : format(emergencyCost),
+      roleRightAnnualCost: roleRightCost === null ? null : format(roleRightCost),
       monthlyUnitPrice: monthly === null ? null : format(monthly),
       monthsRunning: months,
       estimatedAnnualCost: costMinor === null ? null : format(costMinor),
@@ -319,6 +336,7 @@ export class BaselineService {
           ? sharedPoolLineOf(subscriptions, {
               ...common,
               heldByPlan: allocation.heldByPlan,
+              roleRightByPlan: allocation.roleRightByPlan,
               emergencyByPair,
               planIdsOf: pricing.planIdsOf,
             })

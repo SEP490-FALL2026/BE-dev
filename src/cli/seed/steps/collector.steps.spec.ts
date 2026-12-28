@@ -4,6 +4,7 @@ import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import {
   COLLECTOR_STEPS,
   collector,
+  demoAccountCollector,
   installKey,
   machinesToCollect,
   usageBatchBody,
@@ -329,7 +330,8 @@ describe('collector historical HTTP flow', () => {
     'sends31 days per tool in five runs with at most20 HTTP requests for %s',
     async (assetCode) => {
       const h = historyHarness(assetCode);
-      await expect(collector(h.context, thursday)).resolves.toMatchObject({ status: 'done' });
+      const runner = assetCode === 'SV-LT-009' ? demoAccountCollector : collector;
+      await expect(runner(h.context, thursday)).resolves.toMatchObject({ status: 'done' });
       expect(h.posted.map(({ days }) => days.length)).toEqual([7, 7, 7, 7, 3]);
       for (const tool of h.machine.tools!)
         expect(new Set(h.usage.filter((row) => row.tool === tool).map(({ date }) => date)).size).toBe(31);

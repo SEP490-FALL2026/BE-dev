@@ -42128,7 +42128,7 @@
             }
           },
           "409": {
-            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the shared pool for the plan still has a free seat: details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (an in-place plan switch within the same subscription is unavailable for this case: details.subscriptionId, details.switchFromAssignmentId and details.reason — NOT_K2, SOURCE_ON_OTHER_PERIOD, NEXT_PERIOD_RECORDED, SOURCE_NOT_STARTED, ROLE_RIGHT, MACHINE_ACCOUNT, MEMBERS_COUNTING or ACCOUNT_DIFFERS), SWITCH_SOURCE_BUSY (the old seat already has an open revocation or another pending in-place switch: details.sourceAssignmentId, details.reason REVOCATION_OPEN with details.revocationTaskId or SWITCH_PENDING with details.revocationTaskId null), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
+            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the plan still has a free seat in that workspace (K2) or a free key (K4): details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (an in-place plan switch within the same subscription is unavailable for this case: details.subscriptionId, details.switchFromAssignmentId and details.reason — NOT_K2, SOURCE_ON_OTHER_PERIOD, NEXT_PERIOD_RECORDED, SOURCE_NOT_STARTED, ROLE_RIGHT, MACHINE_ACCOUNT, MEMBERS_COUNTING or ACCOUNT_DIFFERS), SWITCH_SOURCE_BUSY (the old seat already has an open revocation or another pending in-place switch: details.sourceAssignmentId, details.reason REVOCATION_OPEN with details.revocationTaskId or SWITCH_PENDING with details.revocationTaskId null), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -42384,7 +42384,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or refused: PROVISIONING.PERSONAL_ACCOUNT, ACCOUNT_IDENTIFIER_REQUIRED (a service account without the identifier the IT Admin enters), RESPONSIBLE_INVALID (the person named is not active in the owning department, or the request is not for a service account), REQUEST_PARTY.INELIGIBLE (the person named is the spending approver, who answers for no account of a request), SUBSCRIPTION_NOT_ALLOWED (a K5 plan names none), SUBSCRIPTION_PLAN_MISMATCH, SUBSCRIPTION_NOT_GRANTABLE (the subscription named is of the plan but no seat can be taken from it today: its period ended, a next period that runs took it over, or it was recorded as cancelled), SUBSCRIPTION_NEXT_PERIOD_SEATS (a next period a department owns, recorded ahead of its start, continues the subscription and buys no seat for this one, which goes on into it: raise the seats of that period first; nothing was written. A next period of the shared pool buys that seat itself and the IT Admin who answers for it is told), SUBSCRIPTION_QUANTITY_UNKNOWN, PURCHASE_NOT_APPLICABLE (a `purchase` for a plan that is not K2 or K4), PURCHASE_REASON_REQUIRED (the pool is empty but a seat is still being taken back: say why buying cannot wait), SEAT_TARGET.SUBSCRIPTION_DRAFT (details.missing lists what the subscription lacks), LICENSE_ASSIGNMENT.OVERLAP (when a live revocation task on the replaced right cannot be withdrawn automatically — for example it is in progress, failed, completed, or holds a non-transfer reason — details carries conflictingAssignmentId, revocationTaskId and revocationStatus), or IDENTIFIER_IN_USE. The IT Admin gives no end day: a body with `expectedEndDate` is a VALIDATION_ERROR, and the seat ends on the day of the request or, when it names none, when its term ends.",
+            "description": "The request is invalid (VALIDATION_ERROR) or refused: PROVISIONING.PERSONAL_ACCOUNT, ACCOUNT_IDENTIFIER_REQUIRED (a service account without the identifier the IT Admin enters), RESPONSIBLE_INVALID (the person named is not active in the owning department, or the request is not for a service account), REQUEST_PARTY.INELIGIBLE (the person named is the spending approver, who answers for no account of a request), WORKSPACE_CHOICE_REQUIRED (choose a subscription when a K2 plan serves multiple workspaces; details.workspaces lists the choices), SUBSCRIPTION_NOT_ALLOWED (a K5 plan names none), SUBSCRIPTION_PLAN_MISMATCH, SUBSCRIPTION_NOT_GRANTABLE (the subscription named is of the plan but no seat can be taken from it today: its period ended, a next period that runs took it over, or it was recorded as cancelled), SUBSCRIPTION_NEXT_PERIOD_SEATS (a next period a department owns, recorded ahead of its start, continues the subscription and buys no seat for this one, which goes on into it: raise the seats of that period first; nothing was written. A next period of the shared pool buys that seat itself and the IT Admin who answers for it is told), SUBSCRIPTION_QUANTITY_UNKNOWN, PURCHASE_NOT_APPLICABLE (a `purchase` for a plan that is not K2 or K4), PURCHASE_REASON_REQUIRED (the pool is empty but a seat is still being taken back: say why buying cannot wait), SEAT_TARGET.SUBSCRIPTION_DRAFT (details.missing lists what the subscription lacks), LICENSE_ASSIGNMENT.OVERLAP (when a live revocation task on the replaced right cannot be withdrawn automatically — for example it is in progress, failed, completed, or holds a non-transfer reason — details carries conflictingAssignmentId, revocationTaskId and revocationStatus), or IDENTIFIER_IN_USE. The IT Admin gives no end day: a body with `expectedEndDate` is a VALIDATION_ERROR, and the seat ends on the day of the request or, when it names none, when its term ends.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -42397,6 +42397,33 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.WORKSPACE_CHOICE_REQUIRED": {
+                    "summary": "This plan serves multiple workspaces. Choose a subscription for the workspace to grant in.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.WORKSPACE_CHOICE_REQUIRED",
+                        "message": "This plan serves multiple workspaces. Choose a subscription for the workspace to grant in.",
+                        "details": {
+                          "workspaces": [
+                            {
+                              "workspaceId": "<workspace-id>",
+                              "name": "Workspace A",
+                              "subscriptionId": "<subscription-id>",
+                              "freeSeats": 2
+                            },
+                            {
+                              "workspaceId": null,
+                              "name": null,
+                              "subscriptionId": "<legacy-subscription-id>",
+                              "freeSeats": 0
+                            }
+                          ]
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -53168,7 +53195,7 @@
             }
           },
           "409": {
-            "description": "Line cannot take purchases, beneficiary has not started yet, pool already has free capacity, or source line still has occupancy.",
+            "description": "Line cannot take purchases, beneficiary has not started yet, the plan already has free capacity in this workspace, or source line still has occupancy.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -59949,6 +59976,12 @@
             "required": false,
             "in": "query",
             "schema": { "type": "string", "enum": ["HELD", "RELEASED", "EXPENSED"] }
+          },
+          {
+            "name": "releasable",
+            "required": false,
+            "in": "query",
+            "schema": { "type": "string", "enum": ["true", "false"] }
           },
           {
             "name": "page",
@@ -85839,7 +85872,7 @@
             }
           },
           "403": {
-            "description": "The credential is not an AI collector’s (DEVICE.WRONG_COLLECTOR_KIND), the holder has not acknowledged the notice (DEVICE.NOT_ACKNOWLEDGED) or collection was stopped (DEVICE.COLLECTION_STOPPED).",
+            "description": "The credential is not an AI collector’s (DEVICE.WRONG_COLLECTOR_KIND), the holder has not acknowledged the notice (DEVICE.NOT_ACKNOWLEDGED), collection was stopped (DEVICE.COLLECTION_STOPPED), or the batch includes account entries without acknowledged account-identity collection (DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -85873,6 +85906,17 @@
                       "error": {
                         "code": "DEVICE.COLLECTION_STOPPED",
                         "message": "Collection from this machine was stopped.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED": {
+                    "summary": "The holder has not acknowledged the notice that covers AI account identity.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED",
+                        "message": "The holder has not acknowledged the notice that covers AI account identity.",
                         "requestId": "req_example"
                       }
                     }
@@ -88446,6 +88490,7 @@
                 "properties": {
                   "file": { "type": "string", "format": "binary" },
                   "sourceId": { "type": "string", "format": "uuid" },
+                  "workspaceId": { "type": "string", "format": "uuid" },
                   "rosterImportId": { "type": "string", "format": "uuid" },
                   "coverageFrom": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
                   "coverageTo": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
@@ -88781,6 +88826,28 @@
                         "code": "USAGE_IMPORT.ROSTER_INVALID",
                         "message": "The usage report cannot be imported: ROSTER_INVALID.",
                         "details": { "reason": "DATE_MISMATCH" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.WORKSPACE_REQUIRED": {
+                    "summary": "The usage report cannot be imported: WORKSPACE_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.WORKSPACE_REQUIRED",
+                        "message": "The usage report cannot be imported: WORKSPACE_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IMPORT.WORKSPACE_MISMATCH": {
+                    "summary": "The usage report cannot be imported: WORKSPACE_MISMATCH.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IMPORT.WORKSPACE_MISMATCH",
+                        "message": "The usage report cannot be imported: WORKSPACE_MISMATCH.",
                         "requestId": "req_example"
                       }
                     }
@@ -91450,7 +91517,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of the series, oldest period first: for each period (a day, an ISO week or a month, cut to the range) and each department, application or source, the days people were active (activeDays), the days anything told what happened (coveredDays), the status of the data (HAS_DATA, PARTIAL, NO_DATA) and when the data was last updated. Only the people of the departments the caller works are read: a department or a person outside them gives an empty page.",
+            "description": "A page of the series, oldest period first: for each period (a day, an ISO week or a month, cut to the range) and each department, application or source, the days people were active (activeDays), the days anything told what happened (coveredDays), the status of the data (HAS_DATA, PARTIAL, NO_DATA) and when the data was last updated. Collector metrics reflect company-machine measurements and are not split by AI account. Only the people of the departments the caller works are read: a department or a person outside them gives an empty page.",
             "content": {
               "application/json": {
                 "schema": {
@@ -91642,7 +91709,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of the software the person holds a seat of in the range or used in it: whether they hold a seat, the days they were active, the days anything told what happened and the status of the data (HAS_DATA, PARTIAL, NO_DATA). The person is shown by their employee code only. No count of answers or of tokens is here: it is in the detail of one software.",
+            "description": "A page of the software the person holds a seat of in the range or used in it: whether they hold a seat, the days they were active, the days anything told what happened and the status of the data (HAS_DATA, PARTIAL, NO_DATA). Collector metrics reflect company-machine measurements and are not split by AI account. The person is shown by their employee code only. No count of answers or of tokens is here: it is in the detail of one software.",
             "content": {
               "application/json": {
                 "schema": {
@@ -91844,7 +91911,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The two kinds of source told apart: for each vendor source the days the person was active in it and the days its reports cover, and for the collector the days it saw their tool with the count of answers and of tokens of each day. Those counts are shown here and nowhere else; they never rank or threshold anyone. The person is shown by their employee code only.",
+            "description": "The two kinds of source told apart: for each vendor source the days the person was active in it and the days its reports cover, and for the collector the days it saw their tool with the count of answers and of tokens of each day (company-machine measurements, not split by AI account). Those counts are shown here and nowhere else; they never rank or threshold anyone. The person is shown by their employee code only.",
             "content": {
               "application/json": {
                 "schema": {
@@ -138857,9 +138924,22 @@
                 ],
                 "additionalProperties": false
               },
-              "warnings": { "type": "array", "items": { "type": "string", "enum": ["DEPARTMENT_WITHOUT_IT_ADMIN"] } }
+              "warnings": {
+                "type": "array",
+                "items": { "type": "string", "enum": ["DEPARTMENT_WITHOUT_IT_ADMIN", "SAME_PLAN_OTHER_WORKSPACE"] }
+              },
+              "otherWorkspaces": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                },
+                "description": "Named workspaces where the beneficiary already holds a personal seat for this K2 plan."
+              }
             },
-            "required": ["task", "warnings"],
+            "required": ["task", "warnings", "otherWorkspaces"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -146083,14 +146163,21 @@
                     "additionalProperties": false,
                     "description": "The known part of estimatedAnnualCost for emergency seats."
                   },
+                  "roleRightAnnualCost": {
+                    "type": "object",
+                    "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                    "required": ["amount", "currency"],
+                    "additionalProperties": false
+                  },
                   "hasUnknownCost": { "type": "boolean" },
                   "seatsIdle": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                   "seatsEmergency": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                  "seatsRoleRight": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                   "softwareTotal": {
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
-                    "description": "How many rows there are in all: a row for each (subscription, plan) with idle or emergency seats."
+                    "description": "How many rows there are in all: a row for each (subscription, plan) with idle, emergency or role-right seats."
                   },
                   "software": {
                     "maxItems": 50,
@@ -146129,12 +146216,20 @@
                           "minimum": -9007199254740991,
                           "maximum": 9007199254740991
                         },
+                        "seatsRoleRight": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                         "emergencyAnnualCost": {
                           "type": "object",
                           "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                           "required": ["amount", "currency"],
                           "additionalProperties": false,
                           "description": "The part of estimatedAnnualCost for emergency seats; null when the price is unknown.",
+                          "nullable": true
+                        },
+                        "roleRightAnnualCost": {
+                          "type": "object",
+                          "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                          "required": ["amount", "currency"],
+                          "additionalProperties": false,
                           "nullable": true
                         },
                         "monthlyUnitPrice": {
@@ -146150,7 +146245,7 @@
                           "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                           "required": ["amount", "currency"],
                           "additionalProperties": false,
-                          "description": "(Idle seats + emergency seats) × monthly price × months running; null when the price is unknown.",
+                          "description": "(Idle seats + emergency seats + role rights) × monthly price × months running; null when the price is unknown.",
                           "nullable": true
                         }
                       },
@@ -146163,23 +146258,27 @@
                         "seatsAssigned",
                         "seatsIdle",
                         "seatsEmergency",
+                        "seatsRoleRight",
                         "emergencyAnnualCost",
+                        "roleRightAnnualCost",
                         "monthlyUnitPrice",
                         "monthsRunning",
                         "estimatedAnnualCost"
                       ],
                       "additionalProperties": false
                     },
-                    "description": "One row for each (subscription, plan) of a K2/K4 period with idle or emergency seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are."
+                    "description": "One row for each (subscription, plan) with idle, emergency or role-right seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are."
                   }
                 },
                 "required": [
                   "line",
                   "estimatedAnnualCost",
                   "emergencyAnnualCost",
+                  "roleRightAnnualCost",
                   "hasUnknownCost",
                   "seatsIdle",
                   "seatsEmergency",
+                  "seatsRoleRight",
                   "softwareTotal",
                   "software"
                 ],
@@ -146661,6 +146760,31 @@
                   "additionalProperties": false
                 }
               },
+              "lateGrantCarries": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": { "type": "string", "format": "uuid" },
+                    "employeeId": { "type": "string", "format": "uuid" },
+                    "extraMonths": { "type": "integer", "exclusiveMinimum": true, "maximum": 12, "minimum": 0 },
+                    "amount": {
+                      "type": "object",
+                      "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                      "required": ["amount", "currency"],
+                      "additionalProperties": false
+                    },
+                    "grantedOn": {
+                      "type": "string",
+                      "format": "date",
+                      "description": "A calendar date as YYYY-MM-DD.",
+                      "nullable": true
+                    }
+                  },
+                  "required": ["requestId", "employeeId", "extraMonths", "amount", "grantedOn"],
+                  "additionalProperties": false
+                }
+              },
               "pagination": {
                 "type": "object",
                 "properties": {
@@ -146699,7 +146823,7 @@
                 "additionalProperties": false
               }
             },
-            "required": ["items", "pagination", "totals"],
+            "required": ["items", "lateGrantCarries", "pagination", "totals"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -147971,6 +148095,27 @@
                         "required": ["amount", "currency"],
                         "additionalProperties": false
                       },
+                      "roleRight": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "unplaced": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
+                      "emergencySeat": {
+                        "type": "object",
+                        "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                        "required": ["amount", "currency"],
+                        "additionalProperties": false,
+                        "nullable": true
+                      },
                       "invoiceVariance": {
                         "type": "object",
                         "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -148012,6 +148157,9 @@
                     },
                     "required": [
                       "idleCost",
+                      "roleRight",
+                      "unplaced",
+                      "emergencySeat",
                       "invoiceVariance",
                       "invoiceVarianceInReview",
                       "deviceLotPurchases",
@@ -148021,7 +148169,7 @@
                       "overReserve"
                     ],
                     "additionalProperties": false,
-                    "description": "Snapshot breakdown of the shared-pool line into idle seat cost, confirmed variances, variances in review, device-lot purchases, and replacement keys; null when not recorded.",
+                    "description": "Snapshot breakdown of the shared-pool line. Role-right, unplaced and emergency seat costs are null for earlier snapshots.",
                     "nullable": true
                   },
                   "annualCeiling": {
@@ -148178,6 +148326,27 @@
                               "required": ["amount", "currency"],
                               "additionalProperties": false
                             },
+                            "roleRight": {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
+                            "unplaced": {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
+                            "emergencySeat": {
+                              "type": "object",
+                              "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                              "required": ["amount", "currency"],
+                              "additionalProperties": false,
+                              "nullable": true
+                            },
                             "invoiceVariance": {
                               "type": "object",
                               "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -148219,6 +148388,9 @@
                           },
                           "required": [
                             "idleCost",
+                            "roleRight",
+                            "unplaced",
+                            "emergencySeat",
                             "invoiceVariance",
                             "invoiceVarianceInReview",
                             "deviceLotPurchases",
@@ -148228,7 +148400,7 @@
                             "overReserve"
                           ],
                           "additionalProperties": false,
-                          "description": "Snapshot breakdown of the shared-pool line into idle seat cost, confirmed variances, variances in review, device-lot purchases, and replacement keys; null when not recorded.",
+                          "description": "Snapshot breakdown of the shared-pool line. Role-right, unplaced and emergency seat costs are null for earlier snapshots.",
                           "nullable": true
                         },
                         "annualCeiling": {
@@ -148404,6 +148576,27 @@
                             "required": ["amount", "currency"],
                             "additionalProperties": false
                           },
+                          "roleRight": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
+                          "unplaced": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
+                          "emergencySeat": {
+                            "type": "object",
+                            "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
+                            "required": ["amount", "currency"],
+                            "additionalProperties": false,
+                            "nullable": true
+                          },
                           "invoiceVariance": {
                             "type": "object",
                             "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -148445,6 +148638,9 @@
                         },
                         "required": [
                           "idleCost",
+                          "roleRight",
+                          "unplaced",
+                          "emergencySeat",
                           "invoiceVariance",
                           "invoiceVarianceInReview",
                           "deviceLotPurchases",
@@ -148454,7 +148650,7 @@
                           "overReserve"
                         ],
                         "additionalProperties": false,
-                        "description": "Snapshot breakdown of the shared-pool line into idle seat cost, confirmed variances, variances in review, device-lot purchases, and replacement keys; null when not recorded.",
+                        "description": "Snapshot breakdown of the shared-pool line. Role-right, unplaced and emergency seat costs are null for earlier snapshots.",
                         "nullable": true
                       },
                       "annualCeiling": {
@@ -150024,6 +150220,7 @@
           "retention": { "type": "string", "minLength": 1, "maxLength": 4000 },
           "stopRight": { "type": "string", "minLength": 1, "maxLength": 4000 },
           "includesToolStatus": { "type": "boolean" },
+          "includesAccountIdentity": { "default": false, "type": "boolean" },
           "requiresReacknowledgement": { "type": "boolean" }
         },
         "required": [
@@ -150059,6 +150256,7 @@
               "retention": { "type": "string" },
               "stopRight": { "type": "string" },
               "includesToolStatus": { "type": "boolean" },
+              "includesAccountIdentity": { "type": "boolean" },
               "requiresReacknowledgement": { "type": "boolean" },
               "publishedAt": { "type": "string", "format": "date-time" }
             },
@@ -150071,6 +150269,7 @@
               "retention",
               "stopRight",
               "includesToolStatus",
+              "includesAccountIdentity",
               "requiresReacknowledgement",
               "publishedAt"
             ],
@@ -152033,6 +152232,10 @@
               "timezone": { "type": "string" },
               "acceptFromAt": { "type": "string", "format": "date-time", "nullable": true },
               "acceptUntilAt": { "type": "string", "format": "date-time", "nullable": true },
+              "accountIdentityAcknowledged": {
+                "type": "boolean",
+                "description": "True when the machine is ACTIVE and the notice in force includes AI account identity."
+              },
               "allowlist": {
                 "type": "object",
                 "properties": {
@@ -152059,7 +152262,15 @@
                 "additionalProperties": false
               }
             },
-            "required": ["state", "expiresAt", "timezone", "acceptFromAt", "acceptUntilAt", "allowlist"],
+            "required": [
+              "state",
+              "expiresAt",
+              "timezone",
+              "acceptFromAt",
+              "acceptUntilAt",
+              "accountIdentityAcknowledged",
+              "allowlist"
+            ],
             "additionalProperties": false,
             "nullable": true
           }
@@ -153605,7 +153816,28 @@
                       "tool": { "type": "string", "enum": ["CLAUDE_CODE", "CODEX", "ANTIGRAVITY_CLI"] },
                       "coverage": { "type": "string", "enum": ["COVERED", "PARTIAL", "NOT_OBSERVABLE"] },
                       "responses": { "type": "integer", "minimum": 0, "maximum": 1000000 },
-                      "totalTokens": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                      "totalTokens": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                      "accounts": {
+                        "maxItems": 20,
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "ref": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                            "email": {
+                              "type": "string",
+                              "maxLength": 254,
+                              "format": "email",
+                              "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                              "nullable": true
+                            },
+                            "responses": { "type": "integer", "minimum": 0, "maximum": 1000000 },
+                            "totalTokens": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 }
+                          },
+                          "required": ["ref", "email", "responses", "totalTokens"],
+                          "additionalProperties": false
+                        }
+                      }
                     },
                     "required": ["tool", "coverage", "responses", "totalTokens"],
                     "additionalProperties": false
@@ -153680,6 +153912,31 @@
                     "totalTokens": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                     "active": { "type": "boolean" },
                     "generatedAt": { "type": "string", "format": "date-time" },
+                    "unattributedResponses": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Highest count of responses received without an account attribution; each figure is an independent maximum across batches, so account counts plus unattributedResponses may exceed responses."
+                    },
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "group": { "type": "string", "enum": ["OWN", "COLLEAGUE", "OTHER", "UNKNOWN"] },
+                          "email": { "type": "string", "nullable": true },
+                          "responses": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                          "totalTokens": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["group", "email", "responses", "totalTokens"],
+                        "additionalProperties": false
+                      },
+                      "description": "Accounts observed for this tool on this day, ordered by responses descending, email ascending (nulls last). Each figure is an independent maximum across batches and may not sum to responses."
+                    },
                     "registrationId": { "type": "string", "format": "uuid" }
                   },
                   "required": [
@@ -153691,6 +153948,8 @@
                     "totalTokens",
                     "active",
                     "generatedAt",
+                    "unattributedResponses",
+                    "accounts",
                     "registrationId"
                   ],
                   "additionalProperties": false
@@ -153742,7 +154001,32 @@
                     "responses": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                     "totalTokens": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
                     "active": { "type": "boolean" },
-                    "generatedAt": { "type": "string", "format": "date-time" }
+                    "generatedAt": { "type": "string", "format": "date-time" },
+                    "unattributedResponses": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991,
+                      "description": "Highest count of responses received without an account attribution; each figure is an independent maximum across batches, so account counts plus unattributedResponses may exceed responses."
+                    },
+                    "accounts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "group": { "type": "string", "enum": ["OWN", "COLLEAGUE", "OTHER", "UNKNOWN"] },
+                          "email": { "type": "string", "nullable": true },
+                          "responses": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                          "totalTokens": {
+                            "type": "integer",
+                            "minimum": -9007199254740991,
+                            "maximum": 9007199254740991
+                          }
+                        },
+                        "required": ["group", "email", "responses", "totalTokens"],
+                        "additionalProperties": false
+                      },
+                      "description": "Accounts observed for this tool on this day, ordered by responses descending, email ascending (nulls last). Each figure is an independent maximum across batches and may not sum to responses."
+                    }
                   },
                   "required": [
                     "date",
@@ -153752,7 +154036,9 @@
                     "responses",
                     "totalTokens",
                     "active",
-                    "generatedAt"
+                    "generatedAt",
+                    "unattributedResponses",
+                    "accounts"
                   ],
                   "additionalProperties": false
                 }
@@ -154430,6 +154716,13 @@
             "properties": {
               "id": { "type": "string", "format": "uuid" },
               "sourceId": { "type": "string", "format": "uuid" },
+              "workspace": {
+                "type": "object",
+                "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                "required": ["id", "name"],
+                "additionalProperties": false,
+                "nullable": true
+              },
               "rosterImportId": { "type": "string", "format": "uuid", "nullable": true },
               "format": { "type": "string", "enum": ["JSON", "CSV"] },
               "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED", "CANCELLED"] },
@@ -154540,6 +154833,7 @@
             "required": [
               "id",
               "sourceId",
+              "workspace",
               "rosterImportId",
               "format",
               "status",
@@ -154580,6 +154874,13 @@
                       "required": ["id", "name"],
                       "additionalProperties": false
                     },
+                    "workspace": {
+                      "type": "object",
+                      "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                      "required": ["id", "name"],
+                      "additionalProperties": false,
+                      "nullable": true
+                    },
                     "application": {
                       "type": "object",
                       "properties": {
@@ -154612,6 +154913,7 @@
                   "required": [
                     "id",
                     "source",
+                    "workspace",
                     "application",
                     "status",
                     "format",
@@ -154765,6 +155067,13 @@
                 "properties": {
                   "id": { "type": "string", "format": "uuid" },
                   "sourceId": { "type": "string", "format": "uuid" },
+                  "workspace": {
+                    "type": "object",
+                    "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                    "required": ["id", "name"],
+                    "additionalProperties": false,
+                    "nullable": true
+                  },
                   "rosterImportId": { "type": "string", "format": "uuid", "nullable": true },
                   "format": { "type": "string", "enum": ["JSON", "CSV"] },
                   "status": { "type": "string", "enum": ["PREVIEW", "COMPLETED", "CANCELLED"] },
@@ -154883,6 +155192,7 @@
                 "required": [
                   "id",
                   "sourceId",
+                  "workspace",
                   "rosterImportId",
                   "format",
                   "status",
@@ -170380,7 +170690,7 @@
                     "usageLabels": {
                       "type": "array",
                       "items": { "type": "string" },
-                      "description": "What the days rest on that is weaker than a vendor report (P-05), and LOW_CONFIDENCE."
+                      "description": "Additional evidence labels: P-05 (collector source), LOW_CONFIDENCE, and OTHER_ACCOUNT (used on a company device with an outside account)."
                     },
                     "potentialSaving": {
                       "type": "object",
@@ -170823,7 +171133,7 @@
                   "usageLabels": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "What the days rest on that is weaker than a vendor report (P-05), and LOW_CONFIDENCE."
+                    "description": "Additional evidence labels: P-05 (collector source), LOW_CONFIDENCE, and OTHER_ACCOUNT (used on a company device with an outside account)."
                   },
                   "potentialSaving": {
                     "type": "object",
@@ -170864,7 +171174,7 @@
                   "evidence": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2)."
+                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2). For G3/G4 both include otherAccountDays (days the holder used an outside account on a company device with no credited use; null for older recommendations, never emails)."
                   },
                   "holderLeftOn": {
                     "type": "string",
@@ -171058,7 +171368,7 @@
                   "usageLabels": {
                     "type": "array",
                     "items": { "type": "string" },
-                    "description": "What the days rest on that is weaker than a vendor report (P-05), and LOW_CONFIDENCE."
+                    "description": "Additional evidence labels: P-05 (collector source), LOW_CONFIDENCE, and OTHER_ACCOUNT (used on a company device with an outside account)."
                   },
                   "potentialSaving": {
                     "type": "object",
@@ -171099,7 +171409,7 @@
                   "evidence": {
                     "type": "object",
                     "additionalProperties": {},
-                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2)."
+                    "description": "What the recommendation was made from, by its group; IT Admin receives the full evidence, while a head of department receives the shortened head evidence (SoD-2). For G3/G4 both include otherAccountDays (days the holder used an outside account on a company device with no credited use; null for older recommendations, never emails)."
                   },
                   "holderLeftOn": {
                     "type": "string",
@@ -171594,7 +171904,7 @@
                     "evidence": {
                       "type": "object",
                       "additionalProperties": {},
-                      "description": "Shortened evidence for the head (SoD-2): activity status, inactive days, thresholds, confidence level, and source name/kind/coverage only; no matchMethod, source age, activity definition, or confidence reasons."
+                      "description": "Shortened evidence for the head (SoD-2): activity status, inactive days, otherAccountDays (days used with an outside account on a company device; null for older recommendations, never emails), thresholds, confidence level, and source name/kind/coverage only; no matchMethod, source age, activity definition, or confidence reasons."
                     },
                     "createdAt": { "type": "string", "format": "date-time" }
                   },

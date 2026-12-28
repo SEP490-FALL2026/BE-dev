@@ -2,6 +2,8 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { LicenseLotStockApi } from '../../catalog/public/license-lot-stock.api';
 import type { SeatLedgerApi } from '../../catalog/public/seat-ledger.api';
+import type { WorkspaceApi } from '../../catalog/public/workspace.api';
+import type { SharedPoolPendingRepo } from './shared-pool-pending.repo';
 import type { GrantRequestGateHook } from '../public/licensing.extension-points';
 import type { SharedPoolAvoidedCostRepo } from './shared-pool-avoided-cost.repo';
 import type { SharedPoolCapacityRepo } from './shared-pool-capacity.repo';
@@ -18,6 +20,8 @@ describe('SharedPoolService.isEnding', () => {
       {} as SeatLedgerApi,
       {} as LicenseLotStockApi,
       {} as GrantRequestGateHook,
+      {} as WorkspaceApi,
+      {} as SharedPoolPendingRepo,
     );
 
     await expect(service.isEnding(tx, 'ending')).resolves.toBe(true);

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -29,6 +30,15 @@ const carriedOverItemSchema = z.strictObject({
 const carriedOverResponseSchema = successEnvelopeSchema(
   z.strictObject({
     items: z.array(carriedOverItemSchema),
+    lateGrantCarries: z.array(
+      z.strictObject({
+        requestId: z.uuid(),
+        employeeId: z.uuid(),
+        extraMonths: z.number().int().positive().max(12),
+        amount: moneyView,
+        grantedOn: responseBusinessDate.nullable(),
+      }),
+    ),
     pagination,
     totals: z.strictObject({
       approved: moneyView.meta({

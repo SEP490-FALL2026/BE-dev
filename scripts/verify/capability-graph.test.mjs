@@ -428,10 +428,11 @@ describe('the layers of requests, as the command prints them and as the module c
   // Invoice-period L1a added invoice-task (L0, imported by purchase-invoice via T1a.7) -> 53; L1b added invoice-task-read (L3) -> 54.
   // d1-so-lieu added carried-over-rows (L0) and grant-stage (L0) -> 56.
   // R12 dropped the retired case-B capabilities (assessment, assessment-decision, catalog-link, proposal-review, assessment-queue) -> 51.
-  test('prints one line with a layer for each of the 51 capabilities, every one in exactly one layer', () => {
+  // F2 introduced late-grant (L0).
+  test('prints one line with a layer for each of the 52 capabilities, every one in exactly one layer', () => {
     assert.equal(printed.status, 0);
-    assert.equal(lines.length, 51);
-    assert.equal(new Set(lines.map(([, , name]) => name)).size, 51);
+    assert.equal(lines.length, 52);
+    assert.equal(new Set(lines.map(([, , name]) => name)).size, 52);
   });
 
   test('marks as isolated, and only as such, the capability that imports nothing and that nothing imports', () => {

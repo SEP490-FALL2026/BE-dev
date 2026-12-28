@@ -1,10 +1,14 @@
 import type { BusinessDate } from '../../../../core/business-date';
 import type { NewDay } from '../vendor-import.repo';
 import type { MatchMethod, NoticeMode, RosterCandidate, StoredRow } from '../vendor-import.types';
+import { effectiveWorkspaceOf } from '../workspace/import-workspace.policy';
 
 type RosterProblem =
   | { code: 'ROSTER_REQUIRED' | 'ROSTER_NOT_ALLOWED'; reason?: never }
-  | { code: 'ROSTER_INVALID'; reason: 'NOT_A_ROSTER' | 'OTHER_APPLICATION' | 'NOT_COMPLETED' | 'DATE_MISMATCH' };
+  | {
+      code: 'ROSTER_INVALID';
+      reason: 'NOT_A_ROSTER' | 'OTHER_APPLICATION' | 'NOT_COMPLETED' | 'DATE_MISMATCH' | 'WORKSPACE';
+    };
 
 export function judgeRoster(input: {
   sourceNeedsRoster: boolean;
@@ -12,6 +16,8 @@ export function judgeRoster(input: {
   roster: RosterCandidate | null;
   applicationId: string;
   coverageTo: BusinessDate;
+  workspaceId: string | null;
+  serving: readonly { id: string }[];
 }): RosterProblem | null {
   const { sourceNeedsRoster, rosterImportIdGiven, roster, applicationId, coverageTo } = input;
   if (!sourceNeedsRoster) return rosterImportIdGiven ? { code: 'ROSTER_NOT_ALLOWED' } : null;
@@ -22,6 +28,11 @@ export function judgeRoster(input: {
   if (roster.applicationId !== applicationId) return { code: 'ROSTER_INVALID', reason: 'OTHER_APPLICATION' };
   if (roster.status !== 'COMPLETED') return { code: 'ROSTER_INVALID', reason: 'NOT_COMPLETED' };
   if (roster.coverageTo !== coverageTo) return { code: 'ROSTER_INVALID', reason: 'DATE_MISMATCH' };
+  if (
+    effectiveWorkspaceOf(roster.workspaceId, input.serving) !== effectiveWorkspaceOf(input.workspaceId, input.serving)
+  ) {
+    return { code: 'ROSTER_INVALID', reason: 'WORKSPACE' };
+  }
 
   return null;
 }

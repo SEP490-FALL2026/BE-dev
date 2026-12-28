@@ -78,6 +78,7 @@ describe('the evidence of the usage of an application, vendors and collector thr
           activeDates: ['2026-08-30'],
           appeared: true,
           lastAuthOnlyDate: null,
+          otherAccountDates: [],
           weakestMethod: null,
           mappingChangedOn: null,
         },
@@ -235,7 +236,13 @@ describe('the evidence of the usage of an application, vendors and collector thr
       for (const word of ['responses', 'totalTokens', 'token', 'eventType', 'identifier', '@']) {
         expect(text.toLowerCase()).not.toContain(word.toLowerCase());
       }
-      expect(Object.keys(evidence).sort()).toEqual(['applicationId', 'asOf', 'sources', 'unmatchedIdentities']);
+      expect(Object.keys(evidence).sort()).toEqual([
+        'applicationId',
+        'asOf',
+        'servingWorkspaceIds',
+        'sources',
+        'unmatchedIdentities',
+      ]);
       for (const source of evidence.sources) {
         expect(Object.keys(source).sort()).toEqual(
           [

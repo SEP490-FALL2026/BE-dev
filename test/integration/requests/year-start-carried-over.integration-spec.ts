@@ -119,7 +119,7 @@ describe('what a Cost Center carries into the year, from the requests (T-BG2, QÄ
     expect(totals.has(busy.department.unitId)).toBe(false);
   });
 
-  it('QÄ-111ac: what it says before 01/01 is what the pass of 01/01 then commits in the Cost Center, and a request that holds a commitment for the year is not counted twice', async () => {
+  it('QÄ-111ac: what is saved before January and what is held on January 1 for an ungranted request (F14)', async () => {
     const u = await unit();
     await tenRightsWithNoEnd(u);
     await keptOf(u, 3 * M);
@@ -128,7 +128,8 @@ describe('what a Cost Center carries into the year, from the requests (T-BG2, QÄ
     await passOn();
 
     expect(before).toBe(123n * MONTH);
-    expect(await startCommitted(u.department.unitId)).toBe(before);
+    // Before January, the pending grant shows the three saved months. One more was approved in the old year and unused.
+    expect(await startCommitted(u.department.unitId)).toBe(124n * MONTH);
     // The commitments of the year are made now: what is carried into it is what they hold, and the dry run no longer adds them.
     expect((await carried().totals([u.department.unitId], h.next)).get(u.department.unitId) ?? 0n).toBe(0n);
   });

@@ -1,3 +1,4 @@
+import { noSettledNextYear } from '../../../../test/support/year-start-batch-harness';
 import type { GrantedSeatOfRequest } from '../../licensing/public/licensing-open-grants.types';
 import { YearStartCommitmentsBatchService, type YearStartPassContext } from './year-start-commitments-batch.service';
 import type { ForeignKeptLine, YearStartCandidate } from './year-start-commitments.repo';
@@ -73,6 +74,7 @@ function setup(input: {
     organization as never,
     audit as never,
     { confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set()) } as never,
+    noSettledNextYear,
   );
   const held = () => (budgets.holdYearStart.mock.calls[0]?.[1] as { items: object[] } | undefined)?.items ?? [];
   /** What the audit trail says of the numbers left unread: the request and what is said of it. */

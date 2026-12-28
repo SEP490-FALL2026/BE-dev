@@ -14,6 +14,7 @@ import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/lo
 import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
 import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
+import { seedSweeperOverrides } from '../../support/seed-sweeper-overrides';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
@@ -99,7 +100,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
   beforeAll(async () => {
     await seedStorage.start();
     ctx = await createHttpTestApp({
-      providerOverrides: [seedStorage.override],
+      providerOverrides: [...seedSweeperOverrides, seedStorage.override],
       // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
       env: { AI_ANALYSIS_LOOP_ENABLED: '1' },
     });

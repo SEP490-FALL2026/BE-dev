@@ -97,16 +97,37 @@ model AiUsageDay {
   tool           AiToolKey
   applicationId  String        @map("application_id") @db.Uuid
   usageDate      DateTime      @map("usage_date") @db.Date
-  coverage       UsageCoverage
-  responses      Int
-  totalTokens    BigInt        @map("total_tokens")
-  generatedAt    DateTime      @map("generated_at") @db.Timestamptz(3)
-  contentHash    String        @map("content_hash")
-  receivedAt     DateTime      @default(now()) @map("received_at") @db.Timestamptz(3)
+  coverage            UsageCoverage
+  responses           Int
+  attributedResponses Int                 @default(0) @map("attributed_responses")
+  totalTokens         BigInt              @map("total_tokens")
+  generatedAt         DateTime            @map("generated_at") @db.Timestamptz(3)
+  contentHash         String              @map("content_hash")
+  receivedAt          DateTime            @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  accounts AiUsageAccountDay[]
 
   @@unique([registrationId, tool, usageDate])
   @@index([deviceId, usageDate])
   @@map("ai_usage_days")
+}
+
+model AiUsageAccountDay {
+  registrationId  String    @map("registration_id") @db.Uuid
+  tool            AiToolKey
+  usageDate       DateTime  @map("usage_date") @db.Date
+  accountRef      String    @map("account_ref")
+  email           String?
+  emailConflicted Boolean   @default(false) @map("email_conflicted")
+  responses       Int
+  totalTokens     BigInt    @map("total_tokens")
+  receivedAt      DateTime  @default(now()) @map("received_at") @db.Timestamptz(3)
+
+  day AiUsageDay @relation(fields: [registrationId, tool, usageDate], references: [registrationId, tool, usageDate], onDelete: Cascade)
+
+  @@id([registrationId, tool, usageDate, accountRef])
+  @@index([email, usageDate])
+  @@map("ai_usage_account_days")
 }
 
 model ToolStatusSnapshot {
@@ -285,6 +306,7 @@ model UsageImport {
   organizationId       String             @map("organization_id") @db.Uuid
   sourceId             String             @map("source_id") @db.Uuid
   rosterImportId       String?            @map("roster_import_id") @db.Uuid
+  workspaceId          String?            @map("workspace_id") @db.Uuid
   format               UsageImportFormat
   status               UsageImportStatus  @default(PREVIEW)
   coverageFrom         DateTime           @map("coverage_from") @db.Date
@@ -307,10 +329,12 @@ model UsageImport {
   source          UsageSource        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
   rosterImport    UsageImport?       @relation("UsageImportRoster", fields: [rosterImportId], references: [id], onDelete: Restrict)
   rosteredImports UsageImport[]      @relation("UsageImportRoster")
+  workspace       Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   rows            UsageImportRow[]
   days            UsageActivityDay[]
 
   @@index([sourceId, status])
+  @@index([sourceId, workspaceId, status])
   @@map("usage_imports")
 }
 
