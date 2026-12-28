@@ -48,4 +48,6 @@ Nhánh `feat/d6-b-invoice-routes` tách từ `origin/int/d6` (`9269b5953`, đã 
 - Unit (`demo-documents`, `demo-invoice-period`, `documents.spec.ts`): 3/3 (25/25) đạt.
 - HTTP contract (`purchase-invoices`, `purchase-invoice-confirmation`, `openapi-presentation` 528 ops, `openapi-response-examples`, `openapi-request-rules`, `openapi-export`, `api-inventory`): 7/7 (114/114) đạt.
 - Integration PostgreSQL: 16/17 non-serial + `_serial/database-runtime-role-invoice-write` đạt (`purchase-invoice-signing` cần Redis local chưa bật ở `56379`, chạy trên GitHub CI); 2 specs đột biến (`purchase-invoice-line-overlap`, `purchase-invoice-seat-purchase-recorder`) đạt sau khi hoàn nguyên.
-- Full pre-CI (`prisma:validate`, `arch:docs:check`, `rules:format`, `format:check`, `rules:check`, `rules:test`, `typecheck`, scoped `eslint`, `arch:check`, `test:gates`, `test:discovery`, `build`): kiểm tra trước khi commit/merge.
+- Full pre-CI (`prisma:validate`, `arch:docs:check`, `rules:format`, `format:check`, `rules:check`, `rules:test`, `typecheck`, scoped `eslint`, `arch:check`, `test:gates`, `test:discovery`, `build`): đạt trước khi commit/merge.
+- Backend CI `feat/d6-b-invoice-routes` (`944bd4a412a64a1c4c6eb9e62946a8cd01ba8df5`): run `52369047995` **SUCCESS** (8/8 jobs).
+- Gộp `--no-ff` vào `int/d6` tại `5993e44fcaaa886262994880c1511244310444cf`.
