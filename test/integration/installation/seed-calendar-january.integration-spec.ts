@@ -5,19 +5,21 @@ import { subscriptionStartDate } from '../../../src/cli/seed/steps/catalog.steps
 import { subscriptionPaymentPeriods } from '../../../src/modules/requests/purchase-invoice/purchase-invoice-missing-periods.policy';
 import { seedCalendarHarness } from '../../support/seed-calendar-harness';
 
-const h = seedCalendarHarness('2027-01-15T03:00:00Z');
+describe.each(['2027-01-15', '2027-01-28'])('VD-L1 fresh seed on %s', (day) => {
+  const h = seedCalendarHarness(`${day}T03:00:00Z`);
 
-beforeAll(h.start, 300000);
-afterAll(h.close);
+  beforeAll(h.start, 300000);
+  afterAll(h.close);
 
-it('VD-L1 applies on a fresh January database without partial invoice periods', async () => {
-  const outcome = await h.run('apply');
+  it('applies without partial invoice periods', async () => {
+    const outcome = await h.run('apply');
 
-  expect(h.refusalOf(outcome)).toBe('not refused');
-  const report = 'refused' in outcome ? null : outcome.report;
-  expect(report?.steps.filter(({ detail }) => detail?.startsWith('partial'))).toEqual([]);
-  expect(report?.steps.find(({ key }) => key === 'demo.invoice-period-tasks')).toMatchObject({ status: 'done' });
-}, 600000);
+    expect(h.refusalOf(outcome)).toBe('not refused');
+    const report = 'refused' in outcome ? null : outcome.report;
+    expect(report?.steps.filter(({ detail }) => detail?.startsWith('partial'))).toEqual([]);
+    expect(report?.steps.find(({ key }) => key === 'demo.invoice-period-tasks')).toMatchObject({ status: 'done' });
+  }, 600000);
+});
 
 it('VD-L1 has the two GitHub invoice periods on every day of 2027', () => {
   const subscription = SHARED_DEMO_V5.subscriptions.find(({ key }) => key === 'github')!;
