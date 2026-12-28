@@ -27,6 +27,11 @@ describe('SaasIssueEvidenceRetentionService (J3)', () => {
     const res = await service.sweep(new Date('2026-12-01T00:00:00Z'));
 
     expect(evidenceOwnersWithFiles).toHaveBeenCalledTimes(1);
+    expect(evidenceOwnersWithFiles).toHaveBeenCalledWith({
+      kind: 'SAAS_ISSUE',
+      attachedBefore: new Date(new Date('2026-12-01T00:00:00Z').getTime() - 90 * 86_400_000),
+      limit: 100,
+    });
     expect(expireEvidence).toHaveBeenCalledTimes(2);
     expect(expireEvidence).toHaveBeenCalledWith({
       owner: { kind: 'SAAS_ISSUE', id: 'iss-closed-old' },

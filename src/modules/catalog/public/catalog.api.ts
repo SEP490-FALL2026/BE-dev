@@ -473,7 +473,7 @@ export class CatalogApi {
   }
 
   /** Expires READY evidence files of `owner` in storage and DB (`QĐ-108g`). */
-  expireEvidence(input: { owner: EvidenceOwner; now: Date }): Promise<number> {
+  expireEvidence(input: { owner: { kind: 'SAAS_ISSUE'; id: string }; now: Date }): Promise<number> {
     return this.evidenceExpiry.expireEvidence(input);
   }
 

@@ -1,5 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { addDays } from '../../../src/core/business-date';
+import { workingDaysBetween } from '../../../src/core/working-days';
 import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
 import { DashboardHarness } from '../../support/dashboard-harness';
 
@@ -49,7 +51,9 @@ describe('spending approver dashboard (integration, real PostgreSQL, VD-J2)', ()
       amountMinor: string | null;
       nextYearMinor: string | null;
       createdAt: string;
-    }) => {
+      assignedAt?: string;
+      slaWorkingDays?: number;
+    }): Promise<string> => {
       const reqId = randomUUID();
       const priced = opts.amountMinor !== null;
       await h.ctx.sql.query(
@@ -84,29 +88,47 @@ describe('spending approver dashboard (integration, real PostgreSQL, VD-J2)', ()
       );
       await h.ctx.sql.query(
         `INSERT INTO access_request_steps (id, request_id, kind, sequence, state, assignee_employee_id, routing_row, sla_working_days, created_at, assigned_at)
-         VALUES ($1, $2, 'SPEND_APPROVAL', 2, 'PENDING', $3, 9, 2, $4, $4)`,
-        [randomUUID(), reqId, opts.assignee, opts.createdAt],
+         VALUES ($1, $2, 'SPEND_APPROVAL', 2, 'PENDING', $3, 9, $6, $4, $5)`,
+        [randomUUID(), reqId, opts.assignee, opts.createdAt, opts.assignedAt ?? opts.createdAt, opts.slaWorkingDays ?? 2],
       );
+      return reqId;
     };
 
-    // 3 requests for approver1: A (overdue, 1.2M + 300k next year), B (not overdue, 800k), C (not overdue, null price)
-    await insertReq({
+    // Pick a creation date exactly 2 working days before today so reqB has dueOn === today (NOT overdue).
+    let dueTodayCreatedOn = today;
+    for (let offset = 1; offset <= 10; offset += 1) {
+      const candidate = addDays(today, -offset);
+      if (workingDaysBetween(candidate, today, new Set()) === 2) {
+        dueTodayCreatedOn = candidate;
+        break;
+      }
+    }
+
+    // 3 requests for approver1:
+    // - A (overdue, 1.2M + 300k next year), assigned LATER than B so createdAt order !== assignedAt order.
+    // - B (due today: createdAt 2 working days ago with 2 SLA working days -> NOT overdue, 800k).
+    // - C (not overdue, null price, assigned EARLIEST so assignedAt order is [C, B, A] vs createdAt order [A, B, C]).
+    const reqA = await insertReq({
       assignee: approver1.employeeId,
       amountMinor: '1200000',
       nextYearMinor: '300000',
       createdAt: '2026-01-05T03:00:00.000Z',
+      assignedAt: new Date(Date.now() + 300_000).toISOString(),
     });
-    await insertReq({
+    const reqB = await insertReq({
       assignee: approver1.employeeId,
       amountMinor: '800000',
       nextYearMinor: null,
-      createdAt: new Date(Date.now() + 60_000).toISOString(),
+      createdAt: `${dueTodayCreatedOn}T03:00:00.000Z`,
+      assignedAt: `${today}T03:00:00.000Z`,
+      slaWorkingDays: 2,
     });
-    await insertReq({
+    const reqC = await insertReq({
       assignee: approver1.employeeId,
       amountMinor: null,
       nextYearMinor: null,
       createdAt: new Date(Date.now() + 120_000).toISOString(),
+      assignedAt: '2026-01-04T03:00:00.000Z',
     });
     // 1 request for approver2 (must not be counted for approver1)
     await insertReq({
@@ -138,7 +160,7 @@ describe('spending approver dashboard (integration, real PostgreSQL, VD-J2)', ()
     const data = h.dataOf<{
       sections: Record<string, unknown>;
       spendApprovalsThisYear: unknown;
-      spendApprovalsFirst: unknown[];
+      spendApprovalsFirst: Array<{ requestId: string; dueOn: string | null; overdue: boolean }>;
       budgetVersionsFirst: unknown[];
     }>(res);
     expect(data.sections).toEqual({
@@ -160,7 +182,11 @@ describe('spending approver dashboard (integration, real PostgreSQL, VD-J2)', ()
       },
     });
     expect(data.spendApprovalsThisYear).toEqual({ amountMinor: '2000000', currency: 'VND' });
-    expect(data.spendApprovalsFirst).toHaveLength(3);
+    expect(data.spendApprovalsFirst.map((row) => row.requestId)).toEqual([reqA, reqB, reqC]);
+    expect(data.spendApprovalsFirst.find((row) => row.requestId === reqB)).toMatchObject({
+      dueOn: today,
+      overdue: false,
+    });
     expect(data.budgetVersionsFirst).toHaveLength(2);
   });
 });
