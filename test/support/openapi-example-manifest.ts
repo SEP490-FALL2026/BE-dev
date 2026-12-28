@@ -340,7 +340,6 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   subscriptionRenewalMissedAdjustmentKpiGet: 'SUBSCRIPTION_RENEWAL.KPI4_RETRIEVED',
   subscriptionRenewalCancel: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
   subscriptionRenewalPropose: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
-  subscriptionRenewalRecordOutcome: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
   subscriptionRenewalSeatRanking: 'SUBSCRIPTION_RENEWAL.SEATS_RANKED',
   subscriptionSeatUsage: 'SUBSCRIPTION_SEAT_USAGE.FETCHED',
   subscriptionWorkspaceChange: 'SUBSCRIPTION.UPDATED',

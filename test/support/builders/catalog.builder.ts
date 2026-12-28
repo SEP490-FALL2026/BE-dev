@@ -130,7 +130,8 @@ type SubscriptionFixtureInput = {
 export function subscriptionFixtureBody(input: object): object {
   const { planId, kind, purchasedQuantity, vendorMinimumSeats, unitPrice, monthlyUnitPrice, ...terms } =
     input as SubscriptionFixtureInput;
-  if (terms.lines || !planId || kind === 'PERPETUAL') return input;
+  if (terms.lines) return kind === 'TERM' ? terms : input;
+  if (!planId || kind === 'PERPETUAL') return input;
   const months = terms.billingCycle === 'ANNUAL' ? 12n : 1n;
   const price = monthlyUnitPrice ?? monthlyFixturePrice(unitPrice, months);
   return {

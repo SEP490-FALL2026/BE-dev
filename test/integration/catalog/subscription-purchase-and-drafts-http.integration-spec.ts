@@ -75,13 +75,13 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
       expect(await n('license_lots')).toBe(before);
     });
 
-    it('refuses a perpetual purchase on the subscription route, whatever it names: 422 SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT, and stores nothing', async () => {
+    it('refuses a perpetual purchase on the subscription route, whatever it names: 422 VALIDATION_ERROR, and stores nothing', async () => {
       const { planId } = await plan({ kind: 'LICENSED', type: 'K4' });
       const before = { subscriptions: await n('subscriptions'), lots: await n('license_lots') };
 
       for (const extra of [{}, { endDate: '2027-01-01' }, { billingCycle: 'ANNUAL', autoRenew: true }]) {
         const response = await create({ planId, kind: 'PERPETUAL', startDate: '2026-03-15', ...extra }).expect(422);
-        expect(codeOf(response)).toBe('SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT');
+        expect(codeOf(response)).toBe('VALIDATION_ERROR');
       }
       expect({ subscriptions: await n('subscriptions'), lots: await n('license_lots') }).toEqual(before);
     });
@@ -89,9 +89,7 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
     it('is for licensed software only: a lot of the plan of a SaaS application is refused, and so is a perpetual purchase of it', async () => {
       const saas = await plan({ kind: 'SAAS' });
 
-      expect(codeOf(await create({ planId: saas.planId, kind: 'PERPETUAL' }).expect(422))).toBe(
-        'SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT',
-      );
+      expect(codeOf(await create({ planId: saas.planId, kind: 'PERPETUAL' }).expect(422))).toBe('VALIDATION_ERROR');
       expect(codeOf(await createLot(lotBody(saas.planId)).expect(422))).toBe('LICENSE_LOT.PLAN_NOT_K4');
     });
   });
@@ -125,12 +123,12 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
     it('AC-4: Notion, only known to be in use: a draft that says it lacks financial data and what', async () => {
       const { planId } = await plan({ vendorName: 'Notion Labs' });
 
-      const created = await subscription(planId);
+      const created = await subscription(planId, { purchasedQuantity: 1 });
 
       expect(created).toMatchObject({
         status: 'DRAFT',
         missingFinancialData: true,
-        missing: ['QUANTITY', 'START_DATE', 'BILLING_CYCLE', 'UNIT_PRICE'],
+        missing: ['START_DATE', 'BILLING_CYCLE', 'UNIT_PRICE'],
         unitPrice: null,
         originalPrice: null,
       });
@@ -356,19 +354,19 @@ describe('subscriptions and perpetual purchases over HTTP (integration, real Pos
         startDate: '2026-09-01',
       };
 
-      expect(await subscription(perSeat.planId, whole)).toMatchObject({ status: 'DRAFT', missing: ['QUANTITY'] });
+      const incomplete = await create({ planId: perSeat.planId, kind: 'TERM', ...whole }).expect(422);
+      expect(codeOf(incomplete)).toBe('SUBSCRIPTION.STILL_DRAFT');
+      expect(detailsOf(incomplete)).toMatchObject({ missing: ['QUANTITY'] });
       expect(await subscription(flat.planId, whole)).toMatchObject({ status: 'ACTIVE', missing: [] });
 
       // The quantity is not supplied by an edit any more (the seats are bought on the lines, W3-27): the edit is refused, the draft stays a draft,
       // and a declaration that gives the seats at once is active.
       // One live subscription of a plan per workspace (W3-14): the second draft is of a plan of its own.
-      const draft = await subscription((await plan({ pricing: 'PER_SEAT' })).planId, whole);
-      expect(codeOf(await h.changeSeats(draft.id, { purchasedQuantity: 25 }, 409))).toBe(
-        'SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER',
-      );
+      const draft = await subscription((await plan({ pricing: 'PER_SEAT' })).planId, { purchasedQuantity: 1 });
+      expect(codeOf(await h.changeSeats(draft.id, { purchasedQuantity: 25 }, 422))).toBe('VALIDATION_ERROR');
       expect(dataOf<SubscriptionWire>(await get(draft.id).expect(200))).toMatchObject({
         status: 'DRAFT',
-        missing: ['QUANTITY'],
+        missing: ['START_DATE', 'BILLING_CYCLE', 'UNIT_PRICE'],
       });
       const perSeatTwo = await plan({ pricing: 'PER_SEAT' });
       expect(await subscription(perSeatTwo.planId, { ...whole, purchasedQuantity: 25 })).toMatchObject({

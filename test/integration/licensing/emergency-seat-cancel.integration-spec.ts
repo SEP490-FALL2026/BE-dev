@@ -119,6 +119,31 @@ describe('one-step renewal decisions with emergency occupancy', () => {
     expect(h.detailsOf(response)).toMatchObject({ emergencySeats: 1, openRequests: 1 });
   });
 
+  it('VD-20e refuses late cancellation while a real approved request still awaits grant', async () => {
+    const unit = await h.departmentWithHead('P-CANCEL-LATE');
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
+    const subscriptionId = await h.term({
+      quantity: 0,
+      startDate: h.inDays(-300),
+      endDate: h.inDays(65),
+      noticeDeadline: h.inDays(-1),
+    });
+    const { rows } = await h.ctx.sql.query<{ plan_id: string }>('SELECT plan_id FROM subscriptions WHERE id = $1', [
+      subscriptionId,
+    ]);
+    await h.budgetFor(unit, { total: 200_000_000 });
+    const requestId = await h.waitingForApprover(unit, rows[0].plan_id);
+    await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+    expect(await h.state(requestId)).toBe('AWAITING_EXECUTION');
+
+    const result = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
+    expect(h.codeOf(result)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
+    expect(h.detailsOf(result)).toMatchObject({ emergencySeats: 0, openRequests: 1, approvedAwaitingGrant: 1 });
+    expect(
+      (await h.ctx.sql.query('SELECT id FROM subscription_renewals WHERE subscription_id = $1', [subscriptionId])).rows,
+    ).toEqual([]);
+  });
+
   it.each(['REDUCE', 'INCREASE'] as const)(
     'VD-40 rejects %s when every proposed line quantity is zero',
     async (choice) => {

@@ -94,7 +94,6 @@ describe('in-place plan switch read-path exclusion, refusals, and year-start (SP
         .post('/api/v1/subscriptions')
         .set(h.as(h.it1))
         .send({
-          kind: 'TERM',
           billingCycle: 'ANNUAL',
           commitmentTermMonths: 12,
           startDate: opts.startDate ?? '2026-01-01',

@@ -188,7 +188,7 @@ describe('W3-02 #4: resolveSubscriptionPrices & write DTO billingCycle', () => {
   it.each(['QUARTERLY', 'OTHER'] as const)(
     'rejects %s in write DTOs (422 VALIDATION_ERROR at HTTP boundary) while accepting MONTHLY and ANNUAL',
     (badCycle) => {
-      const baseCreate = { planId: '00000000-0000-4000-8000-000000000001', kind: 'TERM' as const };
+      const baseCreate = { lines: [{ planId: '00000000-0000-4000-8000-000000000001' }] };
       expect(declareSubscriptionBodySchema.safeParse({ ...baseCreate, billingCycle: badCycle }).success).toBe(false);
       expect(updateSubscriptionBodySchema.safeParse({ billingCycle: badCycle }).success).toBe(false);
       expect(declareSubscriptionBodySchema.safeParse({ ...baseCreate, billingCycle: 'ANNUAL' }).success).toBe(true);

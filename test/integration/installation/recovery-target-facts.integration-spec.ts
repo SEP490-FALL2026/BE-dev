@@ -139,7 +139,6 @@ describe('ops:preflight --recovery-target counts the rows of QĐ-93 (integration
       .post('/api/v1/subscriptions')
       .set(h.as(h.it1))
       .send({
-        kind: 'TERM',
         billingCycle: 'MONTHLY',
         commitmentTermMonths: 1,
         startDate: '2026-01-05',

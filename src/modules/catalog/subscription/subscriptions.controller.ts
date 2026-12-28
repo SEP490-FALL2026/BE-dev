@@ -45,7 +45,7 @@ const NOT_FOUND = {
 const INVALID_UPDATE = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
   description:
-    'The request or subscription terms are invalid. An update to a subscription still priced in another currency requires a price in dong. Sending both prices requires them to agree with the billing cycle.',
+    'The request or subscription terms are invalid. PRICE_NOT_VND means an update requires a price in dong. Sending both prices requires them to agree with the billing cycle.',
   examples: [
     VALIDATION_EXAMPLE,
     SUBSCRIPTION_ERROR_EXAMPLES.SEAT_COUNTING_FIXED,
@@ -170,7 +170,7 @@ export class SubscriptionsController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'A K2 plan line or the subscription terms are invalid. A complete quantity is required for each seat-priced plan, and a multi-line declaration also requires the price of every line, the start date and the billing cycle.',
+        'A K2 plan line or the subscription terms are invalid. A complete quantity is required for each seat-priced plan. A multi-line declaration requires every line price, the start date and the billing cycle. Prices in another currency are refused with PRICE_NOT_VND.',
       examples: [
         VALIDATION_EXAMPLE,
         SUBSCRIPTION_ERROR_EXAMPLES.PLAN_NOT_FOUND,

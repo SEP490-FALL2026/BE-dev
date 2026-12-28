@@ -1,7 +1,7 @@
 import request from 'supertest';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
 import { HttpTestApp, SeededInstallation, createHttpTestApp, seedInstallation } from '../../support/http-test-app';
-import { declareApplication } from '../../support/builders/catalog.builder';
+import { subscriptionFixtureBody, declareApplication } from '../../support/builders/catalog.builder';
 
 interface SubscriptionWire {
   id: string;
@@ -78,17 +78,19 @@ describe('the IT Admin who answers for a subscription over HTTP (integration, re
       await request(server())
         .post('/api/v1/subscriptions')
         .set(as(it1))
-        .send({
-          planId: plan.id,
-          kind: 'TERM',
-          purchasedQuantity: 3,
-          unitPrice: { amount: '2000000', currency: 'VND' },
-          billingCycle: 'MONTHLY',
-          commitmentTermMonths: 1,
-          startDate: '2026-03-15',
-          endDate: '2026-04-14',
-          autoRenew: false,
-        })
+        .send(
+          subscriptionFixtureBody({
+            planId: plan.id,
+            kind: 'TERM',
+            purchasedQuantity: 3,
+            unitPrice: { amount: '2000000', currency: 'VND' },
+            billingCycle: 'MONTHLY',
+            commitmentTermMonths: 1,
+            startDate: '2026-03-15',
+            endDate: '2026-04-14',
+            autoRenew: false,
+          }),
+        )
         .expect(201),
     );
   };

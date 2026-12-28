@@ -307,7 +307,11 @@ describe('what an update of a subscription makes of its state, and when it is a 
       vendorMinimumSeats: null,
       isPrimaryForPlan: true,
     };
-    expect(nextStateOf(current, next)).toEqual({ ...next, responsibleItAdminEmployeeId: 'it-1' });
+    expect(nextStateOf(current, next)).toEqual({
+      ...next,
+      isPrimaryForPlan: current.isPrimaryForPlan,
+      responsibleItAdminEmployeeId: 'it-1',
+    });
   });
 
   it('is the same price when no price is given, or the amount and the currency are those recorded', () => {

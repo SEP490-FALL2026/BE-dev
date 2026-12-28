@@ -1,3 +1,4 @@
+import { subscriptionFixtureBody } from '../../support/builders/catalog.builder';
 import request from 'supertest';
 import { buildActivatedAccount } from '../../support/builders/account.builder';
 import { SeatHarness } from '../../support/seat-baseline-harness';
@@ -51,7 +52,8 @@ describe('a second live subscription of a K2 or K4 plan (integration, real Postg
 
     return ws.id;
   };
-  const post = (payload: object) => request(h.server()).post('/api/v1/subscriptions').set(h.as(h.it1)).send(payload);
+  const post = (payload: object) =>
+    request(h.server()).post('/api/v1/subscriptions').set(h.as(h.it1)).send(subscriptionFixtureBody(payload));
   const complete = (id: string) => request(h.server()).post(`/api/v1/subscriptions/${id}/completions`).set(h.as(h.it1));
   const get = (id: string) => request(h.server()).get(`/api/v1/subscriptions/${id}`).set(h.as(h.it1));
   const warningsOf = (response: request.Response) => h.dataOf<{ warnings: string[] }>(response).warnings;
@@ -153,7 +155,7 @@ describe('a second live subscription of a K2 or K4 plan (integration, real Postg
         startDate: '2026-01-05',
         purchasedQuantity: 5,
       }).expect(422);
-      expect(h.codeOf(perpetual)).toBe('SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT');
+      expect(h.codeOf(perpetual)).toBe('VALIDATION_ERROR');
 
       const ws2 = await secondWorkspaceFor(k2);
       await post(body(k2, { workspaceId: ws2 })).expect(201);
@@ -188,7 +190,7 @@ describe('a second live subscription of a K2 or K4 plan (integration, real Postg
     it('refuses a K1 subscription (W3-27), and does not refuse a plan whose live subscription ended', async () => {
       const k1 = await h.plan('K1');
       expect(h.codeOf(await post(body(k1, { purchasedQuantity: 3 })).expect(422))).toBe(
-        'SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION',
+        'SUBSCRIPTION_LINE.PLAN_NOT_K2',
       );
 
       // The only live subscription of the plan ended yesterday: its pool is no longer held.

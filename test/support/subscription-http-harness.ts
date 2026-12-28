@@ -222,7 +222,9 @@ export class SubscriptionHttpHarness {
     request(this.server()).post(`/api/v1/subscriptions/${id}/completions`).set(this.as(account));
 
   subscription = async (planId: string, extra: object = {}): Promise<SubscriptionWire> =>
-    this.dataOf<SubscriptionWire>(await this.create({ planId, kind: 'TERM', ...extra }).expect(201));
+    this.dataOf<SubscriptionWire>(
+      await this.create({ planId, kind: 'TERM', purchasedQuantity: 1, ...extra }).expect(201),
+    );
 
   n = async (table: string): Promise<number> =>
     (await this.ctx.sql.query<{ n: number }>(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;

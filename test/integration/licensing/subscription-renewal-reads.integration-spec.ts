@@ -46,14 +46,14 @@ describe('the reads of the cases of a department head (integration, real Postgre
       noticeDeadline: h.inDays(deadlineInDays),
     });
 
-    return (
-      await h.recordedRenewal({
+    const response = await h
+      .cancel({
         subscriptionId,
-        choice: 'CANCEL',
         outcome: 'AS_DECIDED',
         closure: { dataExported: true, adminsTransferred: true },
       })
-    ).id;
+      .expect(201);
+    return h.dataOf<{ renewal: { id: string } }>(response).renewal.id;
   };
 
   it('reads a page and a case of the IT Admin with a number of statements that does not grow with the cases', async () => {

@@ -124,7 +124,6 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
         .post('/api/v1/subscriptions')
         .set(h.as(h.it1))
         .send({
-          kind: 'TERM',
           billingCycle: 'ANNUAL',
           commitmentTermMonths: 12,
           startDate: opts.startDate ?? '2026-01-01',

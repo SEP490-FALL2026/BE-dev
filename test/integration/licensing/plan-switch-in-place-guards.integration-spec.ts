@@ -157,7 +157,6 @@ describe('in-place plan switch guards, edge cases, and security (SPEC-S 2.0)', (
         .post('/api/v1/subscriptions')
         .set(h.as(h.it1))
         .send({
-          kind: 'TERM',
           billingCycle: 'ANNUAL',
           commitmentTermMonths: 12,
           startDate: '2026-01-01',
@@ -394,7 +393,6 @@ describe('in-place plan switch guards, edge cases, and security (SPEC-S 2.0)', (
         .post('/api/v1/subscriptions')
         .set(h.as(h.it1))
         .send({
-          kind: 'TERM',
           billingCycle: 'ANNUAL',
           commitmentTermMonths: 12,
           startDate: '2026-01-01',
