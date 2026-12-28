@@ -47,4 +47,6 @@ Nhánh `feat/d6-i2-usage` tách từ `origin/int/d6-dev` tại `bfd109dc8e2cb28e
 
 ## Kiểm tra trước gộp
 
-- Kiểm sạch migration trên CSDL rỗng `d6_i2_migcheck` (`prisma migrate deploy` + `prisma migrate diff --exit-code`), toàn bộ bộ pre-CI (`typecheck`, scoped `eslint`, `arch:check`, `arch:docs:check`, `rules:*`, `format:check`, `test:gates`, `test:scripts`, `test:discovery`, `build`, HTTP & integration chạm tới), CI và nightly cập nhật sau khi chạy.
+- Kiểm sạch migration trên CSDL rỗng `d6_i2_migcheck` (`prisma migrate deploy` + `prisma migrate diff --exit-code`), toàn bộ bộ pre-CI (`typecheck`, scoped `eslint`, `arch:check`, `arch:docs:check`, `rules:*`, `format:check`, `test:gates`, `test:scripts`, `test:discovery`, `build`, HTTP & integration chạm tới).
+- `Backend CI` (`52314381915` trên `feat/d6-i2-usage` @ `39fb90f7f6cc1804720813e215380fb07073dcc7`): `success` (đủ 8/8 job).
+- Gộp `--no-ff` vào `int/d6-dev` từ `bfd109dc8e2cb28e65364c80ed345039ce3f5b94` → `b207ad3d1545ae4ad73759e3b813b043d1900647`.
