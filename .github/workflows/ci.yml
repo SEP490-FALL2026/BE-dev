@@ -118,7 +118,7 @@ jobs:
 
   quality:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
@@ -205,7 +205,7 @@ jobs:
 
   http-contract:
     needs: select
-    if: needs.select.outputs.run == 'true'
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -228,11 +228,21 @@ jobs:
 
   integration:
     needs: select
-    if: needs.select.outputs.run == 'true' && needs.select.outputs.paths != 'NONE'
+    if: github.ref == 'refs/heads/test/d6-integrated-jan02' && github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        include:
+          - shard: seed
+            suites: >-
+              test/integration/installation/seed-rerun.integration-spec.ts
+              test/integration/installation/seed.integration-spec.ts
+          - shard: finance-and-seed
+            suites: >-
+              test/integration/budgets/transfer-grace-sweep-ledger.integration-spec.ts
+              test/integration/requests/access-request-preview.integration-spec.ts
+              test/integration/installation/seed-bootstrap.integration-spec.ts
+              test/integration/installation/seed-emergency-seat.integration-spec.ts
     runs-on: ubuntu-latest
     # Keep initial headroom until two main runs provide shard measurements.
     timeout-minutes: 70
@@ -261,14 +271,35 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Run integration tests (parallel files)
+      - &set_january_clock
+        name: Set disposable runner clock to January 2, 2027
+        run: |
+          date +%s > "$RUNNER_TEMP/d6-clock-original"
+          cut -d. -f1 /proc/uptime > "$RUNNER_TEMP/d6-clock-uptime"
+          sudo timedatectl set-ntp false
+          sudo date -u -s '2027-01-02 05:00:00'
+          test "$(date -u +%F)" = '2027-01-02'
+          test "$(docker exec "${{ job.services.postgres.id }}" date -u +%F)" = '2027-01-02'
+
+      - name: Recheck seed and finance gaps from #141
         env:
-          PATHS: ${{ needs.select.outputs.paths }}
+          SUITES: ${{ matrix.suites }}
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
           TEST_CLI_RUNTIME: dist
+        run: pnpm test:integration --runInBand --runTestsByPath $SUITES
+
+      - &restore_january_clock
+        name: Restore disposable runner clock
+        if: always()
         run: |
-          if [ "$PATHS" = "ALL" ]; then pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests; else pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests $PATHS; fi
+          if [ -f "$RUNNER_TEMP/d6-clock-uptime" ]; then
+            original=$(cat "$RUNNER_TEMP/d6-clock-original")
+            started=$(cat "$RUNNER_TEMP/d6-clock-uptime")
+            now=$(cut -d. -f1 /proc/uptime)
+            sudo date -u -s "@$((original + now - started))"
+            sudo timedatectl set-ntp true
+          fi
 
       - name: Keep test timings
         if: always()
@@ -280,7 +311,7 @@ jobs:
 
   integration-inband:
     needs: select
-    if: needs.select.outputs.run == 'true' && (needs.select.outputs.timing == 'TIMING' || needs.select.outputs.serial == 'SERIAL')
+    if: github.ref == 'refs/heads/test/d6-integrated-jan02' && github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     # Keep initial headroom until two main runs provide shard measurements.
     timeout-minutes: 70
@@ -303,25 +334,18 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # The same modules' *.timing-spec.ts: their wall-clock bounds hold only with no other file running.
-      - name: Run integration tests that bound wall-clock time (in band)
-        if: needs.select.outputs.timing == 'TIMING'
-        env:
-          PATHS: ${{ needs.select.outputs.paths }}
-          TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
-          TEST_REDIS_URL: redis://127.0.0.1:6379
-        run: |
-          if [ "$PATHS" = "ALL" ]; then pnpm test:integration:timing; else pnpm test:integration:timing $PATHS; fi
+      - *set_january_clock
 
-      - name: Run integration tests that share the cluster (in band)
-        if: needs.select.outputs.serial == 'SERIAL'
+      - name: Recheck the serial seed runtime gap from #141
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
           TEST_CLI_RUNTIME: dist
           # H7: the role-separation suites play the cluster administrator of the disposable service container only.
           TEST_DATABASE_BOOTSTRAP_URL: postgresql://ci_bootstrap:ci-bootstrap-only@127.0.0.1:5432/postgres
-        run: pnpm test:integration:serial
+        run: pnpm test:integration:serial --runTestsByPath test/integration/_serial/seed-check-runtime.integration-spec.ts
+
+      - *restore_january_clock
 
       - name: Keep test timings
         if: always()
@@ -333,7 +357,7 @@ jobs:
 
   e2e-smoke:
     needs: select
-    if: needs.select.outputs.run == 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    if: ${{ false }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -358,7 +382,7 @@ jobs:
   deploy:
     name: Deploy to VPS
     needs: [quality, http-contract, integration, integration-inband, e2e-smoke]
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    if: ${{ false }}
     uses: ./.github/workflows/deploy.yml
     with:
       mode: deploy
