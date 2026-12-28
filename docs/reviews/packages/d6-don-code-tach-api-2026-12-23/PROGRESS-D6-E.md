@@ -1,0 +1,24 @@
+# Tiến độ Đợt 6 · Lát E
+
+## E1-1
+
+Đã chuẩn bị cổng kiểm tra trên ứng viên D `9aae11db3`. Cổng đọc mã sản phẩm một lượt, dùng AST TypeScript để tìm khai báo và bảng đếm từ để đối chiếu nơi dùng. Trước khi ghi danh sách miễn trừ, cổng báo 117 khai báo. Sau khi ghi lý do cho từng mục, 3/3 ca địa phương xanh, gồm VD-E1 và VD-E1b.
+
+Commit cổng `31a00f883` giữ nguyên mã chạy của sản phẩm. Đã khởi chạy [CI 52409771628](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52409771628). Đã đối chiếu 105 tên trong hai nhóm kiểm kê với `origin/dev` tại `9099d7e37` và ứng viên E1.
+
+Nhóm 1 có 47 khai báo đã xác định đúng tệp và vị trí. Hai tham chiếu cùng tên `ofRequests` ở lớp truy vấn thời hạn quyền và facade seat-tháng thuộc luồng licensing. Cần giữ chúng khi xử lý phương thức cùng tên của `SeatLedgerRepo`.
+
+## Kiểm thử cần giữ khi chuyển các điểm gọi
+
+| Tên | Luật đang kiểm | Luồng sẽ kiểm |
+| --- | --- | --- |
+| `verifyConfirmationCode` | Mã sai, hết hạn và giới hạn số lần thử | Bộ kiểm hợp đồng kho mã xác nhận |
+| `announceDueChanges` | Công việc thông báo điều chuyển đến hạn | `OrganizationChangeService.announceDue`, cũng là điểm gọi của job |
+| `closeStale` | Đánh dấu bản ghi cũ thành `STALE` | Bỏ ca riêng của thao tác đã nghỉ theo PLAN E1-3 |
+| `emitChange` | Phát thông báo thay đổi tổ chức | `OrganizationChangeService.emit` |
+| `createUnitCostCenter` | Fixture cần Cost Center loại `UNIT` hợp lệ | Tạo fixture với đủ cột như repo hiện hành |
+| `getDepartmentUse`, `getCostCenterUse` | Số liệu sử dụng phòng và Cost Center | `DepartmentUseService.readDepartment` và `readCostCenter` |
+| `lockDepartmentForEntry` | Khóa bản ghi phòng trong lúc thao tác | `DepartmentRecordService.lockForEntry` |
+| `recordProvisioningFailure` | Ghi kết quả cấp lỗi | `ProvisioningFailureService.recordFailure`, điểm vào hàng đợi |
+| `renewalEndOf` | Mốc kết thúc quyền được gia hạn | `termEndOf` trên ngày bắt đầu gia hạn, giữ các ngày kỳ vọng |
+| `getCostCentersByCodes` | Tra cứu Cost Center theo lô mã | Bỏ ca của facade chỉ còn test gọi theo PLAN E1-3 |

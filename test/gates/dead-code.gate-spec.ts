@@ -36,8 +36,8 @@ function declaredNamesOf(file: string, source: string): DeclaredName[] {
         for (const variable of statement.declarationList.declarations) {
           for (const name of bindingNames(variable.name)) declarations.push({ file, name, kind: 'export' });
         }
-      } else if ('name' in statement && statement.name && ts.isIdentifier(statement.name as ts.Node)) {
-        declarations.push({ file, name: (statement.name as ts.Identifier).text, kind: 'export' });
+      } else if ('name' in statement && statement.name && ts.isIdentifier(statement.name)) {
+        declarations.push({ file, name: statement.name.text, kind: 'export' });
       }
     }
     if (!ts.isClassDeclaration(statement) || statement.heritageClauses?.length) continue;
