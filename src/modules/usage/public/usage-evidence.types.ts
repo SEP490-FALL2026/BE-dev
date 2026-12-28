@@ -75,3 +75,20 @@ export interface ApplicationUsageEvidence {
   sources: EvidenceSource[];
   unmatchedIdentities: UnmatchedEvidence[];
 }
+
+/** One AI-account usage row inside a collected day for personal-data export (`SPEC-5B`). */
+export interface PersonalUsageAccount {
+  group: 'OWN' | 'COLLEAGUE' | 'OTHER' | 'UNKNOWN';
+  email: string | null;
+  responses: number;
+  totalTokens: number;
+}
+
+/** One collected AI usage day on machines held by an employee for `GET /me/personal-data`. */
+export interface PersonalUsageDay {
+  date: BusinessDate;
+  tool: string;
+  responses: number;
+  totalTokens: number;
+  accounts: PersonalUsageAccount[];
+}

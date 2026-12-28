@@ -28,6 +28,7 @@ export class SaasIssueEvidenceReadListener implements EvidenceOwnerReader, OnMod
     if (!issue) return false;
     if (actor.roles.includes('SUPER_ADMIN')) return true;
     if (!actor.roles.includes('IT_ADMIN')) return false;
+    if (issue.assignedItAdminEmployeeId === actor.employeeId) return true;
     const today = await this.organization.businessToday(new Date(), tx);
     try {
       await this.handling.assertActingItAdmin(tx, actor, issue, today);

@@ -39,6 +39,8 @@ export interface ObjectStoragePort {
   createUploadUrl(input: CreateUploadUrlInput): Promise<string>;
   createDownloadUrl(input: CreateDownloadUrlInput): Promise<string>;
   head(key: string): Promise<StoredObjectMetadata>;
+  /** Reads the full bytes of the object under `key`. A missing object is a `NotFound` error. */
+  readObject(key: string): Promise<Uint8Array>;
   /** The first `length` bytes of the object, to tell what it really is. A missing object is a `NotFound` error. */
   readPrefix(key: string, length: number, ifMatchEtag?: string): Promise<Uint8Array>;
   /**

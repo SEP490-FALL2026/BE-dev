@@ -196,4 +196,19 @@ export class AiUsageRepo {
 
     return tx ? read(tx) : this.inRepeatableRead(read);
   }
+
+  /** All collected usage days across `registrationIds`, oldest first. */
+  async allOfRegistrations(registrationIds: readonly string[], tx?: DbTx): Promise<UsageDayRow[]> {
+    if (registrationIds.length === 0) return [];
+    const read = async (client: DbTx) =>
+      client.$queryRaw<UsageDayRow[]>`
+        SELECT usage_date AS "usageDate", tool, application_id AS "applicationId", coverage, responses,
+               attributed_responses AS "attributedResponses", total_tokens::double precision AS "totalTokens",
+               generated_at AS "generatedAt", registration_id AS "registrationId"
+          FROM ai_usage_days
+         WHERE registration_id = ANY(${[...registrationIds]}::uuid[])
+         ORDER BY usage_date ASC, tool ASC, id ASC`;
+
+    return tx ? read(tx) : this.inRepeatableRead(read);
+  }
 }

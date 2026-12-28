@@ -43,4 +43,13 @@ describe('BudgetsReadApi (B-4 D-13 & B-7)', () => {
       ['cc-3', 3_400_000n],
     ]);
   });
+
+  it('J2: versionsAwaitingDecision delegates to factsRepo', async () => {
+    const versionsAwaitingDecision = jest.fn().mockResolvedValue({ waiting: 2, first: [] });
+    const factsRepo = { versionsAwaitingDecision } as unknown as BudgetFactsRepo;
+    const api = new BudgetsReadApi(factsRepo, {} as unknown as RunningUncommittedFactsService);
+
+    await expect(api.versionsAwaitingDecision(5)).resolves.toEqual({ waiting: 2, first: [] });
+    expect(versionsAwaitingDecision).toHaveBeenCalledWith(5);
+  });
 });

@@ -28,7 +28,14 @@ const GENUINE_START: Record<string, number[]> = {
 };
 
 export type FakeStorageCall =
-  'head' | 'readPrefix' | 'copyIfMatch' | 'delete' | 'putObject' | 'createUploadUrl' | 'createDownloadUrl';
+  | 'head'
+  | 'readObject'
+  | 'readPrefix'
+  | 'copyIfMatch'
+  | 'delete'
+  | 'putObject'
+  | 'createUploadUrl'
+  | 'createDownloadUrl';
 
 /**
  * The object storage in memory, for the tests that need what a real bucket would say: which links were asked for and
@@ -102,6 +109,15 @@ export class FakeObjectStorage implements ObjectStoragePort {
       checksum: undefined,
       etag: stored.etag,
     };
+  }
+
+  async readObject(key: string): Promise<Uint8Array> {
+    this.refuseWhileDown('readObject');
+    await this.beforeCall?.('readObject', key);
+    const stored = this.objects.get(key);
+    if (!stored) throw Object.assign(new Error('NotFound'), { name: 'NotFound' });
+
+    return stored.content ?? Uint8Array.from(GENUINE_START[stored.contentType] ?? []);
   }
 
   async readPrefix(key: string, length: number, ifMatchEtag?: string): Promise<Uint8Array> {

@@ -1,12 +1,9 @@
 # dashboards
 
-Mục đích: trang tổng quan vận hành theo vai khi đăng nhập — Employee, trưởng phòng (vai Manager), IT Admin, Super Admin. Chỉ
-đọc, không ghi, không bảng. Story chính: `US-12-15` AC-2, AC-3, AC-4, AC-7 (phần vận hành; phần tiền/usage chờ nguồn — xem
-[a10-operational-dashboards](../../../docs/workspace/items/a10-operational-dashboards/spec.md)).
+Mục đích: trang tổng quan vận hành theo vai khi đăng nhập — Employee, trưởng phòng (vai Manager), IT Admin, Super Admin, Người duyệt chi (vai Spending Approver) và tải tệp dữ liệu cá nhân (`GET /me/personal-data`). Không sở hữu bảng riêng; phần tải tệp dữ liệu cá nhân ghi sự kiện audit `PERSONAL_DATA.EXPORTED`. Story chính: `US-12-15` AC-2, AC-3, AC-4, AC-7, `QĐ-121c`, `QĐ-121k`.
 
-Tầng: T7 ([tiers.cjs](../../../scripts/arch/tiers.cjs)) — đọc qua facade của personnel (T6) nên đứng trên mọi tầng nghiệp vụ.
-Phụ thuộc: organization, identity-access, licensing, personnel, requests ([module-graph](../../../docs/generated/module-graph.md)). Được
-dùng bởi: không module nào; chỉ `app/app.module.ts` mount `DashboardsModule`.
+Tầng: T8 — đọc qua facade của các module nguồn.
+Phụ thuộc: organization, identity-access, catalog, licensing, budgets, requests, devices, usage, optimization, personnel, audit ([module-graph](../../../docs/generated/module-graph.md)). Được dùng bởi: chỉ `app/app.module.ts` mount `DashboardsModule`.
 
 ## Public API (`public/`)
 
@@ -46,7 +43,9 @@ dùng bởi: không module nào; chỉ `app/app.module.ts` mount `DashboardsModu
   `NOT_AVAILABLE`.
 - `super-admin/` — `GET /dashboards/super-admin` (`SUPER_ADMIN`): phòng thiếu trưởng phòng/IT Admin, thông báo biến động chờ xử
   lý; nghẽn, cấu hình người duyệt, vai Super Admin, hồ sơ có thể cấp tài khoản `AT_SOURCE`; tác vụ nền `NOT_AVAILABLE`.
-- Nest: `dashboards.module.ts` (bốn controller + bốn service, chỉ API mount).
+- `spending-approver/` — `GET /dashboards/spending-approver` (`SPENDING_APPROVER`): số Request chờ chính người gọi duyệt chi, số quá hạn, tổng tiền năm nay, 2 danh sách ngắn (≤ 5) và 3 mục dẫn `AT_SOURCE` (`budgetSummary`, `budgetTable`, `budgetReviewPeriodList`).
+- `personal-data/` — `GET /me/personal-data`: chính chủ tải tệp JSON dữ liệu cá nhân (hồ sơ, phòng, quyền, quyền gắn máy đang giữ, Request, máy, số liệu dùng), giới hạn 5 lần / 24 giờ (`PERSONAL_DATA.RATE_LIMITED`), ghi audit `PERSONAL_DATA.EXPORTED`.
+- Nest: `dashboards.module.ts` (chỉ API mount).
 
 ## Bất biến quan trọng
 

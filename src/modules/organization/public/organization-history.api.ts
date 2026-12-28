@@ -16,6 +16,7 @@ import type {
   HeadHandoverRecord,
   HeadOnDateQuery,
   HeadPeriodOfEmployee,
+  PersonalPlacement,
   PlacementInForce,
   ScheduledStructureChange,
   StructureChangeInput,
@@ -264,5 +265,10 @@ export class OrganizationHistoryApi {
   /** One pass of the sweep for today (or `today`): tells the listeners of the changes that took effect and were not told. */
   async announceDueChanges(today?: BusinessDate): Promise<AnnounceDueResult> {
     return this.changes.announceDue(today ?? (await this.organizationReads.businessToday()));
+  }
+
+  /** Department placement history of one employee for personal-data export, oldest first. */
+  placementsOf(employeeId: string, tx?: DbTx): Promise<PersonalPlacement[]> {
+    return this.employees.personalPlacementsOf(employeeId, tx);
   }
 }

@@ -84,6 +84,13 @@ export class EmployeeRecordService {
     return this.repo.placementsOf(tx, employeeId);
   }
 
+  personalPlacementsOf(
+    employeeId: string,
+    tx?: DbTx,
+  ): Promise<{ departmentName: string; validFrom: BusinessDate; validTo: BusinessDate | null }[]> {
+    return this.workDepartments.personalPlacementsOf(employeeId, tx);
+  }
+
   correctFirstPlacement(
     tx: DbTx,
     placementId: string,

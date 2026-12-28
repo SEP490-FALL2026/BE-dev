@@ -19,4 +19,11 @@ export class EmployeeWorkDepartmentService {
   notStartedAmong(employeeIds: readonly string[], today: BusinessDate, tx?: DbTx): Promise<Set<string>> {
     return this.repo.notStartedAmong(employeeIds, today, tx);
   }
+
+  personalPlacementsOf(
+    employeeId: string,
+    tx?: DbTx,
+  ): Promise<{ departmentName: string; validFrom: BusinessDate; validTo: BusinessDate | null }[]> {
+    return this.repo.personalPlacementsOf(employeeId, tx);
+  }
 }

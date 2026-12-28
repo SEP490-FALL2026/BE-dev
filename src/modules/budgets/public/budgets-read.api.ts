@@ -5,7 +5,7 @@ import {
   RunningUncommittedFactsService,
   type RunningUncommittedOptions,
 } from '../running-uncommitted/running-uncommitted-facts.service';
-import type { YearBudgetFacts } from './budgets.types';
+import type { VersionAwaitingBrief, YearBudgetFacts } from './budgets.types';
 
 /** Read-only budget figures for the shared three-outcome check; never grants or releases a commitment. */
 @Injectable()
@@ -71,5 +71,10 @@ export class BudgetsReadApi {
     }
 
     return result;
+  }
+
+  /** Budget versions in `SENT` state awaiting Spending Approver decision. */
+  versionsAwaitingDecision(limit: number): Promise<{ waiting: number; first: VersionAwaitingBrief[] }> {
+    return this.facts.versionsAwaitingDecision(limit);
   }
 }

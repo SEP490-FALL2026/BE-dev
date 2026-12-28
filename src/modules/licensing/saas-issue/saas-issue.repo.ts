@@ -404,4 +404,32 @@ export class SaasIssueRepo {
 
     return { items: rows, total };
   }
+
+  /** Reads state, `closedAt`, and latest transition to DUPLICATE for retention evaluation. */
+  async findRetentionCandidates(
+    issueIds: readonly string[],
+  ): Promise<Array<{ id: string; state: SaasIssueState; closedAt: Date | null; duplicateAt: Date | null }>> {
+    if (issueIds.length === 0) return [];
+    const rows = await this.prisma.saasIssue.findMany({
+      where: { id: { in: [...issueIds] } },
+      select: {
+        id: true,
+        state: true,
+        closedAt: true,
+        entries: {
+          where: { toState: 'DUPLICATE' },
+          orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+          take: 1,
+          select: { createdAt: true },
+        },
+      },
+    });
+
+    return rows.map((row) => ({
+      id: row.id,
+      state: row.state,
+      closedAt: row.closedAt,
+      duplicateAt: row.entries[0]?.createdAt ?? null,
+    }));
+  }
 }

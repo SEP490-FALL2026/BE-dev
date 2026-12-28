@@ -38,6 +38,13 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'ai-assist',
     resourceTypes: ['AiInvocation'],
   },
+  // dashboards
+  {
+    action: 'PERSONAL_DATA.EXPORTED',
+    label: 'Nhân viên tải tệp dữ liệu cá nhân của mình',
+    module: 'dashboards',
+    resourceTypes: ['Employee'],
+  },
   // data-import
   {
     action: 'EMPLOYEE_IMPORT.CANCELLED',

@@ -110,4 +110,59 @@ describe('ghost seat recommendations during long leave', () => {
     expect(rows.find((row) => row.id === paused)).toMatchObject({ state: 'CLOSED', close_reason: 'SUPERSEDED' });
     expect(rows.some((row) => row.group === 'G2')).toBe(true);
   });
+
+  it('VD-J4: immediately supersedes leave-paused G3/G4 with G2 when offboarding marks LEFT, before hourly scan runs', async () => {
+    const today = '2026-09-08';
+    pretendBusinessToday(w.ctx.app, today);
+    const holder = await w.seatIn('E-VDJ4-LEFT', w.worldDepartment);
+    const paused = await w.seedRecommendation({
+      group: 'G4',
+      state: 'OPEN',
+      tier: 'REVIEW',
+      assignmentId: holder.assignmentId,
+    });
+    await w.ctx.sql.query(
+      `UPDATE ghost_seat_recommendations SET state = 'PAUSED', paused_at = now(), paused_for_leave = true WHERE id = $1`,
+      [paused],
+    );
+
+    const created = await request(w.server())
+      .post('/api/v1/offboarding-cases')
+      .set('Authorization', `Bearer ${w.admin}`)
+      .send({
+        employeeId: holder.employeeId,
+        accessBlockMode: 'WITH_LAST_DAY',
+        lastWorkingDay: today,
+        groundsNote: 'Leave-to-left offboarding for VD-J4',
+      })
+      .expect(201);
+    const caseId = w.dataOf<{ id: string }>(created).id;
+    await request(w.server())
+      .post(`/api/v1/offboarding-cases/${caseId}/departure`)
+      .set('Authorization', `Bearer ${w.admin}`)
+      .send({})
+      .expect(200);
+
+    // BEFORE running hourly InternalRulesService scan: paused must already be CLOSED/SUPERSEDED -> new G2.
+    const beforeScan = await w.ctx.sql.query<{
+      id: string;
+      group: string;
+      state: string;
+      close_reason: string | null;
+      superseded_by_id: string | null;
+    }>(
+      `SELECT id, "group"::text AS "group", state::text AS state, close_reason::text AS close_reason, superseded_by_id
+         FROM ghost_seat_recommendations WHERE employee_id = $1`,
+      [holder.employeeId],
+    );
+    const oldRow = beforeScan.rows.find((row) => row.id === paused);
+    const g2Rows = beforeScan.rows.filter((row) => row.group === 'G2');
+    expect(g2Rows).toHaveLength(1);
+    expect(oldRow).toMatchObject({ state: 'CLOSED', close_reason: 'SUPERSEDED', superseded_by_id: g2Rows[0].id });
+
+    // Running hourly scan afterward must not create another G2.
+    await w.ctx.app.get(InternalRulesService).runNow(new Date(`${today}T04:00:00Z`));
+    const afterScan = await w.ghostRows('employee_id = $1', [holder.employeeId]);
+    expect(afterScan.filter((row) => row.group === 'G2')).toHaveLength(1);
+  });
 });
