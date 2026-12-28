@@ -175,13 +175,13 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
         await h.revoked(taskId, { completion: 'ALREADY_GONE', note: ' người dùng tự xóa tài khoản ' }).expect(200),
       );
 
+      const { rows } = await h.ctx.sql.query('SELECT completion FROM provisioning_tasks WHERE id = $1', [taskId]);
+      expect(rows).toEqual([{ completion: 'ALREADY_GONE' }]);
       expect(done).toMatchObject({
         status: 'COMPLETED',
         evidence: null,
         revocation: { completion: 'ALREADY_GONE', completionNote: 'người dùng tự xóa tài khoản' },
       });
-      const { rows } = await h.ctx.sql.query('SELECT completion FROM provisioning_tasks WHERE id = $1', [taskId]);
-      expect(rows).toEqual([{ completion: 'ALREADY_GONE' }]);
       expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: h.today() });
       expect(await h.freeSeats(subscriptionId)).toBe(1);
     });
