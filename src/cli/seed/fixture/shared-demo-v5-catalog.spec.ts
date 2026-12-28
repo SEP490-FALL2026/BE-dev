@@ -16,11 +16,11 @@ const live = () => C.applications.filter((app) => !RETIRED_APPLICATIONS_V5.inclu
 const plans = () => live().flatMap((app) => app.plans);
 
 describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
-  it('has 9 active SaaS applications and 16 plans, including one collector-only K1 app, 2-line Figma and Claude K2+K1', () => {
+  it('has 9 active SaaS applications and 17 plans, including one collector-only K1 app, 2-line Figma and Claude K2+K1', () => {
     expect(live()).toHaveLength(9);
     expect(C.applications.every((app) => app.kind === 'SAAS')).toBe(true);
     expect(C.applications.flatMap((app) => app.plans).some((plan) => plan.provisioningType === 'K5')).toBe(false);
-    expect(plans()).toHaveLength(16);
+    expect(plans()).toHaveLength(17);
   });
 
   it('adds one application IT stopped using, outside the 9, with no subscription and no seat (SEED-TABLE §3.12)', () => {
@@ -61,10 +61,18 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     expect(C.lots.some((lot) => lot.plan === 'claude-code')).toBe(false);
   });
 
-  it('has 8 K2 subscriptions, 11 K2 plans including reference-only ChatGPT Premium, and 2 K4 lots', () => {
-    expect(C.subscriptions.filter((s) => s.kind === 'TERM')).toHaveLength(8);
-    expect(plans().filter((p) => p.provisioningType === 'K2')).toHaveLength(11);
+  it('has 9 K2 subscriptions, 12 K2 plans including reference-only ChatGPT Premium, and 2 K4 lots', () => {
+    expect(C.subscriptions.filter((s) => s.kind === 'TERM')).toHaveLength(9);
+    expect(plans().filter((p) => p.provisioningType === 'K2')).toHaveLength(12);
     expect(C.lots).toHaveLength(2);
+  });
+
+  it('keeps the annual Canva subscription separate from the existing Canva period', () => {
+    const annual = C.subscriptions.filter((subscription) => subscription.termMonths === 12);
+    expect(annual).toEqual([
+      expect.objectContaining({ plan: 'canva-business-annual', billingCycle: 'ANNUAL', quantity: 1 }),
+    ]);
+    expect(C.subscriptions.find(({ key }) => key === 'canva')?.termMonths).toBe(1);
   });
 
   it('gives each functional group a name the installation writes', () => {

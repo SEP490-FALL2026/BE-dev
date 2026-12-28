@@ -1,5 +1,13 @@
 # Tiến độ Đợt 6 — lát L
 
+## L #83, #104 và #110
+
+- #83 thêm thuê bao Canva Business cam kết 12 tháng. Giá fixture năm là 12 lần giá tháng 625.000 đồng và kỳ gia hạn cách ngày seed 365 ngày. Ca seed trên PostgreSQL kiểm thuê bao năm, HR Portal K5, tài khoản đang dùng ChatGPT Plus và chi phí ghế ở nhiều phòng.
+- #104 chuẩn hóa tên và tên miền khi dò phần mềm trùng. Chấp nhận URL tham chiếu để trống, đối chiếu cả dữ liệu tên miền có tiền tố `www.` và thêm định danh đề xuất vào audit tạo hồ sơ. Form thiếu trong kỳ ngân sách được kiểm ở lát D.
+- #110 bỏ nhánh đánh giá bằng chứng giá hết hạn trong kết quả mới và giữ khả năng đọc lịch sử đã lưu. Ca PostgreSQL làm chứng từ hết hạn sau bước kiểm tra và xác nhận bộ gắn chứng từ trả `BUDGET_ATTACHMENT.NOT_ATTACHABLE` mà giao dịch không gắn chứng từ.
+
+Kiểm thử tại máy đã qua 26 ca catalog seed, 51 ca đơn vị dò trùng và ngân sách cùng 18 ca PostgreSQL đề xuất phần mềm và yêu cầu ngân sách.
+
 ## Kiểm thử trên nhánh L
 
 - #79 so tập người nhận và mã thông báo khi các bản ghi trùng thời điểm. Bộ kiểm thử hủy hồ sơ có người hưởng lợi đã rời công ty qua PostgreSQL.

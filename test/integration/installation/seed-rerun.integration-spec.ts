@@ -50,7 +50,7 @@ const EXPECTED_COUNTS = {
   // E7 adds NV-ITOH, NV-HCN1 and NV-HCN2.
   employees: 29,
   // D-v6-2 adds HR Portal (K5). L #92 adds one ChatGPT Premium reference plan.
-  catalog: { applications: 10, plans: 17, subscriptions: 8, lots: 4 },
+  catalog: { applications: 10, plans: 18, subscriptions: 9, lots: 4 },
   r52InAnAcceptedState: 1,
   singleRequests: {
     AWAITING_REQUESTER_REVISION: 2,

@@ -181,6 +181,19 @@ describe('department software NEW_APPLICATION proposals (R2, integration, real P
     await h.stop();
   });
 
+  it.each(['   ', '\u0301', 'A'.repeat(201)])(
+    'L #110 refuses an invalid normalized software name',
+    async (softwareName) => {
+      const response = await propose(engHead, newAppBody({ softwareName })).expect(422);
+      expect(h.codeOf(response)).toBe('VALIDATION_ERROR');
+    },
+  );
+
+  it('L #110 stores a blank reference URL as null', async () => {
+    const response = await propose(engHead, newAppBody({ referenceUrl: '' })).expect(201);
+    expect(h.dataOf<{ proposal: ProposalWire }>(response).proposal.intake?.referenceUrl).toBeNull();
+  });
+
   it('VD-5: ENG head proposes NEW_APPLICATION Miro -> 201 PENDING and notifies acting IT Admin of ENG', async () => {
     const res = await propose(
       engHead,
@@ -278,6 +291,13 @@ describe('department software NEW_APPLICATION proposals (R2, integration, real P
       planId: miro.planId,
       review: { securityOpinion: 'DPA signed and encrypted at rest.' },
     });
+
+    const audit = await h.ctx.sql.query(
+      `SELECT "after" FROM audit_events WHERE action = 'DEPARTMENT_SOFTWARE.PROPOSAL_ACCEPTED' AND resource_id = $1`,
+      [proposed.proposalId],
+    );
+    expect(audit.rows).toHaveLength(1);
+    expect(audit.rows[0]).toMatchObject({ after: { kind: 'NEW_APPLICATION', proposalId: proposed.proposalId } });
 
     const listRes = await request(h.server())
       .get(`/api/v1/departments/${eng.id}/software-list`)

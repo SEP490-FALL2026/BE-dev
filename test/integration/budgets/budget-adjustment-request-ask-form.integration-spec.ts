@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { AskFormService } from '../../../src/modules/budgets/proposal/ask-form.service';
 import { buildAskForm } from '../../support/budget-ask-form';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import type { Unit } from '../../support/spend-harness';
@@ -141,6 +142,45 @@ describe('ASK adjustment request with BM-10 attachments (SPEC §4.6, C-21, C-22,
       { status: 'UPLOADED', adjustment_request_id: null },
       { status: 'UPLOADED', adjustment_request_id: null },
     ]);
+  });
+
+  it('L #104 reports NOT_ATTACHABLE when the checked form expires before bind', async () => {
+    const files = await buildAskForm(h, {
+      account: des.head.account,
+      amountMinor: 10_000_000n,
+      lines: [['Figma', 'Organization', '1', '1000000', '10', '10000000', 'Design seats']],
+      totalMinor: 10_000_000n,
+      includePdf: false,
+    });
+    const service = h.ctx.app.get(AskFormService);
+    const original = service.check.bind(service);
+    const check = jest.spyOn(service, 'check').mockImplementationOnce(async (...args) => {
+      const validated = await original(...args);
+      await h.ctx.sql.query("UPDATE budget_attachments SET status = 'EXPIRED' WHERE id = $1", [files.formAttachmentId]);
+      return validated;
+    });
+    try {
+      const response = await request(h.server())
+        .post('/api/v1/budget-adjustment-requests')
+        .set(h.as(des.head.account))
+        .send({
+          year: h.year,
+          costCenterId: des.department.unitId,
+          direction: 'ASK',
+          amount: h.money(10 * M),
+          reason: 'Attachment expired after validation',
+          attachmentIds: files.attachmentIds,
+          formAttachmentId: files.formAttachmentId,
+        })
+        .expect(422);
+      expect(h.codeOf(response)).toBe('BUDGET_ATTACHMENT.NOT_ATTACHABLE');
+      const rows = await h.ctx.sql.query('SELECT status, adjustment_request_id FROM budget_attachments WHERE id = $1', [
+        files.formAttachmentId,
+      ]);
+      expect(rows.rows).toEqual([{ status: 'EXPIRED', adjustment_request_id: null }]);
+    } finally {
+      check.mockRestore();
+    }
   });
 
   it('C-25 (MUT-9): allows Finance and ENG head to download C-21 attachment; refuses spending approver and DES head with 404', async () => {

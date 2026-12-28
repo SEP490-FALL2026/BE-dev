@@ -13,6 +13,7 @@ import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/l
 import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
 import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
 import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
+import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { R52_STATES, requestStatesWithoutR52, SHARED_DEMO_V5_REQUEST_STATES } from '../../support/seed-demo-v5-states';
@@ -270,6 +271,45 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
         )
       ).rowCount,
     ).toBe(0);
+  });
+
+  it('L #83 seeds the annual subscription, one internal product, and a Plus right for an active account', async () => {
+    const annual = await ctx.sql.query(
+      `SELECT p.name, s.status, s.billing_cycle, s.commitment_term_months
+         FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+        WHERE s.commitment_term_months = 12 AND p.name = 'Business (annual)'`,
+    );
+    expect(annual.rows).toEqual([
+      { name: 'Business (annual)', status: 'ACTIVE', billing_cycle: 'ANNUAL', commitment_term_months: 12 },
+    ]);
+    const internal = await ctx.sql.query(
+      `SELECT a.name FROM plans p JOIN applications a ON a.id = p.application_id WHERE p.provisioning_type = 'K5'`,
+    );
+    expect(internal.rows).toEqual([{ name: 'HR Portal' }]);
+    const plus = await ctx.sql.query(
+      `SELECT u.normalized_login_email FROM license_assignments la
+         JOIN employees e ON e.id = la.employee_id JOIN app_users u ON u.employee_id = e.id
+         JOIN plans p ON p.id = la.plan_id JOIN applications a ON a.id = p.application_id
+        WHERE e.employee_code = 'NV-ENGH' AND a.name = 'ChatGPT' AND p.name = 'Plus'
+          AND la.granted_on IS NOT NULL AND la.valid_until IS NULL
+          AND u.status = 'ACTIVE' AND u.activation_state = 'ACTIVATED'`,
+    );
+    expect(plus.rows).toHaveLength(1);
+  });
+
+  it('L #83 materializes the last completed seat month and records charges in multiple departments', async () => {
+    const today = await ctx.app.get(OrganizationReadApi).businessToday();
+    const billed = await ctx.sql.query<{ departments: number; latest: string; latest_run: string; expected: string }>(
+      `SELECT count(DISTINCT department_id)::int AS departments, max(month)::text AS latest,
+              (SELECT max(month)::text FROM seat_month_runs WHERE rows > 0) AS latest_run,
+              (date_trunc('month', $1::date) - interval '1 month')::date::text AS expected
+         FROM seat_month_charges WHERE amount_minor > 0`,
+      [today],
+    );
+    const row = billed.rows[0];
+    expect(row.departments).toBeGreaterThanOrEqual(2);
+    expect(row.latest).toBe(row.latest_run);
+    expect(row.latest).toBe(row.expected);
   });
 
   it('writes nothing on a rerun (nothing to change), and keeps its accounts hashed and attributed to the operator', async () => {
