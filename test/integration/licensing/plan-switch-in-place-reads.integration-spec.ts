@@ -431,6 +431,12 @@ describe('in-place plan switch read-path exclusion, refusals, and year-start (SP
     });
     const { id: taskId } = h.dataOf<{ task: { id: string } }>(await openGrant(f.reqBId, f.subId).expect(201)).task;
 
+    // RQ-A was approved for December and six months of 2027. The shared fixture only seeds its December amount.
+    await h.ctx.sql.query('UPDATE access_requests SET next_year_amount_minor = $2 WHERE id = $1', [
+      f.reqAId,
+      1_860_000,
+    ]);
+
     // (a) Run year-start commitment batch for 2027
     setDay('2027-01-05');
     await h.ctx.app.get(TransactionRunner).run(async (tx) => {

@@ -45,6 +45,8 @@ export interface GhostSeatUsageColumns {
   /** The days covered by a source that tells the negative, with no activity, after the last day of activity (not calendar days: `FR-4.14a`(3)). */
   inactiveDays: number | null;
   lastActiveDate: BusinessDate | null;
+  /** Days the holder used an outside account on a company device with no credited use (`NULL` for pre-5B rows). */
+  otherAccountDays: number | null;
   /** The recommendation about the seat a head kept or exempted that this one follows (`US-10-08` AC-2). */
   previousRecommendationId: string | null;
 }

@@ -19,6 +19,7 @@ import { FinanceModule } from '../finance/finance.module';
 import { BudgetsReadFacadeModule } from '../budgets/budgets-read-facade.module';
 import { CatalogPricingFacadeModule } from '../catalog/catalog-pricing-facade.module';
 import { LicensingSeatMonthFacadeModule } from '../licensing/licensing-seat-month-facade.module';
+import { RequestsLateGrantReadFacadeModule } from './requests-late-grant-read-facade.module';
 import { OperatingParametersModule } from '../operating-parameters/operating-parameters.module';
 
 /** The same routing and budget check in the API and worker; organizational listeners only mark conversions. */
@@ -32,6 +33,7 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
     BudgetsReadFacadeModule,
     CatalogPricingFacadeModule,
     LicensingSeatMonthFacadeModule,
+    RequestsLateGrantReadFacadeModule,
     OperatingParametersModule,
   ],
   providers: [

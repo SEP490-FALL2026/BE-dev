@@ -55,6 +55,22 @@ CI hợp đồng HTTP của F2 phát hiện dữ liệu giả lập chưa có `r
 
 GAP-F1 tại `seed-rerun.integration-spec.ts`, [CI 51941876080](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51941876080). VD-3 lệch 33.909.000 đ so với ngưỡng 1.559.850 đ, VD-12 dùng 191,49% quỹ kho. Seed ghi dấu đã chốt cho tháng chưa sinh dòng tiền seat và chỉ xếp phòng từ ngày seed cho phần lớn người giữ. L #98 sửa đồng thời lịch xếp phòng và việc ghi tiền tháng. Phần này được tách và kiểm trước khi tích hợp F. Giữ các ngưỡng của `seed-rerun`.
 
+## F14 và F9 — cam kết đầu năm và trả bù
+
+Migration `20261231012000_requests_year_start_seat_holds` ghi phần giữ của từng người cùng giao dịch tạo cam kết. Khóa ngoại ghép trỏ tới người hưởng của Request. Lượt tính tiền đọc cùng tập tháng cho số cam kết, các dòng tháng và phần giữ từng người. Khi đã có cam kết, luồng trả đọc phần giữ sau khi khóa cam kết. API chuyển năm trả riêng `lateGrantCarries` và áp phạm vi Cost Center trước khi đọc.
+
+| Ca | Bằng chứng tại máy |
+| --- | --- |
+| VD-F14, VD-F14b, VD-F14h, VD-F14i, VD-F14l, VD-F14y, VD-F14z2, VD-F14z3 | `settled-next-year.policy.spec.ts` kiểm số tháng, phần phải trả theo hóa đơn K1 đã ký và giới hạn ngày cuối. |
+| VD-F14 | `year-start-commitments-kept.integration-spec.ts` kiểm trả 387.097 đ, chuyển năm 600.000 đ, chi phí 300.000 đ và 600.000 đ, API trước và sau lượt quét, cùng mã lỗi 55000 khi sửa phần giữ đã ghi. |
+| VD-F14c | Hai ca PostgreSQL cấp xong trước và sau lượt quét đều giữ 900.000 đ theo giá đã duyệt và trả 38.710 đ trong tháng 1. |
+| VD-F14w, VD-F14x | Ba ca PostgreSQL kiểm K1 cấp tháng 12 trả 500.000 đ của năm duyệt, cấp tháng 1 trước hoặc sau lượt quét trả hết 1.000.000 đ của năm duyệt và giữ 1.500.000 đ ở năm mới. |
+| VD-F14p | `group-seat-release.service.spec.ts` kiểm trả đúng 900.000 đ của một người trong ba tháng sau khi cam kết cũ đã trả hết. |
+| F9 và VD-42 | `year-start-catch-up.listener.spec.ts` kiểm một lần khóa phạm vi chung theo thứ tự mã Request, tiếp theo là điều chuyển, thu hồi, đổi gói và cấp trễ. `year-start-in-place-switch.integration-spec.ts` kiểm trả đúng một lần trên PostgreSQL. |
+
+Theo SPEC F14, các ca T-RQ2 và T-XY1 chưa cấp giữ 5.400.000 đ, 4.500.000 đ và 18.000.000 đ theo giá đã duyệt. Ca K1 có hai tháng giá đã duyệt, cả hai tháng bắt đầu trong năm duyệt và không có số lưu năm sau, giữ 0 đ ở năm sau. B1A-04 giữ 11.400.000 đ. Những nơi đọc `nextYearAmount` lúc gửi, định giá lại, kiểm ngân sách chờ duyệt và chốt duyệt tiếp tục dùng giá lưu. Hai màn đọc chi phí Request và ảnh chụp duyệt chi lấy phép phân bổ mới qua `RequestCostViewService` khi có tháng tăng.
+
+CI đầy đủ phát hiện các ca kế thừa còn dùng giả định cũ. SPEC F14 giữ đủ số tháng chưa cấp khi bước sang năm mới (ca 123 tr trước mốc, 124 tr sau mốc), giữ tháng 3 khi cấp trễ nên kỳ tiếp tục bắt đầu tính từ tháng 4, và không giữ thêm khi dữ liệu duyệt chỉ có đủ số tháng đã dùng trong năm cũ. VD-30 bổ sung phần 6 tháng năm sau đã duyệt còn thiếu trong fixture. Hai ca AC-14 kiểm riêng khoản thu hồi. Bộ sáu suite PostgreSQL đã qua 32 ca trong lượt đầu, ca AC-14 còn lại đã được kiểm lại cùng ca song song, 2/2. Hợp đồng HTTP qua 21 ca và cổng danh sách qua 37 ca.
 
 ## F3 — bộ lọc cam kết, số cơ sở và kỳ review
 

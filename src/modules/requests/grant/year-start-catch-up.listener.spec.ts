@@ -1,7 +1,7 @@
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { CompletedInPlaceSwitch } from '../../licensing/public/licensing.types';
-import { YearStartPassCompletedListeners } from '../public/requests.extension-points';
-import { InPlaceSwitchYearStartListener } from './in-place-switch-year-start.listener';
+import { YearStartPassCompletedListeners, YearStartTransferReader } from '../public/requests.extension-points';
+import { YearStartCatchUpListener } from './year-start-catch-up.listener';
 
 const tx = {} as DbTx;
 const NOW = new Date('2027-01-05T00:15:00.000Z');
@@ -20,6 +20,7 @@ const makeSwitch = (id: string, reqA: string, reqB: string, fromPool = true): Co
     personalCommitmentMonths: null,
   },
   newAssignment: {
+    employeeId: 'e1',
     id: `asg-n-${id}`,
     grantedOn: '2027-01-05',
     effectiveFrom: '2026-12-17',
@@ -27,7 +28,7 @@ const makeSwitch = (id: string, reqA: string, reqB: string, fromPool = true): Co
   },
 });
 
-describe('InPlaceSwitchYearStartListener (SPEC-S 2.0 §5.10, VD-42)', () => {
+describe('YearStartCatchUpListener (SPEC-S 2.0 §5.10, VD-42)', () => {
   it('VD-42: locks the sorted union of all covered and grant request ids once before any afterInPlaceSwitch or afterGrant call', async () => {
     const order: string[] = [];
     const sw1 = makeSwitch('task-1', 'req-c', 'req-b', true);
@@ -35,6 +36,7 @@ describe('InPlaceSwitchYearStartListener (SPEC-S 2.0 §5.10, VD-42)', () => {
 
     const openGrants = {
       listInPlaceSwitchesCompletedFrom: jest.fn().mockResolvedValue([sw1, sw2]),
+      listOrdinaryCompletedFrom: jest.fn().mockResolvedValue({ grants: [], revocations: [] }),
     };
     const requestIdsCovering = jest.fn().mockResolvedValueOnce(['req-c', 'req-r']).mockResolvedValueOnce(['req-a']);
     const lockForYearStartCatchUp = jest.fn().mockImplementation((_tx, ids: string[], year: number) => {
@@ -51,10 +53,11 @@ describe('InPlaceSwitchYearStartListener (SPEC-S 2.0 §5.10, VD-42)', () => {
     });
 
     const listeners = new YearStartPassCompletedListeners();
-    const listener = new InPlaceSwitchYearStartListener(
+    const listener = new YearStartCatchUpListener(
       listeners,
       openGrants as never,
       { requestIdsCovering, lockForYearStartCatchUp, afterInPlaceSwitch, afterGrant } as never,
+      new YearStartTransferReader(),
     );
     listener.onModuleInit();
 
@@ -74,6 +77,7 @@ describe('InPlaceSwitchYearStartListener (SPEC-S 2.0 §5.10, VD-42)', () => {
       1,
       tx,
       'req-b',
+      'e1',
       {
         taskId: 'task-1',
         fromPool: true,
@@ -88,16 +92,20 @@ describe('InPlaceSwitchYearStartListener (SPEC-S 2.0 §5.10, VD-42)', () => {
   });
 
   it('does nothing when no in-place switch completed on or after year-01-01', async () => {
-    const openGrants = { listInPlaceSwitchesCompletedFrom: jest.fn().mockResolvedValue([]) };
+    const openGrants = {
+      listInPlaceSwitchesCompletedFrom: jest.fn().mockResolvedValue([]),
+      listOrdinaryCompletedFrom: jest.fn().mockResolvedValue({ grants: [], revocations: [] }),
+    };
     const lockForYearStartCatchUp = jest.fn();
     const afterInPlaceSwitch = jest.fn();
     const afterGrant = jest.fn();
 
     const listeners = new YearStartPassCompletedListeners();
-    const listener = new InPlaceSwitchYearStartListener(
+    const listener = new YearStartCatchUpListener(
       listeners,
       openGrants as never,
       { requestIdsCovering: jest.fn(), lockForYearStartCatchUp, afterInPlaceSwitch, afterGrant } as never,
+      new YearStartTransferReader(),
     );
     listener.onModuleInit();
 
@@ -106,5 +114,49 @@ describe('InPlaceSwitchYearStartListener (SPEC-S 2.0 §5.10, VD-42)', () => {
     expect(lockForYearStartCatchUp).not.toHaveBeenCalled();
     expect(afterInPlaceSwitch).not.toHaveBeenCalled();
     expect(afterGrant).not.toHaveBeenCalled();
+  });
+
+  it('F9 locks transfer, revocation, switch and grant requests before replaying in that order', async () => {
+    const order: string[] = [];
+    const step = (name: string) => jest.fn().mockImplementation(() => Promise.resolve(order.push(name)));
+    const transfers = new YearStartTransferReader();
+    transfers.add('fixture', {
+      appliedFrom: jest.fn().mockResolvedValue([{ transferId: 'transfer', effectiveOn: '2027-01-01', rights: [] }]),
+    });
+    const sw = makeSwitch('switch', 'old-seat', 'new-seat');
+    const open = {
+      listInPlaceSwitchesCompletedFrom: jest.fn().mockResolvedValue([sw]),
+      listOrdinaryCompletedFrom: jest.fn().mockResolvedValue({
+        revocations: [{ id: 'revocation' }],
+        grants: [{ requestId: 'late-grant', employeeId: 'e1', facts: { provisioningType: 'K1' } }],
+      }),
+    };
+    const lock = step('lock');
+    const afterGrant = jest.fn().mockImplementation((_tx, id: string) => Promise.resolve(order.push(id)));
+    const seats = {
+      requestIdsForTransfer: jest.fn().mockResolvedValue(['transfer-request']),
+      requestIdsForRevocation: jest.fn().mockResolvedValue(['revoked-request', 'renewal']),
+      requestIdsCovering: jest.fn().mockResolvedValue(['old-seat']),
+      lockForYearStartCatchUp: lock,
+      afterTransferEffective: step('transfer'),
+      afterRevocation: step('revocation'),
+      afterInPlaceSwitch: step('switch'),
+      afterGrant,
+    };
+    const listener = new YearStartCatchUpListener(
+      new YearStartPassCompletedListeners(),
+      open as never,
+      seats as never,
+      transfers,
+    );
+    await listener.handle(tx, { organizationId: 'org-1', year: 2027, now: NOW });
+
+    expect(lock).toHaveBeenCalledTimes(1);
+    expect(lock).toHaveBeenCalledWith(
+      tx,
+      ['late-grant', 'new-seat', 'old-seat', 'renewal', 'revoked-request', 'transfer-request'],
+      2026,
+    );
+    expect(order).toEqual(['lock', 'transfer', 'revocation', 'switch', 'new-seat', 'late-grant']);
   });
 });

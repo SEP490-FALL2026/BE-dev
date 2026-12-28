@@ -1,3 +1,4 @@
+import { noSettledNextYear } from '../../../../test/support/year-start-batch-harness';
 import type { GrantedSeatOfRequest } from '../../licensing/public/licensing-open-grants.types';
 import { YearStartCommitmentsBatchService, type YearStartPassContext } from './year-start-commitments-batch.service';
 import type { YearStartCandidate } from './year-start-commitments.repo';
@@ -107,6 +108,7 @@ describe('YearStartCommitmentsBatchService W3-07: monthlyPriceMinor pass-through
       organization as never,
       audit as never,
       { confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set()) } as never,
+      noSettledNextYear,
     );
 
     await service.commitBatch(tx as never, PASS, null);

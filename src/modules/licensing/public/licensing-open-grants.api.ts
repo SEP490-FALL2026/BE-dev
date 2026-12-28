@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OpenGrantTaskService } from '../provisioning/open-grants/open-grant-task.service';
+import { OrdinaryCompletedTasksRepo } from '../provisioning/open-grants/ordinary-completed-tasks.repo';
 import { RevocationViewService } from '../provisioning/revocation-view.service';
 import type { BusinessDate } from '../../../core/business-date';
 import { AssignmentNotFoundError } from './licensing.errors';
@@ -25,7 +26,13 @@ export class LicensingOpenGrantsApi {
   constructor(
     private readonly openGrants: OpenGrantTaskService,
     private readonly revocationView: RevocationViewService,
+    private readonly ordinaryCompleted: OrdinaryCompletedTasksRepo,
   ) {}
+
+  /** The ordinary completed grants and revocations eligible for year-start commitment catch-up. */
+  listOrdinaryCompletedFrom(tx: DbTx, organizationId: string, fromDate: BusinessDate) {
+    return this.ordinaryCompleted.from(tx, organizationId, fromDate);
+  }
 
   /**
    * The grant tasks of a person that are not finished (queued, waiting for a retry, being worked or failed), oldest first, with the

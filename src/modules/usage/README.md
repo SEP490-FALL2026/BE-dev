@@ -26,14 +26,12 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 - `public/usage.extension-points.ts`:
   - `UsageImportListeners` (moment `CONFIRMED { importId, sourceId, applicationId, coverageTo }`), phát trong transaction xác nhận;
     `optimization` (`UsageImportListener`) và `usage` (`VendorAccountReviewImportListener`) bind.
-  - `CollectorUsageListeners` (`{ applicationIds, employeeIds }`), phát trong transaction nhận lô collector sau `recordAccepted` khi có ít
-    nhất một dòng đổi với `responses > 0` và đăng ký có người giữ; `optimization` (`UsageCollectorListener`) bind để phủ định / gắn cờ
-    khuyến nghị `G3`/`G4` ngay lập tức.
+  - `CollectorUsageListeners` (`{ pairs: readonly { applicationId, employeeId }[] }`), phát một lần trong transaction nhận lô collector sau `recordAccepted` cho từng `(công cụ, ngày)` có đổi và có lượt dương (gồm người giữ máy và mọi người được tính từ dữ liệu tài khoản sau gộp); `optimization` (`UsageCollectorListener`) bind để khóa đúng các cặp rồi phủ định / gắn cờ khuyến nghị `G3`/`G4` ngay lập tức.
 
 ## Bảng sở hữu
 
 - Collector: `collector_allowlist_versions`, `collector_allowlist_entries` (chỉ ghi thêm: trigger từ chối UPDATE/DELETE/TRUNCATE, quyền runtime
-  `INSERT, SELECT`), `ai_usage_days`, `tool_status_snapshots`, `tool_status_windows`, `intake_rejections`.
+  `INSERT, SELECT`), `ai_usage_days` (gồm `attributed_responses`), `ai_usage_account_days` (chi tiết theo tài khoản `account_ref`, `email`, `email_conflicted`, FK `ON DELETE CASCADE` tới `ai_usage_days`, chỉ mục `(email, usage_date)`), `tool_status_snapshots`, `tool_status_windows`, `intake_rejections`.
 - Nhà cung cấp: `usage_sources` (nguồn: loại định danh, múi giờ, dạng báo cáo, mẫu cột, **định nghĩa hoạt động bắt buộc** — `INV-11`, ma trận
   năng lực), `usage_imports` (cửa sổ bao phủ bắt buộc ≤ 366 ngày — `INV-10`; xem trước → xác nhận; `notice_at`), `usage_import_rows` (dòng xem
   trước), `usage_activity_days` (ngày hoạt động theo **định danh**, không có `employee_id`; trigger chỉ cho đặt `superseded_by_import_id` một
@@ -46,7 +44,8 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 
 ## Capability (không vòng; `usage-evidence` là L0)
 
-- `collector-retention/` — xóa collector quá 6 tháng theo múi giờ tổ chức, tối đa 5.000 dòng/lệnh; cửa sổ xóa cascade, audit `SYSTEM COLLECTOR_DATA.PURGED` khi có xóa; job mỗi giờ, lượt đầu sau 5 phút. Ngưỡng phát hiện trên khoảng 180 ngày có thể mất ngày dùng cuối từ collector; nên dùng ngưỡng ≤ 180.
+- `collector-retention/` — xóa collector quá 6 tháng theo múi giờ tổ chức **và** nhánh xóa theo người nghỉ việc (`TERMINATED` có thông báo `EMPLOYEE_LEFT` với `effective_on <= today - 30`, qua `OrganizationReadApi.employeesLeftBy` và `DevicesApi.registrationIdsOfHolders`), tối đa 5.000 dòng/lệnh; `ai_usage_account_days` và cửa sổ xóa cascade, audit `SYSTEM COLLECTOR_DATA.PURGED` (`reason: 'HOLDER_LEFT'` cho nhánh nghỉ việc, không ghi PII); job mỗi giờ, lượt đầu sau 5 phút. Ngưỡng phát hiện trên khoảng 180 ngày có thể mất ngày dùng cuối từ collector; nên dùng ngưỡng ≤ 180.
+- `account-usage/` — phân loại nhóm tài khoản (`OWN`/`COLLEAGUE`/`OTHER`/`UNKNOWN`) và người được tính (`account-group.policy.ts`, `AccountOwnershipService.factsOf`/`emailsOf`), dùng chung cho GET số liệu máy, `usage-evidence` và sự kiện `CollectorUsageListeners`. Chỉ gọi `identity`, `licensing/public`, `organization/public` (không vòng).
 
 - `allowlist/`, `intake-gate/`, `ai-usage/`, `tool-status/` — phía collector (xem bên dưới).
 - `vendor-source/` — khai nguồn (`usageSource*`): kiểm mẫu ↔ dạng báo cáo ↔ năng lực (`TEMPLATE_CAPABILITY_MISMATCH`), chặn ứng dụng nội bộ và

@@ -4,6 +4,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { LicensingUsageApi } from '../../licensing/public/licensing-usage.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { UsageEvidenceApi } from '../../usage/public/usage-evidence.api';
+import type { CollectorUsagePair } from '../../usage/public/usage.extension-points';
 import { GhostSeatDecisionRepo } from '../ghost-seat/ghost-seat-decision.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
 import { GhostSeatService } from '../ghost-seat/ghost-seat.service';
@@ -13,17 +14,18 @@ import { daysOfChain, personEvidenceOf, reactionToActivity } from './usage-asses
 
 const SYSTEM = { kind: 'SYSTEM' } as const;
 
+const pairKey = (applicationId: string, employeeId: string): string => `${applicationId}|${employeeId}`;
+
 function isEligibleCollectorTarget(
   record: GhostSeatRecord,
   organizationId: string,
-  applicationIds: ReadonlySet<string>,
-  employeeIds: ReadonlySet<string>,
+  pairKeys: ReadonlySet<string>,
 ): boolean {
   if (record.state === 'CLOSED' || record.organizationId !== organizationId) return false;
   if (record.group !== 'G3' && record.group !== 'G4') return false;
-  if (!record.applicationId || !applicationIds.has(record.applicationId)) return false;
+  if (!record.applicationId || !record.employeeId || !record.seatChainId) return false;
 
-  return Boolean(record.employeeId && employeeIds.has(record.employeeId) && record.seatChainId);
+  return pairKeys.has(pairKey(record.applicationId, record.employeeId));
 }
 
 /** What a day of activity did to a recommendation. */
@@ -99,29 +101,20 @@ export class UsageNegationService {
   }
 
   /**
-   * New collector usage arrived for these people and applications: finds their unclosed `G3`/`G4` recommendations, locks them all in
-   * one sorted `lockMany` call, re-checks each locked row, reads fresh evidence per application in `tx`, and negates or flags.
+   * New collector usage arrived for these exact `(applicationId, employeeId)` pairs: finds their unclosed `G3`/`G4` recommendations,
+   * locks them all in one sorted `lockMany` call, re-checks each locked row against the same pair set, reads fresh evidence per
+   * application in `tx`, and negates or flags.
    */
-  async negateForPeople(
-    tx: DbTx,
-    input: { applicationIds: readonly string[]; employeeIds: readonly string[] },
-    now: Date,
-  ): Promise<number> {
-    const applicationIds = [...new Set(input.applicationIds)].sort();
-    const employeeIds = [...new Set(input.employeeIds)].sort();
-    if (applicationIds.length === 0 || employeeIds.length === 0) return 0;
+  async negateForPeople(tx: DbTx, pairs: readonly CollectorUsagePair[], now: Date): Promise<number> {
+    const unique = new Map<string, CollectorUsagePair>();
+    for (const pair of pairs) unique.set(pairKey(pair.applicationId, pair.employeeId), pair);
+    if (unique.size === 0) return 0;
     const organization = await this.organizationReads.getOrganization(tx);
     if (!organization) return 0;
-    const ids = await this.repo.unclosedUsageIdsOfPeople(organization.id, { applicationIds, employeeIds }, tx);
+    const ids = await this.repo.unclosedUsageIdsOfPairs(organization.id, [...unique.values()], tx);
     if (ids.length === 0) return 0;
     const locked = await this.repo.lockMany(tx, ids);
-    const byApp = this.groupEligibleByApplication(
-      ids,
-      locked,
-      organization.id,
-      new Set(applicationIds),
-      new Set(employeeIds),
-    );
+    const byApp = this.groupEligibleByApplication(ids, locked, organization.id, new Set(unique.keys()));
     if (byApp.size === 0) return 0;
     const today = await this.organizationReads.businessToday(now, tx);
     let closed = 0;
@@ -136,13 +129,12 @@ export class UsageNegationService {
     ids: readonly string[],
     locked: ReadonlyMap<string, GhostSeatRecord>,
     organizationId: string,
-    applicationIds: ReadonlySet<string>,
-    employeeIds: ReadonlySet<string>,
+    pairKeys: ReadonlySet<string>,
   ): Map<string, GhostSeatRecord[]> {
     const byApp = new Map<string, GhostSeatRecord[]>();
     for (const id of ids) {
       const record = locked.get(id);
-      if (!record || !isEligibleCollectorTarget(record, organizationId, applicationIds, employeeIds)) continue;
+      if (!record || !isEligibleCollectorTarget(record, organizationId, pairKeys)) continue;
       const list = byApp.get(record.applicationId) ?? [];
       list.push(record);
       byApp.set(record.applicationId, list);

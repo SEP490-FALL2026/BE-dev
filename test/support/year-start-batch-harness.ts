@@ -92,6 +92,7 @@ function setup(input: {
     organization as never,
     audit as never,
     { confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set()) } as never,
+    noSettledNextYear,
   );
   const held = () => (budgets.holdYearStart.mock.calls[0]?.[1] as { items: object[] } | undefined)?.items ?? [];
   const skipped = () =>
@@ -107,3 +108,10 @@ const keptBy = (requestId: string, amounts: Record<string, bigint>) =>
   new Map([[requestId, new Map(Object.entries(amounts))]]);
 
 export { tx, PASS, vnd, VND_PRICE, candidate, heldSeat, setup, keptBy };
+import type { SettledNextYearService } from '../../src/modules/requests/late-grant/settled-next-year.service';
+
+export const noSettledNextYear = {
+  settledOf: () => Promise.resolve({ of: () => null }),
+  recordHolds: () => Promise.resolve(),
+  heldOf: () => Promise.resolve(new Map()),
+} as unknown as SettledNextYearService;

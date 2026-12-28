@@ -38,10 +38,8 @@ import {
   queryVd16DemoMapMismatches,
   queryVd1718TierNaming,
 } from '../../support/seed-v6-queries';
-import { queryVdA27TransferPhases } from '../../support/seed-d2-queries';
-
-// A-04 (RA-08): the slow relay and production timeout catch P2028 from transactions that grow with the fixture.
-/** SEED-TABLE §6, as the real seed of 01/12/2026 gave it (the states and counts do not depend on the day). */
+import { queryB14Fin1DemoIssues, queryVdA27TransferPhases } from '../../support/seed-d2-queries';
+/** SEED-TABLE §6 (01/12/2026). A-04 uses the slow relay and production timeout to catch unbounded transactions. */
 const EXPECTED_COUNTS = {
   departments: 6,
   // Owner 02/12/2026: the starting department ADMIN is retired and the Super Admin is in no department.
@@ -742,7 +740,6 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
           WHERE d.source = 'NO_ASSIGNMENT' AND d.state = 'OPEN' ORDER BY e.employee_code`,
       );
       expect(noAssign.map((r) => r.employee_code)).toEqual(['NV-ENG1', 'NV-ENG3']);
-
       const { rows: findings } = await ctx.sql.query<{ code: string; act: boolean; mem: boolean }>(
         `SELECT e.employee_code AS code, f.activity_seen AS act, (f.member_on IS NOT NULL) AS mem
            FROM usage_no_assignment_findings f JOIN employees e ON e.id = f.employee_id JOIN applications a ON a.id = f.application_id
@@ -758,7 +755,6 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
           WHERE a.name = 'ChatGPT' AND e.employee_code = 'NV-ITA2' AND i.status = 'COMPLETED'`,
       );
       expect(Number(ita2[0].n)).toBeGreaterThanOrEqual(4);
-
       const { rows: trapRecs } = await ctx.sql.query<{ n: string }>(
         `SELECT count(*) AS n FROM ghost_seat_recommendations r JOIN license_assignments la ON la.id = r.assignment_id
            JOIN employees e ON e.id = la.employee_id JOIN plans p ON p.id = la.plan_id JOIN applications a ON a.id = p.application_id
@@ -774,7 +770,6 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         `SELECT count(*) AS n FROM (SELECT hire_date FROM employees GROUP BY hire_date HAVING count(*) > 3) t`,
       );
       expect(Number(crowded[0].n)).toBe(0);
-
       const { rows: untitled } = await ctx.sql.query<{ n: string }>(
         `SELECT count(*) AS n FROM employees WHERE employee_code <> 'NV-SA' AND (job_title IS NULL OR btrim(job_title) = '')`,
       );
@@ -795,6 +790,10 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
     it('VD A-27: leaves 2 PENDING, 2 REVOKING (due D0), and 2 CLOSED transfers after the first transfer sweep', async () => {
       expect(await queryVdA27TransferPhases(ctx)).toEqual([]);
+    });
+
+    it('B14 demo: NV-FIN1 ChatGPT recommendation is G4 REVIEW, 75 inactive days, otherAccountDays = 5, with OTHER_ACCOUNT label', async () => {
+      expect(await queryB14Fin1DemoIssues(ctx)).toEqual([]);
     });
   });
 });
