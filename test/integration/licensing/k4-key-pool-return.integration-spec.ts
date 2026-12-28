@@ -171,27 +171,35 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
   it('BR-MF1-09 (US-07-05 AC-7, Q-10 B): a key that may not move is put back and withdrawn at once, with its reason', async () => {
     const seat = await heldSeat();
     const usableBefore = (await listed(seat.subscriptionId)).summary.usableKeys;
+    const withdrawalReason = 'The license may not move to another device';
+    const priorAudit = await h.auditEvents('LicenseKey', seat.keyId);
+    expect(priorAudit.map((event) => event.action)).toEqual(['LICENSE_KEY.ASSIGNED']);
 
     await h
       .revoked(seat.taskId, {
         completion: 'KEY_DEACTIVATED',
         evidence: 'Deactivated',
         keyDisposition: 'WITHDRAW',
-        withdrawalReason: 'The license may not move to another device',
+        withdrawalReason,
       })
       .expect(200);
 
     expect((await keysOf(seat.subscriptionId)).find((key) => key.id === seat.keyId)).toMatchObject({
       status: 'IN_STORE',
       assignment_id: null,
-      withdrawal_reason: 'The license may not move to another device',
+      withdrawal_reason: withdrawalReason,
     });
     expect((await listed(seat.subscriptionId)).summary.usableKeys).toBe(usableBefore - 1);
-    expect((await h.auditEvents('LicenseKey', seat.keyId)).map((event) => event.action)).toEqual([
+    const audit = await h.auditEvents('LicenseKey', seat.keyId);
+    // Both new events belong to the same transaction. Their timestamps can tie.
+    expect(audit.map((event) => event.action).sort()).toEqual([
       'LICENSE_KEY.ASSIGNED',
       'LICENSE_KEY.RETURNED_TO_STORE',
       'LICENSE_KEY.WITHDRAWN',
     ]);
+    expect(audit.find((event) => event.action === 'LICENSE_KEY.WITHDRAWN')?.after).toMatchObject({
+      reason: withdrawalReason,
+    });
   });
 
   it('VD-8 and VD-8b / BR-MF1-09 reject missing key disposition, the seat route, and key fields on K2', async () => {

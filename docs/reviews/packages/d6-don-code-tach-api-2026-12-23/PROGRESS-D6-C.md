@@ -1,6 +1,6 @@
 # Tiến độ Đợt 6 · Lát C
 
-Ứng viên `230f83b2df10b8370d7bdb7382aacdce0d443cba` đã xanh trên [CI 52220435674](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52220435674). Nhánh `feat/d6-c-subscription-routes` có thêm bằng chứng ở các ca khai và chuyển workspace. SHA gộp và lượt nightly sẽ được ghi sau khi lát A vào `int/d6`.
+Ứng viên `fe3325b5f` đã xanh trên [CI 52258708439](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52258708439). C được gộp từ nền `46938407a` vào `int/d6` tại `5e2dd50d7`, có cùng cây mã với ứng viên. [CI 52294250804](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52294250804) và [nightly 52294256126](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52294256126) chạy trên commit gộp. Nightly phát hiện hai ca MF-5 còn dùng hợp đồng hủy cũ.
 
 Trên nền A, bộ kiểm tra tại máy qua 95 ca HTTP và 18 ca PostgreSQL về khai thuê bao, đua giữa hai IT Admin và chuyển gói ở mốc đầu năm. OpenAPI có 519 operation sau khi sinh lại.
 
@@ -24,5 +24,7 @@ Trên nền A, bộ kiểm tra tại máy qua 95 ca HTTP và 18 ca PostgreSQL v�
 | 8 | Tắt hai phép kiểm trùng khi chuyển workspace làm nháp chuyển thành công (200). VD-17 yêu cầu 409. |
 
 GAP-C-1 · Khi thử MUT-8 với kỳ đã có dòng, chỉ mục DB vẫn chặn trùng. Bằng chứng chính dùng đúng ca nháp ở VD-17, trước lúc tạo dòng và sổ ghế.
+
+GAP-C-2 · `mf5-rightsizing-edges.flow-spec.ts` còn gọi route ghi gia hạn cho các ca hủy, ngoài danh sách kiểm của PLAN. Theo SPEC C3 và VD-20, chuyển ca hủy sang `/subscription-renewals/cancellations`. Số lượng gửi ngoài schema trả 422 `VALIDATION_ERROR`. Hủy thuê bao còn người dùng vẫn trả 409 `CANCEL_NOT_ALLOWED` kèm số ghế và không tạo hồ sơ. Ca gọi route ghi gia hạn với `choice: CANCEL` kiểm 422 theo hợp đồng mới.
 
 Các kỳ vọng cũ được chuyển theo SPEC C1/C4. Đã chụp bốn ca PostgreSQL trước khi đổi dữ liệu khai thuê bao sang `lines`. C2 kiểm phiên bản, quyền, ngày có hiệu lực, thao tác lặp và trạng thái ghế khẩn cấp khi chuyển workspace. C4 chuyển ca ghế khẩn cấp, chuyển gói hồi tố, chi phí đầu năm và quyền mang sang kỳ sau qua route ghi gia hạn hoặc hủy. Hình cũ lược một dòng bằng cách bỏ dòng đó, còn hợp đồng mới gửi đủ dòng và đặt 0 cho dòng bỏ. Hai ca `ALREADY_PROPOSED` dùng dữ liệu lịch sử `DECIDED` qua harness. OpenAPI có 512 operation trên nền chạy CI 52220435674.
