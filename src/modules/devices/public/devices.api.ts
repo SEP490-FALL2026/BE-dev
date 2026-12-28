@@ -20,6 +20,7 @@ import type {
   MoveReturnTaskDueInput,
   OpenReturnTasksForDepartureInput,
   OpenReturnTasksForTransferInput,
+  PersonalDevice,
   ReturnDueFacts,
   ReturnTaskCounts,
   ReturnTaskCountScope,
@@ -152,5 +153,10 @@ export class DevicesApi {
   /** Every registration these people ever held, ended or not (`SPEC-DOT-5 §4.1`). */
   registrationIdsOfHolders(employeeIds: readonly string[], tx?: DbTx): Promise<string[]> {
     return this.repo.registrationIdsOfHolders(employeeIds, tx);
+  }
+
+  /** Machine custody history of one employee for personal-data export. */
+  registrationsOf(employeeId: string, tx?: DbTx): Promise<PersonalDevice[]> {
+    return this.repo.registrationsOf(employeeId, tx);
   }
 }

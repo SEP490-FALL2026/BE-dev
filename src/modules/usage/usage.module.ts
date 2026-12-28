@@ -18,6 +18,8 @@ import { AccountOwnershipService } from './account-usage/account-ownership.servi
 import { AiUsageBatchService } from './ai-usage/ai-usage-batch.service';
 import { AiUsageQueryService } from './ai-usage/ai-usage-query.service';
 import { AiUsageRepo } from './ai-usage/ai-usage.repo';
+import { UsageCorrectionController } from './ai-usage/correction/usage-correction.controller';
+import { UsageCorrectionService } from './ai-usage/correction/usage-correction.service';
 import { AllowlistController } from './allowlist/allowlist.controller';
 import { AllowlistFactsService } from './allowlist/allowlist-facts.service';
 import { AllowlistPublishService } from './allowlist/allowlist-publish.service';
@@ -111,6 +113,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
   controllers: [
     AllowlistController,
     AiUsageController,
+    UsageCorrectionController,
     ToolStatusController,
     IntakeRejectionController,
     VendorSourceController,
@@ -147,6 +150,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     AccountOwnershipService,
     AiUsageBatchService,
     AiUsageQueryService,
+    UsageCorrectionService,
     ToolStatusRepo,
     ToolStatusSnapshotService,
     ToolStatusQueryService,

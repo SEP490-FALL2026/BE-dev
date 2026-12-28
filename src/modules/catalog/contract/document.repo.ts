@@ -220,4 +220,38 @@ export class DocumentRepo {
       },
     });
   }
+
+  /** Ready evidence files of `owner` with their storage keys, ordered deterministically for expiry. */
+  async listReadyKeysOfEvidenceOwner(
+    owner: EvidenceOwner,
+  ): Promise<Array<{ id: string; organizationId: string; finalObjectKey: string | null }>> {
+    return this.prisma.documentAttachment.findMany({
+      where: { evidenceOwnerKind: owner.kind, evidenceOwnerId: owner.id, status: 'READY' },
+      select: { id: true, organizationId: true, finalObjectKey: true },
+      orderBy: [{ attachedAt: 'asc' }, { id: 'asc' }],
+    });
+  }
+
+  /** Distinct `evidenceOwnerId` values still having READY files attached on or before `attachedBefore`, sorted ascending. */
+  async findEvidenceOwnersWithFiles(input: {
+    kind: EvidenceOwner['kind'];
+    attachedBefore: Date;
+    afterOwnerId?: string;
+    limit: number;
+  }): Promise<string[]> {
+    const rows = await this.prisma.documentAttachment.findMany({
+      where: {
+        evidenceOwnerKind: input.kind,
+        status: 'READY',
+        attachedAt: { lte: input.attachedBefore },
+        ...(input.afterOwnerId ? { evidenceOwnerId: { gt: input.afterOwnerId } } : {}),
+      },
+      distinct: ['evidenceOwnerId'],
+      select: { evidenceOwnerId: true },
+      orderBy: { evidenceOwnerId: 'asc' },
+      take: input.limit,
+    });
+
+    return rows.map((row) => row.evidenceOwnerId).filter((id): id is string => id !== null);
+  }
 }

@@ -1,5 +1,6 @@
 import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors';
 import {
   ApiErrorResponses,
   FORBIDDEN_EXAMPLE,
@@ -8,6 +9,8 @@ import {
   VALIDATION_EXAMPLE,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
+import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -123,12 +126,13 @@ export class InvoiceDiscrepanciesController {
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The reason is missing or blank, the outcome or the amount is not valid (VALIDATION_ERROR), the amount has digits after the point or is too large (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE), or the difference is below nothing or, for a suspicion, nothing (INVOICE_DISCREPANCY.DIFFERENCE_INVALID).',
+        'The reason is missing or blank, the outcome or the amount is not valid (VALIDATION_ERROR), the amount has digits after the point or is too large (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE), the difference is below nothing or, for a suspicion, nothing (INVOICE_DISCREPANCY.DIFFERENCE_INVALID), or the evidence document list is invalid (EVIDENCE_FILE_INVALID).',
       examples: [
         VALIDATION_EXAMPLE,
         EXAMPLES.MONEY_SCALE_EXCEEDED,
         EXAMPLES.MONEY_OUT_OF_RANGE,
         EXAMPLES.DIFFERENCE_INVALID,
+        errorExampleOf(toEvidenceApiException(new EvidenceFileInvalidError('PURPOSE_MISMATCH'))),
       ],
     },
   )
@@ -142,6 +146,7 @@ export class InvoiceDiscrepanciesController {
         outcome: body.outcome,
         reason: body.reason,
         differenceAmount: body.differenceAmount.amount,
+        evidenceDocumentIds: body.evidenceDocumentIds,
       });
 
       return await this.queries.detailOf(closed);

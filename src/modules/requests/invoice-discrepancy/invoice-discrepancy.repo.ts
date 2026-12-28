@@ -134,8 +134,8 @@ export class InvoiceDiscrepancyRepo {
   }
 
   /** The case if the scope may read it: the same rule as the list, for one id. */
-  readableBy(id: string, scope: InvoiceDiscrepancyScope): Promise<InvoiceDiscrepancyRow | null> {
-    return this.prisma.invoiceDiscrepancyCase.findFirst({
+  readableBy(id: string, scope: InvoiceDiscrepancyScope, tx?: DbTx): Promise<InvoiceDiscrepancyRow | null> {
+    return (tx ?? this.prisma).invoiceDiscrepancyCase.findFirst({
       where: { AND: [{ id }, scopeWhere(scope)] },
       include: WITH_INVOICE,
     });

@@ -35,6 +35,7 @@ import {
   AccessRequestNotPriceableError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
+  AccessRequestPlanNotOfferedError,
   AccessRequestReplyNoteRequiredError,
 } from './access-request.errors';
 
@@ -64,6 +65,9 @@ export function toAccessRequestApiException(error: unknown): unknown {
   }
   if (error instanceof AccessRequestApplicationRetiredError) {
     return refuse(HttpStatus.CONFLICT, 'ACCESS_REQUEST.APPLICATION_RETIRED', error.message);
+  }
+  if (error instanceof AccessRequestPlanNotOfferedError) {
+    return refuse(HttpStatus.CONFLICT, 'ACCESS_REQUEST.PLAN_NOT_OFFERED', error.message);
   }
   if (error instanceof AccessRequestPlanBoundToDeviceError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'ACCESS_REQUEST.PLAN_BOUND_TO_DEVICE', error.message);
@@ -214,6 +218,7 @@ export const ACCESS_REQUEST_ERROR_EXAMPLES = {
   PLAN_NOT_FOUND: example(new AccessRequestPlanNotFoundError()),
   PLAN_BOUND_TO_DEVICE: example(new AccessRequestPlanBoundToDeviceError()),
   APPLICATION_RETIRED: example(new AccessRequestApplicationRetiredError()),
+  PLAN_NOT_OFFERED: example(new AccessRequestPlanNotOfferedError()),
   TERM_REQUIRED: example(new AccessRequestTermRefusedError('TERM_REQUIRED')),
   TERM_MONTHS_OUT_OF_RANGE: example(new AccessRequestTermRefusedError('TERM_MONTHS_OUT_OF_RANGE', null, 'K1')),
   TERM_NOT_ASKED: example(new AccessRequestTermRefusedError('TERM_NOT_ASKED')),

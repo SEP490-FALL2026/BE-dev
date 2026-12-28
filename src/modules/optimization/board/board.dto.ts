@@ -106,8 +106,14 @@ const potentialSavingSchema = z.strictObject({
       'What is saved at the renewal or point of adjustment the seat can be had at; never added to what was avoided or really saved.',
   }),
   currency: z.string().nullable(),
-  realisableOn: responseBusinessDate.nullable(),
-  realisableAt: z.enum(['RENEWAL', 'ADJUSTMENT_POINT', 'NEXT_BILLING', 'UNKNOWN', 'NEVER']),
+  realisableOn: responseBusinessDate.nullable().meta({
+    description:
+      'Earliest effective date when reducing the seat can realise savings (end date / deadline for 12m K2 renewal, or next billing date for 1m K2 / K1 schedule).',
+  }),
+  realisableAt: z.enum(['RENEWAL', 'ADJUSTMENT_POINT', 'NEXT_BILLING', 'UNKNOWN', 'NEVER']).meta({
+    description:
+      'When potential savings can be realised: RENEWAL (K2 12-month), NEXT_BILLING (K2 1-month or K1 with schedule), ADJUSTMENT_POINT, UNKNOWN, or NEVER (K4).',
+  }),
 });
 
 const recommendationSummarySchema = z.strictObject({

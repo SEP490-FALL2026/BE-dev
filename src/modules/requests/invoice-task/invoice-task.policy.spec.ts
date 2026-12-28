@@ -13,6 +13,16 @@ describe('invoice-task.policy', () => {
       [{ state: 'OPEN' as const, closedReason: null }, 'NOT_OWED' as const, 'CLOSE_ENDED'],
       [{ state: 'DONE' as const, closedReason: 'INVOICED' as const }, 'UNPAID' as const, 'REOPEN'],
       [{ state: 'DONE' as const, closedReason: 'ENDED' as const }, 'UNPAID' as const, 'KEEP'],
+      [
+        { subjectKind: 'SUBSCRIPTION' as const, state: 'DONE' as const, closedReason: 'ENDED' as const },
+        'UNPAID' as const,
+        'KEEP',
+      ],
+      [
+        { subjectKind: 'LICENSE_LOT' as const, state: 'DONE' as const, closedReason: 'ENDED' as const },
+        'UNPAID' as const,
+        'REOPEN',
+      ],
       [{ state: 'OPEN' as const, closedReason: null }, 'UNPAID' as const, 'KEEP'],
       [{ state: 'DONE' as const, closedReason: 'INVOICED' as const }, 'COVERED' as const, 'KEEP'],
       [{ state: 'DONE' as const, closedReason: 'INVOICED' as const }, 'NOT_OWED' as const, 'KEEP'],

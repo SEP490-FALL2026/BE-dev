@@ -110,15 +110,16 @@ describe('request-ticket.dto', () => {
   });
 
   describe('ticketItemReasonSchema (§8.3)', () => {
-    it('contains exactly 20 closed values including all 7 TermRefusal and 5 GH-4 plan-switch values', () => {
-      expect(ticketItemReasonSchema.options).toHaveLength(20);
-      expect(new Set(ticketItemReasonSchema.options).size).toBe(20);
+    it('contains exactly 21 closed values including all 7 TermRefusal and 5 GH-4 plan-switch values', () => {
+      expect(ticketItemReasonSchema.options).toHaveLength(21);
+      expect(new Set(ticketItemReasonSchema.options).size).toBe(21);
       for (const refusal of ALL_TERM_REFUSALS) {
         expect(ticketItemReasonSchema.options).toContain(refusal);
       }
       expect(ticketItemReasonSchema.options).toEqual([
         'PLAN_NOT_FOUND',
         'APPLICATION_RETIRED',
+        'PLAN_NOT_OFFERED',
         'PLAN_BOUND_TO_DEVICE',
         'NOT_PRICEABLE',
         'NOT_PAID_IN_CATALOG',

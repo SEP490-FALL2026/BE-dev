@@ -343,7 +343,7 @@ export class PlanService {
       assertK1MonthlyOnly(next.provisioningType, next.referenceCommitmentMonths);
       return;
     }
-    if (next.provisioningType === 'K1' && next.referenceCommitmentMonths !== 12) {
+    if (next.provisioningType !== 'K1' || next.referenceCommitmentMonths !== 12) {
       const today = await this.organizationReads.businessToday(new Date(), tx);
       if ((await this.occupancy.get().openAssignmentsOfPlans([id], today, 1, tx)).total > 0) {
         throw new PlanK1AnnualHasRunningGrantsError();

@@ -139,7 +139,11 @@ export class BudgetAttachmentDeclarationService {
     target: 'PROPOSAL' | 'ADJUSTMENT_REQUEST' | 'REVIEW_EXPLANATION',
   ): Promise<DeclareAttachmentResult> {
     const today = await this.facts.today(new Date());
-    await this.facts.requireHeadOfAnyUnit(actor.employeeId, today);
+    if (target === 'PROPOSAL') {
+      await this.facts.requireHeadOrFutureHeadOfAnyUnit(actor.employeeId, today);
+    } else {
+      await this.facts.requireHeadOfAnyUnit(actor.employeeId, today);
+    }
     const organizationId = await this.facts.organizationId();
 
     const maxBytes = Number(await this.parameters.getValue('DOCUMENT_MAX_SIZE_MB')) * 1024 * 1024;

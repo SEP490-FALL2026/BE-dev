@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
+import { CatalogApi } from '../../../src/modules/catalog/public/catalog.api';
 import { FinanceApi } from '../../../src/modules/finance/public/finance.api';
 import { IdentityAccessApi } from '../../../src/modules/identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
@@ -153,6 +154,7 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
   const findDecisionRecord = jest.fn();
   const findExchangeRecord = jest.fn();
   const purchaseInvoiceInfo = jest.fn();
+  const listEvidence = jest.fn();
   const readableCase = jest.fn();
   const findCurrency = jest.fn();
   const getItAdminScope = jest.fn();
@@ -168,6 +170,7 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
         },
         { token: InvoiceDiscrepancyRepo, useValue: { readableBy: readableCase } },
         { token: BudgetsApi, useValue: { purchaseInvoiceInfo } },
+        { token: CatalogApi, useValue: { listEvidence } },
         { token: FinanceApi, useValue: { findCurrency } },
         {
           token: OrganizationReadApi,
@@ -208,6 +211,7 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
       },
     });
     readableInvoice.mockResolvedValue(makePurchaseRow());
+    listEvidence.mockResolvedValue([]);
     closeCase.mockResolvedValue(makeCaseRow());
     readableCase.mockResolvedValue(makeCaseRow());
   });

@@ -86,6 +86,10 @@ export const ROUTE_ERROR_CODES_DEVICES: Readonly<Record<string, Partial<Record<R
     deviceUsageList: {
       '404': ['DEVICE.NOT_FOUND'],
     },
+    deviceUsageCorrectionCreate: {
+      '403': ['USAGE_CORRECTION.SELF_CHANGE_FORBIDDEN'],
+      '404': ['DEVICE.NOT_FOUND'],
+    },
     myDeviceToolStatusList: {
       '404': ['DEVICE.NOT_FOUND'],
     },

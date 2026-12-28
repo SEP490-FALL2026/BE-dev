@@ -10,6 +10,18 @@ const section = (description: string) => dashboardSectionSchema.meta({ descripti
 const superAdminDashboardSchema = z.strictObject({
   asOf: responseBusinessDate,
   calendar: progressCalendarSchema,
+  kpi1: z
+    .strictObject({
+      year: z.number().int(),
+      ratioBp: z.number().int().min(0).max(10_000).nullable(),
+      departmentMinor: z.string(),
+      withoutCostCenterMinor: z.string(),
+      poolMinor: z.string(),
+    })
+    .meta({
+      description:
+        'KPI-1 (department-attributed software spend ratio in basis points, floored) with annual P/C/K minor amounts in reporting currency; ratioBp is null when P+C+K=0.',
+    }),
   sections: z.strictObject({
     ...progressSectionsShape,
     congestion: section('The board of the approval steps that are late or congested.'),

@@ -94,3 +94,12 @@ export interface DeviceInitialRecordProgress {
   initialRecords: number;
   signaturesMissing: number;
 }
+
+/** One machine custody span of an employee for personal-data export. */
+export interface PersonalDevice {
+  deviceId: string;
+  hostname: string;
+  os: string;
+  validFrom: BusinessDate;
+  validUntil: BusinessDate | null;
+}

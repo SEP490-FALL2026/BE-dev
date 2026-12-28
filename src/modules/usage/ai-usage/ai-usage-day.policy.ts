@@ -7,6 +7,10 @@ import type { RejectionReason } from '../intake-gate/intake-rejection.repo';
 /** How far ahead of the server clock a tool's own clock may be before what it says is not believed. */
 export const CLOCK_SKEW_MS = 5 * 60 * 1000;
 
+/** Safe daily ceilings per machine, tool, and day (`SPEC-D6-I` I4, `D24-41`). */
+export const MAX_RESPONSES_PER_TOOL_DAY = 50_000;
+export const MAX_TOKENS_PER_TOOL_DAY = 20_000_000_000;
+
 export type UsageCoverageName = 'COVERED' | 'PARTIAL' | 'NOT_OBSERVABLE';
 
 export interface UsageAccountInput {
@@ -83,6 +87,10 @@ export function evaluateDays(input: DayEvaluationInput): DayVerdict[] {
     const allowed = input.allowedOn(day.date);
     const tools = day.tools.filter((tool) => allowed.has(tool.tool));
     if (day.tools.length > 0 && tools.length === 0) return refused('NOT_IN_ALLOWLIST');
+    const outOfRange = tools.some(
+      (tool) => tool.responses > MAX_RESPONSES_PER_TOOL_DAY || tool.totalTokens > MAX_TOKENS_PER_TOOL_DAY,
+    );
+    if (outOfRange) return refused('VALUE_OUT_OF_RANGE');
     const dayStart = instantAtWallClock({ date: day.date, msOfDay: 0 }, input.timeZone);
     const dayEnd = instantAtWallClock({ date: addDays(day.date, 1), msOfDay: 0 }, input.timeZone);
     const wholeDayInWindow = input.acceptFromAt !== null && dayStart >= input.acceptFromAt && dayEnd <= upper;

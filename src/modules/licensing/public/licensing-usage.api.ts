@@ -4,12 +4,14 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { UsageFactsRepo } from '../assignment/usage-facts.repo';
+import { MySoftwareRepo } from '../my-software/my-software.repo';
 import type {
   AccountIdentifierHolder,
   AccountOwner,
   AccountOwnerFilter,
   AssignmentInterval,
   AssignmentIntervalFilter,
+  PersonalRight,
 } from './licensing-usage.types';
 
 /** The licensing facade for the usage of vendors (`FR-4.8`, `FR-4.9`): what the seats were, never what changes them. */
@@ -19,6 +21,7 @@ export class LicensingUsageApi {
     private readonly facts: UsageFactsRepo,
     private readonly organizationReads: OrganizationReadApi,
     private readonly catalog: CatalogApi,
+    private readonly mySoftware: MySoftwareRepo,
   ) {}
 
   /**
@@ -62,5 +65,25 @@ export class LicensingUsageApi {
     if (planApplication.size === 0) return [];
 
     return this.facts.accountOwners(planApplication, filter, tx);
+  }
+
+  /** Personal software rights of one employee for personal-data export. */
+  async rightsOf(employeeId: string, tx?: DbTx): Promise<PersonalRight[]> {
+    const today = await this.organizationReads.businessToday(new Date(), tx);
+    const rows = await this.mySoftware.personalRightsOf(employeeId, today, tx);
+    if (rows.length === 0) return [];
+    const plans = await this.catalog.getPlanSummariesWithLogo([...new Set(rows.map((r) => r.planId))], tx);
+    const byPlan = new Map(plans.map((p) => [p.planId, p]));
+
+    return rows.map((row) => {
+      const plan = byPlan.get(row.planId);
+      return {
+        applicationName: plan?.applicationName ?? '',
+        planName: plan?.planName ?? '',
+        status: row.status,
+        validFrom: row.validFrom,
+        validUntil: row.validUntil,
+      };
+    });
   }
 }

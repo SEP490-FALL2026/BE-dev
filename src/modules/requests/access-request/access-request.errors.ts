@@ -32,6 +32,14 @@ export class AccessRequestApplicationRetiredError extends Error {
   }
 }
 
+/** A legacy annual K1 plan (`referenceCommitmentMonths = 12`) is no longer offered for new requests (`H3`). */
+export class AccessRequestPlanNotOfferedError extends Error {
+  constructor() {
+    super('This plan is no longer offered for new requests.');
+    this.name = 'AccessRequestPlanNotOfferedError';
+  }
+}
+
 /** True when a K4 plan is bound to a device (`DEVICE_KEY` or `DEVICE_BUNDLED`) and cannot be requested in MF-1 (`W2-18`). */
 export const isDeviceBoundKeyBinding = (keyBinding: string | null | undefined): boolean =>
   keyBinding === 'DEVICE_KEY' || keyBinding === 'DEVICE_BUNDLED';

@@ -63,7 +63,7 @@ export const CATALOG_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'DOCUMENT.EXPIRED',
-    label: 'Đánh dấu hết hạn phiên tải lên tài liệu',
+    label: 'Đánh dấu tài liệu hết hạn',
     module: 'catalog',
     resourceTypes: ['DocumentAttachment'],
   },

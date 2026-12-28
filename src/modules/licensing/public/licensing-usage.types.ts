@@ -1,5 +1,7 @@
 import type { BusinessDate } from '../../../core/business-date';
 
+export type PersonalRightStatus = 'UPCOMING' | 'PROVISIONING' | 'ACTIVE' | 'EXPIRED' | 'REVOKING' | 'ENDING' | 'ENDED';
+
 /** The days a person held a seat of an application on one assignment: what usage is read against (`FR-4.8`, `FR-4.9`). */
 export interface AssignmentInterval {
   assignmentId: string;
@@ -50,4 +52,13 @@ export interface AccountOwner {
   /** Exclusive; null while open. */
   until: BusinessDate | null;
   isMachineAccount: boolean;
+}
+
+/** One personal software right of an employee for `GET /me/personal-data`. */
+export interface PersonalRight {
+  applicationName: string;
+  planName: string;
+  status: PersonalRightStatus;
+  validFrom: BusinessDate;
+  validUntil: BusinessDate | null;
 }

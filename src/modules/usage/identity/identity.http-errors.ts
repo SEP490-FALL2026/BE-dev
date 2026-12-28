@@ -11,6 +11,7 @@ const STATUS: Record<UsageIdentityProblem, HttpStatus> = {
   ALREADY_MAPPED: HttpStatus.CONFLICT,
   ALREADY_HANDLED: HttpStatus.CONFLICT,
   MAPPING_ENDED: HttpStatus.CONFLICT,
+  SELF_CHANGE_FORBIDDEN: HttpStatus.FORBIDDEN,
 };
 
 /** Maps the errors of the identity routes to their HTTP answers; a database that cannot answer is a 503. */
@@ -33,4 +34,5 @@ export const USAGE_IDENTITY_ERROR_EXAMPLES = {
   ALREADY_MAPPED: example('ALREADY_MAPPED'),
   ALREADY_HANDLED: example('ALREADY_HANDLED'),
   MAPPING_ENDED: example('MAPPING_ENDED'),
+  SELF_CHANGE_FORBIDDEN: example('SELF_CHANGE_FORBIDDEN'),
 } as const;

@@ -6,6 +6,7 @@ import { EmployeeDashboardService } from '../../../src/modules/dashboards/employ
 import { ItAdminDashboardService } from '../../../src/modules/dashboards/it-admin/it-admin-dashboard.service';
 import { ManagerDashboardService } from '../../../src/modules/dashboards/manager/manager-dashboard.service';
 import { DashboardRefusedError } from '../../../src/modules/dashboards/section/dashboard-section.errors';
+import { SpendingApproverDashboardService } from '../../../src/modules/dashboards/spending-approver/spending-approver-dashboard.service';
 import { SuperAdminDashboardService } from '../../../src/modules/dashboards/super-admin/super-admin-dashboard.service';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
@@ -118,6 +119,13 @@ const ROUTES: Route[] = [
     answer: {
       asOf: '2026-10-23',
       calendar: CALENDAR,
+      kpi1: {
+        year: 2026,
+        ratioBp: 9200,
+        departmentMinor: '92000000',
+        withoutCostCenterMinor: '2000000',
+        poolMinor: '6000000',
+      },
       sections: {
         ...PROGRESS,
         congestion: AT_SOURCE,
@@ -129,6 +137,27 @@ const ROUTES: Route[] = [
         accountCandidates: AT_SOURCE,
         personnelNotices: COUNTED,
       },
+    },
+  },
+  {
+    name: 'Spending Approver',
+    path: '/api/v1/dashboards/spending-approver',
+    service: SpendingApproverDashboardService,
+    role: 'SPENDING_APPROVER',
+    message: 'DASHBOARD.SPENDING_APPROVER_RETRIEVED',
+    answer: {
+      asOf: '2026-10-23',
+      sections: {
+        spendApprovals: COUNTED,
+        spendApprovalsOverdue: COUNTED,
+        budgetVersionsAwaitingDecision: COUNTED,
+        budgetSummary: AT_SOURCE,
+        budgetTable: AT_SOURCE,
+        budgetReviewPeriodList: AT_SOURCE,
+      },
+      spendApprovalsThisYear: { amountMinor: '2000000', currency: 'VND' },
+      spendApprovalsFirst: [],
+      budgetVersionsFirst: [],
     },
   },
 ];

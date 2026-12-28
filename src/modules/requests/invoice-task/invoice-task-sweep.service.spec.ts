@@ -3,13 +3,12 @@ import type { DbTx, TransactionRunner } from '../../../infrastructure/database/t
 import type { AuditApi } from '../../audit/public/audit.api';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { NotificationsApi } from '../../notifications/public/notifications.api';
-import type { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import type {
   InvoicePeriodKey,
-  InvoicePeriodLotSummary,
   InvoicePeriodSource,
   InvoicePeriodState,
   UnpaidInvoicePeriod,
+  UnpaidLot,
 } from './invoice-period-source.types';
 import type { InvoiceTaskRecipientService } from './invoice-task-recipient.service';
 import type { InvoiceTaskRepo } from './invoice-task.repo';
@@ -49,12 +48,10 @@ function createHarness(today: BusinessDate = '2026-12-07') {
   }> = [];
   const auditEvents: Array<{ action: string; actorKind: string; resourceType: string; resourceId: string }> = [];
   let unpaidList: UnpaidInvoicePeriod[] = [];
-  let lotList: InvoicePeriodLotSummary[] = [];
+  let lotList: UnpaidLot[] = [];
   const periodStateMap = new Map<string, InvoicePeriodState>();
   const recipientBySubject = new Map<string, string | null>();
   const planIdBySubject = new Map<string, string | null>();
-  let nonWorkingDates = new Set<BusinessDate>();
-  let lateInvoiceDays = 95;
 
   const source: jest.Mocked<InvoicePeriodSource> = {
     unpaidPeriods: jest.fn(() => Promise.resolve(unpaidList)),
@@ -63,9 +60,7 @@ function createHarness(today: BusinessDate = '2026-12-07') {
       for (const k of keys) res.set(keyOf(k), periodStateMap.get(keyOf(k)) ?? 'UNPAID');
       return Promise.resolve(res);
     }),
-    listLotsPurchasedSince: jest.fn<Promise<InvoicePeriodLotSummary[]>, [BusinessDate, DbTx?]>(() =>
-      Promise.resolve(lotList),
-    ),
+    unpaidLots: jest.fn<Promise<UnpaidLot[]>, [BusinessDate, DbTx?]>(() => Promise.resolve(lotList)),
   };
 
   const repo = {
@@ -86,15 +81,20 @@ function createHarness(today: BusinessDate = '2026-12-07') {
       tasks.set(id, { ...row, state: 'DONE', closedReason: reason, closedAt: at });
       return Promise.resolve(true);
     }),
-    reopen: jest.fn((_tx: DbTx, id: string) => {
+    reopen: jest.fn((_tx: DbTx, id: string, closedReason: 'INVOICED' | 'ENDED' = 'INVOICED') => {
       const row = tasks.get(id);
-      if (!row || row.state !== 'DONE' || row.closedReason !== 'INVOICED') return Promise.resolve(false);
+      if (!row || row.state !== 'DONE' || row.closedReason !== closedReason) return Promise.resolve(false);
       tasks.set(id, { ...row, state: 'OPEN', closedReason: null, closedAt: null });
       return Promise.resolve(true);
     }),
     listToReconcile: jest.fn(() =>
       Promise.resolve(
-        [...tasks.values()].filter((t) => t.state === 'OPEN' || (t.state === 'DONE' && t.closedReason === 'INVOICED')),
+        [...tasks.values()].filter(
+          (t) =>
+            t.state === 'OPEN' ||
+            (t.state === 'DONE' &&
+              (t.closedReason === 'INVOICED' || (t.subjectKind === 'LICENSE_LOT' && t.closedReason === 'ENDED'))),
+        ),
       ),
     ),
   };
@@ -120,10 +120,6 @@ function createHarness(today: BusinessDate = '2026-12-07') {
     findPlanSeatTargets: jest.fn((planIds: readonly string[]) =>
       Promise.resolve(planIds.map((planId) => ({ planId, provisioningType: planId === PLAN_K5 ? 'K5' : 'K2' }))),
     ),
-  };
-  const operatingParameters = {
-    getValue: jest.fn(() => Promise.resolve(lateInvoiceDays)),
-    getNonWorkingDates: jest.fn(() => Promise.resolve(nonWorkingDates)),
   };
   const notifications = {
     notifyInApp: jest.fn(
@@ -156,7 +152,6 @@ function createHarness(today: BusinessDate = '2026-12-07') {
     repo as unknown as InvoiceTaskRepo,
     recipients as unknown as InvoiceTaskRecipientService,
     catalog as unknown as CatalogApi,
-    operatingParameters as unknown as OperatingParametersApi,
     notifications as unknown as NotificationsApi,
     audit as unknown as AuditApi,
     runner,
@@ -169,11 +164,10 @@ function createHarness(today: BusinessDate = '2026-12-07') {
     auditEvents,
     source,
     repo,
-    operatingParameters,
     setUnpaid: (list: UnpaidInvoicePeriod[]) => {
       unpaidList = list;
     },
-    setLots: (list: InvoicePeriodLotSummary[]) => {
+    setLots: (list: UnpaidLot[]) => {
       lotList = list;
     },
     setPeriodState: (key: InvoicePeriodKey, state: InvoicePeriodState) => {
@@ -184,12 +178,6 @@ function createHarness(today: BusinessDate = '2026-12-07') {
     },
     setRecipient: (subjectId: string, employeeId: string | null) => {
       recipientBySubject.set(subjectId, employeeId);
-    },
-    setNonWorkingDates: (dates: Set<BusinessDate>) => {
-      nonWorkingDates = dates;
-    },
-    setLateInvoiceDays: (days: number) => {
-      lateInvoiceDays = days;
     },
   };
 }
@@ -312,24 +300,24 @@ describe('InvoiceTaskSweepService', () => {
     expect([...h.tasks.values()][0].subjectKind).toBe('REQUEST');
   });
 
-  it('(x) opens one task for UNPAID K4 lot with dueOn computed using non-working dates past today', async () => {
+  it('(x) opens one task per unpaid K4 lot returned by source.unpaidLots and reopens ENDED K4 lot when UNPAID again (H1)', async () => {
     const h = createHarness('2026-12-07');
-    h.setLateInvoiceDays(95);
-    h.setNonWorkingDates(new Set(['2026-12-09']));
-    h.setLots([
-      {
-        id: 'lot-1',
-        planId: 'plan-k4',
-        purpose: 'STOCK',
-        requestId: null,
-        responsibleItAdminEmployeeId: IT_A,
-        purchasedOn: '2026-12-07',
-      },
-    ]);
+    h.setLots([{ lotId: 'lot-1', planId: 'plan-k4', purchasedOn: '2026-12-07', dueOn: '2026-12-14' }]);
 
     expect((await h.service.sweep()).opened).toBe(1);
-    expect([...h.tasks.values()][0]).toMatchObject({ subjectKind: 'LICENSE_LOT', dueOn: '2026-12-14' });
-    expect(h.operatingParameters.getNonWorkingDates).toHaveBeenCalledWith('2026-12-07', '2027-04-21');
+    const taskId = [...h.tasks.keys()][0];
+    expect(h.tasks.get(taskId)).toMatchObject({ subjectKind: 'LICENSE_LOT', dueOn: '2026-12-14' });
+
+    const key: InvoicePeriodKey = { kind: 'LICENSE_LOT', subjectId: 'lot-1', paymentDate: '2026-12-07' };
+    h.setLots([]);
+    h.setPeriodState(key, 'NOT_OWED');
+    expect((await h.service.sweep()).closed).toBe(1);
+    expect(h.tasks.get(taskId)).toMatchObject({ state: 'DONE', closedReason: 'ENDED' });
+
+    h.setPeriodState(key, 'UNPAID');
+    expect((await h.service.sweep()).reopened).toBe(1);
+    expect(h.tasks.get(taskId)).toMatchObject({ state: 'OPEN', closedReason: null });
+    expect(h.auditEvents.some((e) => e.action === 'INVOICE_TASK.REOPENED')).toBe(true);
   });
 
   it('(xi) does not open task if period became COVERED inside the opening transaction (R-18)', async () => {

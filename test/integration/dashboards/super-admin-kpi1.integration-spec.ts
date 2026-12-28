@@ -1,0 +1,131 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
+import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
+import { InvoiceHarness } from '../../support/invoice-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
+import { lineWorld } from '../../support/w3-lines-world';
+
+const h = new InvoiceHarness();
+const M = 1_000_000;
+
+interface SuperAdminOverviewWire {
+  kpi1: {
+    year: number;
+    ratioBp: number | null;
+    departmentMinor: string;
+    withoutCostCenterMinor: string;
+    poolMinor: string;
+  };
+}
+
+interface SummaryWire {
+  year: number;
+  totals: Record<string, { spent: { amount: string } }>;
+  seatMonthsWithoutCostCenter: { amount: string } | null;
+  sharedPoolUnallocated: { amount: string } | null;
+}
+
+describe('Super Admin KPI-1 matches Budget summary split (integration, real PostgreSQL; VD-I6)', () => {
+  beforeAll(async () => {
+    await h.start();
+    await h.withApprover();
+  }, 240000);
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  afterAll(async () => {
+    await h.stop();
+  }, 120000);
+
+  it('VD-I6: computes ratioBp and P/C/K consistent with GET /budgets/summary, and returns null ratioBp for an empty year', async () => {
+    const month = `${h.year}-11-01`;
+    // Populate P = 92M (department spent), C = 2M (seat-month on bare department without Cost Center), K = 6M (pool idle seats).
+    const unit = await h.departmentWithHead('KPI1-D');
+    await h.budgetFor(unit, { total: 150 * M, spent: 92 * M });
+
+    const bareDept = await h.bareDepartment();
+    const runner = h.ctx.app.get(TransactionRunner, { strict: false });
+    const organization = h.ctx.app.get(OrganizationApi, { strict: false });
+    const noCcEmp = await runner.run((tx) =>
+      organization.createEmployeeWithPlacement(tx, {
+        organizationId: h.seed.organizationId,
+        employeeCode: 'KPI1-NOCC',
+        fullName: 'No Cost Center Holder',
+        employmentType: 'STAFF',
+        hireDate: month,
+        memberSince: month,
+        departmentId: bareDept.id,
+        jobTitle: null,
+      }),
+    );
+
+    const world = await lineWorld(h.ctx.sql);
+    const { vendorId, workspaceId } = await world.vendor('KPI1 Vendor');
+
+    const noCcPlan = await world.plan(vendorId, 'KPI1 NoCC Plan');
+    const noCcSub = await world.period(noCcPlan, workspaceId, {
+      quantity: 4,
+      startDate: month,
+      endDate: `${h.year + 1}-10-31`,
+    });
+    const noCcLine = await world.line(noCcSub, workspaceId, noCcPlan, { ledgerOpenedOn: month });
+    await world.adjust(noCcLine, month, 4);
+    await h.ctx.sql.query(`UPDATE subscription_lines SET monthly_unit_price_minor = $2 WHERE id = $1`, [
+      noCcLine,
+      2 * M,
+    ]);
+    await h.ctx.sql.query(
+      `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+         account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id, granted_on)
+       VALUES ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, 'nocc@acme.vn', 'nocc@acme.vn', $6::date, 'ACTUAL', $7, $6::date)`,
+      [randomUUID(), h.seed.organizationId, noCcPlan, noCcSub, noCcEmp.id, month, h.it1.appUserId],
+    );
+
+    await h.ctx.app.get(SeatMonthService, { strict: false }).chargeMonth(month);
+
+    const dashboardRes = await request(h.server())
+      .get('/api/v1/dashboards/super-admin')
+      .set('Authorization', `Bearer ${h.admin}`)
+      .expect(200);
+    const summaryRes = await request(h.server())
+      .get(`/api/v1/budgets/summary?year=${h.year}`)
+      .set(h.as(h.finance))
+      .expect(200);
+
+    const kpi1 = h.dataOf<SuperAdminOverviewWire>(dashboardRes).kpi1;
+    const summary = h.dataOf<SummaryWire>(summaryRes);
+
+    expect(kpi1).toEqual({
+      year: h.year,
+      ratioBp: 9200,
+      departmentMinor: '92000000',
+      withoutCostCenterMinor: '2000000',
+      poolMinor: '6000000',
+    });
+    expect(kpi1.departmentMinor).toBe(summary.totals[h.reporting].spent.amount);
+    expect(kpi1.withoutCostCenterMinor).toBe(summary.seatMonthsWithoutCostCenter?.amount);
+    expect(kpi1.poolMinor).toBe(summary.sharedPoolUnallocated?.amount);
+
+    // Empty year -> denominator is 0 -> ratioBp is null.
+    const spy = pretendBusinessToday(h.ctx.app, `${h.year + 5}-06-15`);
+    try {
+      const emptyRes = await request(h.server())
+        .get('/api/v1/dashboards/super-admin')
+        .set('Authorization', `Bearer ${h.admin}`)
+        .expect(200);
+      expect(h.dataOf<SuperAdminOverviewWire>(emptyRes).kpi1).toEqual({
+        year: h.year + 5,
+        ratioBp: null,
+        departmentMinor: '0',
+        withoutCostCenterMinor: '0',
+        poolMinor: '0',
+      });
+    } finally {
+      spy.mockRestore();
+    }
+  });
+});

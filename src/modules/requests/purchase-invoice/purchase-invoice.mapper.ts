@@ -218,6 +218,7 @@ export function toMissingPeriod(
     linkKind: row.link.kind,
     requestId: row.link.kind === 'REQUEST' ? row.link.requestId : null,
     subscriptionId: row.link.kind === 'SUBSCRIPTION' ? row.link.subscriptionId : null,
+    licenseLotId: row.link.kind === 'LICENSE_LOT' ? row.link.licenseLotId : null,
     label: row.label,
     servicePeriodMonth: monthOf(row.serviceMonth),
     periodIndex: row.periodIndex,

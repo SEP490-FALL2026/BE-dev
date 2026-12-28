@@ -255,6 +255,30 @@ export class BudgetFactsService {
   }
 
   /**
+   * Like `requireHeadOfAnyUnit`, also accepting an upcoming head period for an active department with an active Cost Center (#113),
+   * strictly for declaring and completing draft `PROPOSAL` attachments.
+   */
+  async requireHeadOrFutureHeadOfAnyUnit(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<void> {
+    const units = await this.headedUnitsFor(employeeId, today, undefined, tx);
+    if (units.some((unit) => unit.costCenter?.inUse)) return;
+    const upcoming = (await this.organizationReads.headPeriodsFrom(employeeId, today, tx)).filter(
+      (period) => period.timing === 'UPCOMING',
+    );
+    const briefs =
+      upcoming.length > 0
+        ? (
+            await this.organizationReads.getDepartmentBriefs(
+              [...new Set(upcoming.map((period) => period.departmentId))],
+              tx,
+            )
+          ).filter((dept) => dept.active)
+        : [];
+    if (units.length === 0 && briefs.length === 0) throw new BudgetNotYourCostCenterError();
+    if (briefs.some((dept) => dept.costCenterActive)) return;
+    throw new FinanceSetupIncompleteError(units[0]?.departmentId ?? briefs[0].id);
+  }
+
+  /**
    * Whether the person heads a department that has no Cost Center in use and the Cost Center is one that department had: the head
    * still owns what was sent for it, and `send` tells them the setup is incomplete instead of that the proposal does not exist.
    */

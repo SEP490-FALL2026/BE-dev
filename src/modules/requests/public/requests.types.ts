@@ -120,3 +120,27 @@ export interface TransferReleasePreviewInput {
 export interface TransferReleaseResult {
   released: { currency: string; amountMinor: bigint }[];
 }
+
+/** One submitted request concerning an employee for personal-data export, hiding other people and reviewer remarks. */
+export interface PersonalRequest {
+  id: string;
+  type: 'GRANT' | 'SERVICE_ACCOUNT' | 'RENEWAL' | 'GROUP_GRANT';
+  applicationName: string;
+  planName: string;
+  state: string;
+  submittedAt: string;
+  myRole: 'REQUESTER' | 'BENEFICIARY';
+  businessReason: string | null;
+}
+
+/** Brief summary of an open spend-approval step for the spending-approver dashboard. */
+export interface SpendApprovalBrief {
+  stepId: string;
+  requestId: string;
+  type: string;
+  assignedAt: string | null;
+  dueOn: BusinessDate | null;
+  overdue: boolean;
+  amountMinor: bigint | null;
+  currency: string | null;
+}
