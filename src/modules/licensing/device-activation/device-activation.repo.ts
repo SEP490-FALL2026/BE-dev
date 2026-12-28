@@ -418,4 +418,31 @@ export class DeviceActivationRepo {
     for (const row of rows) result.get(row.deviceId)?.push(row.planId);
     return result;
   }
+
+  /** Open machine activations (`DEVICE_KEY` / `DEVICE_BUNDLED`) for `deviceIds`, omitting key codes. */
+  async openRightsOfDevices(
+    deviceIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<
+    Array<{ deviceId: string; planId: string; bindingKind: 'DEVICE_KEY' | 'DEVICE_BUNDLED'; activatedOn: BusinessDate }>
+  > {
+    if (deviceIds.length === 0) return [];
+    const rows = await (tx ?? this.prisma).deviceActivation.findMany({
+      where: { deviceId: { in: [...deviceIds] }, deactivatedAt: null },
+      select: {
+        deviceId: true,
+        planId: true,
+        activatedOn: true,
+        licenseKeyId: true,
+      },
+      orderBy: [{ activatedOn: 'asc' }, { id: 'asc' }],
+    });
+
+    return rows.map((row) => ({
+      deviceId: row.deviceId,
+      planId: row.planId,
+      bindingKind: row.licenseKeyId !== null ? 'DEVICE_KEY' : 'DEVICE_BUNDLED',
+      activatedOn: fromDateColumn(row.activatedOn),
+    }));
+  }
 }

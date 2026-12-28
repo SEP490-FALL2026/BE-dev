@@ -116,7 +116,7 @@ export class BudgetAttachmentCompletionService {
     }
     // The same question as the declaration asked: a person who no longer answers for a unit completes nothing for a proposal.
     if (record.target === 'PROPOSAL') {
-      await this.facts.requireHeadOfAnyUnit(actor.employeeId, await this.facts.today(new Date()));
+      await this.facts.requireHeadOrFutureHeadOfAnyUnit(actor.employeeId, await this.facts.today(new Date()));
     }
     if (record.target === 'ADJUSTMENT_REQUEST' || record.target === 'REVIEW_EXPLANATION') {
       if (!actor.roles.includes('MANAGER')) {

@@ -63,6 +63,7 @@ import { RequestableSoftwareRepo } from './requestable-software/requestable-soft
 import { RequestableSoftwareService } from './requestable-software/requestable-software.service';
 import { ProvisioningEvidenceDocumentService } from './contract/provisioning-evidence-document.service';
 import { EvidenceDocumentService } from './contract/contract-evidence.service';
+import { EvidenceExpiryService } from './contract/evidence/evidence-expiry.service';
 import { EvidenceFileQueryService } from './contract/evidence/contract-evidence-query.service';
 import { EvidenceFilesController } from './contract/evidence/evidence-files.controller';
 import { SeatTargetService } from './subscription/seat-target.service';
@@ -262,6 +263,7 @@ import { WorkspacesController } from './workspace/workspaces.controller';
     SeatTargetService,
     ProvisioningEvidenceDocumentService,
     EvidenceDocumentService,
+    EvidenceExpiryService,
     EvidenceFileQueryService,
     EvidenceReadAccess,
     SeatOccupancyHook,

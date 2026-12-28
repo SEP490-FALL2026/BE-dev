@@ -253,6 +253,29 @@ export class SpendStepRepo {
 
     return rows.map((row) => row.id);
   }
+
+  /** All open spend steps assigned to `employeeId`, oldest assigned first, for the spending-approver dashboard. */
+  async openSpendOverview(employeeId: string) {
+    return this.prisma.accessRequestStep.findMany({
+      where: openSpendWhere(employeeId),
+      orderBy: [{ assignedAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        requestId: true,
+        createdAt: true,
+        assignedAt: true,
+        slaWorkingDays: true,
+        request: {
+          select: {
+            type: true,
+            budgetYear: true,
+            amountMinor: true,
+            amountCurrency: true,
+          },
+        },
+      },
+    });
+  }
 }
 
 /** The spend steps that wait for a person: given to them and pending. One filter for the queue, its summary and its check. */

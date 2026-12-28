@@ -51,6 +51,10 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     vi: 'Chính sách không có phiên bản đã xuất bản với số phiên bản này.',
     en: 'The policy has no published version with this number.',
   },
+  'PERSONAL_DATA.RATE_LIMITED': {
+    vi: 'Bạn đã tải tệp dữ liệu cá nhân quá 5 lần trong 24 giờ. Vui lòng thử lại sau {retryAfterSeconds} giây.',
+    en: 'Personal data export limit reached (5 times per 24 hours). Retry after {retryAfterSeconds} seconds.',
+  },
 };
 
 /** Localized success texts for Wave-6 added and changed endpoints. */

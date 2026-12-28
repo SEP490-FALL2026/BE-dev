@@ -408,3 +408,10 @@ export interface ActiveUnplacedWorkDesignation {
 export function unplacedWorkKey(workKind: UnplacedWorkKind, workId: string): string {
   return `${workKind}:${workId}`;
 }
+
+/** One placement span of an employee for `GET /me/personal-data`. */
+export interface PersonalPlacement {
+  departmentName: string;
+  validFrom: BusinessDate;
+  validTo: BusinessDate | null;
+}

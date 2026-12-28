@@ -640,3 +640,12 @@ export interface CompletedInPlaceSwitch {
     expectedEndDate: BusinessDate | null;
   };
 }
+
+/** An open K4 activation bound to a device currently held by the caller, without exposing key codes (`QĐ-116p`). */
+export interface PersonalDeviceRight {
+  deviceId: string;
+  applicationName: string;
+  planName: string;
+  bindingKind: 'DEVICE_KEY' | 'DEVICE_BUNDLED';
+  activatedOn: BusinessDate;
+}

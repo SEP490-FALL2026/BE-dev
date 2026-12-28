@@ -8,6 +8,7 @@ import { accountGroupOf, type AccountFacts, type AccountGroup } from '../account
 import { AccountOwnershipService } from '../account-usage/account-ownership.service';
 import { AI_TOOL_EXPERIMENTAL } from '../allowlist/allowlist.policy';
 import { UsageOverviewScopeService } from '../usage-overview/usage-overview-scope.service';
+import type { PersonalUsageDay } from '../public/usage-evidence.types';
 import { AiUsageAccountRepo, type UsageAccountDayRow } from './ai-usage-account.repo';
 import { AiUsageRepo, type UsageDayRow, type UsageFilter } from './ai-usage.repo';
 
@@ -95,6 +96,29 @@ export class AiUsageQueryService {
     const { items, total } = await this.readPage({ deviceId, registrationIds, from: query.from, to: query.to }, query);
 
     return { items: items.map(({ wire }) => wire), pagination: paginationOf(query.page, query.pageSize, total) };
+  }
+
+  /** All collected AI usage days (and per-account breakdown) on machines `employeeId` held, for personal-data export. */
+  async collectedDaysOf(employeeId: string, tx?: DbTx): Promise<PersonalUsageDay[]> {
+    const registrationIds = await this.devices.registrationIdsOfHolders([employeeId], tx);
+    if (registrationIds.length === 0) return [];
+    const read = async (client: DbTx): Promise<PersonalUsageDay[]> => {
+      const rows = await this.usage.allOfRegistrations(registrationIds, client);
+      if (rows.length === 0) return [];
+      const accountsByDay = await this.classifyAccounts(client, rows);
+      return rows.map((row) => {
+        const date = fromDateColumn(row.usageDate);
+        return {
+          date,
+          tool: row.tool,
+          responses: row.responses,
+          totalTokens: row.totalTokens,
+          accounts: accountsByDay.get(dayKey(row.registrationId, row.tool, date)) ?? [],
+        };
+      });
+    };
+
+    return tx ? read(tx) : this.usage.inRepeatableRead(read);
   }
 
   private async readPage(filter: UsageFilter, query: UsageQuery) {
