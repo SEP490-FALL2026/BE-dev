@@ -28,6 +28,7 @@ import { IntakeRejectionController } from './intake-gate/intake-rejection.contro
 import { IntakeRejectionQueryService } from './intake-gate/intake-rejection-query.service';
 import { IntakeRejectionRepo } from './intake-gate/intake-rejection.repo';
 import { UsageEvidenceRepo } from './usage-evidence/usage-evidence.repo';
+import { ServingWorkspaceService } from './usage-evidence/serving-workspace.service';
 import { UsageEvidenceService } from './usage-evidence/usage-evidence.service';
 import { IdentityController } from './identity/identity.controller';
 import { IdentityQueryService } from './identity/identity-query.service';
@@ -47,6 +48,7 @@ import { VendorImportRepo } from './vendor-import/vendor-import.repo';
 import { VendorImportService } from './vendor-import/vendor-import.service';
 import { VendorImportMatchService } from './vendor-import/match/vendor-import-match.service';
 import { VendorImportPreviewService } from './vendor-import/preview/vendor-import-preview.service';
+import { ImportWorkspaceService } from './vendor-import/workspace/import-workspace.service';
 import { VendorSourceContractController } from './vendor-source/vendor-source-contract.controller';
 import { VendorSourceController } from './vendor-source/vendor-source.controller';
 import { VendorSourceQueryService } from './vendor-source/vendor-source-query.service';
@@ -160,6 +162,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     VendorImportQueryService,
     VendorImportMatchService,
     VendorImportPreviewService,
+    ImportWorkspaceService,
     VendorImportConfirmationService,
     VendorImportWriteService,
     VendorImportPeopleService,
@@ -167,6 +170,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     UsageImportListeners,
     CollectorUsageListeners,
     UsageEvidenceRepo,
+    ServingWorkspaceService,
     UsageEvidenceService,
     UsageEvidenceApi,
     UsageOutOfProcessApi,

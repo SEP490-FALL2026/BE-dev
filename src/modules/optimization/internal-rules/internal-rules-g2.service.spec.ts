@@ -22,6 +22,7 @@ const makeSeat = (overrides: Partial<RuleSeat> = {}): RuleSeat => ({
   planId: 'plan-1',
   applicationId: 'app-1',
   subscriptionId: 'sub-1',
+  workspaceId: null,
   owningDepartmentId: 'dept-1',
   provisioningType: 'K2',
   pricingModel: 'PER_SEAT',

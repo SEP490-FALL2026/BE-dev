@@ -80,7 +80,7 @@ export class UsageRulesService {
   private async application(run: UsageRunContext, applicationId: string, seats: readonly RuleSeat[]): Promise<void> {
     try {
       const app = await this.context.applicationOf(run, applicationId, seats);
-      if (app.verdict.kind === 'STALE') await this.stale.tell(run, applicationId, app.verdict.staleSources);
+      await this.stale.tellForApplication(run, app);
       for (const seat of seats) await this.seat(run, app, seat);
     } catch (error) {
       run.tally.failed();

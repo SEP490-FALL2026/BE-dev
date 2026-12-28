@@ -1,6 +1,10 @@
+import request from 'supertest';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subscription-period.api';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { departmentInCharge } from '../../support/department-in-charge';
 import type { ApiAccount } from '../../support/api-accounts';
-import { buildActivatedAccount } from '../../support/builders/account.builder';
+import { buildActivatedAccount, principalOf } from '../../support/builders/account.builder';
 import { declareSubscription } from '../../support/builders/catalog.builder';
 import { RevocationHarness } from '../../support/revocation-harness';
 
@@ -74,10 +78,19 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
     await h.stop();
   });
 
-  it('BR-MF1-09a (AC-2): refuses a purchase while the pool has free seats of the plan, even in another subscription of it, and keeps the refusal', async () => {
+  it('VD-I1e refuses a purchase when a second period in the same workspace has two free seats', async () => {
     const full = await k2(1);
     await h.seat({ subscriptionId: full.subscriptionId }, code());
     const spare = await another(full.planId, { ...priced, purchasedQuantity: 2 });
+    await h.ctx.sql.query(
+      `UPDATE subscription_lines SET closed_reason = 'RENEWED', closed_on = $2::date WHERE subscription_id = $1`,
+      [spare, h.inDays(10)],
+    );
+    await h.ctx.sql.query(
+      `UPDATE subscriptions s SET workspace_id = active.workspace_id FROM subscriptions active
+       WHERE s.id = $1 AND active.id = $2`,
+      [spare, full.subscriptionId],
+    );
     const before = await rows();
     const requestId = h.gate.grantable(person(), full.planId);
 
@@ -97,6 +110,90 @@ describe('the purchase recorded with a grant from the shared pool (integration, 
         after: { requestId, planId: full.planId, freeSeats: 2, subscriptionIds: [spare] },
       },
     ]);
+  });
+
+  it('VD-I1d buys a seat in a full workspace while another workspace has a seat free', async () => {
+    const full = await k2(1);
+    await h.seat({ subscriptionId: full.subscriptionId }, code());
+    const spare = await another(full.planId, { ...priced, purchasedQuantity: 1 });
+    const created = await h
+      .grant({
+        requestId: await h.realGrantable(person(), full.planId),
+        subscriptionId: full.subscriptionId,
+        purchase: {},
+      })
+      .expect(201);
+
+    expect(h.dataOf<{ task: { purchase: unknown } }>(created).task.purchase).toMatchObject({ kind: 'POOL_TOP_UP' });
+    expect(await quantityOf(full.subscriptionId)).toBe(2);
+    expect(await quantityOf(spare)).toBe(1);
+  });
+
+  const purchaseForTask = async (
+    subscriptionId: string,
+    beneficiaryEmployeeId: string,
+    requestId: string,
+    taskId: string,
+  ) => {
+    const result = await h.ctx.sql.query<{ id: string }>(
+      'SELECT id FROM subscription_lines WHERE subscription_id = $1',
+      [subscriptionId],
+    );
+    const evidenceId = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'SEAT_CHANGE_EVIDENCE',
+    });
+    return request(h.server())
+      .post(`/api/v1/subscription-lines/${result.rows[0].id}/purchases`)
+      .set(h.as(h.it1))
+      .send({
+        purchasedOn: h.today(),
+        items: [{ requestId, beneficiaryEmployeeId, taskId }],
+        evidenceDocumentIds: [evidenceId],
+      });
+  };
+
+  it.each([false, true])('VD-I1f judges free seats only in the purchase workspace (other: %s)', async (buyInOther) => {
+    const own = await k2(1);
+    const other = await another(own.planId, { ...priced, purchasedQuantity: 1 });
+    const beneficiary = person();
+    const requestId = await h.realGrantable(beneficiary, own.planId);
+    const grant = await h.grant({ requestId, subscriptionId: own.subscriptionId }).expect(201);
+    const { task } = h.dataOf<{ task: { id: string } }>(grant);
+    const response = await purchaseForTask(buyInOther ? other : own.subscriptionId, beneficiary, requestId, task.id);
+
+    expect(response.status).toBe(buyInOther ? 409 : 201);
+    if (buyInOther) expect(h.codeOf(response)).toBe('SEAT_PURCHASE.STOCK_AVAILABLE');
+    expect(await quantityOf(own.subscriptionId)).toBe(buyInOther ? 1 : 2);
+    expect(await quantityOf(other)).toBe(1);
+  });
+
+  it('VD-I1g purchases for a queued grant on the preceding period of the same workspace', async () => {
+    const old = await k2(1);
+    const beneficiary = person();
+    const requestId = await h.realGrantable(beneficiary, old.planId);
+    const granted = await h.grant({ requestId, subscriptionId: old.subscriptionId }).expect(201);
+    const { task } = h.dataOf<{ task: { id: string } }>(granted);
+    const catalog = h.ctx.app.get(SubscriptionPeriodApi);
+    const actor = await principalOf(h.ctx, h.it1.accessToken);
+    const { subscriptionId: current } = await h.ctx.app.get(TransactionRunner).run((tx) =>
+      catalog.recordNextPeriod(tx, actor, {
+        previousSubscriptionId: old.subscriptionId,
+        billingCycle: 'MONTHLY',
+        startDate: h.inDays(-2),
+        purchasedQuantity: 1,
+        unitPrice: priced.unitPrice,
+        autoRenew: false,
+        allowsMidTermReduction: false,
+        carrySeats: [],
+      }),
+    );
+    await h.seat({ subscriptionId: current }, code());
+
+    const response = await purchaseForTask(current, beneficiary, requestId, task.id);
+    expect(response.status === 201 ? 201 : h.codeOf(response)).toBe(201);
+    expect(await quantityOf(current)).toBe(2);
   });
 
   it('BR-MF1-09a (AC-2): refuses a purchase while the subscription named itself has free seats', async () => {

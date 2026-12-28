@@ -56,7 +56,7 @@ export class SeatPurchaseItemNotPendingError extends Error {
   }
 }
 
-/** Requested seat count exceeds remaining need `pending - free` (`SEAT_PURCHASE.STOCK_AVAILABLE`). */
+/** Requested seat count exceeds remaining need `pending - free` in this workspace (`SEAT_PURCHASE.STOCK_AVAILABLE`). */
 export class SeatPurchaseStockAvailableError extends Error {
   constructor(readonly free: number) {
     super(`Cannot buy more seats than needed beyond the ${free} free seat(s) already available in the pool.`);
