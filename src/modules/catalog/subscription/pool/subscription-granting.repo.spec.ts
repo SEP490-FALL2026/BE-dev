@@ -1,4 +1,5 @@
 import type { PrismaService } from '../../../../infrastructure/database/prisma.service';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { SubscriptionLineSeatsService } from '../../subscription-line/subscription-line-seats.service';
 import { SubscriptionGrantingRepo } from '../subscription-granting.repo';
 
@@ -71,6 +72,27 @@ const K2_PLAN = (id: string, name: string) => ({
   name,
   provisioningType: 'K2' as const,
   application: { id: 'app-1', name: 'Claude', logoUrl: null },
+});
+
+it('L #40 only reads active subscriptions that have not ended or been taken over', async () => {
+  const { repo, tx } = createRepo({ plans: [], lines: [], ledgerSeatsByLine: {} });
+  await expect(repo.grantingOn(DAY, tx as unknown as DbTx)).resolves.toEqual([]);
+  expect(tx.subscription.findMany).toHaveBeenCalledWith(
+    expect.objectContaining({
+      where: {
+        status: 'ACTIVE',
+        AND: [
+          {
+            OR: [
+              { renewedBy: null },
+              { renewedBy: { is: { OR: [{ status: { not: 'ACTIVE' } }, { startDate: { gt: new Date(DAY) } }] } } },
+            ],
+          },
+          { OR: [{ endDate: null }, { endDate: { gte: new Date(DAY) } }] },
+        ],
+      },
+    }),
+  );
 });
 
 describe('SubscriptionGrantingRepo.pageStockPlans — Task 4 (LIVE-01): reads K2 seats from serving lines and seat ledger', () => {

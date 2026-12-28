@@ -1,5 +1,15 @@
 # Tiến độ Đợt 6 — lát L
 
+## L #40–42
+
+- #40 khóa điều kiện truy vấn thuê bao đang cấp ghế. Bộ ca trách nhiệm nguồn cũng kiểm IT Admin không còn dùng được và kết quả `null`.
+- #41 kiểm chọn tác vụ thu hồi quá hạn, quy tắc phân luồng thông báo, audit khi ghi mới, lịch quét và việc chuyển cờ từ điều chuyển sang nghỉ dài.
+- #42 các phép thử đơn vị phát hiện đủ M08–M10, M56–M58, M62 và M73–M75. M62 mô phỏng trạng thái đổi giữa lượt đọc danh sách và lượt khóa hàng. Đã khôi phục từng tệp mã sau mỗi phép thử.
+
+## L #82
+
+PostgreSQL và HTTP cục bộ với tài khoản NV-SA từ bộ dữ liệu cài đặt demo. Sau khi đẩy ngày nghiệp vụ thêm ba ngày, 200 trên 200 lần đăng nhập trả HTTP 200. Không tái hiện lỗi 500. Đã bỏ tệp chạy kiểm chứng tạm khỏi worktree.
+
 ## L #83, #104 và #110
 
 - #83 thêm thuê bao Canva Business cam kết 12 tháng. Giá fixture năm là 12 lần giá tháng 625.000 đồng và kỳ gia hạn cách ngày seed 365 ngày. Ca seed trên PostgreSQL kiểm thuê bao năm, HR Portal K5, tài khoản đang dùng ChatGPT Plus và chi phí ghế ở nhiều phòng.

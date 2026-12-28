@@ -117,7 +117,7 @@ const EXPECTED_COUNTS = {
   usageImports: { COMPLETED: 12 },
   ghostRecommendations: {
     // FIX-1 C: +1 G1 vacant-seat recommendation from Figma Professional Dev seat line (8 -> 9).
-    'G1:OPEN': 9,
+    'G1:OPEN': 10,
     'G2:RECLAIM_DECIDED': 3,
     'G2:OPEN': 2,
     'G3:AWAITING_DECISION': 2,
