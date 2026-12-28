@@ -10,6 +10,7 @@ import { usageImportResultJson } from './vendor-import-result.json';
 import { usageImportRowCellsJson } from './vendor-import-row-cells.json';
 import { usageImportRowErrorsJson } from './vendor-import-row-errors.json';
 import { usageImportSummaryJson } from './vendor-import-summary.json';
+import { effectiveWorkspaceOf } from './workspace/import-workspace.policy';
 import {
   CHUNK_SIZE,
   type CoverageBasis,
@@ -33,6 +34,7 @@ const toRecord = (row: Row): ImportRecord => ({
   id: row.id,
   organizationId: row.organizationId,
   sourceId: row.sourceId,
+  workspaceId: row.workspaceId,
   rosterImportId: row.rosterImportId,
   format: row.format,
   status: row.status,
@@ -68,6 +70,7 @@ const toStoredRow = (row: Prisma.UsageImportRowGetPayload<object>): StoredRow =>
 interface RawListRow {
   id: string;
   source_id: string;
+  workspace_id: string | null;
   source_name: string;
   application_id: string;
   status: ImportListRow['status'];
@@ -87,6 +90,7 @@ interface RawListRow {
 const toListRow = (row: RawListRow): ImportListRow => ({
   id: row.id,
   sourceId: row.source_id,
+  workspaceId: row.workspace_id,
   sourceName: row.source_name,
   applicationId: row.application_id,
   status: row.status,
@@ -121,6 +125,7 @@ export class VendorImportRepo {
     input: {
       organizationId: string;
       sourceId: string;
+      workspaceId: string | null;
       rosterImportId?: string;
       format: ImportFormat;
       window: { from: BusinessDate; to: BusinessDate; basis: CoverageBasis };
@@ -135,6 +140,7 @@ export class VendorImportRepo {
       data: {
         organizationId: input.organizationId,
         sourceId: input.sourceId,
+        workspaceId: input.workspaceId,
         rosterImportId: input.rosterImportId ?? null,
         format: input.format,
         coverageFrom: toDateColumn(input.window.from),
@@ -176,7 +182,7 @@ export class VendorImportRepo {
   async rosterCandidate(id: string, tx?: DbTx): Promise<RosterCandidate | null> {
     const row = await (tx ?? this.prisma).usageImport.findUnique({
       where: { id },
-      select: { status: true, coverageTo: true, source: true },
+      select: { status: true, coverageTo: true, workspaceId: true, source: true },
     });
     if (!row) return null;
     const source = toSourceRecord(row.source);
@@ -186,6 +192,7 @@ export class VendorImportRepo {
       sourceRowMeaning: rowMeaningOf(source.reportShape, source.template, source.capabilities),
       sourceRetired: source.retiredAt !== null,
       applicationId: source.applicationId,
+      workspaceId: row.workspaceId,
       coverageTo: fromDateColumn(row.coverageTo),
     };
   }
@@ -263,7 +270,7 @@ export class VendorImportRepo {
       filter.status ? Prisma.sql`i.status::text = ${filter.status}` : Prisma.sql`true`,
     ];
     const raw = await this.prisma.$queryRaw<RawListRow[]>`
-      SELECT i.id, i.source_id, s.name AS source_name, s.application_id, i.status::text AS status, i.format::text AS format,
+      SELECT i.id, i.source_id, i.workspace_id, s.name AS source_name, s.application_id, i.status::text AS status, i.format::text AS format,
              to_char(i.coverage_from, 'YYYY-MM-DD') AS coverage_from, to_char(i.coverage_to, 'YYYY-MM-DD') AS coverage_to,
              coalesce((i.summary->>'totalRows')::int, 0) AS total_rows, coalesce((i.summary->>'matched')::int, 0) AS matched,
              coalesce((i.summary->>'unmatched')::int, 0) AS unmatched, coalesce((i.summary->>'ambiguous')::int, 0) AS ambiguous,
@@ -285,12 +292,22 @@ export class VendorImportRepo {
   /** The confirmed imports of the source whose windows meet `[from, to]`, other than `exceptId`. */
   async completedOverlapping(
     tx: DbTx,
-    input: { sourceId: string; from: BusinessDate; to: BusinessDate; exceptId: string },
+    input: {
+      sourceId: string;
+      from: BusinessDate;
+      to: BusinessDate;
+      exceptId: string;
+      workspaceId: string | null;
+      serving: readonly { id: string }[];
+    },
   ): Promise<Array<{ id: string; coverageFrom: BusinessDate; coverageTo: BusinessDate }>> {
+    const workspaceId = effectiveWorkspaceOf(input.workspaceId, input.serving);
+    const legacyMatches = effectiveWorkspaceOf(null, input.serving) === workspaceId;
     const rows = await tx.usageImport.findMany({
       where: {
         sourceId: input.sourceId,
         status: 'COMPLETED',
+        OR: legacyMatches ? [{ workspaceId }, { workspaceId: null }] : [{ workspaceId }],
         id: { not: input.exceptId },
         coverageFrom: { lte: toDateColumn(input.to) },
         coverageTo: { gte: toDateColumn(input.from) },

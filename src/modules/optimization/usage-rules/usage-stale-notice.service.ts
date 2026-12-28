@@ -1,9 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
+import { WorkspaceApi } from '../../catalog/public/workspace.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
-import type { UsageRunContext } from './usage-rules.types';
+import { verdictOfSources } from './usage-gates.policy';
+import type { UsageApplicationContext, UsageRunContext } from './usage-rules.types';
+import { sourcesForWorkspace, vendorWithWindows } from './workspace/evidence-workspace.policy';
 
 /**
  * Every vendor report of an application is past a week old: the usable IT Admin responsible for the application
@@ -16,7 +19,34 @@ export class UsageStaleNoticeService {
     private readonly identity: IdentityAccessApi,
     private readonly notifications: NotificationsApi,
     private readonly catalog: CatalogApi,
+    private readonly workspaces: WorkspaceApi,
   ) {}
+
+  async tellForApplication(run: UsageRunContext, app: UsageApplicationContext): Promise<void> {
+    const { servingWorkspaceIds: ids, sources } = app.evidence;
+    if (ids.length === 0) {
+      if (app.verdict.kind === 'STALE') await this.tell(run, app.applicationId, app.verdict.staleSources);
+      return;
+    }
+    const names = ids.length > 1 ? await this.workspaces.namesOf(ids) : new Map<string, string>();
+    for (const id of ids) {
+      const scoped = sourcesForWorkspace(sources, { workspaceId: id }, ids, run.today);
+      const forNotice = scoped.map((source, index) =>
+        source.kind === 'VENDOR' && source.windows.length === 0
+          ? vendorWithWindows(
+              source,
+              sources[index].windows.filter((window) => window.workspaceId === null),
+              run.today,
+            )
+          : source,
+      );
+      const verdict = verdictOfSources(forNotice);
+      if (verdict.kind === 'STALE') {
+        const name = names.get(id);
+        await this.tell(run, app.applicationId, verdict.staleSources, name === undefined ? undefined : { id, name });
+      }
+    }
+  }
 
   async tell(
     run: UsageRunContext,
@@ -27,6 +57,7 @@ export class UsageStaleNoticeService {
       coverage: { to: string } | null;
       ageDays: number | null;
     }>,
+    workspace?: { id: string; name: string },
   ): Promise<void> {
     const recipient = await this.recipientOf(applicationId);
     if (recipient === null) return;
@@ -45,8 +76,9 @@ export class UsageStaleNoticeService {
             coverageTo,
             freshnessDays: source.ageDays ?? 0,
             audience: recipient.audience,
+            ...(workspace ? { workspaceName: workspace.name } : {}),
           },
-          eventKey: `USAGE_SOURCE_STALE:${source.sourceId ?? 'collector'}:${coverageTo}`,
+          eventKey: `USAGE_SOURCE_STALE:${source.sourceId ?? 'collector'}:${coverageTo}${workspace ? `:${workspace.id}` : ''}`,
         });
       });
     }

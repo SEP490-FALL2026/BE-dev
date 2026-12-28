@@ -133,6 +133,7 @@ export interface ImportRecord {
   id: string;
   organizationId: string;
   sourceId: string;
+  workspaceId: string | null;
   rosterImportId: string | null;
   format: ImportFormat;
   status: ImportStatus;
@@ -157,6 +158,7 @@ export interface ImportRecord {
 export interface ImportView {
   id: string;
   sourceId: string;
+  workspaceId: string | null;
   rosterImportId: string | null;
   format: ImportFormat;
   status: ImportStatus;
@@ -175,6 +177,7 @@ export interface RosterCandidate {
   sourceRowMeaning: RowMeaning;
   sourceRetired: boolean;
   applicationId: string;
+  workspaceId: string | null;
   coverageTo: BusinessDate;
 }
 
@@ -182,6 +185,7 @@ export interface RosterCandidate {
 export interface ImportListRow {
   id: string;
   sourceId: string;
+  workspaceId: string | null;
   sourceName: string;
   applicationId: string;
   status: ImportStatus;

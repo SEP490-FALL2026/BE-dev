@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { WorkspaceRepo } from '../workspace/workspace.repo';
 import { WorkspaceViewService } from '../workspace/workspace-view.service';
@@ -22,6 +23,14 @@ export class WorkspaceApi {
 
   workspaceIdsOfSubscriptions(ids: readonly string[], tx?: DbTx): Promise<Map<string, string | null>> {
     return this.repo.idsOfSubscriptions(ids, tx);
+  }
+
+  servingOfApplication(
+    applicationId: string,
+    today: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Array<{ id: string; name: string }>> {
+    return this.repo.servingOfApplication(applicationId, today, tx);
   }
 
   /** Display names of these workspaces, in one read. */

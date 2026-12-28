@@ -34,6 +34,7 @@ import {
   type SeatStatus,
   type SourceVerdict,
 } from './usage-gates.policy';
+import { sourcesForWorkspace } from './workspace/evidence-workspace.policy';
 import { UsageNegationService } from './usage-negation.service';
 import { UsageRulesRepo } from './usage-rules.repo';
 import type { LeaveSpan, UsageApplicationContext, UsageRunContext } from './usage-rules.types';
@@ -114,10 +115,11 @@ export class UsageRulesSeatService {
         { applicationId: app.applicationId, employeeIds: [seat.employeeId], asOf: run.today },
         tx,
       );
+      const sources = sourcesForWorkspace(evidence.sources, seat, evidence.servingWorkspaceIds, run.today);
       const freshApp: UsageApplicationContext = {
         ...app,
-        evidence,
-        verdict: verdictOfSources(evidence.sources),
+        evidence: { ...evidence, sources },
+        verdict: verdictOfSources(sources),
       };
 
       return this.judge({ tx, run, app: freshApp, seat, gate, usableOn, leaves });

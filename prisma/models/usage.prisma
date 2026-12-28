@@ -306,6 +306,7 @@ model UsageImport {
   organizationId       String             @map("organization_id") @db.Uuid
   sourceId             String             @map("source_id") @db.Uuid
   rosterImportId       String?            @map("roster_import_id") @db.Uuid
+  workspaceId          String?            @map("workspace_id") @db.Uuid
   format               UsageImportFormat
   status               UsageImportStatus  @default(PREVIEW)
   coverageFrom         DateTime           @map("coverage_from") @db.Date
@@ -328,10 +329,12 @@ model UsageImport {
   source          UsageSource        @relation(fields: [sourceId], references: [id], onDelete: Restrict)
   rosterImport    UsageImport?       @relation("UsageImportRoster", fields: [rosterImportId], references: [id], onDelete: Restrict)
   rosteredImports UsageImport[]      @relation("UsageImportRoster")
+  workspace       Workspace?         @relation(fields: [workspaceId], references: [id], onDelete: Restrict)
   rows            UsageImportRow[]
   days            UsageActivityDay[]
 
   @@index([sourceId, status])
+  @@index([sourceId, workspaceId, status])
   @@map("usage_imports")
 }
 
