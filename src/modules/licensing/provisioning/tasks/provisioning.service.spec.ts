@@ -4,7 +4,7 @@ import { ProvisioningTaskNotFoundError } from '../../public/licensing.errors';
 import { unplacedWorkKey } from '../../../organization/public/organization.types';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
 import { ProvisioningGrantService } from './provisioning-grant.service';
-import { ProvisioningService } from './provisioning.service';
+import { ProvisioningService } from './provisioning-tasks.service';
 
 const ACTOR: AuthenticatedPrincipal = {
   subject: 'app-it',
@@ -209,7 +209,7 @@ describe('ProvisioningService.complete evidence audit', () => {
       { write: () => Promise.resolve([]) } as never,
       {} as never,
     );
-    await service.complete(ACTOR, 'task', { evidence: 'done' });
+    await service.complete(ACTOR, 'task', { expected: 'seat-completion', evidence: 'done' });
     expect(after).toMatchObject({ status: 'COMPLETED', evidenceDocumentIds: [] });
   });
 });

@@ -131,7 +131,7 @@ describe('RequestsDashboardApi facts agree with source lists (integration, real 
       await h.decide(done.id, { decision: 'APPROVE' }, u.head.account).expect(200);
       const task = h.dataOf<{ task: { id: string } }>(await h.grant({ requestId: done.id }).expect(201)).task;
       await h.claim(task.id).expect(200);
-      await h.complete(task.id, { evidence: 'Added to the portal' }).expect(200);
+      await h.completeInternal(task.id, { evidence: 'Added to the portal' }).expect(200);
       const withdrawn = await h.sent(person, await freshInternal());
       await h.withdrawRequest(withdrawn.id, { reason: 'No longer needed' }, person.account).expect(200);
       // The three are really there, as ended requests of the person.

@@ -57,7 +57,7 @@ describe('the histories of requests by role (integration, real PostgreSQL)', () 
   const grantToTheEnd = async (requestId: string) => {
     const task = h.dataOf<{ task: { id: string } }>(await h.grant({ requestId }).expect(201)).task;
     await h.claim(task.id).expect(200);
-    await h.complete(task.id, { evidence: 'Added to the portal' }).expect(200);
+    await h.completeInternal(task.id, { evidence: 'Added to the portal' }).expect(200);
   };
 
   beforeAll(async () => {

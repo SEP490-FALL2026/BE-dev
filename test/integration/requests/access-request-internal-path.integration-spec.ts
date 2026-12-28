@@ -71,11 +71,11 @@ describe('requests over HTTP: from an approved request to a granted seat (integr
       const task = await taskOf(requestId);
       await h.claim(task.id).expect(200);
 
-      expect(h.codeOf(await h.complete(task.id, { evidence: '  ', evidenceDocumentIds: [] }).expect(422))).toBe(
+      expect(h.codeOf(await h.completeInternal(task.id, { evidence: '  ', evidenceDocumentIds: [] }).expect(422))).toBe(
         'EVIDENCE_FILE_REQUIRED',
       );
       expect(await stateOf(requestId)).toBe('EXECUTING');
-      await h.complete(task.id, { evidence: 'Added to the portal by IT1' }).expect(200);
+      await h.completeInternal(task.id, { evidence: 'Added to the portal by IT1' }).expect(200);
 
       expect(await stateOf(requestId)).toBe('COMPLETED');
       const events = await h.auditEvents('ACCESS_REQUEST', requestId);

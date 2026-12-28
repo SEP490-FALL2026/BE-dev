@@ -14,6 +14,7 @@ import { ProvisioningK1ChecklistError, ProvisioningKeyError } from '../provision
 import { assertKeyFits } from '../provisioning.policy';
 import { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
+import { assertCompletionRoute, grantCompletionRouteOf, type GrantCompletionRoute } from '../completion-route.policy';
 import { InPlaceSwitchCompletion } from './in-place-switch-completion.service';
 
 interface GrantCompletionInput {
@@ -65,8 +66,13 @@ export class ProvisioningGrantCompletion {
     tx: DbTx,
     actor: AuthenticatedPrincipal,
     context: { task: ProvisioningTaskRecord; now: Date; organizationId: string },
-    input: GrantCompletionInput,
+    input: GrantCompletionInput & { expected: GrantCompletionRoute },
   ): Promise<string[]> {
+    const { task, now } = context;
+    const kind = task.kind === 'EXTEND' ? 'EXTEND' : 'GRANT';
+    const provisioningType =
+      kind === 'EXTEND' ? null : await this.sharedPool.provisioningTypeOf(tx, task.assignment.planId);
+    assertCompletionRoute(input.expected, grantCompletionRouteOf(kind, provisioningType));
     const evidenceDocumentIds = await this.evidenceFiles.attach(
       tx,
       actor,
@@ -76,16 +82,25 @@ export class ProvisioningGrantCompletion {
       context.now,
       { required: true },
     );
-    const { task, now, organizationId } = context;
-    if (task.kind === 'EXTEND' && task.requestId !== null) {
+    if (provisioningType === null) {
+      if (task.requestId === null) throw new Error('An extension task must have a request');
       await this.writeExtension(tx, actor, { task, requestId: task.requestId, now }, input);
-
-      return evidenceDocumentIds;
+    } else {
+      await this.writeGrant(tx, actor, context, input, provisioningType);
     }
+    return evidenceDocumentIds;
+  }
+
+  private async writeGrant(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    { task, now, organizationId }: { task: ProvisioningTaskRecord; now: Date; organizationId: string },
+    input: GrantCompletionInput,
+    provisioningType: Awaited<ReturnType<SharedPoolService['provisioningTypeOf']>>,
+  ): Promise<void> {
     const source = await this.inPlace.readSource(tx, task);
     const prepared =
       source !== null ? await this.prepareInPlace(tx, actor, { task, now, organizationId, source }) : null;
-    const provisioningType = await this.sharedPool.provisioningTypeOf(tx, task.assignment.planId);
     assertKeyFits(provisioningType, input.licenseKeyId);
     // A K1 grant keeps its checklist first; the evidence it stands on is the one of the checklist, or the one beside it.
     const checklist = this.checklists.planGrant({
@@ -106,7 +121,6 @@ export class ProvisioningGrantCompletion {
       sourceAssignmentId: source?.assignmentId ?? null,
       inPlaceSwitch: prepared?.inPlaceSwitch ?? null,
     });
-    return evidenceDocumentIds;
   }
 
   private async finishGrant(

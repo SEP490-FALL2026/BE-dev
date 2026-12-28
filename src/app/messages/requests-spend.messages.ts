@@ -213,6 +213,10 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     en: 'This seat already has an open plan-switch request and cannot be renewed.',
     rawEnDefaults: ['The renewal is refused: SWITCH_PENDING.'],
   },
+  'PROVISIONING.COMPLETION_ROUTE_MISMATCH': {
+    vi: 'Chọn thao tác hoàn tất phù hợp với loại tác vụ cấp hoặc thu hồi quyền.',
+    en: 'This route does not complete this type of provisioning task.',
+  },
   'PROVISIONING.WORKSPACE_CHOICE_REQUIRED': {
     vi: 'Gói này có ở nhiều workspace. Hãy chọn thuê bao của workspace cần cấp.',
     en: 'This plan serves multiple workspaces. Choose a subscription for the workspace to grant in.',

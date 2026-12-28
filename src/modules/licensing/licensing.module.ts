@@ -116,17 +116,18 @@ import { ProvisioningPurchaseRefusal } from './provisioning/tasks/provisioning-p
 import { ProvisioningGrantWriter } from './provisioning/tasks/provisioning-grant-writer.service';
 import { ProvisioningGrantTaskService } from './provisioning/tasks/provisioning-grant-task.service';
 import { ProvisioningReplacementService } from './provisioning/tasks/provisioning-replacement.service';
-import { ProvisioningService } from './provisioning/tasks/provisioning.service';
+import { ProvisioningService } from './provisioning/tasks/provisioning-tasks.service';
 import { GhostSeatRevocationOverdueJob } from './provisioning/revocation-due/ghost-seat-revocation-overdue.job';
 import { GhostSeatRevocationOverdueRepo } from './provisioning/revocation-due/ghost-seat-revocation-overdue.repo';
 import { GhostSeatRevocationOverdueService } from './provisioning/revocation-due/ghost-seat-revocation-overdue.service';
 import { RevocationOverduePeopleService } from './provisioning/revocation-due/revocation-overdue-people.service';
-import { InPlaceSwitchCompletion } from './provisioning/tasks/in-place-switch-completion.service';
-import { ProvisioningGrantCompletion } from './provisioning/tasks/provisioning-grant-completion.service';
+import { InPlaceSwitchCompletion } from './provisioning/grant-completion/in-place-switch-completion.service';
+import { ProvisioningGrantCompletion } from './provisioning/grant-completion/provisioning-grant-completion.service';
 import { ProvisioningTaskFrame } from './provisioning/provisioning-task-frame.service';
 import { ProvisioningTaskViewService } from './provisioning/provisioning-task-view.service';
 import { ProvisioningTaskRepo } from './provisioning/provisioning-task.repo';
 import { ProvisioningTasksController } from './provisioning/tasks/provisioning-tasks.controller';
+import { GrantCompletionTasksController } from './provisioning/grant-completion/grant-completion-tasks.controller';
 import { RevocationTasksController } from './provisioning/revocation-completion/revocation-tasks.controller';
 import { DepartmentOpenWorkReader } from './provisioning/department-use/department-open-work.listener';
 import { ProvisioningDepartmentUseRepo } from './provisioning/department-use/provisioning-department-use.repo';
@@ -236,6 +237,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     DepartmentSoftwareProposalsController,
     SeatBaselineController,
     ProvisioningTasksController,
+    GrantCompletionTasksController,
     RevocationTasksController,
     LicenseKeysController,
     LicenseLotCreateController,

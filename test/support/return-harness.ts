@@ -1,3 +1,4 @@
+import { revocationRequest } from './provisioning-completion';
 import request from 'supertest';
 import type { ApiAccount } from './api-accounts';
 import { grantedSeat } from './seat-fixture';
@@ -63,11 +64,13 @@ export class ReturnHarness extends SpendHarness {
     request(this.server()).get(`/api/v1/return-requests/${id}`).set(this.as(account));
   renew = (body: object, account: ApiAccount) =>
     request(this.server()).post('/api/v1/access-requests/renewals').set(this.as(account)).send(body);
-  revoked = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server())
-      .post(`/api/v1/provisioning-tasks/${id}/revocation-completion`)
+  revoked = (id: string, body: object, account: ApiAccount = this.it1) => {
+    const call = revocationRequest(id, body);
+    return request(this.server())
+      .post(call.path)
       .set(this.as(account))
-      .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
+      .send(this.evidencePool.withFiles(call.body, account, 'PROVISIONING_EVIDENCE'));
+  };
 
   /** The day `days` from today in the calendar of the organization. */
   inDays = (days: number): string => {

@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import type { TaskWire } from '../../support/provisioning-harness';
 import { RevocationHarness } from '../../support/revocation-harness';
 
@@ -105,6 +106,38 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     await h.stop();
   });
 
+  it('VD-1 and VD-2 keep K4 grant evidence pending on the seat route and attach it on the key route', async () => {
+    const subscriptionId = await h.subscription(3, 'K4');
+    await importKeys(subscriptionId, 1);
+    const [key] = await keysOf(subscriptionId);
+    const grant = await h.granted(await person(), await h.planOf(subscriptionId));
+    await h.claim(grant.id).expect(200);
+    const file = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'PROVISIONING_EVIDENCE',
+    });
+    const attachment = async () =>
+      (
+        await h.ctx.sql.query<{ status: string; provisioning_task_id: string | null }>(
+          'SELECT status, provisioning_task_id FROM document_attachments WHERE id = $1',
+          [file],
+        )
+      ).rows[0];
+    const body = { evidence: 'Completed at the vendor', evidenceDocumentIds: [file] };
+
+    const refused = await h.complete(grant.id, body, h.it1, 'seat-completion').expect(422);
+    expect(h.codeOf(refused)).toBe('PROVISIONING.COMPLETION_ROUTE_MISMATCH');
+    expect(h.detailsOf(refused)).toMatchObject({ expected: 'key-completion' });
+    expect(await attachment()).toEqual({ status: 'PENDING_ATTACH', provisioning_task_id: null });
+    expect((await keysOf(subscriptionId))[0]).toMatchObject({ status: 'IN_STORE', assignment_id: null });
+    expect(h.dataOf<{ task: TaskWire }>(await h.getTask(grant.id).expect(200)).task.status).toBe('IN_PROGRESS');
+
+    await h.complete(grant.id, { ...body, licenseKeyId: key.id }).expect(200);
+    expect((await keysOf(subscriptionId))[0]).toMatchObject({ status: 'ASSIGNED', assignment_id: grant.assignmentId });
+    expect(await attachment()).toMatchObject({ provisioning_task_id: grant.id });
+  });
+
   it('BR-MF1-09 (US-07-05 AC-6): revoking a K4 seat ends it and puts its key back in the store, free again', async () => {
     const seat = await heldSeat();
     const usableBefore = (await listed(seat.subscriptionId)).summary.usableKeys;
@@ -161,13 +194,24 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     ]);
   });
 
-  it('BR-MF1-09: refuses a withdrawal with no reason, another way for K4, and the fields of a key on K2; nothing moves', async () => {
+  it('VD-8 and VD-8b / BR-MF1-09 reject missing key disposition, the seat route, and key fields on K2', async () => {
     const seat = await heldSeat();
 
     const noReason = await h
       .revoked(seat.taskId, { completion: 'KEY_DEACTIVATED', evidence: 'x', keyDisposition: 'WITHDRAW' })
       .expect(422);
-    const otherWay = await h.revoked(seat.taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }).expect(422);
+    const wrongFile = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'PROVISIONING_EVIDENCE',
+    });
+    const otherWay = await h
+      .revoked(seat.taskId, {
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'x',
+        evidenceDocumentIds: [wrongFile],
+      })
+      .expect(422);
     const noEvidence = await h
       .revoked(seat.taskId, {
         completion: 'KEY_DEACTIVATED',
@@ -181,7 +225,7 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
 
     expect([noReason, otherWay, noEvidence, noDisposition].map((response) => h.codeOf(response))).toEqual([
       'REVOCATION.WITHDRAWAL_REASON_REQUIRED',
-      'REVOCATION.COMPLETION_NOT_ALLOWED',
+      'PROVISIONING.COMPLETION_ROUTE_MISMATCH',
       'EVIDENCE_FILE_REQUIRED',
       'REVOCATION.KEY_DISPOSITION_REQUIRED',
     ]);
@@ -189,6 +233,14 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
       status: 'ASSIGNED',
       assignment_id: seat.assignmentId,
     });
+    expect(h.detailsOf(otherWay)).toMatchObject({ expected: 'key-revocation' });
+    expect(await h.assignmentRow(seat.assignmentId)).toMatchObject({ valid_until: null });
+    expect(await h.revocationOf(seat.taskId)).toMatchObject({ status: 'IN_PROGRESS' });
+    const fileRows = await h.ctx.sql.query(
+      'SELECT status, provisioning_task_id FROM document_attachments WHERE id = $1',
+      [wrongFile],
+    );
+    expect(fileRows.rows).toEqual([{ status: 'PENDING_ATTACH', provisioning_task_id: null }]);
 
     const k2 = await h.subscription(2, 'K2');
     const k2Seat = await h.seat({ subscriptionId: k2 }, `E-K4R-K2-${(counter += 1)}`);
@@ -197,7 +249,7 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     const misplaced = await h
       .revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x', keyDisposition: 'RETURN_TO_STORE' })
       .expect(422);
-    expect(h.codeOf(misplaced)).toBe('REVOCATION.COMPLETION_NOT_ALLOWED');
+    expect(h.codeOf(misplaced)).toBe('VALIDATION_ERROR');
   });
 
   it('BR-MF1-09: a K4 seat granted before the key pool holds no key: the revocation asks nothing about a key, ends it and records none (Owner 12/11/2026)', async () => {

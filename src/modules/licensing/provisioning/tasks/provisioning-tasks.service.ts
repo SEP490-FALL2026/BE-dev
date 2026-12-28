@@ -15,7 +15,8 @@ import { ProvisioningTaskFrame } from '../provisioning-task-frame.service';
 import { toRevocationFacts } from '../provisioning-task.types';
 import { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import { ProvisioningTaskViewService, type TaskSummaryView, type TaskView } from '../provisioning-task-view.service';
-import { ProvisioningGrantCompletion } from './provisioning-grant-completion.service';
+import { ProvisioningGrantCompletion } from '../grant-completion/provisioning-grant-completion.service';
+import type { GrantCompletionRoute } from '../completion-route.policy';
 import { ProvisioningHolderService } from './provisioning-holder.service';
 
 export type TaskScope = 'ALL' | 'MINE';
@@ -167,6 +168,7 @@ export class ProvisioningService {
     actor: AuthenticatedPrincipal,
     id: string,
     input: {
+      expected: GrantCompletionRoute;
       evidence: string;
       licenseKeyId?: string | undefined;
       k1Checklist?: K1ChecklistClaim | undefined;
@@ -186,6 +188,7 @@ export class ProvisioningService {
             actor,
             { task: locked, now, organizationId },
             {
+              expected: input.expected,
               evidence: noteOrNull(input.evidence),
               licenseKeyId: input.licenseKeyId,
               k1Checklist: input.k1Checklist,

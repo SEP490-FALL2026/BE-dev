@@ -116,7 +116,7 @@ describe('the revocation the sweep opens and the commitment of the old right (in
     ).rows[0].id;
     await h.claim(task, it2).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${task}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${task}/seat-revocation`)
       .set(h.as(it2))
       .send({
         evidenceDocumentIds: [
@@ -126,7 +126,7 @@ describe('the revocation the sweep opens and the commitment of the old right (in
             purpose: 'PROVISIONING_EVIDENCE',
           }),
         ],
-        completion: 'ACCOUNT_REMOVED',
+        outcome: 'ACCOUNT_REMOVED',
         evidence: 'Removed from the workspace',
       })
       .expect(200);

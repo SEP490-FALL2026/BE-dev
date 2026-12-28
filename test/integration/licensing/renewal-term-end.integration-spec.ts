@@ -178,7 +178,7 @@ describe('the end of the time of use and the renewal of the right (T-RQ3, integr
       kind: 'EXTEND',
       k1Checklist: null,
     });
-    await h.complete(task.id, { evidence: 'Extended with the vendor until 04/02/h.next' }).expect(200);
+    await h.completeExtension(task.id, { evidence: 'Extended with the vendor until 04/02/h.next' }).expect(200);
 
     expect(await h.state(request.id)).toBe('COMPLETED');
     expect(await h.seatRow(assignmentId)).toMatchObject({
@@ -316,7 +316,7 @@ describe('the end of the time of use and the renewal of the right (T-RQ3, integr
     });
     const task = await extensionTaskOf(request.id);
     await h.claim(task.id).expect(200);
-    await h.complete(task.id, { evidence: 'Extended until year end' }).expect(200);
+    await h.completeExtension(task.id, { evidence: 'Extended until year end' }).expect(200);
 
     const [next] = await h.successorsOf(assignmentId);
     expect(next).toMatchObject({
@@ -404,7 +404,7 @@ describe('the end of the time of use and the renewal of the right (T-RQ3, integr
       on(dayOfTestYear('10-29', h.year));
       const task = await extensionTaskOf(request.id);
       await h.claim(task.id).expect(200);
-      await h.complete(task.id, { evidence: 'Extended with the vendor until 04/02/h.next' }).expect(200);
+      await h.completeExtension(task.id, { evidence: 'Extended with the vendor until 04/02/h.next' }).expect(200);
       const [next] = await h.successorsOf(assignmentId);
       expect(next).toMatchObject({ valid_until: null, expected_end_date: dayOfTestYear('02-04', h.next) });
 
