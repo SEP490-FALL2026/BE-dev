@@ -64,6 +64,13 @@ describe('policy library (integration, real PostgreSQL)', () => {
       ).toBe(8);
     });
 
+    it('VD-26 reads the initial POL-SAAS with no checklist and returns 404 for the retired step', async () => {
+      const policy = await h.admin.get('/api/v1/policies/POL-SAAS').expect(200);
+      expect(dataOf(policy)).toMatchObject({ code: 'POL-SAAS', versionNumber: 1, content: { steps: [] } });
+      const retired = await h.admin.get('/api/v1/policies/POL-SAAS/steps/1.3').expect(404);
+      expect(bodyOf(retired).error.code).toBe('POLICY.STEP_NOT_FOUND');
+    });
+
     it('writes nothing the second time the set is seeded', async () => {
       const runner = h.ctx.app.get(TransactionRunner);
       const bootstrap = h.ctx.app.get(PoliciesBootstrapApi, { strict: false });
@@ -86,6 +93,12 @@ describe('policy library (integration, real PostgreSQL)', () => {
       await sql.query(BACKFILL);
 
       expect(await policiesOfOrganization()).toBe(8);
+      const legacy = await h.admin.get('/api/v1/policies/POL-SAAS').expect(200);
+      expect(dataOf(legacy)).toMatchObject({
+        code: 'POL-SAAS',
+        versionNumber: 1,
+        content: { steps: [expect.objectContaining({ code: '1.3' })] },
+      });
       const rows = (
         await sql.query<{
           code: string;
