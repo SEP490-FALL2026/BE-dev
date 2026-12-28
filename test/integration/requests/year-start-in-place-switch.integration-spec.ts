@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import { SubscriptionRenewalRepo } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal.repo';
 import { InPlaceSwitchYearStartListener } from '../../../src/modules/requests/grant/in-place-switch-year-start.listener';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
@@ -24,7 +23,6 @@ interface SwitchYearStartFixture {
 describe('year-start commitments catch-up for completed in-place plan switches (SPEC-S 2.0 §5.10)', () => {
   const h = new RequestHarness();
   let dept: Department;
-  let head: Person;
   let seq = 0;
   const nextCode = (prefix: string) => `${prefix}${++seq}`;
   const setDay = (d: string) => {
@@ -39,7 +37,6 @@ describe('year-start commitments catch-up for completed in-place plan switches (
   beforeAll(async () => {
     await h.start();
     dept = await h.departmentWithUnit('P-D4-YS');
-    head = await h.staff(dept, 'YS-HEAD');
     await h.setItAdminInCharge(dept, { employeeId: h.it1.employeeId, account: h.it1 });
   }, 240000);
 
@@ -79,7 +76,6 @@ describe('year-start commitments catch-up for completed in-place plan switches (
         .post('/api/v1/subscriptions')
         .set(h.as(h.it1))
         .send({
-          kind: 'TERM',
           billingCycle: 'ANNUAL',
           commitmentTermMonths: 12,
           startDate: '2026-07-01',
@@ -274,43 +270,20 @@ describe('year-start commitments catch-up for completed in-place plan switches (
     setDay('2027-01-05');
     await completeGrant(taskId);
 
-    // Record retroactive renewal starting 2027-01-03 via legacy DECIDED outcome route
-    const renewalRepo = h.ctx.app.get(SubscriptionRenewalRepo, { strict: false });
-    const renewalCaseId = await h.ctx.app.get(TransactionRunner).run(async (tx) => {
-      const proposed = await renewalRepo.insert(tx, {
-        organizationId: h.seed.organizationId,
-        subscriptionId: f.subId,
-        noticeBasis: 'DECLARED',
-        noticeBaseDate: '2027-01-03',
-        proposedChoice: 'RENEW',
-        proposedQuantity: 4,
-        proposalNote: null,
-        seatsNeeded: null,
-        proposedByEmployeeId: h.it1.employeeId,
-        proposedByAppUserId: h.it1.appUserId,
-      });
-      if (!proposed) throw new Error('failed to insert renewal case');
-      await renewalRepo.recordDecision(tx, proposed.id, {
-        choice: 'RENEW',
-        quantity: 4,
-        reason: null,
-        decidedByEmployeeId: head.employeeId,
-        decidedByAppUserId: head.account.appUserId,
-        deciderRole: 'OWNER_DEPARTMENT_HEAD',
-        decidedAt: new Date('2027-01-02T00:00:00Z'),
-        decidedOn: '2027-01-02',
-        decidedAfterDeadline: false,
-        executionPoint: 'AS_PLANNED',
-        activeSeatsAtDecision: 1,
-        snapshot: { source: 'NOT_CONNECTED', takenAt: '2027-01-02T00:00:00Z' },
-      });
-      return proposed.id;
-    });
-
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET renewal_date = '2027-01-03', notice_deadline = '2026-12-31' WHERE id = $1`,
+      [f.subId],
+    );
+    const lines = [
+      { subscriptionLineId: f.lineCollabId, quantity: 2 },
+      { subscriptionLineId: f.lineFullId, quantity: 2 },
+    ];
     await request(h.server())
-      .post(`/api/v1/subscription-renewals/${renewalCaseId}/outcome`)
+      .post('/api/v1/subscription-renewals')
       .set(h.as(h.it1))
       .send({
+        subscriptionId: f.subId,
+        lines,
         outcome: 'AS_DECIDED',
         nextPeriod: {
           billingCycle: 'ANNUAL',
@@ -329,7 +302,7 @@ describe('year-start commitments catch-up for completed in-place plan switches (
           ],
         },
       })
-      .expect(200);
+      .expect(201);
 
     const carriedL = await q1<{ valid_from: string; valid_until: string | null }>(
       `SELECT valid_from::text, valid_until::text FROM license_assignments WHERE predecessor_id = $1 AND source = 'RENEWAL_CARRY'`,

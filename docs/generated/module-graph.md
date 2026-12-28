@@ -109,7 +109,7 @@ flowchart BT
   licensing -->|25| identity_access
   licensing -->|15| notifications
   licensing -->|8| operating_parameters
-  licensing -->|85| organization
+  licensing -->|84| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import

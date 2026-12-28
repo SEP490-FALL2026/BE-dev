@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
@@ -12,7 +12,6 @@ import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-
 import { AuthenticatedOnly, RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { RenewalOutcomeService } from './outcome/renewal-outcome.service';
 import { RenewalRecordService } from './record/renewal-record.service';
 import {
   SubscriptionDeadlineEventPageResponseDto,
@@ -24,7 +23,6 @@ import {
   SubscriptionRenewalMissedAdjustmentKpiResponseDto,
   SubscriptionRenewalProposeBodyDto,
   SubscriptionRenewalCancelBodyDto,
-  SubscriptionRenewalOutcomeBodyDto,
   SubscriptionRenewalIdParamDto,
   SubscriptionRenewalPageResponseDto,
   SubscriptionRenewalResponseDto,
@@ -81,14 +79,13 @@ const PROPOSE_UNPROCESSABLE: ErrorResponseDeclaration = {
 // The renewal of a subscription at its point of adjustment (QĐ-103e, SBF-20): the IT Admin records the result once
 // (the seats the system counts for the next period, what the vendor did and the new period), and the case is written complete: decided by the
 // IT Admin in charge, outcome recorded. No head confirms and the person who decides spending takes no part. Nothing here renews, cancels or
-// pays a vendor, and it holds no budget commitment. A case decided before this rule still takes its outcome through its own route.
+// pays a vendor, and it holds no budget commitment.
 @ApiTags('subscription-renewals')
 @Controller({ version: '1' })
 export class SubscriptionRenewalsController {
   constructor(
     private readonly views: RenewalViewService,
     private readonly records: RenewalRecordService,
-    private readonly outcomes: RenewalOutcomeService,
   ) {}
 
   @Get('subscription-renewals')
@@ -292,64 +289,6 @@ export class SubscriptionRenewalsController {
     try {
       const created = await this.records.record(actor, { ...body, choice: 'CANCEL' });
       return { renewal: await this.views.detailOf(created, actor) };
-    } catch (error) {
-      throw toRenewalApiException(error);
-    }
-  }
-
-  @Post('subscription-renewals/:id/outcome')
-  @HttpCode(HttpStatus.OK)
-  @RequireRoles('IT_ADMIN')
-  @ApiOperation({
-    operationId: 'subscriptionRenewalRecordOutcome',
-    summary: 'Record the outcome of a renewal decided before (legacy)',
-  })
-  @ApiSuccessResponse(SubscriptionRenewalResponseDto, {
-    message: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
-    description:
-      'Legacy: only for a case a head decided before the one-write renewal (state DECIDED). Record a new result with POST /subscription-renewals. The IT Admin records what happened outside the system. A vendor refusal or different outcome requires proof files and may include a note. Vendor outcomes that differ from the decision or are still unconfirmed leave a follow-up open. A confirmed new period continues the old one once. Eligible seats carry from the latest of the new period start, seat start and grant day. The system refuses the continuation while more seats are held than the new period buys. A cancellation as decided requires every seat taken back first. The system records savings for an outcome as decided when the new period has the same length and costs less in total. Nothing creates a budget commitment.',
-  })
-  @ApiErrorResponses(
-    ...AUTH_ERRORS,
-    RESPONSIBLE_ONLY,
-    NOT_FOUND,
-    {
-      status: HttpStatus.CONFLICT,
-      description:
-        'The case is not waiting for its outcome (SUBSCRIPTION_RENEWAL.NOT_AWAITING_OUTCOME); more seats are held than the new period buys, or a cancelled subscription still has seats (SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED, details.seatsInUse, details.quantity); a seat to carry has an open task (SUBSCRIPTION_RENEWAL.SEATS_HAVE_OPEN_TASKS); the new period cannot be recorded as the continuation, for example the period was already continued, or its unit price is not in dong: a price is entered in dong only (SUBSCRIPTION_RENEWAL.PERIOD_REFUSED, details.reason ALREADY_RENEWED, PRICE_NOT_VND and the others; details.planId names the plan when details.reason is APPLICATION_RETIRED). PLAN_ALREADY_SERVED identifies the plan and the subscription already serving it (null after a concurrent insert). Nothing is written.',
-      examples: [
-        EXAMPLES.NOT_AWAITING_OUTCOME,
-        EXAMPLES.EXCESS_NOT_REVOKED,
-        EXAMPLES.SEATS_HAVE_OPEN_TASKS,
-        EXAMPLES.PERIOD_REFUSED,
-        EXAMPLES.PLAN_ALREADY_SERVED,
-      ],
-    },
-    {
-      status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description:
-        'A field is invalid (VALIDATION_ERROR), an outcome as decided fails to match the decision (SUBSCRIPTION_RENEWAL.OUTCOME_MISMATCH), proof files are missing or invalid (EVIDENCE_FILE_REQUIRED, EVIDENCE_FILE_INVALID), or the price of the new period has decimals (MONEY_SCALE_EXCEEDED, details.allowedDecimals 0) or is out of range (MONEY_OUT_OF_RANGE). Both money errors identify nextPeriod.unitPrice in details.path.',
-      examples: [
-        VALIDATION_EXAMPLE,
-        EXAMPLES.OUTCOME_MISMATCH,
-        EXAMPLES.FILE_REQUIRED,
-        EXAMPLES.FILE_INVALID,
-        EXAMPLES.QUANTITY_INVALID,
-        EXAMPLES.LINES_REQUIRED,
-        EXAMPLES.MONEY_SCALE_EXCEEDED,
-        EXAMPLES.MONEY_OUT_OF_RANGE,
-      ],
-    },
-  )
-  async recordOutcome(
-    @CurrentPrincipal() actor: AuthenticatedPrincipal,
-    @Param() params: SubscriptionRenewalIdParamDto,
-    @Body() body: SubscriptionRenewalOutcomeBodyDto,
-  ) {
-    try {
-      const recorded = await this.outcomes.record(actor, params.id, body);
-
-      return { renewal: await this.views.detailOf(recorded, actor) };
     } catch (error) {
       throw toRenewalApiException(error);
     }

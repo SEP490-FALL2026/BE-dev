@@ -159,7 +159,8 @@ describe('who records and reads a renewal and what is refused (integration, real
         noticeDeadline: h.inDays(20),
       });
 
-      const { id } = await h.recordedRenewal({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure });
+      const cancelled = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(201);
+      const { id } = h.dataOf<{ renewal: { id: string } }>(cancelled).renewal;
 
       expect(await detail(id)).toMatchObject({ state: 'OUTCOME_RECORDED', waitingReason: null });
       expect(await h.notices('CONTROLLED_WAIT_ALERT', id)).toEqual([]);
@@ -239,8 +240,8 @@ describe('who records and reads a renewal and what is refused (integration, real
       // A reduction to the quantity bought, a cancellation with a number and a raise to fewer: none of them is the choice it says.
       const same = await h.propose({ ...body, choice: 'REDUCE', proposedQuantity: 10 }).expect(422);
       expect(h.codeOf(same)).toBe('SUBSCRIPTION_RENEWAL.QUANTITY_INVALID');
-      const cancel = await h.propose({ ...body, choice: 'CANCEL', proposedQuantity: 0, closure }).expect(422);
-      expect(h.codeOf(cancel)).toBe('SUBSCRIPTION_RENEWAL.QUANTITY_INVALID');
+      const cancel = await h.cancel({ ...body, proposedQuantity: 0, closure }).expect(422);
+      expect(h.codeOf(cancel)).toBe('VALIDATION_ERROR');
       const raise = await h.propose({ ...body, choice: 'INCREASE', proposedQuantity: 3 }).expect(422);
       expect(h.codeOf(raise)).toBe('SUBSCRIPTION_RENEWAL.QUANTITY_INVALID');
       // The system counts the seats: a list of seats to release is no field of the route.

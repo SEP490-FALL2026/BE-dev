@@ -246,7 +246,6 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'GET /api/v1/subscription-renewals/adjustment',
   'GET /api/v1/subscription-renewals/{id}',
   'GET /api/v1/subscription-renewals/{id}/seat-ranking',
-  'POST /api/v1/subscription-renewals/{id}/outcome',
   'GET /api/v1/subscription-deadline-events',
   'POST /api/v1/long-leaves',
   'GET /api/v1/long-leaves',

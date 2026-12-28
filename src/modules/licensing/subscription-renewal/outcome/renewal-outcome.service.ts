@@ -15,13 +15,10 @@ import type {
   RenewalPeriodFacts,
 } from '../../../catalog/public/subscription-period.types';
 import type { AuditValue } from '../../../audit/public/audit.types';
-import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { carriedPast, carryStartOf, seatsToCarry } from '../../assignment/assignment.policy';
 import { AssignmentService } from '../../assignment/assignment.service';
 import { isSystemActor, type SystemActor } from '../../public/licensing.types';
 import { RenewalError } from '../subscription-renewal.errors';
-import { RenewalPeopleLock } from '../people-lock/renewal-people-lock.service';
-import { RenewalPartiesService } from '../subscription-renewal-parties.service';
 import { SubscriptionRenewalSeatRepo } from '../subscription-renewal-seat.repo';
 import { SubscriptionRenewalRepo } from '../subscription-renewal.repo';
 import type {
@@ -143,37 +140,8 @@ export class RenewalOutcomeService {
     private readonly seats: SubscriptionRenewalSeatRepo,
     private readonly assignments: AssignmentService,
     private readonly periods: SubscriptionPeriodApi,
-    private readonly parties: RenewalPartiesService,
-    private readonly organizationReads: OrganizationReadApi,
     private readonly trail: RenewalOutcomeTrail,
-    private readonly peopleLock: RenewalPeopleLock,
   ) {}
-
-  /** Throws RenewalError; nothing is written then. For a case of before the one-write renewal, left `DECIDED` and waiting for its outcome. */
-  async record(
-    actor: AuthenticatedPrincipal,
-    id: string,
-    input: RecordOutcomeInput,
-    now = new Date(),
-  ): Promise<RenewalRecord> {
-    return this.peopleLock.run(
-      {
-        subscriptionIdOf: async (tx) => (await this.repo.find(id, tx))?.subscriptionId ?? null,
-        nextStartOf: () => input.nextPeriod?.startDate ?? null,
-        recorderEmployeeId: actor.employeeId,
-        now,
-      },
-      async (tx, confirm) => {
-        const found = await this.awaitingOutcome(tx, id);
-        await confirm(found.period);
-        const access = await this.parties.recordingAccessOf(actor, found.period, tx);
-        if (!access.allowed) throw new RenewalError('NOT_RESPONSIBLE');
-        const today = await this.organizationReads.businessToday(now, tx);
-
-        return (await this.recordIn(tx, actor, found, input, { today, now })).recorded;
-      },
-    );
-  }
 
   /**
    * The core of the outcome, in the transaction of the caller, which holds the case and its period locked: the outcome checked against the
@@ -260,21 +228,6 @@ export class RenewalOutcomeService {
     const proposedByLine = new Map(proposed.map((t) => [t.subscriptionLineId, t.recordedQuantity!]));
     const mismatches = validateOutcomeLineQuantities(proposedByLine, nextPeriod.lines);
     if (mismatches) throw new RenewalError('QUANTITY_INVALID', { lines: mismatches });
-  }
-
-  /**
-   * The case locked and waiting for its outcome, with its decision and its period locked as the seats of it are: a revocation that
-   * completes meanwhile waits, so the count holds.
-   */
-  private async awaitingOutcome(tx: DbTx, id: string): Promise<OutcomeCase> {
-    const record = await this.repo.lock(tx, id);
-    if (!record) throw new RenewalError('NOT_FOUND');
-    const decision = record.decision;
-    if (record.state !== 'DECIDED' || !decision) throw new RenewalError('NOT_AWAITING_OUTCOME');
-    const period = await this.periods.lockPeriod(tx, record.subscriptionId);
-    if (!period) throw new RenewalError('NOT_FOUND');
-
-    return { record, decision, period };
   }
 
   /** A cancellation is carried out only once no seat of the subscription is held any more (`MF-4`: every right taken back first). */

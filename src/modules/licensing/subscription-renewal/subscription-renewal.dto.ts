@@ -69,16 +69,9 @@ const nextPeriodSchema = z
     }
   });
 
-export const recordOutcomeBodySchema = z.strictObject({
-  outcome,
-  note: text.optional(),
-  evidenceDocumentIds: evidenceDocumentIdsField('RENEWAL_EVIDENCE', 3, 'outcome is VENDOR_REFUSED or DIFFERENT'),
-  nextPeriod: nextPeriodSchema.optional(),
-});
-
 /**
  * What the vendor did that the one write records: it is recorded once the vendor confirmed, so a result the vendor has not confirmed
- * (`UNCONFIRMED`) is not one the route takes (`A1C-03`); the route of the outcome of a case of before still reads it.
+ * (`UNCONFIRMED`) is not one the route takes (`A1C-03`). Historical cases can still contain it.
  */
 const writtenOutcome = z.enum(['AS_DECIDED', 'VENDOR_REFUSED', 'DIFFERENT']);
 
@@ -385,7 +378,6 @@ export type RenewalAdjustmentWire = z.infer<typeof renewalAdjustmentSchema>;
 
 export class SubscriptionRenewalCancelBodyDto extends createZodDto(cancelRenewalBodySchema) {}
 export class SubscriptionRenewalProposeBodyDto extends createZodDto(proposeRenewalBodySchema) {}
-export class SubscriptionRenewalOutcomeBodyDto extends createZodDto(recordOutcomeBodySchema) {}
 export class SubscriptionRenewalListQueryDto extends createZodDto(listQuerySchema) {}
 export class SubscriptionDeadlineEventListQueryDto extends createZodDto(deadlineEventsQuerySchema) {}
 export class SubscriptionRenewalSeatRankingQueryDto extends createZodDto(seatRankingQuerySchema) {}

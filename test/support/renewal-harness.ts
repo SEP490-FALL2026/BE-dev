@@ -73,9 +73,6 @@ export class RenewalHarness extends ExpiryHarness {
     request(this.server())
       .get(`/api/v1/subscription-renewals/adjustment?subscriptionId=${subscriptionId}`)
       .set(this.as(account));
-  /** The outcome of a case DECIDED before the one-write rule (legacy route): nothing else is recorded this way. */
-  outcome = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server()).post(`/api/v1/subscription-renewals/${id}/outcome`).set(this.as(account)).send(body);
   deadlineEvents = (query = '', account: ApiAccount = this.it1) =>
     request(this.server()).get(`/api/v1/subscription-deadline-events${query}`).set(this.as(account));
 
@@ -176,7 +173,7 @@ export class RenewalHarness extends ExpiryHarness {
 
   /**
    * A case as it stood before the one-write rule: proposed by the IT Admin and decided by `decidedBy` (a head), waiting for its outcome
-   * (state `DECIDED`). Written through the repository, as the old routes did; only `POST /{id}/outcome` still records it.
+   * (state `DECIDED`). Written through the repository to test how a historical case blocks a new result.
    */
   async legacyDecidedRenewal(
     subscriptionId: string,
