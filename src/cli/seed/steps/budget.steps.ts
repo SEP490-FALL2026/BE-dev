@@ -7,6 +7,7 @@ import { proposalFile, versionFile } from './budget-files';
 import {
   DEFAULT_RESERVE_PERCENT,
   baseFor,
+  baseForFixedBudget,
   lastClosedMonth,
   nextYearProposedAmount,
   tightBaseFor,
@@ -360,7 +361,7 @@ export function yearPlanOf(
   if (!choice) {
     const tight = tightBaseFor(ctx.fixture, plan.department, ctx.today);
 
-    return { base: tight === null ? plan.base : String(tight), label: '' };
+    return { base: String(tight ?? baseForFixedBudget(ctx.fixture, plan, ctx.today)), label: '' };
   }
   const label = choice.reachable
     ? ` (đèn ${choice.wanted})`

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { monthsBeginningIn, termRunOf } from '../../../src/core/term-limit';
+import { calendarMonthsIn, termEndOf } from '../../../src/core/term-limit';
 import { AccessRequestWire, Department, Person, RequestHarness } from '../../support/request-harness';
 
 const h = new RequestHarness();
@@ -38,13 +38,15 @@ describe('requests over HTTP: the preview before sending (integration, real Post
   });
 
   const kinds = (preview: Awaited<ReturnType<typeof h.previewed>>) => preview.chain.map((step) => step.kind);
+  const k2MonthsInBudgetYear = (months: number): number => {
+    const start = h.today();
+    return calendarMonthsIn({ start, lastHeldOn: termEndOf(start, months), year: Number(start.slice(0, 4)) });
+  };
 
   describe('paid software that has a price (AC-1, AC-3)', () => {
     it('shows the amount, the chain with who holds each step, and the time of every step', async () => {
-      const today = h.today();
-      const { end } = termRunOf({ start: today, months: 6, contractEndDate: null });
-      // BR-MF1-06, R-39: the months that begin this year, to the end of the 6 months at the latest.
-      const months = monthsBeginningIn({ start: today, end, year: Number(today.slice(0, 4)) });
+      // QĐ-104k(1): K2 counts calendar months in the budget year with at least one day of use.
+      const months = k2MonthsInBudgetYear(6);
       const preview = await h.previewed(designer, paidPlan, { termMonths: 6 });
 
       expect(preview).toMatchObject({
@@ -322,8 +324,7 @@ describe('requests over HTTP: the preview before sending (integration, real Post
         .items.map((item) => item.id);
 
     it('with no tax profile estimates zero tax (Owner 02/12/2026 and 03/12/2026), says so, still shows the price, and Finance sees the vendor to declare (AC-12)', async () => {
-      // The amount is the price of the months left of the year, up to the 10 months asked for (`BR-MF1-06`).
-      const net = String(1_000_000 * h.monthsOf(10));
+      const net = String(1_000_000 * k2MonthsInBudgetYear(10));
       const preview = await h.previewed(designer, plan, { termMonths: 10 });
       const route = h.dataOf<Record<string, unknown>>(await estimateRoute(net).expect(200));
 
@@ -354,7 +355,7 @@ describe('requests over HTTP: the preview before sending (integration, real Post
       const preview = await h.previewed(designer, plan, { termMonths: 10 });
 
       // 10 % deducted and 5 % not, of the price of the months counted (`BR-MF1-06`): in units of 1 000 000 × months a part is exact.
-      const net = 1_000_000 * h.monthsOf(10);
+      const net = 1_000_000 * k2MonthsInBudgetYear(10);
       expect(preview.costEstimate).toMatchObject({
         label: 'ESTIMATE',
         basis: 'PROFILE',
