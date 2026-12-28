@@ -49,7 +49,7 @@ export class SeatPurchasesController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'Line cannot take purchases, beneficiary has not started yet, pool already has free capacity, or source line still has occupancy.',
+        'Line cannot take purchases, beneficiary has not started yet, the plan already has free capacity in this workspace, or source line still has occupancy.',
       examples: [
         SEAT_PURCHASE_ERROR_EXAMPLES.EMPLOYEE_NOT_STARTED,
         SEAT_PURCHASE_ERROR_EXAMPLES.LINE_NOT_PURCHASABLE,

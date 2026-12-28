@@ -42128,7 +42128,7 @@
             }
           },
           "409": {
-            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the shared pool for the plan still has a free seat: details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (an in-place plan switch within the same subscription is unavailable for this case: details.subscriptionId, details.switchFromAssignmentId and details.reason — NOT_K2, SOURCE_ON_OTHER_PERIOD, NEXT_PERIOD_RECORDED, SOURCE_NOT_STARTED, ROLE_RIGHT, MACHINE_ACCOUNT, MEMBERS_COUNTING or ACCOUNT_DIFFERS), SWITCH_SOURCE_BUSY (the old seat already has an open revocation or another pending in-place switch: details.sourceAssignmentId, details.reason REVOCATION_OPEN with details.revocationTaskId or SWITCH_PENDING with details.revocationTaskId null), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
+            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the plan still has a free seat in that workspace (K2) or a free key (K4): details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (an in-place plan switch within the same subscription is unavailable for this case: details.subscriptionId, details.switchFromAssignmentId and details.reason — NOT_K2, SOURCE_ON_OTHER_PERIOD, NEXT_PERIOD_RECORDED, SOURCE_NOT_STARTED, ROLE_RIGHT, MACHINE_ACCOUNT, MEMBERS_COUNTING or ACCOUNT_DIFFERS), SWITCH_SOURCE_BUSY (the old seat already has an open revocation or another pending in-place switch: details.sourceAssignmentId, details.reason REVOCATION_OPEN with details.revocationTaskId or SWITCH_PENDING with details.revocationTaskId null), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -42384,7 +42384,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or refused: PROVISIONING.PERSONAL_ACCOUNT, ACCOUNT_IDENTIFIER_REQUIRED (a service account without the identifier the IT Admin enters), RESPONSIBLE_INVALID (the person named is not active in the owning department, or the request is not for a service account), REQUEST_PARTY.INELIGIBLE (the person named is the spending approver, who answers for no account of a request), SUBSCRIPTION_NOT_ALLOWED (a K5 plan names none), SUBSCRIPTION_PLAN_MISMATCH, SUBSCRIPTION_NOT_GRANTABLE (the subscription named is of the plan but no seat can be taken from it today: its period ended, a next period that runs took it over, or it was recorded as cancelled), SUBSCRIPTION_NEXT_PERIOD_SEATS (a next period a department owns, recorded ahead of its start, continues the subscription and buys no seat for this one, which goes on into it: raise the seats of that period first; nothing was written. A next period of the shared pool buys that seat itself and the IT Admin who answers for it is told), SUBSCRIPTION_QUANTITY_UNKNOWN, PURCHASE_NOT_APPLICABLE (a `purchase` for a plan that is not K2 or K4), PURCHASE_REASON_REQUIRED (the pool is empty but a seat is still being taken back: say why buying cannot wait), SEAT_TARGET.SUBSCRIPTION_DRAFT (details.missing lists what the subscription lacks), LICENSE_ASSIGNMENT.OVERLAP (when a live revocation task on the replaced right cannot be withdrawn automatically — for example it is in progress, failed, completed, or holds a non-transfer reason — details carries conflictingAssignmentId, revocationTaskId and revocationStatus), or IDENTIFIER_IN_USE. The IT Admin gives no end day: a body with `expectedEndDate` is a VALIDATION_ERROR, and the seat ends on the day of the request or, when it names none, when its term ends.",
+            "description": "The request is invalid (VALIDATION_ERROR) or refused: PROVISIONING.PERSONAL_ACCOUNT, ACCOUNT_IDENTIFIER_REQUIRED (a service account without the identifier the IT Admin enters), RESPONSIBLE_INVALID (the person named is not active in the owning department, or the request is not for a service account), REQUEST_PARTY.INELIGIBLE (the person named is the spending approver, who answers for no account of a request), WORKSPACE_CHOICE_REQUIRED (choose a subscription when a K2 plan serves multiple workspaces; details.workspaces lists the choices), SUBSCRIPTION_NOT_ALLOWED (a K5 plan names none), SUBSCRIPTION_PLAN_MISMATCH, SUBSCRIPTION_NOT_GRANTABLE (the subscription named is of the plan but no seat can be taken from it today: its period ended, a next period that runs took it over, or it was recorded as cancelled), SUBSCRIPTION_NEXT_PERIOD_SEATS (a next period a department owns, recorded ahead of its start, continues the subscription and buys no seat for this one, which goes on into it: raise the seats of that period first; nothing was written. A next period of the shared pool buys that seat itself and the IT Admin who answers for it is told), SUBSCRIPTION_QUANTITY_UNKNOWN, PURCHASE_NOT_APPLICABLE (a `purchase` for a plan that is not K2 or K4), PURCHASE_REASON_REQUIRED (the pool is empty but a seat is still being taken back: say why buying cannot wait), SEAT_TARGET.SUBSCRIPTION_DRAFT (details.missing lists what the subscription lacks), LICENSE_ASSIGNMENT.OVERLAP (when a live revocation task on the replaced right cannot be withdrawn automatically — for example it is in progress, failed, completed, or holds a non-transfer reason — details carries conflictingAssignmentId, revocationTaskId and revocationStatus), or IDENTIFIER_IN_USE. The IT Admin gives no end day: a body with `expectedEndDate` is a VALIDATION_ERROR, and the seat ends on the day of the request or, when it names none, when its term ends.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -42397,6 +42397,33 @@
                         "code": "VALIDATION_ERROR",
                         "message": "Request validation failed.",
                         "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.WORKSPACE_CHOICE_REQUIRED": {
+                    "summary": "This plan serves multiple workspaces. Choose a subscription for the workspace to grant in.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.WORKSPACE_CHOICE_REQUIRED",
+                        "message": "This plan serves multiple workspaces. Choose a subscription for the workspace to grant in.",
+                        "details": {
+                          "workspaces": [
+                            {
+                              "workspaceId": "<workspace-id>",
+                              "name": "Workspace A",
+                              "subscriptionId": "<subscription-id>",
+                              "freeSeats": 2
+                            },
+                            {
+                              "workspaceId": null,
+                              "name": null,
+                              "subscriptionId": "<legacy-subscription-id>",
+                              "freeSeats": 0
+                            }
+                          ]
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -53168,7 +53195,7 @@
             }
           },
           "409": {
-            "description": "Line cannot take purchases, beneficiary has not started yet, pool already has free capacity, or source line still has occupancy.",
+            "description": "Line cannot take purchases, beneficiary has not started yet, the plan already has free capacity in this workspace, or source line still has occupancy.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -138868,9 +138895,22 @@
                 ],
                 "additionalProperties": false
               },
-              "warnings": { "type": "array", "items": { "type": "string", "enum": ["DEPARTMENT_WITHOUT_IT_ADMIN"] } }
+              "warnings": {
+                "type": "array",
+                "items": { "type": "string", "enum": ["DEPARTMENT_WITHOUT_IT_ADMIN", "SAME_PLAN_OTHER_WORKSPACE"] }
+              },
+              "otherWorkspaces": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                  "required": ["id", "name"],
+                  "additionalProperties": false
+                },
+                "description": "Named workspaces where the beneficiary already holds a personal seat for this K2 plan."
+              }
             },
-            "required": ["task", "warnings"],
+            "required": ["task", "warnings", "otherWorkspaces"],
             "additionalProperties": false,
             "nullable": true
           }
