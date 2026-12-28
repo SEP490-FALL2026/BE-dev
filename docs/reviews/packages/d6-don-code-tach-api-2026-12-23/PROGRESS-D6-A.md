@@ -22,4 +22,6 @@
 | 3 | VD-2 trả `PROVISIONING.KEY_REQUIRED` sau khi đột biến bỏ qua lỗi sai route. |
 | 4 | VD-6 thấy `ACCOUNT_REMOVED` thay cho `ALREADY_GONE` khi đọc trực tiếp giá trị đã lưu trong PostgreSQL. |
 
+GAP-A-1 · [Nightly của C](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52294256126/job/161725081961) tái hiện lỗi thứ tự audit đồng thời đã ghi ở A-11 của gói Budget Review v2. Ca K4 xác nhận audit cấp khóa tồn tại trước thao tác, rồi kiểm đủ ba sự kiện và lý do rút khóa. Hai sự kiện trong cùng giao dịch có thể trùng thời điểm và được xếp theo UUID.
+
 GAP-A-1 · Sau khi đưa A lên nền I1, mã sai kiểu hoàn tất và mã yêu cầu chọn workspace cùng được khai báo trong danh mục lỗi. Cả hai mục được giữ trong tệp sau khi xử lý xung đột.
