@@ -193,6 +193,8 @@ export const IN_APP_NOTIFICATION_CODES = [
   'USAGE_TRACKING_NOTICE',
   // Every vendor report of an application is older than a week, so no seat of it can be judged unused (`qd103-ghost-seat-g3-g4`, `Q-91`): told once to the IT Admin.
   'USAGE_SOURCE_STALE',
+  // An IT Admin removed erroneous collector usage days on a device; told to each affected holder (`SPEC-D6-I` I4).
+  'COLLECTOR_DATA_CORRECTED',
   // MF-2 and MF-3 and what goes with them (`QĐ-110`, `QĐ-111`): a revocation past its day, a person blocked and the account not locked in
   // time, the grace of a transfer (begun, ending, the rights being taken back), a request cancelled because its beneficiary is gone, the
   // list of software of a department, the vendor admins of a plan below the minimum, a department nobody heads, seats added to a pool

@@ -332,6 +332,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'POST /api/v1/devices/{id}/holder-changes',
   'POST /api/v1/devices/{id}/replacements',
   'POST /api/v1/devices/{id}/returns',
+  'POST /api/v1/devices/{id}/usage-corrections',
   'POST /api/v1/devices/{id}/condition-changes',
   'POST /api/v1/devices/{id}/retirements',
   'POST /api/v1/devices/{id}/voids',

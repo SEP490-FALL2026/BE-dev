@@ -23,8 +23,9 @@ export class IdentityService {
     private readonly runner: TransactionRunner,
   ) {}
 
-  /** Throws UsageIdentityRefusedError: not found, the person does not exist, already handled, the identifier is mapped already. */
+  /** Throws UsageIdentityRefusedError: self-change, not found, person missing, already handled, or already mapped. */
   async resolve(actor: AuthenticatedPrincipal, id: string, employeeId: string): Promise<UnmatchedRecord> {
+    if (employeeId === actor.employeeId) throw new UsageIdentityRefusedError('SELF_CHANGE_FORBIDDEN');
     const organization = await this.requireOrganization();
     if (!(await this.organizationReads.getEmployee(employeeId)))
       throw new UsageIdentityRefusedError('EMPLOYEE_NOT_FOUND');
@@ -91,11 +92,15 @@ export class IdentityService {
 
   /** Takes a mapping back with its reason: its identifier goes back to the queue as open. */
   async endMapping(actor: AuthenticatedPrincipal, id: string, reason: string): Promise<MappingRecord> {
+    const existing = await this.repo.findMapping(id);
+    if (!existing) throw new UsageIdentityRefusedError('MAPPING_NOT_FOUND');
+    if (existing.employeeId === actor.employeeId) throw new UsageIdentityRefusedError('SELF_CHANGE_FORBIDDEN');
     const organization = await this.requireOrganization();
 
     return this.runner.run(async (tx) => {
       const mapping = await this.repo.lockMapping(tx, id);
       if (!mapping) throw new UsageIdentityRefusedError('MAPPING_NOT_FOUND');
+      if (mapping.employeeId === actor.employeeId) throw new UsageIdentityRefusedError('SELF_CHANGE_FORBIDDEN');
       if (mapping.endedAt !== null) throw new UsageIdentityRefusedError('MAPPING_ENDED');
       await this.repo.endMapping(tx, id, { byAppUserId: actor.appUserId, reason, at: new Date() });
       await this.repo.reopenAfterEnd(tx, mapping);

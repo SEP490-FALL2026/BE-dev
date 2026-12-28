@@ -112,6 +112,7 @@ export const ROUTE_ERROR_CODES_USAGE: Readonly<Record<string, Partial<Record<Rou
     ],
   },
   usageUnmatchedIdentityResolve: {
+    '403': ['USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN'],
     '404': ['USAGE_IDENTITY.UNMATCHED_NOT_FOUND'],
     '409': ['USAGE_IDENTITY.ALREADY_HANDLED', 'USAGE_IDENTITY.ALREADY_MAPPED'],
     '422': ['USAGE_IDENTITY.EMPLOYEE_NOT_FOUND'],
@@ -121,6 +122,7 @@ export const ROUTE_ERROR_CODES_USAGE: Readonly<Record<string, Partial<Record<Rou
     '409': ['USAGE_IDENTITY.ALREADY_HANDLED'],
   },
   usageIdentityMappingEnd: {
+    '403': ['USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN'],
     '404': ['USAGE_IDENTITY.MAPPING_NOT_FOUND'],
     '409': ['USAGE_IDENTITY.MAPPING_ENDED'],
   },

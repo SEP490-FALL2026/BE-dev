@@ -324,7 +324,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // D6 A replaces two general completion operations with nine typed operations.
       // D6 C adds workspace-change and cancellation and removes the historical outcome operation.
       // D6-J adds personalDataExport (GET /me/personal-data) and spendingApproverDashboardGet (GET /dashboards/spending-approver).
-      expect(operations).toHaveLength(521);
+      // D6-I2 adds deviceUsageCorrectionCreate (POST /devices/{id}/usage-corrections).
+      expect(operations).toHaveLength(522);
       expect(missing).toEqual([]);
     });
 

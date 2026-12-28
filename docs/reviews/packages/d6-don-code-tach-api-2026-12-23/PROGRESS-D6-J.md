@@ -34,3 +34,8 @@ Nhánh `feat/d6-j-flows` từ `origin/int/d6-dev` (`5d58594649dd250d72ab42ae20fe
 - `#95`: `saas-issue-view.service.ts` (`visible`, bỏ lọc phòng ở `reportersOf` khi `scope=assigned` không truyền `departmentId`) và `SaasIssueEvidenceReadListener.canRead` cho IT Admin được giao đọc phiếu và minh chứng dù người báo chuyển phòng; `assertActingItAdmin` giữ nguyên nên mọi lệnh ghi vẫn `403 SAAS_ISSUE.NOT_IN_CHARGE`. Kiểm ở `test/integration/licensing/saas-issue-in-charge.integration-spec.ts` (`VD-J5`); `MUT-J5` làm `VD-J5` trả `200` thay vì `403` và đỏ.
 - `#113`: thêm `BudgetFactsService.requireHeadOrFutureHeadOfAnyUnit` (đọc thêm `headPeriodsFrom` `UPCOMING` của phòng đang hoạt động có Cost Center hiệu lực), chỉ áp cho `target = 'PROPOSAL'` ở khai và hoàn tất tệp đề xuất; giữ nguyên `headedCostCenters` và `headedUnitsFor`. Kiểm ở `test/integration/budgets/new-department-head-b3.integration-spec.ts` (`VD-J7`); `MUT-J7` (nới `headedCostCenters`) làm `VD-J7` đỏ.
 - `#57`: thêm `GhostSeatRepo.pausedForLeaveOfEmployee`, `InternalRulesG2Service.replacePausedOfLeaver` (khóa `lockOrSkip`, `decideG2`, `supersede` với `createdRunId` của khuyến nghị bị thay, gửi thông báo `tell`), và `LeaverRecommendationListener` bind `PersonnelFileHookContributions.onLeft` (`OFFBOARDING`). Kiểm ở `test/integration/optimization/ghost-seat-leave-pause.integration-spec.ts` (`VD-J4`); `MUT-J4` (bỏ `hooks.add`) làm `VD-J4` đỏ trước khi quét giờ.
+
+## Kiểm tra CI & Nightly
+
+- `Backend CI` (`52285791638` trên `feat/d6-j-flows`): `success`.
+- Đã gộp `--no-ff` vào `int/d6-dev` tại `bfd109dc8e2cb28e65364c80ed345039ce3f5b94`; `Backend nightly` (`52303538126` trên `int/d6-dev`): `success`.

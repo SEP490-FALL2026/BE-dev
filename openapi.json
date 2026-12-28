@@ -89136,6 +89136,259 @@
         "tags": ["ai-usage"]
       }
     },
+    "/api/v1/devices/{id}/usage-corrections": {
+      "post": {
+        "operationId": "deviceUsageCorrectionCreate",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UsageCorrectionBodyDto" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Deletes the device collector usage days (and cascaded per-account rows) for the given tool in [from, to] within acting IT Admin authority. Deleted days usually remain empty; they may reappear only if the collector resends them under SPEC-5A §3.4 / SPEC-DOT-5 §6.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/UsageCorrectionResponseDto" },
+                    { "properties": { "message": { "example": "USAGE_CORRECTION.APPLIED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Caller lacks acting IT Admin scope for any holder of this device (AUTHORIZATION.FORBIDDEN), or the selected range covers a holding of the caller with usage rows for that tool (USAGE_CORRECTION.SELF_CHANGE_FORBIDDEN).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_CORRECTION.SELF_CHANGE_FORBIDDEN": {
+                    "summary": "You cannot delete collector usage data covering a period when you held this device.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_CORRECTION.SELF_CHANGE_FORBIDDEN",
+                        "message": "You cannot delete collector usage data covering a period when you held this device.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The device is not in the register (DEVICE.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "DEVICE.NOT_FOUND": {
+                    "summary": "The device does not exist.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "DEVICE.NOT_FOUND",
+                        "message": "The device does not exist.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The device id or correction request body is invalid (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Delete erroneous collector AI usage days for a device",
+        "tags": ["ai-usage"]
+      }
+    },
     "/api/v1/ai-tool-status-snapshots": {
       "post": {
         "operationId": "aiToolStatusSnapshotCreate",
@@ -89772,7 +90025,8 @@
                 "FUTURE_GENERATED_AT",
                 "FUTURE_OBSERVED_AT",
                 "INVALID_COVERAGE",
-                "INVALID_QUOTA"
+                "INVALID_QUOTA",
+                "VALUE_OUT_OF_RANGE"
               ]
             }
           },
@@ -93050,7 +93304,7 @@
             }
           },
           "403": {
-            "description": "Only an IT Admin reads or changes who a vendor identifier is.",
+            "description": "Only an IT Admin changes vendor identities, and an IT Admin cannot map an identifier to their own profile (USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -93062,6 +93316,17 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN": {
+                    "summary": "The usage identity cannot be changed: SELF_CHANGE_FORBIDDEN.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN",
+                        "message": "The usage identity cannot be changed: SELF_CHANGE_FORBIDDEN.",
                         "requestId": "req_example"
                       }
                     }
@@ -93776,7 +94041,7 @@
             }
           },
           "403": {
-            "description": "Only an IT Admin reads or changes who a vendor identifier is.",
+            "description": "Only an IT Admin ends vendor identity mappings, and an IT Admin cannot end a mapping pointing to their own profile (USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -93788,6 +94053,17 @@
                       "error": {
                         "code": "AUTHORIZATION.FORBIDDEN",
                         "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN": {
+                    "summary": "The usage identity cannot be changed: SELF_CHANGE_FORBIDDEN.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN",
+                        "message": "The usage identity cannot be changed: SELF_CHANGE_FORBIDDEN.",
                         "requestId": "req_example"
                       }
                     }
@@ -128122,7 +128398,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "The sections of the overview of the Super Admin on the business day (asOf): the operation of the system and the organization, with no seat, approval or spending total. The departments without a head or without a usable IT Admin in charge and the notices of heads waiting to be handled are counted; the congestion board, the approvers, the state of the Super Admin role and the profiles that can get an account name the operation that lists them; the background tasks say they are not available yet and are never shown as zero.",
+            "description": "The sections of the overview of the Super Admin on the business day (asOf) plus annual KPI-1 (`P / (P + C + K)`); no per-seat or approval list.",
             "content": {
               "application/json": {
                 "schema": {
@@ -156865,7 +157141,14 @@
                     "outcome": { "type": "string", "enum": ["ACCEPTED", "UNCHANGED", "REJECTED"] },
                     "reasonCode": {
                       "type": "string",
-                      "enum": ["OUTSIDE_WINDOW", "NOT_IN_ALLOWLIST", "FUTURE_GENERATED_AT", "INVALID_COVERAGE", null],
+                      "enum": [
+                        "OUTSIDE_WINDOW",
+                        "NOT_IN_ALLOWLIST",
+                        "FUTURE_GENERATED_AT",
+                        "INVALID_COVERAGE",
+                        "VALUE_OUT_OF_RANGE",
+                        null
+                      ],
                       "nullable": true
                     }
                   },
@@ -157053,6 +157336,42 @@
               }
             },
             "required": ["items", "pagination"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "UsageCorrectionBodyDto": {
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+          },
+          "tool": { "type": "string", "enum": ["CLAUDE_CODE", "CODEX", "ANTIGRAVITY_CLI"] },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "required": ["from", "to", "tool", "reason"],
+        "additionalProperties": false
+      },
+      "UsageCorrectionResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": { "deletedDays": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 } },
+            "required": ["deletedDays"],
             "additionalProperties": false,
             "nullable": true
           }
@@ -157277,7 +157596,8 @@
                         "FUTURE_GENERATED_AT",
                         "FUTURE_OBSERVED_AT",
                         "INVALID_COVERAGE",
-                        "INVALID_QUOTA"
+                        "INVALID_QUOTA",
+                        "VALUE_OUT_OF_RANGE"
                       ]
                     },
                     "rejectedAt": { "type": "string", "format": "date-time" }
@@ -173701,12 +174021,13 @@
                         "realisableOn": {
                           "type": "string",
                           "format": "date",
-                          "description": "A calendar date as YYYY-MM-DD.",
+                          "description": "Earliest effective date when reducing the seat can realise savings (end date / deadline for 12m K2 renewal, or next billing date for 1m K2 / K1 schedule).",
                           "nullable": true
                         },
                         "realisableAt": {
                           "type": "string",
-                          "enum": ["RENEWAL", "ADJUSTMENT_POINT", "NEXT_BILLING", "UNKNOWN", "NEVER"]
+                          "enum": ["RENEWAL", "ADJUSTMENT_POINT", "NEXT_BILLING", "UNKNOWN", "NEVER"],
+                          "description": "When potential savings can be realised: RENEWAL (K2 12-month), NEXT_BILLING (K2 1-month or K1 with schedule), ADJUSTMENT_POINT, UNKNOWN, or NEVER (K4)."
                         }
                       },
                       "required": [
@@ -174144,12 +174465,13 @@
                       "realisableOn": {
                         "type": "string",
                         "format": "date",
-                        "description": "A calendar date as YYYY-MM-DD.",
+                        "description": "Earliest effective date when reducing the seat can realise savings (end date / deadline for 12m K2 renewal, or next billing date for 1m K2 / K1 schedule).",
                         "nullable": true
                       },
                       "realisableAt": {
                         "type": "string",
-                        "enum": ["RENEWAL", "ADJUSTMENT_POINT", "NEXT_BILLING", "UNKNOWN", "NEVER"]
+                        "enum": ["RENEWAL", "ADJUSTMENT_POINT", "NEXT_BILLING", "UNKNOWN", "NEVER"],
+                        "description": "When potential savings can be realised: RENEWAL (K2 12-month), NEXT_BILLING (K2 1-month or K1 with schedule), ADJUSTMENT_POINT, UNKNOWN, or NEVER (K4)."
                       }
                     },
                     "required": [
@@ -174379,12 +174701,13 @@
                       "realisableOn": {
                         "type": "string",
                         "format": "date",
-                        "description": "A calendar date as YYYY-MM-DD.",
+                        "description": "Earliest effective date when reducing the seat can realise savings (end date / deadline for 12m K2 renewal, or next billing date for 1m K2 / K1 schedule).",
                         "nullable": true
                       },
                       "realisableAt": {
                         "type": "string",
-                        "enum": ["RENEWAL", "ADJUSTMENT_POINT", "NEXT_BILLING", "UNKNOWN", "NEVER"]
+                        "enum": ["RENEWAL", "ADJUSTMENT_POINT", "NEXT_BILLING", "UNKNOWN", "NEVER"],
+                        "description": "When potential savings can be realised: RENEWAL (K2 12-month), NEXT_BILLING (K2 1-month or K1 with schedule), ADJUSTMENT_POINT, UNKNOWN, or NEVER (K4)."
                       }
                     },
                     "required": [
@@ -176967,6 +177290,19 @@
                 "required": ["from", "to"],
                 "additionalProperties": false
               },
+              "kpi1": {
+                "type": "object",
+                "properties": {
+                  "year": { "type": "integer", "minimum": -9007199254740991, "maximum": 9007199254740991 },
+                  "ratioBp": { "type": "integer", "minimum": 0, "maximum": 10000, "nullable": true },
+                  "departmentMinor": { "type": "string" },
+                  "withoutCostCenterMinor": { "type": "string" },
+                  "poolMinor": { "type": "string" }
+                },
+                "required": ["year", "ratioBp", "departmentMinor", "withoutCostCenterMinor", "poolMinor"],
+                "additionalProperties": false,
+                "description": "KPI-1 (department-attributed software spend ratio in basis points, floored) with annual P/C/K minor amounts in reporting currency; ratioBp is null when P+C+K=0."
+              },
               "sections": {
                 "type": "object",
                 "properties": {
@@ -177687,7 +178023,7 @@
                 "additionalProperties": false
               }
             },
-            "required": ["asOf", "calendar", "sections"],
+            "required": ["asOf", "calendar", "kpi1", "sections"],
             "additionalProperties": false,
             "nullable": true
           }
