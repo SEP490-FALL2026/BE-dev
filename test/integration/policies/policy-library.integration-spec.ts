@@ -6,6 +6,7 @@ import { INITIAL_CHANGE_NOTE, INITIAL_POLICIES } from '../../../src/modules/poli
 import { POL_MF4_VERSION_ONE } from '../../support/policy-version-one-mf4';
 import { policyContentJson } from '../../../src/modules/policies/library/library.json';
 import { PoliciesBootstrapApi } from '../../../src/modules/policies/public/policies-bootstrap.api';
+import { PolicyChecklistApi } from '../../../src/modules/policies/public/policy-checklist.api';
 import { bodyOf } from '../../support/api-body';
 import { AccountManagementHttpHarness, dataOf } from '../../support/account-management-http-harness';
 
@@ -82,7 +83,7 @@ describe('policy library (integration, real PostgreSQL)', () => {
       expect(await versionsOfOrganization()).toBe(8);
     });
 
-    it('gives an organization that has none the same eight policies from the backfill, and writes nothing the second time or over a later version (LB1-01)', async () => {
+    it('VD-27 / LB1-01 reads historical steps, accepts current decisions and backfills idempotently', async () => {
       const sql = h.ctx.sql;
       await sql.query('ALTER TABLE policy_versions DISABLE TRIGGER USER');
       await sql.query('DELETE FROM policy_acknowledgements');
@@ -101,6 +102,7 @@ describe('policy library (integration, real PostgreSQL)', () => {
       });
       const rows = (
         await sql.query<{
+          version_id: string;
           code: string;
           title: string;
           roles: string[];
@@ -109,7 +111,7 @@ describe('policy library (integration, real PostgreSQL)', () => {
           again: boolean;
           n: number;
         }>(
-          `SELECT p.code, v.title, v.applicable_roles::text[] AS roles, v.content, v.change_note, v.requires_reacknowledgement AS again, v.version_number AS n
+          `SELECT v.id AS version_id, p.code, v.title, v.applicable_roles::text[] AS roles, v.content, v.change_note, v.requires_reacknowledgement AS again, v.version_number AS n
              FROM policies p JOIN policy_versions v ON v.policy_id = p.id WHERE p.organization_id = $1 ORDER BY p.code`,
           [h.seed.organizationId],
         )
@@ -131,6 +133,28 @@ describe('policy library (integration, real PostgreSQL)', () => {
           ]),
         );
         expect([row.change_note, row.again, row.n]).toEqual([INITIAL_CHANGE_NOTE, true, 1]);
+      }
+
+      const requestPolicy = rows.find((row) => row.code === 'POL-MF1')!;
+      const steps = policyContentJson.decode(requestPolicy.content).steps;
+      const runner = h.ctx.app.get(TransactionRunner);
+      const checklists = h.ctx.app.get(PolicyChecklistApi, { strict: false });
+      for (const stepCode of ['1.2', '1.7'] as const) {
+        const step = steps.find(({ code }) => code === stepCode)!;
+        const { verdict } = await runner.run((tx) =>
+          checklists.judge(tx, {
+            organizationId: h.seed.organizationId,
+            stepCode,
+            decision: 'APPROVE',
+            checklist: {
+              policyVersionId: requestPolicy.version_id,
+              answers: step.checklist
+                .filter(({ check }) => check === 'PERSON')
+                .map(({ code }) => ({ itemCode: code, answer: 'YES' })),
+            },
+          }),
+        );
+        expect(verdict).toMatchObject({ stepCode, policyVersionId: requestPolicy.version_id, hasNo: false });
       }
 
       await sql.query(BACKFILL);
