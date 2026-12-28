@@ -1,4 +1,4 @@
-import type { ChecklistContext, ChecklistDecision, DecisionStepCode } from '../public/policy-checklist.types';
+import type { ChecklistDecision, DecisionStepCode } from '../public/policy-checklist.types';
 
 /** The guard behind a question the system answers, and the decisions or requests it does not guard. */
 export interface SystemGuard {
@@ -6,14 +6,12 @@ export interface SystemGuard {
   guard: string;
   /** The decisions that do not make the check, so the answer kept for them is not Yes. */
   unchecked?: readonly ChecklistDecision[];
-  /** The question does not apply to a request that has no step of the head. */
-  uncheckedWhenOneStep?: true;
 }
 
 const SPEND_REFUSED_OR_RETURNED = ['REJECT', 'RETURN'] as const;
 
 /**
- * The sixteen questions the system answers in the initial policies (`SYSTEM`; the library lets a company keep or drop them, never add one) and the
+ * The fourteen questions the system answers in the initial policies (`SYSTEM`; the library lets a company keep or drop them, never add one) and the
  * guard behind each (`QĐ-111ap`; Bộ chính sách khởi tạo, "Đã chốt" mục 8: a question the system answers is ticked only where the system blocks
  * for real). A question is kept as Yes when the guard has run for the decision being made; where a decision does not run it, the answer kept is
  * "not checked", so the record never says the system checked what it did not.
@@ -24,20 +22,11 @@ export const SYSTEM_GUARDS: Readonly<Record<string, SystemGuard>> = {
       'the step is given to the head in office of the department, who is no party to the request (need decision, SoD)',
   },
   '1.2-02': {
-    guard:
-      'the eligibility of the people (GH-1, GH-2) and the duplicate check of a software of case B, both at the sending of the request',
+    guard: 'the eligibility of each beneficiary (GH-1 and GH-4) when the request is sent',
   },
   '1.2-03': {
     guard:
       'the Cost Center in use of the department and the commitment of the request against it, at the sending of the request',
-  },
-  '1.3-01': {
-    guard: 'the step of the IT Admin opens only after the step of the head is approved',
-    uncheckedWhenOneStep: true,
-  },
-  '1.3-02': {
-    guard:
-      'the duplicate check of the proposal against the catalog (normalised name, domain) at its declaration, which links the request to the item',
   },
   '1.6-01': {
     guard:
@@ -78,17 +67,9 @@ export const SYSTEM_GUARDS: Readonly<Record<string, SystemGuard>> = {
  * The codes of the questions the system answers that this decision did not check, in the order of the table: what the verdict keeps as not
  * checked instead of Yes. Nothing for a decision that goes on, which runs every guard of its step.
  */
-export function uncheckedSystemItems(
-  stepCode: DecisionStepCode,
-  decision: ChecklistDecision,
-  context: ChecklistContext = {},
-): string[] {
+export function uncheckedSystemItems(stepCode: DecisionStepCode, decision: ChecklistDecision): string[] {
   return Object.entries(SYSTEM_GUARDS)
     .filter(([code]) => code.startsWith(`${stepCode}-`))
-    .filter(
-      ([, guard]) =>
-        guard.unchecked?.includes(decision) === true ||
-        (guard.uncheckedWhenOneStep === true && context.oneStep === true),
-    )
+    .filter(([, guard]) => guard.unchecked?.includes(decision) === true)
     .map(([code]) => code);
 }

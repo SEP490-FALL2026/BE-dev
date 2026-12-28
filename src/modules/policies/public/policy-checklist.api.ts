@@ -4,7 +4,6 @@ import { ChecklistJudgeService } from '../checklist/checklist-judge.service';
 import { ChecklistRecordService } from '../checklist/checklist-record.service';
 import type {
   ChecklistBody,
-  ChecklistContext,
   ChecklistCrossCheckResult,
   ChecklistDecision,
   ChecklistSubject,
@@ -32,7 +31,6 @@ export class PolicyChecklistApi {
       checklist: ChecklistBody;
       decision: ChecklistDecision;
       reason?: string | null;
-      context?: ChecklistContext;
     },
   ): Promise<{ verdict: ChecklistVerdict; reason: string | null; autoReason: string | null }> {
     return this.judging.judge(tx, input);

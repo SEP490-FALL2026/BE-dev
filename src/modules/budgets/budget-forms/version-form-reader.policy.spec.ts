@@ -81,4 +81,13 @@ describe('readVersionForm (BM-12)', () => {
       kind === 'READ' ? { kind } : { kind, problem: { kind: 'NOT_A_FORM' } },
     );
   });
+
+  it.each([
+    [1, 'NOT_A_FORM'],
+    [2, 'MISSING_COLUMN'],
+  ])('requires at least two recognized labels to locate a partial BM-12 header (%i)', (labels, kind) => {
+    const { workbook, sheet } = workbookWithLines();
+    sheet.getRow(8).values = layout.columns.slice(0, labels);
+    expect(readVersionForm(workbook, 'ENG')).toMatchObject({ kind: 'UNREADABLE', problem: { kind } });
+  });
 });
