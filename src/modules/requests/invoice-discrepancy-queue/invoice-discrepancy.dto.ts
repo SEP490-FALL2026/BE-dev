@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { evidenceFileSchema } from '../../catalog/public/evidence-files.dto';
 
 /** What differs in one case: the count, the price of one, or the expected pool amount; each at most once. */
 export const INVOICE_DISCREPANCY_MISMATCHES_MAX = 3;
@@ -28,6 +30,9 @@ export const invoiceDiscrepancyClosureSchema = z.strictObject({
   differenceAmount: dongInput.meta({
     description:
       'What the invoice cost beyond what was approved or bought, in dong (nothing is allowed for an explanation, never below nothing). The money is already in the expense of the invoice; this only records it.',
+  }),
+  evidenceDocumentIds: evidenceDocumentIdsField('INVOICE_DISCREPANCY_EVIDENCE', 3).meta({
+    description: 'IDs of uploaded INVOICE_DISCREPANCY_EVIDENCE documents. Attach 0 to 3 files.',
   }),
 });
 
@@ -77,6 +82,7 @@ const detailSchema = summarySchema.extend({
     })
     .nullable()
     .meta({ description: 'How the case was closed; null while it is open.' }),
+  evidenceFiles: z.array(evidenceFileSchema).max(3),
 });
 
 const pagination = z.strictObject({

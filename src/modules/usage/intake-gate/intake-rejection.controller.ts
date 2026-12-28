@@ -26,6 +26,7 @@ const REASONS = [
   'FUTURE_OBSERVED_AT',
   'INVALID_COVERAGE',
   'INVALID_QUOTA',
+  'VALUE_OUT_OF_RANGE',
 ] as const;
 
 const rejectionListQuerySchema = z.strictObject({

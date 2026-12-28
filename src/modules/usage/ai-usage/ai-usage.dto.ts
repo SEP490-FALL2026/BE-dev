@@ -80,7 +80,7 @@ export const aiUsageBatchResultSchema = z.strictObject({
         date: responseBusinessDate,
         outcome,
         reasonCode: z
-          .enum(['OUTSIDE_WINDOW', 'NOT_IN_ALLOWLIST', 'FUTURE_GENERATED_AT', 'INVALID_COVERAGE'])
+          .enum(['OUTSIDE_WINDOW', 'NOT_IN_ALLOWLIST', 'FUTURE_GENERATED_AT', 'INVALID_COVERAGE', 'VALUE_OUT_OF_RANGE'])
           .nullable(),
       }),
     )

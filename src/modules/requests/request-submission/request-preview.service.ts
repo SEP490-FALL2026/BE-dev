@@ -167,6 +167,7 @@ export class RequestPreviewService {
         now,
         settings,
         lockDepartment: false,
+        continuesHeldGrant: false,
       });
       const limits = await this.limits.judgeOne(tx, {
         employeeId: actor.employeeId,

@@ -41,6 +41,7 @@ import { GhostSeatService } from './ghost-seat/ghost-seat.service';
 import { InternalRulesG1Service } from './internal-rules/internal-rules-g1.service';
 import { InternalRulesG2Service } from './internal-rules/internal-rules-g2.service';
 import { InternalRulesSweeper } from './internal-rules/internal-rules.job';
+import { LeaverRecommendationListener } from './internal-rules/leaver-recommendation.listener';
 import { InternalRulesService } from './internal-rules/internal-rules.service';
 import { OptimizationApi } from './public/optimization.api';
 import { RuleRunQueryService } from './rule-run/rule-run-query.service';
@@ -98,6 +99,7 @@ import { UsageRulesService } from './usage-rules/usage-rules.service';
     InternalRulesG2Service,
     InternalRulesService,
     InternalRulesSweeper,
+    LeaverRecommendationListener,
     DecisionRoutingService,
     DecisionTransferService,
     DecisionFollowUpService,

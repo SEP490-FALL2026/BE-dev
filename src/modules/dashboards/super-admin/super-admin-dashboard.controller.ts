@@ -26,7 +26,7 @@ export class SuperAdminDashboardController {
   @ApiSuccessResponse(SuperAdminDashboardResponseDto, {
     message: 'DASHBOARD.SUPER_ADMIN_RETRIEVED',
     description:
-      'The sections of the overview of the Super Admin on the business day (asOf): the operation of the system and the organization, with no seat, approval or spending total. The departments without a head or without a usable IT Admin in charge and the notices of heads waiting to be handled are counted; the congestion board, the approvers, the state of the Super Admin role and the profiles that can get an account name the operation that lists them; the background tasks say they are not available yet and are never shown as zero.',
+      'The sections of the overview of the Super Admin on the business day (asOf) plus annual KPI-1 (`P / (P + C + K)`); no per-seat or approval list.',
   })
   @ApiErrorResponses(UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE, {
     status: HttpStatus.FORBIDDEN,

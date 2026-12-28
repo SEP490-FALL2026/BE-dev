@@ -385,4 +385,11 @@ export const CODE_LABELS = {
       },
     },
   },
+  COLLECTOR_DATA_CORRECTED: {
+    tool: {
+      CLAUDE_CODE: { vi: 'Claude Code', en: 'Claude Code' },
+      CODEX: { vi: 'Codex', en: 'Codex' },
+      ANTIGRAVITY_CLI: { vi: 'Antigravity CLI', en: 'Antigravity CLI' },
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, LabelsByKey>>;

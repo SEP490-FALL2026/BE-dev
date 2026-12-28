@@ -20,6 +20,7 @@ import {
   AccessRequestNoDepartmentError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
+  AccessRequestPlanNotOfferedError,
   isDeviceBoundKeyBinding,
 } from './access-request.errors';
 import { hasSpendStep, policyFor, type RequestPolicy } from './access-request.policy';
@@ -46,6 +47,10 @@ type OwningUnit =
 /** The same with the Cost Center in use: what a cost is charged to. */
 type CostedUnit = ReturnType<OrganizationReadApi['requireUnitCostCenter']>;
 type SeatTarget = NonNullable<Awaited<ReturnType<CatalogApi['findPlanSeatTargets']>>[number]>;
+
+/** True for legacy annual K1 plans (`referenceCommitmentMonths = 12`) no longer offered for new requests (`H3`). */
+export const isAnnualK1Plan = (target: Pick<SeatTarget, 'provisioningType' | 'referenceCommitmentMonths'>): boolean =>
+  target.provisioningType === 'K1' && target.referenceCommitmentMonths === 12;
 
 export interface PartyFacts {
   today: BusinessDate;
@@ -92,6 +97,8 @@ export interface AssessmentInput {
   settings: RequestSettings;
   /** Sending locks the department of the sender against change until commit; showing a preview locks nothing. */
   lockDepartment: boolean;
+  /** True only when continuing an existing held grant in its renewal window (`H3`). */
+  continuesHeldGrant: boolean;
   /**
    * The request ends in a seat charged to the Unit of the department (the service seat, `QĐ-86a`): it is judged with a Cost Center
    * in use whatever it costs, because an Assignment of that kind cannot exist without one.
@@ -166,6 +173,7 @@ export class RequestFactsService {
     const [target] = await this.catalog.findPlanSeatTargets([input.planId], tx);
     if (!target) throw new AccessRequestPlanNotFoundError();
     if (target.applicationStatus === 'RETIRED') throw new AccessRequestApplicationRetiredError();
+    if (isAnnualK1Plan(target) && !input.continuesHeldGrant) throw new AccessRequestPlanNotOfferedError();
     if (isDeviceBoundKeyBinding(target.keyBinding)) throw new AccessRequestPlanBoundToDeviceError();
 
     const policy = policyFor(target.applicationKind, input.settings.slaWorkingDays);

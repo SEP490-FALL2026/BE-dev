@@ -302,7 +302,7 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     ]).expect(422);
     expect(h.codeOf(resNBad)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
     expect(h.detailsOf(resNBad)).toEqual({
-      items: [{ position: 2, planId: world.plans.k1Annual, reason: 'K1_ANNUAL_TERM_FIXED' }],
+      items: [{ position: 2, planId: world.plans.k1Annual, reason: 'PLAN_NOT_OFFERED' }],
     });
     expect(await countRequestsFor(emp.employeeId)).toBe(0);
 
@@ -318,11 +318,14 @@ describe('POST /api/v1/request-tickets (§7.2 & §11.3 #1, real PostgreSQL)', ()
     ]).expect(201);
     expect(h.dataOf<{ ticket: TicketWire }>(resO).ticket.items).toHaveLength(2);
 
-    const resNOk = await postTicket(emp.account, [
+    const resN12 = await postTicket(emp.account, [
       { planId: world.plans.miro, businessReason: 'Miro', termMonths: 3 },
       { planId: world.plans.k1Annual, businessReason: 'K1 12m', termMonths: 12 },
-    ]).expect(201);
-    expect(h.dataOf<{ ticket: TicketWire }>(resNOk).ticket.items).toHaveLength(2);
+    ]).expect(422);
+    expect(h.codeOf(resN12)).toBe('REQUEST_TICKET.ITEMS_REFUSED');
+    expect(h.detailsOf(resN12)).toEqual({
+      items: [{ position: 2, planId: world.plans.k1Annual, reason: 'PLAN_NOT_OFFERED' }],
+    });
   });
 
   it('§7.2 G and I: enforces HAS_ACCESS and HAS_OPEN_REQUEST', async () => {

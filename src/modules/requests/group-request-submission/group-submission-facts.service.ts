@@ -119,6 +119,7 @@ export class GroupSubmissionFactsService {
       now: input.now,
       settings: input.settings,
       lockDepartment: input.lockPeople,
+      continuesHeldGrant: false,
     });
     const { today, unit, target, routing } = assessed;
     // The kind of plan decides the time of use of the request; the sender's own employment is not what a group is judged by.

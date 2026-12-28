@@ -51,10 +51,26 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     vi: 'Chính sách không có phiên bản đã xuất bản với số phiên bản này.',
     en: 'The policy has no published version with this number.',
   },
+  'PERSONAL_DATA.RATE_LIMITED': {
+    vi: 'Bạn đã tải tệp dữ liệu cá nhân quá 5 lần trong 24 giờ. Vui lòng thử lại sau {retryAfterSeconds} giây.',
+    en: 'Personal data export limit reached (5 times per 24 hours). Retry after {retryAfterSeconds} seconds.',
+  },
+  'USAGE_CORRECTION.SELF_CHANGE_FORBIDDEN': {
+    vi: 'Không thể xóa số liệu sử dụng trong khoảng thời gian chính bạn đang giữ máy này.',
+    en: 'You cannot delete collector usage data covering a period when you held this device.',
+  },
+  'USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN': {
+    vi: 'Bạn không thể tự gắn hoặc gỡ định danh nhà cung cấp cho chính hồ sơ của mình.',
+    en: 'You cannot bind or end a vendor identity mapping for your own profile.',
+  },
 };
 
 /** Localized success texts for Wave-6 added and changed endpoints. */
 export const W6_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
+  'USAGE_CORRECTION.APPLIED': {
+    vi: 'Đã xóa dữ liệu sử dụng AI trên máy trong khoảng ngày đã chọn.',
+    en: 'Deleted collector AI usage data for the selected date range.',
+  },
   'AUDIT.ACTIONS_LISTED': {
     vi: 'Đã lấy danh mục hành động nhật ký hệ thống.',
     en: 'Listed audit action catalog entries.',

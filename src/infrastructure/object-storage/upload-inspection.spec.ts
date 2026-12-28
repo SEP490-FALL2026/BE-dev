@@ -14,6 +14,7 @@ describe('UploadInspection', () => {
       createUploadUrl: jest.fn(),
       createDownloadUrl: jest.fn(),
       head: jest.fn(),
+      readObject: jest.fn(),
       readPrefix: jest.fn(),
       copyIfMatch: jest.fn(),
       delete: jest.fn(),

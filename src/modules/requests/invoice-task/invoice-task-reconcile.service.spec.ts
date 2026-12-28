@@ -59,10 +59,9 @@ function makeDeps() {
       ReturnType<InvoicePeriodSource['periodStates']>,
       Parameters<InvoicePeriodSource['periodStates']>
     >(() => Promise.resolve(new Map<string, InvoicePeriodState>())),
-    listLotsPurchasedSince: jest.fn<
-      ReturnType<InvoicePeriodSource['listLotsPurchasedSince']>,
-      Parameters<InvoicePeriodSource['listLotsPurchasedSince']>
-    >(() => Promise.resolve([])),
+    unpaidLots: jest.fn<ReturnType<InvoicePeriodSource['unpaidLots']>, Parameters<InvoicePeriodSource['unpaidLots']>>(
+      () => Promise.resolve([]),
+    ),
   };
   const repo = {
     listOfSubjects: jest.fn(() => Promise.resolve([] as InvoiceTaskRow[])),

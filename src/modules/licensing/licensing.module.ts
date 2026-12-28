@@ -162,6 +162,8 @@ import { SaasIssueService } from './saas-issue/saas-issue.service';
 import { SaasIssueSweepService } from './saas-issue/saas-issue-sweep.service';
 import { SaasIssueSweeper } from './saas-issue/saas-issue.job';
 import { SaasIssueViewService } from './saas-issue/saas-issue-view.service';
+import { SaasIssueEvidenceRetentionJob } from './saas-issue/evidence-retention/saas-issue-evidence-retention.job';
+import { SaasIssueEvidenceRetentionService } from './saas-issue/evidence-retention/saas-issue-evidence-retention.service';
 import { SaasIssuesController } from './saas-issue/saas-issues.controller';
 import { SeatBaselineController } from './seat-baseline/seat-baseline.controller';
 import { SeatBaselinePhaseListener } from './seat-baseline/seat-baseline-phase.listener';
@@ -357,6 +359,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SaasIssueViewService,
     SaasIssueSweepService,
     SaasIssueSweeper,
+    SaasIssueEvidenceRetentionService,
+    SaasIssueEvidenceRetentionJob,
     MySoftwareRepo,
     MySoftwareService,
     SubscriptionRenewalLinesFactsService,

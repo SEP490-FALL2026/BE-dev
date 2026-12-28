@@ -103,6 +103,7 @@ function buildService(world: World) {
     { completedTermGrants, openServiceMonths } as unknown as PurchaseInvoiceRepo,
     {
       subscriptionPeriodInvoices: jest.fn().mockResolvedValue(new Map()),
+      unpaidLots: jest.fn().mockResolvedValue([]),
       lotCoverage: jest.fn().mockResolvedValue({ existingIds: new Set(), coveredIds: new Set() }),
       requestFactsByIds,
     } as unknown as PurchaseInvoiceCoverageService,

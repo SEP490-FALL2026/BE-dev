@@ -2,7 +2,12 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { ThrottlerStorage } from '@nestjs/throttler';
 
 export interface AccountRateLimitInput {
-  bucket: 'ai-invoice-reading' | 'ai-ceiling-reading' | 'purchase-invoice-signing-code' | 'confirmation-code';
+  bucket:
+    | 'ai-invoice-reading'
+    | 'ai-ceiling-reading'
+    | 'purchase-invoice-signing-code'
+    | 'confirmation-code'
+    | 'personal-data-export';
   appUserId: string;
   limit: number;
   windowMs: number;

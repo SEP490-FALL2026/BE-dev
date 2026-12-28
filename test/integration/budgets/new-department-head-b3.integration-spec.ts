@@ -1,6 +1,9 @@
 import request from 'supertest';
+import { BudgetFactsService } from '../../../src/modules/budgets/budget/budget-facts.service';
+import { CommitmentService } from '../../../src/modules/budgets/commitment/commitment.service';
 import { BudgetAttachmentHarness, SAMPLE_PDF } from '../../support/budget-attachment-harness';
 import type { ProposalWire } from '../../support/budget-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Department, Person } from '../../support/request-harness';
 
 const h = new BudgetAttachmentHarness();
@@ -165,5 +168,47 @@ describe('the head of a department that starts next year does the budget work (i
     expect(h.dataOf<{ budget: { costCenter: { id: string } } }>(mineNamed).budget.costCenter.id).toBe(
       department.unitId,
     );
+  });
+
+  it('VD-J7: future head of an active department can declare and complete proposal attachment, while submit stays 403 and commitments empty', async () => {
+    const activeDept = await h.departmentWithUnit(code('P-KD'));
+    const minh = await h.unplacedStaff(code('MINHJ7'), 'MANAGER');
+    await request(h.server())
+      .post(`/api/v1/employees/${minh.employeeId}/first-placements`)
+      .set(asAdmin())
+      .send({ departmentId: activeDept.id, effectiveFrom: start })
+      .expect(201);
+    await request(h.server())
+      .post(`/api/v1/departments/${activeDept.id}/head-assignments`)
+      .set(asAdmin())
+      .send({ employeeId: minh.employeeId, effectiveFrom: start })
+      .expect(200);
+
+    const spy = pretendBusinessToday(h.ctx.app, `${h.year}-12-25`);
+    try {
+      const dec = await h.declareProposalAttachment(SAMPLE_PDF, minh.account).expect(201);
+      const att = h.dataOf<{ attachment: { id: string; contentType: string; sizeBytes: number } }>(dec).attachment;
+      await h.putObject(att.id, { contentLength: att.sizeBytes, contentType: att.contentType });
+      await h.completeAttachment(att.id, minh.account).expect(200);
+
+      const submitRes = await h.submitProposal({ year: h.next, ...h.bm10() }, minh.account).expect(403);
+      expect(h.codeOf(submitRes)).toBe('BUDGET.NOT_YOUR_COST_CENTER');
+
+      expect(await h.ctx.app.get(BudgetFactsService).headedCostCenters(minh.employeeId, `${h.year}-12-25`)).toEqual([]);
+      const commitments = await h.ctx.app.get(CommitmentService).list(
+        {
+          subject: minh.account.appUserId,
+          appUserId: minh.account.appUserId,
+          employeeId: minh.employeeId,
+          sessionId: 'vd-j7',
+          roles: ['MANAGER'],
+          directRoles: ['MANAGER'],
+        },
+        { costCenterId: activeDept.unitId, page: 1, pageSize: 20 },
+      );
+      expect(commitments.items).toEqual([]);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

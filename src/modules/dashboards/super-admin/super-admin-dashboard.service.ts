@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import { fiscalYearOf } from '../../../core/fiscal-year';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { BudgetsDashboardApi } from '../../budgets/public/budgets-dashboard.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { PersonnelDashboardApi } from '../../personnel/public/personnel-dashboard.api';
@@ -13,10 +15,18 @@ import {
   notAvailable,
   type DashboardSection,
 } from '../section/dashboard-section.policy';
+import { kpi1Of } from './kpi1.policy';
 
 export interface SuperAdminDashboard {
   asOf: BusinessDate;
   calendar: DashboardProgress['calendar'];
+  kpi1: {
+    year: number;
+    ratioBp: number | null;
+    departmentMinor: string;
+    withoutCostCenterMinor: string;
+    poolMinor: string;
+  };
   sections: Omit<DashboardProgress, 'calendar'> & {
     congestion: DashboardSection;
     backgroundJobs: DashboardSection;
@@ -30,13 +40,8 @@ export interface SuperAdminDashboard {
 }
 
 /**
- * The overview of the Super Admin (`US-12-15` AC-7): the operation of the system and the organization, never a seat, an approval or a
- * total of spending. The departments without a head or without a usable IT Admin in charge (the same judgement as the warnings of the
- * departments) and the notices of heads waiting to be handled are counted; the congestion board, the configuration of the approvers,
- * the state of the Super Admin role and the people who can get an account are read by their own operations. Background tasks have no
- * record to read yet: the section says so and never shows zero. The progress of the departures and the transfers of the whole company, the seats of the
- * shared pools got back and the plans short of admins at the vendor (`departures`, `transfers`, `seatsReturned`, `plansBelowVendorAdminMinimum`) come from
- * `DashboardProgressService` (SPEC P21).
+ * The overview of the Super Admin (`US-12-15` AC-7, `SPEC-D6-I` I6 KPI-1): operational counts/sources across the organization
+ * alongside the annual KPI-1 software-spend ratio (`P / (P + C + K)`), without listing per-seat or approval details.
  */
 @Injectable()
 export class SuperAdminDashboardService {
@@ -45,6 +50,7 @@ export class SuperAdminDashboardService {
     private readonly identity: IdentityAccessApi,
     private readonly personnel: PersonnelDashboardApi,
     private readonly progress: DashboardProgressService,
+    private readonly budgets: BudgetsDashboardApi,
   ) {}
 
   /** Throws DashboardRefusedError for a caller without the Super Admin role. */
@@ -66,10 +72,20 @@ export class SuperAdminDashboardService {
     const notices = await this.personnel.noticesAwaitingHandling();
     // The whole company: the progress of the departures and the transfers, the seats of the pools got back, the plans short of admins (SPEC P21).
     const { calendar, ...progress } = await this.progress.read(today, {});
+    const year = fiscalYearOf(today);
+    const split = await this.budgets.softwareSpendSplitOf(year);
+    const kpi1 = kpi1Of(split);
 
     return {
       asOf: today,
       calendar,
+      kpi1: {
+        year,
+        ratioBp: kpi1.ratioBp,
+        departmentMinor: split.departmentMinor.toString(),
+        withoutCostCenterMinor: split.withoutCostCenterMinor.toString(),
+        poolMinor: kpi1.poolMinor.toString(),
+      },
       sections: {
         ...progress,
         congestion: atSource('stepCongestionList'),

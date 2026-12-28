@@ -14,6 +14,7 @@ import {
   AccessRequestOtherPlanRequestOpenError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
+  AccessRequestPlanNotOfferedError,
   AccessRequestSuperAdminCannotRequestError,
   AccessRequestSwitchSourceBusyError,
   AccessRequestSwitchSourceInvalidError,
@@ -76,6 +77,7 @@ export interface ItemFacts {
 export type ItemRefusalError =
   | AccessRequestAlreadyHoldsAccessError
   | AccessRequestApplicationRetiredError
+  | AccessRequestPlanNotOfferedError
   | AccessRequestHoldsOtherPlanError
   | AccessRequestNotPriceableError
   | AccessRequestOtherPlanRequestOpenError
@@ -98,6 +100,7 @@ function isItemRefusal(error: unknown): error is ItemRefusalError {
     isGh4Refusal(error) ||
     error instanceof AccessRequestAlreadyHoldsAccessError ||
     error instanceof AccessRequestApplicationRetiredError ||
+    error instanceof AccessRequestPlanNotOfferedError ||
     error instanceof AccessRequestNotPriceableError ||
     error instanceof AccessRequestPlanBoundToDeviceError ||
     error instanceof AccessRequestPlanNotFoundError ||
@@ -225,6 +228,7 @@ export class AccessRequestService {
       now: party.now,
       settings: party.settings,
       lockDepartment: party.mode === 'SINGLE',
+      continuesHeldGrant: false,
     });
     // Ticket precheck refuses non-paid plans (`NOT_PAID_IN_CATALOG`) before `HAS_ACCESS` or term checks.
     if (party.mode === 'TICKET' && assessed.policy.branch !== 'PAID_IN_CATALOG') return assessed;

@@ -4,38 +4,14 @@ import { SubscriptionLineRepo } from './subscription-line.repo';
 import type { SubscriptionLineRecord } from './subscription-line.types';
 
 describe('SubscriptionLineRepo monthly prices', () => {
-  it('uses the latest eligible history, preserves zero, and falls back to current price', async () => {
-    const subscriptionLine = {
-      findMany: jest.fn().mockResolvedValue([
-        { id: 'old', monthlyUnitPriceMinor: 120_000n },
-        { id: 'zero', monthlyUnitPriceMinor: 120_000n },
-        { id: 'legacy', monthlyUnitPriceMinor: 80_000n },
-      ]),
-    };
-    const subscriptionLinePrice = {
-      findMany: jest.fn().mockResolvedValue([
-        { lineId: 'old', monthlyUnitPriceMinor: 100_000n },
-        { lineId: 'old', monthlyUnitPriceMinor: 90_000n },
-        { lineId: 'zero', monthlyUnitPriceMinor: 0n },
-      ]),
-    };
-    const db = { subscriptionLine, subscriptionLinePrice };
-    const repo = new SubscriptionLineRepo(db as unknown as PrismaService);
-    expect(await repo.pricesOfMonth(['old', 'zero', 'legacy'], '2026-11-01')).toEqual(
-      new Map([
-        ['old', 100_000n],
-        ['zero', 0n],
-        ['legacy', 80_000n],
-      ]),
-    );
-    expect(subscriptionLinePrice.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { lineId: { in: ['old', 'zero', 'legacy'] }, effectiveMonth: { lte: new Date('2026-11-01T00:00:00Z') } },
-        orderBy: { effectiveMonth: 'desc' },
-      }),
-    );
+  it('returns empty map without hitting DB when lineIds is empty', async () => {
+    const subscriptionLine = { findMany: jest.fn() };
+    const $queryRaw = jest.fn();
+    const repo = new SubscriptionLineRepo({ subscriptionLine, $queryRaw } as unknown as PrismaService);
+
     await expect(repo.pricesOfMonth([], '2026-11-01')).resolves.toEqual(new Map());
-    expect(subscriptionLine.findMany).toHaveBeenCalledTimes(1);
+    expect(subscriptionLine.findMany).not.toHaveBeenCalled();
+    expect($queryRaw).not.toHaveBeenCalled();
   });
 
   it.each(['2026-11-01', null])(

@@ -149,4 +149,48 @@ describe('SaaS issue acting IT Admin guard and substitute attribution (integrati
       await h.ctx.sql.query(`UPDATE app_users SET status = 'ACTIVE' WHERE id = $1`, [itA.account.appUserId]);
     }
   });
+
+  it('VD-J5: assigned IT Admin keeps read, scope=assigned, and evidence access after reporter transfers, while writes stay 403 SAAS_ISSUE.NOT_IN_CHARGE', async () => {
+    restoreToday = h.pretendToday(MONDAY);
+    const deptA = await h.departmentWithUnit(`P-VJ5A-${(seq += 1)}`);
+    const itA = await h.staff(deptA, `E-VJ5A-${seq}`, 'IT_ADMIN');
+    const deptB = await h.departmentWithUnit(`P-VJ5B-${seq}`);
+    await h.staff(deptB, `E-VJ5B-${seq}`, 'IT_ADMIN');
+    const { member, assignmentId } = await reporter(itA);
+
+    const issue = await h.reported(member.account, assignmentId);
+    await h.moveIssue(issue.id, { to: 'IN_PROGRESS' }, itA.account).expect(200);
+    await h.moveIssue(issue.id, { to: 'RESOLVED', resolution: 'Initial fix' }, itA.account).expect(200);
+    await h.reopenIssue(issue.id, { reason: 'Needs check after move' }, member.account).expect(200);
+
+    // Reporter moves to deptB; itA is still assigned and still holds IT_ADMIN, no longer acting for member's department.
+    await h.ctx.sql.query(
+      `UPDATE employee_placements SET valid_from = '2026-12-01', valid_to = '2026-12-06' WHERE employee_id = $1 AND valid_to IS NULL`,
+      [member.employeeId],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO employee_placements (id, organization_id, employee_id, department_id, valid_from)
+       VALUES (gen_random_uuid(), $1, $2, $3, '2026-12-06')`,
+      [h.seed.organizationId, member.employeeId, deptB.id],
+    );
+
+    const readRes = await h.readIssue(issue.id, itA.account).expect(200);
+    expect(h.dataOf<{ id: string }>(readRes).id).toBe(issue.id);
+
+    const assignedRes = await h.listIssues(itA.account, '?scope=assigned&pageSize=100').expect(200);
+    expect(h.dataOf<{ items: Array<{ id: string }> }>(assignedRes).items.map((i) => i.id)).toContain(issue.id);
+
+    const evListRes = await h.issueEvidence(issue.id, itA.account).expect(200);
+    const fileId = h.dataOf<{ items: Array<{ id: string }> }>(evListRes).items[0].id;
+    await request(h.server())
+      .post(`/api/v1/saas-issues/${issue.id}/evidence-files/${fileId}/links`)
+      .set(h.as(itA.account))
+      .send()
+      .expect(200);
+
+    const writeRes = await h
+      .moveIssue(issue.id, { to: 'RESOLVED', resolution: 'Try write after transfer' }, itA.account)
+      .expect(403);
+    expect(h.codeOf(writeRes)).toBe('SAAS_ISSUE.NOT_IN_CHARGE');
+  });
 });

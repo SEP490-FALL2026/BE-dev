@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { describeForOperator } from '../../../infrastructure/observability/operator-error';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
@@ -130,6 +131,45 @@ export class InternalRulesG2Service {
     else if (again.kind !== 'NONE') await this.apply(tx, pass, fresh, again);
   }
 
+  /**
+   * Immediately supersedes leave-paused G3/G4 recommendations of an employee who just became LEFT (#57).
+   * Skips rows locked by another transaction so the hourly scan can handle them without deadlocking (`DA6-23`).
+   */
+  async replacePausedOfLeaver(
+    tx: DbTx,
+    input: { organizationId: string; employeeId: string; today: BusinessDate; now: Date },
+  ): Promise<number> {
+    const ids = await this.repo.pausedForLeaveOfEmployee(tx, input.employeeId);
+    if (ids.length === 0) return 0;
+    const seats = await this.licensing.listSeatsForRules({ asOf: input.today, employeeIds: [input.employeeId] }, tx);
+    const seatByAssignmentId = new Map(seats.map((seat) => [seat.assignmentId, seat]));
+    let replaced = 0;
+
+    for (const id of ids) {
+      const locked = await this.repo.lockOrSkip(tx, id);
+      if (!locked || locked.state !== 'PAUSED' || !locked.pausedForLeave || !locked.assignmentId) continue;
+      const seat = seatByAssignmentId.get(locked.assignmentId);
+      if (!seat) continue;
+      const step = decideG2(factsOf(seat, true), chainOf(locked)).step;
+      if (step.kind !== 'CREATE') continue;
+
+      const departmentId = await this.departmentOf(tx, input.today, seat);
+      const made = await this.ghostSeats.supersede(
+        tx,
+        locked,
+        this.newG2Input(input.organizationId, seat, step, departmentId, locked.createdRunId),
+        SYSTEM,
+        input.now,
+      );
+      if (made.state === 'OPEN') {
+        await this.tell(tx, input.organizationId, seat, made, departmentId);
+      }
+      replaced += 1;
+    }
+
+    return replaced;
+  }
+
   private async create(
     tx: DbTx,
     pass: RulePass,
@@ -137,9 +177,25 @@ export class InternalRulesG2Service {
     step: Extract<G2Step, { kind: 'CREATE' }>,
     replaced: GhostSeatRecord | null,
   ): Promise<void> {
-    const departmentId = await this.departmentOf(tx, pass, seat);
-    const input: NewGhostSeat = {
-      organizationId: pass.organizationId,
+    const departmentId = await this.departmentOf(tx, pass.today, seat);
+    const input = this.newG2Input(pass.organizationId, seat, step, departmentId, pass.tally.run.id);
+    const made = replaced
+      ? await this.ghostSeats.supersede(tx, replaced, input, SYSTEM, pass.now)
+      : await this.ghostSeats.create(tx, input, SYSTEM);
+    pass.tally.created();
+    if (replaced) pass.tally.closed();
+    if (made.state === 'OPEN') await this.tell(tx, pass.organizationId, seat, made, departmentId);
+  }
+
+  private newG2Input(
+    organizationId: string,
+    seat: RuleSeat,
+    step: Extract<G2Step, { kind: 'CREATE' }>,
+    departmentId: string | null,
+    createdRunId: string,
+  ): NewGhostSeat {
+    return {
+      organizationId,
       group: 'G2',
       state: step.state,
       tier: 'ACTION',
@@ -161,22 +217,16 @@ export class InternalRulesG2Service {
         provisioningType: seat.provisioningType,
         terminatingAccess: step.terminatingUntil ? { until: step.terminatingUntil } : null,
       },
-      createdRunId: pass.tally.run.id,
+      createdRunId,
     };
-    const made = replaced
-      ? await this.ghostSeats.supersede(tx, replaced, input, SYSTEM, pass.now)
-      : await this.ghostSeats.create(tx, input, SYSTEM);
-    pass.tally.created();
-    if (replaced) pass.tally.closed();
-    if (made.state === 'OPEN') await this.tell(tx, pass, seat, made, departmentId);
   }
 
   /**
    * The department a `G2` answers to: the one the holder last worked in (a seat granted from the shared pool has no owning department), else
    * the department that owns the seat.
    */
-  private async departmentOf(tx: DbTx, pass: RulePass, seat: RuleSeat): Promise<string | null> {
-    const last = await this.organizationReads.getLastPlacement(seat.employeeId, pass.today, tx);
+  private async departmentOf(tx: DbTx, today: BusinessDate, seat: RuleSeat): Promise<string | null> {
+    const last = await this.organizationReads.getLastPlacement(seat.employeeId, today, tx);
 
     return last?.departmentId ?? seat.owningDepartmentId;
   }
@@ -204,14 +254,14 @@ export class InternalRulesG2Service {
   /** Each acting IT Admin (or Super Admin fallback) who answers for the seat is told once (`eventKey`). */
   private async tell(
     tx: DbTx,
-    pass: RulePass,
+    organizationId: string,
     seat: RuleSeat,
     made: GhostSeatRecord,
     departmentId: string | null,
   ): Promise<void> {
     for (const recipientEmployeeId of await this.recipientsOf(tx, departmentId)) {
       await this.notifications.notifyInApp(tx, {
-        organizationId: pass.organizationId,
+        organizationId,
         recipientEmployeeId,
         code: 'GHOST_SEAT_G2_DETECTED',
         subject: { type: 'GHOST_SEAT_RECOMMENDATION', id: made.id },

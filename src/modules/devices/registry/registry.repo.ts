@@ -4,7 +4,7 @@ import type { DeviceType } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { DeviceCondition } from '../devices-custody.policy';
-import type { DeviceRegistrationEndCause } from '../public/devices.types';
+import type { DeviceRegistrationEndCause, PersonalDevice } from '../public/devices.types';
 
 export interface DeviceRecord {
   id: string;
@@ -456,5 +456,27 @@ export class RegistryRepo {
     });
 
     return rows.map((row) => row.id);
+  }
+
+  /** Machine custody spans of one employee for personal-data export, oldest first. */
+  async registrationsOf(employeeId: string, tx?: DbTx): Promise<PersonalDevice[]> {
+    const rows = await (tx ?? this.prisma).deviceRegistration.findMany({
+      where: { holderEmployeeId: employeeId },
+      select: {
+        deviceId: true,
+        validFrom: true,
+        validUntil: true,
+        device: { select: { hostname: true, os: true } },
+      },
+      orderBy: [{ validFrom: 'asc' }, { id: 'asc' }],
+    });
+
+    return rows.map((row) => ({
+      deviceId: row.deviceId,
+      hostname: row.device.hostname,
+      os: row.device.os,
+      validFrom: fromDateColumn(row.validFrom),
+      validUntil: row.validUntil ? fromDateColumn(row.validUntil) : null,
+    }));
   }
 }

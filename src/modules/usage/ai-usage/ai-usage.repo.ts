@@ -196,4 +196,73 @@ export class AiUsageRepo {
 
     return tx ? read(tx) : this.inRepeatableRead(read);
   }
+
+  /** Distinct registration ids among `registrationIds` that have at least one stored row for `tool` in `[from, to]`. */
+  async registrationsWithToolUsage(
+    tx: DbTx,
+    input: {
+      registrationIds: readonly string[];
+      tool: AiToolKey;
+      from: BusinessDate;
+      to: BusinessDate;
+    },
+  ): Promise<string[]> {
+    if (input.registrationIds.length === 0) return [];
+    const rows = await tx.$queryRaw<{ registration_id: string }[]>`
+      SELECT DISTINCT registration_id
+        FROM ai_usage_days
+       WHERE registration_id = ANY(${[...input.registrationIds]}::uuid[])
+         AND tool = ${input.tool}::"AiToolKey"
+         AND usage_date >= ${input.from}::date
+         AND usage_date <= ${input.to}::date`;
+
+    return rows.map((row) => row.registration_id);
+  }
+
+  /**
+   * Deletes daily collector rows for `(registrationIds, tool, [from, to])`, locking rows first in the same
+   * `(registration_id, tool, usage_date)` order as collector batch upserts; child `ai_usage_account_days` rows cascade.
+   */
+  async deleteDays(
+    tx: DbTx,
+    input: {
+      registrationIds: readonly string[];
+      tool: AiToolKey;
+      from: BusinessDate;
+      to: BusinessDate;
+    },
+  ): Promise<number> {
+    if (input.registrationIds.length === 0) return 0;
+    const locked = await tx.$queryRaw<{ id: string }[]>`
+      SELECT id
+        FROM ai_usage_days
+       WHERE registration_id = ANY(${[...input.registrationIds]}::uuid[])
+         AND tool = ${input.tool}::"AiToolKey"
+         AND usage_date >= ${input.from}::date
+         AND usage_date <= ${input.to}::date
+       ORDER BY registration_id, tool, usage_date
+       FOR UPDATE`;
+    if (locked.length === 0) return 0;
+    const deleted = await tx.$queryRaw<{ id: string }[]>`
+      DELETE FROM ai_usage_days
+       WHERE id = ANY(${locked.map((row) => row.id)}::uuid[])
+       RETURNING id`;
+
+    return deleted.length;
+  }
+
+  /** All collected usage days across `registrationIds`, oldest first. */
+  async allOfRegistrations(registrationIds: readonly string[], tx?: DbTx): Promise<UsageDayRow[]> {
+    if (registrationIds.length === 0) return [];
+    const read = async (client: DbTx) =>
+      client.$queryRaw<UsageDayRow[]>`
+        SELECT usage_date AS "usageDate", tool, application_id AS "applicationId", coverage, responses,
+               attributed_responses AS "attributedResponses", total_tokens::double precision AS "totalTokens",
+               generated_at AS "generatedAt", registration_id AS "registrationId"
+          FROM ai_usage_days
+         WHERE registration_id = ANY(${[...registrationIds]}::uuid[])
+         ORDER BY usage_date ASC, tool ASC, id ASC`;
+
+    return tx ? read(tx) : this.inRepeatableRead(read);
+  }
 }

@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OPEN_GRANT_TASK_STATUSES } from '../public/licensing-open-grants.types';
+import type { PersonalRightStatus } from '../public/licensing-usage.types';
 import type { AssignmentDateBasis } from '../public/licensing.types';
-import type { MySoftwareView, RightFacts } from './my-software.policy';
+import { rightStatusOf, type MySoftwareView, type RightFacts } from './my-software.policy';
 
 /** A right of the person as the list reads it: the record, its plan, and the facts its status is judged from. */
 export interface MyRightRow extends RightFacts {
@@ -88,6 +90,56 @@ export class MySoftwareRepo {
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
     );
+  }
+
+  /** Every personal right of `employeeId` (failed/cancelled excluded) with `planId` resolved by facade, oldest first. */
+  async personalRightsOf(
+    employeeId: string,
+    today: BusinessDate,
+    tx?: DbTx,
+  ): Promise<
+    Array<{ planId: string; status: PersonalRightStatus; validFrom: BusinessDate; validUntil: BusinessDate | null }>
+  > {
+    const rows = await (tx ?? this.prisma).licenseAssignment.findMany({
+      where: { employeeId, kind: 'PERSONAL', failedAt: null, cancelledAt: null },
+      select: {
+        id: true,
+        planId: true,
+        validFrom: true,
+        validFromBasis: true,
+        grantedOn: true,
+        switchSourceAssignmentId: true,
+        validUntil: true,
+        expectedEndDate: true,
+        provisioningTasks: {
+          where: {
+            OR: [
+              { kind: 'GRANT', status: { in: [...OPEN_GRANT_TASK_STATUSES] } },
+              { kind: 'REVOKE', status: { in: [...OPEN_REVOCATION] }, reasons: { some: { withdrawnAt: null } } },
+              { kind: 'REVOKE', status: 'COMPLETED', accessState: 'UNTIL_PAID_END' },
+            ],
+          },
+          select: { kind: true, status: true },
+        },
+        successors: {
+          where: { kind: 'PERSONAL', failedAt: null, cancelledAt: null },
+          select: { id: true },
+          orderBy: [{ validFrom: 'asc' }, { id: 'asc' }],
+          take: 1,
+        },
+      },
+      orderBy: [{ validFrom: 'asc' }, { id: 'asc' }],
+    });
+
+    return rows.map((row) => {
+      const facts = toRow(row);
+      return {
+        planId: row.planId,
+        status: rightStatusOf(facts, today),
+        validFrom: facts.effectiveFrom,
+        validUntil: facts.validUntil,
+      };
+    });
   }
 }
 

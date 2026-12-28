@@ -139,6 +139,18 @@ export const OPS_TEXTS = {
         'The collection stop request of {holderEmployeeId:name} passed its due date {dueOn:date} without being handled.',
     },
   },
+  COLLECTOR_DATA_CORRECTED: {
+    vi: {
+      title: 'Số liệu sử dụng AI trên máy đã được xóa',
+      message:
+        'IT Admin đã xóa số liệu {tool:enum} từ ngày {from:date} đến {to:date}. Lý do: {reason}. Số liệu có thể có trở lại nếu máy gửi lại dữ liệu.',
+    },
+    en: {
+      title: 'AI usage data cleared',
+      message:
+        'An IT Admin deleted {tool:enum} usage data from {from:date} to {to:date}. Reason: {reason}. Numbers may appear again if the device resends them.',
+    },
+  },
   DEPARTMENT_IT_SUBSTITUTE_APPOINTED: {
     vi: {
       title: 'Phân công IT Admin làm thay cho phòng',

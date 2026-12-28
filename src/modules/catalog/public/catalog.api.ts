@@ -13,6 +13,7 @@ import {
 import { DocumentService } from '../contract/document.service';
 import { ProvisioningEvidenceDocumentService } from '../contract/provisioning-evidence-document.service';
 import { EvidenceDocumentService } from '../contract/contract-evidence.service';
+import { EvidenceExpiryService } from '../contract/evidence/evidence-expiry.service';
 import { PlanFactsService } from '../plan/plan-facts.service';
 import { SeatTargetService } from '../subscription/seat-target.service';
 import { SubscriptionFactsService } from '../subscription/subscription-facts.service';
@@ -51,6 +52,8 @@ import type {
 export class CatalogApi {
   @Inject(EvidenceDocumentService)
   private readonly ownerEvidence!: EvidenceDocumentService;
+  @Inject(EvidenceExpiryService)
+  private readonly evidenceExpiry!: EvidenceExpiryService;
 
   constructor(
     private readonly seatTargets: SeatTargetService,
@@ -467,6 +470,21 @@ export class CatalogApi {
 
   issueEvidenceLink(actor: AuthenticatedPrincipal, input: { owner: EvidenceOwner; documentId: string }) {
     return this.ownerEvidence.issueLink(actor, input);
+  }
+
+  /** Expires READY evidence files of `owner` in storage and DB (`QĐ-108g`). */
+  expireEvidence(input: { owner: EvidenceOwner; now: Date }): Promise<number> {
+    return this.evidenceExpiry.expireEvidence(input);
+  }
+
+  /** Returns up to `limit` SAAS_ISSUE owner ids that still hold READY files attached on or before `attachedBefore`. */
+  evidenceOwnersWithFiles(input: {
+    kind: 'SAAS_ISSUE';
+    attachedBefore: Date;
+    afterOwnerId?: string;
+    limit: number;
+  }): Promise<string[]> {
+    return this.evidenceExpiry.ownersWithFiles(input);
   }
 
   issueProvisioningEvidenceLink(
