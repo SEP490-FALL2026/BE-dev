@@ -10,7 +10,7 @@ export type InvoiceTaskTransition = 'KEEP' | 'CLOSE_INVOICED' | 'CLOSE_ENDED' | 
 
 /** Pure transition table for an invoice task given the current state of its billing period. */
 export function nextState(
-  task: Pick<InvoiceTaskRow, 'state' | 'closedReason'>,
+  task: Pick<InvoiceTaskRow, 'state' | 'closedReason'> & { subjectKind?: InvoiceTaskRow['subjectKind'] },
   periodState: InvoicePeriodState,
 ): InvoiceTaskTransition {
   if (task.state === 'OPEN') {
@@ -18,7 +18,12 @@ export function nextState(
     if (periodState === 'NOT_OWED') return 'CLOSE_ENDED';
     return 'KEEP';
   }
-  if (task.closedReason === 'INVOICED' && periodState === 'UNPAID') return 'REOPEN';
+  if (
+    periodState === 'UNPAID' &&
+    (task.closedReason === 'INVOICED' || (task.subjectKind === 'LICENSE_LOT' && task.closedReason === 'ENDED'))
+  ) {
+    return 'REOPEN';
+  }
   return 'KEEP';
 }
 

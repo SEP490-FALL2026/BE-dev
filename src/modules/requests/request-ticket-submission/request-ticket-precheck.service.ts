@@ -10,6 +10,7 @@ import {
   AccessRequestOtherPlanRequestOpenError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
+  AccessRequestPlanNotOfferedError,
   AccessRequestSwitchSourceBusyError,
   AccessRequestSwitchSourceInvalidError,
   AccessRequestTermRefusedError,
@@ -57,6 +58,7 @@ function mapItemError(position: number, planId: string, error: ItemRefusalError)
   }
   if (error instanceof AccessRequestPlanNotFoundError) return { position, planId, reason: 'PLAN_NOT_FOUND' };
   if (error instanceof AccessRequestApplicationRetiredError) return { position, planId, reason: 'APPLICATION_RETIRED' };
+  if (error instanceof AccessRequestPlanNotOfferedError) return { position, planId, reason: 'PLAN_NOT_OFFERED' };
   if (error instanceof AccessRequestPlanBoundToDeviceError) return { position, planId, reason: 'PLAN_BOUND_TO_DEVICE' };
   if (error instanceof AccessRequestNotPriceableError) return { position, planId, reason: 'NOT_PRICEABLE' };
   if (error instanceof AccessRequestAlreadyHoldsAccessError) return { position, planId, reason: 'HAS_ACCESS' };

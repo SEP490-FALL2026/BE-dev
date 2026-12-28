@@ -37060,7 +37060,8 @@
                 "SAAS_ISSUE",
                 "LICENSE_KEY",
                 "SUBSCRIPTION_LINE",
-                "LICENSE_ASSIGNMENT"
+                "LICENSE_ASSIGNMENT",
+                "INVOICE_DISCREPANCY"
               ]
             }
           },
@@ -37131,7 +37132,7 @@
             }
           },
           "403": {
-            "description": "Only IT Admin or Super Admin may read these files.",
+            "description": "Only IT Admin, Finance, or Super Admin may read these files.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -37271,7 +37272,8 @@
                 "SAAS_ISSUE",
                 "LICENSE_KEY",
                 "SUBSCRIPTION_LINE",
-                "LICENSE_ASSIGNMENT"
+                "LICENSE_ASSIGNMENT",
+                "INVOICE_DISCREPANCY"
               ]
             }
           },
@@ -37325,7 +37327,7 @@
             }
           },
           "403": {
-            "description": "Only IT Admin or Super Admin may read these files.",
+            "description": "Only IT Admin, Finance, or Super Admin may read these files.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -96496,6 +96498,17 @@
                       }
                     }
                   },
+                  "ACCESS_REQUEST.PLAN_NOT_OFFERED": {
+                    "summary": "This plan is no longer offered for new requests.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.PLAN_NOT_OFFERED",
+                        "message": "This plan is no longer offered for new requests.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
                   "EMPLOYEE.NOT_STARTED": {
                     "summary": "The employee has not started working in a department yet.",
                     "value": {
@@ -97172,6 +97185,17 @@
                       "error": {
                         "code": "ACCESS_REQUEST.APPLICATION_RETIRED",
                         "message": "The application of the plan is retired: no access is asked for it.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.PLAN_NOT_OFFERED": {
+                    "summary": "This plan is no longer offered for new requests.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.PLAN_NOT_OFFERED",
+                        "message": "This plan is no longer offered for new requests.",
                         "requestId": "req_example"
                       }
                     }
@@ -97859,6 +97883,17 @@
                       "error": {
                         "code": "ACCESS_REQUEST.APPLICATION_RETIRED",
                         "message": "The application of the plan is retired: no access is asked for it.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.PLAN_NOT_OFFERED": {
+                    "summary": "This plan is no longer offered for new requests.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.PLAN_NOT_OFFERED",
+                        "message": "This plan is no longer offered for new requests.",
                         "requestId": "req_example"
                       }
                     }
@@ -105499,6 +105534,17 @@
                       }
                     }
                   },
+                  "ACCESS_REQUEST.PLAN_NOT_OFFERED": {
+                    "summary": "This plan is no longer offered for new requests.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.PLAN_NOT_OFFERED",
+                        "message": "This plan is no longer offered for new requests.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
                   "ACCESS_REQUEST.ALREADY_HOLDS_ACCESS": {
                     "summary": "The person already holds access to the plan.",
                     "value": {
@@ -109195,7 +109241,7 @@
             }
           },
           "422": {
-            "description": "The reason is missing or blank, the outcome or the amount is not valid (VALIDATION_ERROR), the amount has digits after the point or is too large (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE), or the difference is below nothing or, for a suspicion, nothing (INVOICE_DISCREPANCY.DIFFERENCE_INVALID).",
+            "description": "The reason is missing or blank, the outcome or the amount is not valid (VALIDATION_ERROR), the amount has digits after the point or is too large (MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE), the difference is below nothing or, for a suspicion, nothing (INVOICE_DISCREPANCY.DIFFERENCE_INVALID), or the evidence document list is invalid (EVIDENCE_FILE_INVALID).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -109243,6 +109289,18 @@
                       "error": {
                         "code": "INVOICE_DISCREPANCY.DIFFERENCE_INVALID",
                         "message": "The case of an invoice that differs was refused: DIFFERENCE_INVALID.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EVIDENCE_FILE_INVALID": {
+                    "summary": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EVIDENCE_FILE_INVALID",
+                        "message": "The evidence file is not valid (PURPOSE_MISMATCH).",
+                        "details": { "problem": "PURPOSE_MISMATCH" },
                         "requestId": "req_example"
                       }
                     }
@@ -110673,6 +110731,17 @@
                       }
                     }
                   },
+                  "ACCESS_REQUEST.PLAN_NOT_OFFERED": {
+                    "summary": "This plan is no longer offered for new requests.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.PLAN_NOT_OFFERED",
+                        "message": "This plan is no longer offered for new requests.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
                   "EMPLOYEE.NOT_STARTED": {
                     "summary": "The employee has not started working in a department yet.",
                     "value": {
@@ -110991,6 +111060,17 @@
                       "error": {
                         "code": "ACCESS_REQUEST.APPLICATION_RETIRED",
                         "message": "The application of the plan is retired: no access is asked for it.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "ACCESS_REQUEST.PLAN_NOT_OFFERED": {
+                    "summary": "This plan is no longer offered for new requests.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "ACCESS_REQUEST.PLAN_NOT_OFFERED",
+                        "message": "This plan is no longer offered for new requests.",
                         "requestId": "req_example"
                       }
                     }
@@ -136830,6 +136910,7 @@
                             "LICENSE_KEY_EVIDENCE",
                             "SEAT_CHANGE_EVIDENCE",
                             "ROLE_RIGHT_EVIDENCE",
+                            "INVOICE_DISCREPANCY_EVIDENCE",
                             "COST_STATEMENT"
                           ]
                         },
@@ -137029,7 +137110,8 @@
               "SAAS_ISSUE_EVIDENCE",
               "LICENSE_KEY_EVIDENCE",
               "SEAT_CHANGE_EVIDENCE",
-              "ROLE_RIGHT_EVIDENCE"
+              "ROLE_RIGHT_EVIDENCE",
+              "INVOICE_DISCREPANCY_EVIDENCE"
             ]
           }
         },
@@ -137068,6 +137150,7 @@
                       "LICENSE_KEY_EVIDENCE",
                       "SEAT_CHANGE_EVIDENCE",
                       "ROLE_RIGHT_EVIDENCE",
+                      "INVOICE_DISCREPANCY_EVIDENCE",
                       "COST_STATEMENT"
                     ]
                   },
@@ -137154,6 +137237,7 @@
                       "LICENSE_KEY_EVIDENCE",
                       "SEAT_CHANGE_EVIDENCE",
                       "ROLE_RIGHT_EVIDENCE",
+                      "INVOICE_DISCREPANCY_EVIDENCE",
                       "COST_STATEMENT"
                     ]
                   },
@@ -137247,7 +137331,8 @@
                         "SAAS_ISSUE_EVIDENCE",
                         "LICENSE_KEY_EVIDENCE",
                         "SEAT_CHANGE_EVIDENCE",
-                        "ROLE_RIGHT_EVIDENCE"
+                        "ROLE_RIGHT_EVIDENCE",
+                        "INVOICE_DISCREPANCY_EVIDENCE"
                       ]
                     },
                     "fileName": { "type": "string" },
@@ -166303,9 +166388,10 @@
                 "items": {
                   "type": "object",
                   "properties": {
-                    "linkKind": { "type": "string", "enum": ["REQUEST", "SUBSCRIPTION"] },
+                    "linkKind": { "type": "string", "enum": ["REQUEST", "SUBSCRIPTION", "LICENSE_LOT"] },
                     "requestId": { "type": "string", "format": "uuid", "nullable": true },
                     "subscriptionId": { "type": "string", "format": "uuid", "nullable": true },
+                    "licenseLotId": { "type": "string", "format": "uuid", "nullable": true },
                     "label": { "type": "string", "enum": ["NEW_PURCHASE", "PERIOD", "RENEWAL", "SEAT_PURCHASE"] },
                     "servicePeriodMonth": { "type": "string", "description": "A calendar month as YYYY-MM." },
                     "periodIndex": {
@@ -166356,6 +166442,7 @@
                     "linkKind",
                     "requestId",
                     "subscriptionId",
+                    "licenseLotId",
                     "label",
                     "servicePeriodMonth",
                     "periodIndex",
@@ -166699,6 +166786,42 @@
                 "additionalProperties": false,
                 "description": "How the case was closed; null while it is open.",
                 "nullable": true
+              },
+              "evidenceFiles": {
+                "maxItems": 3,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": { "type": "string", "format": "uuid" },
+                    "purpose": {
+                      "type": "string",
+                      "enum": [
+                        "CANCELLATION_EVIDENCE",
+                        "ACCOUNT_LOCK_EVIDENCE",
+                        "MAILBOX_LOCK_EVIDENCE",
+                        "RENEWAL_EVIDENCE",
+                        "DEVICE_EVIDENCE",
+                        "SAAS_ISSUE_EVIDENCE",
+                        "LICENSE_KEY_EVIDENCE",
+                        "SEAT_CHANGE_EVIDENCE",
+                        "ROLE_RIGHT_EVIDENCE",
+                        "INVOICE_DISCREPANCY_EVIDENCE"
+                      ]
+                    },
+                    "fileName": { "type": "string" },
+                    "contentType": { "type": "string" },
+                    "sizeBytes": {
+                      "type": "integer",
+                      "exclusiveMinimum": true,
+                      "maximum": 9007199254740991,
+                      "minimum": 0
+                    },
+                    "attachedAt": { "type": "string", "format": "date-time" }
+                  },
+                  "required": ["id", "purpose", "fileName", "contentType", "sizeBytes", "attachedAt"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -166710,7 +166833,8 @@
               "purchaseInvoice",
               "quantity",
               "unitPrice",
-              "closure"
+              "closure",
+              "evidenceFiles"
             ],
             "additionalProperties": false,
             "nullable": true
@@ -166739,6 +166863,12 @@
             "required": ["amount"],
             "additionalProperties": false,
             "description": "What the invoice cost beyond what was approved or bought, in dong (nothing is allowed for an explanation, never below nothing). The money is already in the expense of the invoice; this only records it."
+          },
+          "evidenceDocumentIds": {
+            "description": "IDs of uploaded INVOICE_DISCREPANCY_EVIDENCE documents. Attach 0 to 3 files.",
+            "maxItems": 20,
+            "type": "array",
+            "items": { "type": "string", "format": "uuid" }
           }
         },
         "required": ["outcome", "reason", "differenceAmount"],

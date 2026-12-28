@@ -1,9 +1,10 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { fromDateColumn } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
+import { CatalogApi } from '../../catalog/public/catalog.api';
 import { FinanceApi } from '../../finance/public/finance.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import { InvoiceDiscrepancyReferralListeners } from '../public/requests.extension-points';
@@ -22,6 +23,9 @@ import type { InvoiceDiscrepancyMismatch, InvoiceDiscrepancyOutcome } from './in
  */
 @Injectable()
 export class InvoiceDiscrepancyClosureService {
+  @Inject(CatalogApi)
+  private readonly catalog!: CatalogApi;
+
   constructor(
     private readonly runner: TransactionRunner,
     private readonly cases: InvoiceDiscrepancyRepo,
@@ -33,11 +37,16 @@ export class InvoiceDiscrepancyClosureService {
     private readonly licensing: LicensingApi,
   ) {}
 
-  /** Throws InvoiceDiscrepancyRefusedError (NOT_FOUND, ALREADY_CLOSED, DIFFERENCE_INVALID) and the money errors of `core/money`. */
+  /** Throws InvoiceDiscrepancyRefusedError (NOT_FOUND, ALREADY_CLOSED, DIFFERENCE_INVALID), evidence errors, and the money errors of `core/money`. */
   async close(
     actor: AuthenticatedPrincipal,
     id: string,
-    input: { outcome: InvoiceDiscrepancyOutcome; reason: string; differenceAmount: string },
+    input: {
+      outcome: InvoiceDiscrepancyOutcome;
+      reason: string;
+      differenceAmount: string;
+      evidenceDocumentIds?: readonly string[];
+    },
   ): Promise<InvoiceDiscrepancyRow> {
     const difference = (
       await this.finance.parseMoney({ amount: input.differenceAmount, currency: 'VND' }, 'differenceAmount')
@@ -59,6 +68,14 @@ export class InvoiceDiscrepancyClosureService {
         differenceMinor: difference,
       };
       if (!(await this.cases.markClosed(tx, id, closing))) throw new InvoiceDiscrepancyRefusedError('ALREADY_CLOSED');
+      if ((input.evidenceDocumentIds?.length ?? 0) > 0) {
+        await this.catalog.attachRequiredEvidence(tx, actor, {
+          owner: { kind: 'INVOICE_DISCREPANCY', id },
+          purpose: 'INVOICE_DISCREPANCY_EVIDENCE',
+          documentIds: input.evidenceDocumentIds,
+          now,
+        });
+      }
       await this.budgets.markPoolVarianceResolved(tx, row.purchaseInvoiceId, now);
       await this.audit.record(tx, {
         organizationId: row.organizationId,
@@ -74,22 +91,29 @@ export class InvoiceDiscrepancyClosureService {
       });
       if (isReferred(input.outcome)) await this.referrals.emit(tx, referralOf(row, closing));
       await this.recordDeferredRealisedSaving(tx, row, now);
-      if (input.outcome === 'EXCHANGE_RATE_LINE_PRICE_UPDATED') {
-        const subscriptionId =
-          row.purchaseInvoice.subscriptionId ??
-          (await this.budgets.purchaseInvoiceInfo(row.purchaseInvoiceId, tx))?.subscriptionId ??
-          null;
-        if (subscriptionId !== null) {
-          await this.notifier.notifyPriceReview(tx, {
-            organizationId: row.organizationId,
-            subscriptionId,
-            purchaseInvoiceId: row.purchaseInvoiceId,
-            actorEmployeeId: actor.employeeId,
-          });
-        }
-      }
+      await this.notifyPriceReviewIfNeeded(tx, actor, row, input.outcome);
 
       return (await this.cases.find(id, tx)) as InvoiceDiscrepancyRow;
+    });
+  }
+
+  private async notifyPriceReviewIfNeeded(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    row: InvoiceDiscrepancyRow,
+    outcome: InvoiceDiscrepancyOutcome,
+  ): Promise<void> {
+    if (outcome !== 'EXCHANGE_RATE_LINE_PRICE_UPDATED') return;
+    const subscriptionId =
+      row.purchaseInvoice.subscriptionId ??
+      (await this.budgets.purchaseInvoiceInfo(row.purchaseInvoiceId, tx))?.subscriptionId ??
+      null;
+    if (subscriptionId === null) return;
+    await this.notifier.notifyPriceReview(tx, {
+      organizationId: row.organizationId,
+      subscriptionId,
+      purchaseInvoiceId: row.purchaseInvoiceId,
+      actorEmployeeId: actor.employeeId,
     });
   }
 

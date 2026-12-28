@@ -75,8 +75,6 @@ describe('single requests on the Wave 3 baseline', () => {
       [h.form(accountKey, { termMonths: 1 }), w.e1.account, 'TERM_NOT_ASKED'],
       [h.form(w.plans.miro, { termMonths: null }), intern, 'TERM_LONG_TERM_NOT_ALLOWED'],
       [h.form(w.plans.miro, { termMonths: 1 }), ended, 'TERM_CONTRACT_ENDED'],
-      [h.form(w.plans.k1Annual, { termMonths: 6 }), w.e1.account, 'K1_ANNUAL_TERM_FIXED'],
-      [h.form(w.plans.k1Annual, { termMonths: 12 }), intern, 'K1_ANNUAL_CONTRACT_TOO_SHORT'],
     ] as const;
     const before = await h.requestRows();
     const refused = [];
@@ -85,6 +83,13 @@ describe('single requests on the Wave 3 baseline', () => {
       refused.push({ status: response.status, code: response.status === 422 ? h.codeOf(response) : null });
     }
     expect(refused).toEqual(cases.map(([, , reason]) => ({ status: 422, code: `ACCESS_REQUEST.${reason}` })));
+    for (const [body, account] of [
+      [h.form(w.plans.k1Annual, { termMonths: 6 }), w.e1.account],
+      [h.form(w.plans.k1Annual, { termMonths: 12 }), intern],
+    ] as const) {
+      const response = await h.submit(body, account).expect(409);
+      expect(h.codeOf(response)).toBe('ACCESS_REQUEST.PLAN_NOT_OFFERED');
+    }
     expect(await h.requestRows()).toBe(before);
   });
 

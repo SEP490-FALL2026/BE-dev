@@ -8,6 +8,7 @@ import {
   AccessRequestNotPriceableError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
+  AccessRequestPlanNotOfferedError,
   AccessRequestTermRefusedError,
 } from '../access-request/access-request.errors';
 import type { Assessment } from '../access-request/request-facts.service';
@@ -224,6 +225,7 @@ describe('RequestTicketPrecheckService (item refusals and priority)', () => {
   it.each<{ error: Error; reason: TicketItemRefusal['reason'] }>([
     { error: new AccessRequestPlanNotFoundError(), reason: 'PLAN_NOT_FOUND' },
     { error: new AccessRequestApplicationRetiredError(), reason: 'APPLICATION_RETIRED' },
+    { error: new AccessRequestPlanNotOfferedError(), reason: 'PLAN_NOT_OFFERED' },
     { error: new AccessRequestNotPriceableError(), reason: 'NOT_PRICEABLE' },
     { error: new AccessRequestTermRefusedError('TERM_REQUIRED'), reason: 'TERM_REQUIRED' },
     { error: new AccessRequestTermRefusedError('TERM_NOT_ASKED'), reason: 'TERM_NOT_ASKED' },

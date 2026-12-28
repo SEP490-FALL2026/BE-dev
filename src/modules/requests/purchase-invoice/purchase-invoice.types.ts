@@ -112,7 +112,10 @@ export type MissingInvoiceScope =
 
 /** A period of a right paid by the month or the year whose invoice has not come past its due day (`PI-2`, `QĐ-111x`). */
 export interface MissingInvoicePeriod {
-  link: { kind: 'REQUEST'; requestId: string } | { kind: 'SUBSCRIPTION'; subscriptionId: string };
+  link:
+    | { kind: 'REQUEST'; requestId: string }
+    | { kind: 'SUBSCRIPTION'; subscriptionId: string }
+    | { kind: 'LICENSE_LOT'; licenseLotId: string };
   planId: string;
   /** The department of the request or the one that owns the subscription; null for a subscription of the shared pool. */
   departmentId: string | null;

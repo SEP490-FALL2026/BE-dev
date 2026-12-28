@@ -182,6 +182,8 @@ import { MyRequestsFactsRepo } from './my-requests/my-requests-facts.repo';
 import { MyRequestsRepo } from './my-requests/my-requests.repo';
 import { RequestNotificationNamesListener } from './my-requests/request-notification-names.listener';
 import { MyRequestsService } from './my-requests/my-requests.service';
+import { InvoiceDiscrepancyAccessService } from './invoice-discrepancy/invoice-discrepancy-access.service';
+import { InvoiceDiscrepancyEvidenceReadListener } from './invoice-discrepancy/invoice-discrepancy-evidence-read.listener';
 import { InvoiceDiscrepancyQueryService } from './invoice-discrepancy-queue/invoice-discrepancy-query.service';
 import { InvoiceDiscrepancyClosureService } from './invoice-discrepancy/invoice-discrepancy-closure.service';
 import { InvoiceDiscrepancyNotifierService } from './invoice-discrepancy/invoice-discrepancy-notifier.service';
@@ -204,6 +206,7 @@ import { PurchaseInvoiceConfirmOverdueService } from './purchase-invoice/confirm
 import { InvoicePeriodSourceService } from './purchase-invoice/period-coverage/invoice-period-source.service';
 import { PurchaseInvoiceCoverageRepo } from './purchase-invoice/period-coverage/purchase-invoice-period-coverage.repo';
 import { PurchaseInvoiceCoverageService } from './purchase-invoice/period-coverage/purchase-invoice-period-coverage.service';
+import { UnpaidLotsService } from './purchase-invoice/period-coverage/unpaid-lots.service';
 import { PurchaseInvoiceRepo } from './purchase-invoice/purchase-invoice.repo';
 import { PurchaseInvoiceSubmissionService } from './purchase-invoice/purchase-invoice-submission.service';
 import { INVOICE_PERIOD_SOURCE } from './invoice-task/invoice-period-source.types';
@@ -392,8 +395,10 @@ const HTTP_FACING_SERVICES = [
     ConfirmationSettlementService,
     // The case of an invoice that differs (`SBF-11a`): opened when Finance signs, read and closed here, and the extension point a suspicion is sent on through.
     InvoiceDiscrepancyRepo,
+    InvoiceDiscrepancyAccessService,
     InvoiceDiscrepancyNotifierService,
     InvoiceDiscrepancyOpeningService,
+    InvoiceDiscrepancyEvidenceReadListener,
     InvoiceDiscrepancyReferralListeners,
     PurchaseInvoiceReconciliationSnapshotHook,
     RenewalApplyService,
@@ -447,6 +452,7 @@ const HTTP_FACING_SERVICES = [
     YearStartCommitmentsSweeper,
     ...HTTP_FACING_SERVICES,
     PurchaseInvoiceCoverageRepo,
+    UnpaidLotsService,
     PurchaseInvoiceCoverageService,
     InvoicePeriodSourceService,
     InvoiceTaskRepo,

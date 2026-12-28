@@ -12,6 +12,7 @@ import {
   AccessRequestNotPriceableError,
   AccessRequestPlanBoundToDeviceError,
   AccessRequestPlanNotFoundError,
+  AccessRequestPlanNotOfferedError,
   AccessRequestSuperAdminCannotRequestError,
   AccessRequestWithdrawalRefusedError,
 } from '../access-request/access-request.errors';
@@ -109,6 +110,7 @@ export const GROUP_REQUEST_ERROR_EXAMPLES = {
   PLAN_NOT_FOUND: example(new AccessRequestPlanNotFoundError()),
   PLAN_BOUND_TO_DEVICE: example(new AccessRequestPlanBoundToDeviceError()),
   APPLICATION_RETIRED: example(new AccessRequestApplicationRetiredError()),
+  PLAN_NOT_OFFERED: example(new AccessRequestPlanNotOfferedError()),
   NO_DEPARTMENT: example(new AccessRequestNoDepartmentError()),
   EMPLOYEE_NOT_STARTED: example(new EmployeeNotStartedError()),
   FINANCE_SETUP_INCOMPLETE: example(new FinanceSetupIncompleteError('<department-id>')),

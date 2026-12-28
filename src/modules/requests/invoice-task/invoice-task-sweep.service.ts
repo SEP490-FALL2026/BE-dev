@@ -1,26 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { addDays, type BusinessDate } from '../../../core/business-date';
+import type { BusinessDate } from '../../../core/business-date';
 import { addMonths } from '../../../core/fiscal-year';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
 import { AuditApi } from '../../audit/public/audit.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
-import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { INVOICE_PERIOD_SOURCE, type InvoicePeriodKey, type InvoicePeriodSource } from './invoice-period-source.types';
-import {
-  invoiceDueDate,
-  invoicePeriodKeyOf,
-  isOverdue,
-  nextState,
-  type InvoiceTaskTransition,
-} from './invoice-task.policy';
+import { invoicePeriodKeyOf, isOverdue, nextState, type InvoiceTaskTransition } from './invoice-task.policy';
 import { InvoiceTaskRecipientService } from './invoice-task-recipient.service';
 import { InvoiceTaskRepo } from './invoice-task.repo';
 import type { InvoiceTaskRow, InvoiceTaskSubjectKind } from './invoice-task.types';
 
-const DEFAULT_LATE_INVOICE_DAYS = 95;
 const LOT_LOOKBACK_MONTHS = 12;
 const RECONCILE_LOOKBACK_MONTHS = 13;
 
@@ -53,7 +45,6 @@ export class InvoiceTaskSweepService {
     private readonly repo: InvoiceTaskRepo,
     private readonly recipients: InvoiceTaskRecipientService,
     private readonly catalog: CatalogApi,
-    private readonly operatingParameters: OperatingParametersApi,
     private readonly notifications: NotificationsApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
@@ -114,36 +105,13 @@ export class InvoiceTaskSweepService {
   }
 
   private async collectUnpaidLotCandidates(today: BusinessDate): Promise<OpenCandidate[]> {
-    const lots = await this.source.listLotsPurchasedSince(addMonths(today, -LOT_LOOKBACK_MONTHS));
-    if (lots.length === 0) return [];
+    const lots = await this.source.unpaidLots(today);
 
-    const lotKeys: InvoicePeriodKey[] = lots.map((lot) => ({
-      kind: 'LICENSE_LOT',
-      subjectId: lot.id,
-      paymentDate: lot.purchasedOn,
-    }));
-    const lotStates = await this.source.periodStates(lotKeys);
-    const unpaidLots = lots.filter(
-      (lot) =>
-        lotStates.get(invoicePeriodKeyOf({ kind: 'LICENSE_LOT', subjectId: lot.id, paymentDate: lot.purchasedOn })) ===
-        'UNPAID',
-    );
-    if (unpaidLots.length === 0) return [];
-
-    const lateParam = await this.operatingParameters.getValue('SEAT_PURCHASE_LATE_INVOICE_DAYS');
-    const lateDays = typeof lateParam === 'number' ? lateParam : DEFAULT_LATE_INVOICE_DAYS;
-    const earliest = unpaidLots.reduce(
-      (min, lot) => (lot.purchasedOn < min ? lot.purchasedOn : min),
-      unpaidLots[0].purchasedOn,
-    );
-    const horizon = addDays(today, Math.max(lateDays, 92) + 40);
-    const nonWorking = await this.operatingParameters.getNonWorkingDates(earliest, horizon);
-
-    return unpaidLots.map((lot) => ({
+    return lots.map((lot) => ({
       subjectKind: 'LICENSE_LOT',
-      subjectId: lot.id,
+      subjectId: lot.lotId,
       paymentDate: lot.purchasedOn,
-      dueOn: invoiceDueDate(lot.purchasedOn, nonWorking),
+      dueOn: lot.dueOn,
     }));
   }
 
@@ -191,7 +159,10 @@ export class InvoiceTaskSweepService {
   }
 
   private async reconcileExisting(today: BusinessDate, now: Date): Promise<{ closed: number; reopened: number }> {
-    const tasks = await this.repo.listToReconcile(addMonths(today, -RECONCILE_LOOKBACK_MONTHS));
+    const tasks = await this.repo.listToReconcile(
+      addMonths(today, -RECONCILE_LOOKBACK_MONTHS),
+      addMonths(today, -LOT_LOOKBACK_MONTHS),
+    );
     if (tasks.length === 0) return { closed: 0, reopened: 0 };
 
     const keys: InvoicePeriodKey[] = tasks.map((t) => ({
@@ -232,8 +203,9 @@ export class InvoiceTaskSweepService {
     now: Date,
   ): Promise<'CLOSED' | 'REOPENED' | null> {
     if (transition === 'REOPEN') {
+      const priorReason = task.closedReason ?? 'INVOICED';
       const ok = await this.runner.run(async (tx) => {
-        const changed = await this.repo.reopen(tx, task.id);
+        const changed = await this.repo.reopen(tx, task.id, priorReason);
         if (changed) {
           await this.audit.record(tx, {
             organizationId: task.organizationId,
@@ -243,7 +215,7 @@ export class InvoiceTaskSweepService {
             action: 'INVOICE_TASK.REOPENED',
             resourceType: 'INVOICE_TASK',
             resourceId: task.id,
-            before: { state: 'DONE', closedReason: 'INVOICED' },
+            before: { state: 'DONE', closedReason: priorReason },
             after: { state: 'OPEN' },
             correlationId: randomUUID(),
             occurredAt: now,

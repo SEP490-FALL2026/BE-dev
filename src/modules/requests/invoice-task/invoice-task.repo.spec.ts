@@ -73,15 +73,23 @@ describe('InvoiceTaskRepo', () => {
     });
   });
 
-  it('reopen transitions only DONE INVOICED tasks and returns false on DONE ENDED', async () => {
+  it('reopen transitions matching DONE closedReason and rejects mismatches (including LICENSE_LOT ENDED)', async () => {
     const { prisma, invoiceTask } = makePrisma();
-    invoiceTask.updateMany.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    invoiceTask.updateMany
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
     const repo = new InvoiceTaskRepo(prisma as unknown as PrismaService);
 
     await expect(repo.reopen(prisma as unknown as DbTx, TASK_ID)).resolves.toBe(true);
+    await expect(repo.reopen(prisma as unknown as DbTx, TASK_ID, 'ENDED')).resolves.toBe(true);
     await expect(repo.reopen(prisma as unknown as DbTx, TASK_ID)).resolves.toBe(false);
-    expect(invoiceTask.updateMany).toHaveBeenCalledWith({
+    expect(invoiceTask.updateMany).toHaveBeenNthCalledWith(1, {
       where: { id: TASK_ID, state: 'DONE', closedReason: 'INVOICED' },
+      data: { state: 'OPEN', closedReason: null, closedAt: null, updatedAt: expect.any(Date) as unknown },
+    });
+    expect(invoiceTask.updateMany).toHaveBeenNthCalledWith(2, {
+      where: { id: TASK_ID, state: 'DONE', closedReason: 'ENDED' },
       data: { state: 'OPEN', closedReason: null, closedAt: null, updatedAt: expect.any(Date) as unknown },
     });
   });
@@ -137,18 +145,35 @@ describe('InvoiceTaskRepo', () => {
     );
   });
 
-  it('page scopes query to provided subjects in where.AND (M45)', async () => {
+  it('page scopes query to provided subjects grouped by subjectKind with IN (H5 #12, M45)', async () => {
     const { prisma, invoiceTask } = makePrisma();
     invoiceTask.findMany.mockResolvedValue([]);
     invoiceTask.count.mockResolvedValue(0);
     const repo = new InvoiceTaskRepo(prisma as unknown as PrismaService);
 
     await repo.page({ subjects: [{ kind: 'SUBSCRIPTION', id: SUB_ID }] }, 1, 20);
-
     expect(invoiceTask.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          AND: [{ OR: [{ subjectKind: 'SUBSCRIPTION', subjectId: SUB_ID }] }],
+          AND: [{ subjectKind: 'SUBSCRIPTION', subjectId: { in: [SUB_ID] } }],
+        },
+      }),
+    );
+
+    await repo.listOfSubjects([
+      { kind: 'SUBSCRIPTION', id: SUB_ID },
+      { kind: 'SUBSCRIPTION', id: 's-2' },
+      { kind: 'REQUEST', id: 'r-1' },
+      { kind: 'LICENSE_LOT', id: 'l-1' },
+    ]);
+    expect(invoiceTask.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: {
+          OR: [
+            { subjectKind: 'SUBSCRIPTION', subjectId: { in: [SUB_ID, 's-2'] } },
+            { subjectKind: 'REQUEST', subjectId: { in: ['r-1'] } },
+            { subjectKind: 'LICENSE_LOT', subjectId: { in: ['l-1'] } },
+          ],
         },
       }),
     );

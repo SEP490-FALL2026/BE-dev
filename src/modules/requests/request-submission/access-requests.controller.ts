@@ -78,6 +78,7 @@ export class AccessRequestsController {
         'The application of the plan is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the sender has not started working in a department yet (EMPLOYEE.NOT_STARTED), the sender belongs to no department (ACCESS_REQUEST.NO_DEPARTMENT), the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE) or the sender already holds a seat of the plan (ACCESS_REQUEST.ALREADY_HOLDS_ACCESS, with the seat in details). A request for new access is refused when the person already has one of the plan open (ACCESS_REQUEST.OPEN_REQUEST_EXISTS, details.requestId; GH-1, BR-MF1-01e), holds another paid plan of the same application without naming it as switchFromAssignmentId (ACCESS_REQUEST.HOLDS_OTHER_PLAN, details.held; GH-4), already has an open request for another paid plan of the same application (ACCESS_REQUEST.OTHER_PLAN_REQUEST_OPEN, details.requestId and details.planId; GH-4), or names a switch source already tied to an open renewal or plan-switch request (ACCESS_REQUEST.SWITCH_SOURCE_BUSY, details.reason and details.requestId).',
       examples: [
         EXAMPLES.APPLICATION_RETIRED,
+        EXAMPLES.PLAN_NOT_OFFERED,
         EXAMPLES.EMPLOYEE_NOT_STARTED,
         EXAMPLES.NO_DEPARTMENT,
         EXAMPLES.FINANCE_SETUP_INCOMPLETE,
@@ -128,6 +129,7 @@ export class AccessRequestsController {
         'The application of the plan is retired (ACCESS_REQUEST.APPLICATION_RETIRED), the caller has not started working in a department yet (EMPLOYEE.NOT_STARTED), the caller belongs to no department (ACCESS_REQUEST.NO_DEPARTMENT) or the department has no Cost Center in use yet (FINANCE.SETUP_INCOMPLETE).',
       examples: [
         EXAMPLES.APPLICATION_RETIRED,
+        EXAMPLES.PLAN_NOT_OFFERED,
         EXAMPLES.EMPLOYEE_NOT_STARTED,
         EXAMPLES.NO_DEPARTMENT,
         EXAMPLES.FINANCE_SETUP_INCOMPLETE,

@@ -70,6 +70,8 @@ describe('the routes of the cases of invoices that differ (e2e, no database)', (
     ['a difference that is not an object', closing({ differenceAmount: '0' })],
     ['a difference that carries a currency', closing({ differenceAmount: { amount: '0', currency: 'VND' } })],
     ['a field the closing does not have', closing({ note: 'x' })],
+    ['more than 20 evidenceDocumentIds', closing({ evidenceDocumentIds: Array.from({ length: 21 }, () => ID) })],
+    ['a non-uuid evidenceDocumentId', closing({ evidenceDocumentIds: ['not-a-uuid'] })],
   ])('refuses a closing with %s with 422', async (_name, body) => {
     const response = await request(app.getHttpServer())
       .post(`${URL}/${ID}/closure`)
