@@ -1,8 +1,7 @@
 import { Logger, type LoggerService, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { randomUUID } from 'node:crypto';
-import { describeForOperator } from '../observability/operator-error';
-import { connectQuietly, createFailFastRedisClient } from '../redis/redis-client.factory';
+import { closeRedisClient, connectQuietly, createFailFastRedisClient } from '../redis/redis-client.factory';
 import type { RedisSettings } from '../redis/redis.config';
 import { CHECK_LIMITS_LUA, ISSUE_LUA, SETTLE_LUA, VERIFY_LUA, type LuaScriptSpec } from './confirmation-code-store.lua';
 import {
@@ -85,16 +84,8 @@ export class RedisConfirmationCodeStore
     await connectQuietly(this.client, this.logger, 'confirmation-code');
   }
 
-  async onApplicationShutdown(): Promise<void> {
-    try {
-      if (this.client.status !== 'wait' && this.client.status !== 'end') {
-        await this.client.quit();
-      }
-    } catch (error) {
-      this.logger.warn(`Confirmation code Redis connection could not quit: ${describeForOperator(error)}`);
-    } finally {
-      this.client.disconnect();
-    }
+  onApplicationShutdown(): Promise<void> {
+    return closeRedisClient(this.client);
   }
 
   async checkLimits(key: CodeKey, now: Date): Promise<LimitResult> {

@@ -3,10 +3,10 @@ import { join } from 'node:path';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { INITIAL_CHANGE_NOTE, INITIAL_POLICIES } from '../../../src/modules/policies/initial/initial-policies.policy';
-import type { InitialPolicy } from '../../../src/modules/policies/initial/initial-policies.types';
 import { POL_MF4_VERSION_ONE } from '../../support/policy-version-one-mf4';
 import { policyContentJson } from '../../../src/modules/policies/library/library.json';
 import { PoliciesBootstrapApi } from '../../../src/modules/policies/public/policies-bootstrap.api';
+import { PolicyChecklistApi } from '../../../src/modules/policies/public/policy-checklist.api';
 import { bodyOf } from '../../support/api-body';
 import { AccountManagementHttpHarness, dataOf } from '../../support/account-management-http-harness';
 
@@ -16,14 +16,23 @@ const BACKFILL = readFileSync(
   join(__dirname, '../../../prisma/migrations/20261113100300_fixlb1_policies_backfill/migration.sql'),
   'utf8',
 );
+const historicalSteps: Record<string, [code: string, questionCount: number][]> = {
+  'POL-MF1': [
+    ['1.2', 7],
+    ['1.6', 5],
+    ['1.7', 7],
+  ],
+  'POL-MF4': [['4.7', 6]],
+  'POL-MF5': [['5.4', 6]],
+  'POL-USAGE': [['5.3', 6]],
+  'POL-SAAS': [['1.3', 8]],
+};
 
 /**
  * The library of policies against real PostgreSQL (`PL-1`, FIX-LB1 LB1-01, LB1-06): the constraints and triggers of the three tables, the
  * lock that makes drafts and publications follow each other, an acknowledgement said twice, the seed and the backfill that never write twice.
  */
 describe('policy library (integration, real PostgreSQL)', () => {
-  const codesOf = (content: InitialPolicy['content']) =>
-    content.steps.flatMap((step) => [step.code, ...step.checklist.map((item) => item.code)]);
   const count = async (sql: string, values: unknown[] = []): Promise<number> =>
     Number((await h.ctx.sql.query<{ n: string }>(sql, values)).rows[0]?.n);
   const policiesOfOrganization = () =>
@@ -56,6 +65,13 @@ describe('policy library (integration, real PostgreSQL)', () => {
       ).toBe(8);
     });
 
+    it('VD-26 reads the initial POL-SAAS with no checklist and returns 404 for the retired step', async () => {
+      const policy = await h.admin.get('/api/v1/policies/POL-SAAS').expect(200);
+      expect(dataOf(policy)).toMatchObject({ code: 'POL-SAAS', versionNumber: 1, content: { steps: [] } });
+      const retired = await h.admin.get('/api/v1/policies/POL-SAAS/steps/1.3').expect(404);
+      expect(bodyOf(retired).error.code).toBe('POLICY.STEP_NOT_FOUND');
+    });
+
     it('writes nothing the second time the set is seeded', async () => {
       const runner = h.ctx.app.get(TransactionRunner);
       const bootstrap = h.ctx.app.get(PoliciesBootstrapApi, { strict: false });
@@ -67,7 +83,7 @@ describe('policy library (integration, real PostgreSQL)', () => {
       expect(await versionsOfOrganization()).toBe(8);
     });
 
-    it('gives an organization that has none the same eight policies from the backfill, and writes nothing the second time or over a later version (LB1-01)', async () => {
+    it('VD-27 / LB1-01 reads historical steps, accepts current decisions and backfills idempotently', async () => {
       const sql = h.ctx.sql;
       await sql.query('ALTER TABLE policy_versions DISABLE TRIGGER USER');
       await sql.query('DELETE FROM policy_acknowledgements');
@@ -78,8 +94,15 @@ describe('policy library (integration, real PostgreSQL)', () => {
       await sql.query(BACKFILL);
 
       expect(await policiesOfOrganization()).toBe(8);
+      const legacy = await h.admin.get('/api/v1/policies/POL-SAAS').expect(200);
+      expect(dataOf(legacy)).toMatchObject({
+        code: 'POL-SAAS',
+        versionNumber: 1,
+        content: { steps: [expect.objectContaining({ code: '1.3' })] },
+      });
       const rows = (
         await sql.query<{
+          version_id: string;
           code: string;
           title: string;
           roles: string[];
@@ -88,7 +111,7 @@ describe('policy library (integration, real PostgreSQL)', () => {
           again: boolean;
           n: number;
         }>(
-          `SELECT p.code, v.title, v.applicable_roles::text[] AS roles, v.content, v.change_note, v.requires_reacknowledgement AS again, v.version_number AS n
+          `SELECT v.id AS version_id, p.code, v.title, v.applicable_roles::text[] AS roles, v.content, v.change_note, v.requires_reacknowledgement AS again, v.version_number AS n
              FROM policies p JOIN policy_versions v ON v.policy_id = p.id WHERE p.organization_id = $1 ORDER BY p.code`,
           [h.seed.organizationId],
         )
@@ -98,26 +121,40 @@ describe('policy library (integration, real PostgreSQL)', () => {
         const row = rows.find((candidate) => candidate.code === initial.code)!;
         expect(row.title).toBe(initial.title);
         expect([...row.roles].sort()).toEqual([...initial.applicableRoles].sort());
-        // This runs the immutable pre-W5 backfill alone; later template additions and rewordings are not part of version one.
-        const historicalContent =
-          initial.code === 'POL-MF4'
-            ? POL_MF4_VERSION_ONE
-            : {
-                ...initial.content,
-                steps: initial.content.steps.map((step) => ({
-                  ...step,
-                  checklist:
-                    initial.code === 'POL-MF1'
-                      ? step.checklist.filter((item) => !['1.2-08', '1.7-08'].includes(item.code))
-                      : step.checklist,
-                })),
-              };
-        expect(policyContentJson.decode(row.content)).toEqual(historicalContent);
-        // A rewording changes words only: the steps and the codes of their questions are those of version one.
-        expect(codesOf(historicalContent)).toEqual(
-          codesOf(initial.content).filter((code) => !['1.2-08', '1.7-08'].includes(code)),
+        // The released backfill predates the current installation template.
+        const historicalContent = policyContentJson.decode(row.content);
+        if (initial.code === 'POL-MF4') expect(historicalContent).toEqual(POL_MF4_VERSION_ONE);
+        expect(
+          historicalContent.steps.map(({ code, checklist }) => [code, checklist.map((item) => item.code)]),
+        ).toEqual(
+          (historicalSteps[initial.code] ?? []).map(([code, count]) => [
+            code,
+            Array.from({ length: count }, (_, index) => `${code}-0${index + 1}`),
+          ]),
         );
         expect([row.change_note, row.again, row.n]).toEqual([INITIAL_CHANGE_NOTE, true, 1]);
+      }
+
+      const requestPolicy = rows.find((row) => row.code === 'POL-MF1')!;
+      const steps = policyContentJson.decode(requestPolicy.content).steps;
+      const runner = h.ctx.app.get(TransactionRunner);
+      const checklists = h.ctx.app.get(PolicyChecklistApi, { strict: false });
+      for (const stepCode of ['1.2', '1.7'] as const) {
+        const step = steps.find(({ code }) => code === stepCode)!;
+        const { verdict } = await runner.run((tx) =>
+          checklists.judge(tx, {
+            organizationId: h.seed.organizationId,
+            stepCode,
+            decision: 'APPROVE',
+            checklist: {
+              policyVersionId: requestPolicy.version_id,
+              answers: step.checklist
+                .filter(({ check }) => check === 'PERSON')
+                .map(({ code }) => ({ itemCode: code, answer: 'YES' })),
+            },
+          }),
+        );
+        expect(verdict).toMatchObject({ stepCode, policyVersionId: requestPolicy.version_id, hasNo: false });
       }
 
       await sql.query(BACKFILL);

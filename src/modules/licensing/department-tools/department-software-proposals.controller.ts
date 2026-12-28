@@ -21,6 +21,7 @@ import {
   DepartmentSoftwareAcceptanceResponseDto,
   DepartmentSoftwareIdParamDto,
   DepartmentSoftwareRejectionBodyDto,
+  departmentSoftwareAcceptanceExamples,
   newApplicationAcceptanceOpenApiSchema,
 } from './department-software.dto';
 import {
@@ -136,7 +137,8 @@ export class DepartmentSoftwareProposalsController {
   @ApiBody({
     required: false,
     description:
-      'Chỉ dùng cho đề xuất `NEW_APPLICATION`; đề xuất `CATALOG` không cần body, mọi body gửi kèm bị bỏ qua.',
+      'Chỉ dùng cho đề xuất `NEW_APPLICATION`; đề xuất `CATALOG` không cần body, mọi body gửi kèm bị bỏ qua. Đề xuất `NEW_APPLICATION` gửi thiếu dữ liệu sẽ nhận 422 `VALIDATION_ERROR`.',
+    examples: departmentSoftwareAcceptanceExamples,
     schema: newApplicationAcceptanceOpenApiSchema as NonNullable<
       Extract<Parameters<typeof ApiBody>[0], { schema?: unknown }>
     >['schema'],

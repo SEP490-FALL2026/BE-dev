@@ -145,6 +145,11 @@ export class BudgetFormsController {
   @ApiErrorResponses(
     ...CYCLE_FORM_AUTH,
     {
+      status: HttpStatus.NOT_FOUND,
+      description: 'The budget cycle or its Cost Centers could not be found.',
+      examples: [BUDGET_ERROR_EXAMPLES.CYCLE_NOT_FOUND, BUDGET_ERROR_EXAMPLES.COST_CENTER_NOT_FOUND],
+    },
+    {
       status: HttpStatus.CONFLICT,
       description: 'A department has too many lines or the whole workbook is too large.',
       examples: [FORM_TOO_MANY_LINES_EXAMPLE, BUDGET_ERROR_EXAMPLES.CYCLE_FORM_TOO_LARGE],

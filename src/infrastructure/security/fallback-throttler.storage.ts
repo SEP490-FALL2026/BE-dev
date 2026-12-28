@@ -2,7 +2,7 @@ import type { LoggerService, OnApplicationBootstrap, OnApplicationShutdown } fro
 import type { ThrottlerStorage, ThrottlerStorageService } from '@nestjs/throttler';
 import type Redis from 'ioredis';
 import { describeForOperator } from '../observability/operator-error';
-import { connectQuietly } from '../redis/redis-client.factory';
+import { closeRedisClient, connectQuietly } from '../redis/redis-client.factory';
 
 export const RATE_LIMIT_REDIS_TIMEOUT_MS = 150;
 export const RATE_LIMIT_REDIS_RETRY_MS = 5_000;
@@ -52,13 +52,6 @@ export class FallbackThrottlerStorage implements ThrottlerStorage, OnApplication
 
   async onApplicationShutdown(): Promise<void> {
     this.fallback.onApplicationShutdown();
-    if (!this.client) return;
-    try {
-      await this.client.quit();
-    } catch (error) {
-      this.logger.warn(`Rate limit Redis connection could not quit: ${describeForOperator(error)}`);
-    } finally {
-      this.client.disconnect();
-    }
+    if (this.client) await closeRedisClient(this.client);
   }
 }

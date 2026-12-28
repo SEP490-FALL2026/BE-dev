@@ -1,5 +1,8 @@
 # policies
 
+Initial policy text follows version 1.9 of the project policy source. A new installation seeds six decision checklists.
+`POL-SAAS` is available for reading. Previously published versions retain their checklist contents.
+
 Mục đích: thư viện chính sách của tổ chức — bộ chính sách cố định (không có route tạo hay xóa, `R-42`), phiên bản đã xuất bản
 không sửa, xác nhận đã đọc của người dùng, checklist khi quyết định và file mẫu import (`QĐ-111ao`, `QĐ-111ap`, `QĐ-111ar`,
 `QĐ-111as`, `QĐ-111bi`, `QĐ-112b`). Story chính: US-01-13, US-01-14.
@@ -36,8 +39,8 @@ Gói PL-1 (thư viện, xác nhận đã đọc, 8 chính sách khởi tạo) v�
 - `acknowledgement/` — `acknowledgement.policy.ts` là luật duy nhất "người này còn nợ xác nhận không" (`R-34`: V\* = bản mới nhất đòi xác nhận
   lại; bản 1 luôn đòi), `acknowledgement-facts.service.ts` (một câu cho phiên bản, một câu cho xác nhận, bất kể số chính sách),
   `acknowledgement.service.ts` (`POST` idempotent), `acknowledgement-report.service.ts` (báo cáo đã/chưa cho Super Admin).
-- `initial/` — dữ liệu bản 1 của 8 chính sách (`pol-*.types.ts`, sinh từ [POLICY-SEED-DRAFT](../../../docs/reviews/packages/fe-feedback-2026-11-11/POLICY-SEED-DRAFT.md)
-  đã duyệt `QĐ-112b`), `initial-policies.policy.ts` (danh sách + căn cứ ban hành bản 1 mặc định), `initial-policies.service.ts` (ghi một lần, chạy lại an toàn). Bảy bước có
+- `initial/` — dữ liệu bản 1 của 8 chính sách (`pol-*.types.ts`, theo [Bộ chính sách khởi tạo v1.9](https://github.com/SEP490-FALL2026/docs/blob/main/Decisions/B%E1%BB%99%20ch%C3%ADnh%20s%C3%A1ch%20kh%E1%BB%9Fi%20t%E1%BA%A1o.md) và `QĐ-112b`),
+  `initial-policies.policy.ts` (danh sách + căn cứ ban hành bản 1 mặc định), `initial-policies.service.ts` (ghi một lần, chạy lại an toàn). Sáu bước có
   checklist của `QĐ-111ap` nằm đúng chính sách của luồng mình; spec khóa danh sách đó.
 - `checklist/` — `checklist.policy.ts` là luật thuần duy nhất (`evaluateChecklist`: bản cũ ⟹ `VERSION_CHANGED`, thiếu/thừa/trùng ⟹ `INCOMPLETE`, mục `SYSTEM` tự _Có_; `judgeDecision`: quyết định đi tiếp bị khóa khi có _Không_, từ chối/trả về lấy lý do gõ tay hoặc điền từ mục _Không_), `checklist.repo.ts` (bản hiện hành của mọi chính sách, ghi `decision_checklists`), `checklist-judge.service.ts`, `checklist-record.service.ts`, `system-guards.policy.ts` (bảng 16 mục `SYSTEM` ↔ guard thật; mục mà quyết định không chạy guard được lưu `NOT_CHECKED`, không bao giờ _Có_; spec khóa bảng theo bộ chính sách khởi tạo). Bước nằm đúng một chính sách (thư viện giữ bộ bước cố định) nên bước tìm chính sách theo mã bước.
 - `import-template/` — `GET /import-templates/{kind}?format=xlsx|csv` (`QĐ-111as`): file dựng từ định nghĩa cột do module đọc file góp vào

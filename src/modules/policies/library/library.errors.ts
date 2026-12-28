@@ -40,7 +40,7 @@ export class PolicyNotPublishedError extends Error {
   }
 }
 
-/** The new text adds or takes away a decision step: the seven steps are fixed, each in the policy of its flow. */
+/** The new text adds or takes away a decision step: the six steps are fixed, each in the policy of its flow. */
 export class PolicyStepSetFixedError extends Error {
   constructor(
     readonly added: readonly string[],

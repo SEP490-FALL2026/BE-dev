@@ -72,7 +72,7 @@ export const EVENT_SOURCE = {
 /** The seat harness with the sources and the reports of vendor usage (`SBF-04a`) a suite needs. */
 export class UsageHarness extends SeatHarness {
   private machines = 0;
-  /** The checklists of the seven decision steps, read once the installation exists (`QĐ-111ap`). */
+  /** The checklists of the six decision steps, read once the installation exists (`QĐ-111ap`). */
   readonly checklists = new DecisionChecklists();
 
   override async start(options: Parameters<SeatHarness['start']>[0] = {}): Promise<void> {

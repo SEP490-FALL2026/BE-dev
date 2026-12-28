@@ -9,7 +9,6 @@ import {
 } from '../public/policy-checklist.errors';
 import type {
   ChecklistBody,
-  ChecklistContext,
   ChecklistDecision,
   ChecklistVerdict,
   DecisionStepCode,
@@ -41,15 +40,10 @@ export class ChecklistJudgeService {
       checklist: ChecklistBody;
       decision: ChecklistDecision;
       reason?: string | null;
-      context?: ChecklistContext;
     },
   ): Promise<{ verdict: ChecklistVerdict; reason: string | null; autoReason: string | null }> {
     const inForce = await this.stepInForce(tx, input.organizationId, input.stepCode);
-    const evaluated = evaluateChecklist(
-      inForce,
-      input.checklist,
-      uncheckedSystemItems(input.stepCode, input.decision, input.context),
-    );
+    const evaluated = evaluateChecklist(inForce, input.checklist, uncheckedSystemItems(input.stepCode, input.decision));
     if (!evaluated.ok) {
       const { fault } = evaluated;
       if (fault.kind === 'VERSION_CHANGED') {
@@ -83,7 +77,7 @@ export class ChecklistJudgeService {
     return result;
   }
 
-  /** The step in the policy that has it, in the version in force: each of the seven steps belongs to exactly one policy and the library keeps the set fixed. */
+  /** The step in the policy that has it, in the version in force: each of the six steps belongs to exactly one policy and the library keeps the set fixed. */
   private async stepInForce(tx: DbTx, organizationId: string, stepCode: DecisionStepCode): Promise<StepInForce> {
     for (const version of await this.repo.versionsInForce(tx, organizationId)) {
       const step = version.content.steps.find((candidate) => candidate.code === stepCode);

@@ -92,12 +92,12 @@ describe('refuseContent (QĐ-112a, QĐ-111ap, US-01-13 AC-6)', () => {
     });
   });
 
-  it('refuses a step added, naming it: the seven steps each belong to one policy', () => {
+  it('refuses a step added, naming it: the six steps each belong to one policy', () => {
     expect(
-      refuseContent(current, { ...current, steps: [...current.steps, step('1.3', [item('1.3-01', 'PERSON')])] }),
+      refuseContent(current, { ...current, steps: [...current.steps, step('9.1', [item('9.1-01', 'PERSON')])] }),
     ).toEqual({
       reason: 'STEP_SET_FIXED',
-      added: ['1.3'],
+      added: ['9.1'],
       removed: [],
     });
   });

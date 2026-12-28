@@ -16,7 +16,7 @@ interface PolicyStep {
  * of the person answered Yes. SaaS assessment (1.3) belongs to POL-SAAS; the remaining steps belong to their main flow.
  */
 export async function yesChecklist(ctx: DemoRunContext, email: string, stepCode: string): Promise<ChecklistBody> {
-  const policy = stepCode === '1.3' ? 'POL-SAAS' : `POL-MF${stepCode.split('.')[0]}`;
+  const policy = `POL-MF${stepCode.split('.')[0]}`;
   const read = await ctx.api.call<PolicyStep>(email, 'GET', `/policies/${policy}/steps/${stepCode}`);
 
   return {

@@ -12,7 +12,7 @@ interface StepInForce {
 }
 
 /**
- * The checklist of a decision as a person answers it (`QĐ-111ap`): the version of the policy in force at each of the seven steps, read once from
+ * The checklist of a decision as a person answers it (`QĐ-111ap`): the version of the policy in force at each of the six steps, read once from
  * the database of the suite after the installation wrote the eight policies. A suite that decides a step sends `yes('1.2')`, every question
  * answered Yes, or `answer('1.2', ['1.2-05'])` with a No at the questions named.
  */
