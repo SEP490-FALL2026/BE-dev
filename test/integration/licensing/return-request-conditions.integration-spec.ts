@@ -141,7 +141,7 @@ describe('which seat may be returned, and what the return leaves behind over Pos
         await h.grant({ requestId: sent.id }).expect(201),
       ).task;
       await h.claim(task.id).expect(200);
-      await h.complete(task.id, { evidence: 'Granted in the internal portal' }).expect(200);
+      await h.completeInternal(task.id, { evidence: 'Granted in the internal portal' }).expect(200);
 
       return { unit, requestId: sent.id, assignmentId: task.assignmentId };
     };

@@ -1,4 +1,4 @@
-import { heldOf, planRelease, planRemainder, type CommitmentRow } from './commitment-release.policy';
+import { heldOf, planRelease, planRemainder, type CommitmentRow } from '../commitment-release.policy';
 
 const held = (year: number, amountMinor: bigint, releasedMinor = 0n, appliedMinor = 0n): CommitmentRow => ({
   id: `c${year}`,

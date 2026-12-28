@@ -38,24 +38,58 @@ const actor: AuthenticatedPrincipal = {
 
 function setup() {
   const repo = {
+    create: jest.fn().mockResolvedValue(source),
     lock: jest.fn().mockResolvedValue(source),
     hasCompletedImport: jest.fn().mockResolvedValue(true),
+    nameTaken: jest.fn().mockResolvedValue(false),
     update: jest.fn().mockResolvedValue(source),
   };
+  const catalog = {
+    getCollectorApplications: jest
+      .fn()
+      .mockResolvedValue([{ id: source.applicationId, kind: 'SAAS', isCommunicationService: false, retiredAt: null }]),
+  };
+  const responsibility = { check: jest.fn().mockResolvedValue({ allowed: true }) };
   const organizationReads = { getOrganization: jest.fn().mockResolvedValue({ id: source.organizationId }) };
   const audit = { record: jest.fn() };
-  const runner = { run: (action: (tx: object) => Promise<unknown>) => action({}) };
+  const tx = {};
+  const runner = { run: (action: (tx: object) => Promise<unknown>) => action(tx) };
   const service = new VendorSourceService(
     repo as unknown as VendorSourceRepo,
-    {} as CatalogApi,
+    catalog as unknown as CatalogApi,
     organizationReads as unknown as OrganizationReadApi,
     audit as unknown as AuditApi,
     runner as unknown as TransactionRunner,
-    { check: jest.fn().mockResolvedValue({ allowed: true }) } as unknown as VendorSourceResponsibilityService,
+    responsibility as unknown as VendorSourceResponsibilityService,
   );
 
-  return { repo, service };
+  return { repo, responsibility, service, tx };
 }
+
+describe('VendorSourceService responsibility', () => {
+  it('M08/M10 refuses to create a source and reports the responsible employee', async () => {
+    const { repo, responsibility, service } = setup();
+    responsibility.check.mockResolvedValueOnce({ allowed: false, responsibleEmployeeId: 'vendor-owner' });
+
+    await expect(service.create(actor, source)).rejects.toMatchObject({
+      problem: 'NOT_RESPONSIBLE',
+      details: { responsibleEmployeeId: 'vendor-owner' },
+    });
+    expect(repo.create).not.toHaveBeenCalled();
+  });
+
+  it('M09/M10 refuses to update a locked source by an unrelated employee', async () => {
+    const { repo, responsibility, service, tx } = setup();
+    responsibility.check.mockResolvedValueOnce({ allowed: false, responsibleEmployeeId: 'vendor-owner' });
+
+    await expect(service.update(actor, source.id, { name: 'New name' })).rejects.toMatchObject({
+      problem: 'NOT_RESPONSIBLE',
+      details: { responsibleEmployeeId: 'vendor-owner' },
+    });
+    expect(responsibility.check).toHaveBeenCalledWith(source.applicationId, actor.employeeId, tx);
+    expect(repo.update).not.toHaveBeenCalled();
+  });
+});
 
 describe('VendorSourceService when an import was confirmed', () => {
   const locks: Array<[string, SourceChange]> = [

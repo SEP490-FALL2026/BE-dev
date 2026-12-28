@@ -40,6 +40,7 @@ const reading = (
   planFactsOf: (planId: string) => ({ planName: `Plan ${planId}`, applicationName: `App of ${planId}` }),
   ending,
   kpi3ByPlan,
+  roleRightByPlan: new Map<string, number>(),
   spent: 0n,
   format,
 });
@@ -291,6 +292,7 @@ describe('BR-MF4-01 QĐ-103k: the line Unallocated - shared pool of the baseline
       year: 2027,
       today: '2026-11-09',
       emergencyByPair: new Map(),
+      roleRightByPlan: new Map(),
       heldByPlan: new Map([
         [
           period.subscriptionId,
@@ -345,9 +347,9 @@ describe('BR-MF4-01 QĐ-103k: a seat is charged to the department of its holder'
   it('splits the seats of one subscription between the departments of the people who hold them', () => {
     const allocation = allocateSeats(
       [
-        { subscriptionId: 'figma', planId: 'team', employeeId: 'anna', seats: 1 },
-        { subscriptionId: 'figma', planId: 'team', employeeId: 'binh', seats: 1 },
-        { subscriptionId: 'figma', planId: 'team', employeeId: 'chi', seats: 1 },
+        { subscriptionId: 'figma', planId: 'team', employeeId: 'anna', seats: 1, roleRight: false },
+        { subscriptionId: 'figma', planId: 'team', employeeId: 'binh', seats: 1, roleRight: false },
+        { subscriptionId: 'figma', planId: 'team', employeeId: 'chi', seats: 1, roleRight: false },
       ],
       new Map([
         ['anna', 'mkt'],
@@ -364,9 +366,9 @@ describe('BR-MF4-01 QĐ-103k: a seat is charged to the department of its holder'
   it('keeps the seats of a department apart by the plan of the seat', () => {
     const allocation = allocateSeats(
       [
-        { subscriptionId: 'figma', planId: 'standard', employeeId: 'anna', seats: 1 },
-        { subscriptionId: 'figma', planId: 'premium', employeeId: 'anna', seats: 2 },
-        { subscriptionId: 'figma', planId: 'premium', employeeId: 'binh', seats: 1 },
+        { subscriptionId: 'figma', planId: 'standard', employeeId: 'anna', seats: 1, roleRight: false },
+        { subscriptionId: 'figma', planId: 'premium', employeeId: 'anna', seats: 2, roleRight: false },
+        { subscriptionId: 'figma', planId: 'premium', employeeId: 'binh', seats: 1, roleRight: false },
       ],
       new Map([
         ['anna', 'mkt'],
@@ -385,7 +387,7 @@ describe('BR-MF4-01 QĐ-103k: a seat is charged to the department of its holder'
 
   it('counts the seat of a holder placed in no department as held, in no department', () => {
     const allocation = allocateSeats(
-      [{ subscriptionId: 'figma', planId: 'team', employeeId: 'nobody', seats: 1 }],
+      [{ subscriptionId: 'figma', planId: 'team', employeeId: 'nobody', seats: 1, roleRight: false }],
       new Map(),
     );
 

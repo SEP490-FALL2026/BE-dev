@@ -116,17 +116,18 @@ import { ProvisioningPurchaseRefusal } from './provisioning/tasks/provisioning-p
 import { ProvisioningGrantWriter } from './provisioning/tasks/provisioning-grant-writer.service';
 import { ProvisioningGrantTaskService } from './provisioning/tasks/provisioning-grant-task.service';
 import { ProvisioningReplacementService } from './provisioning/tasks/provisioning-replacement.service';
-import { ProvisioningService } from './provisioning/tasks/provisioning.service';
+import { ProvisioningService } from './provisioning/tasks/provisioning-tasks.service';
 import { GhostSeatRevocationOverdueJob } from './provisioning/revocation-due/ghost-seat-revocation-overdue.job';
 import { GhostSeatRevocationOverdueRepo } from './provisioning/revocation-due/ghost-seat-revocation-overdue.repo';
 import { GhostSeatRevocationOverdueService } from './provisioning/revocation-due/ghost-seat-revocation-overdue.service';
 import { RevocationOverduePeopleService } from './provisioning/revocation-due/revocation-overdue-people.service';
-import { InPlaceSwitchCompletion } from './provisioning/tasks/in-place-switch-completion.service';
-import { ProvisioningGrantCompletion } from './provisioning/tasks/provisioning-grant-completion.service';
+import { InPlaceSwitchCompletion } from './provisioning/grant-completion/in-place-switch-completion.service';
+import { ProvisioningGrantCompletion } from './provisioning/grant-completion/provisioning-grant-completion.service';
 import { ProvisioningTaskFrame } from './provisioning/provisioning-task-frame.service';
 import { ProvisioningTaskViewService } from './provisioning/provisioning-task-view.service';
 import { ProvisioningTaskRepo } from './provisioning/provisioning-task.repo';
 import { ProvisioningTasksController } from './provisioning/tasks/provisioning-tasks.controller';
+import { GrantCompletionTasksController } from './provisioning/grant-completion/grant-completion-tasks.controller';
 import { RevocationTasksController } from './provisioning/revocation-completion/revocation-tasks.controller';
 import { DepartmentOpenWorkReader } from './provisioning/department-use/department-open-work.listener';
 import { ProvisioningDepartmentUseRepo } from './provisioning/department-use/provisioning-department-use.repo';
@@ -136,8 +137,10 @@ import { RevocationEndingService } from './provisioning/revocation-completion/re
 import { RevocationCompletionService } from './provisioning/revocation-completion/revocation-completion.service';
 import { RevocationLeaverAlert } from './provisioning/revocation-completion/revocation-leaver-alert.service';
 import { RevocationAftermath } from './provisioning/revocation-completion/revocation-aftermath.service';
+import { RecordedRevocationCompletionService } from './provisioning/revocation-completion/recorded-revocation-completion.service';
 import { OpenGrantTaskRepo } from './provisioning/open-grants/open-grant-task.repo';
 import { OpenGrantTaskService } from './provisioning/open-grants/open-grant-task.service';
+import { OrdinaryCompletedTasksRepo } from './provisioning/open-grants/ordinary-completed-tasks.repo';
 import { RevocationReadRepo } from './provisioning/revocation-read.repo';
 import { RevocationViewService } from './provisioning/revocation-view.service';
 import { RevocationRecorder } from './provisioning/revocation-recorder.service';
@@ -163,7 +166,10 @@ import { SaasIssuesController } from './saas-issue/saas-issues.controller';
 import { SeatBaselineController } from './seat-baseline/seat-baseline.controller';
 import { SeatBaselinePhaseListener } from './seat-baseline/seat-baseline-phase.listener';
 import { SharedPoolAvoidedCostRepo } from './shared-pool/shared-pool-avoided-cost.repo';
+import { OtherWorkspaceSeatsRepo } from './shared-pool/other-workspace-seats.repo';
+import { OtherWorkspaceSeatsService } from './shared-pool/other-workspace-seats.service';
 import { SharedPoolCapacityRepo } from './shared-pool/shared-pool-capacity.repo';
+import { SharedPoolPendingRepo } from './shared-pool/shared-pool-pending.repo';
 import { SharedPoolService } from './shared-pool/shared-pool.service';
 import { SeatBaselineRepo } from './seat-baseline/seat-baseline.repo';
 import { SeatBaselineService } from './seat-baseline/seat-baseline.service';
@@ -231,6 +237,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     DepartmentSoftwareProposalsController,
     SeatBaselineController,
     ProvisioningTasksController,
+    GrantCompletionTasksController,
     RevocationTasksController,
     LicenseKeysController,
     LicenseLotCreateController,
@@ -278,7 +285,10 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SeatBaselineService,
     SeatBaselinePhaseListener,
     SeatBaselineClosedListeners,
+    OtherWorkspaceSeatsRepo,
+    OtherWorkspaceSeatsService,
     SharedPoolCapacityRepo,
+    SharedPoolPendingRepo,
     SharedPoolAvoidedCostRepo,
     SharedPoolService,
     SeatPurchaseRouteService,
@@ -315,10 +325,12 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ProvisioningK1Checklist,
     RevocationLeaverAlert,
     RevocationAftermath,
+    RecordedRevocationCompletionService,
     RevocationReadRepo,
     RevocationViewService,
     OpenGrantTaskRepo,
     OpenGrantTaskService,
+    OrdinaryCompletedTasksRepo,
     ExpiryReminderRepo,
     ExpiryReminderService,
     ExpiryReminderSweeper,

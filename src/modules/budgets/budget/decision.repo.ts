@@ -17,8 +17,8 @@ export interface DecisionRecord {
 export interface NewDecision extends DecisionRecord {
   organizationId: string;
   versionId: string;
-  /** Who decided: the spending approver, and nobody in their place (`QĐ-93d`(1)); the substitute is only read from the history. */
-  deciderRole: 'SPENDING_APPROVER';
+  /** Who decided: Finance for a confirmed transfer or the spending approver for a budget approval (`QĐ-93d`(1)); the substitute is only read from the history. */
+  deciderRole: 'SPENDING_APPROVER' | 'FINANCE';
 }
 
 /** The one writer of `budget_version_decisions`: the record of a decision, which is written once and never changed. */

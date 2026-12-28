@@ -617,11 +617,4 @@ export class ProvisioningTaskRepo {
           ],
     );
   }
-
-  /** Counts all open (`QUEUED`/`IN_PROGRESS`) `GRANT` tasks for `planId`. */
-  countPendingGrantTasksOfPlan(tx: DbTx, planId: string): Promise<number> {
-    return tx.provisioningTask.count({
-      where: { kind: 'GRANT', status: { in: ['QUEUED', 'IN_PROGRESS'] }, assignment: { planId } },
-    });
-  }
 }

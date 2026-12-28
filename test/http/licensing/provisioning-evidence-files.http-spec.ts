@@ -5,7 +5,7 @@ import { createOpenApiDocument } from '../../../src/app/configure-application';
 import { requireEvidenceFiles } from '../../../src/core/evidence/evidence-files.policy';
 import { ProvisioningEvidenceFilesService } from '../../../src/modules/licensing/provisioning/evidence-files/provisioning-evidence-files.service';
 import { RevocationCompletionService } from '../../../src/modules/licensing/provisioning/revocation-completion/revocation-completion.service';
-import { ProvisioningService } from '../../../src/modules/licensing/provisioning/tasks/provisioning.service';
+import { ProvisioningService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-tasks.service';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 import { OPENAPI_DOCUMENT_BUDGET_MS } from '../../support/openapi-document-budget';
@@ -89,7 +89,7 @@ describe('provisioning evidence HTTP contracts (no database)', () => {
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
   });
 
-  it.each(['complete', 'revocation-completion', 'access-cut'])(
+  it.each(['seat-completion', 'seat-revocation', 'access-cut'])(
     'validates evidenceDocumentIds on %s before service execution',
     async (route) => {
       const response = await request(app.getHttpServer())
@@ -98,7 +98,7 @@ describe('provisioning evidence HTTP contracts (no database)', () => {
         .send({
           evidence: 'Done',
           evidenceDocumentIds: ['bad-id'],
-          ...(route === 'revocation-completion' ? { completion: 'ACCOUNT_REMOVED' } : {}),
+          ...(route === 'seat-revocation' ? { outcome: 'ACCOUNT_REMOVED' } : {}),
           ...(route === 'access-cut' ? { accessCutOn: '2026-11-28' } : {}),
         })
         .expect(422);
@@ -107,8 +107,8 @@ describe('provisioning evidence HTTP contracts (no database)', () => {
   );
 
   it.each([
-    ['complete', {}, 'PROVISIONING_EVIDENCE'],
-    ['revocation-completion', { completion: 'ACCOUNT_REMOVED' }, 'PROVISIONING_EVIDENCE'],
+    ['seat-completion', {}, 'PROVISIONING_EVIDENCE'],
+    ['seat-revocation', { outcome: 'ACCOUNT_REMOVED' }, 'PROVISIONING_EVIDENCE'],
     ['access-cut', { accessCutOn: '2026-11-28' }, 'ACCESS_CUT_EVIDENCE'],
   ] as const)('handles required and malformed evidence on %s', async (route, body, purpose) => {
     const post = (evidenceDocumentIds: unknown) =>
@@ -128,7 +128,7 @@ describe('provisioning evidence HTTP contracts (no database)', () => {
     'documents evidence refusal examples for all writes and missing-file examples for links',
     () => {
       const paths = createOpenApiDocument(app).paths;
-      for (const route of ['complete', 'revocation-completion', 'access-cut']) {
+      for (const route of ['seat-completion', 'seat-revocation', 'access-cut']) {
         const response = paths[`${BASE}/{id}/${route}`]?.post?.responses['422'];
         expect(JSON.stringify(response)).toContain('"code":"PROVISIONING_TASK.EVIDENCE_FILE_INVALID"');
         expect(JSON.stringify(response)).toContain('"problem":"PURPOSE_MISMATCH"');

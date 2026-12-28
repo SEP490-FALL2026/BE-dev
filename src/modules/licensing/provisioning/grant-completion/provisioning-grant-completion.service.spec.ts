@@ -66,7 +66,11 @@ describe('grant completion evidence order', () => {
         tx,
         actor,
         { task: h.task, now: frameNow, organizationId: 'org' },
-        { evidence: 'done', evidenceDocumentIds: ['a'] },
+        {
+          expected: kind === 'EXTEND' ? 'extension-completion' : 'seat-completion',
+          evidence: 'done',
+          evidenceDocumentIds: ['a'],
+        },
       );
       expect(h.attach).toHaveBeenCalledWith(tx, actor, 'task', ['a'], 'PROVISIONING_EVIDENCE', frameNow, {
         required: true,
@@ -80,7 +84,11 @@ describe('grant completion evidence order', () => {
         tx,
         actor,
         { task: h.task, now: new Date(), organizationId: 'org' },
-        { evidence: 'done', evidenceDocumentIds: ['b', 'a'] },
+        {
+          expected: kind === 'EXTEND' ? 'extension-completion' : 'seat-completion',
+          evidence: 'done',
+          evidenceDocumentIds: ['b', 'a'],
+        },
       ),
     ).resolves.toEqual(['a', 'b']);
     expect(h.attach).toHaveBeenCalledTimes(1);
@@ -88,10 +96,13 @@ describe('grant completion evidence order', () => {
       required: true,
     });
     expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.markCompleted.mock.invocationCallOrder[0]);
-    if (kind === 'GRANT')
-      expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.provisioningTypeOf.mock.invocationCallOrder[0]);
+    if (kind === 'GRANT') {
+      expect(h.provisioningTypeOf.mock.invocationCallOrder[0]).toBeLessThan(h.attach.mock.invocationCallOrder[0]);
+    } else {
+      expect(h.provisioningTypeOf).not.toHaveBeenCalled();
+    }
   });
-  it('does not mark completed or acquire plan facts when attachment refuses', async () => {
+  it('does not mark completed or read the switch source when attachment refuses', async () => {
     const h = setup();
     h.attach.mockRejectedValue(new Error('refused'));
     await expect(
@@ -99,11 +110,11 @@ describe('grant completion evidence order', () => {
         tx,
         actor,
         { task: h.task, now: new Date(), organizationId: 'org' },
-        { evidence: 'done', evidenceDocumentIds: ['bad'] },
+        { expected: 'seat-completion', evidence: 'done', evidenceDocumentIds: ['bad'] },
       ),
     ).rejects.toThrow('refused');
     expect(h.markCompleted).not.toHaveBeenCalled();
-    expect(h.provisioningTypeOf).not.toHaveBeenCalled();
+    expect(h.readSource).not.toHaveBeenCalled();
   });
 
   it('VD-38 calls attach -> readSource -> lockForInPlaceCompletion -> prepare -> confirmInPlaceScope -> markCompleted for in-place switch and skips gate methods otherwise', async () => {
@@ -153,7 +164,7 @@ describe('grant completion evidence order', () => {
       tx,
       actor,
       { task: inPlaceTask, now: new Date('2026-12-20T00:00:00Z'), organizationId: 'org' },
-      { evidence: 'done', evidenceDocumentIds: ['a'] },
+      { expected: 'seat-completion', evidence: 'done', evidenceDocumentIds: ['a'] },
     );
 
     expect(order).toEqual([
@@ -172,7 +183,7 @@ describe('grant completion evidence order', () => {
       tx,
       actor,
       { task: normal.task, now: new Date('2026-12-20T00:00:00Z'), organizationId: 'org' },
-      { evidence: 'done', evidenceDocumentIds: ['a'] },
+      { expected: 'seat-completion', evidence: 'done', evidenceDocumentIds: ['a'] },
     );
     expect(normal.lockForInPlaceCompletion).not.toHaveBeenCalled();
     expect(normal.confirmInPlaceScope).not.toHaveBeenCalled();

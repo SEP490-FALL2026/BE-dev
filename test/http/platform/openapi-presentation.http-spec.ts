@@ -319,8 +319,9 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // 517 with D1c P2: added budgetCycleCeilingDocumentAiCheck.
       // 507 with D3 A-req (R12): removed the 10 case-B proposal / assessment / catalog-link routes.
       // D3-B adds the department cycle list and the review explanation attachment declaration.
-      // C adds workspace-change and cancellation and removes the historical outcome operation.
-      expect(operations).toHaveLength(512);
+      // D6 A replaces two general completion operations with nine typed operations.
+      // D6 C adds workspace-change and cancellation and removes the historical outcome operation.
+      expect(operations).toHaveLength(519);
       expect(missing).toEqual([]);
     });
 

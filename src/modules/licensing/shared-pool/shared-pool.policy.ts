@@ -1,4 +1,5 @@
 import type { PoolSubscription } from '../../catalog/public/catalog.types';
+import type { WorkspaceChoice } from './shared-pool.types';
 import { PurchaseNotAllowedError, PurchaseNotApplicableError, PurchaseReasonRequiredError } from './shared-pool.errors';
 
 type ProvisioningType = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
@@ -12,6 +13,7 @@ export interface PoolStock {
   freeSubscriptionIds: readonly string[];
   /** The free seats of each subscription a grant can take a seat from, in the order a grant that names none takes them. */
   freeBySubscription: ReadonlyMap<string, number>;
+  inRevocationBySubscription: ReadonlyMap<string, number>;
 }
 
 export type PurchaseDecision =
@@ -30,7 +32,13 @@ export function judgePurchase(input: {
 }): PurchaseDecision {
   if (!input.purchase) return { purchased: false };
   if (input.provisioningType !== 'K2' && input.provisioningType !== 'K4') throw new PurchaseNotApplicableError();
-  const stock = input.stock ?? { free: 0, inRevocation: 0, freeSubscriptionIds: [], freeBySubscription: new Map() };
+  const stock = input.stock ?? {
+    free: 0,
+    inRevocation: 0,
+    freeSubscriptionIds: [],
+    freeBySubscription: new Map(),
+    inRevocationBySubscription: new Map(),
+  };
   if (stock.free > 0) throw new PurchaseNotAllowedError(stock.free, stock.freeSubscriptionIds);
 
   const reason = input.purchase.reason?.trim() || null;
@@ -73,4 +81,46 @@ export function choosePoolLine(candidates: readonly PoolSubscription[], stock: P
   pool.sort(compareLineCandidate);
 
   return pool[0] ?? null;
+}
+
+/** Groups all serving lines, including the group of subscriptions without a workspace. */
+export function workspaceChoicesOf(
+  candidates: readonly PoolSubscription[],
+  stock: PoolStock,
+): WorkspaceChoice[] | null {
+  const grouped = new Map<string | null, PoolSubscription[]>();
+  for (const candidate of [...candidates].sort(compareLineCandidate)) {
+    const group = grouped.get(candidate.workspaceId) ?? [];
+    group.push(candidate);
+    grouped.set(candidate.workspaceId, group);
+  }
+  if (grouped.size < 2) return null;
+  return [...grouped].map(([workspaceId, group]) => ({
+    workspaceId,
+    subscriptionId: (choosePoolLine(group, stock) ?? group[0]).subscriptionId,
+    freeSeats: group.reduce((sum, line) => sum + (stock.freeBySubscription.get(line.subscriptionId) ?? 0), 0),
+  }));
+}
+
+/** Restricts free and revoking seats to one workspace. Legacy subscriptions with no workspace share a scope. */
+export function stockOfWorkspace(
+  stock: PoolStock,
+  workspaceOf: ReadonlyMap<string, string | null>,
+  workspaceId: string | null,
+): PoolStock {
+  const freeBySubscription = new Map<string, number>();
+  const inRevocationBySubscription = new Map<string, number>();
+  const freeSubscriptionIds: string[] = [];
+  let free = 0;
+  let inRevocation = 0;
+  for (const [id, count] of stock.freeBySubscription) {
+    if (workspaceOf.get(id) !== workspaceId) continue;
+    const revoking = stock.inRevocationBySubscription.get(id) ?? 0;
+    freeBySubscription.set(id, count);
+    inRevocationBySubscription.set(id, revoking);
+    free += count;
+    inRevocation += revoking;
+    if (count > 0) freeSubscriptionIds.push(id);
+  }
+  return { free, inRevocation, freeBySubscription, inRevocationBySubscription, freeSubscriptionIds };
 }

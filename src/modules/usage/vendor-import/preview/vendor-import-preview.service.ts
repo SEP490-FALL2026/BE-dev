@@ -11,6 +11,7 @@ import type { ParsedReport } from '../parse/vendor-import-parse.types';
 import { UsageImportFileError } from '../vendor-import.errors';
 import { VendorImportRepo } from '../vendor-import.repo';
 import type { ReportRow, StoredImportSummary, StoredRow } from '../vendor-import.types';
+import { ImportWorkspaceService } from '../workspace/import-workspace.service';
 
 const toStored = (row: ReportRow, judgement: RowJudgement): StoredRow => ({
   lineNumber: row.lineNumber,
@@ -47,10 +48,23 @@ export class VendorImportPreviewService {
     private readonly licensingUsage: LicensingUsageApi,
     private readonly repo: VendorImportRepo,
     private readonly catalog: CatalogApi,
+    private readonly workspaces: ImportWorkspaceService,
   ) {}
 
+  async chooseWorkspace(applicationId: string, given: string | undefined, today: BusinessDate) {
+    const { decision, serving } = await this.workspaces.decide(applicationId, given, today);
+    if (!decision.ok) throw new UsageImportFileError(decision.problem);
+    return { workspaceId: decision.workspaceId, serving };
+  }
+
   async requireRoster(
-    input: { source: SourceRecord; rosterImportId: string | null; coverageTo: BusinessDate },
+    input: {
+      source: SourceRecord;
+      rosterImportId: string | null;
+      coverageTo: BusinessDate;
+      workspaceId: string | null;
+      serving: readonly { id: string }[];
+    },
     tx?: DbTx,
   ): Promise<void> {
     const { source, rosterImportId, coverageTo } = input;
@@ -65,6 +79,8 @@ export class VendorImportPreviewService {
       roster,
       applicationId,
       coverageTo,
+      workspaceId: input.workspaceId,
+      serving: input.serving,
     });
     if (problem) throw new UsageImportFileError(problem.code, problem.reason ? { reason: problem.reason } : {});
   }

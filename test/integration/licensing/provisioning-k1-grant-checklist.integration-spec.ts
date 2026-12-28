@@ -42,7 +42,7 @@ describe('the checklist of the grant of a K1 seat, over HTTP (integration, real 
   /** The `details` of a refusal: the variant the server worked out and the steps it expects, in order. */
   const detailsOf = (response: { body: unknown }) =>
     (response.body as { error: { details?: { variant: string; codes: string[] } } }).error.details;
-  const complete = (task: CardWire, body: object) => h.complete(task.id, body);
+  const complete = (task: CardWire, body: object) => h.complete(task.id, body, h.it1, 'personal-completion');
   /** The two steps in order with the instants swapped. */
   const swapped = (): K1ChecklistBody => {
     const sent = k1Checklist('GRANT', 'đã đăng ký gói tháng');
@@ -103,13 +103,12 @@ describe('the checklist of the grant of a K1 seat, over HTTP (integration, real 
   });
 
   describe('a K1 grant is not completed without its checklist (PROVISIONING.K1_CHECKLIST_INCOMPLETE)', () => {
-    it('evidence only, as before the checklist: refused, telling the variant and the steps', async () => {
+    it('refuses a missing checklist in the request schema', async () => {
       const task = await k1Grant();
 
       const refused = await complete(task, { evidence: 'đã đăng ký' }).expect(422);
 
-      expect(h.codeOf(refused)).toBe('PROVISIONING.K1_CHECKLIST_INCOMPLETE');
-      expect(detailsOf(refused)).toEqual({ variant: 'GRANT', codes: [...K1_CODES.GRANT] });
+      expect(h.codeOf(refused)).toBe('VALIDATION_ERROR');
       expect(await storedOf(task.id)).toMatchObject({ k1_checklist: null, evidence: null, status: 'IN_PROGRESS' });
     });
 
@@ -139,10 +138,10 @@ describe('the checklist of the grant of a K1 seat, over HTTP (integration, real 
       expect(await storedOf(task.id)).toMatchObject({ k1_checklist: null, status: 'IN_PROGRESS' });
     });
 
-    it('no checklist and no evidence is the answer it always was: EVIDENCE_FILE_REQUIRED', async () => {
+    it('validates a missing checklist before requiring files', async () => {
       const task = await k1Grant();
 
-      expect(h.codeOf(await complete(task, { evidenceDocumentIds: [] }).expect(422))).toBe('EVIDENCE_FILE_REQUIRED');
+      expect(h.codeOf(await complete(task, { evidenceDocumentIds: [] }).expect(422))).toBe('VALIDATION_ERROR');
     });
   });
 
@@ -254,15 +253,16 @@ describe('the checklist of the grant of a K1 seat, over HTTP (integration, real 
   });
 
   describe('a grant of another kind takes no checklist', () => {
-    it('K2: a checklist is refused with PROVISIONING.K1_CHECKLIST_NOT_ALLOWED and nothing is told of steps; evidence alone completes it as before', async () => {
+    it('K2 rejects a foreign checklist in its schema and completes with evidence', async () => {
       const refused = await k2Grant();
       const plain = await k2Grant();
 
-      const answer = await complete(refused, { evidence: 'ok', k1Checklist: k1Checklist('GRANT') }).expect(422);
-      await complete(plain, { evidence: 'ok' }).expect(200);
+      const answer = await h
+        .complete(refused.id, { evidence: 'ok', k1Checklist: k1Checklist('GRANT') }, h.it1, 'seat-completion')
+        .expect(422);
+      await h.complete(plain.id, { evidence: 'ok' }).expect(200);
 
-      expect(h.codeOf(answer)).toBe('PROVISIONING.K1_CHECKLIST_NOT_ALLOWED');
-      expect(detailsOf(answer)).toBeUndefined();
+      expect(h.codeOf(answer)).toBe('VALIDATION_ERROR');
       expect(await storedOf(refused.id)).toMatchObject({ k1_checklist: null, status: 'IN_PROGRESS' });
       expect(await storedOf(plain.id)).toMatchObject({ k1_checklist: null, status: 'COMPLETED' });
     });
@@ -271,10 +271,12 @@ describe('the checklist of the grant of a K1 seat, over HTTP (integration, real 
       const person = await h.member('P-K1GR', `E-K5GR-${(counter += 1)}`, designer);
       const task = await h.granted(person, await h.plan('K5'));
 
-      const answer = await complete(task, { evidence: 'ok', k1Checklist: k1Checklist('GRANT') }).expect(422);
+      const answer = await h
+        .complete(task.id, { evidence: 'ok', k1Checklist: k1Checklist('GRANT') }, h.it1, 'internal-completion')
+        .expect(422);
 
-      expect(h.codeOf(answer)).toBe('PROVISIONING.K1_CHECKLIST_NOT_ALLOWED');
-      await complete(task, { evidence: 'ok' }).expect(200);
+      expect(h.codeOf(answer)).toBe('VALIDATION_ERROR');
+      await h.complete(task.id, { evidence: 'ok' }, h.it1, 'internal-completion').expect(200);
     });
   });
 

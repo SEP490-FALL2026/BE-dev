@@ -1,3 +1,5 @@
+import { normalizeDisplayName } from '../../../core/display-name';
+import { searchKey } from '../../../core/search-key';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
@@ -94,7 +96,11 @@ export const catalogProposalBodySchema = z.strictObject({
 
 export const newApplicationProposalBodySchema = z.strictObject({
   kind: z.literal('NEW_APPLICATION'),
-  softwareName: boundedText(200),
+  softwareName: z
+    .string()
+    .transform(normalizeDisplayName)
+    .pipe(boundedText(200))
+    .refine((name) => searchKey(name).length > 0, 'The normalized software name is empty.'),
   homepageUrl: httpsUrlSchema,
   vendorName: boundedText(200),
   purpose: boundedText(2000),
@@ -105,7 +111,7 @@ export const newApplicationProposalBodySchema = z.strictObject({
   alternativesConsidered: boundedText(2000),
   internalSoftware: z.boolean(),
   expectedPlanNote: optionalBoundedText(500),
-  referenceUrl: httpsUrlSchema.nullish(),
+  referenceUrl: z.union([httpsUrlSchema, z.literal('').transform(() => undefined)]).nullish(),
   reason: reasonSchema,
 });
 

@@ -146,7 +146,7 @@ describe('INV-12, TC-2: an identity that cannot be told', () => {
       sourceId: null,
       name: 'collector',
       coverage: { from: '2026-12-01', to: '2026-12-10' },
-      windows: [{ from: '2026-12-01', to: '2026-12-10' }],
+      windows: [{ from: '2026-12-01', to: '2026-12-10', workspaceId: null }],
       canConcludeAbsence: false,
       employees: [],
     });

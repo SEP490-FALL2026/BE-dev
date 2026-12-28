@@ -64,6 +64,7 @@ describe('GET /api/v1/budget-cycles/:year/carried-over HTTP contract (SPEC §4.2
           state: 'AWAITING_EXECUTION',
         },
       ],
+      lateGrantCarries: [],
       pagination: { page: 1, pageSize: 20, totalItems: 1, totalPages: 1 },
       totals: {
         approved: { amount: '2000000', currency: 'VND' },

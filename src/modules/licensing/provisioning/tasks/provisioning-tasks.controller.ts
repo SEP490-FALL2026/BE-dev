@@ -13,7 +13,6 @@ import { CurrentPrincipal } from '../../../../infrastructure/security/models/cur
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import {
   CloseFailedBodyDto,
-  CompleteBodyDto,
   FailureBodyDto,
   GrantBodyDto,
   GrantResponseDto,
@@ -30,21 +29,8 @@ import {
 } from '../provisioning.http-errors';
 import { ProvisioningDecisionService } from './provisioning-decision.service';
 import { ProvisioningGrantService } from './provisioning-grant.service';
-import { ProvisioningService } from './provisioning.service';
+import { ProvisioningService } from './provisioning-tasks.service';
 import { toSummaryWire, toWire } from '../provisioning-task.mapper';
-
-const COMPLETE_CONFLICT_EXAMPLES = [
-  PROVISIONING_ERROR_EXAMPLES.NOT_MANUAL,
-  PROVISIONING_ERROR_EXAMPLES.NOT_IN_PROGRESS,
-  PROVISIONING_ERROR_EXAMPLES.IS_REVOCATION,
-  PROVISIONING_ERROR_EXAMPLES.PLAN_BOUND_TO_DEVICE,
-  PROVISIONING_ERROR_EXAMPLES.EMPLOYEE_NOT_STARTED,
-  PROVISIONING_ERROR_EXAMPLES.KEY_NOT_IN_STORE,
-  PROVISIONING_ERROR_EXAMPLES.KEY_WITHDRAWN,
-  PROVISIONING_ERROR_EXAMPLES.KEY_SUBSCRIPTION_MISMATCH,
-  PROVISIONING_ERROR_EXAMPLES.SWITCH_SOURCE_BUSY,
-  PROVISIONING_ERROR_EXAMPLES.SWITCH_SOURCE_CHANGED,
-] as const;
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const IT_ONLY = {
@@ -106,21 +92,21 @@ export class ProvisioningTasksController {
     {
       status: HttpStatus.CONFLICT,
       description:
-        'PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the shared pool for the plan still has a free seat: details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (an in-place plan switch within the same subscription is unavailable for this case: details.subscriptionId, details.switchFromAssignmentId and details.reason — NOT_K2, SOURCE_ON_OTHER_PERIOD, NEXT_PERIOD_RECORDED, SOURCE_NOT_STARTED, ROLE_RIGHT, MACHINE_ACCOUNT, MEMBERS_COUNTING or ACCOUNT_DIFFERS), SWITCH_SOURCE_BUSY (the old seat already has an open revocation or another pending in-place switch: details.sourceAssignmentId, details.reason REVOCATION_OPEN with details.revocationTaskId or SWITCH_PENDING with details.revocationTaskId null), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).',
+        'PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the plan still has a free seat in that workspace (K2) or a free key (K4): details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (an in-place plan switch within the same subscription is unavailable for this case: details.subscriptionId, details.switchFromAssignmentId and details.reason — NOT_K2, SOURCE_ON_OTHER_PERIOD, NEXT_PERIOD_RECORDED, SOURCE_NOT_STARTED, ROLE_RIGHT, MACHINE_ACCOUNT, MEMBERS_COUNTING or ACCOUNT_DIFFERS), SWITCH_SOURCE_BUSY (the old seat already has an open revocation or another pending in-place switch: details.sourceAssignmentId, details.reason REVOCATION_OPEN with details.revocationTaskId or SWITCH_PENDING with details.revocationTaskId null), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).',
       examples: PROVISIONING_GRANT_EXAMPLES.CONFLICT,
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
       description:
-        'The request is invalid (VALIDATION_ERROR) or refused: PROVISIONING.PERSONAL_ACCOUNT, ACCOUNT_IDENTIFIER_REQUIRED (a service account without the identifier the IT Admin enters), RESPONSIBLE_INVALID (the person named is not active in the owning department, or the request is not for a service account), REQUEST_PARTY.INELIGIBLE (the person named is the spending approver, who answers for no account of a request), SUBSCRIPTION_NOT_ALLOWED (a K5 plan names none), SUBSCRIPTION_PLAN_MISMATCH, SUBSCRIPTION_NOT_GRANTABLE (the subscription named is of the plan but no seat can be taken from it today: its period ended, a next period that runs took it over, or it was recorded as cancelled), SUBSCRIPTION_NEXT_PERIOD_SEATS (a next period a department owns, recorded ahead of its start, continues the subscription and buys no seat for this one, which goes on into it: raise the seats of that period first; nothing was written. A next period of the shared pool buys that seat itself and the IT Admin who answers for it is told), SUBSCRIPTION_QUANTITY_UNKNOWN, PURCHASE_NOT_APPLICABLE (a `purchase` for a plan that is not K2 or K4), PURCHASE_REASON_REQUIRED (the pool is empty but a seat is still being taken back: say why buying cannot wait), SEAT_TARGET.SUBSCRIPTION_DRAFT (details.missing lists what the subscription lacks), LICENSE_ASSIGNMENT.OVERLAP (when a live revocation task on the replaced right cannot be withdrawn automatically — for example it is in progress, failed, completed, or holds a non-transfer reason — details carries conflictingAssignmentId, revocationTaskId and revocationStatus), or IDENTIFIER_IN_USE. The IT Admin gives no end day: a body with `expectedEndDate` is a VALIDATION_ERROR, and the seat ends on the day of the request or, when it names none, when its term ends.',
+        'The request is invalid (VALIDATION_ERROR) or refused: PROVISIONING.PERSONAL_ACCOUNT, ACCOUNT_IDENTIFIER_REQUIRED (a service account without the identifier the IT Admin enters), RESPONSIBLE_INVALID (the person named is not active in the owning department, or the request is not for a service account), REQUEST_PARTY.INELIGIBLE (the person named is the spending approver, who answers for no account of a request), WORKSPACE_CHOICE_REQUIRED (choose a subscription when a K2 plan serves multiple workspaces; details.workspaces lists the choices), SUBSCRIPTION_NOT_ALLOWED (a K5 plan names none), SUBSCRIPTION_PLAN_MISMATCH, SUBSCRIPTION_NOT_GRANTABLE (the subscription named is of the plan but no seat can be taken from it today: its period ended, a next period that runs took it over, or it was recorded as cancelled), SUBSCRIPTION_NEXT_PERIOD_SEATS (a next period a department owns, recorded ahead of its start, continues the subscription and buys no seat for this one, which goes on into it: raise the seats of that period first; nothing was written. A next period of the shared pool buys that seat itself and the IT Admin who answers for it is told), SUBSCRIPTION_QUANTITY_UNKNOWN, PURCHASE_NOT_APPLICABLE (a `purchase` for a plan that is not K2 or K4), PURCHASE_REASON_REQUIRED (the pool is empty but a seat is still being taken back: say why buying cannot wait), SEAT_TARGET.SUBSCRIPTION_DRAFT (details.missing lists what the subscription lacks), LICENSE_ASSIGNMENT.OVERLAP (when a live revocation task on the replaced right cannot be withdrawn automatically — for example it is in progress, failed, completed, or holds a non-transfer reason — details carries conflictingAssignmentId, revocationTaskId and revocationStatus), or IDENTIFIER_IN_USE. The IT Admin gives no end day: a body with `expectedEndDate` is a VALIDATION_ERROR, and the seat ends on the day of the request or, when it names none, when its term ends.',
       examples: [VALIDATION_EXAMPLE, ...PROVISIONING_GRANT_EXAMPLES.UNPROCESSABLE],
     },
   )
   async grant(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: GrantBodyDto) {
     try {
-      const { task, warnings } = await this.grants.grant(actor, body);
+      const { task, warnings, otherWorkspaces } = await this.grants.grant(actor, body);
 
-      return { task: toWire(task), warnings };
+      return { task: toWire(task), warnings, otherWorkspaces };
     } catch (error) {
       throw toProvisioningApiException(error);
     }
@@ -203,57 +189,6 @@ export class ProvisioningTasksController {
   async claim(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: TaskIdParamDto) {
     try {
       return { task: toWire(await this.provisioning.claim(actor, params.id)) };
-    } catch (error) {
-      throw toProvisioningApiException(error);
-    }
-  }
-
-  @Post(':id/complete')
-  @RequireRoles('IT_ADMIN')
-  @ApiOperation({ operationId: 'provisioningTaskComplete', summary: 'Complete a provisioning task with evidence' })
-  @ApiSuccessResponse(TaskResponseDto, {
-    message: 'PROVISIONING_TASK.COMPLETED',
-    description:
-      'The task is completed under the name of this acting IT Admin for the task department. Attach 1 to 3 uploaded PROVISIONING_EVIDENCE files. The completion note is optional. A K4 grant names the free key of the store its seat is given (licenseKeyId; a key bought with the grant is imported into the store first): the key becomes ASSIGNED to the seat in the same transaction (LICENSE_KEY.ASSIGNED in the audit trail). A K2 or K4 grant taken from the pool with nothing bought records the cost it avoided; the request of a K4 grant taken from the pool gives back all of its commitment (GRANTED_FROM_POOL). A task of the kind EXTEND (the extension of a right whose renewal was approved) grants nothing: completing it writes the record that follows the renewed one and completes the renewal. The grant of a K1 seat is completed with k1Checklist: both steps of the card ticked (done true, each with the instant it was done, in the order of the card); an optional note may be written in k1Checklist.evidence or beside it; the steps are kept with the task and shown on its card. Another kind of grant, and an extension, take no k1Checklist.',
-  })
-  @ApiErrorResponses(
-    ...AUTH_ERRORS,
-    TASK_WORKER_FORBIDDEN,
-    {
-      status: HttpStatus.NOT_FOUND,
-      description:
-        'The task does not exist (PROVISIONING_TASK.NOT_FOUND) or the key named does not (LICENSE_KEY.NOT_FOUND).',
-      examples: [PROVISIONING_ERROR_EXAMPLES.TASK_NOT_FOUND, PROVISIONING_ERROR_EXAMPLES.KEY_NOT_FOUND],
-    },
-    {
-      status: HttpStatus.CONFLICT,
-      description:
-        'PROVISIONING_TASK.NOT_MANUAL or NOT_IN_PROGRESS, IS_REVOCATION (a revocation is completed by its own route), PROVISIONING.PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), PROVISIONING.SWITCH_SOURCE_BUSY (the old seat of an in-place plan switch has a live revocation task: details.sourceAssignmentId, details.reason REVOCATION_OPEN and details.revocationTaskId), PROVISIONING.SWITCH_SOURCE_CHANGED (the old seat or target plan of an in-place plan switch changed after opening so the task must be closed: details.sourceAssignmentId and details.reason — NEXT_PERIOD_RECORDED, TARGET_NOT_SERVING, MACHINE_ACCOUNT, CARRIED, ENDS_LATER or SUPERSEDED); or the key named is not free in the store (LICENSE_KEY.NOT_IN_STORE: another grant took it), was withdrawn from it (LICENSE_KEY.WITHDRAWN) or belongs to another purchase than the seat (LICENSE_KEY.SUBSCRIPTION_MISMATCH). Nothing is written.',
-      examples: COMPLETE_CONFLICT_EXAMPLES,
-    },
-    {
-      status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description:
-        'The request is invalid (VALIDATION_ERROR), has no evidence files (EVIDENCE_FILE_REQUIRED), a K4 grant names no key (PROVISIONING.KEY_REQUIRED) or a grant of another kind names one (PROVISIONING.KEY_NOT_APPLICABLE), or the checklist of a K1 grant is refused: a step missing, not ticked or with no time, or no checklist (PROVISIONING.K1_CHECKLIST_INCOMPLETE), a step timed before one that comes first (PROVISIONING.K1_CHECKLIST_OUT_OF_ORDER), a step the grant does not have or sent twice, or a checklist sent for a grant that takes none (PROVISIONING.K1_CHECKLIST_NOT_ALLOWED). A refused checklist of a K1 grant tells details.variant (GRANT) and details.codes, the steps expected in order. The task is unchanged. Invalid evidence files return PROVISIONING_TASK.EVIDENCE_FILE_INVALID with details.problem.',
-      examples: [
-        VALIDATION_EXAMPLE,
-        PROVISIONING_ERROR_EXAMPLES.EVIDENCE_FILE_INVALID,
-        PROVISIONING_ERROR_EXAMPLES.COMPLETION_FILES_REQUIRED,
-        PROVISIONING_ERROR_EXAMPLES.KEY_REQUIRED,
-        PROVISIONING_ERROR_EXAMPLES.KEY_NOT_APPLICABLE,
-        PROVISIONING_ERROR_EXAMPLES.GRANT_K1_CHECKLIST_INCOMPLETE,
-        PROVISIONING_ERROR_EXAMPLES.GRANT_K1_CHECKLIST_OUT_OF_ORDER,
-        PROVISIONING_ERROR_EXAMPLES.GRANT_K1_CHECKLIST_NOT_ALLOWED,
-      ],
-    },
-  )
-  async complete(
-    @CurrentPrincipal() actor: AuthenticatedPrincipal,
-    @Param() params: TaskIdParamDto,
-    @Body() body: CompleteBodyDto,
-  ) {
-    try {
-      return { task: toWire(await this.provisioning.complete(actor, params.id, body)) };
     } catch (error) {
       throw toProvisioningApiException(error);
     }

@@ -152,8 +152,9 @@ describe('the workspace profile the dataset records for the plans that need admi
           SHARED_DEMO_V5.subscriptions.some((s) => s.plan === p.key || s.lines?.some((l) => l.plan === p.key)) ||
           SHARED_DEMO_V5.lots.some((lot) => lot.plan === p.key),
       );
-    expect(needing).toHaveLength(10);
+    expect(needing).toHaveLength(11);
     expect(needing.map((p) => p.key)).toContain('claude-team-standard');
+    expect(needing.map((p) => p.key)).toContain('canva-business-annual');
     for (const needed of needing) {
       const body = workspaceProfileBody(ctx, needed)!;
       const responsible = (SHARED_DEMO_V5.subscriptions.find(
@@ -281,7 +282,11 @@ describe('the days of a subscription counted from the day of the seed (T5)', () 
   );
 
   it('gives the eight monthly K2 plans a payment day 20 days away, except Canva and GitHub (5 days: their point of adjustment has come)', () => {
-    for (const subscription of SHARED_DEMO_V5.subscriptions) {
+    const monthlySubscriptions = SHARED_DEMO_V5.subscriptions.filter(
+      (subscription) => subscription.billingCycle === 'MONTHLY',
+    );
+    expect(monthlySubscriptions).toHaveLength(8);
+    for (const subscription of monthlySubscriptions) {
       expect(subscription.renewalInDays).toBe(['canva', 'github'].includes(subscription.key) ? 5 : 20);
     }
   });
@@ -296,7 +301,7 @@ describe('the workspace profiles of the plans of the dataset', () => {
   it('records a profile for each K2 plan with a subscription, and none for the K1 and K4 with no console plans', () => {
     const withProfile = plans.filter((plan) => workspaceProfileBody(ctx, plan) !== null).map((plan) => plan.key);
 
-    expect(withProfile).toHaveLength(10);
+    expect(withProfile).toHaveLength(11);
     for (const key of ['chatgpt-plus', 'm365-office-2024', 'm365-visio-2024']) expect(withProfile).not.toContain(key);
   });
 

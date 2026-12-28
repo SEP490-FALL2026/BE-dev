@@ -241,7 +241,7 @@ describe('in-place plan switch guards, edge cases, and security (SPEC-S 2.0)', (
   async function completeGrant(taskId: string, expectedStatus: number, caller = h.it1) {
     const docId = await evidenceFor('PROVISIONING_EVIDENCE', caller.appUserId);
     return request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/complete`)
+      .post(`/api/v1/provisioning-tasks/${taskId}/seat-completion`)
       .set(h.as(caller))
       .send({ evidence: 'Done', evidenceDocumentIds: [docId] })
       .expect(expectedStatus);
@@ -265,9 +265,9 @@ describe('in-place plan switch guards, edge cases, and security (SPEC-S 2.0)', (
     const docId = await evidenceFor('PROVISIONING_EVIDENCE');
     await request(h.server()).post(`/api/v1/provisioning-tasks/${taskId}/claim`).set(h.as(h.it1)).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${taskId}/seat-revocation`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [docId] })
+      .send({ outcome: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [docId] })
       .expect(200);
   }
 

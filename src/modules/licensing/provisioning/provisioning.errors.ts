@@ -2,6 +2,13 @@ import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors
 import type { DocumentAttachProblem } from '../../catalog/public/catalog.errors';
 import type { K1ChecklistExpectation } from '../public/licensing.types';
 
+export class ProvisioningCompletionRouteMismatchError extends Error {
+  constructor(readonly expected: string | null) {
+    super('This route does not complete this type of provisioning task.');
+    this.name = 'ProvisioningCompletionRouteMismatchError';
+  }
+}
+
 /**
  * The person who works the provisioning queue is not an IT Admin (`QĐ-87a`, `SoD-1`): the role is checked by the policy of
  * the work itself, so no caller that skips the role guard of a route reaches a task. Answered as the guard answers it.

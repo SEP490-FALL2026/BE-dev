@@ -21,10 +21,14 @@ import { ProvisioningTaskViewService, type TaskView } from '../provisioning-task
 import type { K1ChecklistPlan } from '../k1-checklist/provisioning-k1-checklist.policy';
 import { ProvisioningEvidenceFilesService } from '../evidence-files/provisioning-evidence-files.service';
 import { ProvisioningTaskRepo } from '../provisioning-task.repo';
+import { assertCompletionRoute, revocationRouteOf, type RevocationRoute } from '../completion-route.policy';
 import { RevocationAftermath } from './revocation-aftermath.service';
 import { RevocationEndingService, type LockedEnding } from './revocation-ending.service';
 
-type EvidenceCompletionInput = CompletionInput & { evidenceDocumentIds?: readonly string[] | undefined };
+type EvidenceCompletionInput = CompletionInput & {
+  expected: RevocationRoute;
+  evidenceDocumentIds?: readonly string[] | undefined;
+};
 
 /**
  * What a person does to a revocation they work (`US-07-05` AC-1→AC-5, AC-8, AC-19): complete it, which is the only thing that
@@ -76,20 +80,7 @@ export class RevocationCompletionService {
     input: EvidenceCompletionInput,
   ) {
     const { tx, task: locked, organizationId, now } = context;
-    const today = await this.organizationReads.businessToday(now, tx);
-    assertNotBefore(locked.notBefore, today);
-    const fileIds = await this.files.attach(
-      tx,
-      actor,
-      locked.id,
-      input.evidenceDocumentIds,
-      'PROVISIONING_EVIDENCE',
-      now,
-      { required: true },
-    );
-    const facts = toRevocationFacts(locked);
-    await this.revocation.emit(tx, { moment: 'BEFORE_WORK', task: facts, now });
-    const plan = await this.aftermath.planOf(tx, locked.assignment.planId);
+    const { today, fileIds, plan } = await this.open(context, actor, input);
     const ending = await this.ending.lockForCompletion(tx, locked, today);
     const { assignment } = ending;
     // A K1 completion stands on its checklist, which is kept now: the transaction ends with the completion or not at all (`QĐ-111az`).
@@ -130,6 +121,27 @@ export class RevocationCompletionService {
     });
 
     return completedRevocationAudit({ ...done, endOn: endedOn }, actor.appUserId, key, followed, fileIds);
+  }
+
+  private async open(context: TaskWorkContext, actor: AuthenticatedPrincipal, input: EvidenceCompletionInput) {
+    const { tx, task, now } = context;
+    const today = await this.organizationReads.businessToday(now, tx);
+    assertNotBefore(task.notBefore, today);
+    const plan = await this.aftermath.planOf(tx, task.assignment.planId);
+    assertCompletionRoute(input.expected, revocationRouteOf(plan.provisioningType));
+    const fileIds = await this.files.attach(
+      tx,
+      actor,
+      task.id,
+      input.evidenceDocumentIds,
+      'PROVISIONING_EVIDENCE',
+      now,
+      {
+        required: true,
+      },
+    );
+    await this.revocation.emit(tx, { moment: 'BEFORE_WORK', task: toRevocationFacts(task), now });
+    return { today, fileIds, plan };
   }
 
   /** The end date and money chain let listeners return what the right still held. */

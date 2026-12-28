@@ -152,6 +152,8 @@ export interface DemoSubscription {
    * monthly one runs the calendar year with no payment day, and an annual one has the year of its start.
    */
   renewalInDays?: number;
+  /** For monthly terms, start on the first day of this many months before the seed. */
+  startMonthsAgo?: number;
   /** An annual subscription declares the deadline to cancel this many days from today (otherwise it follows from the renewal and the notice period). */
   noticeDeadlineInDays?: number;
   /** The subscription carries no end, renewal or notice date at all (`NO_ALERT_ANCHOR`, `CONTRACT_DATA_INCOMPLETE`): only a start and the cycle. */

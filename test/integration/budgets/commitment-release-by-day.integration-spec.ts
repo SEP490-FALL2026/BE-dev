@@ -176,7 +176,7 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
     );
     await h.claim(opened.taskId).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${opened.taskId}/seat-revocation`)
       .set(h.as(h.it1))
       .send({
         evidenceDocumentIds: [
@@ -186,7 +186,7 @@ describe('the money held for a seat goes back by the day (RV-07, M-06, M-10; int
             purpose: 'PROVISIONING_EVIDENCE',
           }),
         ],
-        completion: 'ACCOUNT_REMOVED',
+        outcome: 'ACCOUNT_REMOVED',
         evidence: 'Removed from the workspace',
       })
       .expect(200);

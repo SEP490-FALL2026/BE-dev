@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import { InPlaceSwitchYearStartListener } from '../../../src/modules/requests/grant/in-place-switch-year-start.listener';
+import { YearStartCatchUpListener } from '../../../src/modules/requests/grant/year-start-catch-up.listener';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
@@ -156,7 +156,7 @@ describe('year-start commitments catch-up for completed in-place plan switches (
 
   async function completeGrant(taskId: string) {
     return request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/complete`)
+      .post(`/api/v1/provisioning-tasks/${taskId}/seat-completion`)
       .set(h.as(h.it1))
       .send({ evidence: 'Done', evidenceDocumentIds: [await evidenceFor()] })
       .expect(200);
@@ -208,7 +208,7 @@ describe('year-start commitments catch-up for completed in-place plan switches (
       .get(TransactionRunner)
       .run((tx) =>
         h.ctx.app
-          .get(InPlaceSwitchYearStartListener, { strict: false })
+          .get(YearStartCatchUpListener, { strict: false })
           .handle(tx, { organizationId: h.seed.organizationId, year: 2027, now: new Date('2027-01-05T03:00:00Z') }),
       );
     expect(
@@ -238,9 +238,9 @@ describe('year-start commitments catch-up for completed in-place plan switches (
     ).id;
     await request(h.server()).post(`/api/v1/provisioning-tasks/${revId}/claim`).set(h.as(h.it1)).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${revId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${revId}/seat-revocation`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [await evidenceFor()] })
+      .send({ outcome: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [await evidenceFor()] })
       .expect(200);
 
     await completeGrant(taskId);

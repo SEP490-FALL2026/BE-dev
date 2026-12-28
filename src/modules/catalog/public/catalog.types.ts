@@ -60,6 +60,7 @@ export interface SeatTarget {
 /** A subscription a seat can be taken from today, with the seats bought; a draft takes no seat (`US-04-03` AC-6). */
 export interface PoolSubscription {
   subscriptionId: string;
+  workspaceId: string | null;
   /** The line of the plan on this period for K2; undefined/null for K1, K4, or legacy periods without lines. */
   subscriptionLineId?: string | null;
   /** Creation time of the line (used for deterministic line selection ordering). */

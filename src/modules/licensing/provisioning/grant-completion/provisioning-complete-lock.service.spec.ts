@@ -1,8 +1,8 @@
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
-import { ProvisioningHolderService } from './provisioning-holder.service';
-import { ProvisioningService } from './provisioning.service';
+import { ProvisioningHolderService } from '../tasks/provisioning-holder.service';
+import { ProvisioningService } from '../tasks/provisioning-tasks.service';
 
 const ACTOR: AuthenticatedPrincipal = {
   subject: 'app-it',
@@ -115,7 +115,7 @@ describe('ProvisioningService.complete beforeLock ordering (T5a, R2-2)', () => {
       holders,
     );
 
-    await service.complete(ACTOR, 'task-grant', { evidence: 'granted' });
+    await service.complete(ACTOR, 'task-grant', { expected: 'seat-completion', evidence: 'granted' });
 
     expect(liveSuccessorOf).toHaveBeenCalledWith(tx, 'asg-old', 'emp-1');
     expect(lockLiveRevocation).toHaveBeenCalledWith(tx, 'asg-live');

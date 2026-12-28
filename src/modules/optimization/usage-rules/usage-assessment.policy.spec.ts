@@ -330,11 +330,15 @@ describe('chainEvidenceOf — M5-15 (QĐ-35c, FR-4.7, FR-4.10): a seat given aga
 
 describe('consideredFrom — M5-17 (FR-4.14 CF-4): the days considered start where a source could first see them', () => {
   it('starts at the first day a source covers when the seat is older than every report', () => {
-    expect(consideredFrom('2025-01-10', [{ windows: [{ from: '2026-06-01', to: '2026-08-31' }] }])).toBe('2026-06-01');
+    expect(
+      consideredFrom('2025-01-10', [{ windows: [{ from: '2026-06-01', to: '2026-08-31', workspaceId: null }] }]),
+    ).toBe('2026-06-01');
   });
 
   it('starts at the usable day when the seat is newer than the reports', () => {
-    expect(consideredFrom('2026-07-01', [{ windows: [{ from: '2026-06-01', to: '2026-08-31' }] }])).toBe('2026-07-01');
+    expect(
+      consideredFrom('2026-07-01', [{ windows: [{ from: '2026-06-01', to: '2026-08-31', workspaceId: null }] }]),
+    ).toBe('2026-07-01');
     expect(consideredFrom('2026-07-01', [])).toBe('2026-07-01');
   });
 });

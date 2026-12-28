@@ -140,11 +140,12 @@ describe('the decision of the spending approver (integration, PostgreSQL constra
         [h.seed.organizationId, randomUUID(), h.boss.employeeId, role],
       );
 
-    it('is the approver or the substitute, and nobody else', async () => {
+    it('allows the approver, the substitute and Finance as deciders', async () => {
       // A version that does not exist is refused by the key, after the role was found good.
       expect(await insert('SPENDING_APPROVER')).toBe(FOREIGN_KEY);
       expect(await insert('CONFLICT_SUBSTITUTE')).toBe(FOREIGN_KEY);
-      expect(await insert('FINANCE')).toBe(CHECK);
+      expect(await insert('FINANCE')).toBe(FOREIGN_KEY);
+      expect(await insert('MANAGER')).toBe(CHECK);
     });
   });
 });

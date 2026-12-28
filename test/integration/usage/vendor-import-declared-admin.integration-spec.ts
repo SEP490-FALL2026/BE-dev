@@ -376,6 +376,19 @@ describe('working declared workspace admins in vendor usage import (SPEC 1.3 VD-
     await addWorkspaceAdmin(w4Expired, empE, 'OWNER');
     await makeSub({ workspaceId: w4Expired, status: 'ACTIVE', startDate: '2025-01-01', endDate: '2025-12-31' });
 
+    const wClosed = await makeWorkspace('VD5-W5-Closed');
+    await addWorkspaceAdmin(wClosed, empE, 'OWNER');
+    const subClosed = await makeSub({
+      workspaceId: wClosed,
+      status: 'ACTIVE',
+      startDate: '2026-01-01',
+      endDate: '2026-12-31',
+    });
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET closed_at = '2026-08-01T00:00:00Z', closed_reason = 'K1_WITHOUT_SUBSCRIPTION' WHERE id = $1`,
+      [subClosed],
+    );
+
     const ids = await repo.findDeclaredAdminEmployeeIdsOfApplication(appId, TODAY);
     expect(ids).toHaveLength(2);
     expect([...ids].sort()).toEqual([empA, empC].sort());

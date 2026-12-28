@@ -12,6 +12,7 @@ import {
 import { EmployeeNotFoundError, EmployeeNotStartedError } from '../../organization/public/organization.errors';
 import {
   AssignmentConflictError,
+  AssignmentNotOpenError,
   GrantRequestRefusedError,
   ProvisioningAccountIdentifierRequiredError,
   ProvisioningAnotherItAdminNeededError,
@@ -45,12 +46,14 @@ import type { K1ChecklistExpectation } from '../public/licensing.types';
 import { toLicensingApiException } from '../licensing.http-errors';
 import {
   PurchaseNotAllowedError,
+  WorkspaceChoiceRequiredError,
   PurchaseNotApplicableError,
   PurchaseReasonRequiredError,
 } from '../shared-pool/shared-pool.errors';
 import { LicenseKeyStateError } from '../license-key/license-key.errors';
 import {
   ProvisioningItAdminRequiredError,
+  ProvisioningCompletionRouteMismatchError,
   ProvisioningEvidenceFileInvalidError,
   ProvisioningEvidenceFileNotFoundError,
   ProvisioningK1ChecklistError,
@@ -72,6 +75,9 @@ export function toProvisioningApiException(error: unknown): unknown {
   const evidence = toEvidenceApiException(error);
   if (evidence !== error) return evidence;
   if (error instanceof ApiException) return error;
+  if (error instanceof ProvisioningCompletionRouteMismatchError) {
+    return refuse(UNPROCESSABLE, 'PROVISIONING.COMPLETION_ROUTE_MISMATCH', error.message, { expected: error.expected });
+  }
   if (error instanceof ProvisioningEvidenceFileNotFoundError)
     return refuse(HttpStatus.NOT_FOUND, 'PROVISIONING_TASK.EVIDENCE_FILE_NOT_FOUND', error.message);
   if (error instanceof ProvisioningEvidenceFileInvalidError) {
@@ -198,6 +204,16 @@ export function toProvisioningApiException(error: unknown): unknown {
   if (error instanceof ProvisioningAnotherItAdminNeededError) {
     return refuse(HttpStatus.FORBIDDEN, 'PROVISIONING.ANOTHER_IT_ADMIN_NEEDED', error.message);
   }
+  if (error instanceof WorkspaceChoiceRequiredError) {
+    return refuse(UNPROCESSABLE, 'PROVISIONING.WORKSPACE_CHOICE_REQUIRED', error.message, {
+      workspaces: error.workspaces.map(({ workspaceId, name, subscriptionId, freeSeats }) => ({
+        workspaceId,
+        name,
+        subscriptionId,
+        freeSeats,
+      })),
+    });
+  }
   if (error instanceof PurchaseNotApplicableError) {
     return refuse(UNPROCESSABLE, 'PROVISIONING.PURCHASE_NOT_APPLICABLE', error.message);
   }
@@ -266,6 +282,9 @@ const K1_GRANT_EXPECTED: K1ChecklistExpectation = {
  * task routes answer with the states of a real task.
  */
 export const PROVISIONING_ERROR_EXAMPLES = {
+  COMPLETION_ROUTE_MISMATCH: example(new ProvisioningCompletionRouteMismatchError('key-completion')),
+  ASSIGNMENT_NOT_OPEN: example(new AssignmentNotOpenError()),
+  LOT_RESERVED_FOR_REQUEST: example(new LicenseLotReservedForRequestError('<lot-id>')),
   EVIDENCE_FILE_NOT_FOUND: example(new ProvisioningEvidenceFileNotFoundError()),
   EVIDENCE_FILE_INVALID: example(new ProvisioningEvidenceFileInvalidError('PURPOSE_MISMATCH')),
   REQUEST_NOT_FOUND: example(new GrantRequestRefusedError('NOT_FOUND')),
@@ -343,6 +362,12 @@ export const PROVISIONING_GRANT_EXAMPLES = {
     example(new EmployeeNotStartedError()),
   ],
   UNPROCESSABLE: [
+    example(
+      new WorkspaceChoiceRequiredError([
+        { workspaceId: '<workspace-id>', name: 'Workspace A', subscriptionId: '<subscription-id>', freeSeats: 2 },
+        { workspaceId: null, name: null, subscriptionId: '<legacy-subscription-id>', freeSeats: 0 },
+      ]),
+    ),
     example(new GrantRequestRefusedError('BENEFICIARY_REQUIRED')),
     example(new ProvisioningPersonalAccountError()),
     example(new ProvisioningAccountIdentifierRequiredError()),

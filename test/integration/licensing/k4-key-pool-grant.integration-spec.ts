@@ -92,14 +92,16 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
     const k2Task = await claimed(await h.granted(await person(), await h.planOf(k2)));
     const [key] = await keysOf(k4.subscriptionId);
 
-    const missing = await h.complete(k4Task.id, { evidence: 'done' }).expect(422);
-    const misplaced = await h.complete(k2Task.id, { evidence: 'done', licenseKeyId: key.id }).expect(422);
+    const missing = await h.complete(k4Task.id, { evidence: 'done' }, h.it1, 'key-completion').expect(422);
+    const misplaced = await h
+      .complete(k2Task.id, { evidence: 'done', licenseKeyId: key.id }, h.it1, 'seat-completion')
+      .expect(422);
     const unknown = await h
       .complete(k4Task.id, { evidence: 'done', licenseKeyId: '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11' })
       .expect(404);
 
-    expect(h.codeOf(missing)).toBe('PROVISIONING.KEY_REQUIRED');
-    expect(h.codeOf(misplaced)).toBe('PROVISIONING.KEY_NOT_APPLICABLE');
+    expect(h.codeOf(missing)).toBe('VALIDATION_ERROR');
+    expect(h.codeOf(misplaced)).toBe('VALIDATION_ERROR');
     expect(h.codeOf(unknown)).toBe('LICENSE_KEY.NOT_FOUND');
     expect(await h.revocationOf(k4Task.id)).toMatchObject({ status: 'IN_PROGRESS' });
     expect(await h.revocationOf(k2Task.id)).toMatchObject({ status: 'IN_PROGRESS' });

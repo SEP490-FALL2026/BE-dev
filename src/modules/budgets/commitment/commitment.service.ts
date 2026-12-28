@@ -456,18 +456,25 @@ export class CommitmentService {
    */
   async list(
     actor: AuthenticatedPrincipal,
-    query: Omit<Parameters<CommitmentService['page']>[0], 'costCenterIds' | 'heldOnly'> & { longTerm?: boolean },
+    query: Omit<Parameters<CommitmentService['page']>[0], 'costCenterIds' | 'heldOnly' | 'excludeRequestIds'> & {
+      longTerm?: boolean;
+      releasable?: boolean;
+    },
   ): Promise<Page<CommitmentWire>> {
-    const { longTerm, ...rest } = query;
+    const { longTerm, releasable, ...rest } = query;
     const today = await this.facts.today(new Date());
     const scope = actor.roles.includes('FINANCE')
       ? {}
       : { costCenterIds: await this.facts.headedCostCenters(actor.employeeId, today) };
 
+    const filter = { ...rest, ...scope };
+    const excluded = releasable
+      ? await this.releaseGuard.get().openRequestIdsOf(await this.commitments.heldRequestIdsOf(filter))
+      : undefined;
     const listed = await this.page({
-      ...rest,
-      ...scope,
-      ...(longTerm === true ? { heldOnly: true } : {}),
+      ...filter,
+      ...(longTerm === true || releasable ? { heldOnly: true } : {}),
+      ...(excluded ? { excludeRequestIds: [...excluded] } : {}),
     });
     return actor.roles.includes('FINANCE')
       ? listed
@@ -501,6 +508,7 @@ export class CommitmentService {
     costCenterId?: string;
     costCenterIds?: readonly string[];
     heldOnly?: boolean;
+    excludeRequestIds?: readonly string[];
     requestId?: string;
     state?: 'HELD' | 'RELEASED' | 'EXPENSED';
     page: number;

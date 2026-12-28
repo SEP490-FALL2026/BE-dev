@@ -16,11 +16,11 @@ const live = () => C.applications.filter((app) => !RETIRED_APPLICATIONS_V5.inclu
 const plans = () => live().flatMap((app) => app.plans);
 
 describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
-  it('has 9 active SaaS applications and 15 plans, including one collector-only K1 app, 2-line Figma and Claude K2+K1', () => {
+  it('has 9 active SaaS applications and 17 plans, including one collector-only K1 app, 2-line Figma and Claude K2+K1', () => {
     expect(live()).toHaveLength(9);
     expect(C.applications.every((app) => app.kind === 'SAAS')).toBe(true);
     expect(C.applications.flatMap((app) => app.plans).some((plan) => plan.provisioningType === 'K5')).toBe(false);
-    expect(plans()).toHaveLength(15);
+    expect(plans()).toHaveLength(17);
   });
 
   it('adds one application IT stopped using, outside the 9, with no subscription and no seat (SEED-TABLE §3.12)', () => {
@@ -61,23 +61,31 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
     expect(C.lots.some((lot) => lot.plan === 'claude-code')).toBe(false);
   });
 
-  it('has 8 K2 subscriptions (including 2-line Claude and 2-line Figma) covering 10 K2 plans, and 2 K4 lots', () => {
-    expect(C.subscriptions.filter((s) => s.kind === 'TERM')).toHaveLength(8);
-    expect(plans().filter((p) => p.provisioningType === 'K2')).toHaveLength(10);
+  it('has 9 K2 subscriptions, 12 K2 plans including reference-only ChatGPT Premium, and 2 K4 lots', () => {
+    expect(C.subscriptions.filter((s) => s.kind === 'TERM')).toHaveLength(9);
+    expect(plans().filter((p) => p.provisioningType === 'K2')).toHaveLength(12);
     expect(C.lots).toHaveLength(2);
+  });
+
+  it('keeps the annual Canva subscription separate from the existing Canva period', () => {
+    const annual = C.subscriptions.filter((subscription) => subscription.termMonths === 12);
+    expect(annual).toEqual([
+      expect.objectContaining({ plan: 'canva-business-annual', billingCycle: 'ANNUAL', quantity: 1 }),
+    ]);
+    expect(C.subscriptions.find(({ key }) => key === 'canva')?.termMonths).toBe(1);
   });
 
   it('gives each functional group a name the installation writes', () => {
     for (const app of C.applications) expect(app.functionalGroup).toEqual(expect.any(String));
   });
 
-  it('puts the seat price of each subscription in dong (list price × 25.000 đ/USD)', () => {
+  it('puts the seat price of each subscription in dong', () => {
     const price = (plan: string) => C.subscriptions.find((s) => s.plan === plan)!.unitPrice!.amount;
     expect(price('m365-business-standard')).toBe('313000');
     expect(price('canva-teams')).toBe('625000');
     expect(price('github-team')).toBe('100000');
     expect(price('jira-standard')).toBe('212000');
-    expect(price('chatgpt-team')).toBe('625000');
+    expect(price('chatgpt-team')).toBe('649000');
     const figmaSub = C.subscriptions.find((s) => s.key === 'figma')!;
     expect(figmaSub.lines).toEqual([
       { plan: 'figma-professional', monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 8 },
@@ -88,6 +96,22 @@ describe('shared dataset v5: the catalog (SEED-TABLE §2)', () => {
       { plan: 'claude-team-standard', monthlyUnitPrice: { amount: '625000', currency: 'VND' }, quantity: 4 },
       { plan: 'claude-team-premium', monthlyUnitPrice: { amount: '3125000', currency: 'VND' }, quantity: 2 },
     ]);
+  });
+
+  it('records the ChatGPT premium price without purchasing a subscription or seats for it', () => {
+    expect(plans().find((p) => p.key === 'chatgpt-team-premium')).toMatchObject({
+      name: 'Business (Premium seat)',
+      tier: 'Business',
+      provisioningType: 'K2',
+      referencePrice: '2595000',
+      referenceCommitmentMonths: 1,
+    });
+    expect(plans().find((p) => p.key === 'chatgpt-team')).toMatchObject({
+      name: 'Business (Standard seat)',
+      tier: 'Business',
+    });
+    expect(C.subscriptions.some((s) => s.plan === 'chatgpt-team-premium')).toBe(false);
+    expect(C.subscriptions.some((s) => s.lines?.some((line) => line.plan === 'chatgpt-team-premium'))).toBe(false);
   });
 
   it('gives each functional group one of the seven standard names (QĐ-111d)', () => {

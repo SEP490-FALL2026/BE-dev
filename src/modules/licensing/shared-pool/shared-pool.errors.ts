@@ -1,3 +1,5 @@
+import type { WorkspaceChoice } from './shared-pool.types';
+
 /** A purchase was asked for a plan that is not bought seat by seat or key by key (`BR-MF1-09b`): only K2 and K4 have a pool to top up. */
 export class PurchaseNotApplicableError extends Error {
   constructor() {
@@ -22,5 +24,12 @@ export class PurchaseReasonRequiredError extends Error {
   constructor() {
     super('The pool has only seats that are being taken back: a reason for buying is required.');
     this.name = 'PurchaseReasonRequiredError';
+  }
+}
+
+export class WorkspaceChoiceRequiredError extends Error {
+  constructor(readonly workspaces: readonly (WorkspaceChoice & { name: string | null })[]) {
+    super('This plan serves multiple workspaces. Choose a subscription for the workspace to grant in.');
+    this.name = 'WorkspaceChoiceRequiredError';
   }
 }

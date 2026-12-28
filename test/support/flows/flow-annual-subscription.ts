@@ -29,7 +29,7 @@ const HOLDERS: { code: string; endInDays?: number }[] = [
   { code: 'NV-ITA1' },
   // These four end before the renewal day: they are in effect today and not needed after it.
   { code: 'NV-ENG1', endInDays: 25 },
-  { code: 'NV-CEO', endInDays: 30 },
+  { code: 'NV-ITOH', endInDays: 30 },
   { code: 'NV-ENG5', endInDays: 20 },
   { code: 'NV-ITA2', endInDays: 35 },
 ];

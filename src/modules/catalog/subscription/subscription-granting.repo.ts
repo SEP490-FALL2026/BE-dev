@@ -37,6 +37,7 @@ const GRANTABLE_LINE_SELECT = {
   subscription: {
     select: {
       id: true,
+      workspaceId: true,
       status: true,
       startDate: true,
       endDate: true,
@@ -85,6 +86,7 @@ interface GrantableLineRow {
   createdAt: Date;
   subscription: {
     id: string;
+    workspaceId: string | null;
     status: 'ACTIVE' | 'DRAFT';
     startDate: Date | null;
     endDate: Date | null;
@@ -196,6 +198,7 @@ export class SubscriptionGrantingRepo {
       select: {
         id: true,
         planId: true,
+        workspaceId: true,
         purchasedQuantity: true,
         startDate: true,
         renewedFromId: true,
@@ -213,6 +216,7 @@ export class SubscriptionGrantingRepo {
     for (const [planId, sources] of byPlan) {
       const legacy = orderBySourcePreference(sources).map((row) => ({
         subscriptionId: row.id,
+        workspaceId: row.workspaceId,
         purchasedQuantity: row.purchasedQuantity,
         isPrimaryForPlan: row.isPrimaryForPlan,
       }));
@@ -262,6 +266,7 @@ export class SubscriptionGrantingRepo {
       const opened = row.ledgerOpenedOn !== null && fromDateColumn(row.ledgerOpenedOn) <= today;
       const entry: PoolSubscription = {
         subscriptionId: row.subscription.id,
+        workspaceId: row.subscription.workspaceId,
         subscriptionLineId: row.id,
         lineCreatedAt: row.createdAt,
         purchasedQuantity: opened ? (ledgerSeats.get(row.id) ?? 0) : row.subscription.purchasedQuantity,

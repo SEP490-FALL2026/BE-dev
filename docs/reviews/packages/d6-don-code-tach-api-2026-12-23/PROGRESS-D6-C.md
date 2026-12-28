@@ -2,6 +2,8 @@
 
 Ứng viên `230f83b2df10b8370d7bdb7382aacdce0d443cba` đã xanh trên [CI 52220435674](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52220435674). Nhánh `feat/d6-c-subscription-routes` có thêm bằng chứng ở các ca khai và chuyển workspace. SHA gộp và lượt nightly sẽ được ghi sau khi lát A vào `int/d6`.
 
+Trên nền A, bộ kiểm tra tại máy qua 95 ca HTTP và 18 ca PostgreSQL về khai thuê bao, đua giữa hai IT Admin và chuyển gói ở mốc đầu năm. OpenAPI có 519 operation sau khi sinh lại.
+
 | VD | Bằng chứng |
 | --- | --- |
 | 14–14d | `subscription-declaration-parity.integration-spec.ts` so dữ liệu gói một dòng với kết quả đã chụp trước khi bỏ nhánh khai cũ. Kiểm giá tháng, giá chu kỳ, mức ghế tối thiểu, sổ ghế và lỗi thiếu giá hoặc số ghế. |

@@ -166,7 +166,7 @@ describe('the window and the IT extension of a renewal (integration, real Postgr
       await h.decide(request.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
       const [task] = await extensionTaskOf(request.id);
       await h.claim(task.id).expect(200);
-      await h.complete(task.id, { evidence: 'Extended until year end' }).expect(200);
+      await h.complete(task.id, { evidence: 'Extended until year end' }, h.it1, 'extension-completion').expect(200);
 
       const [next] = await h.successorsOf(assignmentId);
       expect(next).toMatchObject({
@@ -194,7 +194,7 @@ describe('the window and the IT extension of a renewal (integration, real Postgr
   });
 
   describe('BR-MF1-08d RV-03: approval opens an IT task EXTEND; the IT Admin extends the right', () => {
-    it('approval leaves the right as it is and opens the task; completing it writes the record that follows', async () => {
+    it('VD-3 refuses the seat route for an extension and writes the next right on the extension route', async () => {
       const { unit, assignmentId, end } = await holder(10);
       const newEnd = endAfter(end, 3);
       const { request } = await h.renewed(unit.member.account, body(assignmentId, 3));
@@ -213,11 +213,18 @@ describe('the window and the IT extension of a renewal (integration, real Postgr
       await h.claim(task.id).expect(200);
       // An extension grants nothing and takes no checklist: the checklist of K1 is the one of a grant and of a revocation (QĐ-111az).
       const misplaced = await h
-        .complete(task.id, { evidence: 'Extended', k1Checklist: k1Checklist('GRANT') })
+        .complete(task.id, { evidence: 'Extended', k1Checklist: k1Checklist('GRANT') }, h.it1, 'extension-completion')
         .expect(422);
-      expect(h.codeOf(misplaced)).toBe('PROVISIONING.K1_CHECKLIST_NOT_ALLOWED');
+      expect(h.codeOf(misplaced)).toBe('VALIDATION_ERROR');
+      const wrongRoute = await h.complete(task.id, { evidence: 'Extended' }).expect(422);
+      expect(h.codeOf(wrongRoute)).toBe('PROVISIONING.COMPLETION_ROUTE_MISMATCH');
+      expect((wrongRoute.body as { error: { details: unknown } }).error.details).toEqual({
+        expected: 'extension-completion',
+      });
       expect((await extensionTaskOf(request.id))[0].status).toBe('IN_PROGRESS');
-      await h.complete(task.id, { evidence: 'Extended with the vendor until the new end' }).expect(200);
+      await h
+        .complete(task.id, { evidence: 'Extended with the vendor until the new end' }, h.it1, 'extension-completion')
+        .expect(200);
 
       const [next] = await h.successorsOf(assignmentId);
       expect(next).toMatchObject({ predecessor_id: assignmentId, expected_end_date: newEnd, valid_until: null });

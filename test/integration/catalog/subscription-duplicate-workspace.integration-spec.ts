@@ -27,18 +27,21 @@ describe('duplicate live subscription by (workspace, plan) and concurrency barri
   let appId: string;
   let vendorId: string;
 
-  const makeWorkspace = async (name: string): Promise<string> => {
+  const makeItAdmin = () =>
+    buildActivatedAccount(h.ctx, h.seed, {
+      code: h.unique('E-IT').replace(/\s+/g, ''),
+      email: `${h.unique('it').replace(/\s+/g, '').toLowerCase()}@acme.vn`,
+      role: 'IT_ADMIN',
+    });
+
+  const makeWorkspace = async (name: string, secondAdmin?: ApiAccount): Promise<string> => {
     const res = await request(h.server())
       .post('/api/v1/workspaces')
       .set(h.as(h.it1))
       .send({ vendorId, name })
       .expect(201);
     const ws = h.dataOf<{ id: string; updatedAt: string }>(res);
-    const it2 = await buildActivatedAccount(h.ctx, h.seed, {
-      code: h.unique('E-IT').replace(/\s+/g, ''),
-      email: `${h.unique('it').replace(/\s+/g, '').toLowerCase()}@acme.vn`,
-      role: 'IT_ADMIN',
-    });
+    const it2 = secondAdmin ?? (await makeItAdmin());
     await request(h.server())
       .put(`/api/v1/workspaces/${ws.id}/admins`)
       .set(h.as(h.it1))
@@ -146,23 +149,18 @@ describe('duplicate live subscription by (workspace, plan) and concurrency barri
   });
 
   it('VD-15 concurrent priced declarations (barrier x20): one 201, one 409 SUBSCRIPTION.DUPLICATE_PLAN, zero 40P01', async () => {
-    const ws = await makeWorkspace(h.unique('Concurrent Declare'));
+    const second = await makeItAdmin();
+    const ws = await makeWorkspace(h.unique('Concurrent Declare'), second);
 
     for (let i = 0; i < 20; i += 1) {
       const planId = await makePlan();
       const barrier = new Barrier(2);
-      const a = (async () => {
-        await barrier.wait();
-
-        return post(planId, ws);
-      })();
-      const b = (async () => {
-        await barrier.wait();
-
-        return post(planId, ws);
-      })();
-
-      const results = await Promise.all([a, b]);
+      const results = await Promise.all(
+        [h.it1, second].map(async (account) => {
+          await barrier.wait();
+          return post(planId, ws, {}, account);
+        }),
+      );
       expect(results.some(isDeadlock)).toBe(false);
       expect(results.map((r) => r.status).sort()).toEqual([201, 409]);
       const rejected = results.find((r) => r.status === 409) as request.Response;
@@ -178,13 +176,9 @@ describe('duplicate live subscription by (workspace, plan) and concurrency barri
   });
 
   it('VD-15 serializes two draft declarations and names the draft that won', async () => {
-    const workspaceId = await makeWorkspace(h.unique('Draft Race'));
+    const second = await makeItAdmin();
+    const workspaceId = await makeWorkspace(h.unique('Draft Race'), second);
     const planId = await makePlan();
-    const second = await buildActivatedAccount(h.ctx, h.seed, {
-      code: 'E-C-DRAFT',
-      email: 'c-draft-it@acme.vn',
-      role: 'IT_ADMIN',
-    });
     const barrier = new Barrier(2);
     const results = await Promise.all(
       [h.it1, second].map(async (account) => {

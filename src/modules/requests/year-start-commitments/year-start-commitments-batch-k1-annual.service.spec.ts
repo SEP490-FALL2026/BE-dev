@@ -1,3 +1,4 @@
+import { noSettledNextYear } from '../../../../test/support/year-start-batch-harness';
 import type { GrantedSeatOfRequest } from '../../licensing/public/licensing-open-grants.types';
 import { YearStartCommitmentsBatchService, type YearStartPassContext } from './year-start-commitments-batch.service';
 import type { YearStartCandidate } from './year-start-commitments.repo';
@@ -108,6 +109,7 @@ function setup(candidates: YearStartCandidate[], seats: GrantedSeatOfRequest[] =
     } as never,
     { record: jest.fn().mockResolvedValue(undefined) } as never,
     { confirmedCrossCheckRequests: jest.fn().mockResolvedValue(new Set()) } as never,
+    noSettledNextYear,
   );
   const held = () => (holdYearStart.mock.calls[0]?.[1] as { items: object[] } | undefined)?.items ?? [];
 

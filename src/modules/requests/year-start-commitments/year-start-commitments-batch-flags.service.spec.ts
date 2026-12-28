@@ -1,3 +1,4 @@
+import { noSettledNextYear } from '../../../../test/support/year-start-batch-harness';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { GrantedSeatOfRequest } from '../../licensing/public/licensing-open-grants.types';
 import type { YearStartHoldInput } from '../../budgets/public/budgets.types';
@@ -72,6 +73,7 @@ function build(confirmed: boolean, empty = false) {
     { getUnitCostCenterIds: jest.fn().mockResolvedValue(new Map([['department', 'center']])) } as never,
     { record: jest.fn() } as never,
     checklists as never,
+    noSettledNextYear,
   );
   return { service, budgets, checklists, repo };
 }

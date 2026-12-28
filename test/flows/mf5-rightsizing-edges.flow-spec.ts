@@ -238,9 +238,9 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       for (const code of ['NV-ITA1', 'NV-ITA2']) await world.actors.signIn(code);
       for (const task of tasks) {
         expect((await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
-        const done = await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/revocation-completion`, {
+        const done = await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/seat-revocation`, {
           evidenceDocumentIds: [await world.evidence('NV-ITA2', 'PROVISIONING_EVIDENCE')],
-          completion: 'ACCOUNT_REMOVED',
+          outcome: 'ACCOUNT_REMOVED',
           evidence: 'đã gỡ tài khoản',
         });
         expect(done.status).toBe(200);

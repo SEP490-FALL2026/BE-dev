@@ -169,7 +169,10 @@ describe('CommitmentService full release with skewed or empty month slices (S6, 
       );
       const addReleased = jest.fn<Promise<void>, [DbTx, string, string, bigint]>().mockResolvedValue(undefined);
       const guard = new CommitmentReleaseGuardHook();
-      guard.bind({ canReleaseRemainder: () => Promise.resolve(true) });
+      guard.bind({
+        canReleaseRemainder: () => Promise.resolve(true),
+        openRequestIdsOf: () => Promise.resolve(new Set()),
+      });
       const service = new CommitmentService(
         { run: <T>(fn: (tx: DbTx) => Promise<T>) => fn(TX) } as unknown as TransactionRunner,
         { lockById: jest.fn().mockResolvedValue(row), release: releaseRepo } as unknown as CommitmentRepo,
