@@ -3,6 +3,7 @@ import { redisTestSettings, withRedisPrefix } from '../../support/redis-harness'
 import { relative } from 'node:path';
 import { Readable } from 'node:stream';
 import type { AddressInfo, Server } from 'node:net';
+import { businessDateAt } from '../../../src/core/business-date';
 import { prepareRoleDatabase, sessionRoleOf } from '../../support/role-database-prepare';
 import { createHttpTestApp, SEED_PASSWORD, type HttpTestApp } from '../../support/http-test-app';
 import {
@@ -52,12 +53,14 @@ async function productionApplyDriver(apiUrl: string): Promise<void> {
 }
 
 /**
- * What the dataset leaves of the company machines (shared-demo-v5, as the real seed of 01/12/2026 gave it): five old machines kept under their
+ * What the dataset leaves of the company machines (shared-demo-v5): five old machines kept under their
  * own code and five new ones the system numbered, one machine disposed and one broken, four activations of the Office key lot, none from
  * before the system, and a task of return for each of the three people who leave (DES3 with notice, ENG4 and ENG6 at once).
  */
 async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
   const one = async <T>(text: string): Promise<T> => (await sql.query(text)).rows[0] as T;
+  const year = businessDateAt(new Date(), INSTALLATION.timeZone).slice(2, 4);
+  const prefix = `LAP-${year}-`;
   expect(
     (await sql.query('SELECT asset_code_origin, count(*)::int AS n FROM managed_devices GROUP BY 1 ORDER BY 1')).rows,
   ).toEqual([
@@ -70,16 +73,17 @@ async function expectCompanyMachines(sql: HttpTestApp['sql']): Promise<void> {
         `SELECT asset_code FROM managed_devices WHERE asset_code_origin = 'GENERATED' ORDER BY asset_code`,
       )
     ).rows,
-  ).toEqual(
-    ['LAP-26-0001', 'LAP-26-0002', 'LAP-26-0003', 'LAP-26-0004', 'LAP-26-0005'].map((asset_code) => ({ asset_code })),
-  );
+  ).toEqual([1, 2, 3, 4, 5].map((number) => ({ asset_code: `${prefix}${String(number).padStart(4, '0')}` })));
   expect(await one(`SELECT count(*)::int AS n FROM managed_devices WHERE retirement_kind = 'DISPOSED'`)).toEqual({
     n: 1,
   });
   expect(
-    await one(
-      `SELECT count(*)::int AS n FROM managed_devices WHERE condition = 'BROKEN' AND asset_code LIKE 'LAP-26-%'`,
-    ),
+    (
+      await sql.query(
+        `SELECT count(*)::int AS n FROM managed_devices WHERE condition = 'BROKEN' AND asset_code LIKE $1`,
+        [`${prefix}%`],
+      )
+    ).rows[0],
   ).toEqual({ n: 1 });
   // The catalog of v5 has no plan that comes with the machine, so no machine holds an activation of one.
   expect(
