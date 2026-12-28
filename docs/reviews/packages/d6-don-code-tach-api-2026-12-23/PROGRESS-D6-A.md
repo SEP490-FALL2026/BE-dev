@@ -1,6 +1,6 @@
 # Tiến độ Đợt 6 · Lát A
 
-Ứng viên `e33152e41` đã qua [CI 52197721781](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52197721781). Bản kiểm tương thích trên nền L `3415eb36c` qua 92 ca HTTP và 7 ca PostgreSQL tập trung. OpenAPI có 518 operation. SHA gộp, CI cuối và nightly sẽ được ghi khi A vào `int/d6`.
+Ứng viên `bb1e5111d` đã qua [CI 52258495281](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52258495281). A được gộp từ nền `c36d5cf25` vào `int/d6` tại `46938407a`, có cùng cây mã với ứng viên. [CI 52286778657](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52286778657) và [nightly 52286786478](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52286786478) đều xanh. Bản kiểm tương thích trên nền L `3415eb36c` qua 92 ca HTTP và 7 ca PostgreSQL tập trung. OpenAPI có 518 operation.
 
 | VD | Bằng chứng |
 | --- | --- |
