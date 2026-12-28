@@ -2,6 +2,11 @@
 
 Nhánh `feat/d6-g1-revocation` tách từ `origin/int/d6-dev` tại `2052da16e`. Bắt đầu riêng trong khi #141 chờ CI đầy đủ và các quyết định còn mở. Thứ tự gộp vẫn theo PLAN-D6.
 
+## Tích hợp
+
+- G1 vào `int/d6-dev` từ `4d033aef0` tại `0a84e09c8`. [CI 51957834751](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51957834751) · [Nightly 51957830839](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51957830839)
+- G2 vào tiếp tại `846279610`. [CI 51963295477](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51963295477) · [Nightly 51963291738](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51963291738)
+
 ## G2 — chọn quyền còn mở
 
 | VD     | Test                                                                                                                                              |

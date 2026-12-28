@@ -1,5 +1,13 @@
 # Tiến độ Đợt 6 lát F
 
+## Tích hợp
+
+- L #98 được tách gộp trước F tại `fa267af21` từ nền `846279610`. [CI 52038610638](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52038610638) · [Nightly 52038607133](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52038607133)
+- F1 từ `fa267af21` vào `int/d6-dev` tại `d1d0a8f73`. CI ứng viên và nightly tích hợp xanh. CI tích hợp báo lỗi ở ca seed phát hiện bản ghi đã đổi. Các lượt tích hợp F2 và F3 bên dưới đã qua. [CI ứng viên 52038661239](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52038661239) · [Nightly 52084606606](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52084606606) · [CI tích hợp 52084610530](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52084610530)
+- 5B được gộp xen giữa ở `ba288e30c` từ `d1d0a8f73`. [CI 52119318506](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52119318506) · [Nightly 52119260044](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52119260044)
+- F2 vào từ `ba288e30c` tại `d9af95476`. [CI 52196165385](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52196165385) · [Nightly 52196169469](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52196169469)
+- F3 vào từ `d9af95476` tại `5d5859464`. [CI 52218246284](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52218246284) · [Nightly 52218319194](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52218319194)
+
 ## F1 — giá dùng khi tính seat-tháng
 
 Chuẩn bị trên nhánh `feat/d6-f1-money`, từ `int/d6-dev` tại `4d033aef03a64c7b046250356ef63df62e1a9570`. Giữ thứ tự tích hợp G trước F.

@@ -1,6 +1,6 @@
 # Tiến độ Đợt 6 · Lát D
 
-Ứng viên `d390dcf2c` đã qua [CI 52222096853](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52222096853). D1 và D5 chờ route hóa đơn mới của lát B trên `int/d6`. SHA gộp, CI cuối và nightly sẽ được ghi sau khi các phần phụ thuộc đã vào nhánh chung.
+D2–D4 được gộp từ nền `b0220cb36` vào `int/d6` tại `9269b5953`. Cây mã trùng với ứng viên `b4cf4a5f8` đã qua CI. D1 và D5 chờ route hóa đơn mới của lát B trên `int/d6`. [CI ứng viên 52300289734](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52300289734) · [CI tích hợp 52321614911](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52321614911) · [Nightly 52321620604](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52321620604)
 
 | Phần | Bằng chứng |
 | --- | --- |

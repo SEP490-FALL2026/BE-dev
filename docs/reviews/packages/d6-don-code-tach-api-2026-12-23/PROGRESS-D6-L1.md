@@ -28,6 +28,8 @@ Giữ nguyên guard `P0001` cùng checksum của migration đã phát hành. K�
 
 CI chính của `cca6af558` xanh toàn bộ job kiểm thử. [CI 51884152579](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51884152579)
 
+Theo xác nhận của Owner, #141 được gộp riêng từ nền `2052da16e` vào `int/d6-dev` tại `4d033aef0`. Các lỗi đổi ngày còn lại được theo dõi trong F và L. [CI 51937066079](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51937066079) · [Nightly 51937084570](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/51937084570)
+
 ## Đối chứng cục bộ
 
 Đối chứng ngày 26/12/2026 trên PostgreSQL 17 và Redis cục bộ. Lệnh `pnpm test:integration:serial --runTestsByPath test/integration/_serial/seed-check-runtime.integration-spec.ts` xanh 3/3 test, gồm mã thoát `0` khi seed lần đầu và `2` khi chạy lại.
