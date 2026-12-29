@@ -1,8 +1,42 @@
 # PROGRESS Đợt 6 Lát M
 
-- **Bản:** Mốc 1 đã gộp vào `int/d6` (`5f21f422a`), chuyển sang M2
+- **Bản:** Mốc 1 đã gộp `int/d6` (`5f21f422a`); M2 đã hoàn thành code + test + docs, chờ chạy CI + nightly Mốc 2
 - **Nhánh:** `feat/d6-m-business-fixes` (tách từ `origin/int/d6`, đã rebase lên `977b245da`, Mốc 1 tại `4d5163988`, đã ff-only `origin/int/d6` `5f21f422a`)
 - **SPEC / PLAN:** [SPEC-D6-M.md](SPEC-D6-M.md) 1.1, [PLAN-D6-M.md](PLAN-D6-M.md) 1.1
+
+## Mốc 2 (M2 — mua gộp cho người đang chờ)
+
+| Mục | Commit | Nội dung |
+| --- | --- | --- |
+| M2 writer | `d29ca3239` | Mở hàm công khai `ProvisioningGrantWriter.openPurchased` (không đổi `write`) |
+| M2 chính | `0bf1f494e` | `GrantRequestGate.countGrantable`, `GrantBatchTasksService` / `ProvisioningGrantBatchService`, `SeatPurchaseRouteService`, `GrantBatchItemError`, OpenAPI + unit/HTTP specs |
+| M2 test + docs | *(commit này)* | `seat-purchase-m2.integration-spec.ts` (`VD-M2a..w`, trừ `d`/`j`), `seat-purchase-m2-concurrency.integration-spec.ts` (`VD-M2d`, `VD-M2j`), `FE-HANDOFF.md`, `PROGRESS-D6-M.md` |
+
+### Bảng VD ⟹ test (M2)
+
+| VD | Tệp test |
+| --- | --- |
+| `VD-M2a`, `VD-M2b` | `test/integration/licensing/seat-purchase-m2.integration-spec.ts` |
+| `VD-M2c`, `VD-M2e`, `VD-M2f`, `VD-M2g`, `VD-M2h`, `VD-M2i` | `test/integration/licensing/seat-purchase-m2.integration-spec.ts` |
+| `VD-M2k`, `VD-M2l`, `VD-M2m`, `VD-M2n`, `VD-M2o`, `VD-M2p` | `test/integration/licensing/seat-purchase-m2.integration-spec.ts` |
+| `VD-M2q`, `VD-M2r`, `VD-M2s`, `VD-M2t`, `VD-M2u`, `VD-M2v`, `VD-M2w` | `test/integration/licensing/seat-purchase-m2.integration-spec.ts` |
+| `VD-M2d`, `VD-M2j` (20 lượt × 3 người, 60 Request trong `beforeAll`) | `test/integration/licensing/seat-purchase-m2-concurrency.integration-spec.ts` |
+| Ca soát thêm (người vừa nghỉ việc) | `test/integration/licensing/seat-purchase-m2.integration-spec.ts` |
+
+### Bảng MUT ⟹ test phủ (M2)
+
+| MUT | Phủ bởi test |
+| --- | --- |
+| `MUT-M2` | `VD-M2a`, `VD-M2b` (`seat-purchase-m2.integration-spec.ts`) |
+| `MUT-M2b` | `VD-M2c`, `VD-M2m` (`seat-purchase-m2.integration-spec.ts`) |
+| `MUT-M2c` | `VD-M2f` (`seat-purchase-m2.integration-spec.ts`) |
+| `MUT-M2d` | `VD-M2v` (`seat-purchase-m2.integration-spec.ts`) |
+| `MUT-M2e` | `VD-M2o` (`seat-purchase-m2.integration-spec.ts`) |
+| `MUT-M2f` | `VD-M2l` (`seat-purchase-m2.integration-spec.ts`), `seat-purchase-route.service.spec.ts` |
+| `MUT-M2g` | `VD-M2p` (`seat-purchase-m2.integration-spec.ts`) |
+| `MUT-M2h` | `VD-M2s` (`seat-purchase-m2.integration-spec.ts`) |
+| `MUT-M2i` | `VD-M2n` (`seat-purchase-m2.integration-spec.ts`) |
+| `MUT-M2j` | `VD-M2u` (`seat-purchase-m2.integration-spec.ts`), `grant-batch-tasks.service.spec.ts` |
 
 ## Mốc 1 (M3, M4, M5, M1)
 
@@ -87,3 +121,5 @@ Kiểm 2 lệnh `diff` trên `feat/d6-sync-dev-api`:
 | GAP-3 | M1 test `VD-M1q`, `VD-M1r`, `VD-M1u`, `VD-M1v` | `VD-M1q` và `VD-M1r` cần trạng thái sổ `MEMBER`/`invoicedLater` lịch sử; `VD-M1u`/`VD-M1v` cần `commitment_term_months = 12` như `realised-saving-on-invoice.integration-spec.ts`. | Chèn SQL trực tiếp tuân thủ đầy đủ CHECK constraint (`seat_changes_member_check`, `seat_changes_vendor_tier_check`, `seat_purchases_due_check`), không sửa code sản xuất. |
 | GAP-4 | Seed demo trước/sau M1 | Không chạy được lệnh seed trên Postgres cục bộ vì Docker Desktop tắt và chưa đặt `TEST_DATABASE_ADMIN_URL`. | Không bịa bảng so sánh; ghi rõ phần chưa kiểm để báo Owner quyết định trước khi chốt Mốc 1. |
 | GAP-5 | M1 test cũ | Đổi kỳ vọng `purchase-invoice-pool-billing-day.policy.spec.ts` (`D29-11`, bỏ `today`), `purchase-invoice-pool-expectation.service.spec.ts` (`VD-M1s`), `documents.spec.ts` (`unitPriceOriginal` nullable), và test cũ M4 (`SPEC M4: không báo ⟹ báo bên kia`). | Đã ghi rõ lý do theo `SPEC M1` / `SPEC M4` ở commit tương ứng. |
+| GAP-6 | M2 kiến trúc `group-is-private` | `PLAN-D6-M.md` ghi đặt `ProvisioningGrantBatchService` tại `licensing/provisioning/tasks/provisioning-grant-batch.service.ts`, nhưng `.dependency-cruiser.cjs` (`group-is-private` + `group-entry-from-capability`) cấm `seat-purchase/` import trực tiếp vào `provisioning/tasks/` và cấm barrel `export ... from` (`architecture-boundaries.gate-spec.ts`); thư mục `provisioning/` cũng đã chạm trần 25 tệp. | Đặt thực thi tại `provisioning/tasks/grant-batch-tasks.service.ts` (đúng đuôi entry `*-tasks.service.ts`), thêm cầu nối `@Injectable()` `provisioning/provisioning-grant-batch.service.ts` (6 hàm ủy quyền, 0 vòng tròn, 0 re-export), và chuyển `failure.policy.spec.ts` vào `provisioning/specs/` để giữ đúng trần 25 tệp. |
+| GAP-7 | M2 test cũ (`tasks[]`) | `SPEC M2` thêm trường `tasks[]` vào câu trả lời của `POST /subscription-lines/{id}/purchases` và thay `ProvisioningTaskFrame` bằng `ProvisioningGrantBatchService` trong `SeatPurchaseRouteService`. | Cập nhật mock response thêm `tasks: []` ở `subscription-line-seats.http-spec.ts`, `seat-purchases.http-spec.ts`, và đổi mock dependency ở `seat-purchase-route.service.spec.ts`, `seat-purchase-switch-route.service.spec.ts` (ghi rõ `SPEC M2` trong thân commit `0bf1f494e`). |
