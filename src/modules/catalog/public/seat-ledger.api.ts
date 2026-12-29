@@ -245,10 +245,6 @@ export class SeatLedgerApi {
     return this.purchases.find(id, tx);
   }
 
-  findSeatPurchases(ids: readonly string[], tx?: DbTx): Promise<SeatPurchaseRecord[]> {
-    return this.purchases.findMany(ids, tx);
-  }
-
   listAwaitingInvoicePurchases(organizationId: string, tx?: DbTx): Promise<SeatPurchaseRecord[]> {
     return this.purchases.awaitingInvoice(organizationId, tx);
   }

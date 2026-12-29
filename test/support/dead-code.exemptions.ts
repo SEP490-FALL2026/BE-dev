@@ -181,16 +181,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/catalog/public/catalog.api.ts',
-    name: 'getPlanResponsibleItAdminId',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/catalog/public/seat-ledger.api.ts',
-    name: 'findSeatPurchases',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/modules/catalog/public/workspace.api.ts',
     name: 'adminsOf',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
@@ -199,16 +189,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     file: 'src/modules/catalog/public/workspace.api.ts',
     name: 'defaultWorkspaceOfVendor',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/catalog/subscription-line/ledger/seat-ledger.repo.ts',
-    name: 'findItemGrant',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/catalog/subscription-line/subscription-line.repo.ts',
-    name: 'findServing',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/modules/catalog/subscription/pool/subscription-pool.policy.ts',

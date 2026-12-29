@@ -21,7 +21,7 @@ personnel, onboarding, data-import (chỉ type), installation (`CatalogBootstrap
   - `findCatalogEntryOfSoftware(tx, { name, homepageUrl })` — mục danh mục đã là phần mềm đó theo tên chuẩn hóa hoặc tên miền (cùng quy tắc `duplicateOf` với lệnh tạo ứng dụng) kèm
     tối đa 20 gói; dùng cho đối chiếu đề xuất `NEW_APPLICATION` (`QĐ-111b`). `getCatalogEntry(tx, applicationId, planName?)` — một ứng dụng với gói của nó và gói trùng tên đã hỏi (đề xuất rút gọn, `QĐ-111a`).
   - `getCollectorApplications(ids, tx?)` — ứng dụng một allowlist của collector cần xét: tên, kiểu, `logoUrl`, cờ ứng dụng liên lạc (**suy từ nhóm _Liên lạc_**, `QĐ-111e`, không còn cờ riêng; không bao giờ báo cáo, `QĐ-62o`) và đã retired chưa.
-  - `getPlanSummaries`, `getPlanRevocationInfo`, `getSimilarPlanIds`, `getPlanVendorId`, `getPlanVendorIds` (nhiều plan trong một lần đọc), `getPlanResponsibleItAdminId` — đọc
+  - `getPlanSummaries`, `getPlanRevocationInfo`, `getSimilarPlanIds`, `getPlanVendorId`, `getPlanVendorIds` (nhiều plan trong một lần đọc) — đọc
     plan.
   - `getPlanPrice(planId, tx?)` — giá của plan từ thuê bao/dòng chính (`pickPriceSource`: cờ `is_primary_for_plan` cũ hoặc dòng đang phục vụ/giá tháng cao nhất; đọc trực tiếp `monthly_unit_price_minor` một lần quy đổi khi ghi), trả `{ kind: RECURRING | ONE_TIME,
 unitPrice, reportingUnitPrice, monthlyUnitPriceMinor, billingCycle }`. Kỳ đã có kỳ kế tiếp vẫn định giá khi kỳ kế

@@ -357,11 +357,6 @@ export class CatalogApi {
     return this.applicationLookup.responsibleItAdminIdOf(applicationId, tx);
   }
 
-  /** The IT Admin responsible for the application of the plan now (`QĐ-111g`), or null when there is none or the plan does not exist. */
-  getPlanResponsibleItAdminId(planId: string, tx?: DbTx): Promise<string | null> {
-    return this.plans.responsibleItAdminIdOf(planId, tx);
-  }
-
   /** The name of the vendor, or null when there is none: for the assessment of software that is not in the catalog. */
   async getVendorName(id: string, tx?: DbTx): Promise<string | null> {
     return this.vendors.nameOf(id, tx);

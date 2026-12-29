@@ -361,26 +361,6 @@ export class SubscriptionLineRepo {
     return row ? toRecord(row) : null;
   }
 
-  /** The line that serves `day` for a plan of a workspace: the one whose last day is not before it, with the ledger of that line. */
-  async findServing(
-    workspaceId: string,
-    planId: string,
-    day: BusinessDate,
-    tx?: DbTx,
-  ): Promise<SubscriptionLineRecord | null> {
-    const row = await (tx ?? this.prisma).subscriptionLine.findFirst({
-      where: {
-        workspaceId,
-        planId,
-        OR: [{ closedOn: null }, { closedOn: { gte: toDateColumn(day) } }],
-        subscription: { startDate: { lte: toDateColumn(day) } },
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
-
-    return row ? toRecord(row) : null;
-  }
-
   /** Writes a line. Throws SubscriptionLineLiveTakenError, SubscriptionLinePlanTakenError or SubscriptionLineMismatchError. */
   async insert(tx: DbTx, input: NewSubscriptionLine): Promise<SubscriptionLineRecord> {
     try {
