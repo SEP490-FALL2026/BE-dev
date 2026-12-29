@@ -74,3 +74,9 @@ Các lượt PostgreSQL tiếp theo xanh 24/24 cho cấp, thu hồi khóa và ch
 Facade thêm phần mềm khi liên kết Request và bộ tính tiền từ báo giá riêng đã hết điểm gọi runtime. Luồng đề xuất phần mềm kiểm lại việc ghi một lần, giữ giao dịch và ghi Audit ở `ensureEntry`. Bộ cân tiền hiện hành giữ các ca tính lại theo gói và gia hạn.
 
 GAP-E1 · `HeadPeriodOfEmployee`, `Quote` và `normalizedNote` xuất hiện khi quét lại sau lần dọn này. Hai kiểu và hợp đồng chuẩn hóa ghi chú cũ nằm ngoài danh sách xóa đã duyệt. Giữ chúng với lý do trong danh sách miễn trừ. Giới hạn và ký tự của ghi chú đường HTTP vẫn do DTO kiểm.
+
+### Bằng chứng cuối E1
+
+- VD-E1 và VD-E1b chạy trong `test/gates/dead-code.gate-spec.ts`. MUT-E1 chỉ đếm một lần mỗi tên trong từng tệp. Ca kiểm mã thật đỏ ở phép so sánh danh sách rỗng, với 1.863 dòng tên phát sinh. Đã phục hồi cách đếm trước khi kiểm lại.
+- Ca `device_activation_occupied` dựng thuê bao `TERM` và lô `OPENING` có liên kết lịch sử. Vẫn kiểm quyền cũ chưa gắn khóa, quyền đã gắn khóa, từ chối khi hết chỗ và thao tác cấp sau khi tăng giới hạn. Bộ `license-lot-capacity.integration-spec.ts` xanh 6/6.
+- Kiểm tra TypeScript và ESLint trên các tệp thay đổi của `f42909bee` đã qua. [CI của f42909bee](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52451705532) được khởi chạy trước lượt chuyển fixture kiểm sức chứa.
