@@ -211,18 +211,6 @@ export class SubscriptionRenewalRepo {
     return toRecord(row);
   }
 
-  async insertReleased(tx: DbTx, renewalId: string, seats: readonly ReleasedSeat[]): Promise<void> {
-    if (seats.length === 0) return;
-    await tx.subscriptionRenewalReleasedSeat.createMany({
-      data: seats.map((seat) => ({
-        renewalId,
-        assignmentId: seat.assignmentId,
-        rankGroup: seat.rankGroup,
-        position: seat.position,
-      })),
-    });
-  }
-
   /** The seats chosen with the decision of the case, in the order of the ranking they were chosen from. */
   async releasedOf(renewalId: string, tx?: DbTx): Promise<ReleasedSeat[]> {
     const rows = await (tx ?? this.prisma).subscriptionRenewalReleasedSeat.findMany({

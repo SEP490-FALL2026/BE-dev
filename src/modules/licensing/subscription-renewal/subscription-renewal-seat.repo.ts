@@ -82,21 +82,6 @@ export class SubscriptionRenewalSeatRepo {
     }));
   }
 
-  /** How many seats each subscription holds on `day`, in one read; a subscription with none is absent. */
-  async countHeldOn(subscriptionIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<Map<string, number>> {
-    if (subscriptionIds.length === 0) return new Map();
-    const rows = await (tx ?? this.prisma).$queryRaw<{ subscription_id: string; held: number }[]>`
-      SELECT a.subscription_id, count(*)::int AS held
-        FROM license_assignments a
-       WHERE a.subscription_id = ANY(${[...subscriptionIds]}::uuid[])
-         AND a.failed_at IS NULL AND a.cancelled_at IS NULL
-         AND ${SQL_NOT_PENDING_IN_PLACE}
-         AND a.valid_from <= ${day}::date AND (a.valid_until IS NULL OR a.valid_until > ${day}::date)
-       GROUP BY a.subscription_id`;
-
-    return new Map(rows.map((row) => [row.subscription_id, row.held]));
-  }
-
   /**
    * The seats of the subscription as the count of the seats its next period needs reads them (`SBF-20` §4.3), in one statement: the
    * ones held past `renewalOn`, the ones in effect today that end by it, and the ones not ended today. The last day of a seat is the

@@ -459,11 +459,6 @@ export class ProvisioningTaskRepo {
     return this.find(locked[0].id, tx);
   }
 
-  /** Whether a task of revocation is working the assignment (not closed as failed, not cancelled), read without a lock. */
-  async hasLiveRevocation(tx: DbTx, assignmentId: string): Promise<boolean> {
-    return (await this.findLiveRevocationId(tx, assignmentId)) !== null;
-  }
-
   /** Lowest id of a live revocation task (including COMPLETED, excluding CLOSED_FAILED/CANCELLED), read without a lock. */
   async findLiveRevocationId(tx: DbTx, assignmentId: string): Promise<string | null> {
     const row = await tx.provisioningTask.findFirst({

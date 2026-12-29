@@ -244,7 +244,6 @@ export type SoftwareEntryWire = z.output<typeof softwareEntrySchema>;
 export type SoftwareProposalWire = z.output<typeof softwareProposalSchema>;
 
 export type SoftwareProposalBodyInput = z.output<typeof softwareProposalBodySchema>;
-export type NewApplicationAcceptanceBodyInput = z.output<typeof newApplicationAcceptanceBodySchema>;
 
 function namedZodDto<T extends z.ZodType>(name: string, schema: T) {
   const dto = createZodDto(schema);

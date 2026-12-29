@@ -31,24 +31,4 @@ export class SubscriptionRenewalAutoRepo {
       },
     });
   }
-
-  /** The facts of these cases, by case; a case that does not exist is absent. */
-  async ofRenewals(renewalIds: readonly string[], tx?: DbTx): Promise<Map<string, RenewalAutoFacts>> {
-    if (renewalIds.length === 0) return new Map();
-    const rows = await (tx ?? this.prisma).subscriptionRenewal.findMany({
-      where: { id: { in: [...renewalIds] } },
-      select: { id: true, autoRecorded: true, minimumTotalHolderLineId: true, minimumTotalNote: true },
-    });
-
-    return new Map(
-      rows.map((row) => [
-        row.id,
-        {
-          autoRecorded: row.autoRecorded,
-          minimumTotalHolderLineId: row.minimumTotalHolderLineId,
-          minimumTotalNote: row.minimumTotalNote,
-        },
-      ]),
-    );
-  }
 }

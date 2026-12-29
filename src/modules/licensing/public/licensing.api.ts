@@ -131,15 +131,6 @@ export class LicensingApi {
     return this.renewalSavings.endingAmong(subscriptionIds, tx);
   }
 
-  /** How many seats each of these subscriptions holds as of `onDate`, the way the warehouse counts them (a service account and a future start included), in one statement. */
-  countSeatsOfSubscriptions(
-    subscriptionIds: readonly string[],
-    onDate: BusinessDate,
-    tx?: DbTx,
-  ): Promise<Map<string, number>> {
-    return this.assignments.countHoldingOfSubscriptions(subscriptionIds, onDate, tx);
-  }
-
   /**
    * The seats of these subscriptions held as of `onDate`, counted the way the warehouse counts them (a service account and a future start
    * included), by the person who holds each or answers for it, in one statement: the baseline charges a seat to that person's department

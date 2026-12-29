@@ -14,6 +14,7 @@ GAP-E1-1 · [CI 52410797508](https://github.com/SEP490-FALL2026/BE-dev/actions/r
 
 - `budgets`: đối chiếu nơi gọi trên nền tích hợp `8d30091c`, bỏ chín khai báo thuộc nhóm 1 và chín dòng miễn trừ tương ứng. Gate xanh 3/3, bộ unit ngân sách xanh 983/983. Lượt TypeScript bật thêm `noUnusedLocals` chỉ báo các khai báo đã có ở những tệp ngoài thay đổi này.
 - `catalog`: bỏ năm khai báo nhóm 1, cập nhật tài liệu facade và bỏ bốn dòng miễn trừ. Luồng tính tiền ghế vẫn dùng `AssignmentRequestTermRepo.ofRequests`. Gate xanh 3/3, bộ unit catalog xanh 1.136/1.136.
+- `licensing`: bỏ chín khai báo nhóm 1 và chín dòng miễn trừ. Gate xanh 3/3, bộ unit licensing xanh 1.236/1.236.
 
 ## Kiểm thử cần giữ khi chuyển các điểm gọi
 

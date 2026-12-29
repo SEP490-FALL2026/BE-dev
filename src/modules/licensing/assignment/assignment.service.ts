@@ -328,11 +328,6 @@ export class AssignmentService {
     return record;
   }
 
-  /** Reads a single assignment record by ID within an optional transaction. */
-  findRecord(id: string, tx?: DbTx): Promise<AssignmentRecord | null> {
-    return this.repo.find(id, tx);
-  }
-
   /**
    * Closes the assignment of a grant that failed for good: it becomes a failed assignment, the seat is free again on every day,
    * and the row stays as what was decided. Done in the caller transaction, under the lock of the subscription. Throws

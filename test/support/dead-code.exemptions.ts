@@ -236,16 +236,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/licensing/assignment/assignment.service.ts',
-    name: 'findRecord',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/licensing/department-tools/department-software.dto.ts',
-    name: 'NewApplicationAcceptanceBodyInput',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/modules/licensing/expiry/expiry.policy.ts',
     name: 'reminderDayOf',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
@@ -261,11 +251,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/licensing/provisioning/provisioning-task.repo.ts',
-    name: 'hasLiveRevocation',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/modules/licensing/public/licensing-department-tools.api.ts',
     name: 'addDepartmentSoftwareFromCatalogLink',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
@@ -277,23 +262,8 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
   },
   {
     file: 'src/modules/licensing/public/licensing.api.ts',
-    name: 'countSeatsOfSubscriptions',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/licensing/public/licensing.api.ts',
     name: 'recordProvisioningFailure',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/licensing/shared-pool/shared-pool-capacity.repo.ts',
-    name: 'freeKeysOf',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/licensing/subscription-renewal/lines/subscription-line-target.repo.ts',
-    name: 'ofRenewal',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/modules/licensing/subscription-renewal/savings/renewal-savings.repo.ts',
@@ -301,24 +271,9 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/licensing/subscription-renewal/subscription-renewal-auto.repo.ts',
-    name: 'ofRenewals',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/licensing/subscription-renewal/subscription-renewal-seat.repo.ts',
-    name: 'countHeldOn',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/modules/licensing/subscription-renewal/subscription-renewal.repo.ts',
     name: 'closeStale',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/licensing/subscription-renewal/subscription-renewal.repo.ts',
-    name: 'insertReleased',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/modules/notifications/inbox/notification-text/inbox-notification-text.policy.ts',
