@@ -8,6 +8,7 @@ import {
   VALIDATION_EXAMPLE,
 } from '../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-success-response.decorator';
+import { OUTSIDE_PRODUCT_SCOPE_NOTICE } from '../../../infrastructure/http/openapi-scope-notice';
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -80,7 +81,11 @@ export class VendorsController {
 
   @Get(':id/tax-profile')
   @RequireRoles('IT_ADMIN', 'FINANCE')
-  @ApiOperation({ operationId: 'vendorTaxProfileGet', summary: 'Get the tax profile of a vendor' })
+  @ApiOperation({
+    operationId: 'vendorTaxProfileGet',
+    summary: 'Get the tax profile of a vendor',
+    description: OUTSIDE_PRODUCT_SCOPE_NOTICE,
+  })
   @ApiSuccessResponse(TaxProfileResponseDto, {
     message: 'VENDOR_TAX_PROFILE.FETCHED',
     description:
@@ -99,7 +104,11 @@ export class VendorsController {
 
   @Put(':id/tax-profile')
   @RequireRoles('FINANCE')
-  @ApiOperation({ operationId: 'vendorTaxProfileSet', summary: 'Declare the tax profile of a vendor' })
+  @ApiOperation({
+    operationId: 'vendorTaxProfileSet',
+    summary: 'Declare the tax profile of a vendor',
+    description: OUTSIDE_PRODUCT_SCOPE_NOTICE,
+  })
   @ApiSuccessResponse(DeclaredTaxProfileResponseDto, {
     message: 'VENDOR_TAX_PROFILE.DECLARED',
     description:
@@ -141,7 +150,11 @@ export class VendorsController {
 
   @Get(':id/tax-profile/history')
   @RequireRoles('IT_ADMIN', 'FINANCE')
-  @ApiOperation({ operationId: 'vendorTaxProfileHistory', summary: 'List the declarations of a tax profile' })
+  @ApiOperation({
+    operationId: 'vendorTaxProfileHistory',
+    summary: 'List the declarations of a tax profile',
+    description: OUTSIDE_PRODUCT_SCOPE_NOTICE,
+  })
   @ApiSuccessResponse(TaxProfileHistoryResponseDto, {
     message: 'VENDOR_TAX_PROFILE.HISTORY_LISTED',
     description: 'A page of the declarations, newest first, each with who declared it and when. None is ever changed.',
