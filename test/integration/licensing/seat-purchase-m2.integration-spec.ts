@@ -5,17 +5,20 @@ import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subsc
 import { SharedPoolService } from '../../../src/modules/licensing/shared-pool/shared-pool.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { buildActivatedAccount, principalOf } from '../../support/builders/account.builder';
+import { declareSubscription } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { GroupHarness } from '../../support/group-harness';
 import { withSubstitute } from '../../support/it-substitute';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Person } from '../../support/request-harness';
 import type { Unit } from '../../support/spend-harness';
+import { liftWithdrawalAfterDecisionRefusal } from '../../support/withdrawal-after-decision';
 
 const h = new GroupHarness();
 const DAY = `${h.year}-07-15`;
 const YESTERDAY = `${h.year}-07-14`;
 const PERIOD_START = `${h.year}-07-01`;
+const RENEWAL_SOON = `${h.year}-07-20`;
 const PERIOD_END = `${h.year}-07-31`;
 const NEXT_START = `${h.year}-08-01`;
 const CLOSURE = { dataExported: true, adminsTransferred: true };
@@ -51,7 +54,7 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
     await h.start();
     await h.withApprover();
     it2 = await buildActivatedAccount(h.ctx, h.seed, { code: 'E-IT-M2', email: 'it-m2@acme.vn', role: 'IT_ADMIN' });
-    await onDay(DAY, async () => {
+    await onDay(PERIOD_START, async () => {
       uMain = await h.departmentWithHead('P-M2A');
       await h.setItAdminInCharge(uMain.department, { employeeId: h.it1.employeeId, account: h.it1 });
       await h.roomFor(uMain);
@@ -60,6 +63,10 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
       await h.roomFor(uOther);
     });
   }, 300000);
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   afterAll(async () => {
     await h.stop();
@@ -272,7 +279,7 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
         { expectStatus: 201 },
       );
       expect(h.dataOf<PurchaseWire>(ok).tasks).toHaveLength(2);
-      expect(await h.state(r3)).toBe('APPROVED');
+      expect(await h.state(r3)).toBe('AWAITING_EXECUTION');
     });
   });
 
@@ -364,6 +371,7 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
         .set(h.as(h.it1))
         .send({ reason: 'Vendor invite bounced' })
         .expect(200);
+      liftWithdrawalAfterDecisionRefusal();
       await h.withdrawRequest(r1, { reason: 'No longer needed' }, p1.account).expect(200);
       await request(h.server()).post(`/api/v1/provisioning-tasks/${task1}/cancel`).set(h.as(h.it1)).expect(200);
 
@@ -378,13 +386,17 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
       const { planId, lineId } = await k2Line(0);
       const p1 = await makePerson(uMain, 'M2H1');
       const r1 = await approvedFor(uMain, p1, planId);
-      await h.ctx.sql.query(`UPDATE access_requests SET type = 'SERVICE_ACCOUNT' WHERE id = $1`, [r1]);
-      await h.ctx.sql.query(
-        `INSERT INTO access_request_service_accounts
-           (request_id, purpose, expected_identifier, responsible_employee_id, boundary_state, boundary_decided_by_employee_id, boundary_decided_at)
-         VALUES ($1, 'CI bot', 'ci-bot@acme.vn', $2, 'ACCEPTED', $3, now())`,
-        [r1, p1.employeeId, h.it1.employeeId],
-      );
+      await h.ctx.app.get(TransactionRunner).run(async (tx) => {
+        await tx.$executeRawUnsafe(`UPDATE access_requests SET type = 'SERVICE_ACCOUNT' WHERE id = $1::uuid`, r1);
+        await tx.$executeRawUnsafe(
+          `INSERT INTO access_request_service_accounts
+             (request_id, purpose, expected_identifier, responsible_employee_id, boundary_state, boundary_decided_by_employee_id, boundary_decided_at)
+           VALUES ($1::uuid, 'CI bot', 'ci-bot@acme.vn', $2::uuid, 'ACCEPTED', $3::uuid, now())`,
+          r1,
+          p1.employeeId,
+          h.it1.employeeId,
+        );
+      });
 
       const refused = await buy(lineId, [{ requestId: r1, beneficiaryEmployeeId: p1.employeeId }], {
         expectStatus: 422,
@@ -533,13 +545,13 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
         makePerson(uMain, 'M2P2'),
         makePerson(uMain, 'M2P3'),
       ]);
-      const r3First = await approvedFor(uMain, p3, planId);
-      await grantAndComplete(r3First, subscriptionId);
-      const [r1, r2, r3Second] = await Promise.all([
+      const [r1, r2, r3First, r3Second] = await Promise.all([
         approvedFor(uMain, p1, planId),
         approvedFor(uMain, p2, planId),
         approvedFor(uMain, p3, planId),
+        approvedFor(uMain, p3, planId),
       ]);
+      await grantAndComplete(r3First, subscriptionId);
 
       const refused = await buy(
         lineId,
@@ -554,14 +566,30 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
       expect(h.detailsOf(refused)).toMatchObject({ requestId: r3Second, beneficiaryEmployeeId: p3.employeeId });
       expect(await purchasesOf(lineId)).toHaveLength(0);
       expect(await ledgerDeltaOf(lineId)).toBe(1);
-      expect(await h.state(r1)).toBe('APPROVED');
-      expect(await h.state(r2)).toBe('APPROVED');
+      expect(await h.state(r1)).toBe('AWAITING_EXECUTION');
+      expect(await h.state(r2)).toBe('AWAITING_EXECUTION');
     });
   });
 
   it('VD-M2q: subscription recorded as cancelled (still running) -> 422 SUBSCRIPTION_NOT_GRANTABLE, nothing written', async () => {
     await onDay(DAY, async () => {
-      const { subscriptionId, planId, lineId } = await k2Line(0, { endDate: PERIOD_END });
+      const planId = await h.plan('K2', 'PER_SEAT');
+      const subscriptionId = await declareSubscription(h.ctx, h.it1.accessToken, {
+        planId,
+        kind: 'TERM',
+        purchasedQuantity: 1,
+        unitPrice: { amount: '1000000', currency: 'VND' },
+        billingCycle: 'MONTHLY',
+        startDate: PERIOD_START,
+        renewalDate: RENEWAL_SOON,
+        autoRenew: true,
+        allowsMidTermReduction: false,
+      });
+      const lineId = (
+        await h.ctx.sql.query<{ id: string }>(`SELECT id FROM subscription_lines WHERE subscription_id = $1`, [
+          subscriptionId,
+        ])
+      ).rows[0].id;
       await request(h.server())
         .post('/api/v1/subscription-renewals/cancellations')
         .set(h.as(h.it1))
@@ -575,7 +603,7 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
       });
       expect(h.codeOf(refused)).toBe('PROVISIONING.SUBSCRIPTION_NOT_GRANTABLE');
       expect(await purchasesOf(lineId)).toHaveLength(0);
-      expect(await ledgerDeltaOf(lineId)).toBe(0);
+      expect(await ledgerDeltaOf(lineId)).toBe(1);
     });
   });
 
@@ -592,18 +620,31 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
         });
         return h.dataOf<PurchaseWire>(res).tasks[0].taskId;
       });
-      const events = await h.auditOf('PROVISIONING_TASK', taskId);
+      const events = await h.auditOf('ProvisioningTask', taskId);
       expect(events.some((e) => (e.after as { bySubstitute?: boolean } | null)?.bySubstitute === true)).toBe(true);
     });
   });
 
   it('VD-M2s: 1 waiting grant + 1 approved RENEWAL request + 1 free seat -> 409 STOCK_AVAILABLE (renewal excluded)', async () => {
     await onDay(DAY, async () => {
-      const { planId, lineId } = await k2Line(1);
+      const { subscriptionId, planId, lineId } = await k2Line(2);
       const [pGrant, pRenew] = await Promise.all([makePerson(uMain, 'M2S1'), makePerson(uMain, 'M2S2')]);
       const rGrant = await approvedFor(uMain, pGrant, planId);
+      const rHold = await approvedFor(uMain, pRenew, planId);
       const rRenew = await approvedFor(uMain, pRenew, planId);
-      await h.ctx.sql.query(`UPDATE access_requests SET type = 'RENEWAL' WHERE id = $1`, [rRenew]);
+      const held = await grantAndComplete(rHold, subscriptionId);
+      await h.ctx.app.get(TransactionRunner).run(async (tx) => {
+        await tx.$executeRawUnsafe(`UPDATE access_requests SET type = 'RENEWAL' WHERE id = $1::uuid`, rRenew);
+        await tx.$executeRawUnsafe(
+          `INSERT INTO access_request_renewals
+             (request_id, assignment_id, previous_expected_end_date, new_expected_end_date, consecutive_months)
+           VALUES ($1::uuid, $2::uuid, $3::date, $4::date, 2)`,
+          rRenew,
+          held.assignmentId,
+          `${h.year}-08-14`,
+          `${h.year}-09-14`,
+        );
+      });
 
       const refused = await buy(lineId, [{ requestId: rGrant, beneficiaryEmployeeId: pGrant.employeeId }], {
         expectStatus: 409,
@@ -637,7 +678,7 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
       });
       expect(h.codeOf(refused)).toBe('SEAT_PURCHASE.ITEM_NOT_PENDING');
       expect(await purchasesOf(lineId)).toHaveLength(0);
-      expect(await h.state(reqLan)).toBe('APPROVED');
+      expect(await h.state(reqLan)).toBe('AWAITING_EXECUTION');
     });
   });
 
@@ -685,13 +726,13 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
 
   it('VD-M2w: next period already recorded & full, 2 waiting requests spanning renewal -> 1 buy of 2 on current, 2 buys of 1 on next', async () => {
     await onDay(DAY, async () => {
-      const { subscriptionId, planId, lineId } = await k2Line(0, { endDate: PERIOD_END });
+      const { subscriptionId, planId, lineId } = await k2Line(1, { endDate: PERIOD_END });
       const periods = h.ctx.app.get(SubscriptionPeriodApi);
       const actor = await principalOf(h.ctx, h.it1.accessToken);
       const next = await h.ctx.app.get(TransactionRunner).run((tx) =>
         periods.recordNextPeriod(tx, actor, {
           previousSubscriptionId: subscriptionId,
-          lines: [{ previousLineId: lineId, quantity: 0 }],
+          lines: [{ previousLineId: lineId, quantity: 1 }],
           billingCycle: 'MONTHLY',
           startDate: NEXT_START,
           autoRenew: false,
@@ -704,6 +745,12 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
           next.subscriptionId,
         ])
       ).rows[0].id;
+
+      // Fill the 1 seat on both current and next period so both pools have 0 free seats.
+      const p0 = await makePerson(uMain, 'M2W0');
+      const r0 = await approvedFor(uMain, p0, planId, { termMonths: 3 });
+      await grantAndComplete(r0, subscriptionId);
+      expect(await freeOf(planId, subscriptionId)).toBe(0);
 
       const [p1, p2] = await Promise.all([makePerson(uMain, 'M2W1'), makePerson(uMain, 'M2W2')]);
       const [r1, r2] = await Promise.all([
@@ -744,7 +791,7 @@ describe('Batch seat purchase for waiting approved requests (SPEC M2, real Postg
       expect(h.detailsOf(refused)).toMatchObject({ requestId: r2, beneficiaryEmployeeId: p2.employeeId });
       expect(await purchasesOf(lineId)).toHaveLength(0);
       expect(await ledgerDeltaOf(lineId)).toBe(0);
-      expect(await h.state(r1)).toBe('APPROVED');
+      expect(await h.state(r1)).toBe('AWAITING_EXECUTION');
     });
   });
 });
