@@ -110,6 +110,8 @@ import { ProvisioningDecisionService } from './provisioning/tasks/provisioning-d
 import { ProvisioningFailureService } from './provisioning/provisioning-failure.service';
 import { ProvisioningHolderService } from './provisioning/tasks/provisioning-holder.service';
 import { ProvisioningGrantPlanner } from './provisioning/tasks/provisioning-grant-planner.service';
+import { ProvisioningGrantBatchService } from './provisioning/provisioning-grant-batch.service';
+import { GrantBatchTasksService } from './provisioning/tasks/grant-batch-tasks.service';
 import { ProvisioningGrantService } from './provisioning/tasks/provisioning-grant.service';
 import { ProvisioningPurchaseRefusal } from './provisioning/tasks/provisioning-purchase-refusal.service';
 import { ProvisioningGrantWriter } from './provisioning/tasks/provisioning-grant-writer.service';
@@ -301,6 +303,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ProvisioningHolderService,
     ProvisioningTaskViewService,
     ProvisioningGrantPlanner,
+    ProvisioningGrantBatchService,
+    GrantBatchTasksService,
     ProvisioningGrantWriter,
     ProvisioningGrantTaskService,
     ProvisioningReplacementService,

@@ -55886,7 +55886,7 @@
             }
           },
           "404": {
-            "description": "Subscription line was not found.",
+            "description": "Subscription line or beneficiary employee was not found.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -55901,13 +55901,24 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "EMPLOYEE.NOT_FOUND": {
+                    "summary": "Employee not found: <employee-id>",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EMPLOYEE.NOT_FOUND",
+                        "message": "Employee not found: <employee-id>",
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
             }
           },
           "409": {
-            "description": "Line cannot take purchases, beneficiary has not started yet, the plan already has free capacity in this workspace, or source line still has occupancy.",
+            "description": "Line cannot take purchases, beneficiary has not started yet, the plan already has free capacity in this workspace, source line still has occupancy, or a grant-opening conflict occurred.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -55954,6 +55965,96 @@
                       "error": {
                         "code": "SEAT_LEDGER.BELOW_OCCUPANCY",
                         "message": "The seats of the line would fall below the seats already taken.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.BENEFICIARY_DEPARTED": {
+                    "summary": "The beneficiary has left the company.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.BENEFICIARY_DEPARTED",
+                        "message": "The beneficiary has left the company.",
+                        "details": { "requestId": "<request-id>", "cause": "LEFT", "nextStep": "CANCEL_REQUEST" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.BENEFICIARY_NOT_STARTED": {
+                    "summary": "The beneficiary has not started yet.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.BENEFICIARY_NOT_STARTED",
+                        "message": "The beneficiary has not started yet.",
+                        "details": { "requestId": "<request-id>", "startsOn": "2026-01-01" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.CONTRACT_ENDED": {
+                    "summary": "The contract of the beneficiary ended: no seat is granted beyond it.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.CONTRACT_ENDED",
+                        "message": "The contract of the beneficiary ended: no seat is granted beyond it.",
+                        "details": { "requestId": "<request-id>", "contractEndDate": "2026-01-01" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SEAT_TARGET.APPLICATION_RETIRED": {
+                    "summary": "The application is retired: it takes no seat.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SEAT_TARGET.APPLICATION_RETIRED",
+                        "message": "The application is retired: it takes no seat.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.PLAN_BOUND_TO_DEVICE": {
+                    "summary": "This plan is bound to a device, not a user account, and cannot be granted through a seat provisioning task.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.PLAN_BOUND_TO_DEVICE",
+                        "message": "This plan is bound to a device, not a user account, and cannot be granted through a seat provisioning task.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.SWITCH_SAME_SUBSCRIPTION": {
+                    "summary": "An in-place plan switch within the same subscription is unavailable for this case. See the reason in the error details.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SWITCH_SAME_SUBSCRIPTION",
+                        "message": "An in-place plan switch within the same subscription is unavailable for this case. See the reason in the error details.",
+                        "details": {
+                          "subscriptionId": "<subscription-id>",
+                          "switchFromAssignmentId": "<assignment-id>",
+                          "reason": "SOURCE_NOT_STARTED"
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.SWITCH_SOURCE_BUSY": {
+                    "summary": "The old seat has an open revocation or another pending plan switch. See the reason in the error details.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SWITCH_SOURCE_BUSY",
+                        "message": "The old seat has an open revocation or another pending plan switch. See the reason in the error details.",
+                        "details": {
+                          "sourceAssignmentId": "<assignment-id>",
+                          "reason": "REVOCATION_OPEN",
+                          "revocationTaskId": "<revocation-task-id>"
+                        },
                         "requestId": "req_example"
                       }
                     }
@@ -56005,7 +56106,7 @@
             }
           },
           "422": {
-            "description": "Validation failed, effective date falls in a closed month, items are not pending, or tier-step requires one item.",
+            "description": "Validation failed, effective date falls in a closed month, items are not pending, tier-step requires one item, revocation reason is missing, or grant opening was refused.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -56079,6 +56180,111 @@
                         "code": "EVIDENCE_FILE_INVALID",
                         "message": "The evidence file is not valid (PURPOSE_MISMATCH).",
                         "details": { "problem": "PURPOSE_MISMATCH" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.PERSONAL_ACCOUNT": {
+                    "summary": "A paid right is granted to a company account only.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.PERSONAL_ACCOUNT",
+                        "message": "A paid right is granted to a company account only.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.SUBSCRIPTION_NOT_GRANTABLE": {
+                    "summary": "The subscription of the grant is not right: NOT_GRANTABLE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SUBSCRIPTION_NOT_GRANTABLE",
+                        "message": "The subscription of the grant is not right: NOT_GRANTABLE.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.SUBSCRIPTION_NEXT_PERIOD_SEATS": {
+                    "summary": "The subscription of the grant is not right: NEXT_PERIOD_SEATS.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SUBSCRIPTION_NEXT_PERIOD_SEATS",
+                        "message": "The subscription of the grant is not right: NEXT_PERIOD_SEATS.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.SUBSCRIPTION_QUANTITY_UNKNOWN": {
+                    "summary": "The number of seats bought is not known.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SUBSCRIPTION_QUANTITY_UNKNOWN",
+                        "message": "The number of seats bought is not known.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SEAT_TARGET.SUBSCRIPTION_DRAFT": {
+                    "summary": "The subscription is still a draft: it takes no seat until its data is complete.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SEAT_TARGET.SUBSCRIPTION_DRAFT",
+                        "message": "The subscription is still a draft: it takes no seat until its data is complete.",
+                        "details": { "missing": ["START_DATE"] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "LICENSE_ASSIGNMENT.OVERLAP": {
+                    "summary": "An assignment conflicts with the data as it is now: OVERLAP.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "LICENSE_ASSIGNMENT.OVERLAP",
+                        "message": "An assignment conflicts with the data as it is now: OVERLAP.",
+                        "details": {
+                          "conflictingAssignmentId": "<assignment-id>",
+                          "revocationTaskId": "<task-id>",
+                          "revocationStatus": "IN_PROGRESS"
+                        },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "LICENSE_ASSIGNMENT.IDENTIFIER_IN_USE": {
+                    "summary": "An assignment conflicts with the data as it is now: IDENTIFIER_IN_USE.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "LICENSE_ASSIGNMENT.IDENTIFIER_IN_USE",
+                        "message": "An assignment conflicts with the data as it is now: IDENTIFIER_IN_USE.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "LICENSE_ASSIGNMENT.EXPECTED_END_REQUIRED": {
+                    "summary": "An assignment conflicts with the data as it is now: EXPECTED_END_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "LICENSE_ASSIGNMENT.EXPECTED_END_REQUIRED",
+                        "message": "An assignment conflicts with the data as it is now: EXPECTED_END_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.PURCHASE_REASON_REQUIRED": {
+                    "summary": "The pool has only seats that are being taken back: a reason for buying is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.PURCHASE_REASON_REQUIRED",
+                        "message": "The pool has only seats that are being taken back: a reason for buying is required.",
                         "requestId": "req_example"
                       }
                     }
@@ -148320,6 +148526,12 @@
             "description": "Optional source subscription line whose seat is replaced in the same transaction (requires items.length === 1).",
             "type": "string",
             "format": "uuid"
+          },
+          "reason": {
+            "description": "Reason for buying while one or more seats of this plan are being revoked (required when opening tasks for waiting requests while revocations are open).",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
           }
         },
         "required": ["items", "purchasedOn"],
@@ -148385,6 +148597,36 @@
                   ],
                   "additionalProperties": false
                 }
+              },
+              "tasks": {
+                "maxItems": 50,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "requestId": { "type": "string", "format": "uuid" },
+                    "beneficiaryEmployeeId": { "type": "string", "format": "uuid" },
+                    "taskId": { "type": "string", "format": "uuid" },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": ["DEPARTMENT_WITHOUT_IT_ADMIN", "SAME_PLAN_OTHER_WORKSPACE"]
+                      }
+                    },
+                    "otherWorkspaces": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": { "id": { "type": "string", "format": "uuid" }, "name": { "type": "string" } },
+                        "required": ["id", "name"],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": ["requestId", "beneficiaryEmployeeId", "taskId", "warnings", "otherWorkspaces"],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -148395,7 +148637,8 @@
               "invoiceObligation",
               "invoiceDueOn",
               "expectedAmount",
-              "changes"
+              "changes",
+              "tasks"
             ],
             "additionalProperties": false,
             "nullable": true

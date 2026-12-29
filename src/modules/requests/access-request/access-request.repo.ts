@@ -351,6 +351,29 @@ export class AccessRequestRepo {
   }
 
   /**
+   * Counts company-wide grantable waiting items for `planId` (`SPEC M2`): approved GRANT, ACCEPTED SERVICE_ACCOUNT, and
+   * APPROVED GROUP_GRANT lines. Excludes RENEWAL and requests already claimed (`EXECUTING` single requests).
+   */
+  async countGrantableOfPlan(planId: string, tx?: DbTx): Promise<number> {
+    const db = tx ?? this.prisma;
+    const single = await db.accessRequest.count({
+      where: {
+        planId,
+        state: 'AWAITING_EXECUTION',
+        OR: [{ type: 'GRANT' }, { type: 'SERVICE_ACCOUNT', serviceAccount: { boundaryState: 'ACCEPTED' } }],
+      },
+    });
+    const grouped = await db.accessRequestLine.count({
+      where: {
+        state: 'APPROVED',
+        request: { planId, type: 'GROUP_GRANT', state: { in: ['AWAITING_EXECUTION', 'EXECUTING'] } },
+      },
+    });
+
+    return single + grouped;
+  }
+
+  /**
    * A request that is being drafted (`DRAFT`, spec L.1) is written by the release after this one and is not read here: it is
    * answered as a request that does not exist, so no service of this release can see, list, decide or move it.
    */

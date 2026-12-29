@@ -237,6 +237,10 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
     return this.repo.findSwitchSourceById(tx, requestId);
   }
 
+  countGrantable(tx: DbTx, planId: string): Promise<number> {
+    return this.repo.countGrantableOfPlan(planId, tx);
+  }
+
   async lockForInPlaceCompletion(tx: DbTx, input: { requestId: string; source: RightChain }): Promise<string[]> {
     const scope = await this.seats.requestIdsCovering(tx, input.source);
     const ids = [...new Set([...scope, input.requestId])].sort();

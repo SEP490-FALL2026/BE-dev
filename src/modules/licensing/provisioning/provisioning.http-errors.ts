@@ -2,7 +2,7 @@ import { HttpStatus } from '@nestjs/common';
 import { EvidenceFileRequiredError } from '../../../core/evidence/evidence.errors';
 import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { FORBIDDEN_ERROR } from '../../../infrastructure/http/errors/access-errors';
-import { ApiException } from '../../../infrastructure/http/errors/api.exception';
+import { ApiException, type ApiErrorBody } from '../../../infrastructure/http/errors/api.exception';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
 import { LicenseLotReservedForRequestError } from '../../catalog/public/catalog.errors';
 import {
@@ -51,6 +51,7 @@ import {
 } from '../shared-pool/shared-pool.errors';
 import { LicenseKeyStateError } from '../license-key/license-key.errors';
 import {
+  GrantBatchItemError,
   ProvisioningItAdminRequiredError,
   ProvisioningCompletionRouteMismatchError,
   ProvisioningEvidenceFileInvalidError,
@@ -71,6 +72,18 @@ const CONFLICT = HttpStatus.CONFLICT;
  * database) to the licensing mapper.
  */
 export function toProvisioningApiException(error: unknown): unknown {
+  if (error instanceof GrantBatchItemError) {
+    const mapped = toProvisioningApiException(error.cause);
+    if (mapped instanceof ApiException) {
+      const body = mapped.getResponse() as ApiErrorBody;
+      return refuse(mapped.getStatus(), body.code, body.message, {
+        ...(body.details ?? {}),
+        requestId: error.item.requestId,
+        beneficiaryEmployeeId: error.item.beneficiaryEmployeeId,
+      });
+    }
+    return mapped;
+  }
   const evidence = toEvidenceApiException(error);
   if (evidence !== error) return evidence;
   if (error instanceof ApiException) return error;

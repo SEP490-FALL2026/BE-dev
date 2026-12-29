@@ -9,6 +9,8 @@ import {
   SeatPurchaseNotInChargeError,
   SeatPurchaseStockAvailableError,
 } from '../../../src/modules/catalog/public/seat-ledger.api';
+import { GrantBatchItemError } from '../../../src/modules/licensing/provisioning/provisioning.errors';
+import { ProvisioningBeneficiaryDepartedError } from '../../../src/modules/licensing/public/licensing.errors';
 import { SeatPurchaseRouteService } from '../../../src/modules/licensing/seat-purchase/seat-purchase-route.service';
 import { EmployeeNotStartedError } from '../../../src/modules/organization/public/organization.errors';
 import { bodyOf } from '../../support/api-body';
@@ -143,9 +145,25 @@ describe('POST /api/v1/subscription-lines/:id/purchases (http contract, W3-18)',
       .send(validBody)
       .expect(422);
     expect(bodyOf(notPending).error.code).toBe('SEAT_PURCHASE.ITEM_NOT_PENDING');
+
+    routeSvc.purchase.mockRejectedValueOnce(
+      new GrantBatchItemError(
+        { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
+        new ProvisioningBeneficiaryDepartedError(REQ_2),
+      ),
+    );
+    const departed = await request(app.getHttpServer())
+      .post(`/api/v1/subscription-lines/${LINE_ID}/purchases`)
+      .set('Authorization', itAuth)
+      .send(validBody)
+      .expect(409);
+    expect(bodyOf(departed).error).toMatchObject({
+      code: 'PROVISIONING.BENEFICIARY_DEPARTED',
+      details: { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
+    });
   });
 
-  it('returns 201 SEAT_PURCHASE.RECORDED with expectedAmount and changes[]', async () => {
+  it('returns 201 SEAT_PURCHASE.RECORDED with expectedAmount, changes[], and tasks[]', async () => {
     routeSvc.purchase.mockResolvedValueOnce({
       id: PUR_ID,
       code: 'MUA-000001',
@@ -167,6 +185,7 @@ describe('POST /api/v1/subscription-lines/:id/purchases (http contract, W3-18)',
           seatPurchaseId: PUR_ID,
         },
       ],
+      tasks: [],
     });
 
     const res = await request(app.getHttpServer())
