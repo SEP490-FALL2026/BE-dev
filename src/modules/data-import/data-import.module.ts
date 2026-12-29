@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { AuditModule } from '../audit/audit.module';
+import { CatalogModule } from '../catalog/catalog.module';
 import { LicensingModule } from '../licensing/licensing.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { OrganizationModule } from '../organization/organization.module';
@@ -26,6 +27,7 @@ import { DataImportTemplateListener } from './data-import-template.listener';
     PoliciesTemplateFacadeModule,
     DatabaseModule,
     AuditModule,
+    CatalogModule,
     OrganizationModule,
     LicensingModule,
     NotificationsModule,

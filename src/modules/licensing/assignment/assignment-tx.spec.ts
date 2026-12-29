@@ -7,7 +7,11 @@ import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { SeatLedgerApi } from '../../catalog/public/seat-ledger.api';
 import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { AssignmentConflictError, ProvisioningSubscriptionError } from '../public/licensing.errors';
+import {
+  AssignmentConflictError,
+  ForwardPeriodsMovedError,
+  ProvisioningSubscriptionError,
+} from '../public/licensing.errors';
 import type { AssignmentCarryRepo } from './assignment-carry.repo';
 import type { AssignmentDepartmentRepo } from './assignment-department.repo';
 import { AssignmentRepo } from './assignment.repo';
@@ -56,6 +60,32 @@ describe('Assignment tx forwarding (pageHeldOfPlans)', () => {
     expect(tx.licenseAssignment.findMany).toHaveBeenCalledTimes(1);
     expect(tx.licenseAssignment.count).toHaveBeenCalledTimes(1);
   });
+});
+
+it('VD-34d reads the successor again after locking the source period', async () => {
+  const tx = {} as DbTx;
+  const getPeriods = jest
+    .fn()
+    .mockResolvedValueOnce([{ renewedById: null }])
+    .mockResolvedValueOnce([{ renewedById: 'successor' }]);
+  const lockPeriodsAndLines = jest.fn().mockResolvedValue(undefined);
+  const service = new AssignmentService(
+    {} as AssignmentRepo,
+    {} as AssignmentDepartmentRepo,
+    {} as OrganizationReadApi,
+    {} as CatalogApi,
+    {} as AuditApi,
+    { lockPeriodsAndLines } as unknown as SeatLedgerApi,
+    { getPeriods } as unknown as SubscriptionPeriodApi,
+    {} as AssignmentCarryRepo,
+  );
+
+  const result = await service.lockForwardPeriods(tx, 'source').catch((error: unknown) => error);
+
+  expect(result).toBeInstanceOf(ForwardPeriodsMovedError);
+  expect(lockPeriodsAndLines).toHaveBeenCalledWith(tx, ['source'], []);
+  expect(getPeriods).toHaveBeenCalledTimes(2);
+  expect(getPeriods).toHaveBeenNthCalledWith(2, ['source'], tx);
 });
 
 const carryActor = {

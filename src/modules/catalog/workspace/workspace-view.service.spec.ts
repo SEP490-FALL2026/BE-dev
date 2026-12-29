@@ -46,7 +46,9 @@ describe('WorkspaceViewService', () => {
     } as unknown as WorkspaceRepo;
 
     return {
-      service: new WorkspaceViewService(repo, organizationReads, identity),
+      service: new WorkspaceViewService(repo, organizationReads, identity, {
+        viewsOf: jest.fn().mockResolvedValue(new Map()),
+      } as never),
       identity,
       organizationReads,
       subscriptionCountsOf,

@@ -1,3 +1,5 @@
+import { emergencySeatFixture, insertEmergencySeat } from '../../support/emergency-seat-db';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { RenewalHarness } from '../../support/renewal-harness';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 
@@ -165,6 +167,39 @@ describe('the outcome of a case decided before the one-write rule (integration, 
       .expect(200);
 
     expect((await recorded(id, { outcome: 'AS_DECIDED' })).state).toBe('OUTCOME_RECORDED');
+  });
+
+  it('VD-16(a) records a decided cancellation while only the emergency account holds a seat', async () => {
+    const unit = await h.unit(0);
+    const fixture = await emergencySeatFixture(h.ctx.sql, { rights: 0 });
+    await h.ctx.sql.query('UPDATE subscriptions SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+      fixture.subscriptionId,
+      h.it1.employeeId,
+    ]);
+    await h.ctx.sql.query('UPDATE workspaces SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+      fixture.workspaceId,
+      h.it1.employeeId,
+    ]);
+    const {
+      rows: [seat],
+    } = await insertEmergencySeat(h.ctx.sql, fixture);
+    const id = await h.legacyDecidedRenewal(fixture.subscriptionId, { choice: 'CANCEL', decidedBy: unit.head });
+    pretendBusinessToday(h.ctx.app, '2027-12-20');
+    try {
+      expect((await recorded(id, { outcome: 'AS_DECIDED' })).state).toBe('OUTCOME_RECORDED');
+      expect(
+        (
+          await h.ctx.sql.query('SELECT valid_until::text, end_reason FROM workspace_emergency_seats WHERE id = $1', [
+            seat.id,
+          ])
+        ).rows,
+      ).toEqual([{ valid_until: '2028-01-01', end_reason: 'LINE_CLOSED' }]);
+      expect(
+        (await h.ctx.sql.query('SELECT code FROM in_app_notifications WHERE event_key = $1', [seat.id])).rows,
+      ).toEqual([{ code: 'WORKSPACE_EMERGENCY_SEAT_ENDED' }]);
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it('records one outcome and one new period when two IT Admins record at the same time (QĐ-16, US-11-03 AC-4)', async () => {

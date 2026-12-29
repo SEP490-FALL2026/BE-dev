@@ -4,7 +4,7 @@ const person = (code: string) => O.people.find((candidate) => candidate.code ===
 
 describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
   it('has 25 people in the fixture (the Super Admin comes from the installation) and unique codes and emails', () => {
-    expect(O.people).toHaveLength(25);
+    expect(O.people).toHaveLength(28);
     expect(new Set(O.people.map((p) => p.code)).size).toBe(O.people.length);
     expect(new Set(O.people.map((p) => p.email)).size).toBe(O.people.length);
     for (const p of O.people) {
@@ -15,17 +15,17 @@ describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
   });
 
   it('has four business departments with the Cost Centers of the table and no Super Admin department here', () => {
-    expect(O.departments.map((d) => d.code)).toEqual(['ENG', 'DES', 'FIN', 'ITO']);
+    expect(O.departments.map((d) => d.code)).toEqual(['ENG', 'DES', 'FIN', 'ITO', 'HCN']);
     for (const d of O.departments) {
       expect(d.costCenter).toEqual({ code: `CC-${d.code}`, name: d.name });
     }
   });
 
-  it('makes every head a MANAGER of that department, and leaves only ITO without a head on purpose', () => {
+  it('makes every head a MANAGER of that department, and leaves only HCN without a head on purpose', () => {
     for (const d of O.departments) {
       if (d.head !== null) expect(person(d.head)).toMatchObject({ account: 'MANAGER', department: d.code });
     }
-    expect(O.departments.filter((d) => d.head === null).map((d) => d.code)).toEqual(['ITO']);
+    expect(O.departments.filter((d) => d.head === null).map((d) => d.code)).toEqual(['HCN']);
   });
 
   it('gives every department an IT Admin in charge, and no IT Admin answers for more than four (QĐ-110l)', () => {
@@ -46,7 +46,7 @@ describe('shared dataset v5: the organization (SEED-TABLE §1)', () => {
   });
 
   it('has 24 people with an account (one of them locked) and one invitation waiting, which has no account yet', () => {
-    expect(O.people.filter((p) => p.account !== null)).toHaveLength(24);
+    expect(O.people.filter((p) => p.account !== null)).toHaveLength(27);
     expect(O.accountStates.locked.map((l) => l.employee)).toEqual(['NV-ENG5']);
     expect(O.accountStates.invited).toEqual(['NV-DES4']);
     expect(person('NV-DES4').account).toBeNull();

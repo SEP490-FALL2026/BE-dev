@@ -364,4 +364,13 @@ export class LicensingApi {
   liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null> {
     return this.revocationView.liveSuccessorOf(tx, assignmentId, employeeId);
   }
+
+  /** Groups each original personal assignment and its same-holder renewal carries by the original assignment ID. */
+  renewalCarryChainsOf(
+    tx: DbTx | undefined,
+    assignmentIds: readonly string[],
+    employeeId: string,
+  ): Promise<Map<string, string[]>> {
+    return this.revocationView.renewalCarryChainsOf(tx, assignmentIds, employeeId);
+  }
 }

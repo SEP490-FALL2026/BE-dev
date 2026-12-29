@@ -27,13 +27,13 @@ describe('shared dataset v5: the Requests (SEED-TABLE §3.1–§3.4)', () => {
     for (const scenario of singles()) counts[stateOf(scenario)] = (counts[stateOf(scenario)] ?? 0) + 1;
     expect(counts).toEqual({
       AWAITING_REQUESTER_REVISION: 2,
-      PENDING: 3,
-      WAITING_CONTROLLED: 4,
+      PENDING: 4,
+      WAITING_CONTROLLED: 3,
       AWAITING_SPEND_SUBMISSION: 7,
       AWAITING_SPEND_DECISION: 3,
       AWAITING_EXECUTION: 6,
       EXECUTING: 2,
-      COMPLETED: 13,
+      COMPLETED: 15,
       REJECTED: 2,
       WITHDRAWN: 2,
       FAILED: 2,

@@ -1,5 +1,6 @@
 import type { BusinessDate } from '../../../core/business-date';
-import { chooseLine, isLineServingOn, type LineCandidate } from './subscription-line.policy';
+import { chooseLine, type LineCandidate } from './subscription-line.policy';
+import { isLineServingOn } from '../line-serving/line-serving.policy';
 
 const line = (overrides: Partial<LineCandidate> = {}): LineCandidate => ({
   id: 'line-1',

@@ -4,6 +4,10 @@ import { toUnavailableApiException } from '../../../infrastructure/http/errors/s
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
 import { VendorNotFoundError } from '../vendor/vendor.errors';
 import {
+  EmergencyLineFullError,
+  EmergencyLineNotFoundError,
+  EmergencyLineNotServingError,
+  EmergencyLineWithoutSeatError,
   WorkspaceAdminNotItAdminError,
   WorkspaceAdminsTooFewError,
   WorkspaceLimitExceededError,
@@ -22,6 +26,14 @@ const refuse = (status: HttpStatus, code: string, message: string, details?: Rec
 /** Maps the errors of the workspace routes to their HTTP answers; a database that cannot answer is a 503. */
 export function toWorkspaceApiException(error: unknown): unknown {
   if (error instanceof ApiException) return error;
+  if (error instanceof EmergencyLineWithoutSeatError)
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'WORKSPACE.EMERGENCY_LINE_WITHOUT_SEAT', error.message);
+  if (error instanceof EmergencyLineNotFoundError)
+    return refuse(HttpStatus.NOT_FOUND, 'WORKSPACE.EMERGENCY_LINE_NOT_FOUND', error.message);
+  if (error instanceof EmergencyLineNotServingError)
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'WORKSPACE.EMERGENCY_LINE_NOT_SERVING', error.message);
+  if (error instanceof EmergencyLineFullError)
+    return refuse(HttpStatus.CONFLICT, 'WORKSPACE.EMERGENCY_LINE_FULL', error.message);
   if (error instanceof WorkspaceNotFoundError)
     return refuse(HttpStatus.NOT_FOUND, 'WORKSPACE.NOT_FOUND', error.message);
   if (error instanceof VendorNotFoundError) return refuse(HttpStatus.NOT_FOUND, 'VENDOR.NOT_FOUND', error.message);
@@ -66,6 +78,10 @@ const example = (error: Error) => errorExampleOf(toWorkspaceApiException(error))
 
 /** The answers above as OpenAPI examples, each produced by the mapper that gives it at runtime. */
 export const WORKSPACE_ERROR_EXAMPLES = {
+  EMERGENCY_LINE_WITHOUT_SEAT: example(new EmergencyLineWithoutSeatError()),
+  EMERGENCY_LINE_NOT_FOUND: example(new EmergencyLineNotFoundError()),
+  EMERGENCY_LINE_NOT_SERVING: example(new EmergencyLineNotServingError()),
+  EMERGENCY_LINE_FULL: example(new EmergencyLineFullError()),
   NOT_FOUND: example(new WorkspaceNotFoundError()),
   VENDOR_NOT_FOUND: example(new VendorNotFoundError()),
   NAME_TAKEN: example(new WorkspaceNameTakenError()),

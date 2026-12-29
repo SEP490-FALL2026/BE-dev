@@ -1,5 +1,5 @@
 import { HttpStatus } from '@nestjs/common';
-import type { TransactionRunner } from '../../../../infrastructure/database/transaction-runner';
+import type { RenewalPeopleLock } from '../people-lock/renewal-people-lock.service';
 import type { ApiException } from '../../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../../audit/public/audit.api';
@@ -52,8 +52,10 @@ describe('RenewalOutcomeService', () => {
       );
     const businessToday = jest.fn().mockResolvedValue('2026-11-23');
     const runner = {
-      run: jest.fn((fn: (t: unknown) => Promise<unknown>) => fn(tx)),
-    } as unknown as TransactionRunner;
+      run: jest.fn((_subject: unknown, fn: (t: unknown, confirm: () => Promise<void>) => Promise<unknown>) =>
+        fn(tx, () => Promise.resolve()),
+      ),
+    } as unknown as RenewalPeopleLock;
 
     const service = new RenewalOutcomeService(
       { lock } as unknown as SubscriptionRenewalRepo,
@@ -160,7 +162,7 @@ describe('RenewalOutcomeService', () => {
       {} as unknown as RenewalPartiesService,
       {} as unknown as OrganizationReadApi,
       new RenewalOutcomeTrail({ record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi, {} as never),
-      {} as unknown as TransactionRunner,
+      {} as unknown as RenewalPeopleLock,
     );
 
     await service.recordIn(
@@ -209,7 +211,7 @@ describe('RenewalOutcomeService', () => {
       {} as unknown as RenewalPartiesService,
       {} as unknown as OrganizationReadApi,
       new RenewalOutcomeTrail({} as unknown as AuditApi, {} as never),
-      {} as unknown as TransactionRunner,
+      {} as unknown as RenewalPeopleLock,
     );
 
     const err = await service
@@ -277,7 +279,7 @@ describe('RenewalOutcomeService', () => {
       {} as unknown as RenewalPartiesService,
       {} as unknown as OrganizationReadApi,
       new RenewalOutcomeTrail({ record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi, {} as never),
-      {} as unknown as TransactionRunner,
+      {} as unknown as RenewalPeopleLock,
     );
 
     await service.recordIn(
@@ -319,7 +321,7 @@ describe('RenewalOutcomeService', () => {
       {} as unknown as RenewalPartiesService,
       {} as unknown as OrganizationReadApi,
       new RenewalOutcomeTrail({} as unknown as AuditApi, {} as never),
-      {} as unknown as TransactionRunner,
+      {} as unknown as RenewalPeopleLock,
     );
 
     const caught = await service

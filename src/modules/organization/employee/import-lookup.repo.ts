@@ -9,6 +9,17 @@ import { EmployeeImportLookupData } from '../public/organization.types';
 export class ImportLookupRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** The distinct, lower-case domains of the work emails of everyone the organization has ever employed. */
+  async workEmailDomains(tx?: DbTx): Promise<string[]> {
+    const rows = await (tx ?? this.prisma).$queryRaw<{ domain: string }[]>`
+      SELECT DISTINCT split_part(normalized_work_email, '@', 2) AS domain
+        FROM employees
+       WHERE normalized_work_email IS NOT NULL AND position('@' IN normalized_work_email) > 0
+       ORDER BY 1`;
+
+    return rows.map((row) => row.domain).filter((domain) => domain.length > 0);
+  }
+
   async lookup(
     client: DbTx | undefined,
     names: {

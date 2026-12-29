@@ -283,6 +283,11 @@ export class EmployeeRepo {
     if (rows.length === 0) throw new EmployeeNotFoundError(employeeId);
   }
 
+  async lockEmployeesForKeyShare(tx: DbTx, employeeIds: readonly string[]): Promise<void> {
+    if (employeeIds.length === 0) return;
+    await tx.$queryRaw`SELECT id FROM employees WHERE id = ANY(${[...employeeIds]}::uuid[]) ORDER BY id FOR KEY SHARE`;
+  }
+
   /**
    * Ends the placement the person has open on `effectiveOn` and opens the next one from that day, so every read by day is
    * right from midnight of it (ADR-04). The caller holds the employee `FOR UPDATE`. The database is the last word on two
@@ -471,17 +476,6 @@ export class EmployeeRepo {
         ? [{ ...row, workEmail: row.workEmail, normalizedWorkEmail: row.normalizedWorkEmail }]
         : [],
     );
-  }
-
-  /** The distinct, lower-case domains of the work emails of everyone the organization has ever employed. */
-  async workEmailDomains(tx?: DbTx): Promise<string[]> {
-    const rows = await (tx ?? this.prisma).$queryRaw<{ domain: string }[]>`
-      SELECT DISTINCT split_part(normalized_work_email, '@', 2) AS domain
-        FROM employees
-       WHERE normalized_work_email IS NOT NULL AND position('@' IN normalized_work_email) > 0
-       ORDER BY 1`;
-
-    return rows.map((row) => row.domain).filter((domain) => domain.length > 0);
   }
 
   /** How many employees have not left, for the onboarding checklist. */

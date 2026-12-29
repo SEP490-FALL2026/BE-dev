@@ -132,7 +132,7 @@ export class SubscriptionChangeService {
     },
   ): Promise<SubscriptionRecord> {
     const { input, sentUnit, sentMonthly, originalPrice, organizationId, expectedUpdatedAt } = change;
-    const { current, plan } = await this.lockForChange(tx, id, input, expectedUpdatedAt);
+    const { current, plan, movingLines } = await this.lockForChange(tx, id, input, expectedUpdatedAt);
     if ((sentUnit !== undefined || sentMonthly !== undefined) && (await this.periodLines.hasLines(current.id, tx))) {
       throw new SubscriptionPriceOnLinesError();
     }
@@ -173,8 +173,8 @@ export class SubscriptionChangeService {
     await this.assertLinesFitWorkspace(tx, current, input.workspaceId);
     if (sameState(state, stateOf(current))) return current;
 
-    const updated = await this.saveState(tx, id, state);
-    await this.syncLinesAfterChange(tx, actor, organizationId, current, updated);
+    const updated = await this.saveState(tx, id, state, movingLines);
+    await this.syncLinesAfterChange(tx, actor, organizationId, current, updated, movingLines);
     await this.auditChange(tx, actor, { current, updated, organizationId, quantityChangeReason });
     await this.notifySeatChange(tx, actor, current, updated, organizationId);
 
@@ -198,7 +198,18 @@ export class SubscriptionChangeService {
     }
   }
 
-  private async saveState(tx: DbTx, id: string, state: SubscriptionState): Promise<SubscriptionRecord> {
+  private async saveState(
+    tx: DbTx,
+    id: string,
+    state: SubscriptionState,
+    movingLines: readonly { id: string }[],
+  ): Promise<SubscriptionRecord> {
+    if (movingLines.length > 0) {
+      await this.periodLines.releaseResumableSeatsOfMovedLines(
+        tx,
+        movingLines.map((line) => line.id),
+      );
+    }
     try {
       return await this.subscriptions.update(tx, id, state);
     } catch (error) {
@@ -218,7 +229,13 @@ export class SubscriptionChangeService {
     organizationId: string,
     current: SubscriptionRecord,
     updated: SubscriptionRecord,
+    movingLines: readonly { id: string }[],
   ): Promise<void> {
+    if (movingLines.length > 0)
+      await this.periodLines.endSeatsOfMovedLines(
+        tx,
+        movingLines.map((line) => line.id),
+      );
     if (updated.planProvisioningType !== 'K2' || updated.kind !== 'TERM') return;
     if (current.status === 'DRAFT' && updated.status === 'ACTIVE') {
       await this.periodLines.activatePeriod(tx, updated, actor.employeeId);
@@ -248,14 +265,18 @@ export class SubscriptionChangeService {
     const current = input.isPrimaryForPlan
       ? await this.lockForPrimaryChange(tx, id, expectedUpdatedAt)
       : await this.lockFresh(tx, id, expectedUpdatedAt);
+    this.assertNotMoved(probe, current);
+    const movingLines =
+      input.workspaceId !== undefined && input.workspaceId !== current.workspace?.id
+        ? await this.periodLines.lockLinesOf(tx, current.id)
+        : [];
     const plan = input.isPrimaryForPlan
       ? await this.plans.lockExclusive(tx, current.planId)
       : await this.plans.lockShared(tx, current.planId);
     if (!plan) throw new SubscriptionPlanNotFoundError();
-    this.assertNotMoved(probe, current);
     assertSeatCountingOpen(current, input.seatCounting);
 
-    return { current, plan };
+    return { current, plan, movingLines };
   }
 
   /** The workspace the subscription is in is the one read before the locks: else the write starts again (N5). */

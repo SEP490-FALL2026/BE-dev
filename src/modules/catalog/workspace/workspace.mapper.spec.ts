@@ -89,6 +89,8 @@ describe('the answers about a workspace', () => {
       occupiesSeat: true,
       holder: { employeeId: 'lan', name: 'Lan' },
       lastReviewedOn: '2026-11-30',
+      seatState: 'LINE_NOT_CHOSEN',
+      subscriptionLine: null,
     });
   });
 

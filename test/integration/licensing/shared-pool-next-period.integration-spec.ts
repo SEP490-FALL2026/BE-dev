@@ -37,6 +37,7 @@ describe('G9-01 the shared pool between a renewal recorded and the next period (
     const live = (await periods.linesOfSubscription(previousId)).filter((line) => line.closedReason === null);
     const next = await h.ctx.app.get(TransactionRunner).run((tx) =>
       periods.recordNextPeriod(tx, actor, {
+        carrySeats: [],
         previousSubscriptionId: previousId,
         lines: live.map((line) => ({ previousLineId: line.id, quantity: seats })),
         billingCycle,

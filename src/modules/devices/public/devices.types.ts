@@ -42,6 +42,8 @@ export interface DeviceIntakeContext {
   acceptUntilAt: Date | null;
   /** The machine is collected from and the notice in force names the status of tools. */
   toolStatusAcknowledged: boolean;
+  /** The machine is collected from and the notice in force names the identity of AI accounts. */
+  accountIdentityAcknowledged: boolean;
   /** The time zone of the organization, in which the days of the data are told. */
   timeZone: string;
 }

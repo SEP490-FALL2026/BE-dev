@@ -3,6 +3,7 @@ import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { EmployeeNotFoundError } from '../../organization/public/organization.errors';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { WorkspaceEmergencySeatService } from './emergency-seat/workspace-emergency-seat.service';
 import { WorkspaceAdminNotItAdminError } from './workspace.errors';
 import { peopleOf, toWorkspaceDetailWire, toWorkspaceSummaryWire, type WorkspaceContext } from './workspace.mapper';
 import { notYetBlocked } from './workspace.policy';
@@ -19,6 +20,7 @@ export class WorkspaceViewService {
     private readonly repo: WorkspaceRepo,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
+    private readonly emergencySeats: WorkspaceEmergencySeatService,
   ) {}
 
   /**
@@ -96,7 +98,14 @@ export class WorkspaceViewService {
     const employees = everyone.length > 0 ? await this.organizationReads.getEmployees(everyone, tx) : [];
     const names = new Map(employees.map((employee) => [employee.id, employee.fullName]));
     const working = await this.workingAdminsAmong(
-      [...new Set(records.flatMap((record) => record.admins.map((admin) => admin.employeeId)))],
+      [
+        ...new Set(
+          records.flatMap((record) => [
+            ...record.admins.map((admin) => admin.employeeId),
+            ...(record.emergencyAccount ? [record.emergencyAccount.holderEmployeeId] : []),
+          ]),
+        ),
+      ],
       tx,
     );
     const today = await this.organizationReads.businessToday(new Date(), tx);
@@ -106,8 +115,21 @@ export class WorkspaceViewService {
       tx,
     );
 
+    const lines = await this.emergencySeats.viewsOf(
+      records.filter((record) => record.emergencyAccount?.occupiesSeat).map((record) => record.id),
+      today,
+      tx,
+    );
     return new Map(
-      records.map((record) => [record.id, { names, working, subscriptionCount: counts.get(record.id) ?? 0 }]),
+      records.map((record) => [
+        record.id,
+        {
+          names,
+          working,
+          subscriptionCount: counts.get(record.id) ?? 0,
+          emergencyLine: lines.get(record.id) ?? null,
+        },
+      ]),
     );
   }
 

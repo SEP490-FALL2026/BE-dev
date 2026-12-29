@@ -286,3 +286,18 @@ export interface ProvisioningEvidenceFile {
   sizeBytes: number;
   attachedAt: Date;
 }
+export interface EmergencySeatInterval {
+  id: string;
+  workspaceId: string;
+  subscriptionLineId: string;
+  subscriptionId: string;
+  planId: string;
+  validFrom: BusinessDate;
+  validUntil: BusinessDate | null;
+}
+
+export interface EmergencyAccountDuty {
+  employeeId: string;
+  workspaceId: string;
+  workspaceName: string;
+}

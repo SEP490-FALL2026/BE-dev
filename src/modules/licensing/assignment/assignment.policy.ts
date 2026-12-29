@@ -81,6 +81,15 @@ export interface CarriableSeat {
   validFrom: BusinessDate;
   validUntil: BusinessDate | null;
   expectedEndDate: BusinessDate | null;
+  switchSourceAssignmentId?: string | null;
+  grantedOn?: BusinessDate | null;
+}
+
+export function carryStartOf(
+  seat: Pick<CarriableSeat, 'switchSourceAssignmentId' | 'grantedOn'>,
+  startDate: BusinessDate,
+): BusinessDate {
+  return seat.switchSourceAssignmentId && seat.grantedOn && seat.grantedOn > startDate ? seat.grantedOn : startDate;
 }
 
 /**
@@ -89,12 +98,14 @@ export interface CarriableSeat {
  * seats held when a renewal is recorded and for a seat granted after it was.
  */
 export function seatsToCarry<T extends CarriableSeat>(seats: readonly T[], startDate: BusinessDate): T[] {
-  return seats.filter(
-    (seat) =>
+  return seats.filter((seat) => {
+    const carryStart = carryStartOf(seat, startDate);
+    return (
       seat.validFrom < startDate &&
-      (seat.validUntil === null || seat.validUntil > startDate) &&
-      (seat.expectedEndDate === null || seat.expectedEndDate >= startDate),
-  );
+      (seat.validUntil === null || seat.validUntil > carryStart) &&
+      (seat.expectedEndDate === null || seat.expectedEndDate >= carryStart)
+    );
+  });
 }
 
 /** The days a seat holds, as the rule of its last day reads them. */

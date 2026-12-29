@@ -189,6 +189,7 @@ model GhostSeatRecommendation {
   confidence               GhostSeatConfidence?     @map("confidence")
   activityStatus           GhostSeatActivityStatus? @map("activity_status")
   inactiveDays             Int?                     @map("inactive_days")
+  otherAccountDays         Int?                     @map("other_account_days")
   lastActiveDate           DateTime?                @map("last_active_date") @db.Date
   previousRecommendationId String?                  @map("previous_recommendation_id") @db.Uuid
   activityAfterDecisionOn  DateTime?                @map("activity_after_decision_on") @db.Date

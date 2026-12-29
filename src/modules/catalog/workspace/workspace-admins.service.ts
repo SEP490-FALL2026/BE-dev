@@ -21,7 +21,7 @@ const snapshot = (admins: readonly WorkspaceAdminRecord[], primaryOwnerEmployeeI
  * account that can sign in and is not yet blocked by a departure.
  *
  * Lock order: tier 1 `employees` `FOR SHARE` (and account + departure block check) in ascending `employeeId` order via `requireItAdmins`,
- * BEFORE tier 5b `workspaces` `FOR UPDATE` (`docs/rules/database-business.md`).
+ * BEFORE tier 5b `workspaces` `FOR NO KEY UPDATE` (`docs/rules/database-business.md`).
  */
 @Injectable()
 export class WorkspaceAdminsService {

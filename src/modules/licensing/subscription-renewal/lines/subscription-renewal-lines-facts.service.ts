@@ -5,6 +5,7 @@ import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { SeatLedgerApi, type SubscriptionLineRecord } from '../../../catalog/public/seat-ledger.api';
 import type { RenewalPeriodFacts } from '../../../catalog/public/subscription-period.types';
 import { RenewalHoldHook } from '../../public/licensing.extension-points';
+import { withEmergencySeatsToCarry } from '../seats-needed/renewal-seats-needed.policy';
 import { SharedPoolService } from '../../shared-pool/shared-pool.service';
 import type { RenewalLineWire } from '../subscription-renewal.dto';
 import { SubscriptionRenewalAutoRepo } from '../subscription-renewal-auto.repo';
@@ -63,6 +64,7 @@ export class SubscriptionRenewalLinesFactsService {
         plan: { id: line.planId, name: planNames.get(line.planId) ?? '' },
         seatsToday: line.seatsToday,
         need: line.need,
+        emergencySeats: line.emergencySeats,
         target: line.target,
         label: lineAdjustmentLabelOf(period.adjustment, today, line.seatsToday, line.target),
       })),
@@ -96,7 +98,9 @@ export class SubscriptionRenewalLinesFactsService {
     const lineIds = servingLines.map((line) => line.id);
     const planIds = servingLines.map((line) => line.planId);
     const seatsMap = await this.seatLedger.seatsOnDays(lineIds, from, until, tx);
-    const factsByPlan = await this.seats.seatsNeededFactsByPlan(period.subscriptionId, { today, renewalOn }, tx);
+    const assignments = await this.seats.seatsNeededFactsByPlan(period.subscriptionId, { today, renewalOn }, tx);
+    const seatsToCarry = await this.catalog.emergencySeatsToCarry([period.subscriptionId], tx);
+    const factsByPlan = withEmergencySeatsToCarry(assignments, period.subscriptionId, seatsToCarry);
     const chosen = await this.sharedPool.chosenLinesOfPlans(planIds, today, tx);
 
     const hold = this.renewalHold.get();
@@ -238,6 +242,7 @@ export class SubscriptionRenewalLinesFactsService {
       seatsAtDeadline: ledger?.get(ctx.deadline) ?? seatsToday,
       minimumSeats: fallbackMinimumSeats(line.minimumSeats, ctx.totalLines, ctx.period.vendorMinimumSeats),
       heldPastRenewal: planFacts?.heldPastRenewal ?? 0,
+      emergencySeats: planFacts?.emergencySeats ?? 0,
       pendingContinuations: countPendingEnding(planFacts, ctx.waiting),
       approvedAwaitingGrantForLine: awaitingForChosenLine(line, ctx.chosen, ctx.awaitingByPlan),
     };

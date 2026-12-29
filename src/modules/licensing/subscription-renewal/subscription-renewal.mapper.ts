@@ -174,6 +174,7 @@ export function toAdjustmentWire(
     seatsNeeded: {
       total: counts.seatsNeeded,
       heldPastRenewal: counts.heldPastRenewal,
+      emergencySeats: counts.emergencySeats,
       pendingContinuations: counts.pendingContinuations,
       approvedAwaitingGrant: counts.approvedAwaitingGrant,
     },

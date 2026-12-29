@@ -7,8 +7,8 @@
 | 1. Không nơi nào dùng, kể cả test | 48 | Xóa |
 | 2. Chỉ test dùng | 59 | Xóa cùng ca test của riêng nó |
 | 3. Công cụ của test, gate, script | 11 | Giữ |
-| 4. Mã thông báo không nơi nào phát | 3 | Xóa một; hai mã Owner đang giữ chờ kiểm luật (`D12-26`) |
-| 5. Lớp lỗi không nơi nào ném | 7 | Xóa |
+| 4. Mã thông báo không nơi nào phát | 3 | Xóa cả ba (`D24-40`) |
+| 5. Lớp lỗi không nơi nào ném | 7 | Xóa 3, **giữ 4** (sửa 25/12) |
 | 6. Giá trị đã nghỉ trong DB | 4 nhóm | Đếm trên VPS trước |
 
 ## 1. Không nơi nào dùng — xóa
@@ -18,7 +18,7 @@
 | `src/cli/seed/seed-calendar.ts` | `calendarFor` |
 | `src/infrastructure/http/dto/success-envelope.dto.ts` | `SuccessEnvelope` |
 | `budgets/cycle/cycle.dto.ts` | `CycleDetailWire` |
-| `identity-access/confirmation/confirmation-code.policy.ts` | `CONFIRMATION_CODE_HOURLY_PER_SUBJECT_LIMIT`, `StoredConfirmation` (chỉ bỏ `export`) |
+| `identity-access/confirmation/confirmation-code.policy.ts` | `CONFIRMATION_CODE_HOURLY_PER_SUBJECT_LIMIT`, `StoredConfirmation` (xóa cả interface) |
 | `licensing/department-tools/department-software.dto.ts` | `NewApplicationAcceptanceBodyInput` |
 | `requests/request-ticket/request-ticket.dto.ts` | `ticketItemRefusalSchema` |
 | `budgets/attachment/budget-attachment.repo.ts` | `countAttachedByProposal` |
@@ -29,7 +29,7 @@
 | `budgets/invoice/invoice-year-application.repo.ts` | `sumTransferNegativeOfCommitment` |
 | `budgets/review/budget-review.repo.ts` | `costCenterIdsOf` |
 | `budgets/shared-pool-line/license-lot-charge.repo.ts` | `findOfKey` |
-| `catalog/public/catalog.api.ts` | `getPlanResponsibleItAdminId` (README nhắc), `listEvidence` |
+| `catalog/public/catalog.api.ts` | `getPlanResponsibleItAdminId` (README nhắc). ~~`listEvidence`~~ **giữ, lát H4 dùng** |
 | `catalog/public/seat-ledger.api.ts` | `findSeatPurchases` |
 | `catalog/subscription-line/ledger/seat-ledger.repo.ts` | `findItemGrant`, `ofRequests` |
 | `catalog/subscription-line/subscription-line.repo.ts` | `findServing` |
@@ -91,7 +91,7 @@ Trước khi xóa, đọc ca test: nếu nó đang kiểm một luật nghiệp 
 | `budgets/seat-month/seat-month-pool.service.ts` | `yearLineMinor` |
 | `budgets/seat-month/seat-month.repo.ts` | `countOfMonth` |
 | `budgets/shared-pool-line/shared-pool-line.repo.ts` | `invoiceVariancesByMonth` |
-| `catalog/public/workspace.api.ts` | `workspaceOfSubscription`, `adminsOf` (README nhắc), `defaultWorkspaceOfVendor` (README nhắc) |
+| `catalog/public/workspace.api.ts` | ~~`workspaceOfSubscription`~~ **giữ, lát I dùng**; `adminsOf` (README nhắc), `defaultWorkspaceOfVendor` (README nhắc) |
 | `finance/public/finance.api.ts` | `snapshotMoney` (README nhắc) |
 | `licensing/public/licensing-department-tools.api.ts` | `addDepartmentSoftwareFromCatalogLink` (README nhắc) |
 | `licensing/public/licensing-open-grants.api.ts` | `listK1AnnualRootsOfRequests` |
@@ -103,7 +103,7 @@ Trước khi xóa, đọc ca test: nếu nó đang kiểm một luật nghiệp 
 | `organization/public/organization.api.ts` | `emitChange` (README nhắc), `createUnitCostCenter` (README nhắc), `getDepartmentUse` (README nhắc), `getCostCenterUse` (README nhắc) |
 | `requests/purchase-invoice/purchase-invoice-plan.service.ts` | `poolSubscriptionOfRequest` |
 
-Cần đọc kỹ ba chỗ, vì tên cho thấy có thể **thiếu nối dây** chứ không phải thừa: `verifyConfirmationCode` (việc kiểm mã nay ở kho Redis), `closeStale` (gia hạn quá cũ), `announceDueChanges` (thông báo đổi tổ chức). Thiếu nối dây ⟹ là lỗi, báo điều phối, không xóa.
+Cần đọc kỹ ba chỗ, vì tên cho thấy có thể **thiếu nối dây** chứ không phải thừa: `verifyConfirmationCode` (việc kiểm mã nay ở kho Redis), `closeStale` (gia hạn quá cũ), `announceDueChanges` (thông báo đổi tổ chức). Điều phối đã đọc 24/12: không tên nào thiếu nối dây, xóa cả ba.
 
 ## 3. Giữ
 
@@ -126,24 +126,26 @@ Cần đọc kỹ ba chỗ, vì tên cho thấy có thể **thiếu nối dây**
 | Mã | Vì sao chết |
 | --- | --- |
 | `REQUEST_TERM_MONTHS_CLEARED` | Bước IT kết luận kiểu cấp trên Request đã gỡ (`QĐ-140d`); nợ #89 |
-| `SUBSCRIPTION_RENEWAL_LATE`, `VENDOR_ADMINS_BELOW_MINIMUM` | Owner giữ từ 12/12 (`D12-26`) để kiểm xem luật có đòi phát không. Tới nay chưa ai kiểm. Luật đòi phát ⟹ thiếu nối dây, phải làm; không đòi ⟹ xóa |
+| `SUBSCRIPTION_RENEWAL_LATE`, `VENDOR_ADMINS_BELOW_MINIMUM` | Owner giữ từ 12/12 (`D12-26`) để kiểm xem luật có đòi phát không. Tới nay chưa ai kiểm. Luật đòi phát ⟹ thiếu nối dây, phải làm; không đòi ⟹ xóa. **Đã chốt xóa (`D24-40`)** |
 
 Xóa mã khi hộp thư trên VPS còn thông báo dùng mã đó ⟹ màn thông báo lỗi. Còn ⟹ giữ mã, ghi _lịch sử_.
 
 ## 5. Lớp lỗi không nơi nào ném
 
-`BudgetReasonRequiredError`, `BudgetVersionNumberTakenError` (`budgets/budget`), `LicenseLotKeysExceedLicensesError` (`catalog/license-lot`), `SubscriptionPrimaryConflictError`, `SubscriptionWorkspaceNotFoundError` (`catalog/subscription`), `GhostSeatSeatNotRevocableError` (`optimization/board`): xóa cùng nhánh ánh xạ HTTP, ví dụ OpenAPI và câu tiếng Việt.
+**Xóa ba lớp:** `BudgetReasonRequiredError`, `LicenseLotKeysExceedLicensesError`, `ProvisioningAnotherItAdminNeededError`, cùng nhánh ánh xạ và ví dụ của riêng chúng. Mã `LICENSE_LOT.KEYS_EXCEED_LICENSES` **giữ**: `licensing/license-key/license-key.http-errors.ts` đang trả. Lớp thứ ba: luật chặn đã bỏ, IT Admin tự xử lý quyền của mình được, hệ thống ghi `selfExecuted` và báo Super Admin (README `licensing`); gỡ cả mã `PROVISIONING.ANOTHER_IT_ADMIN_NEEDED` khỏi mô tả API và chú thích.
 
-`ProvisioningAnotherItAdminNeededError` (`licensing/public`): xóa. Luật chặn đã bỏ: IT Admin tự xử lý quyền của mình được, hệ thống ghi `selfExecuted` và báo Super Admin (README `licensing`). Gỡ cả mã `PROVISIONING.ANOTHER_IT_ADMIN_NEEDED` khỏi mô tả API và các chú thích còn nhắc nó.
+**Giữ bốn lớp (sửa 25/12, theo egm/23):** `BudgetVersionNumberTakenError`, `SubscriptionPrimaryConflictError`, `SubscriptionWorkspaceNotFoundError`, `GhostSeatSeatNotRevocableError`. Không nơi nào `throw`, nhưng tầng ánh xạ HTTP dựng chúng để trả 409, 422 cho vi phạm khóa duy nhất và lỗi của module khác. Xóa thì các lỗi đó thành 500.
 
 ## 6. Giá trị đã nghỉ trong DB
+
+> **Sửa 25/12 (egm/23):** `PROPOSED`, `DECIDED` của `RenewalState` **không nghỉ**. Mỗi lần ghi gia hạn đều chèn `PROPOSED`, đổi sang `DECIDED` rồi `OUTCOME_RECORDED` trong một giao dịch, nên đếm trên VPS luôn ra 0. Chỉ `STALE` là nghỉ.
 
 | Mục | Hiện trạng mã | Điều kiện xóa |
 | --- | --- | --- |
 | `ProvisioningType.K3` | 66 tệp `src` nhắc tên, chủ yếu là kiểu liệt kê | 0 gói `K3` |
 | `SubscriptionKind.PERPETUAL` | 14 tệp | 0 thuê bao; lô khóa đã thay (`license_lots`) |
-| `BillingCycle.QUARTERLY`, `OTHER` | 12 tệp | 0 thuê bao, 0 dòng (`D24-7`) |
-| `RenewalState.PROPOSED`, `DECIDED`, `STALE` | Lát C xóa route cuối cùng dùng | 0 hồ sơ; làm **sau** lát C |
+| `BillingCycle.QUARTERLY` (`OTHER` giữ) | hơn 20 tệp | 0 thuê bao, 0 dòng (`D24-7`) |
+| `RenewalState.STALE` | Không luồng nào ghi | 0 hồ sơ; làm **sau** lát C |
 
 Cột công bố và nhắc cũ của kỳ ngân sách đã bị xóa ở pha B của gói `don-code-2026-12-12`; chú thích trong `budgets.prisma` còn nhắc chúng ⟹ sửa chú thích.
 

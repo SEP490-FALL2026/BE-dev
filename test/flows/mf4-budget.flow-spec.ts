@@ -19,7 +19,7 @@ import type { IssuedConfirmation } from '../../src/modules/identity-access/publi
  * its approved version for the year (IT's from the baseline: the department has no head); for the next year Engineering's BM-10 waits for
  * Finance and the versions of Finance and IT wait for the spending approver; the cycle of the year after the next is open and holds one BM-10:
  * the one Finance gave back to Design (its head edits and sends it again). The scenarios that send BM-10 work on that cycle (Finance and
- * Engineering sent nothing there; IT has no head, so the scenario that needs IT's BM-10 names a head first), the whole cycle on a year after it
+ * Engineering sent nothing there; the scenario exercising IT's BM-10 appoints its own head), the whole cycle on a year after it
  * that the test makes.
  */
 describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên bản → duyệt/trả về @MF4 @D1', () => {
@@ -251,7 +251,7 @@ describe('MF-4 ngân sách năm: nháp → mở → BM-10 → chốt → phiên 
 
   describe('F4-02 dự phòng nhập số tự do; yêu cầu sửa và từ chối @MF4 @D1', () => {
     it('dự phòng bất kỳ gửi được không cần lý do; Người duyệt chi yêu cầu sửa, Finance sửa và gửi lại #14 @B2', async () => {
-      // IT has no head in the dataset (so no BM-10 of IT): the Super Admin names one, who sends IT's BM-10 of the year, and the version is built from it.
+      // The Super Admin appoints the head used by this scenario. The new head sends the BM-10 that Finance uses to build the version.
       await appointHead(world, 'ITO', { code: 'NV-ITH1', fullName: 'Trần Văn Thành' });
       const proposalId = await proposal('NV-ITH1');
       const created = await call().post('NV-FIN1', '/budget-versions', {

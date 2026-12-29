@@ -73,11 +73,14 @@ describe('WorkspaceService', () => {
     } as unknown as WorkspaceViewService;
     const organizationReads = {
       getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }),
+      businessToday: jest.fn().mockResolvedValue('2026-12-02'),
     } as unknown as OrganizationReadApi;
     const audit = { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi;
 
     return {
-      service: new WorkspaceService(repo, views, organizationReads, audit, runner),
+      service: new WorkspaceService(repo, views, organizationReads, audit, runner, {
+        applyChange: jest.fn().mockResolvedValue({ beforeLineId: null, afterLineId: null }),
+      } as never),
       repo: repo as unknown as Record<string, jest.Mock>,
       views: views as unknown as Record<string, jest.Mock>,
       audit: audit as unknown as { record: jest.Mock },

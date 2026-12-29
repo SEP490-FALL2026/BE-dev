@@ -4,12 +4,24 @@ import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type {
   AccountIdentifierHolder,
+  AccountOwner,
+  AccountOwnerFilter,
   AssignmentInterval,
   AssignmentIntervalFilter,
 } from '../public/licensing-usage.types';
 import { usableDayOf } from './assignment.policy';
 
 type Db = DbTx | PrismaService;
+const IDENTIFIERS_PER_STATEMENT = 10_000;
+
+const slicesOf = (items: readonly string[]): string[][] => {
+  const unique = [...new Set(items)];
+  const slices: string[][] = [];
+  for (let start = 0; start < unique.length; start += IDENTIFIERS_PER_STATEMENT) {
+    slices.push(unique.slice(start, start + IDENTIFIERS_PER_STATEMENT));
+  }
+  return slices;
+};
 
 /** What usage is read against of the seats: the intervals, the holders of an account identifier and who holds a seat on a day. Reads only. */
 @Injectable()
@@ -156,4 +168,88 @@ export class UsageFactsRepo {
 
     return rows.map((row) => row.employeeId);
   }
+
+  /** Personal and machine account intervals overlapping `[from, to]`, starting at `grantedOn` for completed in-place switches. */
+  async accountOwners(
+    planApplication: ReadonlyMap<string, string>,
+    filter: AccountOwnerFilter,
+    tx?: DbTx,
+  ): Promise<AccountOwner[]> {
+    const db: Db = tx ?? this.prisma;
+    const planIds = [...planApplication.keys()];
+    const [fromCol, toCol] = [toDateColumn(filter.from), toDateColumn(filter.to)];
+    const byEmails = 'normalizedIdentifiers' in filter.by;
+    const slices = slicesOf(
+      'normalizedIdentifiers' in filter.by ? filter.by.normalizedIdentifiers : filter.by.employeeIds,
+    );
+    const entries: { id: string; owner: AccountOwner }[] = [];
+
+    for (const slice of slices) {
+      const rows = await db.licenseAssignment.findMany({
+        where: {
+          failedAt: null,
+          cancelledAt: null,
+          planId: { in: planIds },
+          ...(byEmails ? { normalizedAccountIdentifier: { in: slice } } : { employeeId: { in: slice } }),
+          AND: [
+            { OR: [{ validUntil: null }, { validUntil: { gt: fromCol } }] },
+            {
+              OR: [
+                { switchSourceAssignmentId: null, validFrom: { lte: toCol } },
+                { switchSourceAssignmentId: { not: null }, grantedOn: { not: null, lte: toCol } },
+              ],
+            },
+          ],
+        },
+        select: {
+          id: true,
+          planId: true,
+          normalizedAccountIdentifier: true,
+          employeeId: true,
+          validFrom: true,
+          validUntil: true,
+          grantedOn: true,
+          switchSourceAssignmentId: true,
+          isMachineAccount: true,
+        },
+        orderBy: [{ validFrom: 'asc' }, { id: 'asc' }],
+      });
+      for (const row of rows) {
+        const owner = toAccountOwner(planApplication, row);
+        if (owner) entries.push({ id: row.id, owner });
+      }
+    }
+
+    entries.sort((a, b) => a.owner.from.localeCompare(b.owner.from) || a.id.localeCompare(b.id));
+    return entries.map((entry) => entry.owner);
+  }
+}
+
+function toAccountOwner(
+  planApplication: ReadonlyMap<string, string>,
+  row: {
+    planId: string;
+    normalizedAccountIdentifier: string;
+    employeeId: string;
+    validFrom: Date;
+    validUntil: Date | null;
+    grantedOn: Date | null;
+    switchSourceAssignmentId: string | null;
+    isMachineAccount: boolean;
+  },
+): AccountOwner | null {
+  const applicationId = planApplication.get(row.planId);
+  const startCol = row.switchSourceAssignmentId === null ? row.validFrom : row.grantedOn;
+  if (!applicationId || !startCol) return null;
+  const from = fromDateColumn(startCol);
+  const until = row.validUntil ? fromDateColumn(row.validUntil) : null;
+  if (until !== null && from >= until) return null;
+  return {
+    applicationId,
+    normalizedIdentifier: row.normalizedAccountIdentifier,
+    employeeId: row.employeeId,
+    from,
+    until,
+    isMachineAccount: row.isMachineAccount,
+  };
 }

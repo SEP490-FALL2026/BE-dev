@@ -6,7 +6,7 @@ const subscription = (key: string) => F.subscriptions.find((candidate) => candid
 /** SEED-TABLE §2: "Mua" (bought), "Giữ sau seed" (held), "Trống" (free) for the seven single-plan K2 subscriptions. */
 const TABLE: Record<string, { bought: number; held: number; free: number; completed: number; returned: number }> = {
   m365: { bought: 12, held: 10, free: 2, completed: 1, returned: 0 },
-  'google-workspace': { bought: 10, held: 6, free: 4, completed: 2, returned: 1 },
+  'google-workspace': { bought: 10, held: 6, free: 4, completed: 4, returned: 1 },
   figma: { bought: 9, held: 8, free: 1, completed: 2, returned: 0 },
   canva: { bought: 6, held: 3, free: 3, completed: 1, returned: 1 },
   github: { bought: 8, held: 6, free: 2, completed: 0, returned: 0 },
@@ -45,6 +45,10 @@ describe('shared dataset v5: the baseline seats (SEED-TABLE §2, §3.10)', () =>
     // Held after the seed: the baseline rows plus the Requests that complete, less the return that completes.
     expect(baseline + row.completed - row.returned).toBe(row.held);
     expect(bought - (baseline + row.completed - row.returned)).toBe(row.free);
+  });
+
+  it('leaves three free Google Workspace seats after reserving the emergency seat', () => {
+    expect(TABLE['google-workspace'].bought - TABLE['google-workspace'].held - 1).toBe(3);
   });
 
   it('puts every seat in a subscription of the fixture, held by one person of the fixture, once', () => {

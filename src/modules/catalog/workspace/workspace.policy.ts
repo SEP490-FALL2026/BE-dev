@@ -79,11 +79,15 @@ export function workspaceFlags(input: {
   workingAdminCount: number;
   ownerAccountEmail: string | null;
   responsibleItAdminEmployeeId: string | null;
+  missingEmergencyLine?: boolean;
+  emergencyHolderNotWorking?: boolean;
 }): WorkspaceFlag[] {
   const flags: WorkspaceFlag[] = [];
   if (input.workingAdminCount < MIN_WORKSPACE_ADMINS) flags.push('ADMINS_BELOW_MINIMUM');
   if (input.ownerAccountEmail === null) flags.push('NO_OWNER_EMAIL');
   if (input.responsibleItAdminEmployeeId === null) flags.push('NO_RESPONSIBLE');
+  if (input.missingEmergencyLine) flags.push('EMERGENCY_LINE_NOT_CHOSEN');
+  if (input.emergencyHolderNotWorking) flags.push('EMERGENCY_HOLDER_NOT_WORKING');
 
   return flags;
 }

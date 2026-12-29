@@ -1,6 +1,6 @@
 # REVIEW — `fix/seed-job-timing` — 22/12/2026
 
-**Kết luận: chưa merge.** Bốn việc của `PROMPT-NEON.md` làm đúng. Còn một Required (R1) do chính prompt viết thiếu; Owner chọn sửa rồi mới merge (`D22-60`). Prompt sửa: [PROMPT-NEON-FIX-R1](../PROMPT-NEON-FIX-R1.md).
+**Kết luận: chưa merge.** Bốn việc của `PROMPT-NEON.md` làm đúng. Còn một Required (R1) do chính prompt viết thiếu; Owner chọn sửa rồi mới merge (`D22-60`). Prompt sửa: `PROMPT-NEON-FIX-R1` (đã dọn, còn trong lịch sử Git).
 
 | #   | Bước                    | Trạng thái | Bằng chứng                                                                                                                                                                                                                   |
 | --- | ----------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

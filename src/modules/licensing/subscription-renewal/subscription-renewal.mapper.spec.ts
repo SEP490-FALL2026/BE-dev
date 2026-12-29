@@ -15,6 +15,7 @@ const period = { subscriptionId: 'sub', purchasedQuantity: 10, vendorMinimumSeat
 
 const counts = (extra: Partial<SeatsNeededCounts> = {}): SeatsNeededCounts => ({
   heldPastRenewal: 6,
+  emergencySeats: 0,
   pendingContinuations: 1,
   approvedAwaitingGrant: 1,
   seatsNeeded: 8,
@@ -39,7 +40,13 @@ describe('the seats needed as the route reads them (SBF-20 §5)', () => {
       redAlertOn: null,
       purchasedQuantity: 10,
       vendorMinimumSeats: null,
-      seatsNeeded: { total: 8, heldPastRenewal: 6, pendingContinuations: 1, approvedAwaitingGrant: 1 },
+      seatsNeeded: {
+        total: 8,
+        heldPastRenewal: 6,
+        emergencySeats: 0,
+        pendingContinuations: 1,
+        approvedAwaitingGrant: 1,
+      },
       target: 8,
       suggestedChoice: 'REDUCE',
       canCancel: false,

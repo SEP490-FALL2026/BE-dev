@@ -54,6 +54,7 @@ const period = (extra: Partial<RenewalPeriodFacts> = {}): RenewalPeriodFacts => 
 
 const counts = (extra: Partial<SeatsNeededCounts> = {}): SeatsNeededCounts => ({
   heldPastRenewal: 6,
+  emergencySeats: 0,
   pendingContinuations: 1,
   approvedAwaitingGrant: 1,
   seatsNeeded: 8,
@@ -180,10 +181,11 @@ describe('what the counted seats say of the choice (SBF-20 §4.4 step 6)', () =>
     ).toBeNull();
   });
 
-  it('refuses a cancellation with its six counts, whichever of the three conditions fails (QĐ-104d(2))', () => {
+  it('reports the counts when any of the three cancellation conditions fails (QĐ-104d(2))', () => {
     const all = {
       seatsNeeded: 8,
       heldPastRenewal: 6,
+      emergencySeats: 0,
       pendingContinuations: 1,
       approvedAwaitingGrant: 1,
       activeSeatsToday: 7,

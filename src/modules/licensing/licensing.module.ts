@@ -180,6 +180,7 @@ import { RenewalSeatsNeededService } from './subscription-renewal/seats-needed/r
 import { RenewalPartiesService } from './subscription-renewal/subscription-renewal-parties.service';
 import { RenewalRankingService } from './subscription-renewal/subscription-renewal-ranking.service';
 import { SubscriptionRenewalSeatRepo } from './subscription-renewal/subscription-renewal-seat.repo';
+import { RenewalPeopleLock } from './subscription-renewal/people-lock/renewal-people-lock.service';
 import { SubscriptionRenewalSweepService } from './subscription-renewal/subscription-renewal-sweep.service';
 import { RenewalViewService } from './subscription-renewal/subscription-renewal-view.service';
 import { SubscriptionRenewalSweeper } from './subscription-renewal/subscription-renewal.job';
@@ -348,6 +349,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SubscriptionRenewalKpiService,
     SubscriptionRenewalAutoRepo,
     SubscriptionRenewalSeatRepo,
+    RenewalPeopleLock,
     RenewalSavingsRepo,
     RenewalSavingsService,
     RenewalPartiesService,

@@ -156,9 +156,10 @@ export class TransferRevocationService {
       }
     }
     const done = { created: 0, reasonAdded: 0 };
+    const chains = await this.licensing.renewalCarryChainsOf(tx, pictureIdsOf(held) ?? [], held.employeeId);
     for (const right of rightsToTakeBack(
       seats,
-      { effectiveOn: held.effectiveOn, pictureIds: pictureIdsOf(held) },
+      { effectiveOn: held.effectiveOn, pictureIds: [...chains.values()].flat() },
       grantStatusOf,
     )) {
       const dueOn = transferRightDueOn({

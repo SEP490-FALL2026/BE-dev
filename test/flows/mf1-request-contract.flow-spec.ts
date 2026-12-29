@@ -1,6 +1,5 @@
 import { FlowWorld } from '../support/flows/flow-world';
 import { bm10Body } from '../support/flows/flow-budget';
-import { appointHead } from '../support/flows/flow-people';
 
 const RANDOM_ID = '5b1b4f7e-0a52-4b0e-9f5b-9f3c1a2d7e10';
 
@@ -215,13 +214,13 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
 
     it('IT Admin phụ trách phòng tự cấp cho Request của chính mình (QĐ-118); IT Admin không phụ trách phòng đó bị 403 #B0 @B0', async () => {
       // The department of the IT Admins has no head on purpose in the dataset (their Requests wait, `WAITING_CONTROLLED`): the Super Admin names one first.
-      await appointHead(world, 'ITO', { code: 'NV-ITH1', fullName: 'Trần Văn Thành' });
+      await world.actors.signIn('NV-ITOH');
       // Software the company buys (the dataset has no internal software): the head approves the need, sends it in a batch and the spending approver decides.
       const canva = await call().planId('Canva Business');
       // NV-ITA3 answers for the department `ITO`: the work of the department is theirs, and an IT Admin of another department is not in charge of it.
       const own = await call().submitRequest('NV-ITA3', canva, { termMonths: 12 });
-      expect((await call().approveNeed('NV-ITH1', own)).status).toBe(200);
-      expect((await call().submitBatch('NV-ITH1', [own])).status).toBe(201);
+      expect((await call().approveNeed('NV-ITOH', own)).status).toBe(200);
+      expect((await call().submitBatch('NV-ITOH', [own])).status).toBe(201);
       expect(
         (await call().post('NV-CEO', `/access-requests/${own}/spend-approval`, { decision: 'APPROVE' })).status,
       ).toBe(200);

@@ -479,3 +479,8 @@ export class ProvisioningPlanBoundToDeviceError extends Error {
     this.name = 'ProvisioningPlanBoundToDeviceError';
   }
 }
+export class ForwardPeriodsMovedError extends Error {
+  constructor() {
+    super('The next subscription period changed before the grant was locked.');
+  }
+}

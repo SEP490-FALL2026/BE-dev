@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import {
@@ -11,7 +11,8 @@ import {
   WorkspaceTextInvalidError,
 } from '../workspace/workspace.errors';
 import { WorkspaceRepo } from '../workspace/workspace.repo';
-import { WorkspaceService } from '../workspace/workspace.service';
+import type { WorkspaceRecord } from '../workspace/workspace.types';
+import { retryEmergencySeatChange, WorkspaceService } from '../workspace/workspace.service';
 import { WorkspaceAdminsService } from '../workspace/workspace-admins.service';
 import { WorkspaceForSubscriptionService } from '../workspace/workspace-for-subscription.service';
 import {
@@ -142,7 +143,7 @@ export class PlanWorkspaceService {
 
   /**
    * Writes admins and profile fields in one transaction (`T-1`, `W-6`): locks all distinct employees `FOR SHARE` in ascending `id` order
-   * (tier 1) before resolving and locking the workspace `FOR UPDATE` (tier 5b), checks limits once against the new profile limits, and rolls back
+   * (tier 1) before resolving and locking the workspace `FOR NO KEY UPDATE` (tier 5b), checks limits once against the new profile limits, and rolls back
    * everything together on any failure.
    */
   private async writeToWorkspace(
@@ -162,50 +163,67 @@ export class PlanWorkspaceService {
       ]),
     ].sort();
 
-    await this.runner.run(async (tx) => {
-      await this.workspaces.requireItAdmins(tx, employeeIds);
-      const workspaceId = (await this.forSubscription.resolveAndLock(
-        tx,
-        actor,
-        organization.id,
-        { vendorId, needsWorkspace: true },
-        undefined,
-      )) as string;
-      const current = await this.workspaceRepo.find(workspaceId, tx);
-      if (!current) throw new PlanNotFoundError();
-      const withAdmins = await this.workspaceAdmins.setInTx(
-        tx,
-        actor,
-        organization.id,
-        workspaceId,
-        {
-          admins: profile.members,
-          primaryOwnerEmployeeId: profile.primaryOwnerEmployeeId,
-          expectedUpdatedAt: expectedUpdatedAt ?? current.updatedAt,
-        },
-        {
-          current,
-          limits: { ownerLimit: profile.ownerLimit, adminLimit: profile.adminLimit },
-          employeesChecked: true,
-        },
-      );
-      await this.workspaces.updateInTx(
-        tx,
-        actor,
-        organization.id,
-        workspaceId,
-        {
-          expectedUpdatedAt: withAdmins.updatedAt,
-          ownerLimit: profile.ownerLimit,
-          adminLimit: profile.adminLimit,
-          ownerTransferProcedure: profile.ownerTransferProcedure,
-          emergencyAccount: profile.emergencyAccount,
-          ownerAccountEmail: profile.ownerAccountEmail,
-          adminNote: profile.adminNote,
-        },
-        { current: withAdmins, employeeChecked: true },
-      );
-    });
+    let version = expectedUpdatedAt ?? new Date();
+    await retryEmergencySeatChange(
+      () =>
+        this.runner.run(async (tx) => {
+          await this.workspaces.requireItAdmins(tx, employeeIds);
+          const workspaceId = (await this.forSubscription.resolveAndLock(
+            tx,
+            actor,
+            organization.id,
+            { vendorId, needsWorkspace: true },
+            undefined,
+          )) as string;
+          const current = await this.workspaceRepo.find(workspaceId, tx);
+          if (!current) throw new PlanNotFoundError();
+          version = current.updatedAt;
+          await this.saveWorkspaceProfile(tx, actor, organization.id, current, profile, expectedUpdatedAt);
+        }),
+      () => version,
+    );
+  }
+
+  private async saveWorkspaceProfile(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    organizationId: string,
+    current: WorkspaceRecord,
+    profile: Omit<WorkspaceProfileRecord, 'updatedAt'>,
+    expectedUpdatedAt?: Date,
+  ): Promise<void> {
+    const withAdmins = await this.workspaceAdmins.setInTx(
+      tx,
+      actor,
+      organizationId,
+      current.id,
+      {
+        admins: profile.members,
+        primaryOwnerEmployeeId: profile.primaryOwnerEmployeeId,
+        expectedUpdatedAt: expectedUpdatedAt ?? current.updatedAt,
+      },
+      {
+        current,
+        limits: { ownerLimit: profile.ownerLimit, adminLimit: profile.adminLimit },
+        employeesChecked: true,
+      },
+    );
+    await this.workspaces.updateInTx(
+      tx,
+      actor,
+      organizationId,
+      current.id,
+      {
+        expectedUpdatedAt: withAdmins.updatedAt,
+        ownerLimit: profile.ownerLimit,
+        adminLimit: profile.adminLimit,
+        ownerTransferProcedure: profile.ownerTransferProcedure,
+        emergencyAccount: profile.emergencyAccount,
+        ownerAccountEmail: profile.ownerAccountEmail,
+        adminNote: profile.adminNote,
+      },
+      { current: withAdmins, employeeChecked: true },
+    );
   }
 
   /** The error of the workspace as the plan route answers it. */

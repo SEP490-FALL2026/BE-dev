@@ -109,8 +109,10 @@ describe('SubscriptionPeriodService.recordNext multi-line ACTIVE pricing', () =>
     ];
     const periodLines = {
       linesOf: jest.fn().mockResolvedValue(oldLines),
+      lockLinesOf: jest.fn().mockResolvedValue(oldLines),
       closeLines: jest.fn(),
-      createRenewedLines: jest.fn(),
+      createRenewedLines: jest.fn().mockResolvedValue([]),
+      carryEmergencySeats: jest.fn(),
     };
     const service = new SubscriptionPeriodService(
       subscriptions as unknown as SubscriptionRepo,
@@ -128,6 +130,8 @@ describe('SubscriptionPeriodService.recordNext multi-line ACTIVE pricing', () =>
       { systemCorrelationId: 'auto-sub-2' },
       {
         previousSubscriptionId: 'sub-1',
+
+        carrySeats: [],
         purchasedQuantity: 14,
         billingCycle: 'ANNUAL',
         startDate: '2027-01-01',

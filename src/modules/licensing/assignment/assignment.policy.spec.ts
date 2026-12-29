@@ -3,6 +3,7 @@ import { assignmentSchema } from './assignment.dto';
 import { toAssignmentWire } from './assignment.mapper';
 import {
   carriedPast,
+  carryStartOf,
   effectiveFromLabel,
   nextPeriodStart,
   revocationOf,
@@ -209,4 +210,38 @@ describe('an assignment as the wire carries it', () => {
     expect(view.personalCommitmentMonths).toBe(12);
     expect(Object.keys(wire).filter((key) => !(key in assignmentSchema.shape))).toEqual([]);
   });
+});
+it('keeps an in-place switch in the old period when it ends on its actual grant date', () => {
+  const inPlace = {
+    switchSourceAssignmentId: 'source',
+    grantedOn: '2027-01-08',
+    validFrom: '2027-01-05',
+    validUntil: '2027-01-08',
+    expectedEndDate: null,
+  };
+  expect(seatsToCarry([inPlace], '2027-01-06')).toEqual([]);
+});
+
+it('VD-36c carries an ordinary assignment from period start even if it was granted afterward', () => {
+  const ordinary = {
+    switchSourceAssignmentId: null,
+    grantedOn: '2027-01-08',
+    validFrom: '2027-01-05',
+    validUntil: '2027-01-07',
+    expectedEndDate: null,
+  };
+  expect(carryStartOf(ordinary, '2027-01-06')).toBe('2027-01-06');
+  expect(seatsToCarry([ordinary], '2027-01-06')).toEqual([ordinary]);
+});
+
+it('VD-36d compares the expected end with the actual carry date of an in-place switch', () => {
+  const assignment = {
+    switchSourceAssignmentId: 'source',
+    grantedOn: '2027-01-08',
+    validFrom: '2027-01-05',
+    validUntil: null,
+    expectedEndDate: '2027-01-07',
+  };
+  const endsAtCarry = { ...assignment, expectedEndDate: '2027-01-08' };
+  expect(seatsToCarry([assignment, endsAtCarry], '2027-01-06')).toEqual([endsAtCarry]);
 });

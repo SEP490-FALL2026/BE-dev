@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import { Prisma } from '../../../generated/prisma/client';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 
 /**
@@ -26,6 +27,7 @@ export class AssignmentCarryRepo {
   ): Promise<number> {
     if (input.assignmentIds.length === 0) return 0;
     const ids = [...input.assignmentIds];
+    const carryStart = Prisma.sql`GREATEST(${input.startDate}::date, CASE WHEN a.switch_source_assignment_id IS NOT NULL THEN a.granted_on END)`;
     const inserted = await tx.$executeRaw`
       INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
              account_identifier, normalized_account_identifier, reason, cost_center_id, owning_department_id, valid_from,
@@ -33,15 +35,15 @@ export class AssignmentCarryRepo {
              machine_account_note, role_right, role_right_origin_id, role_right_lot_id)
       SELECT gen_random_uuid(), a.organization_id, a.kind, 'RENEWAL_CARRY', a.plan_id, ${input.nextSubscriptionId}::uuid,
              a.employee_id, a.account_identifier, a.normalized_account_identifier, a.reason, a.cost_center_id,
-             a.owning_department_id, ${input.startDate}::date, 'RECORDED',
-             CASE WHEN a.valid_until > ${input.startDate}::date THEN a.valid_until END, a.expected_end_date, a.id,
+             a.owning_department_id, ${carryStart}, 'RECORDED',
+             CASE WHEN a.valid_until > ${carryStart} THEN a.valid_until END, a.expected_end_date, a.id,
              ${input.actorAppUserId}::uuid, a.is_machine_account, a.machine_account_note, a.role_right, a.role_right_origin_id, a.role_right_lot_id
         FROM license_assignments a
        WHERE a.id = ANY(${ids}::uuid[])
        ORDER BY a.valid_from, a.id`;
     await tx.$executeRaw`
-      UPDATE license_assignments SET valid_until = ${input.startDate}::date
-       WHERE id = ANY(${ids}::uuid[])`;
+      UPDATE license_assignments a SET valid_until = ${carryStart}
+       WHERE a.id = ANY(${ids}::uuid[])`;
 
     return inserted;
   }

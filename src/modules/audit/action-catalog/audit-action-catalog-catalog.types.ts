@@ -289,4 +289,10 @@ export const CATALOG_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'catalog',
     resourceTypes: ['Workspace'],
   },
+  {
+    action: 'WORKSPACE.EMERGENCY_SEAT_CHANGED',
+    label: 'Hệ thống chuyển / kết thúc seat của tài khoản quản trị khẩn cấp',
+    module: 'catalog',
+    resourceTypes: ['Workspace'],
+  },
 ];

@@ -307,6 +307,7 @@ Ca dễ gặp ngoài đời mà bảng VD nói ít; coder thêm test ở task gh
 | 1.1 | 22/12 | Theo `egm/13`: cửa của nhóm import, facade nhận id thuê bao, `RenewalPeopleLock` xác nhận bằng kỳ đã khóa, chữ ký chuyển kỳ / đóng dòng đủ dữ kiện, test cũ phải sửa, tách VD và MUT theo bước. Điều phối thêm: tránh vòng capability `workspace` ↔ `subscription-line`                                                                                                                     |
 | 1.2 | 22/12 | Theo `egm/14` → `16` và SPEC 0.9.2. H2 kiểm bằng hàm DB dùng chung với S3; recovery cho `role_flags`; `carrySeats` khai, dựng, truyền ở đâu và bảy tệp gọi; bỏ DTO gây vòng capability; `emergencySeatsOpen` cho T6; T2 lấy hợp cặp; job tự gia hạn dùng mốc của kỳ đã khóa; chỗ cho `employee.repo.ts`; trần 400 dòng; giao lại VD-2(a), 4(d), 8, 10, 14, 15b, 33(b); E7 theo bản seed thử |
 | 1.3 | 23/12 | Thêm mục 7 cho lượt sửa R1 theo SPEC 0.9.3 §5.4                                                                                                                                                                                                                                                                                                                                             |
+| 1.4 | 24/12 | Thêm mục 8 cho lượt sửa R2 theo SPEC 0.9.4 §5.5 |
 
 ## 7. Lượt sửa R1
 
@@ -353,3 +354,14 @@ renewalCarryChainsOf(tx: DbTx | undefined, assignmentIds: readonly string[], emp
 - Đổi import giữa capability ⟹ chạy thêm `pnpm arch:capabilities`; `pnpm check` không gọi lệnh này.
 - `BaselineService` đủ 8 dependency: đọc khoảng qua `BaselineCatalogFacts`, lớp này đã có `CatalogApi`.
 - R1f: VD đỏ trên mã hiện tại ⟹ dừng, ghi GAP, không sửa kỳ vọng.
+
+## 8. Lượt sửa R2
+
+Luật: SPEC 0.9.4 §5.5. Không migration. Không đổi DTO, không đổi `openapi.json`.
+
+| Task | Tệp và hàm | Test |
+| --- | --- | --- |
+| R2a | `personnel/transfer-effect/transfer-old-rights.service.ts`: `snapshotState` | VD-47 ở `emergency-seat-renewal-people` (integration); ca `K1` dựng như `completeRevocation` ở `transfer-effective-grants.integration-spec.ts` |
+| R2b | `SR/lines/subscription-renewal-lines.policy.ts`: `droppedLinesApplied`; `SR/record/renewal-record.service.ts`: `singleLineDecisions` | VD-48 ở `emergency-seat-cancel` (integration); sửa ca VD-40(i) ở `subscription-renewal-lines.policy.spec.ts` theo §5.5-B |
+| R2c | Chỉ test | VD-49 ở `emergency-seat-late-renewal` (integration, dùng `overlap` có sẵn); VD-50 ở `baseline.service.spec.ts` |
+| R2d | `ES/emergency-seat.repo.ts`: bỏ phạm vi `{ subscriptionIds }` của `ResumableScope` | `tsc`, test sẵn có |

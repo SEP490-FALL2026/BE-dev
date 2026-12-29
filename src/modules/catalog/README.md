@@ -168,6 +168,8 @@ file thuần xuống tầng thấp, hoặc đưa dịch vụ điều phối lên
 - Luồng đổi/thêm trên thuê bao đã biết kỳ nhưng cần khóa workspace trước kỳ (`subscriptionUpdate` đổi `workspaceId`, hoàn tất nháp, `subscriptionLineAdd`) đọc `workspace_id` không khóa → khóa workspace theo `id` tăng dần (`5b`) → khóa kỳ (`6`) → kiểm tra lại `workspace_id`, nếu lệch thì rollback và thử lại (`retryOnWorkspaceMove`).
 - Thay đổi thuê bao/dòng KHÔNG hỏi Cost Center của phòng nào (`QĐ-113g`): chi phí theo người giữ quyền (`K1` qua Request và hóa đơn của người đó, `K2` theo seat-tháng, `K4` theo lô). Cost Center của phòng người xin vẫn là điều kiện của Request trả phí (`QĐ-87g`, ở `requests`).
 
+`workspace_emergency_seats` ghi khoảng giữ seat của tài khoản khẩn cấp theo dòng thuê bao. Hai hàm SQL công khai cho licensing là `emergency_seats_on` (số seat theo cặp kỳ/gói/ngày) và `emergency_seat_start_days` (ngày bắt đầu các khoảng còn hiệu lực). `emergency_seat_line_fits` kiểm đủ sức chứa trong khoảng dưới khóa dòng và dùng nội bộ catalog.
+
 ## Test
 
 - Unit: `src/modules/catalog/**/*.spec.ts`; HTTP: `test/http/catalog/`; integration: `test/integration/catalog/`.

@@ -96,3 +96,29 @@ export class WorkspaceTextInvalidError extends Error {
     this.name = 'WorkspaceTextInvalidError';
   }
 }
+
+export class EmergencySeatChainMovedError extends Error {}
+
+export class EmergencyLineWithoutSeatError extends Error {
+  constructor() {
+    super('Selecting a subscription line requires the emergency account to occupy a seat.');
+  }
+}
+
+export class EmergencyLineNotFoundError extends Error {
+  constructor() {
+    super('The subscription line does not exist.');
+  }
+}
+
+export class EmergencyLineNotServingError extends Error {
+  constructor() {
+    super('The subscription line does not serve this workspace today.');
+  }
+}
+
+export class EmergencyLineFullError extends Error {
+  constructor() {
+    super('The subscription line has no seat available for the emergency account on every required day.');
+  }
+}

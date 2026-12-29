@@ -82,8 +82,27 @@ export class MigrationPreflightRepo {
         'access-request-cancel-spending-approver-party': await this.cancelledBySpendingApproverPartyRows(tx),
         'access-request-step-qd93-waiting-reason': await this.qd93WaitingReasonRows(tx),
         'license-assignment-in-place-switch': await this.inPlacePlanSwitchRows(tx),
+        'workspace-emergency-seat': await this.workspaceEmergencySeatRows(tx),
+        'offboarding-role-flag-emergency-account-holder': await this.emergencyAccountHolderRoleRows(tx),
       },
     };
+  }
+
+  private async workspaceEmergencySeatRows(tx: DbTx): Promise<number> {
+    const [table] = await tx.$queryRaw<{ present: boolean }[]>`
+      SELECT to_regclass('public.workspace_emergency_seats') IS NOT NULL AS present`;
+    if (!table.present) return 0;
+    const [row] = await tx.$queryRaw<{ rows: number }[]>`
+      SELECT count(*)::int AS "rows" FROM workspace_emergency_seats`;
+    return row.rows;
+  }
+
+  private async emergencyAccountHolderRoleRows(tx: DbTx): Promise<number> {
+    if (!(await this.hasColumn(tx, 'offboarding_cases', 'role_flags'))) return 0;
+    const [row] = await tx.$queryRaw<{ rows: number }[]>`
+      SELECT count(*)::int AS "rows" FROM offboarding_cases
+       WHERE 'EMERGENCY_ACCOUNT_HOLDER' = ANY(role_flags::text[])`;
+    return row.rows;
   }
 
   /** `license-assignment-in-place-switch`: every assignment row linked to a source seat for an in-place plan switch. */
