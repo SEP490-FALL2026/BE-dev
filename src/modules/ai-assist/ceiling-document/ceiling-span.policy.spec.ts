@@ -113,6 +113,7 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     ['Y1-t-floor', 'Trần: 1.200.000 trie\u0323\u0302u', '1.200.000', null, 'NEEDS_CHECK'],
     ['Y1-u-floor', 'Trần: 1.200.000 triệuVND', '1.200.000', null, 'NEEDS_CHECK'],
     ['Y1-v-floor', `Trần:${'\uFEFF'.repeat(9)} 1.200.000 đồng`, '1.200.000', '1200000', 'VERIFIED'],
+    ['Y1-w-floor', 'Trần: 1.200.000 tỉ đồng', '1.200.000', null, 'NEEDS_CHECK'],
   ])(
     '%s verifies ceilingAmount >= 1_000_000 against window mutations (%s)',
     (_code, sourceText, spanText, expectedValue, expectedStatus) => {
