@@ -65,7 +65,7 @@ Tệp minh chứng của phiếu báo lỗi SaaS bị xóa ở kho tệp sau 90 
 
 ## Lát K — AI
 
-Làm **ngay sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)**, trên cùng nhánh `feat/ai-90` từ `origin/dev` (29/12): lát K chỉ sửa `ai-assist` và câu chữ, không cần mã Đợt 6. 59 ca của `VD-INV-90.json` và năm tệp `VD-G4-FIX*.json` phải giữ kết quả. **Số trong ngoặc**, gồm cả số quy đổi, do SPEC-INV-90 luật 5 quyết trọn; #117 ở lát K chỉ còn dòng kẻ và ô gạch. Coder không đọc `.dev/`; điều phối chấm lại các bộ đã lộ bằng câu trả lời đã lưu, trên SHA trước và sau lát K. Ô đang đúng bị hỏng ⟹ sửa. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
+Làm **ngay sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)**, trên cùng nhánh `feat/ai-90` từ `origin/dev` (29/12): lát K chỉ sửa `ai-assist` và câu chữ, không cần mã Đợt 6. 63 ca của `VD-INV-90.json` và năm tệp `VD-G4-FIX*.json` phải giữ kết quả. **Số trong ngoặc**, gồm cả số quy đổi, do SPEC-INV-90 luật 5 quyết trọn; #117 ở lát K chỉ còn dòng kẻ và ô gạch. Coder không đọc `.dev/`; điều phối chấm lại các bộ đã lộ bằng câu trả lời đã lưu, trên SHA trước và sau lát K. Ô đang đúng bị hỏng ⟹ sửa. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
 
 | Nợ | Luật |
 | --- | --- |

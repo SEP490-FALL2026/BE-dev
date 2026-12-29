@@ -5,7 +5,7 @@
 
 ## 1. Lát K — trên nhánh `feat/ai-90`, sau SPEC-INV-90
 
-**Luật chung:** mỗi nợ một commit, test đỏ trước. Test xanh ngay (Gói 4 có thể đã sửa) ⟹ GAP (d), giữ test, sang nợ kế. **Không thêm từ vào danh sách từ** (`D24-36`). Sau commit cuối chạy lại năm tệp `test/fixtures/ai-g4-fix/*.json` và 59 ca `test/fixtures/ai-inv-90/vd.json`: mọi ca cũ phải giữ kết quả. Làm #152 trước, vì nó không được đổi kết quả nào. **Không thêm tệp vào gốc `invoice-reading/`**: đã đủ 25 sau T0 của PLAN-INV-90. Tên hàm ở bảng dưới lấy lúc trước PLAN-INV-90; gói đó chuyển `stripSign`, `numberOf`, `vndGroupedNumberOf` sang `invoice-number.policy.ts`.
+**Luật chung:** mỗi nợ một commit, test đỏ trước. Test xanh ngay (Gói 4 có thể đã sửa) ⟹ GAP (d), giữ test, sang nợ kế. **Không thêm từ vào danh sách từ** (`D24-36`). Sau commit cuối chạy lại năm tệp `test/fixtures/ai-g4-fix/*.json` và 63 ca `test/fixtures/ai-inv-90/vd.json`: mọi ca cũ phải giữ kết quả. Làm #152 trước, vì nó không được đổi kết quả nào. **Không thêm tệp vào gốc `invoice-reading/`**: đã đủ 25 sau T0 của PLAN-INV-90. Tên hàm ở bảng dưới lấy lúc trước PLAN-INV-90; gói đó chuyển `stripSign`, `numberOf`, `vndGroupedNumberOf` sang `invoice-number.policy.ts`.
 
 | Nợ | Tệp | Việc |
 | --- | --- | --- |
