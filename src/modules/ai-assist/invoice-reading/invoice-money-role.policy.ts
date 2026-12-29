@@ -50,6 +50,8 @@ function moneyMatches(source: string, text: string | undefined) {
   return forms.flatMap((form) => [...source.matchAll(numberPattern(form))]);
 }
 
+const PLAIN_INT_1_TO_5 = /^\d{1,5}$/u;
+
 function moneyRows(raw: InvoiceParsedV2['lines'][number], sourceText: string) {
   const description = fold(raw.description?.text.trim() ?? '', true);
   return sourceText.split(/\r?\n/u).flatMap((sourceLine) => {
@@ -57,12 +59,38 @@ function moneyRows(raw: InvoiceParsedV2['lines'][number], sourceText: string) {
     const start = source.indexOf(description);
     if (start < 0) return [];
     const after = start + description.length;
-    const matches = (text: string | undefined) => moneyMatches(source, text).filter((m) => m.index >= after);
-    const prices = matches(raw.unitPrice?.text.trim());
-    const amounts = matches(raw.amount?.text.trim());
+    const allPrices = moneyMatches(source, raw.unitPrice?.text.trim());
+    const allAmounts = moneyMatches(source, raw.amount?.text.trim());
+    const prices = allPrices.filter((m) => m.index >= after);
+    const amounts = allAmounts.filter((m) => m.index >= after);
+    const quantities = raw.quantity?.text.trim()
+      ? [...source.matchAll(numberPattern(raw.quantity.text.trim()))]
+      : [];
     // shortcut: wrapped rows have no same-line money evidence; keep their existing review behavior.
-    return prices.length || amounts.length ? [{ prices, amounts }] : [];
+    return prices.length || amounts.length ? [{ prices, amounts, allPrices, allAmounts, quantities }] : [];
   });
+}
+
+function hasMultiplicationProof(
+  raw: InvoiceParsedV2['lines'][number],
+  line: MoneyLine,
+  rows: ReadonlyArray<{ allPrices: unknown[]; allAmounts: unknown[]; quantities: unknown[] }>,
+): boolean {
+  if (
+    line.quantity.status !== 'VERIFIED' ||
+    line.unitPrice.status !== 'VERIFIED' ||
+    line.amount.status !== 'VERIFIED' ||
+    line.quantity.value === null ||
+    line.unitPrice.value === null ||
+    line.amount.value === null
+  ) {
+    return false;
+  }
+  const rawQty = raw.quantity?.text.trim() ?? '';
+  const rawPrice = raw.unitPrice?.text.trim() ?? '';
+  if (!PLAIN_INT_1_TO_5.test(rawQty) || PLAIN_INT_1_TO_5.test(rawPrice)) return false;
+  if (!new Prisma.Decimal(line.quantity.value).times(line.unitPrice.value).equals(line.amount.value)) return false;
+  return rows.some((row) => row.quantities.length > 0 && row.allPrices.length > 0 && row.allAmounts.length > 0);
 }
 
 function canReviewMoney(raw: InvoiceParsedV2['lines'][number], line: MoneyLine): boolean {
@@ -86,6 +114,7 @@ export function applyMoneyRoleEvidence(
   if (!amount && line.quantity.status === 'VERIFIED' && line.quantity.value === '1') return;
   if (rows.some(({ prices, amounts }) => prices.some((p) => amounts.some((a) => p.index + p[0].length <= a.index))))
     return;
+  if (hasMultiplicationProof(raw, line, rows)) return;
   line.unitPrice = ambiguous(line.unitPrice);
   if (amount && line.amount.status === 'VERIFIED' && rows.every(({ amounts }) => amounts.length === 0))
     line.amount = ambiguous(line.amount);

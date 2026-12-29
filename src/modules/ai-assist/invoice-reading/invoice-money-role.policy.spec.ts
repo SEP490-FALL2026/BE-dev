@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
-import { mapInvoice } from './invoice-span.policy';
+import { mapInvoice, type InvoiceLocale } from './invoice-span.policy';
 
 const span = (text: string) => ({ text });
 const invoice = (sourceText: string, amount: string | null = '160.00'): InvoiceParsedV2 => ({
@@ -113,4 +114,70 @@ describe('invoice money column roles', () => {
     expect(mapped.lines[0].unitPrice).toEqual({ status: 'NEEDS_CHECK', value: '80', reason: 'OCR' });
     expect(mapped.lines[0].amount).toEqual({ status: 'NEEDS_CHECK', value: '160', reason: 'OCR' });
   });
+});
+
+describe('invoice INV-90 rule 6 multiplication evidence (VD-6a..6d)', () => {
+  const vd = JSON.parse(readFileSync('test/fixtures/ai-inv-90/vd.json', 'utf8')) as {
+    invoice: Array<{
+      id: string;
+      locale: InvoiceLocale;
+      textSource: 'PDF_TEXT' | 'OCR';
+      businessDate: string;
+      sourceText: string;
+      header: Record<string, string | null>;
+      lines: Array<Record<string, string | null>>;
+      taxLines: Array<Record<string, string | null>>;
+      expect: Record<string, [string | null, string, string?]>;
+      signConflict?: boolean;
+      repairs?: Array<[string, string | null]>;
+    }>;
+  };
+  const rule6Cases = vd.invoice.filter((c) => /^VD-6/u.test(c.id));
+  const toSpan = (text: string | null) => (text === null ? null : { text });
+  const getAt = (root: unknown, path: string): unknown =>
+    path.split('.').reduce<unknown>((cur, key) => (cur as Record<string, unknown>)[key], root);
+
+  for (const c of rule6Cases) {
+    it(`${c.id} maps invoice per SPEC-INV-90`, () => {
+      const mapped = mapInvoice(
+        {
+          sourceText: c.sourceText,
+          pageCount: 1,
+          textTruncated: false,
+          header: {
+            vendorInvoiceNumber: toSpan(c.header.vendorInvoiceNumber),
+            issuedOn: toSpan(c.header.issuedOn),
+            sellerName: null,
+            currency: toSpan(c.header.currency),
+            subtotal: toSpan(c.header.subtotal),
+            taxTotal: toSpan(c.header.taxTotal),
+            total: toSpan(c.header.total),
+            taxLines: c.taxLines.map((t) => ({
+              label: toSpan(t.label),
+              rate: toSpan(t.rate),
+              amount: toSpan(t.amount),
+            })),
+          },
+          lines: c.lines.map((l) => ({
+            description: toSpan(l.description),
+            quantity: toSpan(l.quantity),
+            unitPrice: toSpan(l.unitPrice),
+            amount: toSpan(l.amount),
+            period: toSpan(l.period),
+          })),
+        },
+        c.locale,
+        c.businessDate,
+        c.textSource,
+      );
+      for (const [path, [value, status, reason]] of Object.entries(c.expect)) {
+        const actual = getAt(mapped, path);
+        expect(actual).toEqual(reason !== undefined ? { value, status, reason } : { value, status });
+      }
+      if (c.signConflict !== undefined) expect(mapped.signConflict === true).toBe(c.signConflict);
+      if (c.repairs !== undefined) {
+        expect(mapped.repairs ?? []).toEqual(c.repairs.map(([path, text]) => ({ path, text })));
+      }
+    });
+  }
 });

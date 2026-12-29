@@ -234,4 +234,37 @@ describe('invoice B3 VD-8..VD-12 (SPEC 0.4 §4.4)', () => {
       expect.any(Function),
     );
   });
+
+  it('VD-7c keeps vi pass when rule 6 verifies unitPrice and en pass yields a different unitPrice', () => {
+    const parsed = {
+      sourceText: 'USD\nQty Description Amount Unit price\n8 Team seat 44.800.000 5.600.000',
+      pageCount: 1,
+      textTruncated: false,
+      header: {
+        vendorInvoiceNumber: null,
+        issuedOn: null,
+        sellerName: null,
+        currency: { text: 'USD' },
+        subtotal: null,
+        taxTotal: null,
+        total: null,
+      },
+      lines: [
+        {
+          description: { text: 'Team seat' },
+          quantity: { text: '8' },
+          unitPrice: { text: '5.600.000' },
+          amount: { text: '44.800.000' },
+          period: null,
+        },
+      ],
+    };
+    const vi = mapInvoice(parsed, 'vi', '2026-12-15');
+    const en = mapInvoice(parsed, 'en', '2026-12-15');
+    expect(vi.lines[0].unitPrice).toEqual({ status: 'VERIFIED', value: '5600000' });
+    expect(en.lines[0].unitPrice).toEqual({ status: 'NEEDS_CHECK', value: null, reason: 'AMBIGUOUS' });
+    expect(canPreferSecondPass(vi, en)).toBe(false);
+    const enDiff = { ...en, lines: [{ ...en.lines[0], unitPrice: { status: 'VERIFIED' as const, value: '5.6' } }] };
+    expect(canPreferSecondPass(vi, enDiff)).toBe(false);
+  });
 });
