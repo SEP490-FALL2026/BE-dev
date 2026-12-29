@@ -23,6 +23,7 @@ export interface LayoutResult {
   layout: InvoiceLayout[];
   classified: Array<{ line: ReadingLine; kind: LineKind }>;
   quantity?: number;
+  quantityNeedsCheck?: boolean;
   unitPrice?: { amount: string; currency: string; derived: boolean; needsCheck?: boolean };
   reasons: PrefillReason[];
   warnings: PrefillWarning[];
@@ -203,7 +204,12 @@ function resolveSubscriptionD2(planLines: readonly ReadingLine[], currency: stri
   const qtys = planLines.map((l) => positiveIntOf(l.quantity.value));
   if (qtys.some((q) => q === undefined)) return { mixed: true };
   const sum = qtys.reduce<number>((acc, q) => acc + (q ?? 0), 0);
-  return { quantity: sum, unitPrice: { ...firstPrice, needsCheck: prices.some((p) => p?.needsCheck) }, mixed: false };
+  return {
+    quantity: sum,
+    quantityNeedsCheck: planLines.some((l) => l.quantity.status === 'NEEDS_CHECK'),
+    unitPrice: { ...firstPrice, needsCheck: prices.some((p) => p?.needsCheck) },
+    mixed: false,
+  };
 }
 
 function resolveTargetD2(
@@ -223,6 +229,7 @@ function resolveTargetD2(
   if (!isValidPlanLine(only)) return { mixed: false };
   return {
     quantity: positiveIntOf(only.quantity.value),
+    quantityNeedsCheck: only.quantity.status === 'NEEDS_CHECK',
     unitPrice: currency ? deriveUnitPrice(only, currency) : undefined,
     mixed: false,
   };
@@ -266,12 +273,13 @@ function resolveQuantityAndPrice(
   currency: string | null,
   reasons: PrefillReason[],
   warnings: PrefillWarning[],
-): Pick<LayoutResult, 'quantity' | 'unitPrice'> {
+): Pick<LayoutResult, 'quantity' | 'quantityNeedsCheck' | 'unitPrice'> {
   if (planLines.length === 1) {
     const [only] = planLines;
     if (!isValidPlanLine(only)) return {};
     return {
       quantity: positiveIntOf(only.quantity.value),
+      quantityNeedsCheck: only.quantity.status === 'NEEDS_CHECK',
       unitPrice: currency ? deriveUnitPrice(only, currency) : undefined,
     };
   }
@@ -281,13 +289,14 @@ function resolveQuantityAndPrice(
         ? resolveSubscriptionD2(planLines, currency)
         : resolveTargetD2(planLines, target.targetPlanName, currency);
     if (d2.mixed) addIf(reasons, 'MIXED_LINES');
-    return { quantity: d2.quantity, unitPrice: d2.unitPrice };
+    return { quantity: d2.quantity, quantityNeedsCheck: d2.quantityNeedsCheck, unitPrice: d2.unitPrice };
   }
   if (prorationLines.length > 0) {
     const [first] = prorationLines;
     if (target.kind === 'SUBSCRIPTION') addIf(warnings, 'SEAT_PURCHASE_LIKELY');
     return {
       quantity: positiveIntOf(first.quantity.value),
+      quantityNeedsCheck: first.quantity.status === 'NEEDS_CHECK',
       unitPrice:
         currency && first.unitPrice.value !== null
           ? {
@@ -314,7 +323,7 @@ export function layoutOf(
   const warnings: PrefillWarning[] = [];
   const planLines = classified.filter((c) => c.kind === 'PLAN').map((c) => c.line);
   const prorationLines = classified.filter((c) => c.kind === 'PRORATION').map((c) => c.line);
-  const { quantity, unitPrice } = resolveQuantityAndPrice(
+  const { quantity, quantityNeedsCheck, unitPrice } = resolveQuantityAndPrice(
     planLines,
     prorationLines,
     target,
@@ -322,5 +331,5 @@ export function layoutOf(
     reasons,
     warnings,
   );
-  return { layout, classified, quantity, unitPrice, reasons, warnings };
+  return { layout, classified, quantity, quantityNeedsCheck, unitPrice, reasons, warnings };
 }

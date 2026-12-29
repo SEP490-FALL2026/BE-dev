@@ -160,7 +160,7 @@ Thứ tự chuẩn trong mọi transaction nhiều bảng là **tác vụ → Re
 
 **Khóa bằng chứng usage theo người (`usage-evidence:<applicationId>:<employeeId>`, `pg_advisory_xact_lock`, sắp theo chuỗi tăng dần):** khóa này **không** thuộc tầng 0; hai luồng `usage`/`optimization` giữ nó tới hết giao dịch ngoài theo đúng thứ tự:
 
-- **Nhận lô collector (`AiUsageBatchService` → `UsageCollectorListener`):** `device_registrations` `FOR SHARE` → `ai_usage_days` → `device_credentials` (`recordAccepted`) → `usage-evidence:<applicationId>:<employeeId>` (**ngoài** savepoint `rules.fenced`, giữ tới khi giao dịch batch COMMIT kể cả khi phần luật hoàn tác savepoint) → `ghost_seat_recommendations` (`GhostSeatRepo.lockMany` một lần theo `id` tăng dần).
+- **Nhận lô collector (`AiUsageBatchService` → `UsageCollectorListener`):** `device_registrations` `FOR SHARE` → `ai_usage_days` → `ai_usage_account_days` (xếp tăng dần theo `(tool, usage_date, account_ref)`) → `device_credentials` (`recordAccepted`) → `usage-evidence:<applicationId>:<employeeId>` (đúng tập cặp bị ảnh hưởng sau gộp, xếp tăng dần, **ngoài** savepoint `rules.fenced`, giữ tới khi giao dịch batch COMMIT kể cả khi phần luật hoàn tác savepoint) → `ghost_seat_recommendations` (`GhostSeatRepo.lockMany` một lần theo `id` tăng dần).
 - **Lượt quét tuần `G3`/`G4` (`UsageRulesSeatService`):** `usage-evidence:<applicationId>:<employeeId>` (đầu giao dịch từng seat, **trước** `judge` và trước mọi khóa khuyến nghị; đọc lại `UsageEvidenceApi.evidenceFor` ngay sau khi có khóa) → `ghost_seat_recommendations` → `ghost_seat_seat_states`. Lượt tuần không khóa ba thứ đầu của luồng nhận lô nên không tạo vòng chờ.
 
 ## Kiểm tra

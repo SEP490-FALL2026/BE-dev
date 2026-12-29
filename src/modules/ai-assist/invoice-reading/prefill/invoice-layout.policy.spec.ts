@@ -182,4 +182,29 @@ describe('invoice-layout.policy (B4)', () => {
     );
     expect(diacriticSamples.length).toBeGreaterThanOrEqual(2);
   });
+
+  it('sets quantityNeedsCheck when a single PLAN line or summed D2 subscription line has NEEDS_CHECK quantity', () => {
+    const lineA = {
+      description: { status: 'VERIFIED' as const, value: 'Plan A' },
+      quantity: { status: 'VERIFIED' as const, value: '2' },
+      unitPrice: { status: 'VERIFIED' as const, value: '100000' },
+      amount: { status: 'VERIFIED' as const, value: '200000' },
+      period: { status: 'NOT_FOUND' as const, value: null },
+      subscriptionLineId: '00000000-0000-4000-8000-000000000001',
+    };
+    const lineB = {
+      description: { status: 'VERIFIED' as const, value: 'Plan B' },
+      quantity: { status: 'NEEDS_CHECK' as const, value: '3', reason: 'AMBIGUOUS' as const },
+      unitPrice: { status: 'VERIFIED' as const, value: '100000' },
+      amount: { status: 'VERIFIED' as const, value: '300000' },
+      period: { status: 'NOT_FOUND' as const, value: null },
+      subscriptionLineId: '00000000-0000-4000-8000-000000000002',
+    };
+    const single = layoutOf([lineB], { kind: 'REQUEST' }, { ...baseCtx, currency: 'VND', hasTax: false });
+    expect(single.quantity).toBe(3);
+    expect(single.quantityNeedsCheck).toBe(true);
+    const summed = layoutOf([lineA, lineB], { kind: 'SUBSCRIPTION' }, { ...baseCtx, currency: 'VND', hasTax: false });
+    expect(summed.quantity).toBe(5);
+    expect(summed.quantityNeedsCheck).toBe(true);
+  });
 });

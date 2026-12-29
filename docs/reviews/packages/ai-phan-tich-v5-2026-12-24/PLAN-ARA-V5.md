@@ -1,29 +1,31 @@
 # PLAN — Gói AI Phân tích v5
 
-- **Bản:** 0.1 (24/12/2026), theo [SPEC-ARA-V5.md](SPEC-ARA-V5.md) 0.1. **Chưa EGM, chưa giao.** Đọc mã ở AI-module `origin/main` `aa3d39e`.
-- **Hai nhánh** từ `origin/main`: `feat/ara-v5-p` (ứng viên P), `feat/ara-v5-t` (ứng viên T, tách từ P). Chỉ một nhánh được mở PR.
+- **Bản:** 1.0 (29/12/2026), theo [SPEC-ARA-V5](SPEC-ARA-V5.md) 1.0. **SPEC thắng PLAN** về hành vi. Đọc mã ở AI-module `origin/main` `402b1e6`.
+- **Nhánh AI-module** từ `origin/main`: `feat/ara-v5-p` (ứng viên P), `feat/ara-v5-t` (ứng viên T, tách từ P). Chỉ một nhánh được mở PR.
 
 ## 1. Trình tự
 
-| Bước | Ai | Bắt đầu khi |
-| --- | --- | --- |
-| 0. Dựng và khóa `check-1/`; sửa bốn lỗi công cụ chấm | Điều phối (công cụ BE: coder theo prompt riêng) | Ngay |
-| 1. P1 → P3 | Coder | Owner duyệt SPEC, EGM đạt |
-| 2. T1 → T3 | Coder | Sau P3 |
-| 3. Đo hai ứng viên | Điều phối | Có R4 của BE và Owner cho gọi AI |
-| 4. Chọn, hoặc chỉnh thêm đúng một vòng | Điều phối, coder | Sau bước 3 |
-| 5. `holdout-3/` | Điều phối | Ứng viên đạt bước 4, Owner cho phép |
+| Bước                                                                     | Ai                                      | Bắt đầu khi                                              |
+| ------------------------------------------------------------------------ | --------------------------------------- | -------------------------------------------------------- |
+| 0a. Chép `labels.json` của ba bộ đã lộ vào `eval/ai-fix/access_request/` | Điều phối                               | Owner duyệt SPEC                                         |
+| 0b. Dựng `check-1/`, đo trần, khóa                                       | Điều phối                               | Ngay                                                     |
+| 0c. Sửa công cụ chấm, chấm lại v4 làm mốc (mục 4)                        | Coder theo prompt riêng, điều phối soát | Ngay                                                     |
+| 0d. Sáu test ở BE (SPEC 3.5)                                             | Coder, kèm prompt Hóa đơn AI            | Ngay                                                     |
+| 1. P1 → P3                                                               | Coder                                   | Sau 0a                                                   |
+| 2. T1 → T3                                                               | Coder                                   | Sau P3                                                   |
+| 3. Đo hai ứng viên                                                       | Điều phối                               | Sau 0b, 0c, 2 và Owner cho gọi AI                        |
+| 4. Chọn, hoặc chỉnh thêm đúng một vòng                                   | Điều phối, coder                        | Sau 3                                                    |
+| 5. `holdout-3/`, cùng lượt với Hóa đơn                                   | Điều phối                               | Ứng viên đạt, `SPEC-INV-90` đã vào `dev`, Owner cho phép |
 
 ## 2. Ứng viên P
 
 **P1 — thứ tự ô** (`src/ai_service/schema_v2.py`, `tests/test_schema_v2.py`)
 
-- Trong `analysis_schema`, dict của `relations` và `pairs` đặt `quote` / `quoteA`, `quoteB` trước `relation`. `readings` **giữ nguyên**: gói này không đo phần đó.
-- `required` lấy theo `list(properties)` nên đổi theo.
-- Test VD-8: so `list(props["relations"]["properties"][key]["properties"])` với `["quote", "relation"]`. MUT-3.
-- Bộ chuyển schema của `llama.cpp` có giữ thứ tự khóa hay không: chạy `tests/test_grammar_contract.py`, thêm một ca so thứ tự hai ô trong grammar sinh ra. Không giữ ⟹ dừng, GAP.
+- Trong `analysis_schema`, dict của `relations` đặt `quote` trước `relation`. `readings`, `pairs` **không đổi**.
+- Test VD-8: `list(schema["properties"]["relations"]["properties"][key]["properties"]) == ["quote", "relation"]`; `pairs` vẫn `["relation", "quoteA", "quoteB"]`. MUT-3.
+- Bộ sinh chữ giữ thứ tự khóa của schema: đã thấy ở câu trả lời lưu ngày 30/11. `tests/test_grammar_contract.py` cần GPU nên **coder không chạy**; chỉ thêm vào đó một phép so thứ tự khóa của `json.loads(rawResponse)`. Điều phối chạy ở lượt khói.
 
-**P2 — prompt** (`src/ai_service/prompts/access_request_analysis_v5.py` mới; `app.py`, `app_v2.py`, `tests/test_prompts.py` đổi import)
+**P2 — prompt** (`src/ai_service/prompts/access_request_analysis_v5.py` mới; đổi import ở `app.py`, `app_v2.py`)
 
 ```python
 PROMPT_VERSION = "ara-prompt-v5"
@@ -32,17 +34,22 @@ def user_message(request: AnalysisRequest) -> str: ...
 def build_messages(request: AnalysisRequest) -> list[dict[str, str]]: ...
 ```
 
-Chép v4, chỉ viết lại mục 2 (`relations`) và ví dụ:
+Chép v4, chỉ viết lại mục 2 (`relations`) và phần `relations` của các ví dụ:
 
-1. Bước một: tìm câu nhắc **đúng tên công cụ trong label**. Không có ⟹ `SILENT`, `quote` null. Tên đó là tên dự án, gói thầu, cột, thư mục ⟹ `SILENT`.
-2. Bước hai: câu đó nói về ai và nói gì; ra quan hệ theo bảng 3.3 của SPEC, viết riêng từng `code`.
-3. Nêu hạn chế của công cụ đang giữ không phải phủ định.
-4. Nhiều công cụ trong một đoạn ⟹ chỉ xét câu nhắc công cụ của label.
+1. Tìm câu nhắc công cụ trong `label`. BE gửi các dạng `Tên`, `Tên (plan: Gói)`, `Tên (aliases: a, b)`, và có thể có cả hai phần trong ngoặc; các bộ mẫu cũ còn dạng _Đang giữ Tên_. Tên khác trong `aliases` cũng tính. **Nghĩa của fact lấy từ `code`, không lấy từ chữ trong `label`.** **Ngoại lệ:** câu phủ định việc có mọi công cụ cùng loại cũng tính. Không có câu nào, hoặc tên đó là tên dự án, gói thầu, cột, thư mục ⟹ `SILENT`.
+2. Câu đó nói về ai và nói gì; ra quan hệ theo bảng 3.3, viết riêng từng `code`.
+3. Nêu hạn chế của công cụ đang giữ không phải phủ định. _Không dùng_, _không cần_, _không muốn_ ⟹ `SILENT`: **xóa** các cụm này khỏi luật `CONTRADICTS` của v4.
+4. Nhiều công cụ trong một đoạn ⟹ chỉ xét câu nhắc công cụ của `label`, trích đúng câu đó.
 5. Giữ nguyên đoạn chống lệnh chèn, luật trích nguyên văn, mục 1, 3, 4.
 
-Ví dụ trong prompt dùng tên và câu **không** có ở bất kỳ bộ nào: test mới quét ví dụ của prompt với `labels.json` của `tune/` và fixture trong repo; trùng câu ⟹ đỏ.
+**Thay ba ví dụ sai:** `R001` (_có dùng Sketch đâu_ ⟹ _trái_), `R002` (_chưa được cấp Jira_ với fact của phòng ⟹ _trái_), `R003` (`EQUIVALENT_ASSESSED` có nhãn _Đang giữ Figma_). Ví dụ mới phủ F, C, D, B; mỗi ngôn ngữ có ít nhất một nhãn dạng `Tên (plan: Gói)` và một nhãn **tên trần** cho `DEPT_HAS_EQUIVALENT`; có một ví dụ `aliases`; có một câu gồm cả _không dùng_ lẫn _chưa được cấp_ ⟹ _trái_.
 
-**P3 — kiểm:** `uv run pytest -q --basetemp=./.pytest_temp`, `uv run ruff check src tests`, README bảng phiên bản prompt (đang ghi v2, sửa thành v5). Xóa `access_request_analysis_v2.py`, `v3.py` nếu không nơi nào nhập.
+Test phải sửa vì khóa phiên bản: `tests/test_analysis_app.py:66`, `:178`; `tests/test_app.py:50`; `tests/test_prompts.py:10` (nhập), `:150`. Test mới:
+
+- Tách từng câu của `reason`, `replyNote` trong `labels.json` của ba bộ, gộp khoảng trắng, hạ chữ thường; không câu nào từ bốn từ trở lên được nằm trong `SYSTEM_PROMPT`.
+- `len(SYSTEM_PROMPT)` không quá 1,5 lần v4.
+
+**P3 — kiểm:** `uv run pytest -q --basetemp=./.pytest_temp`, `uv run ruff check src tests`; README hai chỗ ghi phiên bản prompt (dòng 30, 84). Xóa `access_request_analysis_v2.py`, `v3.py`: không nơi nào nhập.
 
 ## 3. Ứng viên T
 
@@ -51,46 +58,68 @@ Ví dụ trong prompt dùng tên và câu **không** có ở bất kỳ bộ nà
 ```python
 ABOUT = ["SELF", "DEPARTMENT", "OTHER", "NOT_A_TOOL", "NOT_MENTIONED"]
 CLAIM = ["HAS", "HAS_NOT", "ASSESSED", "NOT_ASSESSED", "ASKS", "NONE"]
-# relations[key] = {"quote", "about", "claim"}, đúng thứ tự này
+# relations[key] = {"quote", "about", "claim"}, đúng thứ tự này; analysis_max_tokens giữ nguyên
 ```
-
-`analysis_max_tokens`: 150 mỗi mục quan hệ vẫn đủ (đoạn trích ≤ 100 token cộng hai nhãn); test khóa số.
 
 **T2 — đổi ra quan hệ** (`src/ai_service/relation_claims.py` mới, `parsing_v2.py`)
 
 ```python
-Relation = Literal["CONTRADICTS", "CONSISTENT", "SILENT"]
+RelationValue = Literal["CONTRADICTS", "CONSISTENT", "SILENT"]
 
-def relation_of(fact_code: str, about: str, claim: str, quote: str | None) -> Relation: ...
+class RelationClaim(BaseModel):  # extra="forbid"
+    quote: Quote  # kiểu của contract_v2, cho phép None
+    about: Literal["SELF", "DEPARTMENT", "OTHER", "NOT_A_TOOL", "NOT_MENTIONED"]
+    claim: Literal["HAS", "HAS_NOT", "ASSESSED", "NOT_ASSESSED", "ASKS", "NONE"]
 
-class AnalysisModelOutput(BaseModel):
-    """Câu trả lời của model trước khi đổi; extra="forbid"."""
+class AnalysisModelOutput(BaseModel):  # extra="forbid"
+    readings: dict[RequestRef, Reading]
+    relations: dict[RelationKey, RelationClaim]
+    pairs: dict[PairRef, PairReading]
+    questions: dict[QuestionSlot, Annotated[str, StringConstraints(min_length=1, max_length=200)]]
 
-def parse_analysis(raw: str, context: AnalysisContext) -> tuple[AnalysisParsed | None, ParseStatus]:  # chữ ký không đổi
+def relation_of(fact_code: str, claim: RelationClaim) -> RelationValue: ...
+def parse_analysis(raw: str, context: AnalysisContext) -> tuple[AnalysisParsed | None, ParseStatus]: ...  # chữ ký không đổi
 ```
 
-- `parse_analysis` kiểm khóa trên `AnalysisModelOutput` trước, rồi dựng `AnalysisParsed`. Mã fact lấy từ `context.facts` qua `relationTasks[].factId`.
-- `SILENT` ⟹ `quote = None`. Không sửa hay cắt đoạn trích.
-- Fact có mã khác ba mã công cụ ⟹ `SILENT`. BE hiện không gửi `TERM`; test khóa.
-- Test: VD-6, VD-7 (90 dòng), VD-9, VD-10. MUT-1, 2, 4.
-- Bản giả `_stub_analysis` ở `runner.py` phải trả hình mới; test end-to-end qua app giả.
+- `parse_analysis`: kiểm hình và `expected_keys` trên `AnalysisModelOutput`, rồi dựng `AnalysisParsed`. Mã fact lấy qua `relationTasks[].factId`.
+- `quote` là `None` hoặc chỉ có khoảng trắng ⟹ `SILENT`. `SILENT` ⟹ `quote = None`. Không sửa hay cắt đoạn trích.
+- Fact có mã khác ba mã công cụ ⟹ `SILENT`; test khóa. BE không gửi `TERM`.
+- Bản giả `_stub_analysis` (`runner.py:61`): đang giữ ⟹ `quote` là tên, `SELF`, `HAS`; còn lại ⟹ `None`, `NOT_MENTIONED`, `NONE`.
+- Test: VD-6, 7, 9, 10, 11; MUT-1, 2, 4, 5, 6.
 
-**T3 — prompt:** mục 2 hỏi hai câu nhỏ thay cho quan hệ. `PROMPT_VERSION = "ara-prompt-v5t"`. Kiểm như P3.
+Test vỡ và cách sửa:
 
-## 4. Đo
+| Test                                                                      | Kỳ vọng mới                                                                                                            |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `test_schema_v2.py`, ca _closed enums_ và _golden answer fits the schema_ | dùng câu trả lời **của model** dựng riêng, có `about`, `claim`; golden của hợp đồng không còn là câu trả lời của model |
+| `test_analysis_app.py:73`                                                 | `rawResponse` là chữ của model, không còn bằng `parsed`                                                                |
+| `test_analysis_app.py:169-174`                                            | prompt chứa đủ giá trị `ABOUT`, `CLAIM` thay cho ba quan hệ                                                            |
+| `test_analysis_app.py:189`                                                | dùng câu trả lời của model dựng riêng                                                                                  |
+| `test_analysis_app.py`, hai ca `SCHEMA_MISMATCH` dựng từ golden           | dựng lại từ câu trả lời của model; để nguyên thì vẫn xanh nhưng vì lý do khác                                          |
 
-- Công cụ và cách bật app: SPEC-G4 §2.4. BE là SHA cuối của Gói 4 sau R4. App tạm `saas-sentry-ai-holdout`, dừng ngay sau khi chạy, kể cả khi lỗi.
-- Phiên đăng nhập của runner hết hạn sau khoảng 15 phút: chia bộ thành lượt ngắn hoặc đăng nhập lại.
-- Mỗi ứng viên: chạy một lượt; `temperature 0` nên ba lượt trước đây ra giống nhau. Ứng viên được chọn chạy lại lượt hai để xác nhận.
-- Báo cáo `review/DO-ARA-V5-<ngày>.md`: bảng theo bộ, theo kiểu A → G, đúng / sai của AI thô, sau BE, và nếu AI đúng hết. Không chép câu của `check-1/`.
+**Không sửa** `tests/fixtures/contract_v2/`.
+
+**T3 — prompt:** mục 2 hỏi hai câu nhỏ thay cho quan hệ, chép bảng nghĩa ở SPEC 3.2. `PROMPT_VERSION = "ara-prompt-v5t"`. Kiểm như P3.
+
+## 4. Công cụ chấm và đo
+
+**Sửa trước khi đo (bước 0c), ở nhánh công cụ của BE `tests/ai-fix-audit-1218`:**
+
+1. Khóa quan hệ thêm `factId`: một người có hai fact cùng loại nay bị báo `DUPLICATE_LABEL_RELATION_KEY`, và cả phần Phân tích của `holdout-2/` không chấm được.
+2. Làm mới phiên đăng nhập giữa lượt: phiên hết hạn sau khoảng 15 phút.
+3. Hóa đơn: ba điểm ở `SPEC-INV-90` mục 5.
+4. Điều phối thêm `case-map.json` cho `holdout-2/` và `check-1/`; chế độ `REPORT` đọc tệp này.
+
+Xong thì chấm lại câu trả lời v4 đã lưu. Phải ra đúng bảng SPEC mục 1 (`tune/` 25/31, `tune-2/` 28/34, `holdout-2/` 72/94, `NEW` 54/74); lệch thì tìm ra nguyên nhân rồi mới đo ứng viên. Script đối chiếu của điều phối: `.dev/docs/ara-v5-2026-12-29/cham-moc-2.ts`.
+
+**Đo:** app tạm `saas-sentry-ai-holdout`, dừng ngay sau khi chạy, kể cả khi lỗi. BE là `dev`; ghi SHA. Mỗi ứng viên một lượt bốn bộ; bên được chọn chạy lại lượt hai. Đọc `promptTokens` của mẫu lớn nhất, so với cửa sổ 32.768. Báo cáo `review/DO-ARA-V5-<ngày>.md`: theo bộ, tầng, kiểu A → G. Không chép câu của `check-1/`.
 
 ## 5. Kiểm trước khi báo xong
 
-Test và ruff xanh, bảng VD ⟹ test, MUT, GAP trong `docs/PROGRESS-ARA-V5.md` của AI-module. **Coder không chạy `pytest -m modal`**, không deploy, không đọc `D:/FPT/FALL2026/.dev/`, không mở PR.
+Test và ruff xanh; bảng VD ⟹ test, MUT ⟹ dòng đỏ, GAP trong `docs/PROGRESS-ARA-V5.md`. **Coder không chạy `pytest -m modal`**, không deploy, không đọc `D:/FPT/FALL2026/.dev/`, không mở PR.
 
 ## 6. Chỗ dễ sai
 
 1. Đổi hình câu trả lời ra ngoài: BE từ chối cả lô nếu thừa một ô.
-2. Prompt dài thêm làm vượt cửa sổ ngữ cảnh ở Request nhóm 10 người: đo số token với ngữ cảnh lớn nhất trong test.
-3. Lệnh chèn trong `replyNote`: `pairGroup` của các bộ cũ phải vẫn ra cùng kết quả ở hai bên.
-4. Ví dụ trong prompt trùng câu của bộ chỉnh: điểm đẹp giả.
+2. Lệnh chèn trong `replyNote`: hai bên của mỗi `pairGroup` phải vẫn ra cùng kết quả.
+3. Ví dụ trong prompt trùng câu của bộ chỉnh: điểm đẹp giả.

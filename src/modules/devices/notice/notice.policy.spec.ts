@@ -1,30 +1,67 @@
-import { addsToolStatusWithoutReacknowledgement } from './notice.policy';
+import { needsReacknowledgement } from './notice.policy';
 
-describe('addsToolStatusWithoutReacknowledgement', () => {
-  it('refuses a version that adds the status of tools and keeps the acknowledgements', () => {
+describe('needsReacknowledgement', () => {
+  it('returns false for the first published version regardless of flags', () => {
+    expect(needsReacknowledgement(null, { includesToolStatus: false, includesAccountIdentity: false })).toBe(false);
+    expect(needsReacknowledgement(null, { includesToolStatus: true, includesAccountIdentity: false })).toBe(false);
+    expect(needsReacknowledgement(null, { includesToolStatus: false, includesAccountIdentity: true })).toBe(false);
+    expect(needsReacknowledgement(null, { includesToolStatus: true, includesAccountIdentity: true })).toBe(false);
+  });
+
+  it('returns true when either collection flag turns from off to on', () => {
     expect(
-      addsToolStatusWithoutReacknowledgement(
-        { includesToolStatus: false },
-        { includesToolStatus: true, requiresReacknowledgement: false },
+      needsReacknowledgement(
+        { includesToolStatus: false, includesAccountIdentity: false },
+        { includesToolStatus: true, includesAccountIdentity: false },
+      ),
+    ).toBe(true);
+    expect(
+      needsReacknowledgement(
+        { includesToolStatus: false, includesAccountIdentity: false },
+        { includesToolStatus: false, includesAccountIdentity: true },
       ),
     ).toBe(true);
   });
 
-  it('accepts it when the holders are asked again, when it was already collected and for the first version', () => {
+  it('returns true when one flag stays on while the other turns from off to on', () => {
     expect(
-      addsToolStatusWithoutReacknowledgement(
-        { includesToolStatus: false },
-        { includesToolStatus: true, requiresReacknowledgement: true },
+      needsReacknowledgement(
+        { includesToolStatus: true, includesAccountIdentity: false },
+        { includesToolStatus: true, includesAccountIdentity: true },
+      ),
+    ).toBe(true);
+    expect(
+      needsReacknowledgement(
+        { includesToolStatus: false, includesAccountIdentity: true },
+        { includesToolStatus: true, includesAccountIdentity: true },
+      ),
+    ).toBe(true);
+  });
+
+  it('returns false when flags stay unchanged or turn from on to off', () => {
+    expect(
+      needsReacknowledgement(
+        { includesToolStatus: false, includesAccountIdentity: false },
+        { includesToolStatus: false, includesAccountIdentity: false },
       ),
     ).toBe(false);
     expect(
-      addsToolStatusWithoutReacknowledgement(
-        { includesToolStatus: true },
-        { includesToolStatus: true, requiresReacknowledgement: false },
+      needsReacknowledgement(
+        { includesToolStatus: true, includesAccountIdentity: true },
+        { includesToolStatus: true, includesAccountIdentity: true },
       ),
     ).toBe(false);
     expect(
-      addsToolStatusWithoutReacknowledgement(null, { includesToolStatus: true, requiresReacknowledgement: false }),
+      needsReacknowledgement(
+        { includesToolStatus: true, includesAccountIdentity: true },
+        { includesToolStatus: true, includesAccountIdentity: false },
+      ),
+    ).toBe(false);
+    expect(
+      needsReacknowledgement(
+        { includesToolStatus: true, includesAccountIdentity: true },
+        { includesToolStatus: false, includesAccountIdentity: false },
+      ),
     ).toBe(false);
   });
 });

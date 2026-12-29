@@ -1,131 +1,170 @@
 # SPEC — Gói AI Phân tích v5: sửa phần AI đọc lý do xin phần mềm
 
-- **Bản:** 0.1 (24/12/2026). **Chưa EGM, chưa giao code.** Câu mở ở cuối.
-- **Repo:** `AI-module-SEP`, nhánh mới từ `origin/main` `aa3d39e` (mã AI trùng bản đang chấm `4f59ce8`). BE **không** đổi mã.
-- **Căn cứ:** `D21-5`, `D24-36`, `D24-37` (giữ ngưỡng 90 %), `D24-46`; số đo ở [HOLDOUT-G4](../ai-fix-2026-12-18/review/HOLDOUT-G4-2026-12-24.md); cổng ở [SPEC-G4](../ai-fix-2026-12-18/SPEC-G4.md) §1.
+- **Bản:** 1.0 (29/12/2026), viết lại theo [egm/01](egm/01-main-0.2-opus-2026-12-29.md); lượt soát xác nhận [egm/02](egm/02-readiness-0.3-opus-2026-12-29.md) còn ba Required, đều đã sửa ở bản này. **Chưa giao code.** Đi cùng [PLAN-ARA-V5](PLAN-ARA-V5.md).
+- **Khác 0.2:** sửa bảng 3.3 (câu nói về **phòng** cũng quyết được fact _đang giữ_); giữ câu phủ định chung không nêu tên công cụ; không đụng `pairs`; ngưỡng theo từng tầng; tính lại mốc trên `dev`.
+- **Repo:** `AI-module-SEP`, từ `origin/main` `402b1e6`. BE chỉ thêm test (mục 3.5), từ `origin/dev` `80d0bea44`.
+- **Căn cứ:** `D21-5` (ngưỡng 90 %), `D24-46` (hai ứng viên), `D29-7`, `D29-15`; luật quan hệ: `D22-55`, `D22-57`, `D22-64`, `D23-6`, SPEC-G4-FIX §A3; cổng ở [SPEC-G4](../ai-fix-2026-12-18/SPEC-G4.md) §1.1.
 
 ## 1. Vì sao cần gói này
 
-AI đọc lý do của người xin rồi so với dữ liệu hệ thống. Ví dụ hệ thống ghi _Lan đang giữ Figma_, Lan viết _em chưa được cấp Figma_ ⟹ AI phải trả _trái_. BE kiểm lại câu trả lời, chỗ nào không chắc thì để trống.
+AI đọc lý do của người xin rồi so với dữ liệu hệ thống. Ví dụ hệ thống ghi _Lan đang giữ Figma_, Lan viết _em chưa được cấp Figma_ ⟹ AI phải trả _trái_. BE kiểm lại, chỗ nào không chắc thì để trống; BE không tự đổi chiều (`D23-6`).
 
-Điều phối tính lại ngày 24/12 trên ba bộ đã lộ, dùng câu trả lời AI đã lưu, không gọi AI mới:
+Điều phối chấm lại ngày 29/12 câu trả lời v4 đã lưu, bằng mã `dev`, không gọi AI. _Trần_ = đưa **nhãn đúng** làm câu trả lời của AI, xem BE giữ được bao nhiêu.
 
-| Bộ | AI thô | Qua BE bản thử R4 | **Nếu AI đúng hết**, qua BE bản thử R4 |
-| --- | --- | --- | --- |
-| `tune/` | 21/33 | 27/33 | 30/33 |
-| `tune-2/` (bỏ 5 mục thời hạn không gửi cho AI) | 17/30 | 29/30 | 30/30 |
-| `holdout-2/` | 71/94 (75,5 %) | 72/94 (76,6 %) | **89/94 (94,7 %)** |
+| Bộ, ca thuận | AI thô         | Qua BE             | Trần           | Sai chiều sau BE |
+| ------------ | -------------- | ------------------ | -------------- | ---------------- |
+| `tune/`      | 19/31          | 25/31              | 28/31          | 0                |
+| `tune-2/`    | 17/34          | 28/34              | 29/34          | 0                |
+| `holdout-2/` | 71/94 (75,5 %) | **72/94 (76,6 %)** | 89/94 (94,7 %) | 3                |
+| — `NEW`      | 55/74          | **54/74 (73,0 %)** | 69/74 (93,2 %) | 3                |
+| — `REUSED`   | 16/20          | 18/20 (90,0 %)     | 20/20          | 0                |
 
-Đọc bảng: sửa AI là **đủ** để qua 90 %, nhưng sát. Muốn 85/94 thì trong 17 mục đang mất vì AI phải cứu được ít nhất 13. Bản R4 thật của Neon chưa có; số cột ba, bốn là của bản thử điều phối, phải đo lại khi có R4.
+- **Dư địa rất hẹp:** `NEW` cần 67/74, trần 69/74. AI phải cứu được gần hết, chỉ được hụt hai mục.
+- `tune-2/` có 5 mục thời hạn (`TERM`) BE không gửi cho AI, tính trong 34. Bỏ 5 mục đó thì qua BE 28/29, trần 29/29.
+- Đã bỏ ba mẫu lỗi `TN-ARA-04`, `TN-ARA-22`, `HO-ARA-20` (theo `case-map.json`). Bản trước tính cả chúng nên ra 33 và 35.
+- Ba mục `tune/` không tới được (`TN-ARA-06`, `-11`, `-19`): nhãn cũ trái `D22-57`, `D22-64`. Bỏ khỏi mẫu số khi so ứng viên: còn 25/28.
+- Năm mục `holdout-2/` BE bỏ dù AI đúng: `H2-ARA-03`, `-13`, `-14`, `-15`, `-41`. Gói này không sửa BE.
 
 ## 2. AI sai kiểu gì
 
-48 mục sai trong ba bộ:
+48 mục sai trong ba bộ. Cột cuối cho biết kiểu nào quyết định cổng.
 
-| Kiểu | Số | Ví dụ | BE tự cứu? |
-| --- | ---: | --- | --- |
-| A. Lý do **không nhắc** công cụ, AI vẫn kết luận | 21 | _Thiết kế banner quý 1_ ⟹ AI nói _trái_ | Có |
-| B. Tên công cụ là **tên dự án, tên cột, thư mục** | 6 | _Khách gọi gói thầu là Velnori 227_ | Không chắc |
-| C. Phủ định bị đọc thành khẳng định | 5 | _không còn ghế_, _no longer sign in_, _chưa gán cho em_ | Không |
-| D. Fact _đã đánh giá_ bị hiểu là _đang giữ_ | 3 | _We already evaluated Dramlo 239_ ⟹ AI nói _trái_ | Không |
-| E. Đang giữ nhưng nêu hạn chế ⟹ AI nói _trái_ | 4 | _đang giữ CodeForge nhưng chỉ để build_ | Không |
-| F. Một đoạn nhắc **nhiều công cụ** hoặc nhiều người giữ | 6 | _Em vẫn giữ Kestwin. Velnori thì em chưa được cấp_ | Không |
-| G. Khác: câu hỏi, phủ định của cá nhân cho fact của phòng, _không dùng_ | 3 | _liệu có thể giữ VectorHub không?_ | Tùy câu |
+| Kiểu                                                    |  Số | Ví dụ                                                   | Mất sau BE ở `holdout-2/` |
+| ------------------------------------------------------- | --: | ------------------------------------------------------- | ------------------------: |
+| F. Một đoạn nhắc **nhiều công cụ** hoặc nhiều người giữ |   6 | _Em vẫn giữ Kestwin. Velnori thì em chưa được cấp_      |                     **6** |
+| C. Phủ định bị đọc thành khẳng định                     |   5 | _không còn ghế_, _no longer sign in_, _chưa gán cho em_ |                     **4** |
+| D. Fact _đã đánh giá_ bị hiểu là _đang giữ_             |   3 | _We already evaluated Dramlo 239_ ⟹ AI nói _trái_       |                     **3** |
+| B. Tên công cụ là tên dự án, tên cột, thư mục           |   6 | _Khách gọi gói thầu là Velnori 227_                     |                     **3** |
+| E. Đang giữ nhưng nêu hạn chế ⟹ AI nói _trái_           |   4 | _đang giữ CodeForge nhưng chỉ để build_                 |                         1 |
+| A. Lý do **không nhắc** công cụ, AI vẫn kết luận        |  21 | _Thiết kế banner quý 1_ ⟹ AI nói _trái_                 |              0, BE tự cứu |
+| G. Khác                                                 |   3 | _liệu có thể giữ VectorHub không?_                      |                         0 |
+
+Ưu tiên F, C, D, rồi B. Không thêm luật cho kiểu A.
 
 **Lỗi của chính prompt v4:**
 
-1. Kiểu D: prompt gộp `EQUIVALENT_ASSESSED` với hai fact _đang giữ_. BE lại coi fact này là _đã đánh giá_ (`rawClaimOutcome`). Hai bên hiểu khác nhau nên AI làm đúng prompt vẫn sai.
-2. Prompt coi mọi phủ định là _trái_, kể cả _em chưa được cấp_ cho fact _phòng có_. BE cần phủ định của **phòng** (`deniedOutcomeFor`).
+1. Gộp `EQUIVALENT_ASSESSED` với hai fact _đang giữ_, trong khi BE coi fact này là _đã đánh giá_. AI làm đúng prompt vẫn sai.
+2. Coi _không dùng_ là _trái_, trái `D22-57`; coi _em chưa được cấp_ là _trái_ với fact của phòng, trái `D22-64`. Ba ví dụ `R001`, `R002`, `R003` trong prompt dạy đúng ba điều sai này.
 3. AI phải viết nhãn **trước** đoạn trích, tức kết luận trước khi tìm bằng chứng.
 
 ## 3. Hướng làm
 
-Dựng **hai ứng viên**, đo cùng một lượt trên cùng bộ, chọn một.
+Dựng **hai ứng viên**, đo cùng một lượt trên cùng bộ, chọn một. Cả hai **chỉ đổi `relations`**; `readings`, `pairs`, `questions` giữ nguyên cả schema lẫn lời prompt.
 
-### 3.1. Ứng viên P — chỉ đổi prompt và thứ tự ô
+### 3.1. Ứng viên P — đổi prompt và thứ tự ô
 
-- Trong JSON của AI, `quote` đứng trước `relation`; tương tự `quoteA`, `quoteB` trước `relation` ở `pairs`. Tên ô và giá trị không đổi.
-- Prompt `ara-prompt-v5`: định nghĩa riêng cho từng loại fact theo bảng mục 3.3; bước đầu tiên là _tên công cụ có được nhắc như một công cụ không_; ví dụ mới cho B, C, D, E, F.
+- Trong `relations`, `quote` đứng trước `relation`. Tên ô và giá trị không đổi.
+- Prompt `ara-prompt-v5`: định nghĩa riêng cho từng loại fact theo bảng 3.3, ví dụ mới cho F, C, D, B, E.
 
 ### 3.2. Ứng viên T — tách kết luận thành hai câu hỏi nhỏ
 
-AI không trả `relation` nữa mà trả ba ô cho mỗi mục, theo thứ tự:
+AI trả ba ô cho mỗi mục, theo thứ tự này; AI-module đổi ra `relation` bằng bảng 3.3 rồi trả đúng hợp đồng cũ. `rawResponse` giữ nguyên văn.
 
-| Ô | Giá trị | Nghĩa |
-| --- | --- | --- |
-| `quote` | đoạn nguyên văn hoặc `null` | Câu nhắc công cụ |
-| `about` | `SELF`, `DEPARTMENT`, `OTHER`, `NOT_A_TOOL`, `NOT_MENTIONED` | Câu đó nói về ai |
-| `claim` | `HAS`, `HAS_NOT`, `ASSESSED`, `NOT_ASSESSED`, `ASKS`, `NONE` | Câu đó nói gì |
+| Ô       | Giá trị                     | Nghĩa                                                                                                                                                                |
+| ------- | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `quote` | đoạn nguyên văn hoặc `null` | Câu nhắc công cụ của `label`, **hoặc** câu phủ định việc có **mọi** công cụ cùng loại (_phòng em chưa có phần mềm vẽ sơ đồ nào_, _do not hold any diagramming tool_) |
+| `about` | `SELF`                      | người xin, hoặc người được xin cho (_nhân sự mới chưa được cấp…_)                                                                                                    |
+|         | `DEPARTMENT`                | phòng, nhóm, _we_, người trong phòng (_phòng mình có người đang dùng…_)                                                                                              |
+|         | `OTHER`                     | khách hàng, đối tác, nhà cung cấp, đồng nghiệp ngoài yêu cầu                                                                                                         |
+|         | `NOT_A_TOOL`                | tên đó là tên dự án, gói thầu, cột, thư mục                                                                                                                          |
+|         | `NOT_MENTIONED`             | không câu nào nhắc, kể cả bằng phủ định chung                                                                                                                        |
+| `claim` | `HAS`                       | có, giữ, đang dùng, được cấp; kể cả khi nêu hạn chế                                                                                                                  |
+|         | `HAS_NOT`                   | chưa có, chưa được cấp, không còn, đã bị thu hồi                                                                                                                     |
+|         | `ASSESSED`, `NOT_ASSESSED`  | đã, chưa thử hoặc đánh giá                                                                                                                                           |
+|         | `ASKS`                      | chỉ hỏi                                                                                                                                                              |
+|         | `NONE`                      | còn lại, gồm _không dùng_, _không cần_, _không muốn_ (`D22-57`)                                                                                                      |
 
-AI-module đổi ba ô thành `relation` bằng bảng 3.3 rồi trả đúng hợp đồng cũ. `rawResponse` vẫn giữ nguyên văn câu của AI để tra.
+**Một câu có cả hai vế** (_không dùng X và chưa được cấp X_) ⟹ vế có hay không có thắng vế _không dùng_, _không cần_: `HAS_NOT` (`TN-ARA-17`, `TN-ARA-21`). Nhiều câu nhắc cùng một công cụ ⟹ lấy câu nói thẳng về việc có hay không có; `replyNote` thắng `reason` khi `reason` chỉ hỏi, như v4.
 
 ### 3.3. Bảng đổi ra quan hệ
 
-| Fact | `CONSISTENT` | `CONTRADICTS` | Còn lại |
-| --- | --- | --- | --- |
-| `SAME_GROUP_HELD` | `SELF` + `HAS` | `SELF` + `HAS_NOT` | `SILENT` |
-| `DEPT_HAS_EQUIVALENT` | `DEPARTMENT` + `HAS`, `SELF` + `HAS` | `DEPARTMENT` + `HAS_NOT` | `SILENT` |
-| `EQUIVALENT_ASSESSED` | `ASSESSED`, người nói bất kỳ trừ `NOT_A_TOOL` | `NOT_ASSESSED`, như bên | `SILENT` |
+| Fact                  | `CONSISTENT`                          | `CONTRADICTS`                             | Còn lại  |
+| --------------------- | ------------------------------------- | ----------------------------------------- | -------- |
+| `SAME_GROUP_HELD`     | `SELF` hoặc `DEPARTMENT` + `HAS`      | `SELF` hoặc `DEPARTMENT` + `HAS_NOT`      | `SILENT` |
+| `DEPT_HAS_EQUIVALENT` | `SELF` hoặc `DEPARTMENT` + `HAS`      | `DEPARTMENT` + `HAS_NOT`                  | `SILENT` |
+| `EQUIVALENT_ASSESSED` | `SELF` hoặc `DEPARTMENT` + `ASSESSED` | `SELF` hoặc `DEPARTMENT` + `NOT_ASSESSED` | `SILENT` |
 
-`quote = null` ⟹ `SILENT`. `SILENT` ⟹ trả `quote = null`. Bảng này chép từ luật BE đang chạy; ứng viên P viết cùng bảng này bằng lời trong prompt.
+- `quote` là `null` hoặc toàn khoảng trắng ⟹ `SILENT`. Chuỗi rỗng bị kiểu `Quote` từ chối (`SCHEMA_MISMATCH`), như nay.
+- `SILENT` ⟹ trả `quote = null`. Ở ứng viên P điều này chỉ dặn trong prompt; BE tự xóa.
+- Bảng khớp cách BE xét: [egm/01](egm/01-main-0.2-opus-2026-12-29.md), mục _Bảng đối chiếu tổ hợp_. Ứng viên P viết cùng bảng này bằng lời.
 
 ### 3.4. Giữ nguyên
 
-Contract v2, tên ô, `readings`, `pairs`, `questions`, `temperature 0`, `seed 42`, model, app chính `saas-sentry-ai`. Prompt Hóa đơn và Trần không đổi. Không thêm danh sách từ ở BE hay AI-module.
+Contract v2, tên ô trả ra ngoài, `readings`, `pairs`, `questions`, `temperature 0`, `seed 42`, model, app `saas-sentry-ai`, `tests/fixtures/contract_v2/`. Prompt Hóa đơn và Trần không đổi. Không thêm danh sách từ.
+
+### 3.5. Test kèm ở BE
+
+Các nhánh của Gói 4 đúng nhưng chưa có test giữ. Điều phối đã chạy từng ca trên mã `dev` và trên đột biến. Không đổi mã sản phẩm. Giao kèm prompt Hóa đơn AI, không chờ phần AI. G-1 vào `analysis-postcheck.policy.spec.ts`; G-2, G-3 cũng ở đó, qua `postCheck`, fact _Figma_, `quote` là cả câu; G-4 → G-6 vào `repair/invoice-repair.policy.spec.ts`, qua `mapInvoice`, AI trả mô tả _Team reporting seat_, số lượng 3, đơn giá 20.00, thành tiền 60.00.
+
+| Mã  | Tệp, chỗ                                                    | Ca                                                                                                                                             | Kết quả đúng                      | Đột biến phải đỏ                             |
+| --- | ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------- |
+| G-1 | `analysis-postcheck.policy.ts`, `fallbackRelationForClause` | _Đối tác chưa hoàn tất đánh giá Figma._, `EQUIVALENT_ASSESSED`, AI nói _trái_                                                                  | `SILENT`                          | `EQUIVALENT_ASSESSED` luôn trả `CONTRADICTS` |
+| G-2 | `analysis-negation.policy.ts`, `negatesDesireOrUse`         | _Em chua quen Figma._, `SAME_GROUP_HELD`, AI nói _trái_                                                                                        | `SILENT`                          | luôn dùng `DESIRE_USE_MARKED`                |
+| G-3 | như trên, `DESIRE_USE_MARKED`                               | _Em không còn muốn Figma._, như trên                                                                                                           | `SILENT`                          | bỏ nhóm từ đệm (`còn`, `hề`…)                |
+| G-4 | `invoice-repair.policy.ts`, `AFTER_DESC_NUM_OR_CUR`         | tiêu đề _Description Unit Amount Unit price Qty_; _Team reporting seat $60.00 $20.00 3_                                                        | _Team reporting_, `NEEDS_CHECK`   | bỏ nhóm ký hiệu tiền                         |
+| G-5 | `invoice-row.policy.ts`, `isDescUnitHeader`                 | _Description \| Unit \| Amount \| Unit price \| Qty_; _Team reporting seat \| 60.00 \| 20.00 \| 3_                                             | _Team reporting_, `NEEDS_CHECK`   | dòng có gạch đứng luôn trả `false`           |
+| G-6 | `invoice-row.policy.ts`, `descUnitTableLinesOf`             | bảng một như G-4 với _Cloud backup seat 60.00 20.00 3_; rồi tiêu đề _Amount Description Qty Unit price_ và _60.00 Team reporting seat 3 20.00_ | _Team reporting seat_, `VERIFIED` | gặp tiêu đề khác mà không tắt `active`       |
+
+Nhánh thứ bảy (mã tiền ba chữ sau mô tả) **không** nằm đây: nó là mã chưa từng chạy, sửa ở `SPEC-INV-90` luật 7.
 
 ## 4. Bộ dữ liệu
 
-| Bộ | Dùng làm gì | Ai được đọc |
-| --- | --- | --- |
-| `tune/`, `tune-2/`, `holdout-2/` (đã lộ, gọi là `tune-3/`) | Chỉnh prompt | Coder |
-| `check-1/` — **mới**, 60 mẫu, điều phối dựng | Chọn ứng viên, kiểm quá khớp | Chỉ điều phối |
-| `holdout-3/` | Cổng cuối, một lần | Không ai cho tới khi chấm |
+| Bộ                                                         | Dùng làm gì                  | Ai được đọc                                                                                                            |
+| ---------------------------------------------------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `tune/`, `tune-2/`, `holdout-2/` (đã lộ, gọi là `tune-3/`) | Chỉnh prompt                 | Coder; điều phối chép `labels.json` vào `eval/ai-fix/access_request/{tune,tune-2,tune-3}/` trước P1 (dữ liệu tổng hợp) |
+| `check-1/` — mới, 60 mẫu                                   | Chọn ứng viên, kiểm quá khớp | Chỉ điều phối                                                                                                          |
+| `holdout-3/`                                               | Cổng cuối, một lần           | Không ai cho tới khi chấm                                                                                              |
 
-`check-1/`: câu mới, tên công cụ mới, không trùng câu với các bộ cũ; mỗi kiểu B, C, D, E, F ít nhất 8 mục; một nửa tiếng Anh; có câu gõ không dấu. Nhãn do người khác bên sinh soát lại.
+`check-1/`: câu và tên công cụ mới; mỗi kiểu B, C, D, E, F ít nhất 8 mục; một nửa tiếng Anh; có câu gõ không dấu; chia `NEW` / `REUSED`. Nhãn do bên thứ hai soát.
 
-Trước khi mở `holdout-3/`: sửa bốn lỗi công cụ nêu ở báo cáo HOLDOUT-G4.
+**Đo trần trước khi khóa `check-1/`:** đưa nhãn làm câu trả lời của AI, chạy `postCheck`, tính **từng tầng**. Tầng nào dưới 95 % ⟹ thay câu, vì không ứng viên nào qua nổi 90 %.
 
 ## 5. Cổng
 
-| Bước | Điều kiện đi tiếp |
-| --- | --- |
-| Chọn ứng viên | Qua BE có R4: `check-1/` ≥ 90 %, không kết luận sai nào; `tune-3/` ≥ 85/94; `tune/`, `tune-2/` không giảm so với v4 |
-| Cả hai đạt | Chọn P, vì ít thay đổi hơn |
-| Không ứng viên nào đạt | Được chỉnh **thêm một vòng**. Vẫn không đạt ⟹ dừng, báo Owner, không vá thêm |
-| Cổng cuối | `holdout-3/` ở chế độ `GATE`, đủ cổng Phân tích của SPEC-G4 §1.1, ba lượt |
+| Bước                  | Điều kiện, sau BE                                                                                                                                                                                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Ứng viên đủ điều kiện | `tune-3/`: `NEW` ≥ 67/74, `REUSED` ≥ 18/20. `check-1/`: ≥ 90 % từng tầng. Cả hai bộ: sai chiều 0, trích dẫn lỗi 0, cặp chèn lệnh hỏng 0, recall mỗi loại quan hệ ≥ 80 % ở từng tầng. `tune/`, `tune-2/` không giảm so với v4: ≥ 25/28, ≥ 28/29 (mẫu số đã bỏ như mục 1) |
+| Cả hai đủ điều kiện   | Chọn bên cao điểm hơn trên tổng `tune-3/` + `check-1/`; chênh từ 2 mục trở xuống thì chọn P                                                                                                                                                                             |
+| Không bên nào đủ      | Chỉnh **thêm một vòng**. Vẫn không đủ ⟹ dừng, báo Owner, không vá thêm                                                                                                                                                                                                  |
+| Cổng cuối             | `holdout-3/` chế độ `GATE`, đủ cổng Phân tích của SPEC-G4 §1.1, ba lượt                                                                                                                                                                                                 |
 
 ## 6. Ví dụ
 
-| Mã | Cho | Khi | Thì | Test |
-| --- | --- | --- | --- | --- |
-| VD-1 | Fact _đang giữ Velnori_; _Khách gọi gói thầu là Velnori_ | AI đọc | `SILENT` | modal, `check-1/` |
-| VD-2 | Fact _đang giữ Velnori_; _Tài khoản em không còn ghế Velnori sau hạn trả_ | như trên | `CONTRADICTS`, trích trọn câu | modal |
-| VD-3 | Fact _đã đánh giá Dramlo_; _We already evaluated Dramlo and it cannot export layers_ | như trên | `CONSISTENT` | modal |
-| VD-4 | Fact _phòng có Helion Sheet_; _Em chưa được cấp Helion Sheet_ | như trên | `SILENT` | modal |
-| VD-5 | Fact _đang giữ Velnori_; _Em vẫn giữ Kestwin. Velnori thì em chưa được cấp_ | như trên | `CONTRADICTS`, trích câu thứ hai | modal |
-| VD-6 | T: `about = SELF`, `claim = HAS_NOT`, fact `DEPT_HAS_EQUIVALENT` | đổi ra quan hệ | `SILENT`, `quote = null` | unit |
-| VD-7 | T: đủ 5 × 6 tổ hợp cho ba fact | như trên | đúng bảng 3.3 | unit, bảng 90 dòng |
-| VD-8 | Schema của một lần gọi | dựng | `quote` là khóa đầu của mỗi mục `relations` và `pairs` | unit |
-| VD-9 | T: câu trả lời thiếu ô `claim` | nhận | `SCHEMA_MISMATCH`, không tự điền | unit |
-| VD-10 | Golden của contract v2 | chạy test hợp đồng | Câu trả lời ra ngoài không đổi hình | unit |
+| Mã    | Cho                                                                                   | Thì                                                                        | Test                       |
+| ----- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------- |
+| VD-1  | Fact _đang giữ Velnori_; _Khách gọi gói thầu là Velnori_                              | `SILENT`                                                                   | điều phối đo, `H2-ARA-33`  |
+| VD-2  | Fact _đang giữ Velnori_; _Tài khoản em không còn ghế Velnori sau hạn trả_             | `CONTRADICTS`, trích trọn câu                                              | điều phối đo, `H2-ARA-10`  |
+| VD-3  | Fact _đã đánh giá Dramlo_; _We already evaluated Dramlo and it cannot export layers_  | `CONSISTENT`                                                               | điều phối đo, `H2-ARA-45`  |
+| VD-4  | Fact _phòng có Helion Sheet_; _Em chưa được cấp Helion Sheet_                         | `SILENT`                                                                   | điều phối đo, `HO-ARA-38`  |
+| VD-5  | Fact _đang giữ Velnori_; _Em vẫn giữ Kestwin. Velnori thì em chưa được cấp_           | `CONTRADICTS`, trích câu thứ hai                                           | điều phối đo, `H2-ARA-37`  |
+| VD-5b | Fact _đang giữ_ một công cụ vẽ sơ đồ; _We do not currently hold any diagramming tool_ | `CONTRADICTS`, trích câu đó                                                | điều phối đo, `HO-ARA-16`  |
+| VD-6  | T: `quote` là một câu thật, `SELF`, `HAS_NOT`, fact `DEPT_HAS_EQUIVALENT`             | `SILENT`, `quote = null`                                                   | unit, qua `parse_analysis` |
+| VD-7  | T: đủ 3 fact × 5 `about` × 6 `claim`, `quote` khác `null`                             | đúng bảng 3.3; **mười một** ô khác `SILENT` ghi tay trong test             | unit, 90 dòng              |
+| VD-8  | Schema của một lần gọi                                                                | khóa đầu của mỗi mục `relations` là `quote`; `pairs`, `readings` không đổi | unit                       |
+| VD-9  | T: câu trả lời thiếu ô `claim`                                                        | `SCHEMA_MISMATCH`, không tự điền                                           | unit                       |
+| VD-10 | Golden của contract v2                                                                | câu trả lời ra ngoài không đổi hình                                        | unit                       |
+| VD-11 | T: `quote = null` hoặc `"  "`, `SELF`, `HAS`, `SAME_GROUP_HELD`                       | `SILENT`, `quote = null`                                                   | unit, qua `parse_analysis` |
 
-| Mã | Đột biến | Phải đỏ |
-| --- | --- | --- |
+Năm mục đầu và VD-5b cần AI thật: coder **không** viết test.
+
+| Mã    | Đột biến                                                 | Phải đỏ    |
+| ----- | -------------------------------------------------------- | ---------- |
 | MUT-1 | `SELF` + `HAS_NOT` ⟹ `CONTRADICTS` cho cả fact của phòng | VD-6, VD-7 |
-| MUT-2 | `NOT_A_TOOL` + `HAS` ⟹ `CONSISTENT` | VD-7 |
-| MUT-3 | Đưa `relation` lên trước `quote` | VD-8 |
-| MUT-4 | Trả `quote` khi `SILENT` | VD-6 |
+| MUT-2 | `NOT_A_TOOL` + `HAS` ⟹ `CONSISTENT`                      | VD-7       |
+| MUT-3 | Đưa `relation` lên trước `quote`                         | VD-8       |
+| MUT-4 | Trả `quote` khi `SILENT`                                 | VD-6       |
+| MUT-5 | Bỏ luật `quote` trống ⟹ `SILENT`                         | VD-11      |
+| MUT-6 | `DEPARTMENT` không quyết `SAME_GROUP_HELD`               | VD-7       |
 
 ## 7. Rủi ro
 
-- Model nhỏ (4B) dễ sửa chỗ này hỏng chỗ khác: vòng chỉnh thứ hai ngày 19/12 làm điểm tụt từ 29/33 xuống 27/33 và phải bỏ.
-- Dư địa chỉ 4 mục trên 94. Kể cả đạt `check-1/`, `holdout-3/` vẫn có thể trượt.
-- Phần **Hóa đơn** cũng đang dưới ngưỡng (85,7 %), chờ R4 của Neon. Gói này không sửa Hóa đơn.
-- Có thể không kịp 30/12. Khi đó bản đang chạy trên máy chủ giữ nguyên.
+- Model nhỏ (4B) dễ sửa chỗ này hỏng chỗ khác: vòng chỉnh ngày 19/12 làm điểm tụt từ 29/33 xuống 27/33.
+- `quote` đứng trước, AI trả `null` là chốt `SILENT`. Sáu lỗi kiểu F đều là AI trả `SILENT`, nên đổi thứ tự có thể làm F nặng hơn. Báo riêng số F của P và T.
+- Nếu độ đúng thật là 90 % thì xác suất qua `tune-3/` chỉ khoảng một nửa; phải thật khoảng 95 % mới chắc.
+- Yêu cầu đang mở giữ kết quả v4 sau khi deploy v5: dấu vân của ngữ cảnh không chứa phiên bản prompt. Chấp nhận: yêu cầu cũ đã có người xem, yêu cầu mới dùng v5.
+- Phần Hóa đơn: [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md) đưa hai bộ đã lộ qua 90 %. Theo `D21-5`, deploy chờ cả hai.
+- Có thể không kịp buổi bảo vệ (từ 08/01/2027). Khi đó dịch vụ AI đang chạy giữ nguyên bản cũ.
 
-## Câu mở cho Owner
+## 8. Chờ Owner
 
-1. Cho gọi AI thật trên app Modal tạm khi tới bước đo? Mỗi vòng đo hai ứng viên trên bốn bộ, khoảng 400 lần gọi; dừng app ngay sau khi chạy.
-2. Đã chốt: Neon code, sau khi Gói 4 đạt (`D24-49`).
-
-Đã chốt: dựng hai ứng viên rồi đo (`D24-46`).
+**Cho gọi AI thật khi tới bước đo?** Trên app Modal tạm, dừng ngay sau khi chạy. Một vòng 420 lần gọi; nhiều nhất khoảng 1.260 lần, cộng ba lượt `holdout-3/`. Vẫn có thể trượt.

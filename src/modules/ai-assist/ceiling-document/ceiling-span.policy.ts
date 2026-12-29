@@ -238,8 +238,8 @@ export function verifyCeilingSpans(parsed: CeilingDecisionParsedV2 | null, sourc
   const ceilingAmountMinor = verifyCeilingAmount(parsed?.ceilingAmount, sourceText);
   const rawSignedOn = verifyCeilingSignedOn(parsed?.signedOn, sourceText);
   const signedOn =
-    year.status === 'NOT_FOUND' && ceilingAmountMinor.status === 'NOT_FOUND' && rawSignedOn.status === 'VERIFIED'
-      ? { ...rawSignedOn, status: 'NEEDS_CHECK' as const }
+    year.status === 'NOT_FOUND' && ceilingAmountMinor.status === 'NOT_FOUND'
+      ? { value: null, status: 'NOT_FOUND' as const }
       : rawSignedOn;
   return { year, ceilingAmountMinor, signedOn };
 }

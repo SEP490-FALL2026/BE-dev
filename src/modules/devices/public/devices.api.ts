@@ -148,4 +148,9 @@ export class DevicesApi {
   devicesHeldBy(employeeIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<Map<string, string[]>> {
     return this.repo.devicesHeldBy(employeeIds, day, tx);
   }
+
+  /** Every registration these people ever held, ended or not (`SPEC-DOT-5 §4.1`). */
+  registrationIdsOfHolders(employeeIds: readonly string[], tx?: DbTx): Promise<string[]> {
+    return this.repo.registrationIdsOfHolders(employeeIds, tx);
+  }
 }

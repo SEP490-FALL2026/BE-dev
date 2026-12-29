@@ -1,6 +1,6 @@
 # PLAN Đợt 6 lát H và J (thứ tự chung của H → L)
 
-- **Bản:** 0.13 (26/12/2026), theo [H](SPEC-D6-H.md) 0.9 và [J, K, L](SPEC-D6-JKL.md) 0.7. **Chưa giao.** Tên tệp ở `origin/dev` `f40d30661`.
+- **Bản:** 0.14 (27/12/2026), theo [H](SPEC-D6-H.md) 0.9 và [J, K, L](SPEC-D6-JKL.md) 0.8; so với 0.13 chỉ J1 đổi. **Chưa giao.** Tên tệp ở `origin/dev` `f40d30661`.
 - **0.3:** lát I tách ra [PLAN-D6-I](PLAN-D6-I.md), lát K và L tách ra [PLAN-D6-KL](PLAN-D6-KL.md).
 - Mọi lát đều đủ chữ ký hàm. Coder vẫn phải soát lại tên trên `dev` lúc bắt đầu.
 
@@ -104,14 +104,17 @@ LicensingUsageApi.rightsOf(employeeId: string, tx?: DbTx): Promise<PersonalRight
 RequestsApi.requestsConcerning(employeeId: string, tx?: DbTx): Promise<PersonalRequest[]>;
 DevicesApi.registrationsOf(employeeId: string, tx?: DbTx): Promise<PersonalDevice[]>;
 UsageEvidenceApi.collectedDaysOf(employeeId: string, tx?: DbTx): Promise<PersonalUsageDay[]>;
+LicensingDeviceActivationApi.openRightsOfDevices(deviceIds: readonly string[], tx?: DbTx): Promise<PersonalDeviceRight[]>;
+IdentityAccessApi.selfServiceProfileOf(appUserId: string): Promise<PersonalSelfServiceProfile>; // workPhone, avatar { contentType, base64 }, avatarUnavailable
 PersonalDataService.export(actor: AuthenticatedPrincipal): Promise<PersonalDataFile>;
 ```
 
-- Năm kiểu `Personal…` có **đúng** các trường ở bảng SPEC J1, khai cạnh từng API. Không trả nguyên bản ghi rồi bỏ bớt. Hàm `public/` nào đã trả đủ thì dùng lại. `requestsConcerning` trả lý do xin chỉ khi người đó là người gửi.
+- Ảnh đọc bằng kho tệp mà `identity-access/profile/` đang dùng; không đưa liên kết hay khóa đối tượng ra ngoài module. Máy đang giữ lấy từ `DevicesApi.registrationsOf` (chưa có ngày tới).
+- Bảy kiểu `Personal…` có **đúng** các trường ở bảng SPEC J1, khai cạnh từng API. Không trả nguyên bản ghi rồi bỏ bớt. Hàm `public/` nào đã trả đủ thì dùng lại. `requestsConcerning` trả lý do xin chỉ khi người đó là người gửi.
 - Route `@Controller({ path: 'me/personal-data' })`, không nhận mã người. Trả `StreamableFile` với `attachmentDisposition` như `budget-forms.controller.ts`, không bọc envelope.
 - Giới hạn: thêm bucket `personal-data-export` vào danh sách đóng ở `src/infrastructure/security/account-rate-limit.ts`, cửa sổ 24 giờ, 5 lần.
 - Thêm `PERSONAL_DATA.EXPORTED` vào danh mục audit. Số liệu dùng gồm cả số theo tài khoản AI như `GET /me/devices/{id}/usage` của 5B.
-- [ ] VD-J1, J1b, J1c; test so **đúng tập khóa** JSON. MUT-J1.
+- [ ] VD-J1, J1b, J1c, J1d; test so **đúng tập khóa** JSON. MUT-J1, J1b.
 
 ### J2 — tổng quan Người duyệt chi
 
