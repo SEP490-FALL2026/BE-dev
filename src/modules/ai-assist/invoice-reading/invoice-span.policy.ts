@@ -33,6 +33,7 @@ import {
   repairInvoice,
   shouldDowngradeTaxTotal,
 } from './repair/invoice-repair.policy';
+import type { RepairedInvoice } from './repair/invoice-repair.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
 type Kind = 'text' | 'date' | 'number' | 'currency' | 'period';
@@ -312,6 +313,7 @@ function mapLines(
   read: (span: { text: string } | null, kind: Kind) => Field,
   money: (span: { text: string } | null, allowNegative?: boolean) => Field,
   downgrade: (path: string, field: Field) => Field,
+  cleaned: ReadonlyMap<string, string>,
 ): Line[] {
   const { header } = parsed;
   const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
@@ -330,7 +332,9 @@ function mapLines(
     period: read(l.period, 'period'),
   }));
   for (const [i, line] of lines.entries()) {
-    applySingleLineEvidence(line, parsed.lines[i], parsed.sourceText, moneySpans);
+    const origDesc = cleaned.get(`lines.${i}.description`);
+    const rawLine = origDesc !== undefined ? { ...parsed.lines[i], description: { text: origDesc } } : parsed.lines[i];
+    applySingleLineEvidence(line, rawLine, parsed.sourceText, moneySpans);
     line.description = downgrade(`lines.${i}.description`, line.description);
     line.quantity = downgrade(`lines.${i}.quantity`, line.quantity);
     line.unitPrice = downgrade(`lines.${i}.unitPrice`, line.unitPrice);
@@ -429,17 +433,26 @@ function createMoneyReader(
   };
 }
 
+function downgradeField(path: string, field: Field, marks: RepairedInvoice): Field {
+  if (field.value === null || marks.signed.has(path)) return field;
+  if (marks.doubted.has(path) || (marks.repaired.has(path) && !marks.cleaned.has(path))) {
+    return checkOf('AMBIGUOUS', field.value);
+  }
+  if (marks.cleaned.has(path) && field.status === 'VERIFIED') return { status: 'NEEDS_CHECK', value: field.value };
+  return field;
+}
+
 export function mapInvoice(
   input: Parsed,
   locale: InvoiceLocale,
   businessDate: BusinessDate,
   textSource: InvoiceTextSource = 'PDF_TEXT',
 ): MappedInvoice {
-  const { parsed, repaired, doubted } = repairInvoice(input);
+  const repairResult = repairInvoice(input);
+  const { parsed, repaired, cleaned } = repairResult;
   const review = (f: Field): Field =>
     textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
-  const downgrade = (path: string, field: Field): Field =>
-    (repaired.has(path) || doubted.has(path)) && field.value !== null ? checkOf('AMBIGUOUS', field.value) : field;
+  const downgrade = (path: string, field: Field): Field => downgradeField(path, field, repairResult);
   const read = (span: { text: string } | null, kind: Kind) =>
     review(spanToValue(span, kind, locale, parsed.sourceText));
   const { header } = parsed;
@@ -457,7 +470,7 @@ export function mapInvoice(
     tax: money(header.taxTotal, true),
     total: money(header.total, true),
   };
-  const lines = mapLines(parsed, read, money, downgrade);
+  const lines = mapLines(parsed, read, money, downgrade, cleaned);
   const taxLines = mapTaxLines(header, locale, amounts.tax.value, read, money, downgrade);
   if (amounts.tax.status === 'VERIFIED' && amounts.tax.value !== null) {
     if (shouldDowngradeTaxTotal(amounts.tax.value, taxLines, parsed.sourceText, header)) {
