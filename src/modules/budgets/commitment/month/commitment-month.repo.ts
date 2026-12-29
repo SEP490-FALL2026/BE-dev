@@ -236,26 +236,6 @@ export class CommitmentMonthRepo {
     return rows.map(toCandidate);
   }
 
-  /** Lists all monthly slices belonging to `HELD` commitments of `year`, ordered by `(year, commitmentId, month)`. */
-  async listPriorYearHeldByYear(
-    organizationId: string,
-    year: number,
-    tx?: DbTx,
-  ): Promise<HeldCommitmentMonthCandidate[]> {
-    const rows = await (tx ?? this.prisma).$queryRaw<RawCandidateRow[]>`
-      SELECT m.commitment_id, c.request_id, c.cost_center_id, c.year, c.currency,
-             to_char(m.month, 'YYYY-MM-DD') AS month, m.seat_count,
-             m.share_minor::text AS share_minor, m.applied_minor::text AS applied_minor,
-             m.released_minor::text AS released_minor, m.settled_at
-        FROM budget_commitment_months m
-        JOIN budget_commitments c ON c.id = m.commitment_id
-       WHERE c.organization_id = ${organizationId}::uuid
-         AND c.state = 'HELD'
-         AND c.year = ${year}::int
-       ORDER BY c.year ASC, c.id ASC, m.month ASC`;
-    return rows.map(toCandidate);
-  }
-
   /** Counts `HELD` commitments with monthly slices in `year` alongside total and unsettled slice counts. */
   async countHeldByYear(
     organizationId: string,

@@ -84,12 +84,6 @@ export class LicenseLotChargeRepo {
     return inserted.count === 1;
   }
 
-  async findOfKey(licenseKeyId: string, tx?: DbTx): Promise<LicenseLotChargeRecord | null> {
-    const row = await (tx ?? this.prisma).licenseLotCharge.findUnique({ where: { licenseKeyId } });
-
-    return row ? toRecord(row) : null;
-  }
-
   /** The charges of a lot, oldest first. */
   async ofLot(licenseLotId: string, tx?: DbTx): Promise<LicenseLotChargeRecord[]> {
     const rows = await (tx ?? this.prisma).licenseLotCharge.findMany({

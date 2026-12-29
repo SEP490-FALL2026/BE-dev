@@ -332,7 +332,6 @@ const pagination = z.strictObject({
 });
 
 export type CycleWire = z.infer<typeof cycleSchema>;
-export type CycleDetailWire = z.infer<typeof cycleDetailSchema>;
 export type CycleSummaryWire = z.infer<typeof cycleSummarySchema>;
 
 export class CreateCycleBodyDto extends createZodDto(createCycleBodySchema) {}

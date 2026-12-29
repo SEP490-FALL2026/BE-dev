@@ -379,47 +379,6 @@ export class CommitmentRepo {
     if (changed.count !== 1) throw new Error(`The commitment ${row.id} changed while a seat-month gave back to it.`);
   }
 
-  /**
-   * Reflects an unreflected K1 transfer return on an `EXPENSED` commitment (`D-16`): shifts `transferMinor` from
-   * `applied_minor` to `released_minor` and increments `transfer_returned_minor` while keeping `state = 'EXPENSED'`,
-   * then records a `TRANSFER_EFFECTIVE` release ledger entry. `budget_commitments_guard()` rejects any mismatched sum.
-   */
-  async releaseExpensedTransfer(
-    tx: DbTx,
-    row: CommitmentRow & { transferReturnedMinor?: bigint },
-    input: { transferMinor: bigint; reference: string; now: Date },
-  ): Promise<void> {
-    if (input.transferMinor <= 0n) return;
-    const prevReturned = row.transferReturnedMinor ?? 0n;
-    const changed = await tx.budgetCommitment.updateMany({
-      where: {
-        id: row.id,
-        state: 'EXPENSED',
-        appliedMinor: row.appliedMinor,
-        releasedMinor: row.releasedMinor,
-        transferReturnedMinor: prevReturned,
-      },
-      data: {
-        appliedMinor: row.appliedMinor - input.transferMinor,
-        releasedMinor: row.releasedMinor + input.transferMinor,
-        transferReturnedMinor: prevReturned + input.transferMinor,
-      },
-    });
-    if (changed.count !== 1) {
-      throw new Error(`The EXPENSED commitment ${row.id} changed while recording a D-16 transfer return.`);
-    }
-    await tx.budgetCommitmentRelease.create({
-      data: {
-        commitmentId: row.id,
-        amountMinor: input.transferMinor,
-        reason: 'TRANSFER_EFFECTIVE',
-        reasonText: input.reference,
-        releasedByEmployeeId: null,
-        releasedAt: input.now,
-      },
-    });
-  }
-
   /** The commitments of the request, the oldest year first, with what is left of each to be invoiced against; locks nothing. */
   async ofRequest(requestId: string, tx?: DbTx): Promise<RequestCommitment[]> {
     const rows = await (tx ?? this.prisma).budgetCommitment.findMany({

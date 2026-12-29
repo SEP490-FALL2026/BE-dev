@@ -369,19 +369,6 @@ export class BudgetFactsService {
     return parsed.amountMinor;
   }
 
-  /** `money` for a threshold: it must be more than nothing, since a threshold of nothing would flag every line. */
-  async positiveMoney(
-    input: { amount: string; currency?: string },
-    reporting: string,
-    path: string,
-    tx?: DbTx,
-  ): Promise<bigint> {
-    const minor = await this.money(input, reporting, path, tx);
-    if (minor <= 0n) throw new MoneyOutOfRangeError(path);
-
-    return minor;
-  }
-
   /** Reads amounts in whole minor units of one currency, the minor unit read once: a cycle keeps the currency it was opened in. */
   async parserOf(currency: string, tx?: DbTx): Promise<(input: { amount: string }, path: string) => bigint> {
     const found = await this.finance.findCurrency(currency, tx);

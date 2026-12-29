@@ -10,6 +10,10 @@ Nhóm 1 có 47 khai báo đã xác định đúng tệp và vị trí. Hai tham 
 
 GAP-E1-1 · [CI 52410797508](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52410797508) qua cổng E1. Kiểm tra tìm tệp test từ chối helper `dead-code.exemptions.ts` trong `test/gates/`. Đã chuyển helper sang `test/support/`, chỗ dành cho tệp hỗ trợ theo quy tắc hiện hành của repo.
 
+## E1-2
+
+- `budgets`: đối chiếu nơi gọi trên nền tích hợp `8d30091c`, bỏ chín khai báo thuộc nhóm 1 và chín dòng miễn trừ tương ứng. Gate xanh 3/3, bộ unit ngân sách xanh 983/983. Lượt TypeScript bật thêm `noUnusedLocals` chỉ báo các khai báo đã có ở những tệp ngoài thay đổi này.
+
 ## Kiểm thử cần giữ khi chuyển các điểm gọi
 
 | Tên | Luật đang kiểm | Luồng sẽ kiểm |

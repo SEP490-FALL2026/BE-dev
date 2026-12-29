@@ -106,26 +106,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Non-production reference in test/gates/audit-action-catalog.gate-spec.ts.',
   },
   {
-    file: 'src/modules/budgets/attachment/budget-attachment.repo.ts',
-    name: 'countAttachedByProposal',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/budgets/budget/budget-facts.service.ts',
-    name: 'positiveMoney',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/budgets/budget/commitment.repo.ts',
-    name: 'releaseExpensedTransfer',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/budgets/budget/version.repo.ts',
-    name: 'totalsOf',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/modules/budgets/commitment/month/commitment-month.policy.ts',
     name: 'applyToMonth',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
@@ -142,18 +122,8 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
   },
   {
     file: 'src/modules/budgets/commitment/month/commitment-month.repo.ts',
-    name: 'listPriorYearHeldByYear',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/budgets/commitment/month/commitment-month.repo.ts',
     name: 'lockByCommitmentAndMonths',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/cycle/cycle.dto.ts',
-    name: 'CycleDetailWire',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/modules/budgets/invoice/invoice-allocation.repo.ts',
@@ -171,19 +141,9 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/budgets/invoice/invoice-year-application.repo.ts',
-    name: 'sumTransferNegativeOfCommitment',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/modules/budgets/proposal/form/proposal-form-lines.json.ts',
     name: 'proposalFormLinesJson',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/review/budget-review.repo.ts',
-    name: 'costCenterIdsOf',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/modules/budgets/running-uncommitted/running-uncommitted.policy.ts',
@@ -199,11 +159,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     file: 'src/modules/budgets/seat-month/seat-month.repo.ts',
     name: 'countOfMonth',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/shared-pool-line/license-lot-charge.repo.ts',
-    name: 'findOfKey',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/modules/budgets/shared-pool-line/shared-pool-line.policy.ts',
