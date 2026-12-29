@@ -353,4 +353,22 @@ describe('invoice reading worker', () => {
     expect(fields.lines[1].subscriptionLineId).toBe('line-slack');
     expect(fields.lines[2].subscriptionLineId).toBeUndefined();
   });
+
+  it('VD-F6f calls readInvoice once with locale vi for VD-F6c2 measurement specs', async () => {
+    if (fixture.schemaVersion !== 'inv-schema-v1' || !fixture.parsed) throw new Error('expected v1 fixture');
+    const sourceText =
+      'Gói A 2 1.200.000 2.400.000\nTham chiếu USD\nCPU (GHz) 2.50\nRAM (GB) 8.00\nStorage (GB) 50.00\nMàn hình (inch) 27.00';
+    const { service, readInvoice } = setup({
+      ...fixture,
+      parsed: {
+        ...fixture.parsed,
+        sourceText,
+        header: { ...fixture.parsed.header, currency: null },
+        lines: [],
+      },
+    });
+    await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+    expect(readInvoice).toHaveBeenCalledTimes(1);
+    expect(readInvoice).toHaveBeenCalledWith(expect.objectContaining({ locale: 'vi' }), expect.any(AbortSignal));
+  });
 });

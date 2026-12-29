@@ -35,3 +35,56 @@ CI chính của `cca6af558` xanh toàn bộ job kiểm thử. [CI 51884152579](h
 ## Phạm vi sửa
 
 Các suite phụ thuộc đồng hồ dùng năm của fixture cho lịch nghiệp vụ, hoặc dùng ngày tương đối khi mục đích là một mốc trong tương lai. Kỳ vọng trạng thái, số tiền và số đếm được giữ theo cùng kịch bản.
+
+## R1 theo D27-7 đến D27-9
+
+- Gộp `origin/dev` tại `c58fd1aa1`. Bản `dev` có thêm mã Đợt 5B và AI sau khi prompt R1 được chốt, nên số suite được đếm lại trên nền mới.
+- GAP-3: reset số tiền đã hoàn trên các dòng cam kết theo tháng trong fixture D-87. Kỳ vọng hoàn tiền giữ nguyên.
+- GAP-4: các ca xem trước K2 dùng số tháng lịch có giao với kỳ sử dụng trong năm ngân sách.
+- GAP-2 và GAP-1: CI và nightly chạy riêng 10 suite nâng cấp và 5 suite seed tại 05:00 UTC ngày 26/12/2026. Nightly `flows` dùng cùng ngày. GAP-1 còn nợ sửa seed ở Đợt 7.
+
+| GAP mới | Mục và tệp                                                                 | Kết quả quan sát                                                                                                                                                                                              | Xử lý                                                                                |
+| ------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| GAP-5   | T4, `test/e2e/paid-request-to-seat.e2e-spec.ts`                            | Ngày ghim 01/06/2026 lệch năm chu kỳ của runner. Lượt 02/01 báo chu kỳ 2026 chưa mở, rồi ba bước sau thất bại. [Log E2E](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52505100845/job/162436798254) | Dùng 01/06 của năm ngân sách khi test chạy.                                          |
+| GAP-6   | T4, `test/integration/requests/access-request-preview.integration-spec.ts` | Với 11.000.000 đ, `net * 1.15` cho chuỗi `12649999.999999998`.                                                                                                                                                | Cộng các khoản thuế nguyên theo từng nhóm để giữ tổng tiền 12.650.000 đ theo VD-L1c. |
+
+Số suite theo `jest --listTests` với toàn bộ module, trước và sau `TEST_SKIP_RELEASE_CLOCK=1`:
+
+| Job / runner              | Trước | Sau |
+| ------------------------- | ----: | --: |
+| Integration shard 1       |   257 | 252 |
+| Integration shard 2       |   256 | 252 |
+| Integration shard 3       |   256 | 251 |
+| In-band timing            |     8 |   8 |
+| In-band serial            |    14 |  13 |
+| Integration release clock |     0 |  15 |
+| Tổng                      |   791 | 791 |
+
+### Các lượt kiểm chứng R1
+
+GAP-11 phát sinh ở ca V-1 trong `test/integration/licensing/subscription-renewal-record.integration-spec.ts`: cộng
+30 ngày vào đầu kỳ tháng 2 lệch lịch thanh toán một tháng, khiến lượt 29/01 báo điểm điều chỉnh kỳ mới. Fixture dùng
+tháng lịch cho cả kỳ cũ và kỳ mới. Giữ kỳ vọng hai lượt quét đầu không phát cảnh báo. [Log shard 2 ngày 29/01](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52508864134/job/162452066169)
+
+| Lượt                               | SHA kiểm thử | GitHub Actions                                                                    |
+| ---------------------------------- | ------------ | --------------------------------------------------------------------------------- |
+| CI ngày thật                       | `84a8c1c19`  | [52508850444](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52508850444) |
+| CI ngày 02/01/2027                 | `7e048d000`  | [52508858998](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52508858998) |
+| CI ngày 29/01/2027                 | `7e048d000`  | [52508864134](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52508864134) |
+| Nightly ngày 02/01/2027            | `7e048d000`  | [52508868368](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52508868368) |
+| MUT-L1a và MUT-L1b ngày 02/01/2027 | `7e048d000`  | [52508854590](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52508854590) |
+
+Log nightly xác nhận PostgreSQL dùng ngày 26/12/2026 cho job riêng, chạy đủ 15 suite với 113 test qua. Hai đối chứng tiền
+xác nhận cả ba ca kiểm thử qua ở bản chuẩn và đỏ khi đưa hồi quy vào bản sao dùng một lần. Đối chứng cục bộ MUT-L1c và
+MUT-L1d đều đỏ đúng assertion khi bỏ chốt `deploy` hoặc khi loại nhầm `seed-calendar`.
+
+### Đối chiếu nhánh tích hợp
+
+Shard 2 phát hiện thêm ba fixture phụ thuộc đồng hồ. [Log shard 2](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52509002806/job/162451861775)
+
+| GAP mới | Mục và tệp                                                                   | Kết quả quan sát                                                                                                                                                                                                                                                                                  | Xử lý                                                                                                  |
+| ------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| GAP-7   | T5, `test/integration/requests/request-amount-term.integration-spec.ts`      | Preview bắt đầu kỳ ở 01/06 của fixture, còn yêu cầu lưu `submitted_at` theo ngày runner. Ngày 02/01, hợp đồng kết thúc sau kỳ 9 tháng tính từ ngày gửi, nên chi tiết trả về `termCutAt: null`. [Log shard 1](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52509002806/job/162451861878) | Đặt ngày hết hợp đồng trong cả hai kỳ 9 tháng và sau kỳ preview 1 tháng. Giữ các kỳ vọng của ca T-R38. |
+| GAP-8   | T5, `test/integration/budgets/shared-pool-line-identity.integration-spec.ts` | VD-F7 và VD-F2d đọc tổng quan lịch sử năm 2026. Harness năm 2027 không dựng chu kỳ 2026 nên các số liệu trả về `null`.                                                                                                                                                                            | Dựng chu kỳ 2026 cho fixture lịch sử.                                                                  |
+| GAP-9   | T5, `test/integration/dashboards/super-admin-kpi1.integration-spec.ts`       | VD-I6 dựng chi phí kho tháng 11, nhưng đọc tổng quan vào tháng 1 của cùng năm. Tháng 11 chưa kết thúc theo đồng hồ báo cáo nên `poolMinor` bằng 0.                                                                                                                                                | Đọc hai báo cáo tại 01/12 của năm fixture, sau khi tháng 11 kết thúc.                                  |
+| GAP-10  | T5, `test/integration/requests/year-start-carried-over.integration-spec.ts`  | F14 dựng sẵn ba tháng chuyển năm và dự kiến một tháng cũ đã duyệt. Số tháng duyệt thực tế còn phụ thuộc ngày chạy test, làm số giữ tăng từ 124 lên 125 triệu đồng.                                                                                                                                | Ghi rõ một tháng đã duyệt của năm cũ cùng số tiền tương ứng khi dựng fixture.                          |

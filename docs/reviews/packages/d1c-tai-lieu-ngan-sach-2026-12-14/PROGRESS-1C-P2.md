@@ -19,7 +19,7 @@
 
 - **Kết luận cổng SPEC §5.1:** **KHÔNG ĐẠT**
 - **SHA triển khai trên app dev `saas-sentry-ai-dev`:** `efaab25cb3d27c0bad6fd21b24fdde085f935d19`
-- **URL app dev (đã dừng bằng `modal app stop -y saas-sentry-ai-dev`):** `https://phipbse185046--saas-sentry-ai-dev-web.us-east.modal.run`
+- **URL app dev (đã dừng bằng `modal app stop -y saas-sentry-ai-dev`):** `https://<workspace>--saas-sentry-ai-dev-web.<region>.modal.run`
 - **Số liệu:** **42/45** trường đúng (**93.3%** ≥ 90%), nhưng có **1 lỗi `VERIFIED` sai** ở trường `year` (ca `C03`: văn bản không ghi năm ngân sách trong tiêu đề/nội dung nhưng mô hình Qwen3.5-4B sao chép `"2027"` từ ngày ký `20/01/2027` và khớp span trên văn bản nên qua bước kiểm span thành `VERIFIED`).
 - **Báo cáo chi tiết (AI-module):** `Code/AI-module-SEP/eval/reports/2026-12-17-ceiling-v1.md`
 - **Khuyến nghị (D14-49, D14-56):** Giữ `CEILING_AI_TRUSTED = OFF` mặc định; chỉ cân nhắc bật sau khi tinh chỉnh prompt/chống nhầm năm ký với năm ngân sách và chạy lại eval đạt 0 lỗi `VERIFIED`.

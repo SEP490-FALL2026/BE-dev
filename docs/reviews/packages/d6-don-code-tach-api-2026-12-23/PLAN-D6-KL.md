@@ -1,18 +1,18 @@
 # PLAN Đợt 6 lát K và L — AI, seed, test
 
-- **Bản:** 0.5 (25/12/2026), theo [SPEC-D6-JKL.md](SPEC-D6-JKL.md) 0.7. **Chưa giao.**
+- **Bản:** 0.8 (29/12/2026), theo [SPEC-D6-JKL.md](SPEC-D6-JKL.md). Lát K soát lại trên mã thật sau khi AI Gói 4 vào `dev`.
 - Lát K đọc mã ở `origin/feat/ai-g4-fix` `f1254e6fb`, vì Gói 4 viết lại đúng các tệp này. Nhánh có thể còn đổi tiếp ⟹ coder soát lại từng tên khi Gói 4 đã vào `dev`. Lát L đọc `origin/dev` `f40d30661`.
 
-## 1. Lát K — `feat/d6-k-ai`
+## 1. Lát K — trên nhánh `feat/ai-90`, sau SPEC-INV-90
 
-**Luật chung:** mỗi nợ một commit, test đỏ trước. Test xanh ngay (Gói 4 có thể đã sửa) ⟹ GAP (d), giữ test, sang nợ kế. **Không thêm từ vào danh sách từ** (`D24-36`). Sau commit cuối chạy lại năm tệp `VD-G4-FIX*.json`: mọi ca cũ phải giữ kết quả.
+**Luật chung:** mỗi nợ một commit, test đỏ trước. Test xanh ngay (Gói 4 có thể đã sửa) ⟹ GAP (d), giữ test, sang nợ kế. **Không thêm từ vào danh sách từ** (`D24-36`). Sau commit cuối chạy lại năm tệp `test/fixtures/ai-g4-fix/*.json` và 63 ca `test/fixtures/ai-inv-90/vd.json`: mọi ca cũ phải giữ kết quả. Làm #152 trước, vì nó không được đổi kết quả nào. **Không thêm tệp vào gốc `invoice-reading/`**: đã đủ 25 sau T0 của PLAN-INV-90. Tên hàm ở bảng dưới lấy lúc trước PLAN-INV-90; gói đó chuyển `stripSign`, `numberOf`, `vndGroupedNumberOf` sang `invoice-number.policy.ts`.
 
 | Nợ | Tệp | Việc |
 | --- | --- | --- |
 | #152 | `invoice-reading/invoice-money-role.policy.ts`, `invoice-span.policy.ts`, `repair/*` | Mục 1.1 |
 | #117 | `invoice-money-role.policy.ts` `hasNegativeOccurrence`; `invoice-span.policy.ts` `stripSign` | Mục 1.2 |
 | #122 | `invoice-description-evidence.policy.ts` `verifyVendorInvoiceNumberText` | Mục 1.3 |
-| #11 | `invoice-span.policy.ts` (`totalMismatch`, chuyển sang tệp phụ vì trần dòng), `repair/invoice-row.policy.ts`, `invoice-tax-label.policy.ts` | Mục 1.4 |
+| #11 | `invoice-span.policy.ts` (`totalMismatch`; tệp chạm 500 dòng thì chuyển hàm này sang `invoice-money-role.policy.ts`), `repair/invoice-row.policy.ts`, `invoice-tax-label.policy.ts` | Mục 1.4 |
 | #119 | `ceiling-document/ceiling-span.policy.ts` `verifyCeilingYear` | Mục 1.5 |
 | #109 | `ceiling-document/ceiling-document-reading.service.ts`, `ceiling-document.controller.ts`, `src/app/messages/ai-assist.messages.ts` | Mục 1.6 |
 | #120 | `decision-analysis-model/analysis-invocation.service.ts` `expire` | Mục 1.7 |
@@ -23,40 +23,35 @@
 `numberPattern(text)` dựng một biểu thức chứa mọi mã tiền rồi quét lại cả văn bản cho từng ô.
 
 ```ts
-// invoice-number-index.policy.ts (mới, là tệp thứ 25 của thư mục; test viết vào spec có sẵn)
+// thêm vào invoice-number.policy.ts (T0 của PLAN-INV-90). Chuyển `numberPattern` từ invoice-money-role.policy.ts sang đây;
+// ba nơi đang nhập (`invoice-span`, `invoice-description-evidence`, `repair/invoice-tax-repair`) nhập từ tệp này.
+// Chuyển cả hằng `currencyCodePattern`; `invoice-money-role.policy.ts` nhập từ tệp này, không chiều ngược.
+// Ngoài `Prisma` (đã cần cho `numberOf`), tệp chỉ nhập `invocation/text-fold.policy` ⟹ không tạo vòng. Test: `invoice-number-style.spec.ts`.
 export interface NumberIndex { matchesOf(text: string): readonly { index: number; length: number }[] }
 /** Gập văn bản một lần; mỗi chuỗi số chỉ quét một lần rồi nhớ kết quả. Sống trong một lần gọi mapInvoice. */
 export function numberIndexOf(sourceText: string): NumberIndex;
 ```
 
 - Mỗi chỉ mục gắn với **đúng một** chuỗi nguồn: một cái cho cả văn bản, một cái cho mỗi dòng, dựng một lần trong `mapInvoice`. Hàm đang khớp theo dòng (`moneyRows`, `firstLineMoney`, `lastBefore`, `invoice-tax-repair.policy.ts`) nhận chỉ mục **của dòng đó**: gập cả văn bản làm mất xuống dòng nên vị trí lệch. Không dùng bộ nhớ đệm cấp module.
-- `hasNegativeOccurrence` **không cắt chuỗi từ đầu** cho mỗi lần khớp (đây nhiều khả năng là chỗ chậm chính): từ vị trí khớp đi lùi qua khoảng trắng và ký hiệu tiền, đi tới tối đa tới dấu `)`. Đo trước và sau; chỗ chậm nằm nơi khác ⟹ ghi số đo, sửa đúng chỗ đó.
-- Tách hàm đủ để `invoice-span.policy.ts` (đang 497 dòng) dưới 500.
+- `hasNegativeOccurrence` **không cắt chuỗi từ đầu** cho mỗi lần khớp (đây nhiều khả năng là chỗ chậm chính): chỉ xét một cửa sổ ngắn quanh vị trí khớp. Đo trước và sau; chỗ chậm nằm nơi khác ⟹ ghi số đo, sửa đúng chỗ đó.
+- `invoice-span.policy.ts` dưới 500 dòng (không tính dòng trống, chú thích), `mapInvoice` tối đa 60 dòng.
 - VD-K3: 12.000 ký tự gồm dòng `5` và `A 1 5 5`, 10 dòng hàng ⟹ dưới 200 ms. Đo 5 lần lấy trung vị; để ở test unit với trần 1.000 ms chống đỏ oan trên CI, số đo thật ghi PROGRESS.
-- Kết quả của mọi mẫu trong năm tệp VD phải **bằng từng byte** trước và sau (so JSON).
+- Kết quả của mọi ca trong sáu tệp VD phải **bằng từng byte** trước và sau commit #152 (so JSON).
 
-### 1.2. Dấu âm trong ngoặc (#117)
+### 1.2. Dòng kẻ và ô gạch (#117)
 
-| Văn bản | Ô | Kết quả |
-| --- | --- | --- |
-| `(1.250.000 VND)` ở cột tiền | `1.250.000` | âm |
-| `(gồm 1.250.000 VND phí)` | `1.250.000` | dương |
-| `----- 1.250.000` | `1.250.000` | dương |
-| `Phí A - 1.250.000` với ` - ` là ô trống của cột trước | `1.250.000` | dương |
-| `-1.250.000`, `−1.250.000`, `- 1.250.000 ₫` đứng đầu ô | `1.250.000` | âm |
+Phần số trong ngoặc đã xong ở SPEC-INV-90 luật 5. Ở đây chỉ làm sạch chữ **trước khi** `hasNegativeOccurrence` gập văn bản:
 
-Thêm bốn dòng: `Tổng cộng: 1.250.000 (1.250.000 VND)` ⟹ dương; ô bảng chỉ chứa `(1.250.000 VND)` ⟹ âm; `Giảm giá: -100.000` ⟹ âm; `Giảm trừ: (100.000)` ⟹ âm. Thêm nữa: `Discount ($100.00)`, `Giảm giá 10%: (100.000)`, `Giảm trừ: (100.000) VND`, `Refund 1 (10.00) (10.00)` ⟹ âm; `50 USD (1.250.000 VND)`, `Phí (1.250.000 VND) cho tháng 11` ⟹ dương (VD-K6, MUT-K6).
+```ts
+// I/invoice-money-role.policy.ts
+/** Thay bằng khoảng trắng: chuỗi từ ba gạch trở lên; gạch đứng một mình giữa hai dấu `|`, hoặc giữa `|` và đầu, cuối dòng. Tab và khoảng trắng KHÔNG phải mốc ô. */
+export function withoutDashCells(sourceText: string): string;
+```
 
-**Cách xét.** Cắt **dòng gốc** thành ô theo `|`, tab, hoặc từ hai khoảng trắng, **rồi** mới gập từng ô và dựng chỉ mục cho ô đó: `fold` đổi mọi khoảng trắng thành một, gập trước thì không còn thấy ô. `hasNegativeOccurrence` xét trên các ô này. Cột _Kết quả_: _âm_ là hàm trả `true` (AI trích số dương thì ô ra `NEEDS_CHECK`, `value = null`, có `signConflict`), _dương_ là hàm trả `false`. `stripSign` không đổi.
-
-- Gạch **dính liền** số hoặc ký hiệu tiền (`-1.250.000`, `−$5`) là dấu âm ở mọi chỗ, trừ khi ngay trước gạch là chữ, số hay một gạch khác.
-- Gạch **cách** số một khoảng trắng là dấu âm chỉ khi ở đầu ô hoặc ngay sau dấu `:`. Còn lại là ô trống, dương.
-- Số trong ngoặc: trong `(` và `)` chỉ có số đó, có thể kèm ký hiệu hoặc mã tiền ở **trước hoặc sau** số (`(100.000)`, `($100.00)`, `(100.000 đ)`, `(VND 100.000)`). Là số **âm**, trừ hai ca chú thích sau thì dương:
-  1. Ngay trước `(` (bỏ qua khoảng trắng, ký hiệu và mã tiền) là **cùng số đó**, hoặc là một số ghi **loại tiền khác** với trong ngoặc.
-  2. Sau `)` trong ô đó còn chữ không phải mã hay ký hiệu tiền.
-
-  Số khác đứng trước (`10%`, số lượng `1`) không làm ngoặc thành chú thích.
-- Không thêm trường hợp nào khác. VD-5, VD-5b, VD-5d, VD-5f ở `invoice-b2-vd.policy.spec.ts` giữ nguyên kỳ vọng.
+- Chỉ `hasNegativeOccurrence` dùng bản này. Không đổi `numberPattern`, `stripSign`, luật 5.
+- Mọi kiểu gạch khác: giữ như nay (âm ⟹ ô trống, người nhập).
+- VD-K6, MUT-K6. Điều phối đã chạy thử: đúng mọi dòng, điểm hai bộ hóa đơn đã lộ không đổi.
+- VD-5, VD-5b, VD-5d, VD-5f ở `invoice-b2-vd.policy.spec.ts` giữ nguyên kỳ vọng.
 
 ### 1.3. Số hóa đơn có khoảng trắng (#122)
 
@@ -113,7 +108,15 @@ Test: VD-K2, `Em dùng Canva đầu tháng` ⟹ không hạ; `Em chưa dùng Can
 
 ### 1.9. Bộ chấm
 
-Coder chạy `tune/`, `tune-2/` bằng bản ghi câu trả lời cũ (replay, không gọi AI) và ghi bảng trước, sau. Bộ giữ kín chỉ điều phối chạy.
+Coder **không** đọc `.dev/`. Báo SHA trước và sau lát K; điều phối chấm `tune/`, `tune-2/`, `holdout-2/` bằng câu trả lời đã lưu, không gọi AI, rồi gửi bảng trước, sau.
+
+### 1.10. Ca phải soát thêm
+
+| Ca | Mong đợi |
+| --- | --- |
+| Bảng có ô `—` (gạch dài) hoặc `–` | giữ như nay; không coi là ô trống |
+| Hóa đơn 0 dòng hàng, 12.000 ký tự | không ném lỗi, vẫn dưới 200 ms |
+| Số in cả ở dòng có ô `-` và ở dòng tổng | mỗi chỗ in xét riêng, có một chỗ âm thật mới là âm |
 
 ## 2. Lát L — `test/d6-l-seed-tests`
 
@@ -138,7 +141,9 @@ export const dayOfTestYear = (monthDay: `${number}-${number}`, year?: number): s
 
 `beneficiary-gone-cancellation.integration-spec.ts`: so tập `(người nhận, mã)` đã sắp xếp thay vì so theo thứ tự. Tìm thêm chỗ so mảng thông báo cùng thời điểm trong `test/integration/`; mỗi chỗ một dòng PROGRESS.
 
-### L-3. Seed
+### L-3. Seed — **chuyển sang Đợt 7** (`D27-13`), không làm ở lát L
+
+> Ngoại lệ: **#98 và mục L-3a đã làm** trên `int/d6-dev` trước `D27-13`. Giữ nguyên, không gỡ, không làm lại.
 
 | Nợ | Tệp | Việc |
 | --- | --- | --- |

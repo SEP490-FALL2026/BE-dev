@@ -1,3 +1,4 @@
+import { addMonths } from '../../../src/core/fiscal-year';
 import { SubscriptionRenewalRepo } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal.repo';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { RenewalHarness } from '../../support/renewal-harness';
@@ -574,12 +575,14 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
 
   it('does not open the point of the period it has just recorded: the new line of a plan by the month pays one month after its start day (V-1)', async () => {
     const unit = await h.unit(2);
+    const nextStart = h.inDays(5);
+    const nextPayment = addMonths(nextStart, 1);
     const subscriptionId = await h.term({
       quantity: 10,
       billingCycle: 'MONTHLY',
-      startDate: h.inDays(-25),
-      renewalDate: h.inDays(5),
-      endDate: h.inDays(5),
+      startDate: addMonths(nextStart, -1),
+      renewalDate: nextStart,
+      endDate: nextStart,
       autoRenew: true,
     });
     for (const member of unit.members) await h.seatOf(member, { subscriptionId });
@@ -594,9 +597,9 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
         purchasedQuantity: 2,
         unitPrice: { amount: '1000000', currency: 'VND' },
         billingCycle: 'MONTHLY',
-        startDate: h.inDays(5),
-        endDate: h.inDays(35),
-        renewalDate: h.inDays(35),
+        startDate: nextStart,
+        endDate: nextPayment,
+        renewalDate: nextPayment,
         autoRenew: true,
         allowsMidTermReduction: false,
       },
@@ -611,7 +614,7 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
     const read = await h.adjustment(next);
     expect(read.status).toBe(200);
     const adjustment = h.dataOf<{ adjustment: { adjustmentPointOn: string; deadline: string } }>(read).adjustment;
-    expect(adjustment.deadline).toBe(h.inDays(35));
+    expect(adjustment.deadline).toBe(nextPayment);
     expect(adjustment.adjustmentPointOn > h.today()).toBe(true);
   });
 

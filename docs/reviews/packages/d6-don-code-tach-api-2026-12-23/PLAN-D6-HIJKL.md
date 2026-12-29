@@ -1,6 +1,6 @@
 # PLAN Đợt 6 lát H và J (thứ tự chung của H → L)
 
-- **Bản:** 0.13 (26/12/2026), theo [H](SPEC-D6-H.md) 0.9 và [J, K, L](SPEC-D6-JKL.md) 0.7. **Chưa giao.** Tên tệp ở `origin/dev` `f40d30661`.
+- **Bản:** 0.15 (29/12/2026: H2 viết lại theo SPEC-D6-H 1.0, giao Neon, `D29-21`); 0.14 (27/12/2026), theo [H](SPEC-D6-H.md) 0.9 và [J, K, L](SPEC-D6-JKL.md) 0.8; so với 0.13 chỉ J1 đổi. **Chưa giao.** Tên tệp ở `origin/dev` `f40d30661`.
 - **0.3:** lát I tách ra [PLAN-D6-I](PLAN-D6-I.md), lát K và L tách ra [PLAN-D6-KL](PLAN-D6-KL.md).
 - Mọi lát đều đủ chữ ký hàm. Coder vẫn phải soát lại tên trên `dev` lúc bắt đầu.
 
@@ -9,12 +9,12 @@
 | Nhánh | Phạm vi | Bắt đầu khi | Migration |
 | --- | --- | --- | --- |
 | `feat/d6-h-invoice` | H1, H3, H4, H5 | Lát F đã vào `int/d6-dev` | H4: hai migration (enum, rồi CHECK) |
-| `feat/d6-h2-seller-name` (từ `int/d6`) | H2 | Lát B đã vào `int/d6` **và** AI Gói 4 đã vào `dev` | một cột và hàm chặn sửa |
+| `feat/d6-h2-seller-name` (từ `int/d6`) | H2 | `int/d6` đã nhận `dev` (PLAN-D6 mục 1c) **và** có M1 của lát M | một cột |
 | `feat/d6-i1-workspace` | I1, I2 | Lát F xong | không |
 | `feat/d6-i3-import-workspace` | I3 | 5B đã vào `int/d6-dev` | `usage_imports.workspace_id` |
 | `feat/d6-i2-usage` | I4, I6, I7 (I5 đã chuyển sang Đợt 5B, `D25-19`) | Neon xong Đợt 5; I4 chỉ lên `dev` sau khi Tool phát hành | I4: thêm một giá trị enum lý do từ chối |
 | `feat/d6-j-flows` | J1–J4 | Neon xong Đợt 5 | J3: hàm chặn và hai CHECK của `document_attachments` (phiếu yêu cầu sửa làm sau demo, `D24-31`) |
-| `feat/d6-k-ai` | K | AI Gói 4 vào `dev` | không |
+| `feat/ai-90` (từ `origin/dev`) | K, sau gói Hóa đơn AI | Ngay (`D29-21`) | không |
 | `test/d6-l-seed-tests` | L | Theo PLAN-D6 mục 1a; #141 trước 01/01/2027 | không |
 
 Hai nhánh cùng có migration ⟹ nhánh merge sau đổi mốc thời gian migration của mình cho lớn hơn. Mỗi thư mục tối đa 25 tệp. Đang đúng 25: `requests/purchase-invoice/`, `licensing/saas-issue/`, `licensing/provisioning/`, `licensing/public/`, `catalog/contract/`, `optimization/decision/`, `budgets/budget/` ⟹ thêm tệp vào thư mục con. `licensing.module.ts` khoảng 433/500 dòng.
@@ -43,22 +43,66 @@ recipientsOfLots(lotIds: readonly string[], tx?: DbTx): Promise<Map<string, stri
 
 ### H2 — tên hãng
 
-- `ai-assist/invoice-reading/`: `sellerName: fieldSchema.optional()` trong `invoiceFieldsSchema.fields` để bản đọc cũ còn đọc được; điền ở `mapInvoice`, `emptyInvoice`. Kiểm nguyên văn bằng hàm đang dùng cho các ô khác; phần kiểm riêng đặt ở tệp mới, vì `invoice-span.policy.ts` chỉ còn thêm được khoảng 3 dòng trước trần 500.
-- `requests/public/requests.extension-points.ts`: `InvoiceSellerNameHook`, `ai-assist` bind bằng listener, theo mẫu `PurchaseInvoiceReconciliationSnapshotHook`.
+Soát lại 29/12 trên `int/d6` `92e277641` và `dev` `c58fd1aa1`. Nhánh `feat/d6-h2-seller-name` từ `origin/int/d6`. **Bắt đầu khi** `int/d6` có cả hai: `git grep -l invoice-repair.policy origin/int/d6 -- src` và `git grep -l UNIT_PRICE_REQUIRED origin/int/d6 -- src` đều ra kết quả.
+
+**Đọc tên từ AI** (không đụng `mapInvoice`: hàm này đang đúng 60 dòng và gói Hóa đơn AI đang sửa):
+
+```ts
+// ai-assist/invoice-reading/seller-name/seller-name.policy.ts (mới, thư mục con vì gốc invoice-reading/ đã đủ 25 tệp).
+// KHÔNG đặt ở invoice-reconciliation/: nhóm đó đang nhập invoice-reading/, đặt ngược lại thì capability-graph đỏ vì vòng.
+// Kiểu `Field` chưa được export ở invoice-span.policy.ts: export thêm.
+/** VERIFIED khi tên có nguyên văn trong văn bản; không có ⟹ NEEDS_CHECK, NOT_VERBATIM; AI không trả ⟹ NOT_FOUND. OCR ⟹ hạ như các ô khác. */
+export function sellerNameField(span: { text: string } | null, sourceText: string, textSource: InvoiceTextSource): Field;
+```
+
+- `invoiceFieldsSchema.fields` thêm `sellerName: fieldSchema.optional()`. Điền ở **một** nơi: `invoice-reading-run.service.ts`, chỗ gọi `mapInvoice(...)` trong hàm dựng kết quả (dòng 122 ở `dev`), gán `fields.sellerName` sau khi có kết quả. `emptyInvoice` không đổi. Kiểm nguyên văn dùng `spanToValue(span, 'text', …)` có sẵn.
+- `InvoiceReconciliationService`: tách `selectReading(documents, tx)` khỏi `readFile`, hai nơi cùng gọi. Hàm mới, trả tên chỉ khi ô `VERIFIED`:
 
 ```ts
 sellerNameOf(documents: readonly { documentId: string; position: number }[], tx?: DbTx): Promise<string | null>;
-// tách phần chọn bản đọc của InvoiceReconciliationService.readFile thành một hàm, hai nơi cùng gọi
-// requests/purchase-invoice/seller-name/purchase-invoice-seller-name.policy.ts
-export function sellerNameMatches(seller: string, vendor: string): boolean;
 ```
 
-- `PurchaseInvoiceSubmissionService.preview`, `submit`, `resubmit` lấy tên theo tệp, tên nhà cung cấp bằng `CatalogApi.getVendorName(vendorId, tx)`, rồi truyền kết quả vào chỗ dựng `flags`. Xem trước dùng phép kiểm chỉ đọc cùng luật với lúc nộp (trạng thái `PENDING_ATTACH`, không nhận tệp đã gắn).
-- **Nối hook như luồng ký:** `PurchaseInvoiceSubmissionsController` (lát B, tám route xem trước và nộp) và `PurchaseInvoicesController` (chỉ còn `resubmit`) nhận `InvoiceSellerNameHook` qua constructor rồi truyền vào tham số cuối của `preview`, `submit`, `resubmit`; tham số này **bắt buộc**, để quên truyền thì không biên dịch được. Bốn thân xem trước thêm `documentIds?`. **Không** inject hook vào dịch vụ nào của `RequestsModule`, kể cả inject thuộc tính: tiến trình `RecordSuperAdminEventCliModule` có `RequestsModule` mà không có `AiAssistModule`. Khai và export hook ở `RequestsModule`, thêm `RequestsModule: InvoiceSellerNameHook` vào danh sách của `module-graph.gate-spec.ts`. Không thêm ngoại lệ vào `extension-wiring.gate-spec.ts`.
-- Hai nơi giữ danh sách cờ và trần: `purchase-invoice.dto.ts` và `purchaseInvoiceReconciliationSnapshotSchema` ở `requests/public/requests-invoice-reconciliation.types.ts`. Đưa về một hằng.
-- Migration: cột `seller_name`; `purchase_invoices_guard` chép bản mới nhất, thêm cột vào **cả hai** vế so sánh.
-- Chạy `replay.sh` với bộ hóa đơn `tune/`, `tune-2/` ghi ở `PROGRESS-G4-FIX.md` mục 6, trên SHA tách nhánh và SHA cuối: kết quả từng ô cũ giống nhau. Chênh lệch nền của Gói 4 không phải lỗi mới.
-- Test cũ: ca xem trước có tệp 422 ⟹ nhận; `purchase-invoice-confirmation.http-spec.ts` ca trần ba cờ.
+**Nối sang `requests`:** `requests/public/requests.extension-points.ts` thêm `InvoiceSellerNameHook` với hàm trên; `ai-assist/invoice-reconciliation/invoice-seller-name.listener.ts` bind, theo mẫu `InvoiceReconciliationSnapshotListener`. Khai và export hook ở `RequestsModule`; thêm `RequestsModule: InvoiceSellerNameHook` vào `module-graph.gate-spec.ts`.
+
+- `PurchaseInvoiceSubmissionsController` (`runPreview`, `runSubmit`) và `PurchaseInvoicesController` (`resubmit`) nhận hook qua constructor rồi truyền vào tham số cuối, **bắt buộc**, của `preview`, `submit`, `resubmit`; quên truyền thì không biên dịch được. **Không** inject hook vào dịch vụ nào của `RequestsModule`, kể cả inject thuộc tính: `RecordSuperAdminEventCliModule` có `RequestsModule` mà không có `AiAssistModule`. Không thêm ngoại lệ vào `extension-wiring.gate-spec.ts`.
+- Lúc nộp, tên lấy **trong** giao dịch của `keep`, theo thứ tự tệp gửi lên. Lúc xem trước không có giao dịch.
+
+**So tên và cờ:**
+
+```ts
+// requests/purchase-invoice/seller-name/purchase-invoice-seller-name.policy.ts (mới)
+export function sellerNameMatches(seller: string, vendor: string): boolean;
+// requests/public/requests-invoice-reconciliation.types.ts: nguồn duy nhất
+export const PURCHASE_INVOICE_FLAGS = ['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPECTED_AMOUNT', 'SELLER_NAME_DIFFERS'] as const;
+```
+
+- Danh sách cờ đang viết tay ở **ba** nơi: `labels/purchase-invoice-labels.policy.ts:12`, `purchase-invoice.dto.ts:11,16`, schema ảnh chụp ở tệp trên. Cả ba dùng hằng này; trần = độ dài của nó.
+- **Ghép cờ:** `PurchaseInvoicePlanService` dựng `flags` mà không biết tên hãng, và không nhận hook. `PurchaseInvoiceSubmissionService` thêm một hàm riêng `withSellerName(plan, documentIds, sellerNames, tx?)`, trả `flags` đã nối `SELLER_NAME_DIFFERS` ở cuối cùng `sellerName`; `preview` và `keep` cùng gọi. `keep` đang gần 60 dòng nên tách phần dựng dữ liệu chèn ra hàm. `toPreview` và chi tiết nhận thêm `sellerName`.
+- `detailFlagsOf` (`purchase-invoice.mapper.ts`) tự nối thêm `NO_EXPECTED_AMOUNT` lúc đọc ⟹ hóa đơn lưu ba cờ có thể trả bốn (VD-H2d).
+- Tên nhà cung cấp: `CatalogApi.getVendorName(vendorId, tx)`; trả `null` ⟹ coi là khớp.
+
+**Kiểm tệp lúc xem trước:** `DocumentService` và `CatalogApi` thêm
+
+```ts
+/** Cùng luật và cùng lỗi với attachPurchaseDocuments (người tải, mục đích, trạng thái), chỉ đọc: không khóa, không ghi. */
+assertPurchaseDocumentsAttachable(actor: AuthenticatedPrincipal, documentIds: readonly string[]): Promise<void>;
+```
+
+Phần kiểm trùng mã tách khỏi `keep` thành hàm dùng chung. `documentIds` thiếu hoặc rỗng ⟹ không gọi hàm này và không gọi hook. Bốn thân xem trước thêm `documentIds?` (tối đa 20). Bốn bảng `*_PREVIEW_ERRORS` hiện không khai lỗi tệp ⟹ khai thêm 422 `PURCHASE_INVOICE.DOCUMENT_INVALID`.
+
+**Migration** `purchase_invoice_seller_name`: cột `seller_name TEXT NULL`; mốc lớn hơn mọi migration ở `int/d6`, kể cả của M1. `purchase_invoices_guard`: bản hiệu lực là bản **mới nhất** trong `prisma/migrations` (ngày 29/12: `20261203000200_w3_license_lots`; M1 có thể không đổi). Hàm này so **danh sách cột viết tay**, nên phải chép nguyên bản mới nhất rồi thêm `seller_name` vào **cả hai** vế; quên thì hóa đơn đã nộp vẫn sửa được tên hãng. Test: UPDATE thẳng `seller_name` của hóa đơn `SUBMITTED` bị từ chối.
+
+**Test:** VD-H2 → H2g, MUT-H2, H2b. Test cũ: ca xem trước có tệp 422 ⟹ nhận; `purchase-invoice-confirmation.http-spec.ts` ca trần ba cờ. Mọi ca của `test/fixtures/ai-g4-fix/` giữ nguyên kết quả: ô mới điền **sau** `mapInvoice`. `FE-HANDOFF.md`: các dòng H đã có, soát lại theo mã thật.
+
+**Ca phải soát thêm:**
+
+| Ca | Mong đợi |
+| --- | --- |
+| Hóa đơn mua qua đại lý (_FPT Software bán gói Figma_) | có cờ, IT vẫn nộp được, Finance vẫn ký được |
+| Tên nhà cung cấp chỉ gồm cụm pháp nhân (_Công ty TNHH_) | rỗng sau chuẩn hóa ⟹ khớp, không cờ |
+| Xem trước với tệp của người khác | 422 như lúc nộp, không lộ tên hãng |
+| Tắt công tắc AI giữa lúc xem trước và lúc nộp | lúc nộp không cờ; không lỗi |
+| Tên hãng đúng 200 ký tự, hoặc có xuống dòng | lưu nguyên chữ, không lỗi 500. Trên 200 ký tự thì hợp đồng AI đã từ chối cả bản đọc, như nay |
 
 ### H3 — gói `K1` năm
 
@@ -104,14 +148,17 @@ LicensingUsageApi.rightsOf(employeeId: string, tx?: DbTx): Promise<PersonalRight
 RequestsApi.requestsConcerning(employeeId: string, tx?: DbTx): Promise<PersonalRequest[]>;
 DevicesApi.registrationsOf(employeeId: string, tx?: DbTx): Promise<PersonalDevice[]>;
 UsageEvidenceApi.collectedDaysOf(employeeId: string, tx?: DbTx): Promise<PersonalUsageDay[]>;
+LicensingDeviceActivationApi.openRightsOfDevices(deviceIds: readonly string[], tx?: DbTx): Promise<PersonalDeviceRight[]>;
+IdentityAccessApi.selfServiceProfileOf(appUserId: string): Promise<PersonalSelfServiceProfile>; // workPhone, avatar { contentType, base64 }, avatarUnavailable
 PersonalDataService.export(actor: AuthenticatedPrincipal): Promise<PersonalDataFile>;
 ```
 
-- Năm kiểu `Personal…` có **đúng** các trường ở bảng SPEC J1, khai cạnh từng API. Không trả nguyên bản ghi rồi bỏ bớt. Hàm `public/` nào đã trả đủ thì dùng lại. `requestsConcerning` trả lý do xin chỉ khi người đó là người gửi.
+- Ảnh đọc bằng kho tệp mà `identity-access/profile/` đang dùng; không đưa liên kết hay khóa đối tượng ra ngoài module. Máy đang giữ lấy từ `DevicesApi.registrationsOf` (chưa có ngày tới).
+- Bảy kiểu `Personal…` có **đúng** các trường ở bảng SPEC J1, khai cạnh từng API. Không trả nguyên bản ghi rồi bỏ bớt. Hàm `public/` nào đã trả đủ thì dùng lại. `requestsConcerning` trả lý do xin chỉ khi người đó là người gửi.
 - Route `@Controller({ path: 'me/personal-data' })`, không nhận mã người. Trả `StreamableFile` với `attachmentDisposition` như `budget-forms.controller.ts`, không bọc envelope.
 - Giới hạn: thêm bucket `personal-data-export` vào danh sách đóng ở `src/infrastructure/security/account-rate-limit.ts`, cửa sổ 24 giờ, 5 lần.
 - Thêm `PERSONAL_DATA.EXPORTED` vào danh mục audit. Số liệu dùng gồm cả số theo tài khoản AI như `GET /me/devices/{id}/usage` của 5B.
-- [ ] VD-J1, J1b, J1c; test so **đúng tập khóa** JSON. MUT-J1.
+- [ ] VD-J1, J1b, J1c, J1d; test so **đúng tập khóa** JSON. MUT-J1, J1b.
 
 ### J2 — tổng quan Người duyệt chi
 

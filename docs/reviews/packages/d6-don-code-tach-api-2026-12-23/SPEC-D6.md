@@ -287,7 +287,7 @@ Danh sách từng dòng, mức, và lựa chọn của Owner: [research/TRIAGE-N
 | L | Seed, test, việc vặt | 21 |
 | T | Tool: khóa quyền thư mục, mã hóa email lưu trên máy, dọn công cụ bỏ chọn ([SPEC](SPEC-D6-T.md), [PLAN](PLAN-D6-T.md)) | 2 |
 
-Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN riêng, EGM riêng, và nhánh riêng. Chúng không đổi route FE đang gọi nên vào `dev` trước được, sau khi review. Thứ tự: PLAN-D6 mục 1a. Số bản hiện hành: bảng _Việc_ ở hai prompt ([Bảo](PROMPT-D6-BAO.md), [Neon](PROMPT-D6-NEON.md)). Các câu nghiệp vụ đã chốt ngày 24/12 (`D24-7` → `D24-20`): đóng hoặc dời bảy dòng, còn **81 dòng** phải làm. Coder: Bảo và Neon, xem PLAN-D6 mục 1a (`D24-49`, `D26-2`).
+Mỗi lát có SPEC riêng (`SPEC-D6-<lát>.md`) với bảng VD và MUT, PLAN riêng, EGM riêng, và nhánh riêng. Chúng không đổi route FE đang gọi nên vào `dev` trước được, sau khi review. Thứ tự: PLAN-D6 mục 1a. Số bản hiện hành: phần của Bảo ở bảng _Việc_ của [prompt Bảo](PROMPT-D6-BAO.md); phần còn lại của Neon ở đầu mỗi SPEC (`D29-21`). Các câu nghiệp vụ đã chốt ngày 24/12 (`D24-7` → `D24-20`): đóng hoặc dời bảy dòng, còn **81 dòng** phải làm. Coder: Bảo và Neon, xem PLAN-D6 mục 1a (`D24-49`, `D26-2`).
 
 ## 8. Ví dụ nghiệp vụ (VD) và đột biến (MUT)
 
