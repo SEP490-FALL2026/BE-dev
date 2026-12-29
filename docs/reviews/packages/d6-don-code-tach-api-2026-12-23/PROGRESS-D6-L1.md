@@ -43,6 +43,7 @@ Các suite phụ thuộc đồng hồ dùng năm của fixture cho lịch nghi�
 - GAP-4: các ca xem trước K2 dùng số tháng lịch có giao với kỳ sử dụng trong năm ngân sách.
 - GAP-2 và GAP-1: CI và nightly chạy riêng 10 suite nâng cấp và 5 suite seed tại 05:00 UTC ngày 26/12/2026. Nightly `flows` dùng cùng ngày. GAP-1 còn nợ sửa seed ở Đợt 7.
 - GAP-5: E2E `paid-request-to-seat` dùng ngày 01/06/2026 trong khi bộ dựng chu kỳ ngân sách dùng năm của runner. Lượt 02/01/2027 báo chu kỳ 2026 chưa mở, rồi ba bước tiếp theo trong cùng hành trình thất bại. Fixture dùng ngày 01/06 của năm ngân sách khi test chạy. [Log E2E](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52505100845/job/162436798254)
+- GAP-6: Với 11.000.000 đ, phép nhân số thực `net * 1.15` tạo chuỗi `12649999.999999998`. Kỳ vọng cộng các khoản thuế nguyên theo từng nhóm, giữ 12.650.000 đ như VD-L1c.
 
 Số suite theo `jest --listTests` với toàn bộ module, trước và sau `TEST_SKIP_RELEASE_CLOCK=1`:
 
