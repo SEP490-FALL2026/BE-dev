@@ -55,7 +55,7 @@ describe('the notices of MF-2 and MF-3 and of what goes with them (QĐ-110, QĐ-
         reason: 'đã có công cụ khác',
       },
     ],
-    ['VENDOR_ADMINS_BELOW_MINIMUM', { planId: ID, applicationId: OTHER, adminCount: 1 }],
+    ['WORKSPACE_ADMIN_NOT_WORKING', { workspaceId: ID, employeeId: OTHER, workingAdminCount: 1 }],
     ['DEPARTMENT_WITHOUT_HEAD', { departmentId: ID, waitingCount: 3 }],
     [
       'SUBSCRIPTION_SEATS_INCREASED',

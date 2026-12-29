@@ -56,7 +56,7 @@ export class RevocationCompletionService {
   /**
    * Completes the revocation the IT Admin took, the way its kind of provisioning says, and ends the assignment. Throws
    * ProvisioningTaskNotFoundError, ProvisioningTaskStateError, ProvisioningTaskNotManualError,
-   * ProvisioningTaskNotBeforeError, ProvisioningAnotherItAdminNeededError, RevocationCompletionError, EvidenceFileRequiredError, whatever the hook
+   * ProvisioningTaskNotBeforeError, RevocationCompletionError, EvidenceFileRequiredError, whatever the hook
    * throws and AssignmentNotOpenError.
    */
   async complete(actor: AuthenticatedPrincipal, id: string, input: EvidenceCompletionInput): Promise<TaskView> {
@@ -178,7 +178,7 @@ export class RevocationCompletionService {
    * Cuts the access of a K1 seat whose renewal was cancelled and whose access was left to run to the end of the paid period:
    * once, on a day that is not ahead, with the evidence. The seat ends that day when that is sooner than it ended. Throws
    * ProvisioningTaskNotFoundError, ProvisioningTaskStateError (`NOT_REVOCATION`, `NOT_TERMINATING`),
-   * ProvisioningAnotherItAdminNeededError, RevocationCompletionError and EvidenceFileRequiredError.
+   * RevocationCompletionError and EvidenceFileRequiredError.
    */
   async recordAccessCut(
     actor: AuthenticatedPrincipal,

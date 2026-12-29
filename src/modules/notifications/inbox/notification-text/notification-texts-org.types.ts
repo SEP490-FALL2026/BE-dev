@@ -280,18 +280,6 @@ export const ORG_TEXTS = {
         '{employeeId:name} holds the role {roleFlag:enum} and leaves on {effectiveOn:date}. Someone needs to take over this role.',
     },
   },
-  VENDOR_ADMINS_BELOW_MINIMUM: {
-    vi: {
-      title: 'Gói phần mềm sắp không còn quản trị viên',
-      message:
-        'Người quản trị cuối cùng của gói {planId:name} ({applicationId:name}) tại nhà cung cấp đang nghỉ việc và không còn ai khác quản trị gói này. Vui lòng sắp xếp người quản trị mới.',
-    },
-    en: {
-      title: 'Plan is about to have no vendor admin',
-      message:
-        'The last vendor-side admin of plan {planId:name} ({applicationId:name}) is leaving and nobody else administers it. Please arrange a new admin.',
-    },
-  },
   IT_ADMIN_HANDOVER_PENDING: {
     vi: {
       title: 'IT Admin sắp rời vị trí, cần nhận bàn giao',

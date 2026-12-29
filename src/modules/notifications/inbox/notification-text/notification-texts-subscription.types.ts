@@ -147,18 +147,6 @@ export const SUBSCRIPTION_TEXTS = {
       },
     },
   },
-  SUBSCRIPTION_RENEWAL_LATE: {
-    vi: {
-      title: 'Gia hạn thuê bao chưa được thực hiện đúng hạn',
-      message:
-        'Đã đến {baseDate:date} nhưng quyết định gia hạn thuê bao {subscriptionId:name} vẫn chưa ghi nhận kết quả với nhà cung cấp. Vui lòng thực hiện và cập nhật kết quả.',
-    },
-    en: {
-      title: 'Subscription renewal not carried out on time',
-      message:
-        '{baseDate:date} has arrived but the renewal decision for subscription {subscriptionId:name} still has no outcome recorded with the vendor. Please carry it out and record the result.',
-    },
-  },
   // Sent past the `end` of a period that renews by itself with nothing recorded, and when an outcome was recorded as a smaller or no renewal
   // and the vendor renewed all the same. `renewalId` is null for the first.
   SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: {

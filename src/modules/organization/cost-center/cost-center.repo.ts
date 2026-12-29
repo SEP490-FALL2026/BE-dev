@@ -4,7 +4,7 @@ import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { isUniqueViolation } from '../../../infrastructure/database/unique-violation';
 import { CostCenterCodeTakenError, CostCenterDepartmentAlreadyLinkedError } from './cost-center.errors';
-import { CostCenterBrief, CreateCostCenterInput } from '../public/organization.types';
+import { CostCenterBrief } from '../public/organization.types';
 import { CostCenterRecord } from './cost-center.types';
 import { CostCenterKind, CostCenterStatus } from '../organization-structure.types';
 
@@ -53,20 +53,6 @@ function toRecord(row: CostCenterRow): CostCenterRecord {
 @Injectable()
 export class CostCenterRepo {
   constructor(private readonly prisma: PrismaService) {}
-
-  /**
-   * The installation's cost center: always a UNIT, created as given, for the department that exists already. Unlike
-   * `insert` it does not turn a taken code into CostCenterCodeTakenError: the installation command reports the database
-   * error as it is.
-   */
-  async createCostCenter(tx: DbTx, input: CreateCostCenterInput): Promise<{ id: string }> {
-    const now = new Date();
-
-    return tx.costCenter.create({
-      data: { ...input, kind: 'UNIT', createdAt: now, linkedAt: now },
-      select: { id: true },
-    });
-  }
 
   /** Whether the operator has activated the Cost Center link (`ops:cost-center-direction activate`): one organization per installation. */
   async isDirectionActivated(tx?: DbTx): Promise<boolean> {

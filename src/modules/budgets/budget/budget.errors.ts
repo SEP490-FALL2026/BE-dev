@@ -183,14 +183,6 @@ export class BudgetCurrentExistsError extends Error {
   }
 }
 
-/** A reason is needed to refuse an adjustment of the budget (`US-06-09` AC-14). */
-export class BudgetReasonRequiredError extends Error {
-  constructor(readonly what: 'ADJUSTMENT') {
-    super(`A reason is required for the ${what.toLowerCase()}.`);
-    this.name = 'BudgetReasonRequiredError';
-  }
-}
-
 /** The person may not decide the version: they are not the spending approver, it is their own, or it was not sent (`US-06-11`). */
 export class BudgetDecisionRefusedError extends Error {
   constructor(readonly reason: 'NOT_SPENDING_APPROVER' | 'CONFLICT_OF_INTEREST' | 'OWN_VERSION' | 'NOT_SENT') {

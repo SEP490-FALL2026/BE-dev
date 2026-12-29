@@ -166,16 +166,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/catalog/public/workspace.api.ts',
-    name: 'adminsOf',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/catalog/public/workspace.api.ts',
-    name: 'defaultWorkspaceOfVendor',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/modules/catalog/subscription/pool/subscription-pool.policy.ts',
     name: 'liveIdsByPlan',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
@@ -243,26 +233,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
   {
     file: 'src/modules/organization/public/organization-read.api.ts',
     name: 'getDepartmentIdsInChargeOf',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/organization/public/organization.api.ts',
-    name: 'createUnitCostCenter',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/organization/public/organization.api.ts',
-    name: 'emitChange',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/organization/public/organization.api.ts',
-    name: 'getCostCenterUse',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/organization/public/organization.api.ts',
-    name: 'getDepartmentUse',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {

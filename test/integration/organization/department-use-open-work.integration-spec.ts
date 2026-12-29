@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
+import { DepartmentUseService } from '../../../src/modules/organization/department/department-use.service';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import { assignHead } from '../../support/builders/organization.builder';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
@@ -12,7 +12,7 @@ const h = new ProvisioningHarness();
  * be retired while seats of it are being granted or taken away. A task is open while it is queued, waiting for its retry, being worked
  * or failed; it belongs to the department that owns its seat. A subscription has no owning department (`QĐ-113g`), so a seat that carries
  * none is nobody's through its subscription.
- * Read through `OrganizationApi.getDepartmentUse`, the way retiring a department reads it, on real PostgreSQL.
+ * Read through `DepartmentUseService.readDepartment`, the way retiring a department reads it, on real PostgreSQL.
  */
 describe('what keeps a department in use: the open provisioning tasks (integration, F15)', () => {
   let today: string;
@@ -27,8 +27,8 @@ describe('what keeps a department in use: the open provisioning tasks (integrati
 
   const use = async (departmentId: string, limit = 50) => {
     const { openWork } = await h.ctx.app
-      .get(OrganizationApi, { strict: false })
-      .getDepartmentUse(departmentId, today, limit);
+      .get(DepartmentUseService, { strict: false })
+      .readDepartment(departmentId, today, limit);
 
     return { total: openWork.total, items: openWork.items.filter((item) => item.kind === 'PROVISIONING_TASK') };
   };
@@ -153,14 +153,14 @@ describe('what keeps a department in use: the open provisioning tasks (integrati
       [revision.id],
     );
     const costCenterId = stored.rows[0].cost_center_id;
-    const api = h.ctx.app.get(OrganizationApi, { strict: false });
+    const api = h.ctx.app.get(DepartmentUseService, { strict: false });
 
-    expect((await api.getDepartmentUse(department.id, today, 50)).openWork.items).toContainEqual({
+    expect((await api.readDepartment(department.id, today, 50)).openWork.items).toContainEqual({
       kind: 'ACCESS_REQUEST',
       id: revision.id,
       label: null,
     });
-    expect((await api.getCostCenterUse(costCenterId, 50)).requests).toEqual({
+    expect((await api.readCostCenter(costCenterId, 50)).requests).toEqual({
       total: 1,
       items: [{ kind: 'ACCESS_REQUEST', id: revision.id, label: null }],
     });
@@ -198,14 +198,14 @@ describe('what keeps a department in use: the open provisioning tasks (integrati
       `SELECT cost_center_id FROM access_requests WHERE id = $1`,
       [waiting.id],
     );
-    const api = h.ctx.app.get(OrganizationApi, { strict: false });
+    const api = h.ctx.app.get(DepartmentUseService, { strict: false });
 
-    expect((await api.getDepartmentUse(department.id, today, 50)).openWork.items).toContainEqual({
+    expect((await api.readDepartment(department.id, today, 50)).openWork.items).toContainEqual({
       kind: 'ACCESS_REQUEST',
       id: waiting.id,
       label: null,
     });
-    expect((await api.getCostCenterUse(stored.rows[0].cost_center_id, 50)).requests).toEqual({
+    expect((await api.readCostCenter(stored.rows[0].cost_center_id, 50)).requests).toEqual({
       total: 1,
       items: [{ kind: 'ACCESS_REQUEST', id: waiting.id, label: null }],
     });

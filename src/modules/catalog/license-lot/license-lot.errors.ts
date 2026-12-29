@@ -91,17 +91,6 @@ export class LicenseLotResponsibleNotItAdminError extends Error {
   }
 }
 
-/** The keys of a lot of a plan bound to an account would pass its licenses. */
-export class LicenseLotKeysExceedLicensesError extends Error {
-  constructor(
-    readonly licenseCount: number,
-    readonly keysNotWithdrawn: number,
-  ) {
-    super('The keys of the lot would pass its licenses: withdraw a key or add licenses first.');
-    this.name = 'LicenseLotKeysExceedLicensesError';
-  }
-}
-
 /** The price of a license is entered in dong; another currency is converted first and kept as the original price. */
 export class LicenseLotPriceNotVndError extends Error {
   constructor(readonly currency: string) {

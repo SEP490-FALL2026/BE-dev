@@ -330,14 +330,6 @@ export class ProvisioningReasonRequiredError extends Error {
   }
 }
 
-/** The IT Admin is the beneficiary and another usable IT Admin can do the work instead (`QĐ-77m`). */
-export class ProvisioningAnotherItAdminNeededError extends Error {
-  constructor() {
-    super('Another IT Admin has to do the work for the IT Admin who is its beneficiary.');
-    this.name = 'ProvisioningAnotherItAdminNeededError';
-  }
-}
-
 /** The task is by hand already: there is nothing to hand off. */
 export class ProvisioningTaskAlreadyManualError extends Error {
   constructor() {

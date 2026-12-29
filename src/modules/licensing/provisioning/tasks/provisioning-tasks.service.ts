@@ -116,8 +116,7 @@ export class ProvisioningService {
    * Takes the task (or takes it over from another IT Admin, whoever its beneficiary is by then). A revocation is taken whoever its
    * beneficiary is, a person who left included; a task to grant is begun only for a beneficiary who works and whose access is not blocked
    * (`QĐ-77f`, `QĐ-110d`), and one already in progress is not judged again. A listener of the revocation may refuse it by throwing at `BEFORE_WORK` (none does today). Throws ProvisioningTaskNotFoundError,
-   * ProvisioningTaskNotManualError, ProvisioningTaskStateError, ProvisioningBeneficiaryDepartedError and
-   * ProvisioningAnotherItAdminNeededError.
+   * ProvisioningTaskNotManualError, ProvisioningTaskStateError and ProvisioningBeneficiaryDepartedError.
    */
   async claim(actor: AuthenticatedPrincipal, id: string): Promise<TaskView> {
     const task = await this.frame.work(actor, id, {

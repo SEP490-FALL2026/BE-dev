@@ -34,3 +34,11 @@ GAP-E1-1 · [CI 52410797508](https://github.com/SEP490-FALL2026/BE-dev/actions/r
 | `getCostCentersByCodes` | Tra cứu Cost Center theo lô mã | Bỏ ca của facade chỉ còn test gọi theo PLAN E1-3 |
 
 Các điểm gọi `announceDueChanges`, `recordProvisioningFailure` và `lockDepartmentForEntry` đã được chuyển sang service trong bảng. Ca SQL gia hạn vẫn kiểm mỗi kỳ chỉ có một hồ sơ đang mở sau khi bỏ thao tác `closeStale`. Ca PostgreSQL về hợp đồng baseline xanh 9/9 sau khi bỏ facade `getCostCentersByCodes`. `getOrganizationShared` đang được `FinanceApi` sử dụng trên nền hiện tại và được giữ lại.
+
+Các ca tích hợp đọc việc mở, phát sự kiện tổ chức và dựng Cost Center loại UNIT đã chuyển sang các điểm gọi trong bảng. Ca trưởng phòng đã xanh 32/32 khi chạy lại riêng, sau khi lượt chạy đồng thời vượt giới hạn thời gian dựng app. Bảy bộ kiểm tích hợp còn lại trong lượt đó xanh 72/72. Hai wrapper `WorkspaceApi.adminsOf` và `defaultWorkspaceOfVendor` đã bỏ sau khi kiểm tra điểm gọi. Luồng workspace hiện hành vẫn có ca kiểm danh sách quản trị và ba lựa chọn khi có 0, 1 hoặc nhiều workspace.
+
+## E1-4
+
+Đã bỏ `REQUEST_TERM_MONTHS_CLEARED`, `SUBSCRIPTION_RENEWAL_LATE`, `VENDOR_ADMINS_BELOW_MINIMUM` khỏi danh mục thông báo, danh sách tham số và bản dịch. Ca kiểm chính sách dùng `WORKSPACE_ADMIN_NOT_WORKING`. Ba bộ unit chính sách thông báo và ánh xạ lỗi ngân sách xanh 102/102.
+
+Đã bỏ ba lớp lỗi `BudgetReasonRequiredError`, `LicenseLotKeysExceedLicensesError`, `ProvisioningAnotherItAdminNeededError` cùng ánh xạ HTTP thừa. Đã chạy lại trình sinh OpenAPI, sơ đồ module và danh sách route. `git diff --stat -- openapi.json` rỗng, nên không có mã lỗi mất khỏi OpenAPI. Route nhập khóa vẫn trả `LICENSE_LOT.KEYS_EXCEED_LICENSES` bằng lớp lỗi dành cho khóa.

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Client } from 'pg';
 import { FIGURE_WORDS } from '../../../src/modules/notifications/inbox/inbox.policy';
-import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
+import { DepartmentUseService } from '../../../src/modules/organization/department/department-use.service';
 import { BudgetHarness, type ProposalWire } from '../../support/budget-harness';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import type { Person } from '../../support/request-harness';
@@ -253,7 +253,7 @@ describe('the notices of the budget loops (integration, real PostgreSQL)', () =>
   });
 
   describe('what keeps a Cost Center in use (QĐ-87d(2), F16)', () => {
-    const organization = () => h.ctx.app.get(OrganizationApi, { strict: false });
+    const organization = () => h.ctx.app.get(DepartmentUseService, { strict: false });
     const hold = async (costCenterId: string, year: number, state: 'HELD' | 'RELEASED' | 'EXPENSED') =>
       (
         await h.ctx.sql.query<{ id: string }>(
@@ -274,7 +274,7 @@ describe('the notices of the budget loops (integration, real PostgreSQL)', () =>
       await hold(u.department.unitId, h.next + 1, 'RELEASED');
       await hold(u.department.unitId, h.next + 2, 'EXPENSED');
 
-      const use = await organization().getCostCenterUse(u.department.unitId, 1);
+      const use = await organization().readCostCenter(u.department.unitId, 1);
 
       expect(use.commitments.total).toBe(2);
       expect(use.commitments.items).toHaveLength(1);
@@ -286,7 +286,7 @@ describe('the notices of the budget loops (integration, real PostgreSQL)', () =>
     it('answers with nothing for a Cost Center that holds none', async () => {
       const u = await unit();
 
-      expect((await organization().getCostCenterUse(u.department.unitId, 20)).commitments).toEqual({
+      expect((await organization().readCostCenter(u.department.unitId, 20)).commitments).toEqual({
         items: [],
         total: 0,
       });

@@ -57,9 +57,7 @@ export class LicensingApi {
    * expiry, a reduced or cancelled subscription...): a task of the queue is made, or, when the seat has one already, the
    * reason is added to it. Done in the transaction of the source, which decides who is revoked and why; the seat is given back
    * only when the task is completed. Asking again for the same source and reference changes nothing. Throws
-   * RevocationRefusedError, AssignmentNotFoundError, AssignmentNotOpenError, SeatTargetNotFoundError and
-   * ProvisioningAnotherItAdminNeededError. A sweeper that acts on a rule passes the system as `actor`: the task is then marked as made by
-   * the system and no self-execution rule applies.
+   * RevocationRefusedError, AssignmentNotFoundError, AssignmentNotOpenError, and SeatTargetNotFoundError. A sweeper passes the system as `actor` and the task records the system as its creator.
    */
   openRevocation(
     tx: DbTx,
