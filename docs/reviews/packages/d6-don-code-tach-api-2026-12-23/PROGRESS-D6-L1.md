@@ -62,6 +62,10 @@ Số suite theo `jest --listTests` với toàn bộ module, trước và sau `TE
 
 ### Các lượt kiểm chứng R1
 
+GAP-11 phát sinh ở ca V-1 trong `test/integration/licensing/subscription-renewal-record.integration-spec.ts`: cộng
+30 ngày vào đầu kỳ tháng 2 lệch lịch thanh toán một tháng, khiến lượt 29/01 báo điểm điều chỉnh kỳ mới. Fixture dùng
+tháng lịch cho cả kỳ cũ và kỳ mới. Giữ kỳ vọng hai lượt quét đầu không phát cảnh báo. [Log shard 2 ngày 29/01](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52508864134/job/162452066169)
+
 | Lượt                               | SHA kiểm thử | GitHub Actions                                                                    |
 | ---------------------------------- | ------------ | --------------------------------------------------------------------------------- |
 | CI ngày thật                       | `84a8c1c19`  | [52508850444](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52508850444) |
