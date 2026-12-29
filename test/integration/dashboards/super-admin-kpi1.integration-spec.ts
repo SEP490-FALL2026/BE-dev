@@ -154,4 +154,68 @@ describe('Super Admin KPI-1 matches Budget summary split (integration, real Post
       warnSpy.mockRestore();
     }
   });
+
+  it('returns kpi1: null with HTTP 200 and logs warn when a year already has a VND cycle and one USD row', async () => {
+    const unit = await h.departmentWithHead('KPI1-CYC-FX');
+    const year = h.year + 7;
+    await h.openedCycle(year);
+    await h.ctx.sql.query(
+      `INSERT INTO budget_commitments
+         (id, organization_id, request_id, cost_center_id, year, amount_minor, currency, state, unattached_reason, applied_minor)
+       VALUES ($1, $2, $3, $4, $5, 100000, 'USD', 'HELD', 'NO_BUDGET', 0)`,
+      [randomUUID(), h.seed.organizationId, await h.fixtureRequestId(), unit.department.unitId, year],
+    );
+
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const spy = pretendBusinessToday(h.ctx.app, `${year}-06-15`);
+    try {
+      const res = await request(h.server())
+        .get('/api/v1/dashboards/super-admin')
+        .set('Authorization', `Bearer ${h.admin}`)
+        .expect(200);
+      expect(h.dataOf<SuperAdminOverviewWire>(res).kpi1).toBeNull();
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('non-reporting'));
+    } finally {
+      spy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('returns kpi1: null with HTTP 200 and logs warn when a year has both VND and USD rows', async () => {
+    const unitVnd = await h.departmentWithHead('KPI1-MIX-VND');
+    const unitUsd = await h.departmentWithHead('KPI1-MIX-USD');
+    const year = h.year + 8;
+    await h.openedCycle(year);
+    await h.ctx.sql.query(
+      `INSERT INTO budget_commitments
+         (id, organization_id, request_id, cost_center_id, year, amount_minor, currency, state, unattached_reason, applied_minor)
+       VALUES
+         ($1, $2, $3, $4, $5, 200000, 'VND', 'HELD', 'NO_BUDGET', 0),
+         ($6, $2, $7, $8, $5, 100000, 'USD', 'HELD', 'NO_BUDGET', 0)`,
+      [
+        randomUUID(),
+        h.seed.organizationId,
+        await h.fixtureRequestId(),
+        unitVnd.department.unitId,
+        year,
+        randomUUID(),
+        await h.fixtureRequestId(),
+        unitUsd.department.unitId,
+      ],
+    );
+
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    const spy = pretendBusinessToday(h.ctx.app, `${year}-06-15`);
+    try {
+      const res = await request(h.server())
+        .get('/api/v1/dashboards/super-admin')
+        .set('Authorization', `Bearer ${h.admin}`)
+        .expect(200);
+      expect(h.dataOf<SuperAdminOverviewWire>(res).kpi1).toBeNull();
+      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('mixed'));
+    } finally {
+      spy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
 });

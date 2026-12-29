@@ -27,9 +27,10 @@ describe('SaasIssueEvidenceRetentionService (J3)', () => {
     const res = await service.sweep(new Date('2026-12-01T00:00:00Z'));
 
     expect(evidenceOwnersWithFiles).toHaveBeenCalledTimes(1);
+    // 2026-12-01T00:00Z is 2026-12-01 in Asia/Ho_Chi_Minh -> start of (today - 89) = 2026-09-03T00:00+07:00 = 2026-09-02T17:00Z.
     expect(evidenceOwnersWithFiles).toHaveBeenCalledWith({
       kind: 'SAAS_ISSUE',
-      attachedBefore: new Date(new Date('2026-12-01T00:00:00Z').getTime() - 90 * 86_400_000),
+      attachedBefore: new Date('2026-09-02T17:00:00.000Z'),
       limit: 100,
     });
     expect(expireEvidence).toHaveBeenCalledTimes(2);

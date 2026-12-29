@@ -19,6 +19,7 @@ Nhánh `feat/d6-i2-usage` tách từ `origin/int/d6-dev` tại `bfd109dc8e2cb28e
 
 - Loại: (a) SPEC chưa nêu giới hạn khoảng ngày cho route xóa dữ liệu collector.
 - Quyết định: giữ giới hạn `MAX_CORRECTION_RANGE_DAYS = 366` (tránh truy vấn xóa không giới hạn) và sửa lỗi lệch một ngày để tính đúng 366 ngày bao gồm cả hai đầu (`body.to <= addDays(body.from, MAX_CORRECTION_RANGE_DAYS - 1)`).
+- R2 (A3): SPEC I4 chỉ trả `403 AUTHORIZATION.FORBIDDEN` khi người gọi không phụ trách / không làm thay phòng nào của người giữ máy. Đã sửa `UsageCorrectionService.assertAllowed` kiểm `scopedRegistrations.length === 0` **trước** khi lọc bỏ lần giữ máy của chính mình; lọc xong rỗng thì `applyInTx` trả `{ deletedDays: 0 }` (không xóa, không ghi audit/thông báo).
 
 ### GAP-I6 (`BudgetsDashboardApi` & tiền khác tiền báo cáo)
 

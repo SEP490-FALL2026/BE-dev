@@ -588,4 +588,39 @@ describe('usage intake ceiling and IT correction route (integration, real Postgr
       .send({ from: addDays(today, -366), to: today, tool: 'CODEX', reason: '367 days inclusive' })
       .expect(422);
   });
+
+  it('A3: returns 200 deletedDays: 0 when department IT Admin targets own device over a range with no tool usage', async () => {
+    const today = h.today();
+    const dept = await createDepartment(h.ctx, h.admin, { code: 'A3-OWND', name: 'A3 Own Dept' });
+    const itAdmin = await buildActivatedAccount(h.ctx, h.seed, {
+      code: 'A3-OWN-IT',
+      email: 'a3.ownit@acme.vn',
+      role: 'IT_ADMIN',
+      departmentId: dept.id,
+    });
+    await sql().query(`UPDATE departments SET it_admin_employee_id = $2 WHERE id = $1`, [dept.id, itAdmin.employeeId]);
+    const device = await h.registered(itAdmin.employeeId, {}, itAdmin);
+
+    const res = await request(h.server())
+      .post(`/api/v1/devices/${device.id}/usage-corrections`)
+      .set(h.as(itAdmin))
+      .send({ from: addDays(today, -5), to: today, tool: 'CODEX', reason: 'No usage in range on own device' })
+      .expect(200);
+    expect(res.body).toMatchObject({
+      success: true,
+      message: 'USAGE_CORRECTION.APPLIED',
+      data: { deletedDays: 0 },
+    });
+
+    const { rows: audits } = await sql().query(
+      `SELECT 1 FROM audit_events WHERE action = 'COLLECTOR_DATA.CORRECTED' AND resource_id = $1`,
+      [device.id],
+    );
+    expect(audits).toHaveLength(0);
+    const { rows: notices } = await sql().query(
+      `SELECT 1 FROM in_app_notifications WHERE code = 'COLLECTOR_DATA_CORRECTED' AND recipient_employee_id = $1`,
+      [itAdmin.employeeId],
+    );
+    expect(notices).toHaveLength(0);
+  });
 });

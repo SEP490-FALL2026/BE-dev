@@ -89153,7 +89153,7 @@
         },
         "responses": {
           "200": {
-            "description": "Deletes the device collector usage days (and cascaded per-account rows) for the given tool in [from, to] within acting IT Admin authority. Deleted days usually remain empty; they may reappear only if the collector resends them under SPEC-5A §3.4 / SPEC-DOT-5 §6.",
+            "description": "Deletes the device collector usage days (and cascaded per-account rows) for the given tool in [from, to] (maximum 366 days inclusive, from <= to) within acting IT Admin authority. Deleted days usually remain empty; they may reappear only if the collector resends them under SPEC-5A §3.4 / SPEC-DOT-5 §6.",
             "content": {
               "application/json": {
                 "schema": {
@@ -89314,7 +89314,7 @@
             }
           },
           "422": {
-            "description": "The device id or correction request body is invalid (VALIDATION_ERROR).",
+            "description": "The device id or correction request body is invalid, including from > to or a range exceeding 366 days inclusive (VALIDATION_ERROR).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
