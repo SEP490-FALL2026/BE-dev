@@ -4,6 +4,7 @@ import { addDays } from '../../src/core/business-date';
 import { OrganizationHistoryApi } from '../../src/modules/organization/public/organization-history.api';
 import { OrganizationChangeService } from '../../src/modules/organization/change-announcement/organization-change.service';
 import { DepartmentUseService } from '../../src/modules/organization/department/department-use.service';
+import { OrganizationApi } from '../../src/modules/organization/public/organization.api';
 import { OrganizationReadApi } from '../../src/modules/organization/public/organization-read.api';
 import { OrganizationChangeListeners } from '../../src/modules/organization/public/organization.extension-points';
 import type { OrganizationChange } from '../../src/modules/organization/public/organization.types';
@@ -184,6 +185,7 @@ export class TransferHarness extends ReassignmentHarness {
 
   history = () => this.ctx.app.get(OrganizationHistoryApi, { strict: false });
   departmentUse = () => this.ctx.app.get(DepartmentUseService, { strict: false });
+  organizationService = () => this.ctx.app.get(OrganizationApi, { strict: false });
   organizationReads = () => this.ctx.app.get(OrganizationReadApi, { strict: false });
 
   /** The hourly telling of the organization, run by hand as of `day` (default today). */
