@@ -1,6 +1,6 @@
 # PLAN — Gói AI Phân tích v5
 
-- **Bản:** 0.1 (24/12/2026), theo [SPEC-ARA-V5.md](SPEC-ARA-V5.md) 0.1. **Chưa EGM, chưa giao.** Đọc mã ở AI-module `origin/main` `aa3d39e`.
+- **Bản:** 0.2 (29/12/2026), theo [SPEC-ARA-V5.md](SPEC-ARA-V5.md) 0.2. **Chưa EGM, chưa giao.** Đọc mã ở AI-module `origin/main` `aa3d39e`, còn đúng ngày 29/12.
 - **Hai nhánh** từ `origin/main`: `feat/ara-v5-p` (ứng viên P), `feat/ara-v5-t` (ứng viên T, tách từ P). Chỉ một nhánh được mở PR.
 
 ## 1. Trình tự
@@ -8,9 +8,10 @@
 | Bước | Ai | Bắt đầu khi |
 | --- | --- | --- |
 | 0. Dựng và khóa `check-1/`; sửa bốn lỗi công cụ chấm | Điều phối (công cụ BE: coder theo prompt riêng) | Ngay |
+| 0b. Bảy test ở BE (SPEC 3.5), nhánh `test/ai-g4-guards` từ `dev` | Coder | Gói 4 đã vào `dev` |
 | 1. P1 → P3 | Coder | Owner duyệt SPEC, EGM đạt |
 | 2. T1 → T3 | Coder | Sau P3 |
-| 3. Đo hai ứng viên | Điều phối | Có R4 của BE và Owner cho gọi AI |
+| 3. Đo hai ứng viên | Điều phối | Gói 4 đã vào `dev` và Owner cho gọi AI |
 | 4. Chọn, hoặc chỉnh thêm đúng một vòng | Điều phối, coder | Sau bước 3 |
 | 5. `holdout-3/` | Điều phối | Ứng viên đạt bước 4, Owner cho phép |
 
@@ -79,7 +80,7 @@ def parse_analysis(raw: str, context: AnalysisContext) -> tuple[AnalysisParsed |
 
 ## 4. Đo
 
-- Công cụ và cách bật app: SPEC-G4 §2.4. BE là SHA cuối của Gói 4 sau R4. App tạm `saas-sentry-ai-holdout`, dừng ngay sau khi chạy, kể cả khi lỗi.
+- Công cụ và cách bật app: SPEC-G4 §2.4. BE là `dev` sau khi có Gói 4; ghi SHA vào báo cáo. App tạm `saas-sentry-ai-holdout`, dừng ngay sau khi chạy, kể cả khi lỗi.
 - Phiên đăng nhập của runner hết hạn sau khoảng 15 phút: chia bộ thành lượt ngắn hoặc đăng nhập lại.
 - Mỗi ứng viên: chạy một lượt; `temperature 0` nên ba lượt trước đây ra giống nhau. Ứng viên được chọn chạy lại lượt hai để xác nhận.
 - Báo cáo `review/DO-ARA-V5-<ngày>.md`: bảng theo bộ, theo kiểu A → G, đúng / sai của AI thô, sau BE, và nếu AI đúng hết. Không chép câu của `check-1/`.

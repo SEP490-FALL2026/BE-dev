@@ -52,7 +52,7 @@ Mỗi cột làm nối tiếp từ trên xuống. Chia để hai người không
 | 3 | F (tiền, ngân sách) | H1, H3, H4, H5 (hóa đơn) — khi F đã vào `int/d6-dev` |
 | 4 | I1, I2 (workspace); I3 khi 5B đã vào `int/d6-dev` | B (tách API hóa đơn) |
 | 5 | L (seed, test, việc vặt), trừ #141 | T (Tool, repo Tool-SEP) |
-| 6 | A (tách API cấp, thu hồi) | H2, rồi K — chỉ khi AI Gói 4 đã vào `dev` (`D26-3`) |
+| 6 | A (tách API cấp, thu hồi) | **M** (năm chỗ lệch nghiệp vụ; M6 nâng loại ghế là gói sau, [SPEC-D6-M](SPEC-D6-M.md)) sau lượt R2; rồi H2, K khi AI Gói 4 đã vào `dev` (`D26-3`, `D29-7`) |
 | 7 | C (tách API thuê bao, gia hạn) | |
 | 8 | D: D2, D3, D4 ngay sau C; D1, D5 khi B đã vào `int/d6` | |
 | 9 | E1, rồi E2 — khi H (trừ H2), I4, I6, I7, J đã ở `int/d6-dev` và đã gộp sang `int/d6`; A → D đã ở `int/d6` | |

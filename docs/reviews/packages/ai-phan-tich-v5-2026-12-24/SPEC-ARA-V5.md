@@ -1,8 +1,8 @@
 # SPEC — Gói AI Phân tích v5: sửa phần AI đọc lý do xin phần mềm
 
-- **Bản:** 0.1 (24/12/2026). **Chưa EGM, chưa giao code.** Câu mở ở cuối.
-- **Repo:** `AI-module-SEP`, nhánh mới từ `origin/main` `aa3d39e` (mã AI trùng bản đang chấm `4f59ce8`). BE **không** đổi mã.
-- **Căn cứ:** `D21-5`, `D24-36`, `D24-37` (giữ ngưỡng 90 %), `D24-46`; số đo ở [HOLDOUT-G4](../ai-fix-2026-12-18/review/HOLDOUT-G4-2026-12-24.md); cổng ở [SPEC-G4](../ai-fix-2026-12-18/SPEC-G4.md) §1.
+- **Bản:** 0.2 (29/12/2026): BE Gói 4 vào `dev` trước (`D29-7`), gói này làm ngay sau; thêm mục 3.5 việc kèm ở BE; bỏ mốc 30/12. **Chưa EGM, chưa giao code.** Câu mở ở cuối.
+- **Repo:** `AI-module-SEP`, nhánh mới từ `origin/main` `aa3d39e` (mã AI trùng bản đang chấm `4f59ce8`). BE **không** đổi mã sản phẩm, chỉ thêm test (mục 3.5).
+- **Căn cứ:** `D21-5`, `D24-36`, `D24-37` (ngưỡng 90 %, sửa bởi `D29-7`: Gói 4 không phải chờ ngưỡng này để vào `dev`), `D24-46`; số đo ở [HOLDOUT-G4](../ai-fix-2026-12-18/review/HOLDOUT-G4-2026-12-24.md); cổng ở [SPEC-G4](../ai-fix-2026-12-18/SPEC-G4.md) §1.
 
 ## 1. Vì sao cần gói này
 
@@ -16,7 +16,7 @@ AI đọc lý do của người xin rồi so với dữ liệu hệ thống. Ví
 | `tune-2/` (bỏ 5 mục thời hạn không gửi cho AI) | 17/30 | 29/30 | 30/30 |
 | `holdout-2/` | 71/94 (75,5 %) | 72/94 (76,6 %) | **89/94 (94,7 %)** |
 
-Đọc bảng: sửa AI là **đủ** để qua 90 %, nhưng sát. Muốn 85/94 thì trong 17 mục đang mất vì AI phải cứu được ít nhất 13. Bản R4 thật của Neon chưa có; số cột ba, bốn là của bản thử điều phối, phải đo lại khi có R4.
+Đọc bảng: sửa AI là **đủ** để qua 90 %, nhưng sát. Muốn 85/94 thì trong 17 mục đang mất vì AI phải cứu được ít nhất 13. Mã R4 thật của Neon (`f1254e6fb`) ra đúng số ở cột ba, đo ở [REVIEW-G4-FIX-R4](../ai-fix-2026-12-18/review/REVIEW-G4-FIX-R4-2026-12-24.md). Cột bốn vẫn là của bản thử, chưa đo lại.
 
 ## 2. AI sai kiểu gì
 
@@ -73,6 +73,10 @@ AI-module đổi ba ô thành `relation` bằng bảng 3.3 rồi trả đúng h�
 
 Contract v2, tên ô, `readings`, `pairs`, `questions`, `temperature 0`, `seed 42`, model, app chính `saas-sentry-ai`. Prompt Hóa đơn và Trần không đổi. Không thêm danh sách từ ở BE hay AI-module.
 
+### 3.5. Việc kèm ở BE
+
+Bảy nhánh luật của Gói 4 đúng nhưng chưa có test giữ (bảng _Đột biến_ của REVIEW-G4-FIX-R4, các dòng _Lọt_). Thêm mỗi nhánh một test, xanh trên mã hiện tại và đỏ khi áp đúng đột biến đó. Không đổi mã sản phẩm. Làm trên nhánh riêng của BE, không chờ phần AI.
+
 ## 4. Bộ dữ liệu
 
 | Bộ | Dùng làm gì | Ai được đọc |
@@ -120,8 +124,8 @@ Trước khi mở `holdout-3/`: sửa bốn lỗi công cụ nêu ở báo cáo 
 
 - Model nhỏ (4B) dễ sửa chỗ này hỏng chỗ khác: vòng chỉnh thứ hai ngày 19/12 làm điểm tụt từ 29/33 xuống 27/33 và phải bỏ.
 - Dư địa chỉ 4 mục trên 94. Kể cả đạt `check-1/`, `holdout-3/` vẫn có thể trượt.
-- Phần **Hóa đơn** cũng đang dưới ngưỡng (85,7 %), chờ R4 của Neon. Gói này không sửa Hóa đơn.
-- Có thể không kịp 30/12. Khi đó bản đang chạy trên máy chủ giữ nguyên.
+- Phần **Hóa đơn**: `holdout-2/` có 85,7 % trước R4; sau R4 tăng từ 883 lên 947 trên 1.103 ô theo script của điều phối, chưa chấm lại bằng công cụ khóa. Gói này không sửa Hóa đơn, nên cổng 90 % của Hóa đơn có thể vẫn chặn lần deploy AI (`D21-5`).
+- Có thể không kịp buổi bảo vệ (từ 08/01/2027). Khi đó dịch vụ AI đang chạy giữ nguyên bản cũ.
 
 ## Câu mở cho Owner
 
