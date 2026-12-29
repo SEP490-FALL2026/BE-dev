@@ -3,6 +3,8 @@ import { DONG, type Money } from '../../../../core/money/money';
 import { SubscriptionPriceNotVndError } from '../subscription.errors';
 import type { PriceSnapshotRecord, SubscriptionRecord } from '../subscription.types';
 
+export { formatRate, parseRate } from './subscription-rate.policy';
+
 /** The one currency a unit price is entered in (`QĐ-111an`, R-4): the reporting currency of the organization is fixed to it. */
 export const PRICE_CURRENCY = DONG;
 
