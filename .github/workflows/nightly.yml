@@ -65,12 +65,22 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2027-01-02 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run every integration suite (parallel files)
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
           TEST_CLI_RUNTIME: dist
         run: pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
 
       - name: Keep test timings
         if: always()
@@ -106,6 +116,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2027-01-02 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run integration tests that bound wall-clock time (in band)
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
@@ -124,6 +140,10 @@ jobs:
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:e2e
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
 
       - name: Keep test timings
         if: always()
@@ -247,7 +267,17 @@ jobs:
           container: ${{ job.services.postgres.id }}
 
       # Some probes of a mutant are integration suites.
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2027-01-02 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run targeted mutation tests
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:mutation
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
