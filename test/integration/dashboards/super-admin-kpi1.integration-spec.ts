@@ -88,6 +88,7 @@ describe('Super Admin KPI-1 matches Budget summary split (integration, real Post
 
     await h.ctx.app.get(SeatMonthService, { strict: false }).chargeMonth(month);
 
+    const clock = pretendBusinessToday(h.ctx.app, `${h.year}-12-01`);
     const dashboardRes = await request(h.server())
       .get('/api/v1/dashboards/super-admin')
       .set('Authorization', `Bearer ${h.admin}`)
@@ -96,6 +97,7 @@ describe('Super Admin KPI-1 matches Budget summary split (integration, real Post
       .get(`/api/v1/budgets/summary?year=${h.year}`)
       .set(h.as(h.finance))
       .expect(200);
+    clock.mockRestore();
 
     const kpi1 = h.dataOf<SuperAdminOverviewWire>(dashboardRes).kpi1;
     const summary = h.dataOf<SummaryWire>(summaryRes);
