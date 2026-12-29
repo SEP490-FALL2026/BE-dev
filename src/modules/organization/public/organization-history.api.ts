@@ -15,7 +15,6 @@ import type {
   HeadHandoverInput,
   HeadHandoverRecord,
   HeadOnDateQuery,
-  HeadPeriodOfEmployee,
   PersonalPlacement,
   PlacementInForce,
   ScheduledStructureChange,

@@ -1,16 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { HELD_ROUTING_ROWS } from '../access-request/access-request.types';
 
 export type NeedQueueType = 'GRANT' | 'SERVICE_ACCOUNT' | 'RENEWAL' | 'GROUP_GRANT';
 
 /** The need steps that wait for one person, in the order the queue is read. */
 const OPEN_ORDER: Prisma.AccessRequestStepOrderByWithRelationInput[] = [{ createdAt: 'asc' }, { id: 'asc' }];
-
-/** The same steps in the order they were given to the person, as the summary of the queue reads them. */
-const GIVEN_ORDER: Prisma.AccessRequestStepOrderByWithRelationInput[] = [{ assignedAt: 'asc' }, { id: 'asc' }];
 
 const ROW_SELECT = {
   id: true,

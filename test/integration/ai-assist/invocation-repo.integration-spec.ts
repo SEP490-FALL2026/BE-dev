@@ -103,9 +103,13 @@ describe('AiInvocationRepo (integration, real PostgreSQL)', () => {
   });
 
   /** What the service does when it admits a call: the call and its content row, in one transaction. */
-  const insertWithContent = (input: NewInvocation, context: InvocationContext = CONTEXT): Promise<{ id: string }> =>
+  const insertWithContent = (
+    input: NewInvocation,
+    context: InvocationContext = CONTEXT,
+    startedAt?: Date,
+  ): Promise<{ id: string }> =>
     runner.run(async (tx) => {
-      const inserted = await repo.insert(tx, input);
+      const inserted = startedAt ? await repo.insertRunning(tx, { ...input, startedAt }) : await repo.insert(tx, input);
       await store.recordAdmitted(tx, {
         invocationId: inserted.id,
         organizationId: input.organizationId,
@@ -130,10 +134,8 @@ describe('AiInvocationRepo (integration, real PostgreSQL)', () => {
 
   it('runs a call and records its end with the metadata and the content, once', async () => {
     const input = call();
-    const { id } = await insertWithContent(input);
-
-    await expect(repo.markRunning(id, new Date())).resolves.toBe(true);
-    await expect(repo.markRunning(id, new Date())).resolves.toBe(false);
+    const { id } = await insertWithContent(input, CONTEXT, new Date());
+    await expect(repo.isRunning(id)).resolves.toBe(true);
     await expect(runner.run((tx) => repo.finish(tx, id, OUTCOME, new Date()))).resolves.toBe(true);
     await expect(runner.run((tx) => repo.finish(tx, id, OUTCOME, new Date()))).resolves.toBe(false);
     await runner.run((tx) => store.recordAnswered(tx, answered(id, input)));
@@ -160,8 +162,7 @@ describe('AiInvocationRepo (integration, real PostgreSQL)', () => {
 
   it('finish changes the status and the metadata only: it leaves the content row as it was admitted', async () => {
     const input = call();
-    const { id } = await insertWithContent(input);
-    await repo.markRunning(id, new Date());
+    const { id } = await insertWithContent(input, CONTEXT, new Date());
 
     await expect(runner.run((tx) => repo.finish(tx, id, OUTCOME, new Date()))).resolves.toBe(true);
 
@@ -209,11 +210,9 @@ describe('AiInvocationRepo (integration, real PostgreSQL)', () => {
 
   it('takes a call stuck for too long for FAILED, and a finish after that is refused', async () => {
     const input = call({ at: new Date(Date.now() - 300_000) });
-    const { id } = await insertWithContent(input);
-    await repo.markRunning(id, new Date(Date.now() - 200_000));
+    const { id } = await insertWithContent(input, CONTEXT, new Date(Date.now() - 200_000));
     const cutoff = new Date(Date.now() - 150_000);
 
-    await expect(runner.run((tx) => repo.stuckOf(tx, input, cutoff))).resolves.toEqual([{ id, providerMode: 'MODEL' }]);
     await expect(runner.run((tx) => repo.expire(tx, id, cutoff, new Date()))).resolves.toBe(true);
     await expect(runner.run((tx) => repo.expire(tx, id, cutoff, new Date()))).resolves.toBe(false);
     await expect(runner.run((tx) => repo.finish(tx, id, OUTCOME, new Date()))).resolves.toBe(false);
@@ -229,10 +228,11 @@ describe('AiInvocationRepo (integration, real PostgreSQL)', () => {
 
   it('leaves a recent run alone, and records a call that failed at once with its end', async () => {
     const input = call();
-    const { id } = await insertWithContent(input);
-    await repo.markRunning(id, new Date());
+    const { id } = await insertWithContent(input, CONTEXT, new Date());
 
-    await expect(runner.run((tx) => repo.stuckOf(tx, input, new Date(Date.now() - 150_000)))).resolves.toEqual([]);
+    const now = new Date();
+    await expect(runner.run((tx) => repo.expire(tx, id, new Date(now.getTime() - 150_000), now))).resolves.toBe(false);
+    await expect(repo.isRunning(id)).resolves.toBe(true);
     const failed = await insertWithContent(call({ status: 'FAILED', errorCode: 'AI.SOURCE_UNREADABLE' }), {
       ...CONTEXT,
       requests: [],
@@ -262,16 +262,20 @@ describe('AiInvocationRepo (integration, real PostgreSQL)', () => {
     });
   });
 
-  it('gives the stuck calls of the person in every mode, each with its mode', async () => {
-    const model = call({ at: new Date(Date.now() - 300_000) });
+  it('expires stale calls in both provider modes while retaining their recorded mode', async () => {
+    const now = new Date();
+    const startedAt = new Date(now.getTime() - 300_000);
+    const cutoff = new Date(now.getTime() - 150_000);
+    const model = call({ at: startedAt });
     const simulated: NewInvocation = { ...model, providerMode: 'SIMULATED', sourceRevision: 'b'.repeat(64) };
-    const ids = [(await insertWithContent(model)).id, (await insertWithContent(simulated)).id];
 
-    const stuck = await runner.run((tx) => repo.stuckOf(tx, model, new Date(Date.now() - 150_000)));
-
-    expect([...stuck].sort((a, b) => a.providerMode.localeCompare(b.providerMode))).toEqual([
-      { id: ids[0], providerMode: 'MODEL' },
-      { id: ids[1], providerMode: 'SIMULATED' },
-    ]);
+    for (const input of [model, simulated]) {
+      const { id } = await insertWithContent(input, CONTEXT, startedAt);
+      await expect(runner.run((tx) => repo.expire(tx, id, cutoff, now))).resolves.toBe(true);
+      await expect(repo.findOwned(id, input.actorAppUserId)).resolves.toMatchObject({
+        status: 'FAILED',
+        providerMode: input.providerMode,
+      });
+    }
   });
 });

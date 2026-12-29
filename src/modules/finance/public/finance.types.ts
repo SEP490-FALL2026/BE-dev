@@ -1,6 +1,5 @@
 import type { BusinessDate } from '../../../core/business-date';
 import type { TaxEstimate } from '../../../core/money/tax-estimate';
-import type { ScaledRate } from '../../../core/money/rate';
 
 export interface CurrencyRecord {
   code: string;

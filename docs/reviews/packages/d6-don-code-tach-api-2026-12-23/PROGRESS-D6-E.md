@@ -60,3 +60,9 @@ Các ca tích hợp đọc việc mở, phát sự kiện tổ chức và dựng
 Đã chuyển một số fixture K4 sang lô `OPENING`, gồm dữ liệu cá nhân, thống kê kho, đề xuất G1, cấp khóa và giữ/nhả cam kết. Sáu bộ PostgreSQL về giá, gia hạn và dữ liệu cá nhân xanh 65/65. Sáu bộ PostgreSQL về tồn kho, cam kết, điều chuyển và nghỉ dài hạn đã qua, còn ca cấp khóa dùng ID lô đã chạy lại riêng và xanh. Hai cổng mã thừa và cấu trúc support xanh 23/23 trong lượt cục bộ gần nhất đã thu kết quả.
 
 Đã bỏ trigger fixture `test_legacy_perpetual_lot` khỏi bộ dựng cơ sở dữ liệu. Builder tương thích ghi riêng cặp thuê bao và lô cùng ID trong một câu SQL cho các ca vẫn kiểm dữ liệu lịch sử. Các fixture K4 thông thường còn dùng builder tương thích cần chuyển sang lô trực tiếp. Các ca kiểm đường nhập cũ và migration phải giữ dữ liệu theo mốc lịch sử phù hợp. E1 chưa phải ứng viên gộp và E2 chưa bắt đầu.
+
+### Kiểm thử chuyển lô K4
+
+CI của `1432dd47c` qua ba shard integration, integration in-band, HTTP contract và E2E smoke. Job quality báo import, biến và ép kiểu không còn dùng sau khi dọn mã. Đã sửa đúng các vị trí trong [log CI](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52427293331).
+
+Các lượt PostgreSQL tiếp theo xanh 24/24 cho cấp, thu hồi khóa và chi phí tránh được; 34/34 cho dashboard, điều kiện trả quyền, phân trang và giới hạn đọc; 20/20 cho kho khóa; 10/10 cho cạnh tranh giữa nhập khóa, sửa gói và ngừng phần mềm; 28/28 cho luật dữ liệu catalog và màn phần mềm của tôi. Ca tải lô tối đa dùng ngưỡng 200 của route theo ID lô, và lỗi đọc lô không tồn tại giữ mã `SUBSCRIPTION.NOT_FOUND` trên API danh sách khóa.

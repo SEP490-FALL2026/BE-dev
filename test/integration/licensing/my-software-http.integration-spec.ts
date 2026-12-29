@@ -71,14 +71,13 @@ describe('my software rights (integration, real PostgreSQL)', () => {
    * A K4 right: no route grants one yet (the key goes with a company device, which waits for the device registry), so the row is
    * written as a grant would write it, and a key of the purchase is put in the vault beside it.
    */
-  const k4Right = async (employeeId: string, subscriptionId: string): Promise<string> => {
-    const planId = await h.planOf(subscriptionId);
+  const k4Right = async (employeeId: string, planId: string): Promise<string> => {
     const { rows } = await h.ctx.sql.query<{ id: string }>(
-      `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+      `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, employee_id,
               account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id)
-       VALUES (gen_random_uuid(), $1, 'PERSONAL', 'REQUEST', $2, $3, $4, $6, $6, '2026-02-01', 'ACTUAL', $5)
+       VALUES (gen_random_uuid(), $1, 'PERSONAL', 'REQUEST', $2, $3, $5, $5, '2026-02-01', 'ACTUAL', $4)
        RETURNING id`,
-      [h.seed.organizationId, planId, subscriptionId, employeeId, h.it1.appUserId, `device-${employeeId.slice(0, 8)}`],
+      [h.seed.organizationId, planId, employeeId, h.it1.appUserId, `device-${employeeId.slice(0, 8)}`],
     );
 
     return rows[0].id;
@@ -100,9 +99,9 @@ describe('my software rights (integration, real PostgreSQL)', () => {
     e3 = await h.account('MS-E3', await h.person('MS-E3'), 'IT_ADMIN');
 
     const figma = await h.subscription(10, 'K2');
-    const office = await h.subscription(10, 'K4');
+    const office = await h.openingLot(10);
     seats.figma = await seat('MS-E1', { subscriptionId: figma });
-    seats.office = await k4Right(e1.employeeId, office);
+    seats.office = await k4Right(e1.employeeId, office.planId);
     seats.notion = await seat('MS-E1', { subscriptionId: await h.subscription(10, 'K1') }, h.inDays(5));
     seats.portal = await seat('MS-E1', { planId: await h.plan('K5') });
     seats.expired = await seat('MS-E1', { subscriptionId: await h.subscription(10, 'K1') }, h.inDays(-3));
@@ -112,16 +111,18 @@ describe('my software rights (integration, real PostgreSQL)', () => {
     seats.gone = await seat('MS-E1', { subscriptionId: await h.subscription(10, 'K2') });
     // The other person holds seats of the same purchases; the third holds one internal right.
     seats.e2Figma = await seat('MS-E2', { subscriptionId: figma });
-    seats.e2Office = await k4Right(e2.employeeId, office);
+    seats.e2Office = await k4Right(e2.employeeId, office.planId);
     seats.e3Portal = await seat('MS-E3', { planId: await h.plan('K5') });
     // The vault of the K4 purchase holds a key; the IT Admin imports it the way the route does it.
     await request(h.server())
-      .post('/api/v1/license-keys/imports')
+      .post(`/api/v1/license-lots/${office.lotId}/keys`)
       .set(h.as(h.it1))
-      .send({ subscriptionId: office, keys: [KEY] })
+      .send({ keys: [KEY] })
       .expect(201);
     keyMask = (
-      await h.ctx.sql.query<{ masked: string }>(`SELECT masked FROM license_keys WHERE subscription_id = $1`, [office])
+      await h.ctx.sql.query<{ masked: string }>(`SELECT masked FROM license_keys WHERE license_lot_id = $1`, [
+        office.lotId,
+      ])
     ).rows[0].masked;
 
     // A grant that is not done; a grant that failed and was closed, which never held anything.

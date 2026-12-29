@@ -1,12 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { PersonalDataPayload } from '../../../src/modules/dashboards/personal-data/personal-data-facts.service';
-import {
-  declareApplication,
-  declarePlan,
-  declareSubscription,
-  insertOpeningLot,
-} from '../../support/builders/catalog.builder';
+import { declareApplication, declarePlan, insertOpeningLot } from '../../support/builders/catalog.builder';
 import { DashboardHarness } from '../../support/dashboard-harness';
 
 const PNG = Buffer.from([

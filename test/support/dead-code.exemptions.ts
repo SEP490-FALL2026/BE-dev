@@ -51,16 +51,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Non-production reference in test/gates/user-messages.gate-spec.ts.',
   },
   {
-    file: 'src/modules/ai-assist/invocation/invocation.repo.ts',
-    name: 'markRunning',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/ai-assist/invocation/invocation.repo.ts',
-    name: 'stuckOf',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/modules/audit/action-catalog/audit-action-catalog.policy.ts',
     name: 'DYNAMIC_ACTION_FAMILIES',
     reason: 'Non-production reference in test/gates/audit-action-catalog.gate-spec.ts.',

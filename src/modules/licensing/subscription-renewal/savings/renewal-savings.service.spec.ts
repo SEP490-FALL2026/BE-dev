@@ -4,7 +4,7 @@ import type { SeatLedgerApi } from '../../../catalog/public/seat-ledger.api';
 import type { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import type { SubscriptionPurchaseFacts } from '../../../catalog/public/subscription-period.types';
 import type { SubscriptionRenewalRepo } from '../subscription-renewal.repo';
-import type { RenewalSavingsCandidate, RenewalSavingsRepo } from './renewal-savings.repo';
+import type { RenewalSavingsCandidate } from './renewal-savings.repo';
 import { RenewalSavingsService } from './renewal-savings.service';
 
 const TX = {} as DbTx;
@@ -81,7 +81,7 @@ function build(
     billingCycle: 'MONTHLY',
   });
   const service = new RenewalSavingsService(
-    { lockByNextSubscriptionId, recordRealisedSaving } as unknown as RenewalSavingsRepo,
+    { lockByNextSubscriptionId, recordRealisedSaving },
     { endingAmong: jest.fn() } as unknown as SubscriptionRenewalRepo,
     { getPurchaseFacts } as unknown as SubscriptionPeriodApi,
     { getSubscriptionPrice } as unknown as CatalogApi,
@@ -232,7 +232,7 @@ describe('RenewalSavingsService (W3-09)', () => {
       {
         lockByNextSubscriptionId: jest.fn().mockResolvedValue(candidateOf()),
         recordRealisedSaving,
-      } as unknown as RenewalSavingsRepo,
+      },
       { endingAmong: jest.fn() } as unknown as SubscriptionRenewalRepo,
       {
         getPurchaseFacts: jest
