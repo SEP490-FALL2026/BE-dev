@@ -75,4 +75,25 @@ describe('EvidenceExpiryService (J3)', () => {
     expect(markExpired).not.toHaveBeenCalled();
     expect(auditRecord).not.toHaveBeenCalled();
   });
+
+  it('A4: rejects non-SAAS_ISSUE owner kinds before touching storage or DB', async () => {
+    const listReadyKeysOfEvidenceOwner = jest.fn();
+    const del = jest.fn();
+    const service = new EvidenceExpiryService(
+      { listReadyKeysOfEvidenceOwner } as unknown as DocumentRepo,
+      {} as AuditApi,
+      {} as TransactionRunner,
+      { delete: del } as unknown as ObjectStoragePort,
+    );
+
+    await expect(
+      service.expireEvidence({
+        owner: { kind: 'OTHER', id: 'x-1' } as never,
+        now: new Date('2026-12-01T00:00:00Z'),
+      }),
+    ).rejects.toThrow('SAAS_ISSUE');
+
+    expect(listReadyKeysOfEvidenceOwner).not.toHaveBeenCalled();
+    expect(del).not.toHaveBeenCalled();
+  });
 });

@@ -26,7 +26,7 @@ export interface SuperAdminDashboard {
     departmentMinor: string;
     withoutCostCenterMinor: string;
     poolMinor: string;
-  };
+  } | null;
   sections: Omit<DashboardProgress, 'calendar'> & {
     congestion: DashboardSection;
     backgroundJobs: DashboardSection;
@@ -74,18 +74,21 @@ export class SuperAdminDashboardService {
     const { calendar, ...progress } = await this.progress.read(today, {});
     const year = fiscalYearOf(today);
     const split = await this.budgets.softwareSpendSplitOf(year);
-    const kpi1 = kpi1Of(split);
+    const kpi1 = split ? kpi1Of(split) : null;
 
     return {
       asOf: today,
       calendar,
-      kpi1: {
-        year,
-        ratioBp: kpi1.ratioBp,
-        departmentMinor: split.departmentMinor.toString(),
-        withoutCostCenterMinor: split.withoutCostCenterMinor.toString(),
-        poolMinor: kpi1.poolMinor.toString(),
-      },
+      kpi1:
+        split && kpi1
+          ? {
+              year,
+              ratioBp: kpi1.ratioBp,
+              departmentMinor: split.departmentMinor.toString(),
+              withoutCostCenterMinor: split.withoutCostCenterMinor.toString(),
+              poolMinor: kpi1.poolMinor.toString(),
+            }
+          : null,
       sections: {
         ...progress,
         congestion: atSource('stepCongestionList'),

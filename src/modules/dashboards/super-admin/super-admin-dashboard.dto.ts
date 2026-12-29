@@ -18,9 +18,10 @@ const superAdminDashboardSchema = z.strictObject({
       withoutCostCenterMinor: z.string(),
       poolMinor: z.string(),
     })
+    .nullable()
     .meta({
       description:
-        'KPI-1 (department-attributed software spend ratio in basis points, floored) with annual P/C/K minor amounts in reporting currency; ratioBp is null when P+C+K=0.',
+        'KPI-1 (department-attributed software spend ratio in basis points, floored) with annual P/C/K minor amounts in reporting currency; ratioBp is null when P+C+K=0, and kpi1 is null when the year mixes or uses non-reporting currencies.',
     }),
   sections: z.strictObject({
     ...progressSectionsShape,

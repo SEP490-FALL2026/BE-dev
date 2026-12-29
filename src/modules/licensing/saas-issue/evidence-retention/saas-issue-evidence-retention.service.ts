@@ -29,7 +29,7 @@ export class SaasIssueEvidenceRetentionService {
     for (;;) {
       const ownerIds = await this.catalog.evidenceOwnersWithFiles({
         kind: 'SAAS_ISSUE',
-        attachedBefore: now,
+        attachedBefore: new Date(now.getTime() - RETENTION_DAYS * 86_400_000),
         ...(afterOwnerId ? { afterOwnerId } : {}),
         limit: BATCH,
       });

@@ -20,7 +20,10 @@ export class EvidenceExpiryService {
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStoragePort,
   ) {}
 
-  async expireEvidence(input: { owner: EvidenceOwner; now: Date }): Promise<number> {
+  async expireEvidence(input: { owner: { kind: 'SAAS_ISSUE'; id: string }; now: Date }): Promise<number> {
+    if (input.owner.kind !== 'SAAS_ISSUE') {
+      throw new Error(`Evidence expiry supports only SAAS_ISSUE owners, received ${String(input.owner.kind)}`);
+    }
     const files = await this.documents.listReadyKeysOfEvidenceOwner(input.owner);
     const correlationId = `saas-issue-evidence-retention:${input.now.toISOString()}`;
     let expired = 0;

@@ -15,10 +15,16 @@ Nhánh `feat/d6-i2-usage` tách từ `origin/int/d6-dev` tại `bfd109dc8e2cb28e
 - Tách `loadYearFigures(year)` dùng chung với `summary(year)` trong `BudgetTableViewService`, bổ sung `softwareSpendSplitOf(year)` trả `(departmentMinor, withoutCostCenterMinor, poolMinor)` một đồng tiền (rỗng trả `0n`, trộn nhiều đồng tiền ném lỗi).
 - Xuất `BudgetsDashboardApi` (`src/modules/budgets/public/budgets-dashboard.api.ts`) qua `BudgetsModule`, khai vào `PUBLIC_CONTRACT_EXPORTS` (`test/gates/module-graph.gate-spec.ts`), cho `DashboardsModule` đọc `kpi1` (`kpi1.policy.ts`, làm tròn xuống theo điểm cơ bản bp, kẹp `poolMinor` âm về `0n`, trả `ratioBp: null` khi tổng `P + C + K = 0`).
 
-### GAP-I6 (`BudgetsDashboardApi`)
+### GAP-I4 (trần 366 ngày trên `POST /devices/{id}/usage-corrections`)
+
+- Loại: (a) SPEC chưa nêu giới hạn khoảng ngày cho route xóa dữ liệu collector.
+- Quyết định: giữ giới hạn `MAX_CORRECTION_RANGE_DAYS = 366` (tránh truy vấn xóa không giới hạn) và sửa lỗi lệch một ngày để tính đúng 366 ngày bao gồm cả hai đầu (`body.to <= addDays(body.from, MAX_CORRECTION_RANGE_DAYS - 1)`).
+
+### GAP-I6 (`BudgetsDashboardApi` & tiền khác tiền báo cáo)
 
 - Loại: (d) tách facade đọc KPI-1 sang `BudgetsDashboardApi` trên `BudgetsModule` thay vì thêm vào `BudgetsReadApi` hay `BudgetsApi`.
 - Lý do: `BudgetsReadFacadeModule` được `WorkerModule` nạp (không controller); `BudgetTableViewService` thuộc tầng `budget-view` của `BudgetsModule`. Xuất `BudgetsDashboardApi` giữ `BudgetsReadFacadeModule` và `WorkerModule` gọn nhẹ không kéo tầng view ngân sách.
+- R1 (A4): khi năm ngân sách trộn tiền hoặc có đồng tiền khác tiền báo cáo (`cycle?.currency ?? DONG`), `softwareSpendSplitOf` ghi `Logger.warn` và trả `null`, `GET /dashboards/super-admin` trả `kpi1: null` (HTTP 200) thay vì ném lỗi 500; DTO và `openapi.json` đổi `kpi1` sang nullable.
 
 ## I7 — Việc nhỏ (`#25`, `#38`)
 

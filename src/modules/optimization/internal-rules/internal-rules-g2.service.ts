@@ -141,14 +141,19 @@ export class InternalRulesG2Service {
   ): Promise<number> {
     const ids = await this.repo.pausedForLeaveOfEmployee(tx, input.employeeId);
     if (ids.length === 0) return 0;
-    const seats = await this.licensing.listSeatsForRules({ asOf: input.today, employeeIds: [input.employeeId] }, tx);
-    const seatByAssignmentId = new Map(seats.map((seat) => [seat.assignmentId, seat]));
-    let replaced = 0;
-
+    const lockedList: GhostSeatRecord[] = [];
     for (const id of ids) {
       const locked = await this.repo.lockOrSkip(tx, id);
-      if (!locked || locked.state !== 'PAUSED' || !locked.pausedForLeave || !locked.assignmentId) continue;
-      const seat = seatByAssignmentId.get(locked.assignmentId);
+      if (!locked || locked.state !== 'PAUSED' || !locked.pausedForLeave || !locked.seatChainId) continue;
+      lockedList.push(locked);
+    }
+    if (lockedList.length === 0) return 0;
+    const seats = await this.licensing.listSeatsForRules({ asOf: input.today, employeeIds: [input.employeeId] }, tx);
+    const seatByChainRootId = new Map(seats.map((seat) => [seat.chainRootId, seat]));
+    let replaced = 0;
+
+    for (const locked of lockedList) {
+      const seat = seatByChainRootId.get(locked.seatChainId!);
       if (!seat) continue;
       const step = decideG2(factsOf(seat, true), chainOf(locked)).step;
       if (step.kind !== 'CREATE') continue;
