@@ -387,4 +387,18 @@ describe('analysis postcheck', () => {
     const res = postCheck(ctx, { ...fixture, relations: { R001_F01: { relation: rel, quote } } });
     expect(res?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
+
+  it.each([
+    ['G-1', 'EQUIVALENT_ASSESSED', 'Đối tác chưa hoàn tất đánh giá Figma.'],
+    ['G-2', 'SAME_GROUP_HELD', 'Em chua quen Figma.'],
+    ['G-3', 'SAME_GROUP_HELD', 'Em không còn muốn Figma.'],
+  ] as const)('%s keeps model CONTRADICTS silent: %s', (_id, code, reason) => {
+    const ctx: AnalysisContextV2 = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Canva', planName: 'Pro', reason }],
+      facts: [{ ...wire.facts[0], code, label: 'Figma' }],
+    };
+    const res = postCheck(ctx, { ...fixture, relations: { R001_F01: { relation: 'CONTRADICTS', quote: reason } } });
+    expect(res?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
+  });
 });
