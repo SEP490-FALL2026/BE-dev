@@ -65,7 +65,7 @@ Tệp minh chứng của phiếu báo lỗi SaaS bị xóa ở kho tệp sau 90 
 
 ## Lát K — AI
 
-Làm sau Gói 4. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau commit cuối; điều phối chạy bộ giữ kín trước khi merge. Tỷ lệ giảm ở ca nào ⟹ dừng, báo. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
+Làm sau Gói 4 **và sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)** (29/12): hai gói cùng sửa `mapInvoice` và cách nhận số âm. Phần của #117 về số trong ngoặc kèm mã tiền do SPEC-INV-90 luật 5 quyết: chỉ đọc là số âm khi cả hóa đơn khép kín, còn lại để trống; lát K chỉ còn phần dòng kẻ, ô gạch và dấu trừ sau nhãn. #152 đo sau khi luật mới đã vào; 49 ca của `VD-INV-90.json` phải giữ kết quả. Thư mục `invoice-reading/` khi đó đã đủ 25 tệp, nên tệp mới của #152 đặt vào `repair/`. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau commit cuối; điều phối chạy bộ giữ kín trước khi merge. Tỷ lệ giảm ở ca nào ⟹ dừng, báo. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
 
 | Nợ | Luật |
 | --- | --- |

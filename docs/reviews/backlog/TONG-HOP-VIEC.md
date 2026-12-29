@@ -288,6 +288,25 @@ Các dòng thêm vào `NOTE MD/bugsBE.txt` sau lần quét 12/12 và góp ý men
 | NEW-13 | Hoàn thành 100 % phần AI (code/sửa/test) + xem làm được "ranking prompt" không                                                                                                                                                                                                                     | V   | —      | BE + AI               | Đợt AI riêng (song song, repo `AI-module-SEP`)                                                                                                      | `bugsBE.txt`                                                         |
 | NEW-14 | Góp ý mentor 14/12: (a) gỡ ân hạn MF-2/MF-3, hạn IT = ngày cuối/ngày hiệu lực, bỏ R-49; ghost seat MF-5 giữ cơ chế, mặc định 0 ngày; (b) bỏ giới hạn Request của nhân viên; (c) quy định tài liệu từng stage ngân sách (trưởng phòng, Finance, rà soát/chuyển) + đọc Excel và PDF (chữ + ảnh scan) | RC  | ✔ code | BE + Điều phối        | (a) Đ2 0.6 · (b) Đ3 (= FB-13) · (c) **Đợt 1c** sau Đ2 (D14-41; quy định đã chốt D14-34 → D14-38, `audits/tai-lieu-ngan-sach-2026-12-14/DE-XUAT.md`) | `D14-5`, `D14-7` → `D14-13`; `audits/bo-an-han-2026-12-14/IMPACT.md` |
 
+### Đối chiếu từng dòng `bugsBE.txt` (29/12/2026, chat 45)
+
+Kiểm trên `origin/dev` `c58fd1aa1` và `origin/int/d6` `92e277641`. Mười lăm mã `BUG-n` lập ngày 12/12 không phủ hết tệp: Owner thêm dòng sau đó. **Sót** = chưa nằm ở gói nào.
+
+| Dòng trong tệp | Trạng thái |
+| --- | --- |
+| Bỏ ô _thu hồi làm mất dữ liệu_; nhắc lời mời; nhắc quá SLA; chỉ trưởng phòng đề xuất phần mềm, tách hai loại; API năm tài chính; dự phòng kho 30 %; bỏ giới hạn Request; bỏ _dùng lâu dài_; bỏ ân hạn; `planSwitch` bốn danh sách; hóa đơn `K2` nộp theo Request; chuyển tiền phòng và kho; chặn trộn bậc gói; tệp minh chứng ở rà soát quý | xong, đã ở `dev` |
+| Tách API cấp, thu hồi, hóa đơn, thuê bao, gia hạn | Đợt 6 lát A, B, C, đã gộp ở `int/d6`, chờ review và FE đổi màn |
+| Dọn code thừa | hai lượt ở Đợt 1 → 2 đã xong; Đợt 6 lát E: E1 đã gộp, E2 đang chạy CI |
+| Dọn CI, test | Đợt 7 phần B |
+| Hoàn thành phần AI | Hóa đơn 90 %, Phân tích v5, H2, lát K, chấm cuối rồi deploy |
+| Rà luồng workspace, gói (`NEW-12`) | một phần ở lát I, M, M6; lượt rà trọn vẹn ở _Sau Đ9_ |
+| Ẩn luồng ngoài quy trình của từng vai (`BUG-09`) | FE; chưa có danh sách màn (Q-17 chưa trả lời) |
+| **Chat phiếu báo lỗi thiếu realtime** | **sót**: BE chỉ có thông báo trong ứng dụng, không có kênh đẩy |
+| **Nhiều tệp hợp đồng thì làm _abstract_** | **sót**: chưa rõ ý, chờ Owner nói rõ |
+| **Luật API theo SOLID ghi vào `docs/rules`** (`NEW-11`) | **sót**: quyết ở `D12-18`, chưa có câu nào trong `docs/rules` |
+| **Xem làm được _ranking prompt_ không** (`NEW-13`) | **sót**: chưa ai nghiên cứu |
+| Mười một flow phụ và O-1 → O-3 ở cuối tệp | đã xử lý: xem dòng _flow phụ_ ở mục 4; tải dữ liệu cá nhân (#2) ở Đợt 6 lát J |
+
 ## 4. Đã đóng (phát hiện lượt này, chuyển xuống "Đã đóng" của BACKLOG khi Owner đồng ý)
 
 | Mã                                                                    | Đóng bởi                                                                                                                                                            | Kiểm                                     |

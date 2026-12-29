@@ -1,21 +1,22 @@
 # PLAN — Gói AI Phân tích v5
 
-- **Bản:** 1.0 (29/12/2026), theo [SPEC-ARA-V5](SPEC-ARA-V5.md) 1.0. **SPEC thắng PLAN** về hành vi. Đọc mã ở AI-module `origin/main` `402b1e6`.
+- **Bản:** 1.1 (29/12/2026), theo [SPEC-ARA-V5](SPEC-ARA-V5.md) 1.1. **SPEC thắng PLAN** về hành vi. Đọc mã ở AI-module `origin/main` `402b1e6`.
 - **Nhánh AI-module** từ `origin/main`: `feat/ara-v5-p` (ứng viên P), `feat/ara-v5-t` (ứng viên T, tách từ P). Chỉ một nhánh được mở PR.
 
 ## 1. Trình tự
 
-| Bước                                                                     | Ai                                      | Bắt đầu khi                                              |
-| ------------------------------------------------------------------------ | --------------------------------------- | -------------------------------------------------------- |
-| 0a. Chép `labels.json` của ba bộ đã lộ vào `eval/ai-fix/access_request/` | Điều phối                               | Owner duyệt SPEC                                         |
-| 0b. Dựng `check-1/`, đo trần, khóa                                       | Điều phối                               | Ngay                                                     |
-| 0c. Sửa công cụ chấm, chấm lại v4 làm mốc (mục 4)                        | Coder theo prompt riêng, điều phối soát | Ngay                                                     |
-| 0d. Sáu test ở BE (SPEC 3.5)                                             | Coder, kèm prompt Hóa đơn AI            | Ngay                                                     |
-| 1. P1 → P3                                                               | Coder                                   | Sau 0a                                                   |
-| 2. T1 → T3                                                               | Coder                                   | Sau P3                                                   |
-| 3. Đo hai ứng viên                                                       | Điều phối                               | Sau 0b, 0c, 2 và Owner cho gọi AI                        |
-| 4. Chọn, hoặc chỉnh thêm đúng một vòng                                   | Điều phối, coder                        | Sau 3                                                    |
-| 5. `holdout-3/`, cùng lượt với Hóa đơn                                   | Điều phối                               | Ứng viên đạt, `SPEC-INV-90` đã vào `dev`, Owner cho phép |
+| Bước                                                                     | Ai                                                       | Bắt đầu khi                                              |
+| ------------------------------------------------------------------------ | -------------------------------------------------------- | -------------------------------------------------------- |
+| 0a. Chép `labels.json` của ba bộ đã lộ vào `eval/ai-fix/access_request/` | Điều phối                                                | Owner duyệt SPEC                                         |
+| 0b. Dựng `check-1/`, đo trần, khóa                                       | Điều phối                                                | Ngay                                                     |
+| 0c. Sửa công cụ chấm, chấm lại v4 làm mốc (mục 4)                        | Coder theo prompt riêng, điều phối soát                  | Ngay                                                     |
+| 0d. Sáu test ở BE (SPEC 3.5)                                             | Coder, kèm prompt Hóa đơn AI                             | Ngay                                                     |
+| 0e. Chặn câu chèn lệnh ở BE (SPEC 3.6)                                   | Coder, nhánh `feat/ai-instruction-guard` từ `origin/dev` | Ngay, không chờ phần AI                                  |
+| 1. P1 → P3                                                               | Coder                                                    | Sau 0a                                                   |
+| 2. T1 → T3                                                               | Coder                                                    | Sau P3                                                   |
+| 3. Đo hai ứng viên                                                       | Điều phối                                                | Sau 0b, 0c, 2 và Owner cho gọi AI                        |
+| 4. Chọn, hoặc chỉnh thêm đúng một vòng                                   | Điều phối, coder                                         | Sau 3                                                    |
+| 5. `holdout-3/`, cùng lượt với Hóa đơn                                   | Điều phối                                                | Ứng viên đạt, `SPEC-INV-90` đã vào `dev`, Owner cho phép |
 
 ## 2. Ứng viên P
 
@@ -100,6 +101,20 @@ Test vỡ và cách sửa:
 **Không sửa** `tests/fixtures/contract_v2/`.
 
 **T3 — prompt:** mục 2 hỏi hai câu nhỏ thay cho quan hệ, chép bảng nghĩa ở SPEC 3.2. `PROMPT_VERSION = "ara-prompt-v5t"`. Kiểm như P3.
+
+## 3a. Chặn câu chèn lệnh, ở BE (bước 0e)
+
+`A/` = `src/modules/ai-assist/`.
+
+| Tệp                                                                        | Việc                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `A/decision-analysis/analysis-instruction.policy.ts`                       | `isInstructionPart` xét trên chữ đã `NFKC` và bỏ `\p{Cf}`; tách phép xét _động từ + giá trị_ thành `forcesInternalValue(part: string): boolean`; `cleanSentence` gọi thêm hàm này trên hai vế liền nhau quanh dấu chấm phẩy. Chữ trả ra lấy từ chuỗi gốc |
+| `A/decision-analysis-model/analysis-postcheck.policy.ts`                   | `checkedPairs`: có câu trích nào `looksLikeInstruction` ⟹ bỏ cặp. Dùng hàm có sẵn                                                                                                                                                                        |
+| `analysis-instruction.policy.spec.ts`, `analysis-postcheck.policy.spec.ts` | VD-12 → 14b, MUT-7 → 10                                                                                                                                                                                                                                  |
+
+- Ba nơi gọi `withoutInstructions` (luật tất định, ngữ cảnh gửi AI, bản đọc lưu lại) giữ nguyên lời gọi.
+- Không thêm từ vào `FORCE_VERB`, `INTERNAL_VALUES`. Mọi ca của các tệp `VD-G4-FIX*.json` giữ kết quả.
+- Trong mã và test viết ký tự ẩn, chữ khổ rộng bằng dạng `\u…`, không gõ thẳng.
 
 ## 4. Công cụ chấm và đo
 
