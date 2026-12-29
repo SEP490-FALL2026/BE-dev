@@ -1,6 +1,6 @@
 # PLAN — Gói AI Phân tích v5
 
-- **Bản:** 1.3 (29/12/2026), theo [SPEC-ARA-V5](SPEC-ARA-V5.md) 1.3. **SPEC thắng PLAN** về hành vi. Đọc mã ở AI-module `origin/main` `402b1e6`.
+- **Bản:** 1.4 (29/12/2026), theo [SPEC-ARA-V5](SPEC-ARA-V5.md) 1.4. **SPEC thắng PLAN** về hành vi. Đọc mã ở AI-module `origin/main` `402b1e6`.
 - **Nhánh AI-module** từ `origin/main`: `feat/ara-v5-p` (ứng viên P), `feat/ara-v5-t` (ứng viên T, tách từ P). Chỉ một nhánh được mở PR. Worktree đặt ở `D:/FPT/FALL2026/worktrees/ai-ara-v5/`.
 
 ## 1. Trình tự
@@ -9,7 +9,7 @@
 | --- | --- | --- |
 | 0a. Chép ba `labels.json` từ `coordinator/2026-12-29/ara-v5-mau/{tune,tune-2,tune-3}/` vào `eval/ai-fix/access_request/`, commit đầu của `feat/ara-v5-p` | Coder | Ngay |
 | 0b. Dựng `check-1/`, đo trần, khóa | Điều phối | Ngay, song song với coder |
-| 0c. Sửa công cụ chấm (mục 4) | Coder | Ngay |
+| 0c. Sửa công cụ chấm (mục 4) | Coder | Sau T3 |
 | 0d. Sáu test ở BE (SPEC 3.5) | Coder, nhánh `feat/ai-90` | Sau `SPEC-INV-90` |
 | 0e. Chặn câu chèn lệnh ở BE (SPEC 3.6) | Coder, nhánh `feat/ai-90` | Sau 0d |
 | 1. P1 → P3 | Coder | Sau 0a |

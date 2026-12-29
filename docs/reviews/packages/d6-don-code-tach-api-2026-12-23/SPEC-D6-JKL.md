@@ -65,13 +65,13 @@ Tệp minh chứng của phiếu báo lỗi SaaS bị xóa ở kho tệp sau 90 
 
 ## Lát K — AI
 
-Làm **ngay sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)**, trên cùng nhánh `feat/ai-90` từ `origin/dev` (29/12): lát K chỉ sửa `ai-assist` và câu chữ, không cần mã Đợt 6. 57 ca của `VD-INV-90.json` và năm tệp `VD-G4-FIX*.json` phải giữ kết quả. **Số trong ngoặc**, gồm cả số quy đổi, do SPEC-INV-90 luật 5 quyết trọn; #117 ở lát K chỉ còn dòng kẻ và ô gạch. Coder không đọc `.dev/`; điều phối chấm lại các bộ đã lộ bằng câu trả lời đã lưu, trên SHA trước và sau lát K. Ô đang đúng bị hỏng ⟹ sửa. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
+Làm **ngay sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)**, trên cùng nhánh `feat/ai-90` từ `origin/dev` (29/12): lát K chỉ sửa `ai-assist` và câu chữ, không cần mã Đợt 6. 59 ca của `VD-INV-90.json` và năm tệp `VD-G4-FIX*.json` phải giữ kết quả. **Số trong ngoặc**, gồm cả số quy đổi, do SPEC-INV-90 luật 5 quyết trọn; #117 ở lát K chỉ còn dòng kẻ và ô gạch. Coder không đọc `.dev/`; điều phối chấm lại các bộ đã lộ bằng câu trả lời đã lưu, trên SHA trước và sau lát K. Ô đang đúng bị hỏng ⟹ sửa. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
 
 | Nợ | Luật |
 | --- | --- |
 | #11 | Đọc đúng ba dạng hóa đơn: dòng **tổng** ghi _incl. GST_ hoặc _including GST_ mà tổng bằng tiền hàng in ra (không cộng thêm thuế), cột `pcs.` là đơn vị hoặc số lượng, cột thuế suất không bị nhầm là tiền. Mẫu trống ⟹ để trống, không báo lỗi |
 | #109 | Đọc văn bản Trần: (4) test giả lập trả giá trị riêng cho từng khóa; (5) kỳ chưa có ⟹ 404 trước khi xét 429, 503; (6) `YEAR_PAST` có `details.year`; năm hết hạn giữa lúc đọc thì lịch sử ghi đúng mã _năm đã qua_, không ghi _thiếu tệp_ như nay; (7) câu 429 chung nói rõ gồm cả hóa đơn và văn bản giao Trần. Thêm test `Trần: 1.200.000 tỉ đồng` với đoạn trích `1.200.000` ⟹ `NEEDS_CHECK` |
-| #117 | Dòng kẻ `-----` và **ô** chỉ có một gạch (`Phí A \| - \| 1.250.000`) là trống, không phải dấu âm. Gạch chỉ cách số một khoảng trắng (`Giảm giá - 500.000 đ`) không phân biệt được với dấu âm ⟹ như nay: để trống cho người nhập. Tiền giảm trừ in `-100.000` hay `(100.000)` sau một nhãn vẫn là âm, kể cả khi sau ngoặc còn chữ |
+| #117 | Dòng kẻ từ ba gạch (`-----`) và ô chỉ có một gạch giữa hai dấu `\|` (`Phí A \| - \| 1.250.000`) là trống, không phải dấu âm. Gạch cách số bằng khoảng trắng hay tab, dù bao nhiêu, không phân biệt được với dấu trừ in sát lề trái ô ⟹ như nay: để trống cho người nhập. Tiền giảm trừ in `-100.000`, `--100.000` hay `(100.000)` vẫn là âm, kể cả khi sau ngoặc còn chữ. Số quy đổi trong ngoặc: như SPEC-INV-90 luật 5, để trống |
 | #119 | Năm nằm trong số hiệu văn bản (`05/2027/QĐ-…`) không được dùng làm năm của Trần |
 | #120 | Lượt dọn của đọc Trần và của phân tích chạy hai giao dịch riêng; lượt sau lỗi không hủy kết quả lượt trước |
 | #121 | `allowsHeldConsistency` xét chữ **còn dấu**: _Em dùng nốt Canva_ không bị hiểu là phủ định |
@@ -133,7 +133,7 @@ Làm **ngay sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)**, tr�
 | VD-K3 | Hóa đơn 12.000 ký tự toàn số ngắn | `mapInvoice` | Trung vị 5 lần đo < 200 ms, ghi PROGRESS; test unit chặn ở 1.000 ms để không đỏ oan trên CI | unit |
 | VD-K4 | Năm chưa có kỳ, tài khoản đã hết hạn mức, dịch vụ AI chưa cấu hình | Đọc văn bản Trần | 404 `BUDGET.CYCLE_NOT_FOUND`, hạn mức không đổi | unit |
 | VD-K5 | Bước dọn của Phân tích lỗi DB; ca hai: bước dọn của đọc Trần lỗi | Lượt dọn | Phần kia vẫn dọn xong; lỗi được ném lại | unit |
-| VD-K6 | (a) `Phí: ----- 1.250.000`; (b) `Phí A \| - \| 1.250.000`; (c) `Phí A`, hai khoảng trắng, `-`, hai khoảng trắng, `1.250.000`; (d) `Giảm giá: -100.000`; (e) `Discount ($100.00)`; (f) `Giảm giá 10%: (100.000)`; (g) `Giảm trừ: (100.000) VND`; (h) `Phí (1.250.000 VND) cho tháng 11`; (i) `Giảm giá 1 (500.000) (500.000) Tháng 11/2026`; (j) `Hoàn tiền (500.000) theo HĐ 12`; (k) `Giảm giá - 500.000 đ`; (l) `Discount -$ 5.00`; (m) `Giảm giá \| - 500.000 \| x` | AI trích số dương | (a) → (c) đọc ra số dương, không `signConflict`; (d) → (m) ô trống, `NEEDS_CHECK`, `signConflict` | unit |
+| VD-K6 | (a) `Phí: ----- 1.250.000`; (b) `Phí A \| - \| 1.250.000`; (c) `Phí A`, hai khoảng trắng, `-`, hai khoảng trắng, `1.250.000`; ca (c) thay khoảng trắng bằng tab; (d) `Giảm giá: -100.000`; (e) `Discount ($100.00)`; (f) `Giảm giá 10%: (100.000)`; (g) `Giảm trừ: (100.000) VND`; (h) `Phí (1.250.000 VND) cho tháng 11`; (i) `Giảm giá 1 (500.000) (500.000) Tháng 11/2026`; (j) `Hoàn tiền (500.000) theo HĐ 12`; (k) `Giảm giá - 500.000 đ`; (l) `Discount -$ 5.00`; (m) `Giảm giá \| - 500.000 \| x`; (n) `Chiết khấu   -      500.000`; (o) `Giảm giá: --100.000`; (p) `Tổng cộng 50.00 USD (1.250.000 VND)` | AI trích số dương | (a), (b) đọc ra số dương, không `signConflict`; (c) → (p) ô trống, `NEEDS_CHECK`, `signConflict` | unit |
 | VD-K7 | `INV 001`; `Trang 1`; `TRANG 1`; `ngày 5`; `tháng 11` | Đọc số hóa đơn | Nhận; bốn ca sau `null` | unit |
 | VD-K8 | `Subtotal 118.10`, `GST 5% 5.62`, `Total incl. GST 118.10`; ca hai: cùng văn bản với tổng 130.00 | Đọc hóa đơn | Không có `TOTAL_MISMATCH`; ca hai có | unit |
 | VD-K9 | Năm hết hạn giữa lúc AI đọc; ca hai: cùng lúc đó tệp không đọc được | Lưu kết quả | Lịch sử ghi `BUDGET.CYCLE_YEAR_PAST` ở cả hai ca | unit |
@@ -151,7 +151,7 @@ Làm **ngay sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)**, tr�
 | MUT-K1 | Bỏ lọc số hiệu văn bản | VD-K1, VD-K1b |
 | MUT-K4 | Đưa bước hạn mức lên trước | VD-K4 |
 | MUT-K5 | Gộp lại một giao dịch | VD-K5 |
-| MUT-K6 | Bỏ luật dòng kẻ / bỏ luật ô gạch / coi gạch cách một khoảng trắng là ô trống / coi ngoặc có chữ theo sau là dương | VD-K6 (a) / (b), (c) / (k) / (h), (i), (j) |
+| MUT-K6 | Bỏ luật dòng kẻ / bỏ luật ô gạch / coi khoảng trắng, tab là mốc ô / hai gạch đã là dòng kẻ / coi ngoặc có chữ theo sau là dương | VD-K6 (a) / (b) / (c), (n) / (o) / (h), (i), (j) |
 
 VD-J6 và MUT-J6 đã bỏ cùng J5 (`D25-43`).
 
