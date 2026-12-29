@@ -2,7 +2,7 @@ import type { DbTx, TransactionRunner } from '../../../infrastructure/database/t
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { SeatLedgerBelowOccupancyError, type SeatLedgerApi } from '../../catalog/public/seat-ledger.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import type { ProvisioningTaskFrame } from '../provisioning/provisioning-task-frame.service';
+import type { ProvisioningGrantBatchService } from '../provisioning/provisioning-grant-batch.service';
 import type { ProvisioningTaskRepo } from '../provisioning/provisioning-task.repo';
 import type { GrantRequestGateHook } from '../public/licensing.extension-points';
 import type { SharedPoolService } from '../shared-pool/shared-pool.service';
@@ -132,8 +132,8 @@ describe('SeatPurchaseRouteService line switch (replacesFromLineId, W3-19 Ca 5)'
       { run: jest.fn((fn: (t: DbTx) => Promise<unknown>) => fn(tx)) } as unknown as TransactionRunner,
       seatLedger,
       {
-        requireActingItAdmin: jest.fn().mockResolvedValue({ bySubstitute: false }),
-      } as unknown as ProvisioningTaskFrame,
+        authorize: jest.fn().mockResolvedValue(new Map()),
+      } as unknown as ProvisioningGrantBatchService,
       {
         findOpenGrantTasksForItems: jest
           .fn()
@@ -186,6 +186,7 @@ describe('SeatPurchaseRouteService line switch (replacesFromLineId, W3-19 Ca 5)'
     );
     expect(res.expectedAmount).toEqual({ amount: '14666667', currency: 'VND' });
     expect(res.changes.map((c) => c.delta)).toEqual([-1, 1]);
+    expect(res.tasks).toEqual([]);
   });
 
   it('requires order confirmation before switching a seat', async () => {

@@ -69,6 +69,23 @@ export interface ProvisioningTaskRecord {
   };
 }
 
+export interface GrantBatchItem {
+  requestId: string;
+  beneficiaryEmployeeId: string;
+  taskId?: string;
+}
+
+export interface GrantBatchTask {
+  requestId: string;
+  beneficiaryEmployeeId: string;
+  taskId: string;
+  warnings: ('DEPARTMENT_WITHOUT_IT_ADMIN' | 'SAME_PLAN_OTHER_WORKSPACE')[];
+  otherWorkspaces: { id: string; name: string }[];
+}
+
+export const grantBatchItemKey = (item: Pick<GrantBatchItem, 'requestId' | 'beneficiaryEmployeeId'>): string =>
+  `${item.requestId}:${item.beneficiaryEmployeeId}`;
+
 const ASSIGNMENT_SELECT = {
   employeeId: true,
   planId: true,

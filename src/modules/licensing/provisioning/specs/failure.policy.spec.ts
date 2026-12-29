@@ -1,4 +1,4 @@
-import { ProvisioningTaskAlreadyManualError, ProvisioningTaskStateError } from '../public/licensing.errors';
+import { ProvisioningTaskAlreadyManualError, ProvisioningTaskStateError } from '../../public/licensing.errors';
 import {
   assertCancellable,
   assertDecidable,
@@ -8,8 +8,8 @@ import {
   connectorErrorDetail,
   maxAttempts,
   retryDelayMinutes,
-} from './failure.policy';
-import { nextStatus } from './provisioning.policy';
+} from '../failure.policy';
+import { nextStatus } from '../provisioning.policy';
 
 describe('the technical detail a connector reports (LD-08)', () => {
   it('keeps at most 1000 characters, the first ones, trimmed, and the kind when nothing is left', () => {

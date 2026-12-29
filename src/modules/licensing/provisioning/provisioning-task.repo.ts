@@ -576,14 +576,14 @@ export class ProvisioningTaskRepo {
 
   /** Finds open (`QUEUED`/`IN_PROGRESS`) `GRANT` tasks matching any `(requestId, beneficiaryEmployeeId)` for `planId`. */
   async findOpenGrantTasksForItems(
-    tx: DbTx,
+    tx: DbTx | undefined,
     items: readonly { requestId: string; beneficiaryEmployeeId: string }[],
     planId: string,
   ): Promise<Array<{ taskId: string; requestId: string; employeeId: string; status: 'QUEUED' | 'IN_PROGRESS' }>> {
     if (items.length === 0) return [];
     const requestIds = [...new Set(items.map((item) => item.requestId))];
     const employeeIds = [...new Set(items.map((item) => item.beneficiaryEmployeeId))];
-    const rows = await tx.provisioningTask.findMany({
+    const rows = await (tx ?? this.prisma).provisioningTask.findMany({
       where: {
         kind: 'GRANT',
         status: { in: ['QUEUED', 'IN_PROGRESS'] },

@@ -11,10 +11,11 @@ import {
 } from '../../catalog/public/seat-ledger.api';
 import { EmployeeNotStartedError } from '../../organization/public/organization.errors';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { ProvisioningNotInChargeError } from '../provisioning/provisioning.errors';
-import type { ProvisioningTaskFrame } from '../provisioning/provisioning-task-frame.service';
+import type { ProvisioningGrantBatchService } from '../provisioning/provisioning-grant-batch.service';
+import type { GrantBatchItem, GrantBatchTask } from '../provisioning/provisioning-task.types';
 import type { ProvisioningTaskRepo } from '../provisioning/provisioning-task.repo';
 import type { GrantRequestGateHook } from '../public/licensing.extension-points';
+import { PurchaseReasonRequiredError } from '../shared-pool/shared-pool.errors';
 import type { SharedPoolService } from '../shared-pool/shared-pool.service';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import { SeatPurchaseRouteService } from './seat-purchase-route.service';
@@ -69,6 +70,38 @@ const baseLineContext = {
   },
 };
 
+const makePurchase = (code: string, kind: 'TOP_UP' | 'TIER_STEP', quantity: number) => ({
+  id: ID_2,
+  organizationId: 'org-1',
+  subscriptionLineId: ID_1,
+  code,
+  kind,
+  purchasedOn: '2026-11-21',
+  quantity,
+  invoiceObligation: 'WORKING_DAYS',
+  invoiceDueOn: '2026-11-27',
+  recordedByEmployeeId: 'emp-it',
+  recordedAt: new Date('2026-11-21T08:00:00.000Z'),
+});
+
+const makeChange = (id: string, requestId: string, beneficiaryEmployeeId: string, delta = 1, source = 'GRANT') => ({
+  id,
+  effectiveOn: '2026-11-21',
+  delta,
+  reason: 'TOP_UP',
+  source,
+  basis: 'REQUEST_ITEM',
+  requestId,
+  beneficiaryEmployeeId,
+  seatPurchaseId: ID_2,
+});
+
+const oneItem = {
+  purchasedOn: '2026-11-21',
+  evidenceDocumentIds: ['proof'],
+  items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
+};
+
 describe('SeatPurchaseRouteService (W3-18)', () => {
   function build(
     over: {
@@ -81,51 +114,17 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
       existingTopUp?: string[];
       pendingCount?: number;
       free?: number;
+      inRevocation?: number;
+      stillWaiting?: number;
+      openedTasks?: GrantBatchTask[];
     } = {},
   ) {
     const tx = {} as DbTx;
-    const runner = {
-      run: jest.fn((fn: (dbTx: DbTx) => Promise<unknown>) => fn(tx)),
-    } as unknown as TransactionRunner;
+    const runner = { run: jest.fn((fn: (dbTx: DbTx) => Promise<unknown>) => fn(tx)) } as unknown as TransactionRunner;
     const lockPeriodAndLine = jest.fn().mockResolvedValue((over.context ?? baseLineContext).line);
     const buyForItems = jest.fn().mockResolvedValue({
-      purchase: {
-        id: ID_2,
-        organizationId: 'org-1',
-        subscriptionLineId: ID_1,
-        code: 'MUA-000001',
-        kind: 'TOP_UP',
-        purchasedOn: '2026-11-21',
-        quantity: 2,
-        invoiceObligation: 'WORKING_DAYS',
-        invoiceDueOn: '2026-11-27',
-        recordedByEmployeeId: 'emp-it',
-        recordedAt: new Date('2026-11-21T08:00:00.000Z'),
-      },
-      changes: [
-        {
-          id: 'chg-1',
-          effectiveOn: '2026-11-21',
-          delta: 1,
-          reason: 'TOP_UP',
-          source: 'GRANT',
-          basis: 'REQUEST_ITEM',
-          requestId: REQ_1,
-          beneficiaryEmployeeId: EMP_1,
-          seatPurchaseId: ID_2,
-        },
-        {
-          id: 'chg-2',
-          effectiveOn: '2026-11-21',
-          delta: 1,
-          reason: 'TOP_UP',
-          source: 'GRANT',
-          basis: 'REQUEST_ITEM',
-          requestId: REQ_2,
-          beneficiaryEmployeeId: EMP_2,
-          seatPurchaseId: ID_2,
-        },
-      ],
+      purchase: makePurchase('MUA-000001', 'TOP_UP', 2),
+      changes: [makeChange('chg-1', REQ_1, EMP_1), makeChange('chg-2', REQ_2, EMP_2)],
     });
     const notifySeatsBought = jest.fn().mockResolvedValue(1);
     const seatLedger = {
@@ -136,16 +135,41 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
       notifySeatsBought,
     } as unknown as SeatLedgerApi;
 
-    const requireActingItAdmin = jest.fn((_tx, _actor, target: { beneficiaryEmployeeId: string }) => {
-      if (over.notStartedEmployees?.includes(target.beneficiaryEmployeeId)) {
-        return Promise.reject(new EmployeeNotStartedError(target.beneficiaryEmployeeId));
+    const authorize = jest.fn((_tx, _actor, items: readonly GrantBatchItem[]) => {
+      for (const item of items) {
+        if (over.notStartedEmployees?.includes(item.beneficiaryEmployeeId)) {
+          return Promise.reject(new EmployeeNotStartedError(item.beneficiaryEmployeeId));
+        }
       }
-      if (over.notInChargeEmployees?.includes(target.beneficiaryEmployeeId)) {
-        return Promise.reject(new ProvisioningNotInChargeError());
-      }
-      return Promise.resolve({ bySubstitute: false });
+      const unauthorized = items
+        .filter((i) => over.notInChargeEmployees?.includes(i.beneficiaryEmployeeId))
+        .map(({ requestId, beneficiaryEmployeeId }) => ({ requestId, beneficiaryEmployeeId }));
+      if (unauthorized.length > 0) return Promise.reject(new SeatPurchaseNotInChargeError(unauthorized));
+      return Promise.resolve(new Map(items.map((i) => [`${i.requestId}:${i.beneficiaryEmployeeId}`, false])));
     });
-    const frame = { requireActingItAdmin } as unknown as ProvisioningTaskFrame;
+    const plan = jest.fn((_actor, items: readonly GrantBatchItem[], line: { subscriptionId: string }) =>
+      Promise.resolve({
+        planned: {
+          entries: items.map((item) => ({ item, planned: {}, subscriptionId: line.subscriptionId })),
+        },
+        refused: [],
+      }),
+    );
+    const claimRequests = jest.fn((_tx, batch: { entries: { item: GrantBatchItem }[] }) =>
+      Promise.resolve({
+        claimed: { entries: batch.entries.map((entry) => ({ ...entry, claimed: { status: 'GRANTABLE' } })) },
+        refused: [],
+      }),
+    );
+    const openTasks = jest.fn().mockResolvedValue(over.openedTasks ?? []);
+    const batch = {
+      authorize,
+      plan,
+      lockPeople: jest.fn().mockResolvedValue(undefined),
+      claimRequests,
+      lockPeriods: jest.fn().mockResolvedValue(undefined),
+      openTasks,
+    } as unknown as ProvisioningGrantBatchService;
 
     const tasks = {
       findOpenGrantTasksForItems: jest.fn().mockResolvedValue(
@@ -161,12 +185,13 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
         checkSeatPurchaseItems: jest
           .fn()
           .mockResolvedValue(new Set(over.spendApprovedKeys ?? [`${REQ_1}:${EMP_1}`, `${REQ_2}:${EMP_2}`])),
+        countGrantable: jest.fn().mockResolvedValue(over.stillWaiting ?? 0),
       }),
     } as unknown as GrantRequestGateHook;
 
     const sharedPool = {
       purchaseDemandOfWorkspace: jest.fn().mockResolvedValue({
-        stock: { free: over.free ?? 0 },
+        stock: { free: over.free ?? 0, inRevocation: over.inRevocation ?? 0 },
         pendingCount: over.pendingCount ?? 2,
       }),
     } as unknown as SharedPoolService;
@@ -181,8 +206,9 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
       lockPeriodAndLine,
       buyForItems,
       notifySeatsBought,
-      requireActingItAdmin,
-      service: new SeatPurchaseRouteService(runner, seatLedger, frame, tasks, gate, sharedPool, organizationReads, {
+      authorize,
+      openTasks,
+      service: new SeatPurchaseRouteService(runner, seatLedger, batch, tasks, gate, sharedPool, organizationReads, {
         attachRequiredEvidence: jest.fn().mockResolvedValue(['proof']),
       } as unknown as CatalogApi),
     };
@@ -231,34 +257,27 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     ).rejects.toBeInstanceOf(SeatPurchaseLineNotFoundError);
   });
 
-  it('passes taskId to requireActingItAdmin (OQ-D1) and maps unauthorized items to SeatPurchaseNotInChargeError BEFORE line/date/item checks', async () => {
-    const { service, requireActingItAdmin } = build({
+  it('delegates authority checks (with taskId) BEFORE line/date/item checks', async () => {
+    const { service, authorize } = build({
       context: { ...baseLineContext, period: { ...baseLineContext.period, status: 'DRAFT' as 'ACTIVE' } },
       notInChargeEmployees: [EMP_2],
     });
-
-    let caught: unknown;
-    try {
-      await service.purchase(actor, ID_1, {
+    await expect(
+      service.purchase(actor, ID_1, {
         purchasedOn: '2026-11-21',
         evidenceDocumentIds: ['proof'],
         items: [
           { requestId: REQ_1, beneficiaryEmployeeId: EMP_1, taskId: TASK_1 },
           { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
         ],
-      });
-    } catch (e) {
-      caught = e;
-    }
-    expect(requireActingItAdmin).toHaveBeenCalledWith(
-      expect.anything(),
+      }),
+    ).rejects.toMatchObject({ items: [{ requestId: REQ_2, beneficiaryEmployeeId: EMP_2 }] });
+    expect(authorize).toHaveBeenCalledWith(
+      undefined,
       actor,
-      expect.objectContaining({ beneficiaryEmployeeId: EMP_1, taskId: TASK_1 }),
+      expect.arrayContaining([expect.objectContaining({ beneficiaryEmployeeId: EMP_1, taskId: TASK_1 })]),
+      expect.any(Date),
     );
-    expect(caught).toBeInstanceOf(SeatPurchaseNotInChargeError);
-    expect((caught as SeatPurchaseNotInChargeError).items).toEqual([
-      { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
-    ]);
   });
 
   it('throws EmployeeNotStartedError (409) when beneficiary has not started', async () => {
@@ -277,17 +296,12 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
       context: { ...baseLineContext, period: { ...baseLineContext.period, seatCounting: 'MEMBERS' as 'FIXED' } },
       today: '2026-11-21',
     });
-    let caught: unknown;
-    try {
-      await service.purchase(actor, ID_1, {
+    await expect(
+      service.purchase(actor, ID_1, {
         purchasedOn: '2026-10-01',
         items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
-      });
-    } catch (e) {
-      caught = e;
-    }
-    expect(caught).toBeInstanceOf(SeatPurchaseLineNotPurchasableError);
-    expect((caught as SeatPurchaseLineNotPurchasableError).reason).toBe('NOT_FIXED_SEAT_COUNTING');
+      }),
+    ).rejects.toMatchObject({ name: SeatPurchaseLineNotPurchasableError.name, reason: 'NOT_FIXED_SEAT_COUNTING' });
   });
 
   it('checks closed month (step 3)', async () => {
@@ -301,48 +315,41 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     ).rejects.toBeInstanceOf(SeatLedgerEffectiveInClosedMonthError);
   });
 
-  it('throws SeatPurchaseItemNotPendingError with details.items when request not spend-approved, missing open task, or already has TOP_UP', async () => {
+  it('throws SeatPurchaseItemNotPendingError with details.items when request not spend-approved or already has TOP_UP', async () => {
     const { service } = build({
       spendApprovedKeys: [`${REQ_1}:${EMP_1}`],
       existingTopUp: [`${REQ_1}:${EMP_1}`],
     });
-    let caught: unknown;
-    try {
-      await service.purchase(actor, ID_1, {
+    await expect(
+      service.purchase(actor, ID_1, {
         purchasedOn: '2026-11-21',
         evidenceDocumentIds: ['proof'],
         items: [
           { requestId: REQ_1, beneficiaryEmployeeId: EMP_1 },
           { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
         ],
-      });
-    } catch (e) {
-      caught = e;
-    }
-    expect(caught).toBeInstanceOf(SeatPurchaseItemNotPendingError);
-    expect((caught as SeatPurchaseItemNotPendingError).items).toEqual([
-      { requestId: REQ_1, beneficiaryEmployeeId: EMP_1 },
-      { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
-    ]);
+      }),
+    ).rejects.toMatchObject({
+      name: SeatPurchaseItemNotPendingError.name,
+      items: [
+        { requestId: REQ_1, beneficiaryEmployeeId: EMP_1 },
+        { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
+      ],
+    });
   });
 
   it('throws SeatPurchaseStockAvailableError when n > pending - free', async () => {
     const { service } = build({ pendingCount: 3, free: 2 });
-    let caught: unknown;
-    try {
-      await service.purchase(actor, ID_1, {
+    await expect(
+      service.purchase(actor, ID_1, {
         purchasedOn: '2026-11-21',
         evidenceDocumentIds: ['proof'],
         items: [
           { requestId: REQ_1, beneficiaryEmployeeId: EMP_1 },
           { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
         ],
-      });
-    } catch (e) {
-      caught = e;
-    }
-    expect(caught).toBeInstanceOf(SeatPurchaseStockAvailableError);
-    expect((caught as SeatPurchaseStockAvailableError).free).toBe(2);
+      }),
+    ).rejects.toMatchObject({ name: SeatPurchaseStockAvailableError.name, free: 2 });
   });
 
   it('Ca 1 tierStepSeats: records TIER_STEP purchase, updates minimumSeats, notifies Finance, returns 55,000,000', async () => {
@@ -355,41 +362,30 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
       free: 0,
     });
     const recordTierStep = jest.fn().mockResolvedValue({
-      purchase: {
-        id: ID_2,
-        organizationId: 'org-1',
-        subscriptionLineId: ID_1,
-        code: 'MUA-000002',
-        kind: 'TIER_STEP',
-        purchasedOn: '2026-11-21',
-        quantity: 50,
-        invoiceObligation: 'WORKING_DAYS',
-        invoiceDueOn: '2026-11-27',
-        recordedByEmployeeId: 'emp-it',
-        recordedAt: new Date('2026-11-21T08:00:00.000Z'),
-      },
-      change: {
-        id: 'chg-ts',
-        effectiveOn: '2026-11-21',
-        delta: 50,
-        reason: 'TOP_UP',
-        source: 'VENDOR_RECORD',
-        basis: 'REQUEST_ITEM',
-        requestId: REQ_1,
-        beneficiaryEmployeeId: EMP_1,
-        seatPurchaseId: ID_2,
-      },
+      purchase: makePurchase('MUA-000002', 'TIER_STEP', 50),
+      change: makeChange('chg-ts', REQ_1, EMP_1, 50, 'VENDOR_RECORD'),
     });
     Object.assign(seatLedger, { recordTierStep, notifyVendorRecorded: jest.fn().mockResolvedValue(1) });
-
-    const res = await service.purchase(actor, ID_1, {
-      purchasedOn: '2026-11-21',
-      evidenceDocumentIds: ['proof'],
-      items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
-      tierStepSeats: 50,
-    });
-
+    const res = await service.purchase(actor, ID_1, { ...oneItem, tierStepSeats: 50 });
     expect(recordTierStep).toHaveBeenCalledWith(tx, expect.anything(), expect.objectContaining({ tierStepSeats: 50 }));
     expect(res.expectedAmount).toEqual({ amount: '55000000', currency: 'VND' });
+  });
+
+  it('M2: opens tasks for waiting items and enforces reason when seats are in revocation', async () => {
+    const { service: needReason } = build({ openTasks: [], inRevocation: 1 });
+    await expect(needReason.purchase(actor, ID_1, oneItem)).rejects.toBeInstanceOf(PurchaseReasonRequiredError);
+
+    const opened: GrantBatchTask[] = [
+      { requestId: REQ_1, beneficiaryEmployeeId: EMP_1, taskId: TASK_1, warnings: [], otherWorkspaces: [] },
+    ];
+    const { service, openTasks } = build({ openTasks: [], inRevocation: 1, openedTasks: opened });
+    const res = await service.purchase(actor, ID_1, { ...oneItem, reason: 'Urgent onboarding' });
+    expect(openTasks).toHaveBeenCalledWith(
+      expect.anything(),
+      actor,
+      expect.anything(),
+      expect.objectContaining({ reason: 'Urgent onboarding' }),
+    );
+    expect(res.tasks).toEqual(opened);
   });
 });

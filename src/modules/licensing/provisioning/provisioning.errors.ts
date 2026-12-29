@@ -82,3 +82,14 @@ export class ProvisioningEvidenceFileNotFoundError extends Error {
     this.name = 'ProvisioningEvidenceFileNotFoundError';
   }
 }
+
+/** Wraps an item-level failure during batch seat purchase grant opening so HTTP details name the failing item. */
+export class GrantBatchItemError extends Error {
+  constructor(
+    readonly item: { requestId: string; beneficiaryEmployeeId: string },
+    readonly cause: unknown,
+  ) {
+    super(cause instanceof Error ? cause.message : 'Batch seat purchase grant item failed.');
+    this.name = 'GrantBatchItemError';
+  }
+}

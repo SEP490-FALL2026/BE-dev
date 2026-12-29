@@ -215,6 +215,7 @@ describe('Subscription line seats HTTP contract (W3-19)', () => {
         invoiceDueOn: '2026-11-27',
         expectedAmount: { amount: '55000000', currency: 'VND' },
         changes: [],
+        tasks: [],
       });
       const tierRes = await request(app.getHttpServer())
         .post(`/api/v1/subscription-lines/${LINE_ID}/purchases`)
@@ -236,6 +237,7 @@ describe('Subscription line seats HTTP contract (W3-19)', () => {
         invoiceDueOn: '2026-11-27',
         expectedAmount: { amount: '14666667', currency: 'VND' },
         changes: [],
+        tasks: [],
       });
       const switchRes = await request(app.getHttpServer())
         .post(`/api/v1/subscription-lines/${LINE_ID}/purchases`)
