@@ -7,6 +7,7 @@ import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
 const M = 1_000_000;
+const runnerToday = h.today();
 const TODAY = dayOfTestYear('06-01', h.year);
 
 interface SupplementWire {
@@ -228,8 +229,10 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
 
       beforeAll(async () => {
         intern = await h.staff(design.department, 'AMT-INTERN');
-        // After year-end so wall-clock submitted_at never exceeds contractEnd, while still cutting a 9-month term from 06-01.
-        contractEnd = dayOfTestYear('01-15', year + 1);
+        // Preview uses June 1, but submitted_at uses the runner clock. Leave the one-month preview intact
+        // and end the contract inside the nine-month term measured from either start.
+        const afterFirstPreviewMonth = dayOfTestYear('07-01', year);
+        contractEnd = addDays(runnerToday > afterFirstPreviewMonth ? runnerToday : afterFirstPreviewMonth, 15);
         await h.ctx.sql.query(`UPDATE employees SET employment_type = 'INTERN', contract_end_date = $2 WHERE id = $1`, [
           intern.employeeId,
           contractEnd,
