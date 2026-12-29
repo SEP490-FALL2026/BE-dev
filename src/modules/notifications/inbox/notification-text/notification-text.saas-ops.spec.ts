@@ -124,6 +124,25 @@ describe('a report of an error in a SaaS right', () => {
       );
     }
   });
+
+  it('VD-M4d renders SAAS_ISSUE_MESSAGE_ADDED without copying message content', () => {
+    expect(render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'REPORTER' }, 'vi')).toEqual({
+      title: 'Phiếu báo lỗi có lời nhắn mới',
+      message: 'Người báo vừa nhắn trong phiếu ISS-7. Mở phiếu để đọc.',
+    });
+    expect(render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'IT_ADMIN' }, 'vi')).toEqual({
+      title: 'Phiếu báo lỗi có lời nhắn mới',
+      message: 'IT Admin vừa nhắn trong phiếu ISS-7. Mở phiếu để đọc.',
+    });
+    expect(render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'REPORTER' }, 'en')).toEqual({
+      title: 'New message on an issue report',
+      message: 'The reporter wrote on issue report ISS-7. Open it to read.',
+    });
+    expect(render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'IT_ADMIN' }, 'en')).toEqual({
+      title: 'New message on an issue report',
+      message: 'The IT Admin wrote on issue report ISS-7. Open it to read.',
+    });
+  });
 });
 
 describe('a case outside the process, a vendor account difference and a request to stop collecting', () => {

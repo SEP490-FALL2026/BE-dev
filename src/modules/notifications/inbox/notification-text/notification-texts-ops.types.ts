@@ -93,6 +93,30 @@ export const OPS_TEXTS = {
       },
     },
   },
+  SAAS_ISSUE_MESSAGE_ADDED: {
+    vi: {
+      title: 'Phiếu báo lỗi có lời nhắn mới',
+      message: {
+        by: 'authorRole',
+        cases: {
+          REPORTER: 'Người báo vừa nhắn trong phiếu {issueCode}. Mở phiếu để đọc.',
+          IT_ADMIN: 'IT Admin vừa nhắn trong phiếu {issueCode}. Mở phiếu để đọc.',
+        },
+        otherwise: 'Có lời nhắn mới trong phiếu {issueCode}. Mở phiếu để đọc.',
+      },
+    },
+    en: {
+      title: 'New message on an issue report',
+      message: {
+        by: 'authorRole',
+        cases: {
+          REPORTER: 'The reporter wrote on issue report {issueCode}. Open it to read.',
+          IT_ADMIN: 'The IT Admin wrote on issue report {issueCode}. Open it to read.',
+        },
+        otherwise: 'There is a new message on issue report {issueCode}. Open it to read.',
+      },
+    },
+  },
   // `applicationId` is null when the case has no application; the sentence then says "software" alone.
   OUT_OF_PROCESS_CASE_REPORTED: {
     vi: {

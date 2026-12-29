@@ -225,7 +225,7 @@ describe('notificationTarget', () => {
   });
 
   it('opens the issue report of the three notices about one, the issue list for SAAS_ISSUE_AWAITING_ASSIGNEE, the lists of the operations notices, and nothing for a case outside the process', () => {
-    for (const code of ['SAAS_ISSUE_SUBMITTED', 'SAAS_ISSUE_RESPONSE_OVERDUE', 'SAAS_ISSUE_STATE_CHANGED']) {
+    for (const code of ['SAAS_ISSUE_SUBMITTED', 'SAAS_ISSUE_RESPONSE_OVERDUE', 'SAAS_ISSUE_STATE_CHANGED', 'SAAS_ISSUE_MESSAGE_ADDED']) {
       expect(targetOf(code, { type: 'SAAS_ISSUE', id: ID }, { issueId: ID })).toEqual({
         operationId: 'saasIssueGet',
         pathParams: { id: ID },

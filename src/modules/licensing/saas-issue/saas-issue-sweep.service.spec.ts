@@ -2,6 +2,7 @@ import type { DbTx, TransactionRunner } from '../../../infrastructure/database/t
 import type { AuditApi } from '../../audit/public/audit.api';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { SaasIssueActingService } from './acting/saas-issue-acting.service';
 import type { SaasIssueFactsRepo } from './saas-issue-facts.repo';
 import type { SaasIssueNotifier } from './saas-issue-notifier.service';
 import type { EntryRecord, SaasIssueRecord, SaasIssueRepo } from './saas-issue.repo';
@@ -82,19 +83,22 @@ function createHarness() {
     grantTaskId: null,
   });
 
+  const organizationReads = {
+    businessToday: jest.fn().mockResolvedValue('2026-11-05'),
+    workDepartmentsOf: jest.fn().mockResolvedValue(new Map([['emp-1', 'dept-1']])),
+    itAdminsActingFor,
+    getEmployees,
+    getEmployee,
+  } as unknown as OrganizationReadApi;
+  const identity = {
+    findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set()),
+    findUsableSuperAdminEmployeeId,
+  } as unknown as IdentityAccessApi;
   const service = new SaasIssueSweepService(
     runner,
-    {
-      businessToday: jest.fn().mockResolvedValue('2026-11-05'),
-      workDepartmentsOf: jest.fn().mockResolvedValue(new Map([['emp-1', 'dept-1']])),
-      itAdminsActingFor,
-      getEmployees,
-      getEmployee,
-    } as unknown as OrganizationReadApi,
-    {
-      findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set()),
-      findUsableSuperAdminEmployeeId,
-    } as unknown as IdentityAccessApi,
+    organizationReads,
+    identity,
+    new SaasIssueActingService(organizationReads, identity),
     {
       listUnassigned,
       assignUnassigned,

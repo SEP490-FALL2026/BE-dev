@@ -249,10 +249,15 @@ export class SaasIssuesController {
   @ApiSuccessResponse(SaasIssueResponseDto, {
     status: HttpStatus.CREATED,
     message: 'SAAS_ISSUE.MESSAGE_ADDED',
-    description: `The reporter or an IT Admin says more. When the reporter answers a question the report waits on, it goes back to being handled and the IT Admin it was given to is told. Nothing is added to a report that is closed or a duplicate.${WEB_ONLY}`,
+    description: `The reporter or the acting IT Admin of the reporter's department says more. When the reporter answers a question the report waits on, it goes back to being handled and the acting IT Admin of the reporter's department (or the IT Admin it was given to when none acts) is told. A message that changes no state notifies the other party without copying the text. Nothing is added to a report that is closed or a duplicate.${WEB_ONLY}`,
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,
+    {
+      status: HttpStatus.FORBIDDEN,
+      description: 'An IT Admin who is not acting for the reporter’s department may not message on the report (SAAS_ISSUE.NOT_IN_CHARGE).',
+      examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_IN_CHARGE],
+    },
     NOT_FOUND,
     {
       status: HttpStatus.CONFLICT,
@@ -284,7 +289,7 @@ export class SaasIssuesController {
   @ApiOperation({ operationId: 'saasIssueReopen', summary: 'Reopen a resolved report' })
   @ApiSuccessResponse(SaasIssueResponseDto, {
     message: 'SAAS_ISSUE.REOPENED',
-    description: `The reporter reopens a resolved report with the reason, no later than the last day fixed when it was resolved. It goes back to being handled by the IT Admin it was given to. After that day it is closed and only a new report can be sent.${WEB_ONLY}`,
+    description: `The reporter reopens a resolved report with the reason, no later than the last day fixed when it was resolved. It goes back to being handled by the acting IT Admin of the reporter's department (or the IT Admin it was given to when none acts). After that day it is closed and only a new report can be sent.${WEB_ONLY}`,
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

@@ -237,6 +237,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'SAAS_ISSUE_AWAITING_ASSIGNEE',
   'SAAS_ISSUE_RESPONSE_OVERDUE',
   'SAAS_ISSUE_STATE_CHANGED',
+  'SAAS_ISSUE_MESSAGE_ADDED',
   // A case outside the process closed as a report only: the person it is about and the head of their department are told (`SBF-07a`, `QĐ-103m`).
   'OUT_OF_PROCESS_CASE_REPORTED',
   // A difference with a vendor was opened (`SBF-08`): the IT Admin in charge of the application, or the usable Super Admin fallback, is told once for each report, invoice or batch of the collector.

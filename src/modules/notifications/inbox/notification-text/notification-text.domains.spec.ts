@@ -87,6 +87,7 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
     values: ['IT_ACTION', 'REPORTER_REPLY', 'REPORTER_REOPEN', 'REOPEN_WINDOW_LAPSED', 'RIGHT_ENDED', 'REPORTER_LEFT'],
     viaOtherwise: ['IT_ACTION'],
   },
+  'SAAS_ISSUE_MESSAGE_ADDED.authorRole': { values: ['REPORTER', 'IT_ADMIN'] },
   // A stock task of a subscription is the plain sentence about seats: the `otherwise`.
   'STOCK_IDLE_TASK_OPENED.subjectKind': { values: ['SUBSCRIPTION', 'LICENSE_LOT'], viaOtherwise: ['SUBSCRIPTION'] },
   'STOCK_IDLE_TASK_OVERDUE.subjectKind': { values: ['SUBSCRIPTION', 'LICENSE_LOT'], viaOtherwise: ['SUBSCRIPTION'] },
