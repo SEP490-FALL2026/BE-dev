@@ -158,4 +158,66 @@ describe('purchase invoice line-overlap & concurrency lock (integration; F-9)', 
       });
     }
   }, 120000);
+
+  it('VD-13: preview and submit for only the second subscription line return matching money, label, and flags and store only that line', async () => {
+    const sub = await multiLineK2Subscription();
+    const payload = {
+      subscriptionId: sub.subscriptionId,
+      subscriptionLineIds: [sub.premiumLineId],
+      vendorInvoiceNumber: nextNum('VD13'),
+      issuedOn: h.today(),
+      servicePeriodMonth: `${h.year}-11`,
+      quantity: 5,
+      unitPriceOriginal: { amount: '800000', currency: 'VND' },
+      netAmount: { amount: '4000000' },
+      paymentSource: 'COMPANY_CARD',
+    };
+
+    const preview = await request(h.server())
+      .post('/api/v1/purchase-invoices/subscription/preview')
+      .set(h.as(h.it1))
+      .send(payload)
+      .expect(200);
+    const previewData = (
+      preview.body as {
+        data: {
+          expectedAmount: unknown;
+          variance: unknown;
+          label: string | null;
+          flags: string[];
+          matchResult: string;
+        };
+      }
+    ).data;
+
+    const submitted = await request(h.server())
+      .post('/api/v1/purchase-invoices/subscription')
+      .set(h.as(h.it1))
+      .send({ ...payload, documentIds: [await docId()] })
+      .expect(201);
+    const submittedData = (
+      submitted.body as {
+        data: {
+          id: string;
+          expectedAmount: unknown;
+          variance: unknown;
+          label: string | null;
+          flags: string[];
+          matchResult: string;
+        };
+      }
+    ).data;
+
+    expect(submittedData.expectedAmount).toEqual(previewData.expectedAmount);
+    expect(submittedData.variance).toEqual(previewData.variance);
+    expect(submittedData.label).toBe(previewData.label);
+    expect(submittedData.flags).toEqual(previewData.flags);
+    expect(submittedData.matchResult).toBe(previewData.matchResult);
+
+    const stored = await h.ctx.sql.query<{ subscription_line_ids: string[] }>(
+      `SELECT subscription_line_ids::text[] FROM purchase_invoices WHERE id = $1::uuid`,
+      [submittedData.id],
+    );
+    expect(stored.rows[0].subscription_line_ids).toEqual([sub.premiumLineId]);
+  });
 });
