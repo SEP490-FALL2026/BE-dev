@@ -16,6 +16,7 @@ const toRecord = (row: Row): SeatPurchaseRecord => ({
   id: row.id,
   organizationId: row.organizationId,
   subscriptionLineId: row.subscriptionLineId,
+  replacesLineId: row.replacesLineId ?? null,
   code: row.code,
   kind: row.kind as SeatPurchaseKind,
   purchasedOn: fromDateColumn(row.purchasedOn),
@@ -44,6 +45,7 @@ export class SeatPurchaseRepo {
       data: {
         organizationId: input.organizationId,
         subscriptionLineId: input.subscriptionLineId,
+        replacesLineId: input.replacesLineId ?? null,
         code: seatPurchaseCodeOf(drawn),
         kind: input.kind,
         purchasedOn: toDateColumn(input.purchasedOn),

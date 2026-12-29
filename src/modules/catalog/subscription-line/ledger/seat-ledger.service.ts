@@ -107,6 +107,7 @@ export class SeatLedgerService {
     const purchase = await this.purchases.insert(tx, {
       organizationId: line.organizationId,
       subscriptionLineId: line.id,
+      replacesLineId: options.replacesLineId ?? null,
       kind: 'TOP_UP',
       purchasedOn: effectiveOn,
       quantity: items.length,
@@ -461,6 +462,7 @@ export class SeatLedgerService {
       tx,
       catalogAuditEvent(actor, organizationId, 'SEAT_PURCHASE.RECORDED', 'SeatPurchase', purchase.id, null, {
         subscriptionLineId: purchase.subscriptionLineId,
+        ...(purchase.replacesLineId ? { replacesLineId: purchase.replacesLineId } : {}),
         code: purchase.code,
         kind: purchase.kind,
         quantity: purchase.quantity,

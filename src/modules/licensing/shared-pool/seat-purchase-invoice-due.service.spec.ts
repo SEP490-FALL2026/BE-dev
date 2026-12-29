@@ -10,6 +10,7 @@ const makePurchase = (over: Partial<SeatPurchaseRecord> = {}): SeatPurchaseRecor
   id: 'purchase-1',
   organizationId: 'org-1',
   subscriptionLineId: 'line-1',
+  replacesLineId: null,
   code: 'MUA-000001',
   kind: 'TOP_UP',
   purchasedOn: '2026-11-21',
