@@ -1,6 +1,7 @@
 import { Reflector } from '@nestjs/core';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import { SUCCESS_MESSAGE_METADATA } from '../../../src/infrastructure/http/decorators/api-success-response.decorator';
+import { RAW_RESPONSE_METADATA } from '../../../src/infrastructure/http/decorators/raw-response.decorator';
 import { errorEnvelopeSchema } from '../../../src/infrastructure/http/dto/error-envelope.dto';
 import {
   BODYLESS_RESPONSES,
@@ -56,6 +57,16 @@ describe('API inventory (e2e): response examples', () => {
     /** Effective access of each operation, read from the same metadata the guards read. */
     const accessByOperation = () =>
       new Map(routeHandlersOf(app).map((handler) => [handler.operationId, handler.declarations[0]] as const));
+    const rawOperations = () => {
+      const reflector = app.get(Reflector);
+      return new Set(
+        routeHandlersOf(app)
+          .filter((handler) =>
+            reflector.get<boolean | undefined>(RAW_RESPONSE_METADATA, handler.target as () => unknown),
+          )
+          .map((handler) => handler.operationId),
+      );
+    };
     const isSuccess = (code: number) => code >= 200 && code < 300;
     const isError = (code: number) => code >= 400;
     const json = (response: Described) => response.content?.['application/json'];
@@ -109,11 +120,12 @@ describe('API inventory (e2e): response examples', () => {
           reflector.get<string | undefined>(SUCCESS_MESSAGE_METADATA, handler.target as () => unknown),
         ]),
       );
+      const raw = rawOperations();
       const problems: string[] = [];
       const shown: Record<string, string> = {};
       for (const { operation, response, key } of responses(isSuccess)) {
         const media = json(response);
-        if (!media) {
+        if (!media || raw.has(operation.operationId)) {
           if (!(key in BODYLESS_RESPONSES)) problems.push(`${key}: no JSON body and no documented reason`);
           continue;
         }
@@ -135,8 +147,9 @@ describe('API inventory (e2e): response examples', () => {
     });
 
     it('marks only the responses that really have no body as bodyless', () => {
+      const raw = rawOperations();
       const bodyless = responses(isSuccess)
-        .filter(({ response }) => !json(response))
+        .filter(({ operation, response }) => !json(response) || raw.has(operation.operationId))
         .map(({ key }) => key);
 
       expect(bodyless.sort()).toEqual(Object.keys(BODYLESS_RESPONSES).sort());
