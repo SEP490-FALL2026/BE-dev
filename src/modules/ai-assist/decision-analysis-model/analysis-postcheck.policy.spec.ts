@@ -429,4 +429,23 @@ describe('analysis postcheck', () => {
       expect(res?.pairs.P01).toBeUndefined();
     }
   });
+
+  it.each([
+    ['VD-K2', 'Em dùng nốt Canva đến cuối tháng', 'CONSISTENT'],
+    ['D6-K #121 đầu tháng', 'Em dùng Canva đầu tháng', 'CONSISTENT'],
+    ['D6-K #121 chưa dùng', 'Em chưa dùng Canva', 'SILENT'],
+    ['D6-K #121 đâu', 'Em có Canva đâu', 'SILENT'],
+    ['D6-K #121 unaccented', 'Em khong dung Canva', 'SILENT'],
+  ] as const)('%s accented check in allowsHeldConsistency: %s -> %s', (_id, reason, expected) => {
+    const ctx: AnalysisContextV2 = {
+      ...wire,
+      requests: [{ ...wire.requests[0], softwareName: 'Figma', planName: 'Pro', reason }],
+      facts: [{ ...wire.facts[0], code: 'SAME_GROUP_HELD', label: 'Canva' }],
+    };
+    const res = postCheck(ctx, { ...fixture, relations: { R001_F01: { relation: 'CONSISTENT', quote: reason } } });
+    expect(res?.relations.R001_F01).toEqual({
+      relation: expected,
+      quote: expected === 'SILENT' ? null : reason,
+    });
+  });
 });
