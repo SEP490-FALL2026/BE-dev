@@ -272,6 +272,10 @@ describe('notificationTarget', () => {
       operationId: 'stepCongestionList',
       pathParams: {},
     });
+    expect(targetOf('MONITORING_NOTICE_PUBLISHED', null, { noticeId: ID, versionNumber: 2, requiresReacknowledgement: true })).toEqual({
+      operationId: 'myDeviceList',
+      pathParams: {},
+    });
   });
 
   it('gives null where the catalogue names no single screen', () => {

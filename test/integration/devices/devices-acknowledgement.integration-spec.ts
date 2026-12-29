@@ -125,6 +125,56 @@ describe('the notice, the signed BM-06 and the acknowledgement of the holder (in
     expect((await stateOf(machine.id)).state).toBe('ACTIVE');
   });
 
+  it('VD-M5 & VD-M5b: notifies each holder of a collected active device once when publishing a notice version', async () => {
+    const lan = await holder();
+    const minh = await holder();
+    const tu = await holder();
+    const notice = await h.published();
+    // Lan giữ 2 máy có bộ thu thập, đã xác nhận.
+    const lan1 = await h.active(lan, notice);
+    const lan2 = await h.active(lan, notice);
+    // Minh giữ máy không cài bộ thu thập.
+    await h.registered(minh.employeeId);
+    // Tú giữ máy có bộ thu thập nhưng đã dừng thu.
+    const tuMachine = await h.active(tu, notice);
+    await sql().query(`UPDATE device_registrations SET collection_stopped_at = NOW(), acknowledged_from = NULL WHERE id = $1`, [
+      tuMachine.registrationId,
+    ]);
+    expect([lan1.id, lan2.id]).toHaveLength(2);
+
+    // VD-M5: cần xác nhận lại -> Lan nhận đúng 1 thông báo, câu cần xác nhận; Minh, Tú không nhận.
+    const vReack = await h.published({ requiresReacknowledgement: true });
+    const reackRows = (
+      await sql().query<{ recipient_employee_id: string; params: Record<string, unknown> }>(
+        `SELECT recipient_employee_id, params FROM in_app_notifications WHERE code = 'MONITORING_NOTICE_PUBLISHED' AND params->>'noticeId' = $1`,
+        [vReack.id],
+      )
+    ).rows;
+    expect(reackRows.map((r) => r.recipient_employee_id)).toEqual([lan.employeeId]);
+    expect(reackRows[0].params).toMatchObject({
+      noticeId: vReack.id,
+      versionNumber: vReack.versionNumber,
+      requiresReacknowledgement: true,
+    });
+
+    // VD-M5b: chỉ sửa câu chữ -> Lan nhận câu đã cập nhật, máy vẫn đã xác nhận.
+    await h.acknowledge(lan, lan1.registrationId as string, vReack.id).expect(201);
+    const vText = await h.published({ stopRight: 'Updated wording only.', requiresReacknowledgement: false });
+    const textRows = (
+      await sql().query<{ recipient_employee_id: string; params: Record<string, unknown> }>(
+        `SELECT recipient_employee_id, params FROM in_app_notifications WHERE code = 'MONITORING_NOTICE_PUBLISHED' AND params->>'noticeId' = $1`,
+        [vText.id],
+      )
+    ).rows;
+    expect(textRows.map((r) => r.recipient_employee_id)).toEqual([lan.employeeId]);
+    expect(textRows[0].params).toMatchObject({
+      noticeId: vText.id,
+      versionNumber: vText.versionNumber,
+      requiresReacknowledgement: false,
+    });
+    expect((await stateOf(lan1.id)).state).toBe('ACTIVE');
+  });
+
   it('US-09-03 AC-11: a version that starts collecting the status of tools must ask for a new acknowledgement', async () => {
     const response = await h
       .publishNotice({ ...NOTICE_TEXT, includesToolStatus: true, requiresReacknowledgement: false })

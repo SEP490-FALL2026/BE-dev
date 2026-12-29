@@ -50,6 +50,7 @@ const VARIANT_DOMAINS: Readonly<Record<string, Domain>> = {
     ],
   },
   'POLICY_PUBLISHED.requiresReacknowledgement': { values: ['true', 'false'] },
+  'MONITORING_NOTICE_PUBLISHED.requiresReacknowledgement': { values: ['true', 'false'] },
   'RENEWAL_WINDOW_OPENED.audience': { values: ['EMPLOYEE', 'HEAD'] },
   'REQUEST_BENEFICIARY_GONE_IT_CHECK.reasonKind': { values: ['DEPARTURE', 'TRANSFER'] },
   'REQUEST_CANCELLED.reasonKind': { values: ['BENEFICIARY_LEFT', 'BENEFICIARY_TRANSFERRED'] },

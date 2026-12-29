@@ -267,4 +267,42 @@ export const OPS_TEXTS = {
         'A new vendor account discrepancy concerns IT Admin {employeeId:person}[ for application {applicationId:name}]. Please review the discrepancy list.',
     },
   },
+  MONITORING_NOTICE_PUBLISHED: {
+    vi: {
+      title: {
+        by: 'requiresReacknowledgement',
+        cases: {
+          true: 'Thông báo theo dõi có bản mới',
+          false: 'Thông báo theo dõi đã cập nhật nội dung',
+        },
+        otherwise: 'Thông báo theo dõi có bản mới',
+      },
+      message: {
+        by: 'requiresReacknowledgement',
+        cases: {
+          true: 'Thông báo theo dõi có bản mới (số {versionNumber}). Bạn cần xác nhận; số liệu từ máy chưa được nhận cho tới khi bạn xác nhận.',
+          false: 'Thông báo theo dõi đã cập nhật nội dung (số {versionNumber}). Bạn không phải làm gì thêm.',
+        },
+        otherwise: 'Thông báo theo dõi có bản mới (số {versionNumber}).',
+      },
+    },
+    en: {
+      title: {
+        by: 'requiresReacknowledgement',
+        cases: {
+          true: 'New monitoring notice',
+          false: 'Monitoring notice updated',
+        },
+        otherwise: 'New monitoring notice',
+      },
+      message: {
+        by: 'requiresReacknowledgement',
+        cases: {
+          true: 'A new monitoring notice (version {versionNumber}) is in force. You need to acknowledge it; data from your device will not be accepted until you do.',
+          false: 'The monitoring notice was updated (version {versionNumber}). You do not need to do anything.',
+        },
+        otherwise: 'A new monitoring notice (version {versionNumber}) is in force.',
+      },
+    },
+  },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

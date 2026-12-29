@@ -296,3 +296,25 @@ describe('collector data corrected notice', () => {
     expect(nameRefsOf('COLLECTOR_DATA_CORRECTED', params, 'vi')).toEqual([]);
   });
 });
+
+describe('monitoring notice published notice (VD-M5)', () => {
+  it('renders MONITORING_NOTICE_PUBLISHED for both requiresReacknowledgement branches in vi and en', () => {
+    const base = { noticeId: UUID, versionNumber: 3 };
+    expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: true }, 'vi')).toEqual({
+      title: 'Thông báo theo dõi có bản mới',
+      message: 'Thông báo theo dõi có bản mới (số 3). Bạn cần xác nhận; số liệu từ máy chưa được nhận cho tới khi bạn xác nhận.',
+    });
+    expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: false }, 'vi')).toEqual({
+      title: 'Thông báo theo dõi đã cập nhật nội dung',
+      message: 'Thông báo theo dõi đã cập nhật nội dung (số 3). Bạn không phải làm gì thêm.',
+    });
+    expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: true }, 'en')).toEqual({
+      title: 'New monitoring notice',
+      message: 'A new monitoring notice (version 3) is in force. You need to acknowledge it; data from your device will not be accepted until you do.',
+    });
+    expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: false }, 'en')).toEqual({
+      title: 'Monitoring notice updated',
+      message: 'The monitoring notice was updated (version 3). You do not need to do anything.',
+    });
+  });
+});
