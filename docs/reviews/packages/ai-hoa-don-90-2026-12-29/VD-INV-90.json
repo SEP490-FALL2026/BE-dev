@@ -2190,6 +2190,247 @@
       "repairs": []
     },
     {
+      "id": "VD-5m",
+      "note": "số quy đổi trong ngoặc sau ngoại tệ, cả hóa đơn",
+      "locale": "vi",
+      "textSource": "PDF_TEXT",
+      "businessDate": "2026-12-15",
+      "sourceText": "USD\nMô tả SL Đơn giá Thành tiền\nFigma 2 50.00 USD (1.250.000 đ) 100.00 USD (2.500.000 đ)\nCộng tiền hàng 100.00 USD (2.500.000 đ)\nThuế GTGT 10% 10.00 USD (250.000 đ)\nTổng cộng 110.00 USD (2.750.000 đ)",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": null,
+        "subtotal": "2.500.000",
+        "taxTotal": "250.000",
+        "total": "2.750.000"
+      },
+      "lines": [
+        {
+          "description": "Figma",
+          "quantity": "2",
+          "unitPrice": "1.250.000",
+          "amount": "2.500.000",
+          "period": null
+        }
+      ],
+      "taxLines": [
+        {
+          "label": "Thuế GTGT 10%",
+          "rate": "10",
+          "amount": "250.000"
+        }
+      ],
+      "expect": {
+        "lines.0.description": ["Figma", "NEEDS_CHECK", "AMBIGUOUS"],
+        "lines.0.quantity": ["2", "VERIFIED"],
+        "lines.0.unitPrice": ["1250000", "VERIFIED"],
+        "lines.0.amount": ["2500000", "VERIFIED"],
+        "lines.0.period": [null, "NOT_FOUND"],
+        "fields.subtotal": ["2500000", "VERIFIED"],
+        "fields.taxTotal": [null, "NEEDS_CHECK", "AMBIGUOUS"],
+        "fields.total": ["2750000", "VERIFIED"],
+        "taxLines.0.amount": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+      },
+      "signConflict": false,
+      "repairs": []
+    },
+    {
+      "id": "VD-5n",
+      "note": "tổng quy đổi in một lần trong ngoặc",
+      "locale": "vi",
+      "textSource": "PDF_TEXT",
+      "businessDate": "2026-12-15",
+      "sourceText": "Figma\nTổng cộng 50.00 USD (1.250.000 VND)",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": null,
+        "subtotal": null,
+        "taxTotal": null,
+        "total": "1.250.000"
+      },
+      "lines": [],
+      "taxLines": [],
+      "expect": {
+        "fields.total": ["1250000", "VERIFIED"]
+      },
+      "signConflict": false,
+      "repairs": []
+    },
+    {
+      "id": "VD-5o",
+      "note": "cùng số in lại trong ngoặc",
+      "locale": "vi",
+      "textSource": "PDF_TEXT",
+      "businessDate": "2026-12-15",
+      "sourceText": "Figma\nTổng cộng: 1.250.000 (1.250.000 VND)",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": null,
+        "subtotal": null,
+        "taxTotal": null,
+        "total": "1.250.000"
+      },
+      "lines": [],
+      "taxLines": [],
+      "expect": {
+        "fields.total": ["1250000", "VERIFIED"]
+      },
+      "signConflict": false,
+      "repairs": []
+    },
+    {
+      "id": "VD-5p",
+      "note": "số đứng trước đang âm",
+      "locale": "vi",
+      "textSource": "PDF_TEXT",
+      "businessDate": "2026-12-15",
+      "sourceText": "Figma\nHoàn tiền -50.00 USD (1.250.000 VND)",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": null,
+        "subtotal": null,
+        "taxTotal": null,
+        "total": "1.250.000"
+      },
+      "lines": [],
+      "taxLines": [],
+      "expect": {
+        "fields.total": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+      },
+      "signConflict": true,
+      "repairs": []
+    },
+    {
+      "id": "VD-5q",
+      "note": "số đứng trước nằm trong ngoặc",
+      "locale": "vi",
+      "textSource": "PDF_TEXT",
+      "businessDate": "2026-12-15",
+      "sourceText": "Figma\nHoàn tiền (50.00 USD) (1.250.000 VND)",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": null,
+        "subtotal": null,
+        "taxTotal": null,
+        "total": "1.250.000"
+      },
+      "lines": [],
+      "taxLines": [],
+      "expect": {
+        "fields.total": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+      },
+      "signConflict": true,
+      "repairs": []
+    },
+    {
+      "id": "VD-5r",
+      "note": "trong ngoặc không ghi loại tiền: không đoán",
+      "locale": "en",
+      "textSource": "PDF_TEXT",
+      "businessDate": "2026-12-15",
+      "sourceText": "Description Qty Unit price Amount\nGateway 1 50.00 USD (10.00) 40.00 USD\nTotal 40.00 USD",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": "USD",
+        "subtotal": null,
+        "taxTotal": null,
+        "total": "40.00"
+      },
+      "lines": [
+        {
+          "description": "Gateway",
+          "quantity": "1",
+          "unitPrice": "10.00",
+          "amount": "40.00",
+          "period": null
+        }
+      ],
+      "taxLines": [],
+      "expect": {
+        "lines.0.description": ["Gateway", "NEEDS_CHECK", "AMBIGUOUS"],
+        "lines.0.quantity": ["1", "VERIFIED"],
+        "lines.0.unitPrice": [null, "NEEDS_CHECK", "AMBIGUOUS"],
+        "lines.0.amount": ["40", "VERIFIED"],
+        "lines.0.period": [null, "NOT_FOUND"],
+        "fields.total": ["40", "VERIFIED"]
+      },
+      "signConflict": true,
+      "repairs": []
+    },
+    {
+      "id": "VD-5s",
+      "note": "quy đổi sang loại tiền khác VND",
+      "locale": "en",
+      "textSource": "PDF_TEXT",
+      "businessDate": "2026-12-15",
+      "sourceText": "Figma\nTổng cộng: -----\nTổng thanh toán 50.00 USD (45.00 EUR)",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": null,
+        "subtotal": null,
+        "taxTotal": null,
+        "total": "45.00"
+      },
+      "lines": [],
+      "taxLines": [],
+      "expect": {
+        "fields.total": ["45", "VERIFIED"]
+      },
+      "signConflict": false,
+      "repairs": []
+    },
+    {
+      "id": "VD-5t",
+      "note": "như 5m nhưng trong ngoặc không ghi loại tiền: không được đổi cả hóa đơn thành âm",
+      "locale": "vi",
+      "textSource": "PDF_TEXT",
+      "businessDate": "2026-12-15",
+      "sourceText": "USD\nMô tả SL Đơn giá Thành tiền\nFigma 2 50.00 USD (1.250.000) 100.00 USD (2.500.000)\nCộng tiền hàng 100.00 USD (2.500.000)\nThuế GTGT 10% 10.00 USD (250.000)\nTổng cộng 110.00 USD (2.750.000)",
+      "header": {
+        "vendorInvoiceNumber": null,
+        "issuedOn": null,
+        "currency": null,
+        "subtotal": "2.500.000",
+        "taxTotal": "250.000",
+        "total": "2.750.000"
+      },
+      "lines": [
+        {
+          "description": "Figma",
+          "quantity": "2",
+          "unitPrice": "1.250.000",
+          "amount": "2.500.000",
+          "period": null
+        }
+      ],
+      "taxLines": [
+        {
+          "label": "Thuế GTGT 10%",
+          "rate": "10",
+          "amount": "250.000"
+        }
+      ],
+      "expect": {
+        "lines.0.description": ["Figma", "NEEDS_CHECK", "AMBIGUOUS"],
+        "lines.0.quantity": ["2", "VERIFIED"],
+        "lines.0.unitPrice": [null, "NEEDS_CHECK", "AMBIGUOUS"],
+        "lines.0.amount": [null, "NEEDS_CHECK", "AMBIGUOUS"],
+        "lines.0.period": [null, "NOT_FOUND"],
+        "fields.subtotal": [null, "NEEDS_CHECK", "AMBIGUOUS"],
+        "fields.taxTotal": [null, "NEEDS_CHECK", "AMBIGUOUS"],
+        "fields.total": [null, "NEEDS_CHECK", "AMBIGUOUS"],
+        "taxLines.0.amount": [null, "NEEDS_CHECK", "AMBIGUOUS"]
+      },
+      "signConflict": true,
+      "repairs": []
+    },
+    {
       "id": "VD-6a",
       "note": "",
       "locale": "vi",

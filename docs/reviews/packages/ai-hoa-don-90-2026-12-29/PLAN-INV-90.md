@@ -1,6 +1,6 @@
 # PLAN — Hóa đơn AI đạt 90 %
 
-- **Bản:** 1.0 (29/12/2026), theo [SPEC-INV-90](SPEC-INV-90.md) 1.0. **SPEC thắng PLAN** về hành vi. Mã đọc ở `origin/dev` `80d0bea44`.
+- **Bản:** 1.1 (29/12/2026), theo [SPEC-INV-90](SPEC-INV-90.md) 1.1. **SPEC thắng PLAN** về hành vi. Mã đọc ở `origin/dev` `80d0bea44`.
 - **Nhánh:** `feat/ai-90` từ `origin/dev`, một PR vào `dev`, chứa lần lượt: gói này, sáu test và phần chặn chèn lệnh của [PLAN-ARA-V5](../ai-phan-tich-v5-2026-12-24/PLAN-ARA-V5.md) (bước 0d, 0e), rồi [lát K](../d6-don-code-tach-api-2026-12-23/PLAN-D6-KL.md). Không phụ thuộc Đợt 6; chỗ duy nhất lát M chạm `ai-assist` là `prefill/` (M1 khoản 6), gói này không sửa tệp mã nào ở đó.
 - `I/` = `src/modules/ai-assist/invoice-reading/`.
 
@@ -38,6 +38,13 @@ export function repairParenthesizedAmounts(parsed: InvoiceParsedV2, readMoney: M
 export function repairInvoice(parsed: InvoiceParsedV2, readMoney?: MoneyText): RepairedInvoice; // thiếu readMoney ⟹ bỏ luật 5
 ```
 
+```ts
+// I/invoice-money-role.policy.ts (T3): dùng chung cho luật 5 và hasNegativeOccurrence, để hai nơi không lệch nhau
+export type ConversionNote = 'NONE' | 'TAGGED' | 'CONVERSION'; // TAGGED: số trước có loại tiền, trong ngoặc không ghi
+export function conversionNoteAt(foldedSource: string, start: number, end: number): ConversionNote;
+```
+
+- Luật 5 không áp khi có chỗ in khác `NONE`; phép xét số âm bỏ qua chỗ in `CONVERSION`. `repair/invoice-sign.policy.ts` nhập từ `../invoice-money-role.policy` như `invoice-tax-repair.policy.ts` đang làm; `invoice-money-role.policy.ts` không nhập ngược `repair/`.
 - Khóa: `lines.<i>.description`, `.period`, `.unitPrice`, `.amount`; `taxLines.<i>.amount`; `subtotal`, `taxTotal`, `total`.
 - `downgrade` trong `mapInvoice`, theo đúng thứ tự: khóa thuộc `signed` ⟹ giữ nguyên; thuộc `doubted`, hoặc thuộc `repaired` do Gói 4 hay luật 1, 4 ⟹ `AMBIGUOUS` như nay; chỉ thuộc `cleaned` và ô đang `VERIFIED` ⟹ `{ status: 'NEEDS_CHECK', value }`. Luật 2 rồi luật 1 cùng sửa một mô tả ⟹ `AMBIGUOUS`. Để phân biệt: luật 1 xóa khóa khỏi `cleaned` khi nó sửa ô đó; luật 2, 3 không ghi `cleaned` khi mô tả đã do Gói 4 hoặc luật 1 sửa.
 - `readMoney`: hàm đọc tiền của `createMoneyReader` cho chữ có ngoặc, gồm cả nhánh VND và nhánh nhóm hàng nghìn (`groupedNumberOf`). Dùng `numberOf` trần thì _800.000_ ra `null` và VD-5g, 5i không áp được. Tách phần đọc giá trị khỏi phần kiểm `hasNegativeOccurrence` để `mapInvoice` truyền vào trước khi sửa.
@@ -52,7 +59,7 @@ export function repairInvoice(parsed: InvoiceParsedV2, readMoney?: MoneyText): R
 | **T0** Tách hàm đọc số    | `I/invoice-number.policy.ts` (mới), `I/invoice-span.policy.ts`                                                                                              | toàn bộ `invoice-reading` xanh, không sửa test nào                                                                                                                                                   |
 | **T1** Luật 1 → 4, luật 7 | `I/repair/invoice-repair.types.ts`, `invoice-structure.policy.ts` (mới), `invoice-repair.policy.ts`, `I/invoice-span.policy.ts`                             | chép `VD-INV-90.json` thành `test/fixtures/ai-inv-90/vd.json`; `I/repair/invoice-structure.policy.spec.ts` (mới): VD-1a → 1p, 2a → 4g; `invoice-reading-run.service.spec.ts`: VD-7a; MUT-1 → 10c, 18 |
 | **T2** Luật 6             | `I/invoice-money-role.policy.ts`                                                                                                                            | `invoice-money-role.policy.spec.ts`: VD-6a → 6d; `invoice-b3-vd.service.spec.ts`: VD-7c; MUT-15 → 17                                                                                                 |
-| **T3** Luật 5             | `I/repair/invoice-sign.policy.ts` (mới), `invoice-repair.policy.ts`, `I/invoice-money-role.policy.ts` (`hasNegativeOccurrence`), `I/invoice-span.policy.ts` | `I/repair/invoice-sign.policy.spec.ts` (mới): VD-5a → 5l; `prefill/invoice-prefill.policy.spec.ts`: VD-7b; MUT-11 → 14b                                                                              |
+| **T3** Luật 5             | `I/repair/invoice-sign.policy.ts` (mới), `invoice-repair.policy.ts`, `I/invoice-money-role.policy.ts` (`hasNegativeOccurrence`), `I/invoice-span.policy.ts` | `I/repair/invoice-sign.policy.spec.ts` (mới): VD-5a → 5t; `prefill/invoice-prefill.policy.spec.ts`: VD-7b; MUT-11 → 14g                                                                              |
 | **T4** Kiểm               | `src/modules/ai-assist/README.md:14` (mô tả nhóm `repair/`)                                                                                                 | toàn bộ `ai-assist`; `pnpm check`; CI và nightly                                                                                                                                                     |
 
 Mỗi task một commit, test đỏ trước. Mỗi `VD` một test, so **mọi** khóa trong `expect`, `signConflict` và `repairs`.

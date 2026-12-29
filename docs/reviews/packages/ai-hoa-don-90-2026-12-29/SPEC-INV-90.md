@@ -1,6 +1,6 @@
 # SPEC — Hóa đơn AI đạt 90 %: bảy luật ở máy chủ
 
-- **Bản:** 1.0 (29/12/2026), qua ba lượt soát, readiness **đạt** ([egm/03](egm/03-readiness-0.4-opus-2026-12-29.md); điểm còn lại đã sửa và chạy lại). Mã đối chiếu: `origin/dev` `80d0bea44`. Đi cùng [PLAN-INV-90](PLAN-INV-90.md) và dữ liệu test [VD-INV-90.json](VD-INV-90.json).
+- **Bản:** 1.1 (29/12/2026): luật 5 thêm phần **số quy đổi trong ngoặc**, theo lượt soát [ARA egm/03](../ai-phan-tich-v5-2026-12-24/egm/03-AI-ready-29-12-opus-2026-12-29.md); bản 1.0 biến hóa đơn ngoại tệ có số quy đổi thành số âm `VERIFIED`. Chấm lại: điểm ở mục 1 không đổi. Bản 1.0 qua ba lượt soát, readiness **đạt** ([egm/03](egm/03-readiness-0.4-opus-2026-12-29.md); điểm còn lại đã sửa và chạy lại). Mã đối chiếu: `origin/dev` `80d0bea44`. Đi cùng [PLAN-INV-90](PLAN-INV-90.md) và dữ liệu test [VD-INV-90.json](VD-INV-90.json).
 - **Khác 0.2:** siết cả sáu luật theo hai lượt soát [egm/01](egm/01-egm-7-vai-0.2-opus-2026-12-29.md), [egm/02](egm/02-readiness-0.3-opus-2026-12-29.md). Điểm giảm từ 94,4 xuống 93,7 %, đổi lại các hóa đơn thường gặp ngoài bộ mẫu không bị sửa sai. Thêm luật 7: một nhánh của Gói 4 chưa từng chạy.
 - **Quyết định:** `D29-15`, `D21-5`, `D22-1` (sửa giá trị khi có bằng chứng cấu trúc, để `NEEDS_CHECK`; không chắc thì chỉ hạ), `D22-2` (đạt riêng từng tầng), `D24-36` (không vá thêm danh sách từ). Cổng và tên các bộ: [SPEC-G4](../ai-fix-2026-12-18/SPEC-G4.md) §0, §1.1.
 - **Phạm vi:** `src/modules/ai-assist/invoice-reading/`. **Không** đổi prompt, model, hợp đồng API, DB. **Không** gọi AI để làm và để chấm hai bộ đã lộ.
@@ -54,6 +54,11 @@ Luật 1 → 5 chạy trong `repairInvoice`, **sau** các bước sửa của G�
 
 5. **Số âm trong ngoặc.** Tài liệu in _(264.00)_, AI trả _264.00_ ⟹ _-264.00_. Xét tổng trước thuế, thuế, tổng, đơn giá, thành tiền, số tiền từng dòng thuế: số AI trả không mang dấu và **mọi** chỗ in của nó đều nằm trong ngoặc, trong ngoặc chỉ có thêm ký hiệu tiền thuộc `currencySymbols`.
    - **Chỉ áp cho cả hóa đơn, và chỉ khi các số khép kín sau khi thêm dấu:** cộng thành tiền các dòng = tổng trước thuế; tổng trước thuế + thuế = tổng; cộng các dòng thuế = thuế (khi có dòng thuế); số lượng × đơn giá = thành tiền ở **mọi** dòng. Đủ mọi số để tính. Thiếu một số hoặc lệch ⟹ không sửa ô nào, như nay (ô trống, `signConflict`). Nhờ vậy thuế in tham khảo _(800.000)_ hay tổng dương _(8.800.000 đ)_ không bị đọc thành số âm.
+   - **Số quy đổi không phải số âm.** Hóa đơn in _50.00 USD (1.250.000 đ)_: ngoặc chỉ ghi số tiền quy đổi. Đổi dấu tất cả thì phép tính vẫn khép kín, nên phép khép kín không cứu được ca này. Một chỗ in là **chú thích** khi ngay trước dấu `(` có một số khác, số đó **không** nằm trong ngoặc và **không** âm:
+     - luật 5 **không áp** nếu số đứng trước là cùng số đó, hoặc có ghi loại tiền (kể cả khi trong ngoặc không ghi loại tiền);
+     - phép xét số âm (`hasNegativeOccurrence`, cả phần mã ISO) bỏ qua chỗ in đó, tức đọc là **số dương**, nếu số đứng trước là cùng số đó, hoặc ghi loại tiền **khác** loại ghi trong ngoặc.
+
+     `đ`, `₫`, `vnđ`, `đồng`, `VND` là một loại; `$` là USD, `€` là EUR, `£` là GBP. Số đứng trước không ghi loại tiền (số lượng, _10%_) không làm ngoặc thành chú thích.
    - Áp rồi thì các ô vừa sửa không còn làm bật `signConflict`; số khác in cả trong lẫn ngoài ngoặc vẫn bật như nay. Tổng không dương ⟹ không điền tiền: lý do `CREDIT_NOTE`, hoặc `EXCHANGE_RATE_MISSING` khi ngoại tệ chưa có tỷ giá.
    - **Mức tin: `VERIFIED`** (`D29-17`), vẫn ghi `repairs`.
    - Đọc số theo đúng cách đọc tiền của lượt đang chạy, kể cả VND có dấu chấm hàng nghìn.
@@ -68,7 +73,7 @@ Luật 1 → 5 chạy trong `repairInvoice`, **sau** các bước sửa của G�
 
 ## 3. Ví dụ
 
-Đầu vào và kỳ vọng đầy đủ của 49 ca ở `VD-INV-90.json` (cùng khuôn `test/fixtures/ai-g4-fix/vd-r4.json`, thêm `note`, `signConflict`). Mức unit, qua `mapInvoice`. Bảng này chỉ để đọc.
+Đầu vào và kỳ vọng đầy đủ của 57 ca ở `VD-INV-90.json` (cùng khuôn `test/fixtures/ai-g4-fix/vd-r4.json`, thêm `note`, `signConflict`). Mức unit, qua `mapInvoice`. Bảng này chỉ để đọc.
 
 | Mã                | Ca                                                                                                                                        | Kết quả                                                      |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -98,6 +103,11 @@ Luật 1 → 5 chạy trong `repairInvoice`, **sau** các bước sửa của G�
 | VD-5f             | _(264.00 USD)_                                                                                                                            | ô trống, `signConflict`                                      |
 | VD-5l             | đơn giá niêm yết _(300.00)_, dòng thiếu số lượng                                                                                          | như nay                                                      |
 | VD-5k             | _Total 264.00_ và _(264.00 USD)_                                                                                                          | 264, `VERIFIED`                                              |
+| VD-5m | cả hóa đơn in _USD (đồng)_, AI trả số đồng | mọi số dương, không `signConflict` |
+| VD-5t | như 5m nhưng trong ngoặc không ghi loại tiền | không đổi dấu; ô trống, `signConflict` |
+| VD-5n, 5o, 5s | _50.00 USD (1.250.000 VND)_; _1.250.000 (1.250.000 VND)_; _50.00 USD (45.00 EUR)_ | số trong ngoặc dương, `VERIFIED` |
+| VD-5p, 5q | _-50.00 USD (1.250.000 VND)_; _(50.00 USD) (1.250.000 VND)_ | ô trống, `signConflict` |
+| VD-5r | _50.00 USD (10.00)_: không biết loại tiền trong ngoặc | ô trống, `signConflict` |
 | VD-6a             | _Thành tiền_ trước _Đơn giá_, phép nhân khớp                                                                                              | đơn giá `VERIFIED`                                           |
 | VD-6b, 6c, 6d     | nhân không khớp; đơn giá ở dòng khác; AI đổi chỗ số lượng với đơn giá                                                                     | đơn giá `NEEDS_CHECK`, `AMBIGUOUS`                           |
 
@@ -136,6 +146,11 @@ Ba ca ngoài tệp dữ liệu:
 | MUT-13  | luật 5 bỏ dòng thuế                                    | VD-5a                                  |
 | MUT-14  | bỏ mã ISO khi xét số âm                                | VD-5f                                  |
 | MUT-14b | mã ISO: một chỗ trong ngoặc là đủ                      | VD-5k                                  |
+| MUT-14c | luật 5 bỏ xét chú thích | VD-5m, 5t |
+| MUT-14d | luật 5 chỉ nhận chú thích khi biết cả hai loại tiền | VD-5t |
+| MUT-14e | phép xét số âm bỏ chú thích / phần mã ISO bỏ chú thích | VD-5n, 5o / VD-5s |
+| MUT-14f | số đứng trước đang âm vẫn là chú thích / nằm trong ngoặc vẫn là chú thích | VD-5p / VD-5q |
+| MUT-14g | có loại tiền là đủ, không cần khác loại | VD-5r |
 | MUT-15  | luật 6 bỏ phép nhân                                    | VD-6b (lý do đổi thành `SUM_MISMATCH`) |
 | MUT-16  | luật 6 bỏ vế cùng dòng                                 | VD-6c                                  |
 | MUT-17  | luật 6 bỏ **cả hai** vế hình dạng số                   | VD-6d                                  |
@@ -150,9 +165,9 @@ Ba ca ngoài tệp dữ liệu:
 
 Coder làm ở nhánh công cụ, cùng bước 0c của [PLAN-ARA-V5](../ai-phan-tich-v5-2026-12-24/PLAN-ARA-V5.md) mục 4; điều phối chạy và chấm:
 
-- Gắn câu trả lời theo mã lượt đọc, không theo thứ tự gọi: lượt đọc lại của mẫu bị tiêm lỗi không được lẫn sang mẫu sau.
+- Gắn câu trả lời theo mã lượt đọc (`invocationId` của từng lần `readInvoice`), không theo thứ tự gọi: lượt đọc lại của mẫu bị tiêm lỗi không được lẫn sang mẫu sau.
 - Chọn lượt `vi` / `en` bằng hàm của sản phẩm (`invoiceLocale`, `canPreferSecondPass`).
-- Kiểm tự động: số hóa đơn trong nhãn phải có trong chữ AI nhận được; không có ⟹ lượt đỏ.
+- Kiểm tự động: với mẫu `case = HAPPY`, `textSource = PDF_TEXT`, nhãn có số hóa đơn thì số đó phải có trong chữ AI nhận được; không có, hoặc không nhận được chữ nào ⟹ lượt đỏ. Mẫu tiêm lỗi, mẫu quét không kiểm.
 
 ## 6. Đã chốt
 
