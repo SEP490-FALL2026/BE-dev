@@ -66,7 +66,7 @@ export class ProvisioningGrantCompletion {
     tx: DbTx,
     actor: AuthenticatedPrincipal,
     context: { task: ProvisioningTaskRecord; now: Date; organizationId: string },
-    input: GrantCompletionInput & { expected: GrantCompletionRoute },
+    input: GrantCompletionInput & { expected: GrantCompletionRoute; evidenceFilesRequired?: boolean },
   ): Promise<string[]> {
     const { task, now } = context;
     const kind = task.kind === 'EXTEND' ? 'EXTEND' : 'GRANT';
@@ -80,7 +80,7 @@ export class ProvisioningGrantCompletion {
       input.evidenceDocumentIds,
       'PROVISIONING_EVIDENCE',
       context.now,
-      { required: true },
+      { required: input.evidenceFilesRequired ?? true },
     );
     if (provisioningType === null) {
       if (task.requestId === null) throw new Error('An extension task must have a request');

@@ -1,4 +1,5 @@
 import { retryOnceOnDeadlock } from '../../../../infrastructure/database/retry-once-on-deadlock';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { Injectable } from '@nestjs/common';
 import { Page, pageOf } from '../../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -177,36 +178,89 @@ export class ProvisioningService {
     const task = await retryOnceOnDeadlock(() =>
       this.frame.work(actor, id, {
         beforeLock: (tx, probe) => this.holders.lockPlanSwitchSource(tx, probe),
-        check: (locked) => {
-          assertNotRevocationTask(locked.kind);
-          nextStatus(locked.status, 'COMPLETE', locked.channel);
-        },
-        write: async ({ tx, task: locked, now, organizationId }) => {
-          const evidenceDocumentIds = await this.completion.write(
-            tx,
-            actor,
-            { task: locked, now, organizationId },
-            {
-              expected: input.expected,
-              evidence: noteOrNull(input.evidence),
-              licenseKeyId: input.licenseKeyId,
-              k1Checklist: input.k1Checklist,
-              evidenceDocumentIds: input.evidenceDocumentIds,
-            },
-          );
-          const after = {
-            status: 'COMPLETED',
-            completedBy: actor.appUserId,
-            evidenceDocumentIds,
-            ...(input.licenseKeyId === undefined ? {} : { licenseKeyId: input.licenseKeyId }),
-          };
-
-          return { action: 'COMPLETED', after };
-        },
+        ...this.completeAction(actor, input),
       }),
     );
 
     return (await this.views.views([task]))[0];
+  }
+
+  /** Completes a seat grant inside the caller's transaction without requiring separate evidence files (`SPEC M6 §2`). */
+  async completeIn(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    taskId: string,
+    input: { evidence: string; organizationId: string },
+    now: Date,
+  ): Promise<void> {
+    await this.frame.workIn(
+      tx,
+      actor,
+      taskId,
+      {
+        beforeLock: null,
+        ...this.completeAction(actor, {
+          expected: 'seat-completion',
+          evidence: input.evidence,
+          evidenceFilesRequired: false,
+        }),
+      },
+      { now, organizationId: input.organizationId },
+    );
+  }
+
+  private completeAction(
+    actor: AuthenticatedPrincipal,
+    input: {
+      expected: GrantCompletionRoute;
+      evidence: string;
+      licenseKeyId?: string | undefined;
+      k1Checklist?: K1ChecklistClaim | undefined;
+      evidenceDocumentIds?: readonly string[] | undefined;
+      evidenceFilesRequired?: boolean;
+    },
+  ) {
+    return {
+      check: (locked: Parameters<ProvisioningGrantCompletion['write']>[2]['task']) => {
+        assertNotRevocationTask(locked.kind);
+        nextStatus(locked.status, 'COMPLETE', locked.channel);
+      },
+      write: async ({
+        tx,
+        task: locked,
+        now,
+        organizationId,
+      }: {
+        tx: DbTx;
+        task: Parameters<ProvisioningGrantCompletion['write']>[2]['task'];
+        now: Date;
+        organizationId: string;
+      }) => {
+        const evidenceDocumentIds = await this.completion.write(
+          tx,
+          actor,
+          { task: locked, now, organizationId },
+          {
+            expected: input.expected,
+            evidence: noteOrNull(input.evidence),
+            licenseKeyId: input.licenseKeyId,
+            k1Checklist: input.k1Checklist,
+            evidenceDocumentIds: input.evidenceDocumentIds,
+            ...(input.evidenceFilesRequired !== undefined
+              ? { evidenceFilesRequired: input.evidenceFilesRequired }
+              : {}),
+          },
+        );
+        const after = {
+          status: 'COMPLETED',
+          completedBy: actor.appUserId,
+          evidenceDocumentIds,
+          ...(input.licenseKeyId === undefined ? {} : { licenseKeyId: input.licenseKeyId }),
+        };
+
+        return { action: 'COMPLETED' as const, after };
+      },
+    };
   }
 
   /** Records that the work could not be done: the task fails and the seat stays taken. Throws as `complete`. */
