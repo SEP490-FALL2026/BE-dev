@@ -17,9 +17,7 @@ describe('periodBillingOf (SPEC M1)', () => {
   });
 
   it('uses periodQuantity when a selected line ledger is not open and the subscription has only one live line', () => {
-    expect(
-      periodBillingOf([line('l1', 7, 500_000n, false)], [{ monthlyUnitPriceMinor: 500_000n }], 5),
-    ).toEqual({
+    expect(periodBillingOf([line('l1', 7, 500_000n, false)], [{ monthlyUnitPriceMinor: 500_000n }], 5)).toEqual({
       expectedQuantity: 5,
       unitPriceOptional: false,
       comparesOriginalPrice: true,

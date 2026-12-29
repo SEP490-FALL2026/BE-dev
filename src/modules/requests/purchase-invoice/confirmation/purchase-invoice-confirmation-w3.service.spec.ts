@@ -155,7 +155,10 @@ function build(
     run: jest.fn((work: (tx: DbTx) => Promise<unknown>) => work(TX)),
   } as unknown as TransactionRunner;
   const settlement = new ConfirmationSettlementService(
-    { open: openDiscrepancy, hasOtherOpenCase: jest.fn().mockResolvedValue(false) } as unknown as InvoiceDiscrepancyOpeningService,
+    {
+      open: openDiscrepancy,
+      hasOtherOpenCase: jest.fn().mockResolvedValue(false),
+    } as unknown as InvoiceDiscrepancyOpeningService,
     { recordRealisedSaving } as unknown as LicensingApi,
   );
 

@@ -126,19 +126,27 @@ describe('a report of an error in a SaaS right', () => {
   });
 
   it('VD-M4d renders SAAS_ISSUE_MESSAGE_ADDED without copying message content', () => {
-    expect(render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'REPORTER' }, 'vi')).toEqual({
+    expect(
+      render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'REPORTER' }, 'vi'),
+    ).toEqual({
       title: 'Phiếu báo lỗi có lời nhắn mới',
       message: 'Người báo vừa nhắn trong phiếu ISS-7. Mở phiếu để đọc.',
     });
-    expect(render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'IT_ADMIN' }, 'vi')).toEqual({
+    expect(
+      render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'IT_ADMIN' }, 'vi'),
+    ).toEqual({
       title: 'Phiếu báo lỗi có lời nhắn mới',
       message: 'IT Admin vừa nhắn trong phiếu ISS-7. Mở phiếu để đọc.',
     });
-    expect(render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'REPORTER' }, 'en')).toEqual({
+    expect(
+      render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'REPORTER' }, 'en'),
+    ).toEqual({
       title: 'New message on an issue report',
       message: 'The reporter wrote on issue report ISS-7. Open it to read.',
     });
-    expect(render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'IT_ADMIN' }, 'en')).toEqual({
+    expect(
+      render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'IT_ADMIN' }, 'en'),
+    ).toEqual({
       title: 'New message on an issue report',
       message: 'The IT Admin wrote on issue report ISS-7. Open it to read.',
     });
@@ -302,7 +310,8 @@ describe('monitoring notice published notice (VD-M5)', () => {
     const base = { noticeId: UUID, versionNumber: 3 };
     expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: true }, 'vi')).toEqual({
       title: 'Thông báo theo dõi có bản mới',
-      message: 'Thông báo theo dõi có bản mới (số 3). Bạn cần xác nhận; số liệu từ máy chưa được nhận cho tới khi bạn xác nhận.',
+      message:
+        'Thông báo theo dõi có bản mới (số 3). Bạn cần xác nhận; số liệu từ máy chưa được nhận cho tới khi bạn xác nhận.',
     });
     expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: false }, 'vi')).toEqual({
       title: 'Thông báo theo dõi đã cập nhật nội dung',
@@ -310,7 +319,8 @@ describe('monitoring notice published notice (VD-M5)', () => {
     });
     expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: true }, 'en')).toEqual({
       title: 'New monitoring notice',
-      message: 'A new monitoring notice (version 3) is in force. You need to acknowledge it; data from your device will not be accepted until you do.',
+      message:
+        'A new monitoring notice (version 3) is in force. You need to acknowledge it; data from your device will not be accepted until you do.',
     });
     expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: false }, 'en')).toEqual({
       title: 'Monitoring notice updated',

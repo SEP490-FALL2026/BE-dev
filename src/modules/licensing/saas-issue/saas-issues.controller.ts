@@ -255,8 +255,9 @@ export class SaasIssuesController {
     ...AUTH_ERRORS,
     {
       status: HttpStatus.FORBIDDEN,
-      description: 'An IT Admin who is not acting for the reporter’s department may not message on the report (SAAS_ISSUE.NOT_IN_CHARGE).',
-      examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_IN_CHARGE],
+      description:
+        'An IT Admin who is not acting for the reporter’s department may not message on the report (SAAS_ISSUE.NOT_IN_CHARGE).',
+      examples: [EXAMPLES.NOT_IN_CHARGE],
     },
     NOT_FOUND,
     {

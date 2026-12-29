@@ -49,7 +49,10 @@ export function valuesOfInvoiceDifference(input: {
 
   return {
     internalValue: known ? `${input.quantity.expected} at ${input.unitPrice.expected}` : 'Not known',
-    vendorValue: input.unitPrice.invoice !== null ? `${input.quantity.invoice} at ${input.unitPrice.invoice}` : `${input.quantity.invoice}`,
+    vendorValue:
+      input.unitPrice.invoice !== null
+        ? `${input.quantity.invoice} at ${input.unitPrice.invoice}`
+        : `${input.quantity.invoice}`,
   };
 }
 

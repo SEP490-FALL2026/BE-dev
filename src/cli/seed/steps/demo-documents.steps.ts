@@ -218,8 +218,7 @@ function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: strin
   }
   const sub = spec.subscription ? subscriptionOf(ctx, spec.subscription) : undefined;
   const multi = sub ? multiLineBreakdown(ctx, sub, period, spec.quantity) : null;
-  const mixedPrices =
-    multi !== null && new Set(sub!.lines!.map((line) => line.monthlyUnitPrice.amount)).size >= 2;
+  const mixedPrices = multi !== null && new Set(sub!.lines!.map((line) => line.monthlyUnitPrice.amount)).size >= 2;
   const price = multi ? multi.unitPrice : unitPriceOfInvoice(ctx, spec);
   const net = multi ? multi.netAmount : price * BigInt(spec.quantity);
 

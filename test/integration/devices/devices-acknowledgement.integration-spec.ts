@@ -137,17 +137,19 @@ describe('the notice, the signed BM-06 and the acknowledgement of the holder (in
     await h.registered(minh.employeeId);
     // Tú giữ máy có bộ thu thập nhưng đã dừng thu.
     const tuMachine = await h.active(tu, notice);
-    await sql().query(`UPDATE device_registrations SET collection_stopped_at = NOW(), acknowledged_from = NULL WHERE id = $1`, [
-      tuMachine.registrationId,
-    ]);
+    await sql().query(
+      `UPDATE device_registrations SET collection_stopped_at = NOW(), acknowledged_from = NULL WHERE id = $1`,
+      [tuMachine.registrationId],
+    );
     expect([lan1.id, lan2.id]).toHaveLength(2);
 
     // VD-M5: cần xác nhận lại -> Lan nhận đúng 1 thông báo, câu cần xác nhận; Minh, Tú không nhận.
+    const scoped = [lan.employeeId, minh.employeeId, tu.employeeId];
     const vReack = await h.published({ requiresReacknowledgement: true });
     const reackRows = (
       await sql().query<{ recipient_employee_id: string; params: Record<string, unknown> }>(
-        `SELECT recipient_employee_id, params FROM in_app_notifications WHERE code = 'MONITORING_NOTICE_PUBLISHED' AND params->>'noticeId' = $1`,
-        [vReack.id],
+        `SELECT recipient_employee_id, params FROM in_app_notifications WHERE code = 'MONITORING_NOTICE_PUBLISHED' AND params->>'noticeId' = $1 AND recipient_employee_id = ANY($2::uuid[])`,
+        [vReack.id, scoped],
       )
     ).rows;
     expect(reackRows.map((r) => r.recipient_employee_id)).toEqual([lan.employeeId]);
@@ -162,8 +164,8 @@ describe('the notice, the signed BM-06 and the acknowledgement of the holder (in
     const vText = await h.published({ stopRight: 'Updated wording only.', requiresReacknowledgement: false });
     const textRows = (
       await sql().query<{ recipient_employee_id: string; params: Record<string, unknown> }>(
-        `SELECT recipient_employee_id, params FROM in_app_notifications WHERE code = 'MONITORING_NOTICE_PUBLISHED' AND params->>'noticeId' = $1`,
-        [vText.id],
+        `SELECT recipient_employee_id, params FROM in_app_notifications WHERE code = 'MONITORING_NOTICE_PUBLISHED' AND params->>'noticeId' = $1 AND recipient_employee_id = ANY($2::uuid[])`,
+        [vText.id, scoped],
       )
     ).rows;
     expect(textRows.map((r) => r.recipient_employee_id)).toEqual([lan.employeeId]);

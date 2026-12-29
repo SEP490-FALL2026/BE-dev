@@ -175,6 +175,24 @@ describe('purchase invoice subscription billing extra (integration; SPEC M1)', (
         ],
       });
       await h.ctx.sql.query(`UPDATE subscriptions SET commitment_term_months = 12 WHERE id = $1::uuid`, [oldSubId]);
+      // Assign 4 Standard and 5 Premium active seats so the renewal target matches (4, 5).
+      const seatCounts: Array<[string, number, string]> = [
+        [stdPlanId, 4, 'STD'],
+        [prmPlanId, 5, 'PRM'],
+      ];
+      for (const [planId, count, tag] of seatCounts) {
+        for (let i = 0; i < count; i += 1) {
+          const employeeId = await h.person(nextNum(`M1U-${tag}-${i}`));
+          await h.ctx.sql.query(
+            `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+               account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id)
+             SELECT gen_random_uuid(), e.organization_id, 'PERSONAL', 'REQUEST', $2, $1, e.id,
+                    e.employee_code || '@acme.vn', lower(e.employee_code) || '@acme.vn', $4::date, 'ACTUAL', $5::uuid
+               FROM employees e WHERE e.id = $3`,
+            [oldSubId, planId, employeeId, `${testYear() - 1}-11-05`, h.it1.appUserId],
+          );
+        }
+      }
       const oldLines = await lineIdsOf(oldSubId);
       const oldStdId = oldLines.get(stdPlanId) ?? '';
       const oldPrmId = oldLines.get(prmPlanId) ?? '';
@@ -294,7 +312,7 @@ describe('purchase invoice subscription billing extra (integration; SPEC M1)', (
         billingCycle: 'MONTHLY',
         commitmentTermMonths: 12,
         startDate: dateOf(1, 5),
-        endDate: `${testYear() + 1}-01-04`,
+        endDate: `${testYear() + 1}-01-05`,
         lines: [
           { planId: stdPlanId, monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 5 },
           { planId: prmPlanId, monthlyUnitPrice: { amount: '800000', currency: 'VND' }, quantity: 5 },
@@ -312,7 +330,8 @@ describe('purchase invoice subscription billing extra (integration; SPEC M1)', (
         dueOn: dateOf(11, 15),
       });
 
-      const prev = await request(h.server())
+      const expectedAmt = '800000';
+      await request(h.server())
         .post('/api/v1/purchase-invoices/seat-purchase/preview')
         .set(h.as(h.it1))
         .send({
@@ -323,11 +342,10 @@ describe('purchase invoice subscription billing extra (integration; SPEC M1)', (
           servicePeriodMonth: monthOf(11),
           quantity: 1,
           unitPriceOriginal: { amount: '800000', currency: 'VND' },
-          netAmount: { amount: '800000' },
+          netAmount: { amount: expectedAmt },
           paymentSource: 'COMPANY_CARD',
         })
         .expect(200);
-      const expectedAmt = (prev.body as { data: { expectedAmount: { amount: string } } }).data.expectedAmount.amount;
 
       const spInv = await submitInvoice('/seat-purchase', {
         subscriptionId,
@@ -379,7 +397,10 @@ describe('purchase invoice subscription billing extra (integration; SPEC M1)', (
         endDate: `${testYear() + 1}-01-04`,
         lines: [{ planId: stdPlanId, monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 5 }],
       });
-      await h.ctx.sql.query(`UPDATE subscriptions SET seat_counting = 'MEMBERS' WHERE id = $1::uuid`, [memberSubId]);
+      await h.ctx.sql.query(
+        `UPDATE subscriptions SET seat_counting = 'MEMBERS', commitment_term_months = 1 WHERE id = $1::uuid`,
+        [memberSubId],
+      );
       const memberLineId = (await lineIdsOf(memberSubId)).get(stdPlanId) ?? '';
       await h.ctx.sql.query(
         `INSERT INTO seat_changes (id, organization_id, subscription_line_id, effective_on, delta, reason, source, basis, recorded_by_employee_id)
@@ -404,7 +425,7 @@ describe('purchase invoice subscription billing extra (integration; SPEC M1)', (
         billingCycle: 'MONTHLY',
         commitmentTermMonths: 12,
         startDate: dateOf(1, 5),
-        endDate: `${testYear() + 1}-01-04`,
+        endDate: `${testYear() + 1}-01-05`,
         invoicedLater: true,
         lines: [{ planId: latePlans[0], monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 5 }],
       });

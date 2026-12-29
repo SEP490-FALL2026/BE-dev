@@ -377,13 +377,19 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
 
       // VD-M4: IT phòng khác bị 403 NOT_IN_CHARGE, không thêm entry nào.
       const entriesBefore = (
-        await h.ctx.sql.query<{ count: string }>(`SELECT count(*)::text AS count FROM saas_issue_entries WHERE issue_id = $1`, [issue.id])
+        await h.ctx.sql.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM saas_issue_entries WHERE issue_id = $1`,
+          [issue.id],
+        )
       ).rows[0].count;
       expect(h.codeOf(await h.addIssueMessage(issue.id, { body: 'wrong dept' }, itQuan.account).expect(403))).toBe(
         'SAAS_ISSUE.NOT_IN_CHARGE',
       );
       const entriesAfter = (
-        await h.ctx.sql.query<{ count: string }>(`SELECT count(*)::text AS count FROM saas_issue_entries WHERE issue_id = $1`, [issue.id])
+        await h.ctx.sql.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM saas_issue_entries WHERE issue_id = $1`,
+          [issue.id],
+        )
       ).rows[0].count;
       expect(entriesAfter).toBe(entriesBefore);
       expect(await noticesAbout(issue.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toEqual([]);
@@ -416,9 +422,7 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
           (r) => r.recipient_employee_id === it1.employeeId,
         ),
       ).toEqual([]);
-      expect(
-        (await changes(issue.id)).filter((r) => r.recipient_employee_id === it1.employeeId),
-      ).toEqual([]);
+      expect((await changes(issue.id)).filter((r) => r.recipient_employee_id === it1.employeeId)).toEqual([]);
     });
 
     it('VD-M4c lets newly assigned or substitute IT message an unassigned issue and records onBehalfOf', async () => {
@@ -465,7 +469,9 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
       restoreToday = h.pretendToday(MONDAY);
       const assigned = await reporter();
       const issue1 = await h.reported(assigned.member.account, assigned.assignmentId);
-      await h.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = NULL WHERE id = $1`, [assigned.department.id]);
+      await h.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = NULL WHERE id = $1`, [
+        assigned.department.id,
+      ]);
       await h.addIssueMessage(issue1.id, { body: 'still here' }, assigned.member.account).expect(201);
       expect((await noticesAbout(issue1.id, 'SAAS_ISSUE_MESSAGE_ADDED')).map((r) => r.recipient_employee_id)).toEqual([
         it1.employeeId,
@@ -501,11 +507,13 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
 
       // VD-M4j: phiếu của Hà giao cho Quân, sau chuyển Hà phụ trách, không ai làm thay -> Hà nhắn -> không ai nhận.
       seq += 1;
-      const quan = await h.staff(d1, `M4-QJ${seq}`, 'IT_ADMIN');
-      await h.setItAdminInCharge(d1, quan);
-      const own3 = await h.reported(ha.account, await h.seatOf(ha, figma));
-      await h.setItAdminInCharge(d1, ha);
-      await h.addIssueMessage(own3.id, { body: 'update' }, ha.account).expect(201);
+      const d2 = await h.departmentWithUnit(`P-M4J${seq}`);
+      const ha2 = await h.staff(d2, `M4-HAJ${seq}`, 'IT_ADMIN');
+      const quan = await h.staff(d2, `M4-QJ${seq}`, 'IT_ADMIN');
+      await h.setItAdminInCharge(d2, quan);
+      const own3 = await h.reported(ha2.account, await h.seatOf(ha2, figma));
+      await h.setItAdminInCharge(d2, ha2);
+      await h.addIssueMessage(own3.id, { body: 'update' }, ha2.account).expect(201);
       expect(await noticesAbout(own3.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toEqual([]);
     });
 
@@ -521,7 +529,10 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
 
       await h.moveIssue(issue.id, { to: 'RESOLVED', resolution: 'done' }).expect(200);
       await h.addIssueMessage(issue.id, { body: 'thanks' }, member.account).expect(201);
-      expect((await h.ctx.sql.query<{ state: string }>(`SELECT state FROM saas_issues WHERE id = $1`, [issue.id])).rows[0].state).toBe('RESOLVED');
+      expect(
+        (await h.ctx.sql.query<{ state: string }>(`SELECT state FROM saas_issues WHERE id = $1`, [issue.id])).rows[0]
+          .state,
+      ).toBe('RESOLVED');
       expect(await noticesAbout(issue.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toHaveLength(4);
 
       seq += 1;

@@ -390,8 +390,8 @@ describe('purchase invoice subscription billing (integration; SPEC M1)', () => {
       // VD-M1i: blank unitPriceOriginal with USD exchange block stores USD and null minor
       const sub4 = await createMixedSub();
       await h.ctx.sql.query(
-        `INSERT INTO exchange_rates (id, currency, rate_date, rate, source) VALUES (gen_random_uuid(), 'USD', $1::date, 26000, 'MANUAL') ON CONFLICT DO NOTHING`,
-        [dateOf(11, 20)],
+        `INSERT INTO exchange_rates (id, organization_id, currency, rate_date, rate, source) VALUES (gen_random_uuid(), $1, 'USD', $2::date, 26000, 'MANUAL') ON CONFLICT DO NOTHING`,
+        [h.seed.organizationId, dateOf(11, 20)],
       );
       const fx = await submitSub({
         subscriptionId: sub4.subscriptionId,
@@ -420,7 +420,11 @@ describe('purchase invoice subscription billing (integration; SPEC M1)', () => {
     let subJ: Awaited<ReturnType<typeof createSingleSub>>;
     let subP: Awaited<ReturnType<typeof createSingleSub>>;
     try {
-      subJ = await createSingleSub({ startDate: dateOf(1, 15), qty: 10 });
+      subJ = await createSingleSub({
+        startDate: dateOf(1, 15),
+        endDate: `${Number(dateOf(1, 1).slice(0, 4)) + 1}-01-14`,
+        qty: 10,
+      });
       await addLedgerPurchase(subJ.standardLineId, 2, dateOf(11, 5));
       const invJ = await submitSub({
         subscriptionId: subJ.subscriptionId,
@@ -433,7 +437,11 @@ describe('purchase invoice subscription billing (integration; SPEC M1)', () => {
       const invJId = (invJ.body as { data: PurchaseInvoiceDetailWire }).data.id;
       expect((invJ.body as { data: PurchaseInvoiceDetailWire }).data.matchResult).toBe('MATCHED');
 
-      subP = await createSingleSub({ startDate: dateOf(1, 15), qty: 10 });
+      subP = await createSingleSub({
+        startDate: dateOf(1, 15),
+        endDate: `${Number(dateOf(1, 1).slice(0, 4)) + 1}-01-14`,
+        qty: 10,
+      });
       await addLedgerPurchase(subP.standardLineId, -2, dateOf(11, 15));
       const invP = await submitSub({
         subscriptionId: subP.subscriptionId,
@@ -526,7 +534,7 @@ describe('purchase invoice subscription billing (integration; SPEC M1)', () => {
       await addLedgerPurchase(subN.standardLineId, 2, dateOf(11, 1));
       const vendorId = (
         await h.ctx.sql.query<{ vendor_id: string }>(
-          `SELECT p.vendor_id::text FROM subscriptions s JOIN plans p ON p.id = s.plan_id WHERE s.id = $1::uuid`,
+          `SELECT a.vendor_id::text FROM subscriptions s JOIN plans p ON p.id = s.plan_id JOIN applications a ON a.id = p.application_id WHERE s.id = $1::uuid`,
           [subN.subscriptionId],
         )
       ).rows[0].vendor_id;

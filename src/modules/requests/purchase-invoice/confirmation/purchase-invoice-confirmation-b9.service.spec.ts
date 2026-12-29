@@ -249,7 +249,10 @@ async function build(
     { recordPurchaseInvoice } as unknown as BudgetsApi,
     { record: auditRecord } as unknown as AuditApi,
     new ConfirmationSettlementService(
-      { open: jest.fn().mockResolvedValue('case-1'), hasOtherOpenCase: jest.fn().mockResolvedValue(false) } as unknown as InvoiceDiscrepancyOpeningService,
+      {
+        open: jest.fn().mockResolvedValue('case-1'),
+        hasOtherOpenCase: jest.fn().mockResolvedValue(false),
+      } as unknown as InvoiceDiscrepancyOpeningService,
       { recordRealisedSaving: jest.fn().mockResolvedValue({ recorded: false }) } as unknown as LicensingApi,
     ),
     {

@@ -147,8 +147,7 @@ export class SaasIssueService {
         toState: resumes ? 'IN_PROGRESS' : null,
         onBehalfOfEmployeeId: acted?.onBehalfOf ?? null,
       });
-      const recipient =
-        role === 'REPORTER' ? await this.acting.itSideOf(tx, issue, today) : issue.reporterEmployeeId;
+      const recipient = role === 'REPORTER' ? await this.acting.itSideOf(tx, issue, today) : issue.reporterEmployeeId;
       await this.audit.record(
         tx,
         licensingAuditEvent(actor, issue.organizationId, 'SAAS_ISSUE.MESSAGE_ADDED', 'SaasIssue', id, null, {

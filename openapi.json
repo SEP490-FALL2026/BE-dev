@@ -52184,17 +52184,6 @@
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
-                  "AUTHORIZATION.FORBIDDEN": {
-                    "summary": "You do not have permission to perform this action.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "AUTHORIZATION.FORBIDDEN",
-                        "message": "You do not have permission to perform this action.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
                   "SAAS_ISSUE.NOT_IN_CHARGE": {
                     "summary": "Only the acting IT Admin of the reporter’s department may handle this report.",
                     "value": {
