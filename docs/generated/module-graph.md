@@ -88,7 +88,7 @@ flowchart BT
   devices -->|11| catalog
   devices -->|20| identity_access
   devices -->|18| licensing
-  devices -->|3| notifications
+  devices -->|4| notifications
   devices -->|3| operating_parameters
   devices -->|63| organization
   finance -->|4| audit
@@ -108,10 +108,10 @@ flowchart BT
   licensing -->|43| audit
   licensing -->|163| catalog
   licensing -->|2| finance
-  licensing -->|25| identity_access
+  licensing -->|24| identity_access
   licensing -->|15| notifications
   licensing -->|8| operating_parameters
-  licensing -->|86| organization
+  licensing -->|87| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import
@@ -149,7 +149,7 @@ flowchart BT
   policies -->|7| organization
   requests -->|68| audit
   requests -->|52| budgets
-  requests -->|82| catalog
+  requests -->|83| catalog
   requests -->|2| devices
   requests -->|11| finance
   requests -->|50| identity_access

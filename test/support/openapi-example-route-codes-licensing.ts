@@ -37,6 +37,7 @@ export const ROUTE_ERROR_CODES_LICENSING: Readonly<
   },
 
   saasIssueAddMessage: {
+    '403': ['SAAS_ISSUE.NOT_IN_CHARGE'],
     '404': ['SAAS_ISSUE.NOT_FOUND'],
     '409': ['SAAS_ISSUE.CLOSED'],
     '422': ['SAAS_ISSUE.MESSAGE_REQUIRED'],

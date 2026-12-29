@@ -41,7 +41,7 @@ function fileColumns(fields: FileFields | null): Partial<Record<ReconciliationFi
 }
 
 function differs(field: ReconciliationField, entered: ReconciliationValue, file: ReconciliationValue | null) {
-  if (file === null) return false;
+  if (entered === null || file === null) return false;
   if (typeof entered === 'object' && typeof file === 'object') {
     return entered.currency !== file.currency || !new Prisma.Decimal(entered.amount).equals(file.amount);
   }

@@ -91,14 +91,13 @@ export class PurchaseInvoiceSubscriptionLinkService {
 
     const vendorId = await this.catalog.getPlanVendorId(period.planId, tx);
     if (vendorId === null) throw new PurchaseInvoiceRefusedError('NO_VENDOR');
-    const purchase = await this.validateSeatPurchaseLink(subscriptionId, seatPurchaseId, tx);
+    await this.validateSeatPurchaseLink(subscriptionId, seatPurchaseId, tx);
     if (seatPurchaseId === null) {
       await this.validateLineSelection(subscriptionId, serviceMonth, subscriptionLineIds, tx);
     }
     const organization = await this.organizationReads.getOrganization(tx);
     const subInput = { subscriptionId, period, serviceMonth, seatPurchaseId, subscriptionLineIds, tx };
-    const poolSource = period.provisioningType === 'K2' ? await this.pool.subscriptionSource(subInput) : null;
-    const expectedQuantity = purchase ? purchase.quantity : period.purchasedQuantity;
+    const { billing, source: poolSource, ceilingParts } = await this.pool.readSubscriptionBilling(subInput);
 
     return {
       ...(submitterCapacity === undefined ? {} : { submitterCapacity }),
@@ -108,14 +107,17 @@ export class PurchaseInvoiceSubscriptionLinkService {
       continuation: false,
       startMonth: null,
       termMonths: null,
-      expectedQuantity,
-      expectedUnitPrice: await this.catalog.getSubscriptionOriginalPrice(subscriptionId, tx),
+      expectedQuantity: billing.expectedQuantity,
+      expectedUnitPrice: billing.comparesOriginalPrice
+        ? await this.catalog.getSubscriptionOriginalPrice(subscriptionId, tx)
+        : null,
+      unitPriceOptional: billing.unitPriceOptional,
       requestCostCenterId: null,
       failedGrantDepartmentId: null,
       requestId: null,
       holderBound: false,
       poolSubscriptionId: null,
-      ceilingParts: await this.pool.ceilingPartsOf({ ...subInput, expectedQuantity }),
+      ceilingParts,
       poolSource,
       renewedAssignmentId: null,
       licenseLotId: null,

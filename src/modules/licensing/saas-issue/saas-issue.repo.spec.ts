@@ -5,6 +5,7 @@ import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { NotificationsApi } from '../../notifications/public/notifications.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { SaasIssueActingService } from './acting/saas-issue-acting.service';
 import type { SaasIssueFactsRepo } from './saas-issue-facts.repo';
 import { SaasIssueNotifier } from './saas-issue-notifier.service';
 import { type EntryRecord, type SaasIssueRecord, SaasIssueRepo } from './saas-issue.repo';
@@ -86,19 +87,22 @@ function createAutoCloseHarness(opts: {
   const auditRecord = jest.fn().mockResolvedValue(undefined);
   const today = opts.today ?? '2026-12-06';
 
+  const organizationReads = {
+    businessToday: jest.fn().mockResolvedValue(today),
+    workDepartmentsOf: jest.fn().mockResolvedValue(new Map()),
+    itAdminsActingFor: jest.fn().mockResolvedValue(new Map()),
+    getEmployees: jest.fn((ids: string[]) => Promise.resolve(ids.flatMap((id) => opts.employees[id] ?? []))),
+    getEmployee: jest.fn((id: string) => Promise.resolve(opts.employees[id] ?? null)),
+  } as unknown as OrganizationReadApi;
+  const identity = {
+    findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set()),
+    findUsableSuperAdminEmployeeId: jest.fn().mockResolvedValue(null),
+  } as unknown as IdentityAccessApi;
   const service = new SaasIssueSweepService(
     runner,
-    {
-      businessToday: jest.fn().mockResolvedValue(today),
-      workDepartmentsOf: jest.fn().mockResolvedValue(new Map()),
-      itAdminsActingFor: jest.fn().mockResolvedValue(new Map()),
-      getEmployees: jest.fn((ids: string[]) => Promise.resolve(ids.flatMap((id) => opts.employees[id] ?? []))),
-      getEmployee: jest.fn((id: string) => Promise.resolve(opts.employees[id] ?? null)),
-    } as unknown as OrganizationReadApi,
-    {
-      findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue(new Set()),
-      findUsableSuperAdminEmployeeId: jest.fn().mockResolvedValue(null),
-    } as unknown as IdentityAccessApi,
+    organizationReads,
+    identity,
+    new SaasIssueActingService(organizationReads, identity),
     {
       listUnassigned: jest.fn().mockResolvedValue([]),
       assignUnassigned: jest.fn(),

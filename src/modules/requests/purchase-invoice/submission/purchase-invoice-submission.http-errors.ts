@@ -100,8 +100,8 @@ export const SUBSCRIPTION_PREVIEW_ERRORS = [
   NOT_RESPONSIBLE,
   LINK_NOT_FOUND,
   unprocessable(
-    [EXAMPLES.INVALID_LINE_SELECTION, EXAMPLES.LINE_ALREADY_INVOICED],
-    ', or selected lines are invalid or already invoiced (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED)',
+    [EXAMPLES.INVALID_LINE_SELECTION, EXAMPLES.LINE_ALREADY_INVOICED, EXAMPLES.UNIT_PRICE_REQUIRED],
+    ', or selected lines are invalid or already invoiced, or unit price is required (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED, UNIT_PRICE_REQUIRED)',
     false,
   ),
 ] as const;
@@ -115,8 +115,8 @@ export const SUBSCRIPTION_SUBMIT_ERRORS = [
     'The vendor already has an unreturned invoice with this number (PURCHASE_INVOICE.NUMBER_TAKEN).',
   ),
   unprocessable(
-    [EXAMPLES.INVALID_LINE_SELECTION, EXAMPLES.LINE_ALREADY_INVOICED],
-    ', or selected lines are invalid or already invoiced (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED)',
+    [EXAMPLES.INVALID_LINE_SELECTION, EXAMPLES.LINE_ALREADY_INVOICED, EXAMPLES.UNIT_PRICE_REQUIRED],
+    ', or selected lines are invalid or already invoiced, or unit price is required (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED, UNIT_PRICE_REQUIRED)',
     true,
   ),
 ] as const;

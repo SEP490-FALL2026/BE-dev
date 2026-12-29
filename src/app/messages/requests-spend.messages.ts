@@ -93,6 +93,11 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     en: 'The purchase invoice is not in the submitted state.',
     rawEnDefaults: ['The purchase invoice was refused: NOT_SUBMITTED.'],
   },
+  'PURCHASE_INVOICE.UNIT_PRICE_REQUIRED': {
+    vi: 'Hóa đơn này bắt buộc nhập đơn giá.',
+    en: 'This purchase invoice requires a unit price.',
+    rawEnDefaults: ['The purchase invoice was refused: UNIT_PRICE_REQUIRED.'],
+  },
   'PURCHASE_INVOICE.NO_PLACE': {
     vi: 'Không xác định được phòng ban hoặc nơi hạch toán cho hóa đơn.',
     en: 'The purchase invoice has no cost attribution place.',

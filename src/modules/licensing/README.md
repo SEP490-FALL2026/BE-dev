@@ -173,15 +173,14 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   hiện có cùng phạm vi: quyền và quyền sắp hết của Employee (dùng luật của `my-software.policy.ts`), báo lỗi SaaS, ghế phòng ban
   (qua `AssignmentDepartmentRepo`), task cấp/thu hồi và báo lỗi IT Admin phụ trách, key trong kho. `DashboardFactsService`,
   `DashboardFactsRepo`; chỉ trả số, không dòng, giá, key hay định danh.
-- `saas-issue/` — báo lỗi quyền SaaS (BM-11, US-07-10, US-07-11); `saas-issues.controller.ts`; `SaasIssueService`,
-  `SaasIssueHandlingService` (chỉ acting IT Admin của phòng người báo mới chuyển trạng thái/đánh dấu trùng, ngoài ⟹ 403
+- `saas-issue/` — báo lỗi quyền SaaS (BM-11, US-07-10, US-07-11); `saas-issues.controller.ts`; `acting/saas-issue-acting.service.ts` (xác định IT Admin đang phụ trách/làm thay cho `addMessage`, xử lý và người nhận phía IT); `SaasIssueService`,
+  `SaasIssueHandlingService` (chỉ acting IT Admin của phòng người báo mới chuyển trạng thái/đánh dấu trùng/nhắn tin, ngoài ⟹ 403
   `SAAS_ISSUE.NOT_IN_CHARGE`; khi gửi phiếu cho phòng chưa có acting IT Admin, bỏ fallback IT đầu tiên và bỏ 409 `NO_IT_ADMIN` —
   tạo phiếu `NEW` với `assignedItAdmin = null` và gửi `SAAS_ISSUE_AWAITING_ASSIGNEE` tới Super Admin); `saas-issue.job.ts` →
   `saas-issue-sweep.service.ts`. `saas-issue-notifier.service.ts` ghi thông báo trong transaction của thay đổi (đúng một lần cho mỗi
   thay đổi): `SAAS_ISSUE_SUBMITTED` cho IT Admin được giao khi gửi phiếu (không báo nếu chính họ gửi), `SAAS_ISSUE_AWAITING_ASSIGNEE`
   cho Super Admin khi chưa có acting IT Admin; `SAAS_ISSUE_RESPONSE_OVERDUE` cho IT Admin được giao, một lần, khi lượt quét thấy quá
-  hạn phản hồi đầu tiên; `SAAS_ISSUE_STATE_CHANGED` cho bên còn lại — người báo khi IT Admin đổi trạng thái, IT Admin được giao khi
-  người báo trả lời hoặc mở lại, người báo khi lượt quét tự đóng phiếu hết hạn mở lại (`REOPEN_WINDOW_LAPSED`) — không báo người tự
+  hạn phản hồi đầu tiên; `SAAS_ISSUE_STATE_CHANGED` và `SAAS_ISSUE_MESSAGE_ADDED` cho bên còn lại (người báo khi IT Admin thao tác/nhắn; IT đang phụ trách hoặc làm thay — không có thì IT được giao — khi người báo nhắn/trả lời/mở lại); `REOPEN_WINDOW_LAPSED` cho người báo — không báo người tự
   làm. Tham số chỉ gồm id, mã phiếu và từ trạng thái; không có nội dung người báo hay IT Admin viết, trưởng phòng không được báo.
 - Quyền cá nhân của gói `K1`: không còn thuê bao `K1` mới (`subscription_id = null`); quyền `K1` mang `license_assignments.personal_commitment_months` (`1` hoặc `12`) và `billing_anchor_on` (bất biến qua trigger `license_assignments_k1_terms`). Gói `K1` cam kết năm cố định 12 tháng (cấp mới, tiếp tục, kiểm tra hợp đồng ngắn); khi thu hồi thường/điều chuyển, phần đã trả tới `paidThroughOn` không giải phóng (điều chuyển không còn bù trừ hóa đơn `K1` năm, D14-26). Thuê bao `K1` cũ đã đóng (`subscriptions.closed_at`, `closed_reason = K1_WITHOUT_SUBSCRIPTION`); quyền cũ giữ `subscription_id`. `assignment-record.mapper.ts` giữ cột đọc và ánh xạ của `AssignmentRepo`.
 - `subscription-renewal/` — điều chỉnh/gia hạn thuê bao kho `K2` theo kỳ và theo dòng (`EP-11`, `SBF-20`):

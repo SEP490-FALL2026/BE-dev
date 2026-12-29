@@ -5,6 +5,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { AuditApi } from '../../audit/public/audit.api';
 import { BudgetsApi } from '../../budgets/public/budgets.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
+import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { FinanceApi } from '../../finance/public/finance.api';
 import { LicensingApi } from '../../licensing/public/licensing.api';
 import { InvoiceDiscrepancyReferralListeners } from '../public/requests.extension-points';
@@ -25,6 +26,9 @@ import type { InvoiceDiscrepancyMismatch, InvoiceDiscrepancyOutcome } from './in
 export class InvoiceDiscrepancyClosureService {
   @Inject(CatalogApi)
   private readonly catalog!: CatalogApi;
+
+  @Inject(SubscriptionPeriodApi)
+  private readonly periods!: SubscriptionPeriodApi;
 
   constructor(
     private readonly runner: TransactionRunner,
@@ -122,10 +126,22 @@ export class InvoiceDiscrepancyClosureService {
     if (invoice.linkKind !== 'SUBSCRIPTION' || invoice.subscriptionId === null) return;
     const meta = await this.cases.findInvoiceMeta(tx, row.purchaseInvoiceId);
     if (!meta?.invoiceId || (meta.label !== 'RENEWAL' && meta.label !== 'PERIOD')) return;
+    const serviceMonth = fromDateColumn(invoice.serviceMonth);
+    // Lock the period so two concurrent case closures cannot both observe each other's case as OPEN.
+    await this.periods.lockPeriod(tx, invoice.subscriptionId);
+    if (
+      await this.cases.hasOtherOpenCase(tx, {
+        subscriptionId: invoice.subscriptionId,
+        serviceMonth,
+        exceptPurchaseInvoiceId: row.purchaseInvoiceId,
+      })
+    ) {
+      return;
+    }
     await this.licensing.recordRealisedSaving(tx, {
       newPeriodId: invoice.subscriptionId,
       invoiceId: meta.invoiceId,
-      serviceMonth: fromDateColumn(invoice.serviceMonth),
+      serviceMonth,
       now,
     });
   }
@@ -152,7 +168,10 @@ function referralOf(
     mismatches: row.mismatches as InvoiceDiscrepancyMismatch[],
     quantity: { invoice: invoice.quantity, expected: invoice.expectedQuantity },
     unitPrice: {
-      invoice: { amountMinor: invoice.unitPriceOriginalMinor, currency: invoice.unitPriceOriginalCurrency },
+      invoice:
+        invoice.unitPriceOriginalMinor !== null
+          ? { amountMinor: invoice.unitPriceOriginalMinor, currency: invoice.unitPriceOriginalCurrency }
+          : null,
       expected: expectedPrice,
     },
     differenceMinor: closing.differenceMinor,

@@ -73,6 +73,7 @@ export const invoiceFields = {
 /** A new submission of a returned invoice: it keeps the link, and says the rest again with its own files. */
 export const purchaseInvoiceResubmitSchema = z.strictObject({
   ...invoiceFields,
+  unitPriceOriginal: invoiceFields.unitPriceOriginal.optional(),
   documentIds: z.array(z.uuid()).min(1).max(PURCHASE_INVOICE_DOCUMENTS_MAX),
 });
 
@@ -156,7 +157,7 @@ const detailSchema = summarySchema.extend({
   provisioningTaskId: z.uuid().nullable(),
   seatPurchaseId: z.uuid().nullable(),
   licenseLotId: z.uuid().nullable(),
-  unitPriceOriginal: moneyView,
+  unitPriceOriginal: moneyView.nullable(),
   deductibleTax: moneyView,
   nonDeductibleTax: moneyView,
   chargedCostCenterId: z.uuid().nullable().meta({

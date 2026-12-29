@@ -124,6 +124,33 @@ describe('a report of an error in a SaaS right', () => {
       );
     }
   });
+
+  it('VD-M4d renders SAAS_ISSUE_MESSAGE_ADDED without copying message content', () => {
+    expect(
+      render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'REPORTER' }, 'vi'),
+    ).toEqual({
+      title: 'Phiếu báo lỗi có lời nhắn mới',
+      message: 'Người báo vừa nhắn trong phiếu ISS-7. Mở phiếu để đọc.',
+    });
+    expect(
+      render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'IT_ADMIN' }, 'vi'),
+    ).toEqual({
+      title: 'Phiếu báo lỗi có lời nhắn mới',
+      message: 'IT Admin vừa nhắn trong phiếu ISS-7. Mở phiếu để đọc.',
+    });
+    expect(
+      render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'REPORTER' }, 'en'),
+    ).toEqual({
+      title: 'New message on an issue report',
+      message: 'The reporter wrote on issue report ISS-7. Open it to read.',
+    });
+    expect(
+      render('SAAS_ISSUE_MESSAGE_ADDED', { issueId: UUID, issueCode: 'ISS-7', authorRole: 'IT_ADMIN' }, 'en'),
+    ).toEqual({
+      title: 'New message on an issue report',
+      message: 'The IT Admin wrote on issue report ISS-7. Open it to read.',
+    });
+  });
 });
 
 describe('a case outside the process, a vendor account difference and a request to stop collecting', () => {
@@ -275,5 +302,29 @@ describe('collector data corrected notice', () => {
         'An IT Admin deleted Codex usage data from 01 Dec 2026 to 05 Dec 2026. Reason: Sai nhân viên trước khi bàn giao máy. Numbers may appear again if the device resends them.',
     });
     expect(nameRefsOf('COLLECTOR_DATA_CORRECTED', params, 'vi')).toEqual([]);
+  });
+});
+
+describe('monitoring notice published notice (VD-M5)', () => {
+  it('renders MONITORING_NOTICE_PUBLISHED for both requiresReacknowledgement branches in vi and en', () => {
+    const base = { noticeId: UUID, versionNumber: 3 };
+    expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: true }, 'vi')).toEqual({
+      title: 'Thông báo theo dõi có bản mới',
+      message:
+        'Thông báo theo dõi có bản mới (số 3). Bạn cần xác nhận; số liệu từ máy chưa được nhận cho tới khi bạn xác nhận.',
+    });
+    expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: false }, 'vi')).toEqual({
+      title: 'Thông báo theo dõi đã cập nhật nội dung',
+      message: 'Thông báo theo dõi đã cập nhật nội dung (số 3). Bạn không phải làm gì thêm.',
+    });
+    expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: true }, 'en')).toEqual({
+      title: 'New monitoring notice',
+      message:
+        'A new monitoring notice (version 3) is in force. You need to acknowledge it; data from your device will not be accepted until you do.',
+    });
+    expect(render('MONITORING_NOTICE_PUBLISHED', { ...base, requiresReacknowledgement: false }, 'en')).toEqual({
+      title: 'Monitoring notice updated',
+      message: 'The monitoring notice was updated (version 3). You do not need to do anything.',
+    });
   });
 });

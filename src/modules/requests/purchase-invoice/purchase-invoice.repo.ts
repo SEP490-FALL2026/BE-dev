@@ -57,7 +57,7 @@ export interface NewPurchaseInvoice {
   periodIndex: number | null;
   periodCount: number | null;
   quantity: number;
-  unitPriceOriginalMinor: bigint;
+  unitPriceOriginalMinor: bigint | null;
   unitPriceOriginalCurrency: string;
   netMinor: bigint;
   deductibleTaxMinor: bigint;

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
@@ -147,5 +148,26 @@ export class InvoiceDiscrepancyRepo {
       where: { id: purchaseInvoiceId },
       select: { invoiceId: true, label: true },
     });
+  }
+
+  /** Whether another period invoice (`seatPurchaseId IS NULL`) of the same subscription and service month still has an OPEN case. */
+  async hasOtherOpenCase(
+    tx: DbTx,
+    input: { subscriptionId: string; serviceMonth: BusinessDate; exceptPurchaseInvoiceId: string },
+  ): Promise<boolean> {
+    const found = await tx.invoiceDiscrepancyCase.findFirst({
+      where: {
+        state: 'OPEN',
+        purchaseInvoiceId: { not: input.exceptPurchaseInvoiceId },
+        purchaseInvoice: {
+          subscriptionId: input.subscriptionId,
+          serviceMonth: toDateColumn(input.serviceMonth),
+          seatPurchaseId: null,
+        },
+      },
+      select: { id: true },
+    });
+
+    return found !== null;
   }
 }

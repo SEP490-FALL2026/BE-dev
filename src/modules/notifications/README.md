@@ -31,8 +31,8 @@ organization, personnel, requests ([module-graph](../../../docs/generated/module
     - `SPEND_BATCH_SUBMITTED` (`batchId, departmentId, sentCount`; subject `SPEND_BATCH`) — Người duyệt chi giữ bước vừa mở, một thông báo cho mỗi lô và người
       (`requests/spend-submission/spend-batch-recorder.service.ts`; `eventKey SPEND_BATCH_SUBMITTED:{batchId}`).
     - `SAAS_ISSUE_SUBMITTED` (`issueId, issueCode, category, impact, applicationId`), `SAAS_ISSUE_RESPONSE_OVERDUE` (`issueId, issueCode, responseDueOn`),
-      `SAAS_ISSUE_STATE_CHANGED` (`issueId, issueCode, fromState, toState, trigger`; subject `SAAS_ISSUE`) — IT Admin được giao khi gửi và khi quá hạn phản hồi; bên
-      còn lại khi đổi trạng thái (người báo hoặc IT Admin theo `trigger`) (`licensing/saas-issue/saas-issue-notifier.service.ts`).
+      `SAAS_ISSUE_STATE_CHANGED` (`issueId, issueCode, fromState, toState, trigger`), `SAAS_ISSUE_MESSAGE_ADDED` (`issueId, issueCode, authorRole`; subject `SAAS_ISSUE`) — IT Admin được giao khi gửi và khi quá hạn phản hồi; bên
+      còn lại khi đổi trạng thái hoặc có lời nhắn không đổi trạng thái (người báo hoặc IT đang phụ trách/làm thay phòng người báo, không có thì IT được giao) (`licensing/saas-issue/saas-issue-notifier.service.ts`).
     - `OUT_OF_PROCESS_CASE_REPORTED` (`caseId, applicationId, vendorId, employeeId`; subject `OUT_OF_PROCESS_CASE`) — người dùng và trưởng phòng hôm nay của phòng họ khi ca
       đóng `REPORT_ONLY`; `VENDOR_ACCOUNT_DISCREPANCY_OPENED` (`applicationId, vendorId, source, newCount`; không subject) — IT Admin phụ trách ứng dụng, không thì Super Admin
       dùng được (`usage/vendor-account-review/vendor-account-review-notifier.service.ts`).

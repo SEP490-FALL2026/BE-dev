@@ -11,23 +11,20 @@ export { coverFraction };
 
 export type PoolInvoiceBillingCycle = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
 
-/** Read seats at a reached cycle payment in the service month; otherwise keep the former month/start-day rule. */
+/** Read seats at the cycle payment date in the service month even if still in the future (D29-11). */
 export function billingDayOf(input: {
   anchor: BusinessDate | null;
   cycleMonths: number | null;
   serviceMonth: BusinessDate;
   startDate: BusinessDate | null;
-  today: BusinessDate;
 }): BusinessDate {
-  const { anchor, cycleMonths, serviceMonth, startDate, today } = input;
+  const { anchor, cycleMonths, serviceMonth, startDate } = input;
   const fallback = startDate !== null && serviceMonth < startDate ? startDate : serviceMonth;
   if (anchor == null || cycleMonths == null || !Number.isInteger(cycleMonths) || cycleMonths <= 0) return fallback;
   const offset = firstGridOffsetFrom(anchor, cycleMonths, serviceMonth);
   const paymentDate = addMonths(anchor, offset * cycleMonths);
 
-  return paymentDate.slice(0, 7) === serviceMonth.slice(0, 7) &&
-    paymentDate <= today &&
-    (startDate === null || paymentDate >= startDate)
+  return paymentDate.slice(0, 7) === serviceMonth.slice(0, 7) && (startDate === null || paymentDate >= startDate)
     ? paymentDate
     : fallback;
 }

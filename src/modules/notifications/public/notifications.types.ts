@@ -193,6 +193,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'USAGE_SOURCE_STALE',
   // An IT Admin removed erroneous collector usage days on a device; told to each affected holder (`SPEC-D6-I` I4).
   'COLLECTOR_DATA_CORRECTED',
+  'MONITORING_NOTICE_PUBLISHED',
   // MF-2 and MF-3 and what goes with them (`QĐ-110`, `QĐ-111`): a revocation past its day, a person blocked and the account not locked in
   // time, the grace of a transfer (begun, ending, the rights being taken back), a request cancelled because its beneficiary is gone, the
   // list of software of a department, the vendor admins of a plan below the minimum, a department nobody heads, seats added to a pool
@@ -237,6 +238,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'SAAS_ISSUE_AWAITING_ASSIGNEE',
   'SAAS_ISSUE_RESPONSE_OVERDUE',
   'SAAS_ISSUE_STATE_CHANGED',
+  'SAAS_ISSUE_MESSAGE_ADDED',
   // A case outside the process closed as a report only: the person it is about and the head of their department are told (`SBF-07a`, `QĐ-103m`).
   'OUT_OF_PROCESS_CASE_REPORTED',
   // A difference with a vendor was opened (`SBF-08`): the IT Admin in charge of the application, or the usable Super Admin fallback, is told once for each report, invoice or batch of the collector.

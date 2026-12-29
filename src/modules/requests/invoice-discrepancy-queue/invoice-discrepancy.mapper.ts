@@ -49,7 +49,10 @@ export function toSummary(row: InvoiceDiscrepancyRow, units: MinorUnitsOf): Invo
     },
     quantity: { invoice: invoice.quantity, expected: invoice.expectedQuantity },
     unitPrice: {
-      invoice: priceOf(invoice.unitPriceOriginalMinor, invoice.unitPriceOriginalCurrency, units),
+      invoice:
+        invoice.unitPriceOriginalMinor !== null
+          ? priceOf(invoice.unitPriceOriginalMinor, invoice.unitPriceOriginalCurrency, units)
+          : null,
       expected:
         invoice.expectedUnitPriceOriginalMinor !== null && invoice.expectedUnitPriceOriginalCurrency !== null
           ? priceOf(invoice.expectedUnitPriceOriginalMinor, invoice.expectedUnitPriceOriginalCurrency, units)

@@ -91,10 +91,28 @@ export class SaasIssueNotifier {
     });
   }
 
+  /** Tells the other party of a message that changes no state; never copies the text and never notifies the sender. */
+  async messageAdded(
+    tx: DbTx,
+    issue: SaasIssueRecord,
+    entry: EntryRecord,
+    recipientEmployeeId: string | null,
+    actorEmployeeId: string,
+  ): Promise<void> {
+    if (recipientEmployeeId === null || recipientEmployeeId === actorEmployeeId) return;
+    await this.notifications.notifyInApp(tx, {
+      organizationId: issue.organizationId,
+      recipientEmployeeId,
+      code: 'SAAS_ISSUE_MESSAGE_ADDED',
+      subject: { type: 'SAAS_ISSUE', id: issue.id },
+      params: { issueId: issue.id, issueCode: issue.code, authorRole: entry.authorRole },
+      eventKey: `SAAS_ISSUE_MESSAGE_ADDED:${entry.id}`,
+    });
+  }
+
   /**
-   * A change of state, told to the other party: the reporter when an IT Admin moved the report, the IT Admin it is given to (also by
-   * the fallback) when the reporter answered a question or reopened it. Nobody is told of what they did themselves: an IT Admin who
-   * handles their own report, or a reporter who is the IT Admin it was given to, gets nothing. `entry` is the line of the history the
+   * A change of state, told to the recipient chosen by the caller. Nobody is told of what they did themselves: an IT Admin who
+   * handles their own report, or a reporter who is the chosen recipient, gets nothing. `entry` is the line of the history the
    * change was written as; it is the key of the notice.
    */
   async stateChanged(
@@ -102,13 +120,13 @@ export class SaasIssueNotifier {
     issue: SaasIssueRecord,
     entry: EntryRecord,
     trigger: Exclude<StateChangeTrigger, 'REOPEN_WINDOW_LAPSED' | 'RIGHT_ENDED' | 'REPORTER_LEFT'>,
+    recipientEmployeeId: string | null,
     actorEmployeeId: string,
   ): Promise<void> {
-    const recipient = trigger === 'IT_ACTION' ? issue.reporterEmployeeId : issue.assignedItAdminEmployeeId;
-    if (recipient === null || recipient === actorEmployeeId) return;
+    if (recipientEmployeeId === null || recipientEmployeeId === actorEmployeeId) return;
     if (!entry.fromState || !entry.toState)
       throw new Error('A change of state of a SaaS issue was written without its states');
-    await this.sendStateChanged(tx, issue, recipient, entry.fromState, entry.toState, trigger, entry.id);
+    await this.sendStateChanged(tx, issue, recipientEmployeeId, entry.fromState, entry.toState, trigger, entry.id);
   }
 
   private async applicationIdOf(tx: DbTx, planId: string): Promise<string> {

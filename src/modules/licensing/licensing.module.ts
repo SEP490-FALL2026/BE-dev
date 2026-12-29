@@ -155,6 +155,7 @@ import { SaasIssueFactsRepo } from './saas-issue/saas-issue-facts.repo';
 import { SaasIssueHandlingService } from './saas-issue/saas-issue-handling.service';
 import { SaasIssueEvidenceTrail } from './saas-issue/evidence/saas-issue-evidence.service';
 import { SaasIssueEvidenceReadListener } from './saas-issue/evidence/saas-issue-evidence-read.listener';
+import { SaasIssueActingService } from './saas-issue/acting/saas-issue-acting.service';
 import { SaasIssueNotifier } from './saas-issue/saas-issue-notifier.service';
 import { SaasIssueRepo } from './saas-issue/saas-issue.repo';
 import { SaasIssueService } from './saas-issue/saas-issue.service';
@@ -350,6 +351,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SaasIssueOpenWorkReader,
     SaasIssueFactsRepo,
     SaasIssueCalendar,
+    SaasIssueActingService,
     SaasIssueNotifier,
     SaasIssueService,
     SaasIssueHandlingService,

@@ -19939,7 +19939,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR), the application is retired, the plan is not a plan of keys bought once, the purpose does not fit the plan, a lot for a request has no open grant task, the workspace has fewer than two working IT Admins once the seat baseline is closed, or the workspace, the contract or the price does not fit (LICENSE_LOT.APPLICATION_RETIRED, LICENSE_LOT.PLAN_NOT_K4, LICENSE_LOT.PURPOSE_NOT_AVAILABLE, LICENSE_LOT.REQUEST_REQUIRED, LICENSE_LOT.VENDOR_ADMINS_REQUIRED, LICENSE_LOT.WORKSPACE_REQUIRED, LICENSE_LOT.CONTRACT_VENDOR_MISMATCH).",
+            "description": "The request is invalid (VALIDATION_ERROR), the application is retired, the plan is not a plan of keys bought once, the purpose does not fit the plan, a lot for a request has no open grant task, a lot not for a request names a request, the workspace has fewer than two working IT Admins once the seat baseline is closed, or the workspace, the contract or the price does not fit (LICENSE_LOT.APPLICATION_RETIRED, LICENSE_LOT.PLAN_NOT_K4, LICENSE_LOT.PURPOSE_NOT_AVAILABLE, LICENSE_LOT.REQUEST_NOT_ALLOWED, LICENSE_LOT.REQUEST_REQUIRED, LICENSE_LOT.VENDOR_ADMINS_REQUIRED, LICENSE_LOT.WORKSPACE_REQUIRED, LICENSE_LOT.CONTRACT_VENDOR_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -19963,6 +19963,17 @@
                       "error": {
                         "code": "LICENSE_LOT.REQUEST_REQUIRED",
                         "message": "A lot for a request needs a grant task of that request that is still open for the plan.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "LICENSE_LOT.REQUEST_NOT_ALLOWED": {
+                    "summary": "Only a lot bought for a request may name a request.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "LICENSE_LOT.REQUEST_NOT_ALLOWED",
+                        "message": "Only a lot bought for a request may name a request.",
                         "requestId": "req_example"
                       }
                     }
@@ -52102,7 +52113,7 @@
         },
         "responses": {
           "201": {
-            "description": "The reporter or an IT Admin says more. When the reporter answers a question the report waits on, it goes back to being handled and the IT Admin it was given to is told. Nothing is added to a report that is closed or a duplicate. This operation is for the web client only; there is no separate operation for mobile.",
+            "description": "The reporter or the acting IT Admin of the reporter's department says more. When the reporter answers a question the report waits on, it goes back to being handled and the acting IT Admin of the reporter's department (or the IT Admin it was given to when none acts) is told. A message that changes no state notifies the other party without copying the text. Nothing is added to a report that is closed or a duplicate. This operation is for the web client only; there is no separate operation for mobile.",
             "content": {
               "application/json": {
                 "schema": {
@@ -52159,6 +52170,27 @@
                       "error": {
                         "code": "INVALID_ACCESS_TOKEN",
                         "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "An IT Admin who is not acting for the reporter’s department may not message on the report (SAAS_ISSUE.NOT_IN_CHARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "SAAS_ISSUE.NOT_IN_CHARGE": {
+                    "summary": "Only the acting IT Admin of the reporter’s department may handle this report.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SAAS_ISSUE.NOT_IN_CHARGE",
+                        "message": "Only the acting IT Admin of the reporter’s department may handle this report.",
                         "requestId": "req_example"
                       }
                     }
@@ -52355,7 +52387,7 @@
         },
         "responses": {
           "200": {
-            "description": "The reporter reopens a resolved report with the reason, no later than the last day fixed when it was resolved. It goes back to being handled by the IT Admin it was given to. After that day it is closed and only a new report can be sent. This operation is for the web client only; there is no separate operation for mobile.",
+            "description": "The reporter reopens a resolved report with the reason, no later than the last day fixed when it was resolved. It goes back to being handled by the acting IT Admin of the reporter's department (or the IT Admin it was given to when none acts). After that day it is closed and only a new report can be sent. This operation is for the web client only; there is no separate operation for mobile.",
             "content": {
               "application/json": {
                 "schema": {
@@ -109522,7 +109554,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or selected lines are invalid or already invoiced (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or selected lines are invalid or already invoiced, or unit price is required (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED, UNIT_PRICE_REQUIRED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -109665,6 +109697,17 @@
                         "code": "PURCHASE_INVOICE.LINE_ALREADY_INVOICED",
                         "message": "The purchase invoice was refused: LINE_ALREADY_INVOICED.",
                         "details": { "lineIds": ["<subscription-line-id>"] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.UNIT_PRICE_REQUIRED": {
+                    "summary": "The purchase invoice was refused: UNIT_PRICE_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.UNIT_PRICE_REQUIRED",
+                        "message": "The purchase invoice was refused: UNIT_PRICE_REQUIRED.",
                         "requestId": "req_example"
                       }
                     }
@@ -109928,7 +109971,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or selected lines are invalid or already invoiced (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), or a file is not a finished purchase document of the caller (PURCHASE_INVOICE.DOCUMENT_INVALID).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or selected lines are invalid or already invoiced, or unit price is required (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED, UNIT_PRICE_REQUIRED), or a file is not a finished purchase document of the caller (PURCHASE_INVOICE.DOCUMENT_INVALID).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -110071,6 +110114,17 @@
                         "code": "PURCHASE_INVOICE.LINE_ALREADY_INVOICED",
                         "message": "The purchase invoice was refused: LINE_ALREADY_INVOICED.",
                         "details": { "lineIds": ["<subscription-line-id>"] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.UNIT_PRICE_REQUIRED": {
+                    "summary": "The purchase invoice was refused: UNIT_PRICE_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.UNIT_PRICE_REQUIRED",
+                        "message": "The purchase invoice was refused: UNIT_PRICE_REQUIRED.",
                         "requestId": "req_example"
                       }
                     }
@@ -112168,6 +112222,17 @@
                         "code": "PURCHASE_INVOICE.EXCHANGE_RATE_NOT_IN_TABLE",
                         "message": "The purchase invoice was refused: EXCHANGE_RATE_NOT_IN_TABLE.",
                         "details": { "currency": "USD", "rateDate": "2026-12-01", "tableRate": "26370.0000000000" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.UNIT_PRICE_REQUIRED": {
+                    "summary": "The purchase invoice was refused: UNIT_PRICE_REQUIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.UNIT_PRICE_REQUIRED",
+                        "message": "The purchase invoice was refused: UNIT_PRICE_REQUIRED.",
                         "requestId": "req_example"
                       }
                     }
@@ -162555,7 +162620,8 @@
                               "required": ["amount", "currency"],
                               "additionalProperties": false
                             }
-                          ]
+                          ],
+                          "nullable": true
                         },
                         "approved": {
                           "anyOf": [
@@ -171086,7 +171152,8 @@
                 "type": "object",
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                 "required": ["amount", "currency"],
-                "additionalProperties": false
+                "additionalProperties": false,
+                "nullable": true
               },
               "deductibleTax": {
                 "type": "object",
@@ -171366,7 +171433,6 @@
           "issuedOn",
           "servicePeriodMonth",
           "quantity",
-          "unitPriceOriginal",
           "netAmount",
           "paymentSource"
         ],
@@ -171476,7 +171542,6 @@
           "issuedOn",
           "servicePeriodMonth",
           "quantity",
-          "unitPriceOriginal",
           "netAmount",
           "paymentSource",
           "documentIds"
@@ -171983,7 +172048,6 @@
           "issuedOn",
           "servicePeriodMonth",
           "quantity",
-          "unitPriceOriginal",
           "netAmount",
           "paymentSource",
           "documentIds"
@@ -172357,7 +172421,8 @@
                           "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                           "required": ["amount", "currency"],
                           "additionalProperties": false,
-                          "description": "The price of one the invoice states, in the currency it states."
+                          "description": "The price of one the invoice states, in the currency it states; null when omitted on a mixed-price period invoice.",
+                          "nullable": true
                         },
                         "expected": {
                           "type": "object",
@@ -172488,7 +172553,8 @@
                     "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                     "required": ["amount", "currency"],
                     "additionalProperties": false,
-                    "description": "The price of one the invoice states, in the currency it states."
+                    "description": "The price of one the invoice states, in the currency it states; null when omitted on a mixed-price period invoice.",
+                    "nullable": true
                   },
                   "expected": {
                     "type": "object",

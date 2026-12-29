@@ -4,6 +4,7 @@ import { App } from 'supertest/types';
 import { LicenseLotCreateService as CatalogLicenseLotCreateService } from '../../../src/modules/catalog/license-lot/license-lot-create.service';
 import {
   LicenseLotApplicationRetiredError,
+  LicenseLotRequestNotAllowedError,
   LicenseLotVendorAdminsRequiredError,
 } from '../../../src/modules/catalog/license-lot/license-lot.errors';
 import { bodyOf } from '../../support/api-body';
@@ -245,6 +246,20 @@ describe('W3-12 & W3-24: POST /license-lots workspace admin gate HTTP contract',
 
     expect(bodyOf(response).error).toMatchObject({
       code: 'LICENSE_LOT.APPLICATION_RETIRED',
+    });
+  });
+
+  it('VD-M3 maps LicenseLotRequestNotAllowedError to 422 LICENSE_LOT.REQUEST_NOT_ALLOWED', async () => {
+    create.mockRejectedValueOnce(new LicenseLotRequestNotAllowedError());
+
+    const response = await request(app.getHttpServer())
+      .post(LOTS)
+      .set('Authorization', bearer(principal(['IT_ADMIN'])))
+      .send({ ...CREATE, purpose: 'STOCK', requestId: OTHER })
+      .expect(422);
+
+    expect(bodyOf(response).error).toMatchObject({
+      code: 'LICENSE_LOT.REQUEST_NOT_ALLOWED',
     });
   });
 });

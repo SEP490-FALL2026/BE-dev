@@ -263,6 +263,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   USAGE_SOURCE_STALE: ['applicationId', 'source', 'coverageTo', 'freshnessDays', 'audience', 'workspaceName'],
   // Device usage correction (`SPEC-D6-I` I4): machine id (for routing), tool, inclusive date range, and IT Admin reason.
   COLLECTOR_DATA_CORRECTED: ['deviceId', 'tool', 'from', 'to', 'reason'],
+  MONITORING_NOTICE_PUBLISHED: ['noticeId', 'versionNumber', 'requiresReacknowledgement'],
   // MF-2 (`QĐ-110b`–`QĐ-110e`): the people and the days of a departure, how many rights wait. `DEPARTURE_ACCESS_BLOCKED` is told at the block moment, once for
   // each `audience`: `SUPER_ADMIN` to mark the person as left; `IT_ADMIN` to **block** the company account (item 1a of `BM-08`: reset the password of the
   // mailbox and sign out every session; the mailbox is not locked yet, that is item 1b) and to open the revocation no later than `revocationDueOn`;
@@ -355,6 +356,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   SAAS_ISSUE_AWAITING_ASSIGNEE: ['issueId', 'issueCode', 'category', 'impact', 'applicationId', 'departmentId'],
   SAAS_ISSUE_RESPONSE_OVERDUE: ['issueId', 'issueCode', 'responseDueOn'],
   SAAS_ISSUE_STATE_CHANGED: ['issueId', 'issueCode', 'fromState', 'toState', 'trigger'],
+  SAAS_ISSUE_MESSAGE_ADDED: ['issueId', 'issueCode', 'authorRole'],
   // A case outside the process closed as a report only, and a difference with a vendor opened (`SBF-07a`, `SBF-08`): ids and the source, never the account's identifier or what it did.
   OUT_OF_PROCESS_CASE_REPORTED: ['caseId', 'applicationId', 'vendorId', 'employeeId'],
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: ['applicationId', 'vendorId', 'source', 'newCount'],

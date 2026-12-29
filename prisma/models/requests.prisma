@@ -1060,7 +1060,7 @@ model PurchaseInvoice {
   periodIndex               Int?                         @map("period_index")
   periodCount               Int?                         @map("period_count")
   quantity                  Int
-  unitPriceOriginalMinor    BigInt                       @map("unit_price_original_minor")
+  unitPriceOriginalMinor    BigInt?                      @map("unit_price_original_minor")
   unitPriceOriginalCurrency String                       @map("unit_price_original_currency") @db.Char(3)
   netMinor                  BigInt                       @map("net_minor")
   deductibleTaxMinor        BigInt                       @default(0) @map("deductible_tax_minor")

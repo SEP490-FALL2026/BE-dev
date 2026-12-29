@@ -3,6 +3,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import type { AuditApi } from '../../audit/public/audit.api';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { SaasIssueActingService } from './acting/saas-issue-acting.service';
 import { SaasIssueError } from './saas-issue.errors';
 import type { SaasIssueCalendar } from './saas-issue-calendar.service';
 import type { SaasIssueFactsRepo } from './saas-issue-facts.repo';
@@ -83,21 +84,24 @@ function createHarness() {
   const submitted = jest.fn().mockResolvedValue(undefined);
   const awaitingAssignee = jest.fn().mockResolvedValue(undefined);
   const stateChanged = jest.fn().mockResolvedValue(undefined);
+  const messageAdded = jest.fn().mockResolvedValue(undefined);
+  const organizationReads = {
+    getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }),
+    businessToday: jest.fn().mockResolvedValue('2026-11-02'),
+    workDepartmentsOf,
+    itAdminsActingFor,
+  } as unknown as OrganizationReadApi;
+  const identity = { findUsableItAdminEmployeeIds, findUsableSuperAdminEmployeeId } as unknown as IdentityAccessApi;
 
   const service = new SaasIssueService(
     runner,
-    {
-      getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }),
-      businessToday: jest.fn().mockResolvedValue('2026-11-02'),
-      workDepartmentsOf,
-      itAdminsActingFor,
-    } as unknown as OrganizationReadApi,
-    { findUsableItAdminEmployeeIds, findUsableSuperAdminEmployeeId } as unknown as IdentityAccessApi,
+    organizationReads,
+    new SaasIssueActingService(organizationReads, identity),
     { responseDueOn: jest.fn().mockResolvedValue('2026-11-03') } as unknown as SaasIssueCalendar,
     { nextCode, insert, lock, update, insertEntry } as unknown as SaasIssueRepo,
     { assignmentFacts } as unknown as SaasIssueFactsRepo,
     { record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi,
-    { submitted, awaitingAssignee, stateChanged } as unknown as SaasIssueNotifier,
+    { submitted, awaitingAssignee, stateChanged, messageAdded } as unknown as SaasIssueNotifier,
   );
 
   return {

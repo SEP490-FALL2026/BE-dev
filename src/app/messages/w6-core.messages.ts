@@ -67,6 +67,10 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     vi: 'Bạn không thể tự gắn hoặc gỡ định danh nhà cung cấp cho chính hồ sơ của mình.',
     en: 'You cannot bind or end a vendor identity mapping for your own profile.',
   },
+  'LICENSE_LOT.REQUEST_NOT_ALLOWED': {
+    vi: 'Chỉ lô khóa mua cho yêu cầu cấp mới được kèm mã yêu cầu.',
+    en: 'Only a lot bought for a request may name a request.',
+  },
 };
 
 /** Localized success texts for Wave-6 added and changed endpoints. */
