@@ -1,6 +1,6 @@
 # PLAN Đợt 6 lát M
 
-- **Bản:** 1.0 (29/12/2026), theo [SPEC-D6-M](SPEC-D6-M.md) 1.0. Readiness **Đạt**. Tên tệp, số dòng ở `origin/int/d6` `da12508d5`; coder soát lại lúc bắt đầu.
+- **Bản:** 1.1 (29/12/2026), theo [SPEC-D6-M](SPEC-D6-M.md) 1.1. Bản 1.0 readiness **Đạt**; 1.1 thêm phần báo lời nhắn ở M4. Tên tệp, số dòng ở `origin/int/d6` `da12508d5`; coder soát lại lúc bắt đầu.
 - **Nhánh:** `feat/d6-m-business-fixes`, tách từ `origin/int/d6` sau khi lượt R2 của Neon đã vào trọn; gộp lại vào `int/d6`. Mỗi mục một commit trở lên.
 - **Thứ tự:** M3, M4, M5 → M1 (trừ khoản 6) → M2. M1 khoản 6 là nhánh riêng `feat/d6-m-ai-prefill`, khi `int/d6` đã có AI Gói 4 (`git grep -l invoice-repair.policy origin/int/d6` có kết quả).
 - **Va chạm:** M1 sửa `purchase-invoice-line-overlap.integration-spec.ts`, tệp R2 cũng sửa. M2 chạm vùng lát A của Bảo (`licensing/provisioning/`): gộp `int/d6` mới nhất trước khi bắt đầu M2.
@@ -27,12 +27,26 @@ requireActing(tx: DbTx | undefined, actor: AuthenticatedPrincipal, issue: SaasIs
 /** Thân của resolveDepartmentAssignee đang ở saas-issue.service.ts. */
 assigneeOf(tx: DbTx, reporterEmployeeId: string, today: BusinessDate): Promise<{ departmentId: string | null; assignee: { employeeId: string; byFallback: boolean } | null }>;
 superAdminId(tx: DbTx): Promise<string | null>;
+/** SPEC M4 khoản 3: assigneeOf(...).assignee?.employeeId ?? issue.assignedItAdminEmployeeId. */
+itSideOf(tx: DbTx, issue: SaasIssueRecord, today: BusinessDate): Promise<string | null>;
 ```
 
 - `SaasIssueService` thay `IdentityAccessApi` bằng lớp này, vẫn 8 tham số. `SaasIssueHandlingService.assertActingItAdmin` giữ tên và phép kiểm _phiếu đã giao_ của nó, phần còn lại gọi `requireActing`; lớp này cũng thay `IdentityAccessApi` bằng lớp mới, vẫn 8 tham số; hành vi các lệnh xử lý **không đổi**. `SaasIssueSweepService` gọi `assigneeOf`.
 - `addMessage`: vai IT Admin ⟹ `requireActing` ngay sau khi khóa phiếu. Dòng nhắn ghi `onBehalfOfEmployeeId`, audit thêm `bySubstitute` khi làm thay.
 - OpenAPI `saasIssueAddMessage`: thêm 403 `SAAS_ISSUE.NOT_IN_CHARGE`, sửa câu _The reporter or an IT Admin_.
-- [ ] VD-M4, M4b, M4c, MUT-M4. Test cũ nhắn bằng IT không phụ trách thì sửa dữ liệu, ghi lý do.
+- **Báo lời nhắn.** `SaasIssueNotifier` thêm:
+
+  ```ts
+  messageAdded(tx: DbTx, issue: SaasIssueRecord, entry: EntryRecord, recipientEmployeeId: string | null, actorEmployeeId: string): Promise<void>;
+  ```
+
+  Bỏ qua khi người nhận trống hoặc là người nhắn. `params`: `issueId`, `issueCode`, `authorRole`. `eventKey`: `SAAS_ISSUE_MESSAGE_ADDED:<entry.id>`.
+- `addMessage`: `!resumes` ⟹ `messageAdded`; `resumes` ⟹ giữ `stateChanged`. Người nhận tính một lần: vai `REPORTER` ⟹ `itSideOf`, vai `IT_ADMIN` ⟹ người báo; audit `notifyEmployeeId` (cả hai sự kiện) dùng đúng giá trị này. `reopen` làm như vậy.
+- `stateChanged` nhận người nhận từ nơi gọi, không tự suy từ `trigger`. Lệnh của IT vẫn truyền người báo.
+- Mã `SAAS_ISSUE_MESSAGE_ADDED` là chữ, không cần migration. Khai ở `notifications.types.ts`, `inbox.policy.ts` (`PARAM_KEYS_BY_CODE`), `notification-texts-ops.types.ts` (`by: 'authorRole'`, cả `vi` và `en`). Đích đi theo subject `SAAS_ISSUE` ⟹ `saasIssueGet`, không thêm dòng ở `notification-target.policy.ts`. Cập nhật README của `licensing`, `notifications` và mô tả OpenAPI `saasIssueAddMessage`.
+- Thư mục `saas-issue/` đang đúng 25 tệp ⟹ không thêm tệp ở gốc; test mới viết vào `saas-issue-notifications.integration-spec.ts`.
+- Test cũ `does not tell of a message that changes no state…` khóa hành vi trái SPEC mới: đổi tên và kỳ vọng, ghi `SPEC M4: không báo ⟹ báo bên kia`. Phần IT tự xử lý phiếu của mình trong test đó giữ nguyên.
+- [ ] VD-M4 → VD-M4h, MUT-M4 → MUT-M4e. Test cũ nhắn bằng IT không phụ trách thì sửa dữ liệu, ghi lý do.
 
 ## M5 — thông báo theo dõi
 

@@ -290,7 +290,7 @@ Các dòng thêm vào `NOTE MD/bugsBE.txt` sau lần quét 12/12 và góp ý men
 
 ### Đối chiếu từng dòng `bugsBE.txt` (29/12/2026, chat 45)
 
-Kiểm trên `origin/dev` `c58fd1aa1` và `origin/int/d6` `92e277641`. Mười lăm mã `BUG-n` lập ngày 12/12 không phủ hết tệp: Owner thêm dòng sau đó. **Sót** = chưa nằm ở gói nào.
+Kiểm trên `origin/dev` `c58fd1aa1` và `origin/int/d6` `92e277641`. Mười lăm mã `BUG-n` lập ngày 12/12 không phủ hết tệp: Owner thêm dòng sau đó. Sau lượt bổ sung cuối ngày 29/12 không còn dòng nào chưa có chỗ; các dòng chưa xong ghi rõ đợt hoặc bên làm.
 
 | Dòng trong tệp | Trạng thái |
 | --- | --- |
@@ -301,7 +301,7 @@ Kiểm trên `origin/dev` `c58fd1aa1` và `origin/int/d6` `92e277641`. Mười l
 | Hoàn thành phần AI | Hóa đơn 90 %, Phân tích v5, H2, lát K, chấm cuối rồi deploy |
 | Rà luồng workspace, gói (`NEW-12`) | một phần ở lát I, M, M6; lượt rà trọn vẹn ở _Sau Đ9_ |
 | Ẩn luồng ngoài quy trình của từng vai (`BUG-09`) | FE; chưa có danh sách màn (Q-17 chưa trả lời) |
-| **Chat phiếu báo lỗi thiếu realtime** | **chờ Owner chọn** chat hay phiếu có trả lời. BE đã có phiếu, lời nhắn, mở lại; nhưng lời nhắn không đổi trạng thái thì **không báo cho bên kia** (`saas-issue.service.ts` `addMessage`). FE `main` `b14d852a` chưa gọi ba API: đọc trao đổi, gửi lời nhắn, mở lại |
+| Chat phiếu báo lỗi thiếu realtime | làm **phiếu có trả lời**, không chat (`D29-19`). BE: báo lời nhắn ở Đợt 6 lát M (`D29-20`). FE: màn nhân viên và màn IT chưa có phần trao đổi, trả lời, mở lại (`main` `b14d852a`) |
 | Nhiều tệp thì làm _abstract_ (góp ý mentor 14/12: MF-4 và rà soát chỉ xử lý Excel) | xong ở Đợt 1b, 1c (`D14-6`, `D14-13`, `D14-34` → `D14-38`, `D16-G`): đọc `BM-10`, `BM-12`, `BM-13` qua lớp chung `infrastructure/spreadsheet`; PDF có lớp chữ của văn bản giao Trần đọc qua `AiServiceClient`. PDF scan và ảnh: không đọc (`D14-36`) |
 | Luật API theo SOLID ghi vào `docs/rules` (`NEW-11`) | xong: `docs/rules/api-contract.md`, mục `API-ONE-JOB.1` |
 | Xem làm được _ranking prompt_ không (`NEW-13`) | bỏ, `D29-18` |
