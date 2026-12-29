@@ -36,7 +36,7 @@ export class PurchaseInvoiceCoverageService {
   lotCoverage(
     lotIds: readonly string[],
     tx?: DbTx,
-  ): Promise<{ existingIds: Set<string>; coveredIds: Set<string>; lots?: Map<string, LicenseLotView> }> {
+  ): Promise<{ existingIds: Set<string>; coveredIds: Set<string>; lots: Map<string, LicenseLotView> }> {
     return this.lots.lotCoverage(lotIds, tx);
   }
 

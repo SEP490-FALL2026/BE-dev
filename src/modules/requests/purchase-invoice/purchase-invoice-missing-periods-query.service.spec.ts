@@ -114,7 +114,7 @@ function serviceIn(world: World) {
     {
       subscriptionPeriodInvoices: subInvoices(world),
       unpaidLots: jest.fn().mockResolvedValue([]),
-      lotCoverage: jest.fn().mockResolvedValue({ existingIds: new Set(), coveredIds: new Set() }),
+      lotCoverage: jest.fn().mockResolvedValue({ existingIds: new Set(), coveredIds: new Set(), lots: new Map() }),
     } as unknown as PurchaseInvoiceCoverageService,
     { findPlanSeatTargets, getPlanSummariesWithLogo } as unknown as CatalogApi,
     {

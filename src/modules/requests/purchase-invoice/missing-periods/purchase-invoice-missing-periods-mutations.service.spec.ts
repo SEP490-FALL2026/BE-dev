@@ -104,7 +104,7 @@ function buildService(world: World) {
     {
       subscriptionPeriodInvoices: jest.fn().mockResolvedValue(new Map()),
       unpaidLots: jest.fn().mockResolvedValue([]),
-      lotCoverage: jest.fn().mockResolvedValue({ existingIds: new Set(), coveredIds: new Set() }),
+      lotCoverage: jest.fn().mockResolvedValue({ existingIds: new Set(), coveredIds: new Set(), lots: new Map() }),
       requestFactsByIds,
     } as unknown as PurchaseInvoiceCoverageService,
     { findPlanSeatTargets, getPlanSummariesWithLogo: jest.fn().mockResolvedValue([]) } as unknown as CatalogApi,

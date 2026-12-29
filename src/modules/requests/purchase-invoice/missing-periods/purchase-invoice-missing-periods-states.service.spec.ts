@@ -90,12 +90,14 @@ function buildService(world: World) {
     }
     return Promise.resolve(map);
   });
-  const lotCoverage = jest.fn((ids: readonly string[]) =>
-    Promise.resolve({
-      existingIds: new Set((world.lots ?? []).filter((id) => ids.includes(id))),
+  const lotCoverage = jest.fn((ids: readonly string[]) => {
+    const matched = (world.lots ?? []).filter((id) => ids.includes(id));
+    return Promise.resolve({
+      existingIds: new Set(matched),
       coveredIds: new Set(world.coveredLots ?? []),
-    }),
-  );
+      lots: new Map(matched.map((id) => [id, { unitPriceMinor: 1_000_000n }])),
+    });
+  });
   const requestFactsByIds = jest.fn((ids: readonly string[]) =>
     Promise.resolve(new Map((world.grants ?? []).filter((g) => ids.includes(g.id)).map((g) => [g.id, g]))),
   );
