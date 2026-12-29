@@ -42,12 +42,14 @@ import { InvoiceReadingInvocationService } from './invoice-reading-invocation.se
 import { InvoiceSourceUnavailable } from './invoice-reading.errors';
 import { subscriptionOf } from './invoice-reading.types';
 import { emptyInvoice, mapInvoice, spanToValue, type MappedInvoice } from './invoice-span.policy';
+import { printsEnglishMoney } from './repair/invoice-repair.policy';
 
 const EN_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?(?!\d|[.,]\d)/u;
 const VI_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?(?!\d|[.,]\d)/u;
 
 export function invoiceLocale(parsed: InvoiceParsedV2 | null): InvoiceExtractionRequestV2['locale'] {
   if (!parsed) return 'vi';
+  if (printsEnglishMoney(parsed)) return 'en';
   if (VI_THOUSANDS.test(parsed.sourceText)) return 'vi';
   if (EN_THOUSANDS.test(parsed.sourceText)) return 'en';
   const currency = spanToValue(parsed.header.currency, 'currency', 'vi', parsed.sourceText);
@@ -61,7 +63,14 @@ function verifiedMoneyMatches(first: MoneyCell, second: MoneyCell): boolean {
   return second?.status === 'VERIFIED' && second.value !== null && new Prisma.Decimal(first.value).equals(second.value);
 }
 
+function verifiedFieldCompatible(first: MoneyCell, second: MoneyCell): boolean {
+  if (first?.status !== 'VERIFIED' || second?.status !== 'VERIFIED') return true;
+  return first.value === second.value;
+}
+
 export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice): boolean {
+  if (!verifiedFieldCompatible(first.fields.issuedOn, second.fields.issuedOn)) return false;
+  if (!verifiedFieldCompatible(first.fields.vendorInvoiceNumber, second.fields.vendorInvoiceNumber)) return false;
   const pairs: Array<[MoneyCell, MoneyCell]> = [
     [first.fields.subtotal, second.fields.subtotal],
     [first.fields.taxTotal, second.fields.taxTotal],

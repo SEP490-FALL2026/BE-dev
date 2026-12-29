@@ -4,12 +4,12 @@ import type { AiProviderMode } from '../ai-service/ai-service.types';
 import type { AnalysisFacts } from '../decision-analysis/analysis-facts.types';
 import { questionCandidatesOf } from '../decision-analysis/decision-analysis-questions.policy';
 
+import { withoutInstructions } from '../decision-analysis/analysis-instruction.policy';
 import { modelToolLabel } from '../decision-analysis/analysis-tool-names.policy';
 
 // The fingerprint covers both the model input and the rules that interpret its answers.
-// v5: the post-check downgrades a CONSISTENT on a plan-less department-equivalent fact that repeats the requested
-// application, so cards stored under v4 are recomputed (one model call each) the next time they are opened.
-export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v6';
+// v7: strips prompt instructions before model calls and rule evaluation, and applies G4-FIX relation/task rules.
+export const ANALYSIS_CONTEXT_VERSION = 'analysis-context-v7';
 const quoteableFacts = ['SAME_GROUP_HELD', 'DEPT_HAS_EQUIVALENT', 'EQUIVALENT_ASSESSED'] as const;
 const questionCodes = [
   'DUP_HELD',
@@ -56,14 +56,17 @@ function pairsOf(sources: readonly AnalysisFacts[]): AnalysisContextV2['pairTask
 
 function composeIndividual(rows: readonly AnalysisFacts[]): ComposedAnalysisContext {
   const sources = rows.slice(0, 6);
-  const requests = sources.map((row, index) => ({
-    ref: requestRef(index),
-    softwareName: truncate(row.softwareName ?? '', 200),
-    planName: truncate(row.planName ?? '', 200),
-    termLabel: truncateTerm(row),
-    reason: truncate(row.businessReason, 1000),
-    replyNote: row.replyNote === null ? null : truncate(row.replyNote, 1000),
-  }));
+  const requests = sources.map((row, index) => {
+    const reply = row.replyNote === null ? null : withoutInstructions(row.replyNote);
+    return {
+      ref: requestRef(index),
+      softwareName: truncate(row.softwareName ?? '', 200),
+      planName: truncate(row.planName ?? '', 200),
+      termLabel: truncateTerm(row),
+      reason: truncate(withoutInstructions(row.businessReason), 1000),
+      replyNote: reply === null || reply === '' ? null : truncate(reply, 1000),
+    };
+  });
   const facts = sources
     .flatMap((row, at) =>
       row.facts.flatMap((entry) =>

@@ -186,4 +186,41 @@ describe('reconciliationOf', () => {
     expect((await service.get('inv-2')).reconciliation).toMatchObject({ basis: 'CURRENT', fileSource: null });
     expect((await service.get('inv-3')).reconciliation).toMatchObject({ basis: 'AT_CONFIRMATION', fileSource: null });
   });
+
+  it('VD-F3n3 sets file quantity to null for repaired NEEDS_CHECK quantity from VD-F3b', () => {
+    const span = (text: string) => ({ text });
+    const mapped = mapInvoice(
+      {
+        sourceText:
+          'STT Tên hàng ĐVT Số lượng Đơn giá Thành tiền\n2 Khóa 40 cổng truy cập Bộ 1 2.500.000 2.500.000\nĐơn vị tiền: VND',
+        textTruncated: false,
+        pageCount: 1,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: span('VND'),
+          subtotal: null,
+          taxTotal: null,
+          total: null,
+        },
+        lines: [
+          {
+            description: span('Khóa 40 cổng truy cập Bộ 1'),
+            quantity: span('40'),
+            unitPrice: span('2.500.000'),
+            amount: span('2.500.000'),
+            period: null,
+          },
+        ],
+      },
+      'vi',
+      '2026-12-18',
+    );
+    expect(mapped.fields.quantity).toEqual({ status: 'NEEDS_CHECK', value: '1', reason: 'AMBIGUOUS' });
+    expect(reconciliationOf(source, mapped.fields).find((row) => row.field === 'quantity')).toMatchObject({
+      file: null,
+      fileMismatch: false,
+    });
+  });
 });
