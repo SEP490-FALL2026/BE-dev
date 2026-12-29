@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
+import { withoutDashCells } from './invoice-money-role.policy';
 import { mapInvoice, type InvoiceLocale } from './invoice-span.policy';
 
 const span = (text: string) => ({ text });
@@ -180,4 +181,73 @@ describe('invoice INV-90 rule 6 multiplication evidence (VD-6a..6d)', () => {
       }
     });
   }
+});
+
+describe('invoice D6-K #117 dash rules and dash cells (VD-K6)', () => {
+  const mapSingle = (sourceText: string, amountText: string, locale: InvoiceLocale = 'vi') =>
+    mapInvoice(
+      {
+        sourceText,
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: locale === 'vi' ? { text: 'VND' } : { text: 'USD' },
+          subtotal: null,
+          taxTotal: null,
+          total: { text: amountText },
+        },
+        lines: [],
+      },
+      locale,
+      '2026-12-15',
+    );
+
+  it.each([
+    ['a', 'VND\nPhí: ----- 1.250.000', '1.250.000', '1250000', 'vi'],
+    ['b', 'VND\nPhí A | - | 1.250.000', '1.250.000', '1250000', 'vi'],
+  ] as const)('VD-K6(%s) treats separator dashes as blank and keeps positive value', (_id, src, raw, expected, loc) => {
+    const mapped = mapSingle(src, raw, loc);
+    expect(mapped.fields.total).toEqual({ status: 'VERIFIED', value: expected });
+    expect(mapped.signConflict).toBeUndefined();
+  });
+
+  it.each([
+    ['c-space', 'VND\nPhí A  -  1.250.000', '1.250.000', 'vi'],
+    ['c-tab', 'VND\nPhí A\t-\t1.250.000', '1.250.000', 'vi'],
+    ['d', 'VND\nGiảm giá: -100.000', '100.000', 'vi'],
+    ['e', 'USD\nDiscount ($100.00)', '100.00', 'en'],
+    ['f', 'VND\nGiảm giá 10%: (100.000)', '100.000', 'vi'],
+    ['g', 'VND\nGiảm trừ: (100.000) VND', '100.000', 'vi'],
+    ['h', 'VND\nPhí (1.250.000 VND) cho tháng 11', '1.250.000', 'vi'],
+    ['i', 'VND\nGiảm giá 1 (500.000) (500.000) Tháng 11/2026', '500.000', 'vi'],
+    ['j', 'VND\nHoàn tiền (500.000) theo HĐ 12', '500.000', 'vi'],
+    ['k', 'VND\nGiảm giá - 500.000 đ', '500.000', 'vi'],
+    ['l', 'USD\nDiscount -$ 5.00', '5.00', 'en'],
+    ['m', 'VND\nGiảm giá | - 500.000 | x', '500.000', 'vi'],
+    ['n', 'VND\nChiết khấu   -      500.000', '500.000', 'vi'],
+    ['o', 'VND\nGiảm giá: --100.000', '100.000', 'vi'],
+    ['p', 'Tổng cộng 50.00 USD (1.250.000 VND)', '1.250.000', 'vi'],
+  ] as const)('VD-K6(%s) leaves cell empty with signConflict', (_id, src, raw, loc) => {
+    const mapped = mapSingle(src, raw, loc);
+    expect(mapped.fields.total).toEqual({ status: 'NEEDS_CHECK', value: null, reason: 'AMBIGUOUS' });
+    expect(mapped.signConflict).toBe(true);
+  });
+
+  it('keeps em-dash and en-dash cells unchanged', () => {
+    for (const dash of ['—', '–']) {
+      const mapped = mapSingle(`VND\nPhí A | ${dash} | 1.250.000`, '1.250.000', 'vi');
+      expect(mapped.fields.total).toEqual({ status: 'VERIFIED', value: '1250000' });
+    }
+  });
+
+  it('withoutDashCells clears standalone dash cells between pipes without touching space/tab dashes or double dashes', () => {
+    expect(withoutDashCells('Phí A | - | 1.250.000')).toBe('Phí A |   | 1.250.000');
+    expect(withoutDashCells('Phí A  -  1.250.000')).toBe('Phí A  -  1.250.000');
+    expect(withoutDashCells('Phí A\t-\t1.250.000')).toBe('Phí A\t-\t1.250.000');
+    expect(withoutDashCells('Giảm giá: --100.000')).toBe('Giảm giá: --100.000');
+    expect(withoutDashCells('Phí: ----- 1.250.000')).toBe('Phí:       1.250.000');
+  });
 });

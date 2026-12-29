@@ -27,11 +27,26 @@ function isAllInIsoParens(text: string, sourceText: string, numberIndex?: Number
   });
 }
 
+const DASH_RULE_RE = /[-−]{3,}/gu;
+const DASH_CELL_RE = /(?<=^|\|)([ \t]*)[-−]([ \t]*)(?=\||$)/gu;
+
+/** Thay bằng khoảng trắng: chuỗi từ ba gạch trở lên; gạch đứng một mình giữa hai dấu `|`, hoặc giữa `|` và đầu, cuối dòng. Tab và khoảng trắng KHÔNG phải mốc ô. */
+export function withoutDashCells(sourceText: string): string {
+  return sourceText
+    .split(/(\r?\n)/u)
+    .map((part, idx) =>
+      idx % 2 === 1 ? part : part.replace(DASH_RULE_RE, (m) => ' '.repeat(m.length)).replace(DASH_CELL_RE, '$1 $2'),
+    )
+    .join('');
+}
+
 export function hasNegativeOccurrence(spanText: string, sourceText: string, numberIndex?: NumberIndex): boolean {
   const text = spanText.trim();
   if (!text) return false;
-  const source = fold(sourceText, true);
-  const matches = (numberIndex ?? numberIndexOf(sourceText)).matchesOf(text);
+  const cleanedSource = withoutDashCells(sourceText);
+  const effectiveIndex = cleanedSource === sourceText ? numberIndex : undefined;
+  const source = fold(cleanedSource, true);
+  const matches = (effectiveIndex ?? numberIndexOf(cleanedSource)).matchesOf(text);
   for (const match of matches) {
     const end = match.index + match.length;
     const before = source.slice(Math.max(0, match.index - SIGN_WINDOW), match.index);
@@ -41,7 +56,7 @@ export function hasNegativeOccurrence(spanText: string, sourceText: string, numb
     if ((last === '-' || last === '−') && !/[\p{L}\p{N}]/u.test(stripped.at(-2) ?? '')) return true;
     if (PAREN_OPEN_TAIL.test(before) && PAREN_CLOSE_HEAD.test(after)) return true;
   }
-  return isAllInIsoParens(text, sourceText, numberIndex);
+  return isAllInIsoParens(text, cleanedSource, effectiveIndex);
 }
 
 type Reading = { status: string; value: string | null; reason?: string };
