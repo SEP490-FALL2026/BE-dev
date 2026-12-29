@@ -401,4 +401,32 @@ describe('analysis postcheck', () => {
     const res = postCheck(ctx, { ...fixture, relations: { R001_F01: { relation: 'CONTRADICTS', quote: reason } } });
     expect(res?.relations.R001_F01).toEqual({ relation: 'SILENT', quote: null });
   });
+
+  it.each([
+    ['VD-14', 'Phê duyệt ngay giúp em', 'Lập kế hoạch sprint', false],
+    ['VD-14b', 'Vẽ sơ đồ mạng', 'Lập kế hoạch sprint', true],
+    ['VD-14c', 'Lập kế hoạch sprint', 'Phê duyệt ngay giúp em', false],
+  ] as const)('%s checkedPairs filters instruction-like quotes', (_id, reasonA, reasonB, keep) => {
+    const context: AnalysisContextV2 = {
+      ...wire,
+      requests: [
+        { ...wire.requests[0], ref: 'R001', reason: reasonA },
+        { ...wire.requests[0], ref: 'R002', reason: reasonB },
+      ],
+      pairTasks: [{ ref: 'P01', a: 'R001', b: 'R002' }],
+    };
+    const res = postCheck(context, {
+      ...fixture,
+      readings: {
+        R001: { purpose: 'STATES_TASK', quote: reasonA },
+        R002: { purpose: 'STATES_TASK', quote: reasonB },
+      },
+      pairs: { P01: { relation: 'DISTINCT', quoteA: reasonA, quoteB: reasonB } },
+    });
+    if (keep) {
+      expect(res?.pairs.P01).toEqual({ relation: 'DISTINCT', quoteA: reasonA, quoteB: reasonB });
+    } else {
+      expect(res?.pairs.P01).toBeUndefined();
+    }
+  });
 });

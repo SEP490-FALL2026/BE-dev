@@ -13,8 +13,9 @@
 | A — T1 | Luật 1→4 và luật 7 | `2d6bc07bb` |
 | A — T2 | Luật 6 | `514827bcb` |
 | A — T3 | Luật 5 và mã ISO trong `hasNegativeOccurrence` | `f48a4742a` |
-| A — T4 | README, rút `mapInvoice`, `PROGRESS-AI-90.md` | *(commit chứa tệp này)* |
-| B — 0d, 0e | 6 test `G-1..G-6`, chặn câu chèn lệnh §3.6 | *(cập nhật sau Chặng B)* |
+| A — T4 | README, rút `mapInvoice`, `PROGRESS-AI-90.md` | `c09aff244` |
+| B — 0d | 6 test `G-1..G-6` (không đổi mã sản phẩm) | `8e6277d8c` |
+| B — 0e | Chặn câu chèn lệnh §3.6 (`VD-12..15b`, `MUT-7..12`) | *(commit chứa cập nhật này)* |
 | C — Lát K | 8 nợ `#152, #117, #122, #11, #119, #109, #120, #121` | *(cập nhật sau Chặng C)* |
 
 ## 2. Chặng A — Bảng VD ⟹ test
@@ -75,3 +76,9 @@ Toàn bộ unit `src/modules/ai-assist` sau T3: **64/64 suites, 1430/1430 tests 
 | `GAP-A2` | MUT-11c (ngoài VD) | `repair/invoice-sign.policy.spec.ts` | Trên `VD-5l`, dòng `Gateway (300.00) 250.00` có `250.00` ngoài ngoặc nên `isCleanCreditRow` chặn trước `isClosedSystem`, khiến `MUT-11c` sống. | Thêm test `MUT-11c killer` (dòng `List price (300.00)` sạch, thiếu `quantity`) — `MUT-11c` đỏ đúng. |
 | `GAP-A3` | MUT-12 (ngoài VD) | `repair/invoice-sign.policy.spec.ts` | Trên `VD-5b`, `Old price 264.00` là số tiền dương ngoài ngoặc nên `hasPositiveMoneyOutsideBrackets` (SPEC 1.3) chặn sau khi `MUT-12` bỏ kiểm `hasBad`. | Thêm test `MUT-12 killer` (hóa đơn thường có 1 dòng giảm `(500.000)` + `Tham khảo 500.000`) — `MUT-12` đỏ đúng. |
 | `GAP-A4` | MUT-14g (ngoài VD) | `repair/invoice-sign.policy.spec.ts` | Trên `VD-5w`/`VD-5x`, `groupSeparatorOf` trả `null` (trộn `50.00` và `1.250.000`) nên `readMoney("250.000")` trả `null` trước khi tới `hasPositiveMoneyOutsideBrackets`. | Thêm test `MUT-14g killer` (khai `currency: VND` và số `1.000.000`/`2.000.000`/`200.000` đọc được hết) — `MUT-14g` đỏ đúng. |
+
+## 5. Chặng B — `G-1..G-6` và chặn câu chèn lệnh §3.6
+
+- **0d (`8e6277d8c`):** 6/6 test `G-1..G-6` xanh trên mã hiện tại (`analysis-postcheck.policy.spec.ts`, `repair/invoice-repair.policy.spec.ts` — 186/186 tests pass); 6/6 đột biến ở bảng SPEC-ARA-V5 §3.5 đều đỏ đúng test (`G-1`..`G-6`).
+- **0e:** `analysis-instruction.policy.ts` + `analysis-postcheck.policy.ts` (`checkedPairs`), 237/237 tests pass (gồm toàn bộ `VD-G4-FIX*.json`, `VD-12` 16 ca, `VD-13` 46 ca, `VD-14/14b/14c`, `VD-15` 8 ca, `VD-15b`, 20.000 ký tự < 1s, Kirin ngoài tên ô).
+- **Đột biến §3.6 (13/13 KILLED):** `MUT-7` (`VD-12`), `MUT-8` (`VD-13`), `MUT-8b-verb`/`MUT-8b-silent` (`VD-13`), `MUT-9` (`VD-12`), `MUT-10` (`VD-14`/`VD-14c`), `MUT-10-oneside` (`VD-14c`), `MUT-11-drop` (`VD-15`), `MUT-11-verb`/`MUT-11-field`/`MUT-11-anywhere`/`MUT-11-same` (`VD-13`), `MUT-12` (`VD-15b`).
