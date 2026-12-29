@@ -666,5 +666,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D29-12 | Nâng loại ghế giữa kỳ: ghi một lần hay hai bước (bổ sung `D29-9`) | **Ghi một lần là xong:** cùng giao dịch kết thúc quyền cũ, bớt ghế cũ, thêm ghế mới, cấp quyền mới. Giữ đúng `QĐ-115j`. Gói riêng `SPEC-D6-M6` |
 | D29-13 | Nâng loại ghế: nộp tệp bằng chứng mấy lần | **Một lần**, gắn vào lần mua; việc cấp ghi lời trỏ về mã lần mua |
 | D29-14 | Nâng loại ghế mà IT ghi trễ qua ngày thanh toán | **Vẫn tính đúng:** ghế cũ đã nâng không được đếm ở ngày thanh toán đó. Hóa đơn đã ký trước khi IT ghi thì giữ phiếu lệch |
+| D29-15 | Gói Phân tích AI chỉ sửa Phân tích, Hóa đơn (86 %) vẫn chặn deploy theo `D21-5` | **Làm cả Phân tích lẫn Hóa đơn tới 90 %** trước khi deploy dịch vụ AI. Giữ nguyên `D21-5`. Hóa đơn cần gói riêng. Gọi AI thật vẫn phải xin phép |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
