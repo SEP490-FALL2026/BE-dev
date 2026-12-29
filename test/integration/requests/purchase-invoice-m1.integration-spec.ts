@@ -471,7 +471,15 @@ describe('purchase invoice subscription billing (integration; SPEC M1)', () => {
     const restoreQ10 = pretendBusinessToday(h.ctx.app, dateOf(10, 10));
     let subM: Awaited<ReturnType<typeof createSingleSub>>;
     try {
-      subM = await createSingleSub({ billingCycle: 'QUARTERLY', startDate: dateOf(2, 5), qty: 5 });
+      subM = await createSingleSub({
+        billingCycle: 'MONTHLY',
+        startDate: dateOf(2, 5),
+        endDate: `${Number(dateOf(1, 1).slice(0, 4)) + 1}-02-05`,
+        qty: 5,
+      });
+      await h.ctx.sql.query(`UPDATE subscriptions SET billing_cycle = 'QUARTERLY' WHERE id = $1::uuid`, [
+        subM.subscriptionId,
+      ]);
       await addLedgerPurchase(subM.standardLineId, 2, dateOf(10, 10));
     } finally {
       restoreQ10.mockRestore();
