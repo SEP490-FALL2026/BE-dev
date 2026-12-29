@@ -296,38 +296,42 @@ describe('invoice PDF spans', () => {
     ]);
   });
 
-  it('VD-43 downgrades quantity, unitPrice, amount and single-line fields on LINE_AMOUNT_MISMATCH', () => {
-    const reading = mapInvoice(
-      {
-        ...parsed,
-        sourceText: 'USD\nCloud Security Pro  12/2026  6  200.00  1,200.00\nSubtotal 1,200.00\nTotal 1,200.00',
-        header: {
-          ...parsed.header,
-          currency: span('USD'),
-          subtotal: span('1,200.00'),
-          taxTotal: null,
-          total: span('1,200.00'),
-        },
-        lines: [
-          {
-            description: span('Cloud Security Pro'),
-            quantity: span('12'),
-            unitPrice: span('200.00'),
-            amount: span('1,200.00'),
-            period: span('12/2026'),
+  it('VD-43 repairs proven row quantity and downgrades unproven LINE_AMOUNT_MISMATCH', () => {
+    const run = (qtyInSource: string) =>
+      mapInvoice(
+        {
+          ...parsed,
+          sourceText: `USD\nCloud Security Pro  12/2026  ${qtyInSource}  200.00  1,200.00\nSubtotal 1,200.00\nTotal 1,200.00`,
+          header: {
+            ...parsed.header,
+            currency: span('USD'),
+            subtotal: span('1,200.00'),
+            taxTotal: null,
+            total: span('1,200.00'),
           },
-        ],
-      },
-      'en',
-      today,
-      'PDF_TEXT',
-    );
-    expect(reading.checks).toContain('LINE_AMOUNT_MISMATCH');
-    expect(reading.lines[0].quantity).toEqual({ status: 'NEEDS_CHECK', value: '12', reason: 'SUM_MISMATCH' });
-    expect(reading.lines[0].unitPrice).toEqual({ status: 'NEEDS_CHECK', value: '200', reason: 'SUM_MISMATCH' });
-    expect(reading.lines[0].amount).toEqual({ status: 'NEEDS_CHECK', value: '1200', reason: 'SUM_MISMATCH' });
-    expect(reading.fields.quantity).toEqual({ status: 'NEEDS_CHECK', value: '12', reason: 'SUM_MISMATCH' });
-    expect(reading.fields.unitPriceOriginal).toEqual({ status: 'NEEDS_CHECK', value: '200', reason: 'SUM_MISMATCH' });
+          lines: [
+            {
+              description: span('Cloud Security Pro'),
+              quantity: span('12'),
+              unitPrice: span('200.00'),
+              amount: span('1,200.00'),
+              period: span('12/2026'),
+            },
+          ],
+        },
+        'en',
+        today,
+        'PDF_TEXT',
+      );
+    const repaired = run('6');
+    expect(repaired.checks).not.toContain('LINE_AMOUNT_MISMATCH');
+    expect(repaired.lines[0].quantity).toEqual({ status: 'NEEDS_CHECK', value: '6', reason: 'AMBIGUOUS' });
+    expect(repaired.fields.quantity).toEqual({ status: 'NEEDS_CHECK', value: '6', reason: 'AMBIGUOUS' });
+    const mismatch = run('12');
+    expect(mismatch.checks).toContain('LINE_AMOUNT_MISMATCH');
+    const sum = (value: string) => ({ status: 'NEEDS_CHECK', value, reason: 'SUM_MISMATCH' });
+    expect(mismatch.lines[0]).toMatchObject({ quantity: sum('12'), unitPrice: sum('200'), amount: sum('1200') });
+    expect(mismatch.fields).toMatchObject({ quantity: sum('12'), unitPriceOriginal: sum('200') });
   });
 
   it('VD-43b keeps quantity, unitPrice, and amount VERIFIED when line math matches', () => {
