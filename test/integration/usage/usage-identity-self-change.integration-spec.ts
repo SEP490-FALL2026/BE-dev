@@ -19,7 +19,7 @@ describe('IT Admin identity mapping self-change prohibition (integration, real P
     await h.stop();
   }, 120000);
 
-  it('VD-I7 & VD-I7c: refuses resolve and endMapping targeting the calling IT Admin with USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN', async () => {
+  it('VD-I7: refuses resolve targeting the calling IT Admin with USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN', async () => {
     const { applicationId } = await h.usageApp();
     const peer = await h.person('ID-PEER');
     const source = await h.source(applicationId, USERNAME_SOURCE);
@@ -65,7 +65,10 @@ describe('IT Admin identity mapping self-change prohibition (integration, real P
       .set(h.as(h.it1))
       .send({ employeeId: peer })
       .expect(200);
+  });
 
+  it('VD-I7c: refuses endMapping targeting the calling IT Admin with USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN', async () => {
+    const { applicationId } = await h.usageApp();
     // VD-I7c: seed an active mapping belonging to h.it1; IT Admin cannot end their own mapping.
     const { rows: inserted } = await h.ctx.sql.query<{ id: string }>(
       `INSERT INTO usage_identity_mappings (organization_id, application_id, identifier_type, normalized_identifier, raw_identifier, employee_id, method, confidence)

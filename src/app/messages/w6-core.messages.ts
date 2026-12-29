@@ -55,6 +55,10 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     vi: 'Bạn đã tải tệp dữ liệu cá nhân quá 5 lần trong 24 giờ. Vui lòng thử lại sau {retryAfterSeconds} giây.',
     en: 'Personal data export limit reached (5 times per 24 hours). Retry after {retryAfterSeconds} seconds.',
   },
+  'DEVICE.NOT_FOUND': {
+    vi: 'Không tìm thấy thiết bị.',
+    en: 'The device does not exist.',
+  },
   'USAGE_CORRECTION.SELF_CHANGE_FORBIDDEN': {
     vi: 'Không thể xóa số liệu sử dụng trong khoảng thời gian chính bạn đang giữ máy này.',
     en: 'You cannot delete collector usage data covering a period when you held this device.',

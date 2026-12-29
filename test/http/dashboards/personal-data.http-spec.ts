@@ -87,7 +87,9 @@ describe('personal data export route (HTTP contract, J1)', () => {
       .expect(429);
 
     expect(bodyOf(limited).error.code).toBe('PERSONAL_DATA.RATE_LIMITED');
-    expect(typeof (bodyOf(limited).error.details as { retryAfterSeconds?: unknown })?.retryAfterSeconds).toBe('number');
-    expect((bodyOf(limited).error.details as { retryAfterSeconds: number }).retryAfterSeconds).toBeGreaterThan(0);
+    const retryAfterSeconds = (bodyOf(limited).error.details as { retryAfterSeconds?: unknown })?.retryAfterSeconds;
+    expect(typeof retryAfterSeconds).toBe('number');
+    expect(retryAfterSeconds as number).toBeGreaterThanOrEqual(86_000);
+    expect(retryAfterSeconds as number).toBeLessThanOrEqual(86_400);
   });
 });

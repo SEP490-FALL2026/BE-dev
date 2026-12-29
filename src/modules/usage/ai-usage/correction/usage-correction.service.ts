@@ -57,13 +57,7 @@ export class UsageCorrectionService {
   ): Promise<{ deletedDays: number }> {
     const actingRegistrations = await this.assertAllowed(tx, actor, deviceId, input);
     const actingIds = actingRegistrations.map((reg) => reg.id);
-    const affectedRegIds = await this.usage.registrationsWithToolUsage(tx, {
-      registrationIds: actingIds,
-      tool: input.tool,
-      from: input.from,
-      to: input.to,
-    });
-    const deletedDays = await this.usage.deleteDays(tx, {
+    const { deletedCount: deletedDays, affectedRegistrationIds } = await this.usage.deleteDays(tx, {
       registrationIds: actingIds,
       tool: input.tool,
       from: input.from,
@@ -77,7 +71,7 @@ export class UsageCorrectionService {
       deviceId,
       input,
       actingRegistrations,
-      affectedRegIds,
+      affectedRegIds: affectedRegistrationIds,
       deletedDays,
       now,
     });
@@ -102,7 +96,10 @@ export class UsageCorrectionService {
       });
       if (ownUsed.length > 0) throw new UsageCorrectionSelfChangeError();
     }
-    const actingRegistrations = await this.scope.actingRegistrationsOfDevice(actor, deviceId);
+    const ownIdSet = new Set(ownIds);
+    const actingRegistrations = (await this.scope.actingRegistrationsOfDevice(actor, deviceId, tx)).filter(
+      (reg) => !ownIdSet.has(reg.id),
+    );
     if (actingRegistrations.length === 0) throw new UsageCorrectionForbiddenError();
     return actingRegistrations;
   }

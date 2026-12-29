@@ -28,7 +28,7 @@ export class PersonalDataController {
   @ApiResponse({
     status: HttpStatus.OK,
     description: 'The caller personal data exported as a downloadable JSON file.',
-    content: { 'application/octet-stream': { schema: { type: 'string', format: 'binary' } } },
+    content: { 'application/json': { schema: { type: 'string', format: 'binary' } } },
   })
   @ApiErrorResponses(UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE, {
     status: HttpStatus.TOO_MANY_REQUESTS,
