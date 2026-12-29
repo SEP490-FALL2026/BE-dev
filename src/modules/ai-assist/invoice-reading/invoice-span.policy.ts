@@ -13,10 +13,10 @@ import {
   applyMoneyRoleEvidence,
   hasNegativeOccurrence,
   lineMismatch,
-  minorStepOf,
   removeAggregateTaxLine,
   subtotalMismatch,
-  taxSumOf,
+  taxChecksOf,
+  totalLineIncludesTax,
   totalMismatch,
 } from './invoice-money-role.policy';
 import {
@@ -185,31 +185,6 @@ export type MappedInvoice = Fields & {
 type Check = z.output<typeof checkSchema>;
 type Money = { subtotal: Field; tax: Field; total: Field };
 
-function taxChecksOf(
-  taxLines: TaxLine[],
-  subtotal: Field,
-  taxTotal: Field,
-  lineCount: number,
-  currency: string | null,
-): Check[] {
-  const result: Check[] = [];
-  const sum = taxSumOf(taxLines);
-  if (sum !== null && taxTotal.value !== null && !sum.equals(taxTotal.value)) {
-    result.push('TAX_TOTAL_MISMATCH');
-  }
-  if (taxLines.length === 1 && subtotal.value !== null) {
-    const [only] = taxLines;
-    if (only.rate.value !== null && only.amount.value !== null) {
-      const expected = new Prisma.Decimal(subtotal.value).times(only.rate.value).div(100);
-      const tolerance = minorStepOf(currency).times(Math.max(1, lineCount));
-      if (expected.minus(only.amount.value).abs().greaterThan(tolerance)) {
-        result.push('TAX_RATE_MISMATCH');
-      }
-    }
-  }
-  return result;
-}
-
 function checksOf(
   lines: Line[],
   taxLines: TaxLine[],
@@ -217,11 +192,12 @@ function checksOf(
   issuedOn: Field,
   today: string,
   currency: string | null,
+  totalIncludesTax = false,
 ): Check[] {
   const result: Check[] = [];
   if (lines.some(lineMismatch)) result.push('LINE_AMOUNT_MISMATCH');
   if (subtotalMismatch(lines, subtotal)) result.push('SUBTOTAL_MISMATCH');
-  if (totalMismatch(subtotal, tax, taxLines, total)) result.push('TOTAL_MISMATCH');
+  if (totalMismatch(subtotal, tax, taxLines, total, totalIncludesTax)) result.push('TOTAL_MISMATCH');
   if (issuedOn.value !== null && issuedOn.value > today) result.push('FUTURE_ISSUE_DATE');
   result.push(...taxChecksOf(taxLines, subtotal, tax, lines.length, currency));
   return result;
@@ -456,26 +432,19 @@ function buildMappedFields(
   };
 }
 
-export function mapInvoice(
-  input: Parsed,
+function mapCoreAmounts(
+  parsed: Parsed,
   locale: InvoiceLocale,
-  businessDate: BusinessDate,
-  textSource: InvoiceTextSource = 'PDF_TEXT',
-): MappedInvoice {
-  const { field: rawCurrency, verifiedVnd } = resolveCurrency(input.header.currency, locale, input.sourceText);
-  const allowGrouped =
-    (rawCurrency.value === null || rawCurrency.value === 'VND') &&
-    !hasDeclaredNonVndCurrency(input.sourceText, currencyCodes);
-  const repairResult = repairInvoice(input, buildMoneyReader(input.sourceText, locale, verifiedVnd, allowGrouped));
-  const { parsed, repaired, cleaned } = repairResult;
+  verifiedVnd: boolean,
+  allowGrouped: boolean,
+  review: (f: Field) => Field,
+  downgrade: (path: string, field: Field) => Field,
+  cleaned: ReadonlyMap<string, string>,
+) {
   const { header } = parsed;
-  const review = (f: Field): Field =>
-    textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
-  const downgrade = (path: string, field: Field): Field => downgradeField(path, field, repairResult);
   const numIndex = numberIndexOf(parsed.sourceText);
   const read = (span: { text: string } | null, kind: Kind) =>
     review(spanToValue(span, kind, locale, parsed.sourceText, false, false, numIndex));
-  const currency = review(rawCurrency);
   let signConflict = false;
   const money = createMoneyReader(
     parsed.sourceText,
@@ -502,8 +471,38 @@ export function mapInvoice(
   ) {
     amounts.tax = checkOf('AMBIGUOUS', amounts.tax.value);
   }
+  return { amounts, lines, taxLines, signConflict };
+}
+
+export function mapInvoice(
+  input: Parsed,
+  locale: InvoiceLocale,
+  businessDate: BusinessDate,
+  textSource: InvoiceTextSource = 'PDF_TEXT',
+): MappedInvoice {
+  const { field: rawCurrency, verifiedVnd } = resolveCurrency(input.header.currency, locale, input.sourceText);
+  const allowGrouped =
+    (rawCurrency.value === null || rawCurrency.value === 'VND') &&
+    !hasDeclaredNonVndCurrency(input.sourceText, currencyCodes);
+  const repairResult = repairInvoice(input, buildMoneyReader(input.sourceText, locale, verifiedVnd, allowGrouped));
+  const { parsed, repaired, cleaned } = repairResult;
+  const { header } = parsed;
+  const review = (f: Field): Field =>
+    textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
+  const downgrade = (path: string, field: Field): Field => downgradeField(path, field, repairResult);
+  const currency = review(rawCurrency);
+  const { amounts, lines, taxLines, signConflict } = mapCoreAmounts(
+    parsed,
+    locale,
+    verifiedVnd,
+    allowGrouped,
+    review,
+    downgrade,
+    cleaned,
+  );
   const date = review(resolveDate(header.issuedOn, locale, parsed.sourceText));
-  const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
+  const includesTax = totalLineIncludesTax(parsed.sourceText, header.total?.text);
+  const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value, includesTax);
   const repairs = [...repaired.entries()].map(([path, text]) => ({ path, text }));
   const vendorNo = review(verifyInvoiceNumber(header.vendorInvoiceNumber, locale, parsed.sourceText));
   return {

@@ -396,4 +396,102 @@ describe('invoice PDF spans', () => {
     expect(reading.taxLines?.[0].amount).toEqual({ status: 'VERIFIED', value: '-150000' });
     expect(reading.signConflict).toBeUndefined();
   });
+
+  it('VD-K8 suppresses TOTAL_MISMATCH only when total line states incl./including GST and equals subtotal', () => {
+    const baseGst = {
+      ...parsed,
+      sourceText: 'Subtotal 118.10\nGST 5% 5.62\nTotal incl. GST 118.10',
+      header: {
+        ...parsed.header,
+        currency: null,
+        vendorInvoiceNumber: null,
+        issuedOn: null,
+        subtotal: span('118.10'),
+        taxTotal: span('5.62'),
+        total: span('118.10'),
+        taxLines: [{ label: span('GST 5%'), rate: span('5'), amount: span('5.62') }],
+      },
+      lines: [],
+    };
+    expect(mapInvoice(baseGst, 'en', today).checks).not.toContain('TOTAL_MISMATCH');
+    expect(
+      mapInvoice({ ...baseGst, sourceText: 'Subtotal 118.10\nGST 5% 5.62\nTotal including GST 118.10' }, 'en', today)
+        .checks,
+    ).not.toContain('TOTAL_MISMATCH');
+
+    const mismatch = {
+      ...baseGst,
+      sourceText: 'Subtotal 118.10\nGST 5% 5.62\nTotal incl. GST 130.00',
+      header: { ...baseGst.header, total: span('130.00') },
+    };
+    expect(mapInvoice(mismatch, 'en', today).checks).toContain('TOTAL_MISMATCH');
+  });
+
+  it('D6-K #11 handles pcs. unit column, tax rate column, and empty template safely', () => {
+    const pcs = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'Description Qty Unit Price Amount\nMouse 2 pcs. 10.00 20.00',
+        header: { ...parsed.header, currency: null, subtotal: null, taxTotal: null, total: null },
+        lines: [
+          {
+            description: span('Mouse'),
+            quantity: span('2'),
+            unitPrice: span('10.00'),
+            amount: span('20.00'),
+            period: null,
+          },
+        ],
+      },
+      'en',
+      today,
+    );
+    expect(pcs.lines[0].description.value).toBe('Mouse');
+    expect(pcs.lines[0].unitPrice).toEqual({ status: 'VERIFIED', value: '10' });
+    expect(pcs.lines[0].amount).toEqual({ status: 'VERIFIED', value: '20' });
+
+    const taxCol = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'Description Qty Price Tax Amount\nMouse 2 10.00 8% 20.00',
+        header: { ...parsed.header, currency: null, subtotal: null, taxTotal: null, total: null },
+        lines: [
+          {
+            description: span('Mouse'),
+            quantity: span('2'),
+            unitPrice: span('10.00'),
+            amount: span('20.00'),
+            period: null,
+          },
+        ],
+      },
+      'en',
+      today,
+    );
+    expect(taxCol.lines[0].unitPrice).toEqual({ status: 'VERIFIED', value: '10' });
+    expect(taxCol.lines[0].amount).toEqual({ status: 'VERIFIED', value: '20' });
+
+    const empty = mapInvoice(
+      {
+        sourceText: '',
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: null,
+          subtotal: null,
+          taxTotal: null,
+          total: null,
+        },
+        lines: [],
+      },
+      'en',
+      today,
+    );
+    expect(empty.fields.total).toEqual({ status: 'NOT_FOUND', value: null });
+    expect(empty.fields.subtotal).toEqual({ status: 'NOT_FOUND', value: null });
+    expect(empty.checks).toEqual([]);
+  });
 });

@@ -162,6 +162,27 @@ export function taxSumOf(taxLines: ReadonlyArray<{ amount: { value: string | nul
   return taxLines.reduce((sum, t) => sum.plus(t.amount.value!), new Prisma.Decimal(0));
 }
 
+export function taxChecksOf(
+  taxLines: ReadonlyArray<{ rate: { value: string | null }; amount: { value: string | null } }>,
+  subtotal: { value: string | null },
+  taxTotal: { value: string | null },
+  lineCount: number,
+  currency: string | null,
+): Array<'TAX_TOTAL_MISMATCH' | 'TAX_RATE_MISMATCH'> {
+  const result: Array<'TAX_TOTAL_MISMATCH' | 'TAX_RATE_MISMATCH'> = [];
+  const sum = taxSumOf(taxLines);
+  if (sum !== null && taxTotal.value !== null && !sum.equals(taxTotal.value)) result.push('TAX_TOTAL_MISMATCH');
+  if (taxLines.length === 1 && subtotal.value !== null) {
+    const [only] = taxLines;
+    if (only.rate.value !== null && only.amount.value !== null) {
+      const expected = new Prisma.Decimal(subtotal.value).times(only.rate.value).div(100);
+      const tolerance = minorStepOf(currency).times(Math.max(1, lineCount));
+      if (expected.minus(only.amount.value).abs().greaterThan(tolerance)) result.push('TAX_RATE_MISMATCH');
+    }
+  }
+  return result;
+}
+
 type ArithmeticLine = {
   quantity: { value: string | null };
   unitPrice: { value: string | null };
@@ -185,14 +206,25 @@ export function subtotalMismatch(lines: ReadonlyArray<ArithmeticLine>, subtotal:
   return !amounts.reduce((sum, value) => sum.plus(value), new Prisma.Decimal(0)).equals(subtotal.value);
 }
 
+const TOTAL_INCLUDES_TAX = /\b(?:incl\.|including)\s+gst\b/iu;
+
+export function totalLineIncludesTax(sourceText: string, totalText: string | null | undefined): boolean {
+  const trimmed = totalText?.trim();
+  if (!trimmed) return false;
+  const pattern = numberPattern(trimmed);
+  return sourceText.split(/\r?\n/u).some((line) => TOTAL_INCLUDES_TAX.test(line) && pattern.test(fold(line, true)));
+}
+
 export function totalMismatch(
   subtotal: { value: string | null },
   tax: { value: string | null },
   taxLines: ReadonlyArray<{ amount: { value: string | null } }>,
   total: { value: string | null },
+  totalIncludesTax = false,
 ): boolean {
   const effectiveTax = tax.value ?? taxSumOf(taxLines)?.toFixed() ?? null;
   if (subtotal.value === null || effectiveTax === null || total.value === null) return false;
+  if (totalIncludesTax && new Prisma.Decimal(subtotal.value).equals(total.value)) return false;
   return !new Prisma.Decimal(subtotal.value).plus(effectiveTax).equals(total.value);
 }
 
