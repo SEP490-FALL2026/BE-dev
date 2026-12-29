@@ -379,55 +379,56 @@ describe('invoice reading worker', () => {
       'Mô tả SL Đơn giá Thành tiền\nZentrix Pro (Tháng 11/2026) 2 100,000 200,000\n11/2026',
       '11/2026',
     ],
-    [
-      'Zentrix Pro (Tháng 11/2026)',
-      'Mô tả SL Đơn giá Thành tiền\nZentrix Pro (Tháng 11/2026) 2 100,000 200,000',
-      null,
-    ],
-  ])('VD-7a keeps subscription suggestion for rule 2/3 cleaned description: %s (%s)', async (desc, sourceText, period) => {
-    const service = new InvoiceReadingRunService(
-      { getPlanSummaries: () => Promise.resolve([{ planId: 'plan-z', planName: 'Zentrix Pro' }]) } as unknown as CatalogApi,
-      {} as IdentityAccessApi,
-      {} as OperatingParametersApi,
-      {} as ProviderModeService,
-      {} as InvoiceReadingRepo,
-      {} as AiServiceClients,
-      {} as InvoiceReadingInvocationService,
-      {
-        linesOfSubscription: () =>
-          Promise.resolve([{ id: 'line-z', planId: 'plan-z', organizationId: 'org', closedOn: null }]),
-      } as unknown as SubscriptionPeriodApi,
-    );
-    const mapped = mapInvoice(
-      {
-        sourceText,
-        pageCount: 1,
-        textTruncated: false,
-        header: {
-          vendorInvoiceNumber: null,
-          issuedOn: null,
-          sellerName: null,
-          currency: null,
-          subtotal: null,
-          taxTotal: null,
-          total: null,
-        },
-        lines: [
-          {
-            description: { text: desc },
-            quantity: { text: '2' },
-            unitPrice: { text: '100,000' },
-            amount: { text: '200,000' },
-            period: period ? { text: period } : null,
+    ['Zentrix Pro (Tháng 11/2026)', 'Mô tả SL Đơn giá Thành tiền\nZentrix Pro (Tháng 11/2026) 2 100,000 200,000', null],
+  ])(
+    'VD-7a keeps subscription suggestion for rule 2/3 cleaned description: %s (%s)',
+    async (desc, sourceText, period) => {
+      const service = new InvoiceReadingRunService(
+        {
+          getPlanSummaries: () => Promise.resolve([{ planId: 'plan-z', planName: 'Zentrix Pro' }]),
+        } as unknown as CatalogApi,
+        {} as IdentityAccessApi,
+        {} as OperatingParametersApi,
+        {} as ProviderModeService,
+        {} as InvoiceReadingRepo,
+        {} as AiServiceClients,
+        {} as InvoiceReadingInvocationService,
+        {
+          linesOfSubscription: () =>
+            Promise.resolve([{ id: 'line-z', planId: 'plan-z', organizationId: 'org', closedOn: null }]),
+        } as unknown as SubscriptionPeriodApi,
+      );
+      const mapped = mapInvoice(
+        {
+          sourceText,
+          pageCount: 1,
+          textTruncated: false,
+          header: {
+            vendorInvoiceNumber: null,
+            issuedOn: null,
+            sellerName: null,
+            currency: null,
+            subtotal: null,
+            taxTotal: null,
+            total: null,
           },
-        ],
-      },
-      'en',
-      '2026-12-15',
-    );
-    await service.addSubscriptionSuggestions('org', 'sub-z', mapped);
-    expect(mapped.lines[0].subscriptionLineId).toBe('line-z');
-    expect(mapped.lines[0].description.status).toBe('NEEDS_CHECK');
-    expect(mapped.lines[0].description.reason).toBeUndefined();
-  });
+          lines: [
+            {
+              description: { text: desc },
+              quantity: { text: '2' },
+              unitPrice: { text: '100,000' },
+              amount: { text: '200,000' },
+              period: period ? { text: period } : null,
+            },
+          ],
+        },
+        'en',
+        '2026-12-15',
+      );
+      await service.addSubscriptionSuggestions('org', 'sub-z', mapped);
+      expect(mapped.lines[0].subscriptionLineId).toBe('line-z');
+      expect(mapped.lines[0].description.status).toBe('NEEDS_CHECK');
+      expect(mapped.lines[0].description.reason).toBeUndefined();
+    },
+  );
 });

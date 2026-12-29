@@ -118,8 +118,7 @@ function hasStandaloneIsoNearby(raw: string, start: number, end: number): boolea
   const leftCode = /(?<![\p{L}\p{N}])([A-Z]{3})\s*$/u.exec(left);
   const rightCode = /^\s*([A-Z]{3})(?![\p{L}\p{N}])/u.exec(right);
   return (
-    (leftCode !== null && currencyCodes.has(leftCode[1])) ||
-    (rightCode !== null && currencyCodes.has(rightCode[1]))
+    (leftCode !== null && currencyCodes.has(leftCode[1])) || (rightCode !== null && currencyCodes.has(rightCode[1]))
   );
 }
 
@@ -141,6 +140,39 @@ function hasPositiveMoneyOutsideBrackets(sourceText: string): boolean {
   return false;
 }
 
+function linesMatchSubtotal(
+  lines: InvoiceParsedV2['lines'],
+  values: ReadonlyMap<string, Prisma.Decimal>,
+  subtotal: Prisma.Decimal,
+  readMoney: MoneyText,
+): boolean {
+  let lineSum = new Prisma.Decimal(0);
+  for (const [i, line] of lines.entries()) {
+    const qtyRaw = line.quantity?.text ? readMoney(line.quantity.text) : null;
+    const price = values.get(`lines.${i}.unitPrice`);
+    const amount = values.get(`lines.${i}.amount`);
+    if (qtyRaw === null || !price || !amount) return false;
+    if (!new Prisma.Decimal(qtyRaw).times(price).equals(amount)) return false;
+    lineSum = lineSum.plus(amount);
+  }
+  return lineSum.equals(subtotal);
+}
+
+function taxesMatchTotal(
+  taxLines: ReturnType<typeof taxLinesOf>,
+  values: ReadonlyMap<string, Prisma.Decimal>,
+  taxTotal: Prisma.Decimal,
+): boolean {
+  if (taxLines.length === 0) return true;
+  let taxSum = new Prisma.Decimal(0);
+  for (let i = 0; i < taxLines.length; i += 1) {
+    const taxAmount = values.get(`taxLines.${i}.amount`);
+    if (!taxAmount) return false;
+    taxSum = taxSum.plus(taxAmount);
+  }
+  return taxSum.equals(taxTotal);
+}
+
 function isClosedSystem(
   parsed: InvoiceParsedV2,
   values: ReadonlyMap<string, Prisma.Decimal>,
@@ -151,29 +183,37 @@ function isClosedSystem(
   const total = values.get('total');
   if (!subtotal || !taxTotal || !total || parsed.lines.length === 0) return false;
   if (!subtotal.plus(taxTotal).equals(total)) return false;
+  return (
+    linesMatchSubtotal(parsed.lines, values, subtotal, readMoney) &&
+    taxesMatchTotal(taxLinesOf(parsed.header), values, taxTotal)
+  );
+}
 
-  let lineSum = new Prisma.Decimal(0);
-  for (const [i, line] of parsed.lines.entries()) {
-    const qtyRaw = line.quantity?.text ? readMoney(line.quantity.text) : null;
-    const price = values.get(`lines.${i}.unitPrice`);
-    const amount = values.get(`lines.${i}.amount`);
-    if (qtyRaw === null || !price || !amount) return false;
-    if (!new Prisma.Decimal(qtyRaw).times(price).equals(amount)) return false;
-    lineSum = lineSum.plus(amount);
-  }
-  if (!lineSum.equals(subtotal)) return false;
-
-  const taxLines = taxLinesOf(parsed.header);
-  if (taxLines.length > 0) {
-    let taxSum = new Prisma.Decimal(0);
-    for (let i = 0; i < taxLines.length; i += 1) {
-      const taxAmount = values.get(`taxLines.${i}.amount`);
-      if (!taxAmount) return false;
-      taxSum = taxSum.plus(taxAmount);
+function collectTrialValues(
+  slots: readonly MoneySlot[],
+  foldedLines: readonly string[],
+  rawLines: InvoiceParsedV2['lines'],
+  taxRates: ReadonlySet<string>,
+  readMoney: MoneyText,
+): { toNegate: Array<{ slot: MoneySlot; origText: string }>; trialValues: Map<string, Prisma.Decimal> } | null {
+  const toNegate: Array<{ slot: MoneySlot; origText: string }> = [];
+  const trialValues = new Map<string, Prisma.Decimal>();
+  for (const slot of slots) {
+    const span = slot.get();
+    if (!span) continue;
+    const status = checkParenSlot(span.text, foldedLines, rawLines, taxRates);
+    if (status === 'DIRTY') return null;
+    const parsedNum = readMoney(span.text);
+    if (parsedNum === null) return null;
+    const dec = new Prisma.Decimal(parsedNum);
+    if (status === 'PAREN' && !dec.isZero()) {
+      toNegate.push({ slot, origText: span.text });
+      trialValues.set(slot.path, dec.negated());
+    } else {
+      trialValues.set(slot.path, dec);
     }
-    if (!taxSum.equals(taxTotal)) return false;
   }
-  return true;
+  return { toNegate, trialValues };
 }
 
 export function repairParenthesizedAmounts(
@@ -188,35 +228,20 @@ export function repairParenthesizedAmounts(
       .map((t) => t.rate?.text.trim() ?? '')
       .filter(Boolean),
   );
-  const slots = collectSlots(parsed);
-  const toNegate: Array<{ slot: MoneySlot; origText: string }> = [];
-  const trialValues = new Map<string, Prisma.Decimal>();
+  const collected = collectTrialValues(collectSlots(parsed), foldedLines, rawLines, taxRates, readMoney);
+  if (!collected || collected.toNegate.length === 0) return false;
+  if (!isClosedSystem(parsed, collected.trialValues, readMoney)) return false;
 
-  for (const slot of slots) {
-    const span = slot.get();
-    if (!span) continue;
-    const status = checkParenSlot(span.text, foldedLines, rawLines, taxRates);
-    if (status === 'DIRTY') return false;
-    const parsedNum = readMoney(span.text);
-    if (parsedNum === null) return false;
-    const dec = new Prisma.Decimal(parsedNum);
-    if (status === 'PAREN' && !dec.isZero()) {
-      toNegate.push({ slot, origText: span.text });
-      trialValues.set(slot.path, dec.negated());
-    } else {
-      trialValues.set(slot.path, dec);
-    }
-  }
-
-  if (toNegate.length === 0) return false;
-  if (!isClosedSystem(parsed, trialValues, readMoney)) return false;
-
-  const nonZero = [...trialValues.values()].filter((v) => !v.isZero());
-  if (nonZero.length > 0 && nonZero.every((v) => v.isNegative()) && hasPositiveMoneyOutsideBrackets(parsed.sourceText)) {
+  const nonZero = [...collected.trialValues.values()].filter((v) => !v.isZero());
+  if (
+    nonZero.length > 0 &&
+    nonZero.every((v) => v.isNegative()) &&
+    hasPositiveMoneyOutsideBrackets(parsed.sourceText)
+  ) {
     return false;
   }
 
-  for (const { slot, origText } of toNegate) {
+  for (const { slot, origText } of collected.toNegate) {
     if (!marks.repaired.has(slot.path)) marks.repaired.set(slot.path, origText);
     marks.signed.add(slot.path);
     slot.set({ text: `(${origText.trim()})` });

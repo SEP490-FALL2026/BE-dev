@@ -81,33 +81,27 @@ function moneyRows(raw: InvoiceParsedV2['lines'][number], sourceText: string) {
     const allAmounts = moneyMatches(source, raw.amount?.text.trim());
     const prices = allPrices.filter((m) => m.index >= after);
     const amounts = allAmounts.filter((m) => m.index >= after);
-    const quantities = raw.quantity?.text.trim()
-      ? [...source.matchAll(numberPattern(raw.quantity.text.trim()))]
-      : [];
+    const quantities = raw.quantity?.text.trim() ? [...source.matchAll(numberPattern(raw.quantity.text.trim()))] : [];
     // shortcut: wrapped rows have no same-line money evidence; keep their existing review behavior.
     return prices.length || amounts.length ? [{ prices, amounts, allPrices, allAmounts, quantities }] : [];
   });
 }
+
+const verifiedValue = (r: Reading): string | null => (r.status === 'VERIFIED' ? r.value : null);
 
 function hasMultiplicationProof(
   raw: InvoiceParsedV2['lines'][number],
   line: MoneyLine,
   rows: ReadonlyArray<{ allPrices: unknown[]; allAmounts: unknown[]; quantities: unknown[] }>,
 ): boolean {
-  if (
-    line.quantity.status !== 'VERIFIED' ||
-    line.unitPrice.status !== 'VERIFIED' ||
-    line.amount.status !== 'VERIFIED' ||
-    line.quantity.value === null ||
-    line.unitPrice.value === null ||
-    line.amount.value === null
-  ) {
-    return false;
-  }
+  const qty = verifiedValue(line.quantity);
+  const price = verifiedValue(line.unitPrice);
+  const amount = verifiedValue(line.amount);
+  if (qty === null || price === null || amount === null) return false;
   const rawQty = raw.quantity?.text.trim() ?? '';
   const rawPrice = raw.unitPrice?.text.trim() ?? '';
   if (!PLAIN_INT_1_TO_5.test(rawQty) || PLAIN_INT_1_TO_5.test(rawPrice)) return false;
-  if (!new Prisma.Decimal(line.quantity.value).times(line.unitPrice.value).equals(line.amount.value)) return false;
+  if (!new Prisma.Decimal(qty).times(price).equals(amount)) return false;
   return rows.some((row) => row.quantities.length > 0 && row.allPrices.length > 0 && row.allAmounts.length > 0);
 }
 
@@ -140,6 +134,21 @@ export function applyMoneyRoleEvidence(
 
 export const AGGREGATE_TAX_LABEL =
   /(?<![\p{L}\p{N}])(?:tong thue|tong tien thue|cong tien thue|tong cong thue|total tax|tax total|vat total|total vat)(?![\p{L}\p{N}])/u;
+
+export function minorStepOf(currency: string | null): Prisma.Decimal {
+  if (!currency) return new Prisma.Decimal('0.01');
+  try {
+    const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+    return new Prisma.Decimal(10).pow(-(digits ?? 2));
+  } catch {
+    return new Prisma.Decimal('0.01');
+  }
+}
+
+export function taxSumOf(taxLines: ReadonlyArray<{ amount: { value: string | null } }>): Prisma.Decimal | null {
+  if (taxLines.length === 0 || taxLines.some((t) => t.amount.value === null)) return null;
+  return taxLines.reduce((sum, t) => sum.plus(t.amount.value!), new Prisma.Decimal(0));
+}
 
 export function removeAggregateTaxLine<T extends { label: { value: string | null }; amount: { value: string | null } }>(
   taxLines: T[],

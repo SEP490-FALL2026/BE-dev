@@ -12,8 +12,10 @@ import {
 import {
   applyMoneyRoleEvidence,
   hasNegativeOccurrence,
+  minorStepOf,
   numberPattern,
   removeAggregateTaxLine,
+  taxSumOf,
 } from './invoice-money-role.policy';
 import { numberOf, stripSign, vndGroupedNumberOf, type InvoiceLocale } from './invoice-number.policy';
 import { taxLabelOf } from './invoice-tax-label.policy';
@@ -171,21 +173,6 @@ export type MappedInvoice = Fields & {
 };
 type Check = z.output<typeof checkSchema>;
 type Money = { subtotal: Field; tax: Field; total: Field };
-
-function minorStepOf(currency: string | null): Prisma.Decimal {
-  if (!currency) return new Prisma.Decimal('0.01');
-  try {
-    const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
-    return new Prisma.Decimal(10).pow(-(digits ?? 2));
-  } catch {
-    return new Prisma.Decimal('0.01');
-  }
-}
-
-function taxSumOf(taxLines: TaxLine[]): Prisma.Decimal | null {
-  if (taxLines.length === 0 || taxLines.some((t) => t.amount.value === null)) return null;
-  return taxLines.reduce((sum, t) => sum.plus(t.amount.value!), new Prisma.Decimal(0));
-}
 
 function taxChecksOf(
   taxLines: TaxLine[],
@@ -457,6 +444,29 @@ function downgradeField(path: string, field: Field, marks: RepairedInvoice): Fie
   return field;
 }
 
+function buildMappedFields(
+  lines: Line[],
+  currency: Field,
+  amounts: Money,
+  date: Field,
+  checks: Check[],
+  vendorInvoiceNumber: Field,
+): Fields['fields'] {
+  return {
+    ...emptyInvoice().fields,
+    vendorInvoiceNumber,
+    issuedOn: checks.includes('FUTURE_ISSUE_DATE') ? checkOf('FUTURE_DATE', date.value) : date,
+    servicePeriodMonth: lines.length === 1 ? lines[0].period : missing,
+    quantity: singleLineField(lines, (l) => l.quantity),
+    unitPriceOriginal: singleLineField(lines, (l) => l.unitPrice),
+    currency,
+    subtotal: amounts.subtotal,
+    total: amounts.total,
+    netAmount: netAmountOf(currency, amounts.subtotal, checks),
+    taxTotal: amounts.tax,
+  };
+}
+
 export function mapInvoice(
   input: Parsed,
   locale: InvoiceLocale,
@@ -467,15 +477,14 @@ export function mapInvoice(
   const allowGrouped =
     (rawCurrency.value === null || rawCurrency.value === 'VND') &&
     !hasDeclaredNonVndCurrency(input.sourceText, currencyCodes);
-  const readMoney = buildMoneyReader(input.sourceText, locale, verifiedVnd, allowGrouped);
-  const repairResult = repairInvoice(input, readMoney);
+  const repairResult = repairInvoice(input, buildMoneyReader(input.sourceText, locale, verifiedVnd, allowGrouped));
   const { parsed, repaired, cleaned } = repairResult;
+  const { header } = parsed;
   const review = (f: Field): Field =>
     textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
   const downgrade = (path: string, field: Field): Field => downgradeField(path, field, repairResult);
   const read = (span: { text: string } | null, kind: Kind) =>
     review(spanToValue(span, kind, locale, parsed.sourceText));
-  const { header } = parsed;
   const currency = review(rawCurrency);
   let signConflict = false;
   const money = createMoneyReader(parsed.sourceText, locale, verifiedVnd, allowGrouped, review, () => {
@@ -488,28 +497,19 @@ export function mapInvoice(
   };
   const lines = mapLines(parsed, read, money, downgrade, cleaned);
   const taxLines = mapTaxLines(header, locale, amounts.tax.value, read, money, downgrade);
-  if (amounts.tax.status === 'VERIFIED' && amounts.tax.value !== null) {
-    if (shouldDowngradeTaxTotal(amounts.tax.value, taxLines, parsed.sourceText, header)) {
-      amounts.tax = checkOf('AMBIGUOUS', amounts.tax.value);
-    }
+  if (
+    amounts.tax.status === 'VERIFIED' &&
+    amounts.tax.value !== null &&
+    shouldDowngradeTaxTotal(amounts.tax.value, taxLines, parsed.sourceText, header)
+  ) {
+    amounts.tax = checkOf('AMBIGUOUS', amounts.tax.value);
   }
   const date = review(resolveDate(header.issuedOn, locale, parsed.sourceText));
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
   const repairs = [...repaired.entries()].map(([path, text]) => ({ path, text }));
+  const vendorNo = review(verifyInvoiceNumber(header.vendorInvoiceNumber, locale, parsed.sourceText));
   return {
-    fields: {
-      ...emptyInvoice().fields,
-      vendorInvoiceNumber: review(verifyInvoiceNumber(header.vendorInvoiceNumber, locale, parsed.sourceText)),
-      issuedOn: checks.includes('FUTURE_ISSUE_DATE') ? checkOf('FUTURE_DATE', date.value) : date,
-      servicePeriodMonth: lines.length === 1 ? lines[0].period : missing,
-      quantity: singleLineField(lines, (l) => l.quantity),
-      unitPriceOriginal: singleLineField(lines, (l) => l.unitPrice),
-      currency,
-      subtotal: amounts.subtotal,
-      total: amounts.total,
-      netAmount: netAmountOf(currency, amounts.subtotal, checks),
-      taxTotal: amounts.tax,
-    },
+    fields: buildMappedFields(lines, currency, amounts, date, checks, vendorNo),
     checks,
     lines,
     taxLines,

@@ -25,12 +25,7 @@ function recordRepair(repaired: Map<string, string | null>, path: string, origin
   if (!repaired.has(path)) repaired.set(path, original);
 }
 
-function recordCleaned(
-  marks: RepairMarks,
-  path: string,
-  original: string,
-  protectedPaths: ReadonlySet<string>,
-): void {
+function recordCleaned(marks: RepairMarks, path: string, original: string, protectedPaths: ReadonlySet<string>): void {
   if (!protectedPaths.has(path) && !marks.cleaned.has(path)) {
     marks.cleaned.set(path, original);
   }
@@ -134,11 +129,7 @@ function linePrintsOwnPeriod(nonEmptyRows: readonly string[], line: InvoiceParse
   });
 }
 
-function applyRule4CopiedPeriod(
-  lines: InvoiceParsedV2['lines'],
-  sourceText: string,
-  marks: RepairMarks,
-): void {
+function applyRule4CopiedPeriod(lines: InvoiceParsedV2['lines'], sourceText: string, marks: RepairMarks): void {
   if (lines.length < 2) return;
   const periods = lines.map((l) => (l.period?.text ? periodOf(l.period.text.trim()) : null));
   if (periods[0] === null || periods.some((p) => p !== periods[0])) return;
