@@ -13,12 +13,17 @@ on:
         required: false
         default: dev
         type: string
+      rollover_probes_only:
+        description: Run only the #141 monetary regression probes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   integration:
+    if: ${{ !inputs.rollover_probes_only }}
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     strategy:
@@ -91,6 +96,7 @@ jobs:
           if-no-files-found: ignore
 
   integration-inband:
+    if: ${{ !inputs.rollover_probes_only }}
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
@@ -154,6 +160,7 @@ jobs:
           if-no-files-found: ignore
 
   integration-release-clock:
+    if: ${{ !inputs.rollover_probes_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     services:
@@ -203,6 +210,7 @@ jobs:
           if-no-files-found: ignore
 
   flows:
+    if: ${{ !inputs.rollover_probes_only }}
     runs-on: ubuntu-latest
     # The five main flows through the real API on the demo dataset (`pnpm test:flows`): about 1 min 40 s on a development machine, with
     # the migration of one template and the seed through the routes inside it. A 2 vCPU runner is slower; 20 minutes until real runs give
@@ -274,9 +282,16 @@ jobs:
           postgres: ${{ job.services.postgres.id }}
 
       - name: Run targeted mutation tests
+        if: ${{ !inputs.rollover_probes_only }}
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:mutation
+
+      - name: Prove the #141 monetary regressions are detected
+        if: inputs.rollover_probes_only
+        env:
+          TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
+        run: node test/config/run-january-mutations.mjs
 
       - name: Restore the runner clock
         if: always()
