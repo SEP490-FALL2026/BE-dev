@@ -250,6 +250,13 @@ export function invoiceBody(
   return { ...invoiceLink(ctx, spec, subscriptionLineIds), ...invoiceFields(ctx, spec, documentId) };
 }
 
+function invoiceUnitPriceText(
+  unitPriceOriginal: { amount: string } | undefined,
+  multi: ReturnType<typeof multiLineBreakdown>,
+): string {
+  return unitPriceOriginal?.amount ?? multi?.unitPrice.toString() ?? '0';
+}
+
 /** The PDF of the invoice: a full Vietnamese VAT invoice from the fictitious reseller matching DB figures. */
 async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInvoice): Promise<string> {
   const fields = invoiceFields(ctx, spec, '');
@@ -275,7 +282,7 @@ async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInv
     issuedOn: fields.issuedOn,
     servicePeriodMonth: fields.servicePeriodMonth,
     quantity: fields.quantity,
-    unitPrice: fields.unitPriceOriginal?.amount ?? multi?.unitPrice.toString() ?? '0',
+    unitPrice: invoiceUnitPriceText(fields.unitPriceOriginal, multi),
     netAmount: fields.netAmount.amount,
     ...(multi ? { items: multi.items } : {}),
     ...(page ? { marker: page.marker, pageRows: page.rows } : {}),

@@ -422,7 +422,7 @@ describe('purchase invoice subscription billing (integration; SPEC M1)', () => {
     try {
       subJ = await createSingleSub({
         startDate: dateOf(1, 15),
-        endDate: `${Number(dateOf(1, 1).slice(0, 4)) + 1}-01-14`,
+        endDate: `${Number(dateOf(1, 1).slice(0, 4)) + 1}-01-15`,
         qty: 10,
       });
       await addLedgerPurchase(subJ.standardLineId, 2, dateOf(11, 5));
@@ -439,7 +439,7 @@ describe('purchase invoice subscription billing (integration; SPEC M1)', () => {
 
       subP = await createSingleSub({
         startDate: dateOf(1, 15),
-        endDate: `${Number(dateOf(1, 1).slice(0, 4)) + 1}-01-14`,
+        endDate: `${Number(dateOf(1, 1).slice(0, 4)) + 1}-01-15`,
         qty: 10,
       });
       await addLedgerPurchase(subP.standardLineId, -2, dateOf(11, 15));

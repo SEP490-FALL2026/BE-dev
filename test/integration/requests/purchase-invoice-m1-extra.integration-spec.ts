@@ -398,8 +398,8 @@ describe('purchase invoice subscription billing extra (integration; SPEC M1)', (
         lines: [{ planId: stdPlanId, monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 5 }],
       });
       await h.ctx.sql.query(
-        `UPDATE subscriptions SET seat_counting = 'MEMBERS', commitment_term_months = 1 WHERE id = $1::uuid`,
-        [memberSubId],
+        `UPDATE subscriptions SET seat_counting = 'MEMBERS', commitment_term_months = 1, renewal_date = $2::date WHERE id = $1::uuid`,
+        [memberSubId, `${testYear() + 1}-01-05`],
       );
       const memberLineId = (await lineIdsOf(memberSubId)).get(stdPlanId) ?? '';
       await h.ctx.sql.query(

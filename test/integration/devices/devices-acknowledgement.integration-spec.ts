@@ -134,7 +134,7 @@ describe('the notice, the signed BM-06 and the acknowledgement of the holder (in
     const lan1 = await h.active(lan, notice);
     const lan2 = await h.active(lan, notice);
     // Minh giữ máy không cài bộ thu thập.
-    await h.registered(minh.employeeId);
+    await h.registered(minh.employeeId, { collectorInstalled: false });
     // Tú giữ máy có bộ thu thập nhưng đã dừng thu.
     const tuMachine = await h.active(tu, notice);
     await sql().query(

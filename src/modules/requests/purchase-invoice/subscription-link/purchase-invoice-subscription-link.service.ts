@@ -91,7 +91,7 @@ export class PurchaseInvoiceSubscriptionLinkService {
 
     const vendorId = await this.catalog.getPlanVendorId(period.planId, tx);
     if (vendorId === null) throw new PurchaseInvoiceRefusedError('NO_VENDOR');
-    const purchase = await this.validateSeatPurchaseLink(subscriptionId, seatPurchaseId, tx);
+    await this.validateSeatPurchaseLink(subscriptionId, seatPurchaseId, tx);
     if (seatPurchaseId === null) {
       await this.validateLineSelection(subscriptionId, serviceMonth, subscriptionLineIds, tx);
     }
