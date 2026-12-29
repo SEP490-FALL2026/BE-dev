@@ -4,7 +4,7 @@ import {
   RateOutOfRangeError,
   RateScaleExceededError,
 } from '../../../../core/money/money.errors';
-import { formatRate, parseRate } from './subscription-rate.policy';
+import { formatRate, parseRate } from './subscription-price.policy';
 
 describe('parseRate', () => {
   it('scales a decimal string by 10^10', () => {

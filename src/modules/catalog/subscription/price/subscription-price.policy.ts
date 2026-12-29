@@ -1,15 +1,40 @@
 import type { BusinessDate } from '../../../../core/business-date';
 import { DONG, type Money } from '../../../../core/money/money';
+import { RateMalformedError, RateOutOfRangeError, RateScaleExceededError } from '../../../../core/money/money.errors';
 import { SubscriptionPriceNotVndError } from '../subscription.errors';
 import type { PriceSnapshotRecord, SubscriptionRecord } from '../subscription.types';
-
-export { formatRate, parseRate } from './subscription-rate.policy';
 
 /** The one currency a unit price is entered in (`QĐ-111an`, R-4): the reporting currency of the organization is fixed to it. */
 export const PRICE_CURRENCY = DONG;
 
-/** The rate 1 of ADR-0007 (`ScaledRate`: the rate times 10^10). */
-const RATE_ONE = 10n ** 10n;
+/** An exchange rate times 10^10, held exactly (ADR-0007). */
+type ScaledRate = bigint;
+const RATE_DECIMALS = 10;
+const RATE_ONE = 10n ** BigInt(RATE_DECIMALS);
+const RATE_LIMIT_SCALED = RATE_ONE * RATE_ONE;
+const RATE_SHAPE = /^(-?)(\d{1,16})(?:\.(\d+))?$/;
+
+/** Reads a plain decimal rate with up to ten decimals and a value strictly between 0 and 10^10. */
+export function parseRate(input: string): ScaledRate {
+  const match = RATE_SHAPE.exec(input);
+  if (!match) throw new RateMalformedError();
+  const [, sign, whole, fraction = ''] = match;
+  if (fraction.length > RATE_DECIMALS) throw new RateScaleExceededError();
+
+  const magnitude = BigInt(whole + fraction.padEnd(RATE_DECIMALS, '0'));
+  if (sign === '-' || magnitude === 0n || magnitude >= RATE_LIMIT_SCALED) throw new RateOutOfRangeError();
+
+  return magnitude;
+}
+
+/** Writes a scaled rate as a plain decimal string with no exponent or trailing zeros. */
+export function formatRate(rate: ScaledRate): string {
+  const digits = rate.toString().padStart(RATE_DECIMALS + 1, '0');
+  const whole = digits.slice(0, digits.length - RATE_DECIMALS);
+  const fraction = digits.slice(digits.length - RATE_DECIMALS).replace(/0+$/, '');
+
+  return fraction === '' ? whole : `${whole}.${fraction}`;
+}
 
 /** A price is accepted only in dong. Throws SubscriptionPriceNotVndError. */
 export function assertPriceInDong(currency: string): void {
