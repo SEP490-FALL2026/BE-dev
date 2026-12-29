@@ -116,6 +116,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
       free?: number;
       inRevocation?: number;
       stillWaiting?: number;
+      isEnding?: boolean;
       openedTasks?: GrantBatchTask[];
     } = {},
   ) {
@@ -190,6 +191,7 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
     } as unknown as GrantRequestGateHook;
 
     const sharedPool = {
+      isEnding: jest.fn().mockResolvedValue(over.isEnding ?? false),
       purchaseDemandOfWorkspace: jest.fn().mockResolvedValue({
         stock: { free: over.free ?? 0, inRevocation: over.inRevocation ?? 0 },
         pendingCount: over.pendingCount ?? 2,
@@ -387,5 +389,8 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
       expect.objectContaining({ reason: 'Urgent onboarding' }),
     );
     expect(res.tasks).toEqual(opened);
+
+    const { service: ending } = build({ openTasks: [], isEnding: true });
+    await expect(ending.purchase(actor, ID_1, oneItem)).rejects.toMatchObject({ problem: 'NOT_GRANTABLE' });
   });
 });

@@ -23,7 +23,7 @@ import {
 } from '../../catalog/public/seat-ledger.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { ForwardPeriodsMovedError } from '../public/licensing.errors';
+import { ForwardPeriodsMovedError, ProvisioningSubscriptionError } from '../public/licensing.errors';
 import { ProvisioningGrantBatchService } from '../provisioning/provisioning-grant-batch.service';
 import { grantBatchItemKey, type GrantBatchItem } from '../provisioning/provisioning-task.types';
 import { ProvisioningTaskRepo } from '../provisioning/provisioning-task.repo';
@@ -145,6 +145,13 @@ export class SeatPurchaseRouteService {
     const lockedLine = await this.seatLedger.lockPeriodAndLine(tx, context.period.id, lineId);
     if (!lockedLine) throw new SeatPurchaseLineNotFoundError();
 
+    if (
+      waitingItems.length > 0 &&
+      context.period.status === 'ACTIVE' &&
+      (await this.sharedPool.isEnding(tx, context.period.id))
+    ) {
+      throw new ProvisioningSubscriptionError('NOT_GRANTABLE');
+    }
     this.assertSingleLineDates(context, lockedLine, input, today, waitingItems.length > 0);
     await this.assertSingleLineItems(tx, {
       allItems: input.items,
