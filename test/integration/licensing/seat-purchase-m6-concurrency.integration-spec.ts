@@ -139,7 +139,12 @@ describe('Mid-term seat upgrade concurrency (SPEC M6 VD-M6k, real PostgreSQL)', 
           await h.grant({ requestId: stdReq, subscriptionId }).expect(201),
         ).task;
         await h.claim(opened.id).expect(200);
-        await h.complete(opened.id, { evidence: 'Seeded standard' }).expect(200);
+        const provDoc = await insertPendingEvidence(h.ctx.sql, {
+          organizationId: h.seed.organizationId,
+          appUserId: h.it1.appUserId,
+          purpose: 'PROVISIONING_EVIDENCE',
+        });
+        await h.complete(opened.id, { evidence: 'Seeded standard', evidenceDocumentIds: [provDoc] }).expect(200);
         holders.push({ person, stdAsgId: opened.assignmentId });
       }
     });

@@ -116,6 +116,13 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       purpose: 'SEAT_CHANGE_EVIDENCE',
     });
 
+  const provDocId = () =>
+    insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'PROVISIONING_EVIDENCE',
+    });
+
   const createSub = async (
     opts: {
       startDate?: string;
@@ -217,7 +224,7 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       await h.grant({ requestId, subscriptionId }).expect(201),
     ).task;
     await h.claim(opened.id).expect(200);
-    await h.complete(opened.id, { evidence: 'Provisioned' }).expect(200);
+    await h.complete(opened.id, { evidence: 'Provisioned', evidenceDocumentIds: [await provDocId()] }).expect(200);
     return opened;
   };
 
@@ -304,6 +311,14 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
         ...body,
       })
       .expect(201);
+
+  const invoiceDetailOf = async (purchaseInvoiceId: string): Promise<PurchaseInvoiceDetailWire> => {
+    const res = await request(h.server())
+      .get(`/api/v1/purchase-invoices/${purchaseInvoiceId}`)
+      .set(h.as(h.finance))
+      .expect(200);
+    return (res.body as { data: PurchaseInvoiceDetailWire }).data;
+  };
 
   const casesOf = async (purchaseInvoiceId: string) =>
     (
@@ -400,7 +415,7 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       const taskRow = (
         await h.ctx.sql.query<{ status: string; evidence: string | null; doc_count: number }>(
           `SELECT pt.status::text, pt.evidence,
-                  (SELECT count(*) FROM provisioning_task_documents d WHERE d.task_id = pt.id)::int AS doc_count
+                  (SELECT count(*) FROM document_attachments d WHERE d.provisioning_task_id = pt.id)::int AS doc_count
              FROM provisioning_tasks pt WHERE pt.id = $1`,
           [wire.tasks[0].taskId],
         )
@@ -448,9 +463,9 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       });
       const spData = (spInv.body as { data: PurchaseInvoiceDetailWire }).data;
       expect(spData.matchResult).toBe('MATCHED');
-      expect(spData.poolExpected).toEqual({ amount: '150000', currency: 'VND' });
       expect(spData.flags).not.toContain('OVER_APPROVED');
       await signPurchaseInvoice(h, spData.id, h.finance).then((r) => expect(r.status).toBe(201));
+      expect((await invoiceDetailOf(spData.id)).poolExpected).toEqual({ amount: '150000', currency: 'VND' });
       expect(await casesOf(spData.id)).toEqual([]);
     });
 
@@ -464,8 +479,8 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       });
       const decData = (decInv.body as { data: PurchaseInvoiceDetailWire }).data;
       expect(decData.matchResult).toBe('MATCHED');
-      expect(decData.poolExpected).toEqual({ amount: '2800000', currency: 'VND' });
       await signPurchaseInvoice(h, decData.id, h.finance).then((r) => expect(r.status).toBe(201));
+      expect((await invoiceDetailOf(decData.id)).poolExpected).toEqual({ amount: '2800000', currency: 'VND' });
       expect(await casesOf(decData.id)).toEqual([]);
     });
   });
@@ -499,8 +514,8 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       });
       const data = (inv.body as { data: PurchaseInvoiceDetailWire }).data;
       expect(data.flags).toContain('OVER_APPROVED');
-      expect(data.poolExpected).toEqual({ amount: '150000', currency: 'VND' });
       await signPurchaseInvoice(h, data.id, h.finance).then((r) => expect(r.status).toBe(201));
+      expect((await invoiceDetailOf(data.id)).poolExpected).toEqual({ amount: '150000', currency: 'VND' });
       const cases = await casesOf(data.id);
       expect(cases).toHaveLength(1);
       expect(cases[0].mismatches).toContain('EXPECTED_AMOUNT');
@@ -534,9 +549,9 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       });
       const data = (decInv.body as { data: PurchaseInvoiceDetailWire }).data;
       expect(data.matchResult).toBe('MATCHED');
-      expect(data.poolExpected).toEqual({ amount: '2950000', currency: 'VND' });
       expect(data.flags).toContain('OVER_APPROVED');
       await signPurchaseInvoice(h, data.id, h.finance).then((r) => expect(r.status).toBe(201));
+      expect((await invoiceDetailOf(data.id)).poolExpected).toEqual({ amount: '2950000', currency: 'VND' });
       expect(await casesOf(data.id)).toEqual([]);
     });
   });
@@ -689,10 +704,10 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
         },
         NOV_18,
       );
-      expect((inv.body as { data: PurchaseInvoiceDetailWire }).data.poolExpected).toEqual({
-        amount: '150000',
-        currency: 'VND',
-      });
+      const invData = (inv.body as { data: PurchaseInvoiceDetailWire }).data;
+      expect(invData.matchResult).toBe('MATCHED');
+      await signPurchaseInvoice(h, invData.id, h.finance).then((r) => expect(r.status).toBe(201));
+      expect((await invoiceDetailOf(invData.id)).poolExpected).toEqual({ amount: '150000', currency: 'VND' });
     });
   });
 
@@ -726,8 +741,8 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       );
       const data = (inv.body as { data: PurchaseInvoiceDetailWire }).data;
       expect(data.matchResult).toBe('MATCHED');
-      expect(data.poolExpected).toEqual({ amount: '2800000', currency: 'VND' });
       await signPurchaseInvoice(h, data.id, h.finance).then((r) => expect(r.status).toBe(201));
+      expect((await invoiceDetailOf(data.id)).poolExpected).toEqual({ amount: '2800000', currency: 'VND' });
       expect(await casesOf(data.id)).toEqual([]);
     });
   });
