@@ -31,11 +31,11 @@ export class UnpaidLotsService {
   async lotCoverage(
     lotIds: readonly string[],
     tx?: DbTx,
-  ): Promise<{ existingIds: Set<string>; coveredIds: Set<string>; lots: Map<string, LicenseLotView> }> {
+  ): Promise<{ coveredIds: Set<string>; lots: Map<string, LicenseLotView> }> {
     const lots = await this.lots.findLotsByIds(lotIds, tx);
     const coveredIds = await this.repo.coveredLotIds([...lots.values()], tx);
 
-    return { existingIds: new Set(lots.keys()), coveredIds, lots };
+    return { coveredIds, lots };
   }
 
   async unpaidLots(today: BusinessDate, tx?: DbTx): Promise<UnpaidLot[]> {
