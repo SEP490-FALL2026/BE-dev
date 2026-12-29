@@ -198,11 +198,11 @@ export class SpendStepRepo {
     return { rows, total };
   }
 
-  /** All open spend steps assigned to `employeeId`, oldest assigned first, for the spending-approver dashboard. */
+  /** All open spend steps assigned to `employeeId`, oldest created first (matching `pageOpenSpendOf`). */
   async openSpendOverview(employeeId: string) {
     return this.prisma.accessRequestStep.findMany({
       where: openSpendWhere(employeeId),
-      orderBy: [{ assignedAt: 'asc' }, { id: 'asc' }],
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: {
         id: true,
         requestId: true,

@@ -231,8 +231,8 @@ export class AiUsageRepo {
       from: BusinessDate;
       to: BusinessDate;
     },
-  ): Promise<number> {
-    if (input.registrationIds.length === 0) return 0;
+  ): Promise<{ deletedCount: number; affectedRegistrationIds: string[] }> {
+    if (input.registrationIds.length === 0) return { deletedCount: 0, affectedRegistrationIds: [] };
     const locked = await tx.$queryRaw<{ id: string }[]>`
       SELECT id
         FROM ai_usage_days
@@ -242,13 +242,16 @@ export class AiUsageRepo {
          AND usage_date <= ${input.to}::date
        ORDER BY registration_id, tool, usage_date
        FOR UPDATE`;
-    if (locked.length === 0) return 0;
-    const deleted = await tx.$queryRaw<{ id: string }[]>`
+    if (locked.length === 0) return { deletedCount: 0, affectedRegistrationIds: [] };
+    const deleted = await tx.$queryRaw<{ id: string; registration_id: string }[]>`
       DELETE FROM ai_usage_days
        WHERE id = ANY(${locked.map((row) => row.id)}::uuid[])
-       RETURNING id`;
+       RETURNING id, registration_id`;
 
-    return deleted.length;
+    return {
+      deletedCount: deleted.length,
+      affectedRegistrationIds: [...new Set(deleted.map((row) => row.registration_id))],
+    };
   }
 
   /** All collected usage days across `registrationIds`, oldest first. */

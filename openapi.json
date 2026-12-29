@@ -89153,7 +89153,7 @@
         },
         "responses": {
           "200": {
-            "description": "Deletes the device collector usage days (and cascaded per-account rows) for the given tool in [from, to] within acting IT Admin authority. Deleted days usually remain empty; they may reappear only if the collector resends them under SPEC-5A §3.4 / SPEC-DOT-5 §6.",
+            "description": "Deletes the device collector usage days (and cascaded per-account rows) for the given tool in [from, to] (maximum 366 days inclusive, from <= to) within acting IT Admin authority. Deleted days usually remain empty; they may reappear only if the collector resends them under SPEC-5A §3.4 / SPEC-DOT-5 §6.",
             "content": {
               "application/json": {
                 "schema": {
@@ -89314,7 +89314,7 @@
             }
           },
           "422": {
-            "description": "The device id or correction request body is invalid (VALIDATION_ERROR).",
+            "description": "The device id or correction request body is invalid, including from > to or a range exceeding 366 days inclusive (VALIDATION_ERROR).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -131107,7 +131107,7 @@
         "responses": {
           "200": {
             "description": "The caller personal data exported as a downloadable JSON file.",
-            "content": { "application/octet-stream": { "schema": { "type": "string", "format": "binary" } } }
+            "content": { "application/json": { "schema": { "type": "string", "format": "binary" } } }
           },
           "401": {
             "description": "Authentication is required or the token is no longer valid.",
@@ -180423,7 +180423,8 @@
                 },
                 "required": ["year", "ratioBp", "departmentMinor", "withoutCostCenterMinor", "poolMinor"],
                 "additionalProperties": false,
-                "description": "KPI-1 (department-attributed software spend ratio in basis points, floored) with annual P/C/K minor amounts in reporting currency; ratioBp is null when P+C+K=0."
+                "description": "KPI-1 (department-attributed software spend ratio in basis points, floored) with annual P/C/K minor amounts in reporting currency; ratioBp is null when P+C+K=0, and kpi1 is null when the year mixes or uses non-reporting currencies.",
+                "nullable": true
               },
               "sections": {
                 "type": "object",

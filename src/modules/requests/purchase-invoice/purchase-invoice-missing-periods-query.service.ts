@@ -391,10 +391,9 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     tx?: DbTx,
   ): Promise<void> {
     const lotIds = [...new Set(keys.map((k) => k.subjectId))];
-    const { existingIds, coveredIds, lots } = await this.coverage.lotCoverage(lotIds, tx);
+    const { coveredIds, lots } = await this.coverage.lotCoverage(lotIds, tx);
     for (const key of keys) {
-      const lot = lots?.get(key.subjectId) ?? (existingIds.has(key.subjectId) ? { unitPriceMinor: 1n } : undefined);
-      states.set(invoicePeriodKeyOf(key), lotInvoiceStateOf(lot, coveredIds.has(key.subjectId)));
+      states.set(invoicePeriodKeyOf(key), lotInvoiceStateOf(lots.get(key.subjectId), coveredIds.has(key.subjectId)));
     }
   }
 

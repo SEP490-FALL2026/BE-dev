@@ -160,17 +160,23 @@ export class MyRequestsRepo {
         requesterEmployeeId: true,
         businessReason: true,
         submittedAt: true,
+        lines: {
+          where: { employeeId },
+          select: { state: true },
+          take: 1,
+        },
       },
       orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
     });
 
     return rows.map((row) => {
       const isRequester = row.requesterEmployeeId === employeeId;
+      const myLineState = row.type === 'GROUP_GRANT' ? row.lines[0]?.state : undefined;
       return {
         id: row.id,
         type: row.type,
         planId: row.planId,
-        state: row.state,
+        state: myLineState ?? row.state,
         submittedAt: row.submittedAt!.toISOString(),
         myRole: isRequester ? 'REQUESTER' : 'BENEFICIARY',
         businessReason: isRequester ? row.businessReason : null,

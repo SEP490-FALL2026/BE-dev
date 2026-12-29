@@ -1,6 +1,6 @@
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import { effectiveReserveOf } from '../budget/budget.policy';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { pageOf } from '../../../core/application/pagination';
 import { BudgetFactsService, type MoneyView } from '../budget/budget-facts.service';
 import { SeatMonthRepo } from '../seat-month/seat-month.repo';
@@ -28,6 +28,8 @@ interface SummarySums {
 /** Finance and the spending approver read the same table and totals, including commitment-only years. */
 @Injectable()
 export class BudgetTableViewService {
+  private readonly logger = new Logger(BudgetTableViewService.name);
+
   constructor(
     private readonly repo: BudgetViewRepo,
     private readonly numbers: BudgetViewNumbersService,
@@ -94,15 +96,19 @@ export class BudgetTableViewService {
     };
   }
 
-  /** Annual software spend split (P, C, K) shared between Finance budget summary and Super Admin KPI-1 (`SPEC-D6-I` I6). */
+  /** Annual software spend split (P, C, K) shared between Finance budget summary and Super Admin KPI-1 (`SPEC-D6-I` I6). Returns null (and logs) on mixed/non-reporting currency. */
   async softwareSpendSplitOf(year: number): Promise<{
     departmentMinor: bigint;
     withoutCostCenterMinor: bigint;
     poolMinor: bigint;
-  }> {
+  } | null> {
     const { sums, cycle, company, lines } = await this.loadYearFigures(year);
-    if (sums.size > 1 || (sums.size === 1 && cycle !== null && !sums.has(cycle.currency))) {
-      throw new Error(`Budget year ${year} mixes or uses non-reporting currencies.`);
+    const reportingCurrency = cycle?.currency ?? (await this.facts.reportingCurrency());
+    if (sums.size > 1 || (sums.size === 1 && !sums.has(reportingCurrency))) {
+      this.logger.warn(
+        `KPI-1 unavailable for budget year ${year}: mixed or non-reporting currency (${[...sums.keys()].join(', ')}; expected ${reportingCurrency}).`,
+      );
+      return null;
     }
     const departmentMinor = sums.size === 0 ? 0n : [...sums.values()][0].spent;
 

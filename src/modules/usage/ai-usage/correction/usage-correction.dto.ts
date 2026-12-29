@@ -18,7 +18,7 @@ export const usageCorrectionBodySchema = z
     message: 'from must not be after to',
     path: ['from'],
   })
-  .refine((body) => body.to <= addDays(body.from, MAX_CORRECTION_RANGE_DAYS), {
+  .refine((body) => body.to <= addDays(body.from, MAX_CORRECTION_RANGE_DAYS - 1), {
     message: 'date range must not exceed 366 days',
     path: ['to'],
   });

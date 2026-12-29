@@ -198,6 +198,12 @@ describe('Slice H4: invoice discrepancy closure evidence & authorization (integr
       .set(h.as(h.finance))
       .expect(404);
     expect((finCross.body as { error: { code: string } }).error.code).toBe(missingCode);
+    const superAdminRefused = await request(h.server())
+      .post(`/api/v1/evidence-files/${doc1}/links`)
+      .query({ ownerKind: 'INVOICE_DISCREPANCY', ownerId: case1 })
+      .set('Authorization', `Bearer ${h.admin}`)
+      .expect(404);
+    expect((superAdminRefused.body as { error: { code: string } }).error.code).toBe(missingCode);
     const auditCountAfter = Number(
       (
         await h.ctx.sql.query<{ n: string }>(
