@@ -1,6 +1,6 @@
 # PLAN Đợt 6
 
-- **Bản:** 0.11 (26/12/2026), theo [SPEC-D6.md](SPEC-D6.md) 0.12. Mục 1 và 1a áp cho **mọi** lát; phần còn lại chỉ gồm lát A–D, các lát E–L, T có SPEC và PLAN riêng. Tên tệp và số đếm lấy ở `origin/dev` `f40d30661`.
+- **Bản:** 0.12 (29/12/2026: thêm mục 1c, đổi việc của Neon ở 1a), theo [SPEC-D6.md](SPEC-D6.md) 0.12. Mục 1 và 1a áp cho **mọi** lát; phần còn lại chỉ gồm lát A–D, các lát E–L, T có SPEC và PLAN riêng. Tên tệp và số đếm lấy ở `origin/dev` `f40d30661`.
 
 ## 0. Soát lại lúc bắt đầu mỗi lát A, B, C (coder)
 
@@ -52,7 +52,7 @@ Mỗi cột làm nối tiếp từ trên xuống. Chia để hai người không
 | 3 | F (tiền, ngân sách) | H1, H3, H4, H5 (hóa đơn) — khi F đã vào `int/d6-dev` |
 | 4 | I1, I2 (workspace); I3 khi 5B đã vào `int/d6-dev` | B (tách API hóa đơn) |
 | 5 | L (seed, test, việc vặt), trừ #141 | T (Tool, repo Tool-SEP) |
-| 6 | A (tách API cấp, thu hồi) | **M** (năm chỗ lệch nghiệp vụ; M6 nâng loại ghế là gói sau, [SPEC-D6-M](SPEC-D6-M.md)) sau lượt R2; rồi H2, K khi AI Gói 4 đã vào `dev` (`D26-3`, `D29-7`) |
+| 6 | A (tách API cấp, thu hồi) | Hai chat song song (`D29-21`). **Chat Đợt 6:** gộp `dev` (mục 1c) → **M** ([SPEC-D6-M](SPEC-D6-M.md)) → **M6** ([SPEC-D6-M6](SPEC-D6-M6.md)). **Chat AI:** Hóa đơn 90 %, chặn chèn lệnh, **K** trên `feat/ai-90` từ `dev`; Phân tích v5 ở AI-module; cuối cùng **H2** trên `int/d6` |
 | 7 | C (tách API thuê bao, gia hạn) | |
 | 8 | D: D2, D3, D4 ngay sau C; D1, D5 khi B đã vào `int/d6` | |
 | 9 | E1, rồi E2 — khi H (trừ H2), I4, I6, I7, J đã ở `int/d6-dev` và đã gộp sang `int/d6`; A → D đã ở `int/d6` | |
@@ -61,8 +61,19 @@ Mỗi cột làm nối tiếp từ trên xuống. Chia để hai người không
 - **Phải chờ người kia** ⟹ làm lát kế trong cột của mình mà không cần chờ, rồi quay lại. Không lấy việc ở cột người kia.
 - G trước A: cả hai sửa `revocation-completion/`. I1 trước A: cả hai sửa đường cấp seat. F trước H: cùng `requests/`. H trước B: cùng `purchase-invoice/`. Chỉ F sửa `requests/grant/seat-release.service.ts`.
 - #141 phải xong trước **01/01/2027**, nếu không CI đỏ hàng loạt. Nhánh này tách từ `origin/dev`, gộp vào `int/d6-dev`; xong thì báo Owner ngay để điều phối review và đưa vào `dev` sớm.
-- H2 làm **sau B**, trên `int/d6`, vì phải nối vào controller mới của B. K trên `int/d6-dev`. Hết việc khác mà Gói 4 chưa vào `dev` ⟹ dừng, báo Owner.
+- H2 làm **sau B, sau mục 1c và sau M1**, trên `int/d6`. K trên `feat/ai-90` từ `origin/dev`, vào `dev` cùng gói Hóa đơn AI (`D29-21`).
 - I4: code và gộp bình thường. Bản Tool Đợt 5 phải phát hành **trước** khi mở PR `int/d6-dev` vào `dev`, vì Tool cũ dừng cả lượt gửi khi gặp mã từ chối mới; điều phối ghi số phiên bản Tool vào mô tả PR.
+
+## 1c. Đưa `dev` vào hai nhánh gộp (29/12, Neon, chat Đợt 6, làm đầu tiên)
+
+`dev` hơn hai nhánh gộp đúng hai thứ: AI Gói 4 và tài liệu. Máy chủ 5B hai nhánh đã có, nhưng `dev` nhận 5B bằng một commit gộp nên Git báo xung đột 15 tệp. Điều phối đã thử `git merge-tree -X ours` ngày 29/12: ngoài `docs/` và `src/modules/ai-assist/`, kết quả chỉ thêm `merged-migrations.txt` một dòng, năm tệp `test/fixtures/ai-g4-fix/` và hai spec `test/integration/ai-assist/`.
+
+1. Nhánh `feat/d6-sync-dev` từ `origin/int/d6-dev`; `git merge --no-ff -X ours origin/dev`.
+2. **Kiểm ngay sau khi gộp:** `git diff --stat origin/int/d6-dev HEAD -- . ':!docs' ':!src/modules/ai-assist'` chỉ ra đúng các tệp vừa kể. Có tệp khác ⟹ xem từng tệp: `dev` đã có thêm mã mới sau 29/12 thì giữ mã đó, ghi GAP (d).
+3. **Tài liệu:** trong `docs/reviews/`, lấy bản `dev` cho mọi SPEC, PLAN, `DECISIONS.md`, sổ nợ; giữ nguyên các tệp `PROGRESS-*` của hai nhánh gộp. `FE-HANDOFF.md` gộp tay: phần lát A → E lấy ở nhánh gộp, phần còn lại lấy ở `dev`, không mất dòng nào của bên nào.
+4. **Migration:** `20261231011000_licensing_capacity_at_ledger_opening` trùng mốc với `20261231011000_usage_account_days` đã vào `dev` ⟹ đổi thành `20261231011100_licensing_capacity_at_ledger_opening` (vẫn đứng trước `20261231012000_…`). Thiếu bước này thì `migration-order.gate-spec.ts` đỏ. Không đổi nội dung SQL, không đổi migration khác. Postgres cục bộ đã áp tên cũ thì tạo lại DB thử.
+5. Chạy lại generator (`openapi.json`, `docs/generated/`, `src/generated/`). `pnpm typecheck`: lát E1 đã xóa `stuckOf`, `markRunning`, `StuckInvocation` ở `int/d6`; AI Gói 4 không gọi chúng.
+6. CI đủ và nightly xanh ⟹ gộp vào `int/d6-dev`, rồi đưa `int/d6-dev` sang `int/d6` bằng nhánh `feat/d6-sync-dev-api`, kiểm như bước 2 với gốc `origin/int/d6`, CI xanh ⟹ gộp. Ghi hai SHA vào `PROGRESS-D6-M.md`, mục _Gộp dev_.
 
 ## 1b. Trần của gate (đo ở `f40d30661`)
 

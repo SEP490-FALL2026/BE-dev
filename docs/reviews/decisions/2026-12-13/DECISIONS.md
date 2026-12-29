@@ -672,5 +672,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D29-18 | _Ranking prompt_ (`NEW-13`, `bugsBE.txt`): xếp hạng câu lệnh nhân viên gõ cho AI | **Bỏ.** Muốn xếp hạng thì phải đọc nội dung câu lệnh của nhân viên, trái nguyên tắc chỉ thu số liệu tối thiểu: Tool chỉ gửi số lượt dùng, không gửi nội dung |
 | D29-19 | Phiếu báo lỗi SaaS làm chat realtime hay phiếu có trả lời (`bugsBE.txt`) | **Phiếu có trả lời**: gửi phiếu, IT nhận, sửa, trả lời và đóng trên chính phiếu; không làm chat, không cần kênh đẩy. Khớp `QĐ-82g`. FE thêm phần trao đổi, trả lời, mở lại bằng API đã có |
 | D29-20 | Lời nhắn không đổi trạng thái phiếu thì bên kia không được báo | **Thêm vào Đợt 6 lát M**, mục M4 của `SPEC-D6-M` 1.1 |
+| D29-21 | Gom việc còn lại của Neon để làm hết trong một lượt | **Ba chat:** (1) Tool R3; (2) Đợt 6: gộp `dev`, lát M gồm phiếu báo lỗi, M6; (3) AI: Hóa đơn 90 %, chặn chèn lệnh, lát K, Phân tích v5, H2. M6 làm ngay sau lát M, không chờ review, nhưng ở nhánh riêng. Lát K chuyển sang nhánh từ `dev` |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

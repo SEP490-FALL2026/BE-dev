@@ -1,7 +1,8 @@
 # PLAN Đợt 6 lát M6
 
 - **Bản:** 1.0 (29/12/2026), theo [SPEC-D6-M6](SPEC-D6-M6.md) 1.0. Readiness **Đạt**; coder soát lại tên hàm của lát M trước khi bắt đầu. Mã ở `origin/int/d6` `da12508d5`; lớp mua gộp theo [PLAN-D6-M](PLAN-D6-M.md) 1.0.
-- **Nhánh:** `feat/d6-m6-seat-upgrade`, tách từ `int/d6` sau khi lát M đã vào.
+- **Nhánh:** `feat/d6-m6-seat-upgrade`, tách từ `int/d6` sau khi lát M đã vào. Không gộp vào `int/d6` trước khi điều phối review.
+- **Việc đầu tiên:** so tên hàm PLAN lấy từ lát M (`buyForItems`, `PlannedGrantBatch`, `openTasks`, `seatsOfSelectedLines`, `existingTopUpItems`, `lockPeriods`) với mã thật. Khác tên mà cùng việc ⟹ GAP (d), dùng tên thật; khác hành vi ⟹ dừng, báo.
 
 Đường dẫn tính từ `src/modules/`.
 

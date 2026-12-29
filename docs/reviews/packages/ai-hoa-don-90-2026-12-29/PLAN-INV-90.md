@@ -1,7 +1,7 @@
 # PLAN — Hóa đơn AI đạt 90 %
 
 - **Bản:** 1.0 (29/12/2026), theo [SPEC-INV-90](SPEC-INV-90.md) 1.0. **SPEC thắng PLAN** về hành vi. Mã đọc ở `origin/dev` `80d0bea44`.
-- **Nhánh:** `feat/ai-inv-90` từ `origin/dev`, PR vào `dev`. Không phụ thuộc Đợt 6: `int/d6` chưa có AI Gói 4, và lát M không đụng `ai-assist`.
+- **Nhánh:** `feat/ai-90` từ `origin/dev`, một PR vào `dev`, chứa lần lượt: gói này, sáu test và phần chặn chèn lệnh của [PLAN-ARA-V5](../ai-phan-tich-v5-2026-12-24/PLAN-ARA-V5.md) (bước 0d, 0e), rồi [lát K](../d6-don-code-tach-api-2026-12-23/PLAN-D6-KL.md). Không phụ thuộc Đợt 6; chỗ duy nhất lát M chạm `ai-assist` là `prefill/` (M1 khoản 6), gói này không sửa tệp mã nào ở đó.
 - `I/` = `src/modules/ai-assist/invoice-reading/`.
 
 ## 1. Ràng buộc

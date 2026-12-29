@@ -148,7 +148,7 @@ Ba ca ngoài tệp dữ liệu:
 
 ## 5. Sửa công cụ đo trước cổng cuối
 
-Việc riêng của điều phối, không thuộc prompt của coder:
+Coder làm ở nhánh công cụ, cùng bước 0c của [PLAN-ARA-V5](../ai-phan-tich-v5-2026-12-24/PLAN-ARA-V5.md) mục 4; điều phối chạy và chấm:
 
 - Gắn câu trả lời theo mã lượt đọc, không theo thứ tự gọi: lượt đọc lại của mẫu bị tiêm lỗi không được lẫn sang mẫu sau.
 - Chọn lượt `vi` / `en` bằng hàm của sản phẩm (`invoiceLocale`, `canPreferSecondPass`).

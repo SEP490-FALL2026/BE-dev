@@ -2,8 +2,8 @@
 
 - **Bản:** 1.1 (29/12/2026): thêm phần _Báo lời nhắn_ ở M4 theo `D29-19`, `D29-20`; phần thêm này điều phối tự soát, chưa qua lượt soát độc lập. Bản 1.0 đã qua bốn lượt soát, readiness **Đạt** cả năm mục ([egm/33](egm/33-M-ready-0.4-opus-2026-12-29.md), tổng hợp [egm/34](egm/34-M-TONG-HOP-2026-12-29.md)): vai chính ([egm/30](egm/30-M-main-0.1-opus-2026-12-29.md)), vai nhẹ ([egm/31](egm/31-M-light-0.2-opus-2026-12-29.md)), readiness ([egm/32](egm/32-M-ready-0.3-opus-2026-12-29.md)). Mã đối chiếu: `origin/int/d6` `da12508d5`. Ca ghi _chạy thật_ đã chạy trên Postgres; còn lại đọc mã.
 - **Quyết định:** `D28-6` → `D28-9`, `D29-3`, `D29-5`, `D29-6`, `D29-10`, `D29-11`, `D29-19`, `D29-20`. Nợ: 160 → 163, 166. PLAN: [PLAN-D6-M](PLAN-D6-M.md).
-- **Nâng loại ghế giữa kỳ** (nợ 167) là gói riêng, làm sau lát này: [SPEC-D6-M6](SPEC-D6-M6.md).
-- **Bắt đầu khi:** lượt sửa R2 của Neon đã vào `int/d6` trọn vẹn. M1 khoản 6 là PR riêng, chờ AI Gói 4 có trong `int/d6`; các mục khác không chờ nó.
+- **Nâng loại ghế giữa kỳ** (nợ 167) là gói riêng, làm ngay sau lát này trong cùng chat (`D29-21`): [SPEC-D6-M6](SPEC-D6-M6.md).
+- **Bắt đầu khi:** `int/d6` đã nhận `dev` ([PLAN-D6](PLAN-D6.md) mục 1c), nên có AI Gói 4; M1 khoản 6 làm cùng M1.
 - **Từ dùng:** `K2` là thuê bao dùng chung nhiều ghế, `K1` là gói mua riêng cho một người, `K4` là lô khóa. _Dòng_ là một loại ghế của thuê bao, có giá tháng riêng. _Sổ_ là sổ ghi tăng giảm ghế của dòng; _chưa mở sổ_ ở một ngày nghĩa là ngày mở sổ trống hoặc sau ngày đó. _Đơn giá_ là số in trên hóa đơn; _giá gốc_ là số khai ở thuê bao. _Kỳ thuê bao kế tiếp_ là bản ghi gia hạn đã ghi trước.
 
 | Mục | Chuyện hôm nay | Sau khi sửa |

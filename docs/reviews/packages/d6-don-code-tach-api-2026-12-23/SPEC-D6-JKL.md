@@ -65,7 +65,7 @@ Tệp minh chứng của phiếu báo lỗi SaaS bị xóa ở kho tệp sau 90 
 
 ## Lát K — AI
 
-Làm sau Gói 4 **và sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)** (29/12): hai gói cùng sửa `mapInvoice` và cách nhận số âm. Phần của #117 về số trong ngoặc kèm mã tiền do SPEC-INV-90 luật 5 quyết: chỉ đọc là số âm khi cả hóa đơn khép kín, còn lại để trống; lát K chỉ còn phần dòng kẻ, ô gạch và dấu trừ sau nhãn. #152 đo sau khi luật mới đã vào; 49 ca của `VD-INV-90.json` phải giữ kết quả. Thư mục `invoice-reading/` khi đó đã đủ 25 tệp, nên tệp mới của #152 đặt vào `repair/`. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau commit cuối; điều phối chạy bộ giữ kín trước khi merge. Tỷ lệ giảm ở ca nào ⟹ dừng, báo. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
+Làm **ngay sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)**, trên cùng nhánh `feat/ai-90` từ `origin/dev` (29/12): lát K chỉ sửa `ai-assist` và câu chữ, không cần mã Đợt 6. 49 ca của `VD-INV-90.json` và năm tệp `VD-G4-FIX*.json` phải giữ kết quả. **Số trong ngoặc:** SPEC-INV-90 luật 5 coi số chỉ in trong ngoặc cùng mã tiền là âm; hai ca chú thích ở [PLAN-D6-KL](PLAN-D6-KL.md) mục 1.2 thắng luật đó, để _50 USD (1.250.000 VND)_ vẫn đọc ra 1.250.000. Coder không đọc `.dev/`; điều phối chấm lại các bộ đã lộ bằng câu trả lời đã lưu, trên SHA trước và sau lát K. Ô đang đúng bị hỏng ⟹ sửa. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
 
 | Nợ | Luật |
 | --- | --- |
@@ -133,7 +133,7 @@ Làm sau Gói 4 **và sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.
 | VD-K3 | Hóa đơn 12.000 ký tự toàn số ngắn | `mapInvoice` | Trung vị 5 lần đo < 200 ms, ghi PROGRESS; test unit chặn ở 1.000 ms để không đỏ oan trên CI | unit |
 | VD-K4 | Năm chưa có kỳ, tài khoản đã hết hạn mức, dịch vụ AI chưa cấu hình | Đọc văn bản Trần | 404 `BUDGET.CYCLE_NOT_FOUND`, hạn mức không đổi | unit |
 | VD-K5 | Bước dọn của Phân tích lỗi DB; ca hai: bước dọn của đọc Trần lỗi | Lượt dọn | Phần kia vẫn dọn xong; lỗi được ném lại | unit |
-| VD-K6 | (a) `Tổng cộng: 1.250.000 (1.250.000 VND)`; (b) ô bảng chỉ chứa `(1.250.000 VND)`; (c) `Giảm giá: -100.000`; (d) `Discount ($100.00)`; (e) `Giảm giá 10%: (100.000)`; (f) `Giảm trừ: (100.000) VND` | AI trích số dương | (a) `VERIFIED` 1250000, không có `signConflict`; (b) → (f) `NEEDS_CHECK`, `signConflict` | unit |
+| VD-K6 | (a) `Tổng cộng: 1.250.000 (1.250.000 VND)`; (b) ô bảng chỉ chứa `(1.250.000 VND)`; (c) `Giảm giá: -100.000`; (d) `Discount ($100.00)`; (e) `Giảm giá 10%: (100.000)`; (f) `Giảm trừ: (100.000) VND`; (g) `Tổng cộng 50.00 USD (1.250.000 VND)`, số trong ngoặc chỉ in một lần; (h) `Phí (1.250.000 VND) cho tháng 11` | AI trích số dương | (a) `VERIFIED` 1250000, không có `signConflict`; (b) → (f) `NEEDS_CHECK`, `signConflict`; (g), (h) như (a) | unit |
 | VD-K7 | `INV 001`; `Trang 1`; `TRANG 1`; `ngày 5`; `tháng 11` | Đọc số hóa đơn | Nhận; bốn ca sau `null` | unit |
 | VD-K8 | `Subtotal 118.10`, `GST 5% 5.62`, `Total incl. GST 118.10`; ca hai: cùng văn bản với tổng 130.00 | Đọc hóa đơn | Không có `TOTAL_MISMATCH`; ca hai có | unit |
 | VD-K9 | Năm hết hạn giữa lúc AI đọc; ca hai: cùng lúc đó tệp không đọc được | Lưu kết quả | Lịch sử ghi `BUDGET.CYCLE_YEAR_PAST` ở cả hai ca | unit |
@@ -152,6 +152,7 @@ Làm sau Gói 4 **và sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.
 | MUT-K4 | Đưa bước hạn mức lên trước | VD-K4 |
 | MUT-K5 | Gộp lại một giao dịch | VD-K5 |
 | MUT-K6 | Bỏ ca chú thích _cùng số đứng ngay trước ngoặc_ / coi mọi số đứng trước ngoặc là chú thích / coi gạch dính số sau nhãn là dương | VD-K6 (a) / VD-K6 (e) / VD-K6 (c) |
+| MUT-K6b | Để luật mã tiền trong ngoặc của SPEC-INV-90 xét trước hai ca chú thích | VD-K6 (g), (h) |
 
 VD-J6 và MUT-J6 đã bỏ cùng J5 (`D25-43`).
 
