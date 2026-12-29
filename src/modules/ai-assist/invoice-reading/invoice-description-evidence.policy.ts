@@ -111,12 +111,15 @@ function stripInvoiceNumberPrefix(raw: string, folded: string): string {
   return raw;
 }
 
+const SPACED_INVOICE_NUMBER = /^[A-Z][A-Z0-9/-]{0,9} \d[\dA-Z/-]{2,}$/u;
+
 export function verifyVendorInvoiceNumberText(rawValue: string): string | null {
   const raw = rawValue.trim().normalize('NFC');
   const folded = stripMarks(fold(raw, true));
   if (INVOICE_NUMBER_EXCLUDED.test(folded)) return null;
   const stripped = stripInvoiceNumberPrefix(raw, folded);
-  if (!/\d/u.test(stripped) || /[\s():]/u.test(stripped)) return null;
+  if (!/\d/u.test(stripped)) return null;
+  if (/[\s():]/u.test(stripped)) return SPACED_INVOICE_NUMBER.test(stripped) ? stripped : null;
   return stripped;
 }
 
