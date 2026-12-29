@@ -431,4 +431,57 @@ describe('invoice reading worker', () => {
       expect(mapped.lines[0].description.reason).toBeUndefined();
     },
   );
+
+  it('D6-K #120 keeps pass 1 result if re-reading AI_ENABLED fails before pass 2', async () => {
+    const usdEnFixture = {
+      ...fixture,
+      parsed: {
+        ...fixture.parsed!,
+        sourceText: 'USD 1,234.56',
+        header: { ...fixture.parsed!.header, currency: { text: 'USD' }, total: { text: '1,234.56' } },
+        lines: [],
+      },
+    };
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const readings = new InvoiceReadingRepo({ purchaseInvoiceReading: { updateMany } } as unknown as PrismaService);
+    jest.spyOn(readings, 'claimNext').mockResolvedValue(row as InvoiceReadingRecord);
+    const readInvoice = jest.fn().mockResolvedValue(usdEnFixture);
+    const getValue = jest
+      .fn()
+      .mockResolvedValueOnce('ON')
+      .mockResolvedValueOnce('ON')
+      .mockRejectedValueOnce(new Error('db-blip'));
+    const finish = jest.fn<void, Parameters<InvoiceReadingInvocationService['finish']>>();
+    const service = new InvoiceReadingRunService(
+      {
+        readPurchaseDocument: () =>
+          Promise.resolve({
+            organizationId: 'org',
+            mediaType: 'application/pdf',
+            sizeBytes: 5,
+            readBytes: () => Promise.resolve(Buffer.from('%PDF-')),
+          }),
+      } as unknown as CatalogApi,
+      {
+        employeeIdsOfAccounts: () => Promise.resolve(new Map([['account', 'employee']])),
+      } as unknown as IdentityAccessApi,
+      { getValue, today: () => Promise.resolve('2026-12-18') } as unknown as OperatingParametersApi,
+      { current: () => Promise.resolve('MODEL') } as unknown as ProviderModeService,
+      readings,
+      {
+        forMode: () => ({ warmup: () => Promise.resolve(), readInvoice }),
+        timeoutMs: () => 120_000,
+      } as unknown as AiServiceClients,
+      {
+        expire: jest.fn(),
+        admit: () => Promise.resolve('invocation'),
+        finish,
+      } as unknown as InvoiceReadingInvocationService,
+      {} as SubscriptionPeriodApi,
+    );
+
+    await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+    expect(readInvoice).toHaveBeenCalledTimes(1);
+    expect(finish.mock.calls[0][3]).toMatchObject({ state: 'COMPLETED' });
+  });
 });

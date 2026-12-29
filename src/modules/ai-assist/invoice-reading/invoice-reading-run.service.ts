@@ -302,7 +302,13 @@ export class InvoiceReadingRunService {
       const input = { contractVersion: '2', invocationId: id, document } as const;
       const first = await readInvoiceForDocument(client, { ...input, locale: 'vi' }, signal);
       const firstResult = completedReading(first, 'vi', businessDate, document);
-      if (invoiceLocale(first.parsed) === 'en' && (await this.mode()) === row.providerMode) {
+      const sameMode =
+        invoiceLocale(first.parsed) === 'en' &&
+        (await this.mode().then(
+          (next) => next === row.providerMode,
+          () => false,
+        ));
+      if (sameMode) {
         return await this.trySecondPass({
           client,
           input,
