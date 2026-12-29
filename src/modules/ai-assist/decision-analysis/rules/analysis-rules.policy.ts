@@ -2,6 +2,7 @@ import type { RequestLocaleValue } from '../../../../infrastructure/http/decorat
 import type { AnalysisReadings } from '../decision-analysis.types';
 import type { AnalysisLevel } from '../decision-analysis.types';
 import type { AnalysisFact, AnalysisFacts } from '../analysis-facts.types';
+import { withoutInstructions } from '../analysis-instruction.policy';
 import { findingsOf } from './analysis-findings.policy';
 import { levelOf } from './analysis-level.policy';
 import { questionOf, sentenceOf } from './analysis-sentences.policy';
@@ -11,14 +12,15 @@ export function ruleAnalysisOf(
   readings: AnalysisReadings | null,
   locale: RequestLocaleValue = 'vi',
 ) {
-  const findings = findingsOf(source, readings);
+  const cleaned: AnalysisFacts = { ...source, businessReason: withoutInstructions(source.businessReason) };
+  const findings = findingsOf(cleaned, readings);
   return {
     level: levelOf(findings),
     questions: findings
       .filter((entry) => entry.level === 'ASK_MORE')
       .slice(0, 2)
       .map((entry) => ({ findingCode: entry.code, text: questionOf(entry, locale) })),
-    findings: findings.map((entry) => ({ ...entry, sentence: sentenceOf(entry, source, locale) })),
+    findings: findings.map((entry) => ({ ...entry, sentence: sentenceOf(entry, cleaned, locale) })),
   };
 }
 

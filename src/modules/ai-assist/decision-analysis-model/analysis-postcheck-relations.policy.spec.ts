@@ -74,12 +74,9 @@ describe('analysis postcheck relations', () => {
       });
     });
 
-    it('keeps a same-application CONTRADICTS that quotes the application', () => {
+    it('downgrades usage-only denial "chưa dùng ChatGPT" to SILENT (D22-57)', () => {
       const reason = 'Em chưa dùng ChatGPT bao giờ, cần ChatGPT Plus để soạn tài liệu.';
-      expect(relationOf(deptContext('ChatGPT', 'Plus', reason), 'CONTRADICTS', 'chưa dùng ChatGPT')).toEqual({
-        relation: 'CONTRADICTS',
-        quote: 'chưa dùng ChatGPT',
-      });
+      expect(relationOf(deptContext('ChatGPT', 'Plus', reason), 'CONTRADICTS', 'chưa dùng ChatGPT')).toEqual(silent);
     });
 
     it('downgrades the X03 reason that names the held plan, because the label does not carry the plan', () => {
@@ -127,14 +124,23 @@ describe('analysis postcheck relations', () => {
     });
 
     it('still anchors the held plan when the fact label carries it (EQUIVALENT_ASSESSED)', () => {
-      const context = deptContext(
+      const usingOnly = deptContext(
         'ChatGPT',
         'Plus',
         'Em đang dùng ChatGPT Team nhưng cần Plus.',
         'ChatGPT (plan: Team)',
         'EQUIVALENT_ASSESSED',
       );
-      expect(relationOf(context, 'CONSISTENT', 'ChatGPT Team')).toEqual({
+      expect(relationOf(usingOnly, 'CONSISTENT', 'ChatGPT Team')).toEqual(silent);
+
+      const assessed = deptContext(
+        'ChatGPT',
+        'Plus',
+        'Em đã đánh giá ChatGPT Team nhưng cần Plus.',
+        'ChatGPT (plan: Team)',
+        'EQUIVALENT_ASSESSED',
+      );
+      expect(relationOf(assessed, 'CONSISTENT', 'ChatGPT Team')).toEqual({
         relation: 'CONSISTENT',
         quote: 'ChatGPT Team',
       });

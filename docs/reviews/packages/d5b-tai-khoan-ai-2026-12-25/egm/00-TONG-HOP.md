@@ -321,3 +321,41 @@ Opus `medium`, chỉ đọc (`D25-35`). **0 Critical, 12 Required, 6 Nit**; 27 �
 | S3-9 | Như S2-14: đúng sau khi merge #328 | Không đổi |
 
 Dừng soát ở đây: ba lượt gần nhất chỉ còn ca hiếm, và mỗi lần sửa chữ lại mở ra câu chữ mới. Các chỗ sửa sau lượt 15 chỉ có phiên chính đọc; `PATCH-R10.diff` có test và đột biến.
+
+## Lượt sửa R1 sau review code (27/12/2026), SPEC §13
+
+| Lượt                                                                            | Bản | Kết quả                                | Xử lý                                                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------- | --- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [16](16-readiness-1.6-sua-R1-codex-sol-2026-12-27.md), Codex `gpt-6.2-sol` high | 1.6 | chưa sẵn sàng, 27 điểm                 | sửa ở 1.7. Bỏ: khóa liên tiến trình và so SID cho lịch (quá hiếm); tự chuyển lịch của bản nguồn (làm tay theo runbook)                                                                                                                                                    |
+| [17](17-readiness-1.7-sua-R1-codex-sol-2026-12-27.md), như trên                 | 1.7 | chưa sẵn sàng, 11 điểm còn, 9 điểm mới | nhận hết, sửa ở 1.8. Điểm 12: không lưu thêm thư mục trạng thái, vì xóa lịch không cần so thư mục đó                                                                                                                                                                      |
+| [18](18-readiness-1.8-sua-R1-codex-sol-2026-12-27.md), như trên, lượt cuối      | 1.8 | chưa sẵn sàng, 3 điểm còn, 3 điểm mới  | sửa 5 điểm ở 1.9, chỉ phiên điều phối đọc lại. **Không nhận** điểm _Critical_ ở VD-83(a): máy chủ giữ email cũ của `ref` nên đồng nghiệp được tính thêm một ngày dùng. Hướng này giữ seat, không thu hồi oan (`D25-8`), đúng thiết kế ở §6; sửa thì phải đổi hợp đồng API |
+| [19](19-readiness-1.9-sua-R1-codex-sol-2026-12-27.md), như trên, Owner yêu cầu thêm | 1.9 | 5 điểm sửa đã đóng; không có ca phản chứng cho điểm không nhận ở VD-83(a); 3 điểm mới, đều ở Tool | sửa ở 1.10. Điểm _bấm tạm dừng lúc lô cuối_: chốt ngược đề xuất, giữ `COMPLETE`, vì mọi ngày đã gửi xong và báo _đã dừng_ là sai. VD-75 C: cho EXE đọc lịch thật khi máy không có lịch, không thêm cửa sau cho test |
+
+## Lượt sửa R2 sau review R1 (27/12/2026), SPEC §14
+
+Cả ba lượt chạy Codex `gpt-6.2-sol` high, chỉ đọc.
+
+| Lượt | Bản | Kết quả | Xử lý |
+| --- | --- | --- | --- |
+| [20](20-readiness-1.11-sua-R2-codex-sol-2026-12-27.md) | 1.11 | chưa giao được, 22 điểm | viết lại §14 ở 1.12. Không nhận R-22 (phân loại lỗi SQLite theo mã): sau `D27-18` không còn đổi ngày được gửi. Chủ của thư mục cũ đã có luật ở §12.1 khoản 7, không hỏi lại Owner |
+| [21](21-readiness-1.12-sua-R2-codex-sol-2026-12-27.md) | 1.12 | 6 điểm đóng, 4 Critical, 12 Required | nhận hết, sửa ở 1.13 |
+| [22](22-readiness-1.13-sua-R2-codex-sol-2026-12-27.md), lượt cuối | 1.13 | 4 Critical, 8 Required, đều có câu thay ngắn | áp hết ở 1.14, chỉ phiên điều phối đọc lại, chưa soát độc lập. VD-74(b) ở §13 đổi mã lỗi vì mã cũ không có trong sản phẩm |
+| [23](23-readiness-1.15-sua-R2-codex-sol-2026-12-27.md), soát hẹp, Owner cho thêm | 1.15 | 11/12 điểm cũ đóng; 1 Critical, 4 Required, đều ở câu chữ | áp hết ở 1.16; coder nhận bằng tin bổ sung vì đang làm theo 1.14 |
+
+## Soát §15 (lượt sửa R3), 27/12/2026
+
+Codex `gpt-6.2-sol` high, chỉ đọc.
+
+| Lượt | Bản | Kết quả | Xử lý |
+| --- | --- | --- | --- |
+| [24](24-readiness-1.17-sua-R3-codex-sol-2026-12-27.md) | 1.17 | 9 Required | nhận hết, sửa ở 1.18 |
+| [25](25-readiness-1.18-sua-R3-codex-sol-2026-12-27.md) | 1.18 | 7/9 điểm cũ đóng phần luật; còn 10 Required, đều có câu thay ngắn | áp hết ở 1.19, chỉ phiên điều phối đọc lại, chưa soát độc lập |
+
+## Soát §16 (lượt sửa R4), 27/12/2026
+
+Codex `gpt-6.2-sol` high, chỉ đọc.
+
+| Lượt | Bản | Kết quả | Xử lý |
+| --- | --- | --- | --- |
+| [26](26-readiness-1.20-sua-R4-codex-sol-2026-12-27.md) | 1.20 | 1 Critical, 10 Required | R-01 không nhận: prompt ghi 1.21 vì đó là bản sẽ vào `dev`. Mười điểm còn lại nhận hết, sửa ở 1.21 |
+| [27](27-readiness-1.21-sua-R4-codex-sol-2026-12-27.md) | 1.21 | 5/10 điểm cũ đóng hẳn, 6 Required, đều có câu thay ngắn | áp hết ở 1.22, chỉ phiên điều phối đọc lại, chưa soát độc lập |

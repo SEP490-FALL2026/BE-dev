@@ -43,6 +43,24 @@ describe('invoice money column roles', () => {
     expect(mapped.lines[0].amount).toEqual({ status: 'VERIFIED', value: '-80' });
   });
 
+  it.each(['(106,50 €) (213,00 €)', '(106,50€) (213,00€)'])(
+    'matches H5a trailing currency symbol in negative parens and money role evidence: %s',
+    (printed) => {
+      const raw = invoice(`EUR\nCredit service 2 ${printed}`, '-213,00');
+      raw.header.currency = span('EUR');
+      raw.lines[0] = {
+        description: span('Credit service'),
+        quantity: span('2'),
+        unitPrice: span('-106,50'),
+        amount: span('-213,00'),
+        period: null,
+      };
+      const mapped = mapInvoice(raw, 'vi', '2026-12-15');
+      expect(mapped.lines[0].unitPrice).toEqual({ status: 'VERIFIED', value: '-106.5' });
+      expect(mapped.lines[0].amount).toEqual({ status: 'VERIFIED', value: '-213' });
+    },
+  );
+
   it.each([
     ['2 x Masala chai 80.00', '160.00'],
     ['Masala chai x2 80.00', '160.00'],
