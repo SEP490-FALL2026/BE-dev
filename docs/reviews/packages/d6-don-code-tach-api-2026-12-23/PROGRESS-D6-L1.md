@@ -73,3 +73,9 @@ Số suite theo `jest --listTests` với toàn bộ module, trước và sau `TE
 Log nightly xác nhận PostgreSQL dùng ngày 26/12/2026 cho job riêng, chạy đủ 15 suite với 113 test qua. Hai đối chứng tiền
 xác nhận cả ba ca kiểm thử qua ở bản chuẩn và đỏ khi đưa hồi quy vào bản sao dùng một lần. Đối chứng cục bộ MUT-L1c và
 MUT-L1d đều đỏ đúng assertion khi bỏ chốt `deploy` hoặc khi loại nhầm `seed-calendar`.
+
+### Đối chiếu nhánh tích hợp
+
+| GAP mới | Mục và tệp                                                              | Kết quả quan sát                                                                                                                                                                                                                                                                                  | Xử lý                                                                                                  |
+| ------- | ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| GAP-7   | T5, `test/integration/requests/request-amount-term.integration-spec.ts` | Preview bắt đầu kỳ ở 01/06 của fixture, còn yêu cầu lưu `submitted_at` theo ngày runner. Ngày 02/01, hợp đồng kết thúc sau kỳ 9 tháng tính từ ngày gửi, nên chi tiết trả về `termCutAt: null`. [Log shard 1](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52509002806/job/162451861878) | Đặt ngày hết hợp đồng trong cả hai kỳ 9 tháng và sau kỳ preview 1 tháng. Giữ các kỳ vọng của ca T-R38. |
