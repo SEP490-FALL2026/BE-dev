@@ -1,6 +1,6 @@
 import { changeRoleTo, clearSpendingApprover, setSpendingApprover } from '../../support/builders/account.builder';
 import { insertEmployeeFixture } from '../../support/http-test-app';
-import { OrganizationHistoryApi } from '../../../src/modules/organization/public/organization-history.api';
+import { OrganizationChangeService } from '../../../src/modules/organization/change-announcement/organization-change.service';
 import { HR_BASIS } from '../../support/hr-basis';
 import { DepartmentHarness, today, addDays } from '../../support/department-harness';
 
@@ -613,8 +613,7 @@ describe('department profiles, heads and the MANAGER role over HTTP (integration
           )
         ).rows.map((row) => row.recipient_employee_id);
       /** The announcement pass of `day`, as the hourly sweep runs it when that day has come. */
-      const announce = (day: string) =>
-        h.ctx.app.get(OrganizationHistoryApi, { strict: false }).announceDueChanges(day);
+      const announce = (day: string) => h.ctx.app.get(OrganizationChangeService, { strict: false }).announceDue(day);
 
       it('hands nothing over when the first head is named for a day that has not come, and hands it over at the announcement of that day', async () => {
         const department = await newDepartment();

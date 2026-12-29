@@ -134,15 +134,6 @@ export class BudgetAttachmentRepo {
     });
   }
 
-  async countAttachedByProposal(tx: DbTx, proposalId: string): Promise<number> {
-    return tx.budgetAttachment.count({
-      where: {
-        proposalId,
-        status: 'ATTACHED',
-      },
-    });
-  }
-
   async markUploaded(tx: DbTx, id: string, finalObjectKey: string): Promise<void> {
     await tx.budgetAttachment.update({
       where: { id },

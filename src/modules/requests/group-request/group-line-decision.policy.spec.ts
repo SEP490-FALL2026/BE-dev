@@ -8,7 +8,6 @@ import {
   needStepOf,
   lineSpendDecidedDetail,
   groupSpendDecidedDetail,
-  refusalsWithoutReason,
   returnReasonOf,
   spendLineState,
   stepOutcomeOf,
@@ -73,8 +72,8 @@ describe('what a decision leads to', () => {
   ];
 
   it('names the people refused without a reason, blank ones included', () => {
-    expect(refusalsWithoutReason(verdicts)).toEqual(['c', 'd']);
-    expect(refusalsWithoutReason(verdicts.slice(0, 2))).toEqual([]);
+    expect(peopleWithoutReason(verdicts)).toEqual(['c', 'd']);
+    expect(peopleWithoutReason(verdicts.slice(0, 2))).toEqual([]);
   });
 
   it('approves the step when anybody goes on and refuses it when nobody does', () => {

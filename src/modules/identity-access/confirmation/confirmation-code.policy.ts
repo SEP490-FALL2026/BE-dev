@@ -1,8 +1,7 @@
-import { createHmac, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHmac, randomInt } from 'node:crypto';
 
 export const CONFIRMATION_CODE_TTL_MS = 10 * 60 * 1000;
 export const CONFIRMATION_CODE_RESEND_COOLDOWN_MS = 60 * 1000;
-export const CONFIRMATION_CODE_HOURLY_PER_SUBJECT_LIMIT = 5;
 export const CONFIRMATION_CODE_HOURLY_PER_ACCOUNT_LIMIT = 20;
 export const CONFIRMATION_CODE_HOURLY_WINDOW_MS = 60 * 60 * 1000;
 
@@ -26,30 +25,6 @@ export function hashConfirmationCode(pepper: string, binding: ConfirmationCodeBi
   return createHmac('sha256', pepper)
     .update(`${HASH_PREFIX}${purpose}:${subjectKey}:${challengeId}:${code}`)
     .digest('hex');
-}
-
-export function verifyConfirmationCode(
-  pepper: string,
-  binding: ConfirmationCodeBinding,
-  expectedHash: string,
-): boolean {
-  const actual = Buffer.from(hashConfirmationCode(pepper, binding), 'utf8');
-  const expected = Buffer.from(expectedHash, 'utf8');
-
-  return actual.length === expected.length && timingSafeEqual(actual, expected);
-}
-
-/** What the checks read of a stored challenge. */
-export interface StoredConfirmation {
-  organizationId: string;
-  purpose: string;
-  subjectKey: string;
-  actorEmployeeId: string;
-  statementVersion: string;
-  expiresAt: Date;
-  consumedAt: Date | null;
-  supersededAt: Date | null;
-  lockedAt: Date | null;
 }
 
 export function maskEmail(email: string): string {

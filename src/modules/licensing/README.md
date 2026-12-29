@@ -21,8 +21,7 @@ dashboards; gốc `src/app/app.module.ts`.
       `CANCELLED` (`NO_LONGER_APPLIES`, ghế không đổi), riêng tác vụ `IN_PROGRESS` chỉ hủy khi
       `cancelInProgressClaimedBy` đúng người nhận, ngược lại `IT_ADMIN_TO_CLOSE`; gọi lại ⟹ `NOT_FOUND`/`ALREADY_ENDED`.
       Tham số tùy chọn `operator` (thủ tục có kiểm soát): audit ghi `OPERATOR` thay vì tài khoản đứng thế.
-    - `lockGrantOfRequest`, `completedGrantOfRequest`, `cancelGrantOfRequest` — task grant của một request;
-      `recordProvisioningFailure` — ghi lần thử connector lỗi (US-07-04).
+    - `lockGrantOfRequest`, `completedGrantOfRequest`, `cancelGrantOfRequest` — task grant của một request.
     - `listPersonalSeatsOf`, `countPersonalSeatsOf`, `getSeatsHeldInPlans(…, tx?)`, `listTerminatingAccess`,
       `listRevocationsOpenedFor`, `listTransferIdsWithFailedRevocation`, `listRightChainsOf`, `hasPendingGrantTask`, `listLiveRevocationAssignmentIds`, `findAssignmentsByIds`, `liveSuccessorOf` — đọc ghế của người, chuỗi đi tới và tác vụ thu hồi/cấp (gồm nguồn `PLAN_SWITCH`, khóa trước trong `ProvisioningService.complete` `beforeLock`, và chặn đổi gói cùng thuê bao `409 PROVISIONING.SWITCH_SAME_SUBSCRIPTION`); `selfExecutionMode` — đánh dấu tự thực hiện khi acting IT Admin làm tác vụ cho chính mình (cho phép, ghi `selfExecuted` và báo Super Admin một lần); `recordAvoidedCost` — ghi nhận tiết kiệm tránh chi từ kho một lần theo tác vụ cấp; `recordRealisedSaving` — ghi nhận tiết kiệm thực tế gia hạn một lần khi Finance xác nhận hóa đơn đầu kỳ mới (hoặc đóng case sai lệch).
   - `LicensingSeatMonthApi` ([public/licensing-seat-month.api.ts](public/licensing-seat-month.api.ts)) — facade cho `budgets`: `getSeatsOfMonth`, `getSeatsInForceOn` (seat `K2` còn hiệu lực tại ngày `day` cho `runningUncommitted`), `getUnrequestedK1SeatsInForceOn` (quyền `K1` không Request kèm giá tham chiếu tháng VND của gói), `getPriorLineTargets` (mục tiêu dòng đã khóa của kỳ trước ở `subscription_line_targets` cho nhãn `(1)`), `getNextPeriodQuantities`.
@@ -51,11 +50,6 @@ dashboards; gốc `src/app/app.module.ts`.
     hoạt phần mềm gắn thiết bị (`DEVICE_KEY`/`DEVICE_BUNDLED`, gọi bởi `devices` trong transaction đã giữ khóa máy): `open`,
     `openByKey`, `close`, `move`, `closeAllOfDevice`, `find`, `openOfDevice`, `hasKeyActivationHistory`, `page`. Lỗi ở
     `public/licensing-device-activation.errors.ts`.
-  - `LicensingDepartmentToolsApi` ([public/licensing-department-tools.api.ts](public/licensing-department-tools.api.ts)) — danh sách phần mềm của phòng
-    (DS.4, `QĐ-111c`; một facade riêng vì `LicensingApi` đã 8 phụ thuộc): `addDepartmentSoftwareFromCatalogLink(tx, actor, { departmentId, applicationId, planId, note? })` →
-    `{ entryId, added }` cho tick "thêm vào danh sách phòng" của `POST /access-requests/{id}/catalog-link` (SPEC FE IN-1; `requests` gọi trong transaction của nó, ở
-    gói IN-1). Idempotent: chỗ đã có ⟹ `added: false`, không Audit, không làm hỏng transaction của người gọi; ngoài danh mục ⟹ `DepartmentSoftwareNotInCatalogError`,
-    phòng không có ⟹ `ToolsDepartmentNotFoundError` (cả hai ở `licensing.errors.ts`). Không xét lại phạm vi IT Admin: người gọi đã xét trên Request; type ở `licensing-department-tools.api.ts`.
 - `public/licensing.types.ts` — input/output của facade; `public/licensing-*.types.ts` — type theo nhóm việc.
 - `public/licensing.errors.ts` — lỗi nghiệp vụ (`SeatBaselineClosedError`, `RevocationRefusedError`, `Provisioning*`…).
 - `public/licensing.extension-points.ts` — bảy point dưới đây, contract và union sự kiện `RevocationEvent`.
@@ -149,7 +143,7 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   `awaitingItAdmin` và `actingItAdmins`), chỉ acting IT Admin của phòng người thụ hưởng (hoặc người được chỉ định cho việc chưa xếp
   phòng qua `itAdminsActingForUnplacedWork`, ghi `bySubstitute: true` trong Audit và tự đóng chỉ định khi tác vụ đóng) mới thao tác
   được (403 `PROVISIONING.NOT_IN_CHARGE`); chặn cấp quyền cá nhân cho gói gắn thiết bị (`409 PROVISIONING.PLAN_BOUND_TO_DEVICE`);
-  tự thực hiện không còn bị chặn `ANOTHER_IT_ADMIN_NEEDED` (ghi `selfExecuted: true` và báo Super Admin `IT_ADMIN_SELF_EXECUTED`).
+  tự thực hiện ghi `selfExecuted: true` và báo Super Admin `IT_ADMIN_SELF_EXECUTED`.
   `revocation.service.ts` (mở thu hồi) với `RevocationTaskFactory` ở entry `revocation-open/provisioning-revocation-open.service.ts` (unit cạnh entry),
   `RevocationRecorder`, `revocation-open.policy.ts`; `provisioning.policy.ts`. Con: `tasks/`
   (`provisioning-tasks.controller.ts`; grant: `ProvisioningGrantService` → `ProvisioningGrantPlanner` (xét trước khóa) +

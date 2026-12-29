@@ -92,11 +92,6 @@ export class LicensingOpenGrantsApi {
     return this.openGrants.k1AnnualHolderTimeline(requestId, renewedAssignmentId, tx);
   }
 
-  /** Maps request ids to their root assignment id for Tier 0 K1 allocation locking. */
-  listK1AnnualRootsOfRequests(roots: SeatRootsOfRequests, tx?: DbTx): Promise<Map<string, string>> {
-    return this.openGrants.k1AnnualRootsOfRequests(roots, tx);
-  }
-
   /** Resolves root assignment and lineage assignments/requests for K1 annual requests (`F-7`). */
   listK1AnnualChainDetails(roots: SeatRootsOfRequests, tx?: DbTx): Promise<Map<string, K1AnnualChainDetail>> {
     return this.openGrants.k1AnnualChainDetails(roots, tx);

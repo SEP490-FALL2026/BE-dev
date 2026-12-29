@@ -277,9 +277,4 @@ export class SeatMonthRepo {
 
     return new Map(rows.map((row) => [row.assignmentId, row.departmentId]));
   }
-
-  /** How many rows a month has, in all: a month with none was never charged, or had no seat to charge. */
-  countOfMonth(month: BusinessDate, tx?: DbTx): Promise<number> {
-    return (tx ?? this.prisma).seatMonthCharge.count({ where: { month: toDateColumn(month) } });
-  }
 }

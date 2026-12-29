@@ -81,17 +81,6 @@ export class NoAssignmentFindingRepo {
     );
   }
 
-  /** The people of these who have an open finding. */
-  async employeesWithOpen(applicationId: string, employeeIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
-    if (employeeIds.length === 0) return new Set();
-    const rows = await (tx ?? this.prisma).usageNoAssignmentFinding.findMany({
-      where: { applicationId, employeeId: { in: [...employeeIds] }, status: 'OPEN' },
-      select: { employeeId: true },
-    });
-
-    return new Set(rows.map((row) => row.employeeId));
-  }
-
   async page(filter: {
     applicationId?: string;
     /** Only the findings of these people (the ones the reader may read). */
@@ -123,10 +112,5 @@ export class NoAssignmentFindingRepo {
       })),
       total,
     };
-  }
-
-  /** How many findings are open: the figure of the IT Admin dashboard (Q-84). */
-  countOpen(tx?: DbTx): Promise<number> {
-    return (tx ?? this.prisma).usageNoAssignmentFinding.count({ where: { status: 'OPEN' } });
   }
 }

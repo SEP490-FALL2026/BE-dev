@@ -15,7 +15,6 @@ import {
   AssignmentNotOpenError,
   GrantRequestRefusedError,
   ProvisioningAccountIdentifierRequiredError,
-  ProvisioningAnotherItAdminNeededError,
   ProvisioningBeneficiaryDepartedError,
   ProvisioningBeneficiaryNotStartedError,
   ProvisioningContractEndedError,
@@ -201,9 +200,6 @@ export function toProvisioningApiException(error: unknown): unknown {
       ...(error.provisioningType ? { provisioningType: error.provisioningType } : {}),
     });
   }
-  if (error instanceof ProvisioningAnotherItAdminNeededError) {
-    return refuse(HttpStatus.FORBIDDEN, 'PROVISIONING.ANOTHER_IT_ADMIN_NEEDED', error.message);
-  }
   if (error instanceof WorkspaceChoiceRequiredError) {
     return refuse(UNPROCESSABLE, 'PROVISIONING.WORKSPACE_CHOICE_REQUIRED', error.message, {
       workspaces: error.workspaces.map(({ workspaceId, name, subscriptionId, freeSeats }) => ({
@@ -292,7 +288,6 @@ export const PROVISIONING_ERROR_EXAMPLES = {
   COMPLETION_FILES_REQUIRED: example(new EvidenceFileRequiredError('evidenceDocumentIds', 'PROVISIONING_EVIDENCE', 3)),
   ACCESS_CUT_FILES_REQUIRED: example(new EvidenceFileRequiredError('evidenceDocumentIds', 'ACCESS_CUT_EVIDENCE', 3)),
   REASON_REQUIRED: example(new ProvisioningReasonRequiredError()),
-  ANOTHER_IT_ADMIN_NEEDED: example(new ProvisioningAnotherItAdminNeededError()),
   NOT_IN_CHARGE: example(new ProvisioningNotInChargeError()),
   NOT_CLAIMABLE: example(new ProvisioningTaskStateError('NOT_CLAIMABLE')),
   NOT_IN_PROGRESS: example(new ProvisioningTaskStateError('NOT_IN_PROGRESS')),

@@ -70,12 +70,12 @@ describe('licensing: the statements of the stock summary and of the list of assi
     const k2 = await h.subscription(10, 'K2');
     await h.open(await insertSeat(k2), 'RETURN');
     await insertSeat(k2);
-    const k4 = await h.subscription(4, 'K4');
+    const { lotId } = await h.openingLot(4);
     keyBatch += 1;
     await request(h.server())
-      .post('/api/v1/license-keys/imports')
+      .post(`/api/v1/license-lots/${lotId}/keys`)
       .set(h.as(h.it1))
-      .send({ subscriptionId: k4, keys: [`QC${keyBatch}-001-ABCDE-12345`, `QC${keyBatch}-002-ABCDE-12345`] })
+      .send({ keys: [`QC${keyBatch}-001-ABCDE-12345`, `QC${keyBatch}-002-ABCDE-12345`] })
       .expect(201);
     const k1 = await h.subscription(10, 'K1');
     await insertSeat(k1);

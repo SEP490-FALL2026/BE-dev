@@ -17,34 +17,27 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
 
   /** A K4 purchase of a new plan with `quantity` licenses bought, and `keys` keys imported into its store. */
   const pool = async (quantity: number, keys: number) => {
-    const subscriptionId = await h.subscription(quantity, 'K4');
-    if (keys > 0) await importKeys(subscriptionId, keys);
+    const lot = await h.openingLot(quantity);
+    if (keys > 0) await importKeys(lot.lotId, keys);
 
-    return { subscriptionId, planId: await h.planOf(subscriptionId) };
+    return lot;
   };
-  const importKeys = async (subscriptionId: string, count: number): Promise<void> => {
+  const importKeys = async (lotId: string, count: number): Promise<void> => {
     batch += 1;
     const keys = Array.from({ length: count }, (_, i) => `K4G-${batch}-${String(i + 1).padStart(3, '0')}-ABCDE-12345`);
-    await request(h.server())
-      .post('/api/v1/license-keys/imports')
-      .set(h.as(h.it1))
-      .send({ subscriptionId, keys })
-      .expect(201);
+    await request(h.server()).post(`/api/v1/license-lots/${lotId}/keys`).set(h.as(h.it1)).send({ keys }).expect(201);
   };
-  const keysOf = async (subscriptionId: string) =>
+  const keysOf = async (lotId: string) =>
     (
       await h.ctx.sql.query<{ id: string; status: string; assignment_id: string | null; withdrawn_at: Date | null }>(
         `SELECT id, status::text, assignment_id, withdrawn_at FROM license_keys
-          WHERE subscription_id = $1 ORDER BY imported_at, id`,
-        [subscriptionId],
+          WHERE license_lot_id = $1 ORDER BY imported_at, id`,
+        [lotId],
       )
     ).rows;
-  const quantityOf = async (subscriptionId: string): Promise<number> =>
-    (
-      await h.ctx.sql.query<{ q: number }>(`SELECT purchased_quantity AS q FROM subscriptions WHERE id = $1`, [
-        subscriptionId,
-      ])
-    ).rows[0].q;
+  const quantityOf = async (lotId: string): Promise<number> =>
+    (await h.ctx.sql.query<{ q: number }>(`SELECT license_count AS q FROM license_lots WHERE id = $1`, [lotId])).rows[0]
+      .q;
   const claimed = async (task: TaskWire): Promise<TaskWire> => {
     await h.claim(task.id).expect(200);
 
@@ -62,15 +55,15 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
   });
 
   it('BR-MF1-09: grants K4 from a free key of the store and gives the key to the seat when the task is completed', async () => {
-    const { subscriptionId, planId } = await pool(3, 2);
-    const [key] = await keysOf(subscriptionId);
+    const { lotId, planId } = await pool(3, 2);
+    const [key] = await keysOf(lotId);
     const task = await claimed(await h.granted(await person(), planId));
 
-    expect(task).toMatchObject({ subscriptionId, purchase: null });
+    expect(task).toMatchObject({ subscriptionId: null, purchase: null });
     const done = await h.complete(task.id, { evidence: 'Key activated', licenseKeyId: key.id }).expect(200);
 
     expect(h.dataOf<{ task: TaskWire }>(done).task).toMatchObject({ status: 'COMPLETED' });
-    expect((await keysOf(subscriptionId)).find((row) => row.id === key.id)).toMatchObject({
+    expect((await keysOf(lotId)).find((row) => row.id === key.id)).toMatchObject({
       status: 'ASSIGNED',
       assignment_id: task.assignmentId,
       withdrawn_at: null,
@@ -79,7 +72,7 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
       {
         action: 'LICENSE_KEY.ASSIGNED',
         actor_app_user_id: h.it1.appUserId,
-        after: { licenseKeyId: key.id, subscriptionId, assignmentId: task.assignmentId },
+        after: { licenseKeyId: key.id, subscriptionId: lotId, assignmentId: task.assignmentId },
       },
     ]);
     expect(h.gate.outcomes).toContainEqual({ requestId: task.requestId, outcome: 'COMPLETED' });
@@ -90,7 +83,7 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
     const k4Task = await claimed(await h.granted(await person(), k4.planId));
     const k2 = await h.subscription(2, 'K2');
     const k2Task = await claimed(await h.granted(await person(), await h.planOf(k2)));
-    const [key] = await keysOf(k4.subscriptionId);
+    const [key] = await keysOf(k4.lotId);
 
     const missing = await h.complete(k4Task.id, { evidence: 'done' }, h.it1, 'key-completion').expect(422);
     const misplaced = await h
@@ -105,20 +98,20 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
     expect(h.codeOf(unknown)).toBe('LICENSE_KEY.NOT_FOUND');
     expect(await h.revocationOf(k4Task.id)).toMatchObject({ status: 'IN_PROGRESS' });
     expect(await h.revocationOf(k2Task.id)).toMatchObject({ status: 'IN_PROGRESS' });
-    expect((await keysOf(k4.subscriptionId))[0]).toMatchObject({ status: 'IN_STORE', assignment_id: null });
+    expect((await keysOf(k4.lotId))[0]).toMatchObject({ status: 'IN_STORE', assignment_id: null });
   });
 
   it('BR-MF1-09: refuses a key of another purchase, a key already given and a withdrawn key, with 409', async () => {
     const own = await pool(3, 3);
     const other = await pool(1, 1);
-    const [given, withdrawn, free] = await keysOf(own.subscriptionId);
+    const [given, withdrawn, free] = await keysOf(own.lotId);
     const first = await claimed(await h.granted(await person(), own.planId));
     await h.complete(first.id, { evidence: 'done', licenseKeyId: given.id }).expect(200);
     await withdrawKey(withdrawn.id).expect(200);
     const task = await claimed(await h.granted(await person(), own.planId));
 
     const foreign = await h
-      .complete(task.id, { evidence: 'done', licenseKeyId: (await keysOf(other.subscriptionId))[0].id })
+      .complete(task.id, { evidence: 'done', licenseKeyId: (await keysOf(other.lotId))[0].id })
       .expect(409);
     const taken = await h.complete(task.id, { evidence: 'done', licenseKeyId: given.id }).expect(409);
     const out = await h.complete(task.id, { evidence: 'done', licenseKeyId: withdrawn.id }).expect(409);
@@ -132,8 +125,8 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
   });
 
   it('BR-MF1-09 (US-07-01 AC-2): two IT Admins who give the same last key: one is served, the other is refused', async () => {
-    const { subscriptionId, planId } = await pool(2, 2);
-    const [key] = await keysOf(subscriptionId);
+    const { lotId, planId } = await pool(2, 2);
+    const [key] = await keysOf(lotId);
     const one = await claimed(await h.granted(await person(), planId));
     const two = await claimed(await h.granted(await person(), planId));
 
@@ -146,11 +139,11 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
     expect(h.codeOf(answers.find((response) => response.status === 409) as request.Response)).toBe(
       'LICENSE_KEY.NOT_IN_STORE',
     );
-    expect((await keysOf(subscriptionId)).filter((row) => row.status === 'ASSIGNED')).toHaveLength(1);
+    expect((await keysOf(lotId)).filter((row) => row.status === 'ASSIGNED')).toHaveLength(1);
   });
 
   it('BR-MF1-09: a key promised to an open grant is not free: with none left the grant is refused and a purchase is allowed', async () => {
-    const { subscriptionId, planId } = await pool(3, 1);
+    const { lotId, planId } = await pool(3, 1);
     await h.granted(await person(), planId);
 
     // No lot has a key to give today and none is named: the plan has nothing to take a key from (404, the grant API doc), where only a lot named
@@ -171,9 +164,9 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
     ).rows[0];
     expect(recorded.purchase_kind).toBe('KEY_PURCHASE');
     expect(recorded.purchased_at).toBeInstanceOf(Date);
-    expect(await keysOf(subscriptionId)).toHaveLength(1);
+    expect(await keysOf(lotId)).toHaveLength(1);
     // The licenses of a K4 plan live on its lot (P20): a bought key never raises the quantity of the purchase it came from.
-    expect(await quantityOf(subscriptionId)).toBe(3);
+    expect(await quantityOf(lotId)).toBe(3);
   });
 
   it('BR-MF1-09 (R-E05): a purchase is refused while the pool still has a free key; a withdrawn key is not free', async () => {
@@ -182,10 +175,10 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
       .grant({ requestId: h.gate.grantable(await person(), free.planId), purchase: {} })
       .expect(409);
     expect(h.codeOf(refused)).toBe('PROVISIONING.PURCHASE_NOT_ALLOWED');
-    expect(h.detailsOf(refused)).toMatchObject({ freeSeats: 1, subscriptionIds: [free.subscriptionId] });
+    expect(h.detailsOf(refused)).toMatchObject({ freeSeats: 1, subscriptionIds: [free.lotId] });
 
     const out = await pool(3, 1);
-    await withdrawKey((await keysOf(out.subscriptionId))[0].id).expect(200);
+    await withdrawKey((await keysOf(out.lotId))[0].id).expect(200);
     const bought = await h
       .grant({ requestId: h.gate.grantable(await person(), out.planId), purchase: { reason: 'Last key broken' } })
       .expect(201);
@@ -196,18 +189,18 @@ describe('BR-MF1-09: the grant of a K4 key from the pool (integration, real Post
   });
 
   it('BR-MF1-09: with the pool empty the IT Admin buys a key, imports it and gives it to the seat', async () => {
-    const { subscriptionId, planId } = await pool(1, 0);
+    const { lotId, planId } = await pool(1, 0);
     const task = await claimed(
       h.dataOf<{ task: TaskWire }>(
         await h.grant({ requestId: h.gate.grantable(await person(), planId), purchase: {} }).expect(201),
       ).task,
     );
-    await importKeys(subscriptionId, 1);
-    const [key] = await keysOf(subscriptionId);
+    await importKeys(lotId, 1);
+    const [key] = await keysOf(lotId);
 
     await h.complete(task.id, { evidence: 'Bought and activated', licenseKeyId: key.id }).expect(200);
 
-    expect((await keysOf(subscriptionId))[0]).toMatchObject({ status: 'ASSIGNED', assignment_id: task.assignmentId });
+    expect((await keysOf(lotId))[0]).toMatchObject({ status: 'ASSIGNED', assignment_id: task.assignmentId });
   });
 
   it('BR-MF1-09: K3 stays refused', async () => {

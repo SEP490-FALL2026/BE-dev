@@ -260,36 +260,6 @@ export class IdentityRepo {
          AND u.normalized_identifier = t.normalized AND u.status <> 'RESOLVED'`;
   }
 
-  /** Marks the identifiers resolved by a mapping: they are matched now, so they leave the queue. */
-  async resolveByMapping(
-    tx: DbTx,
-    input: {
-      applicationId: string;
-      identifierType: UsageIdentifierType;
-      normalizedIdentifier: string;
-      mappingId: string;
-      byAppUserId: string;
-      at: Date;
-    },
-  ): Promise<number> {
-    const result = await tx.usageUnmatchedIdentity.updateMany({
-      where: {
-        applicationId: input.applicationId,
-        identifierType: input.identifierType,
-        normalizedIdentifier: input.normalizedIdentifier,
-        status: { not: 'RESOLVED' },
-      },
-      data: {
-        status: 'RESOLVED',
-        resolvedMappingId: input.mappingId,
-        handledByAppUserId: input.byAppUserId,
-        handledAt: input.at,
-      },
-    });
-
-    return result.count;
-  }
-
   async findUnmatched(id: string, tx?: DbTx): Promise<UnmatchedRecord | null> {
     const row = await (tx ?? this.prisma).usageUnmatchedIdentity.findUnique({ where: { id } });
 

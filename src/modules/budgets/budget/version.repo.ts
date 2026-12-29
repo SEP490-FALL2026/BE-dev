@@ -549,17 +549,6 @@ export class VersionRepo {
     return count;
   }
 
-  /** The total of each of these versions, for the views that say what a revision changes. */
-  async totalsOf(ids: readonly string[]): Promise<Map<string, bigint>> {
-    if (ids.length === 0) return new Map();
-    const rows = await this.prisma.budgetVersion.findMany({
-      where: { id: { in: [...ids] } },
-      select: { id: true, totalMinor: true },
-    });
-
-    return new Map(rows.map((row) => [row.id, row.totalMinor]));
-  }
-
   /** How many files are attached to the version now (a removed one is not): what its sending needs one of (`QĐ-111ac`). */
   countAttachedFiles(tx: DbTx, versionId: string): Promise<number> {
     return tx.budgetAttachment.count({ where: { versionId, status: 'ATTACHED' } });

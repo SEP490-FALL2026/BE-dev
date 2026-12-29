@@ -145,26 +145,23 @@ describe('the grant of a seat and the work on a task: the department of the seat
     /** BR-MF1-09: a K4 grant names a free key of the store of its subscription; the key `keyTask` imported for its task. */
     let k4Key = '';
     const keyTask = async (): Promise<string> => {
-      const subscriptionId = await h.subscription(5, 'K4');
+      const { lotId, planId } = await h.openingLot(5);
       await request(h.server())
-        .post('/api/v1/license-keys/imports')
+        .post(`/api/v1/license-lots/${lotId}/keys`)
         .set(h.as(h.it1))
-        .send({ subscriptionId, keys: [`EV-K4-${subscriptionId.slice(0, 8)}-ABCDE-12345`] })
+        .send({ keys: [`EV-K4-${lotId.slice(0, 8)}-ABCDE-12345`] })
         .expect(201);
-      k4Key = (
-        await h.ctx.sql.query<{ id: string }>(`SELECT id FROM license_keys WHERE subscription_id = $1`, [
-          subscriptionId,
-        ])
-      ).rows[0].id;
-      const employeeId = await h.person(`E-K4-${subscriptionId.slice(0, 6)}`);
+      k4Key = (await h.ctx.sql.query<{ id: string }>(`SELECT id FROM license_keys WHERE license_lot_id = $1`, [lotId]))
+        .rows[0].id;
+      const employeeId = await h.person(`E-K4-${lotId.slice(0, 6)}`);
       const assignmentId = (
         await h.ctx.sql.query<{ id: string }>(
-          `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+          `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, employee_id, account_identifier,
              normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id)
-           SELECT gen_random_uuid(), s.organization_id, 'PERSONAL', 'REQUEST', s.plan_id, s.id, $2, 'k4@acme.vn', 'k4@acme.vn',
+           SELECT gen_random_uuid(), p.organization_id, 'PERSONAL', 'REQUEST', p.id, $2, 'k4@acme.vn', 'k4@acme.vn',
                   '2026-10-01', 'ACTUAL', gen_random_uuid()
-             FROM subscriptions s WHERE s.id = $1 RETURNING id`,
-          [subscriptionId, employeeId],
+             FROM plans p WHERE p.id = $1 RETURNING id`,
+          [planId, employeeId],
         )
       ).rows[0].id;
 

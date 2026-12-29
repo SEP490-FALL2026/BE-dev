@@ -299,18 +299,6 @@ export class PurchaseInvoicePlanService {
     return pool.subscriptionId;
   }
 
-  /**
-   * The subscription of the pool a request's invoice is a line of when Finance signs it: that of a `K2` plan, null for any other kind (booked to the
-   * commitment or the Cost Center that bears it). Throws PurchaseInvoiceRefusedError('NO_PLACE') for a `K2` plan with no pool to book to.
-   */
-  async poolSubscriptionOfRequest(requestId: string, tx?: DbTx): Promise<string | null> {
-    const request = await this.invoices.requestFacts(requestId, tx);
-    if (!request || request.planId === null) return null;
-    const [target] = await this.catalog.findPlanSeatTargets([request.planId], tx);
-
-    return target?.provisioningType === 'K2' ? this.poolSubscriptionOfPlan(request.planId, tx) : null;
-  }
-
   /** Reads K2 pool expectation inputs for a submitted invoice being confirmed. */
   async poolExpectationFactsOf(
     link: {

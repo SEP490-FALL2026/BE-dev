@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import type { TermRefusal } from '../../../core/term-limit';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
@@ -15,62 +14,6 @@ import {
 import { MAX_TICKET_ITEMS } from './request-ticket.policy';
 
 export const TICKET_SUBMIT_BODY_MAX_ITEMS = 20;
-
-const TERM_REFUSAL_REASONS = [
-  'TERM_REQUIRED',
-  'TERM_MONTHS_OUT_OF_RANGE',
-  'TERM_NOT_ASKED',
-  'TERM_LONG_TERM_NOT_ALLOWED',
-  'TERM_CONTRACT_ENDED',
-  'K1_ANNUAL_TERM_FIXED',
-  'K1_ANNUAL_CONTRACT_TOO_SHORT',
-] as const satisfies readonly TermRefusal[];
-
-export const TICKET_ITEM_REASONS = [
-  'PLAN_NOT_FOUND',
-  'APPLICATION_RETIRED',
-  'PLAN_NOT_OFFERED',
-  'PLAN_BOUND_TO_DEVICE',
-  'NOT_PRICEABLE',
-  'NOT_PAID_IN_CATALOG',
-  'HAS_ACCESS',
-  'HOLDS_OTHER_PLAN',
-  'OTHER_PLAN_REQUEST_OPEN',
-  'SWITCH_SOURCE_INVALID',
-  'SWITCH_SOURCE_BUSY',
-  ...TERM_REFUSAL_REASONS,
-  'HAS_OPEN_REQUEST',
-  'DUPLICATE_IN_TICKET',
-  'DUPLICATE_APPLICATION_IN_TICKET',
-] as const;
-
-export const ticketItemReasonSchema = z.enum(TICKET_ITEM_REASONS);
-
-export const ticketItemRefusalSchema = z.strictObject({
-  position: z.number().int().positive(),
-  planId: z.uuid(),
-  reason: ticketItemReasonSchema,
-  duplicateOfPosition: z.number().int().positive().optional(),
-  openRequestId: z.uuid().optional(),
-  contractEndDate: z.string().nullable().optional(),
-  maxMonths: z.number().int().positive().optional(),
-  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).optional().meta({
-    description:
-      'Plan provisioning type on a refusal; K3 only appears for existing legacy records created before it was retired.',
-  }),
-  details: z
-    .strictObject({
-      reason: z.enum([
-        'NOT_HELD',
-        'NOT_SAME_APPLICATION',
-        'SAME_PLAN',
-        'TYPE_NOT_SWITCHABLE',
-        'NOT_GRANTED',
-        'ROLE_RIGHT',
-      ]),
-    })
-    .optional(),
-});
 
 export const ticketRefSchema = z.strictObject({
   id: z.uuid(),

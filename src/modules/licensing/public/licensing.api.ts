@@ -8,7 +8,6 @@ import {
   type RecordRealisedSavingInput,
   type RecordRealisedSavingResult,
 } from '../subscription-renewal/savings/renewal-savings.service';
-import { ProvisioningFailureService, type FailureRecorded } from '../provisioning/provisioning-failure.service';
 import {
   ProvisioningCancellationService,
   type GrantCancelInput,
@@ -24,7 +23,6 @@ import type {
   OpenedRevocation,
   OpenRevocationInput,
   PersonalSeat,
-  ProvisioningFailureKind,
   ProvisioningKind,
   ProvisioningTaskStatus,
   RightChain,
@@ -46,7 +44,6 @@ import type { GrantTaskRef } from './licensing-open-grants.types';
 export class LicensingApi {
   constructor(
     private readonly assignments: AssignmentService,
-    private readonly provisioningFailures: ProvisioningFailureService,
     private readonly cancellations: ProvisioningCancellationService,
     private readonly revocations: RevocationService,
     private readonly withdrawals: RevocationWithdrawalService,
@@ -60,9 +57,7 @@ export class LicensingApi {
    * expiry, a reduced or cancelled subscription...): a task of the queue is made, or, when the seat has one already, the
    * reason is added to it. Done in the transaction of the source, which decides who is revoked and why; the seat is given back
    * only when the task is completed. Asking again for the same source and reference changes nothing. Throws
-   * RevocationRefusedError, AssignmentNotFoundError, AssignmentNotOpenError, SeatTargetNotFoundError and
-   * ProvisioningAnotherItAdminNeededError. A sweeper that acts on a rule passes the system as `actor`: the task is then marked as made by
-   * the system and no self-execution rule applies.
+   * RevocationRefusedError, AssignmentNotFoundError, AssignmentNotOpenError, and SeatTargetNotFoundError. A sweeper passes the system as `actor` and the task records the system as its creator.
    */
   openRevocation(
     tx: DbTx,
@@ -129,15 +124,6 @@ export class LicensingApi {
   /** Which of these subscriptions the company has decided to end (the live renewal case was decided `CANCEL`), in one statement. */
   getSubscriptionIdsToEnd(subscriptionIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
     return this.renewalSavings.endingAmong(subscriptionIds, tx);
-  }
-
-  /** How many seats each of these subscriptions holds as of `onDate`, the way the warehouse counts them (a service account and a future start included), in one statement. */
-  countSeatsOfSubscriptions(
-    subscriptionIds: readonly string[],
-    onDate: BusinessDate,
-    tx?: DbTx,
-  ): Promise<Map<string, number>> {
-    return this.assignments.countHoldingOfSubscriptions(subscriptionIds, onDate, tx);
   }
 
   /**
@@ -275,20 +261,6 @@ export class LicensingApi {
     input: GrantCancelInput,
   ): Promise<GrantCancellation> {
     return this.cancellations.cancelForWithdrawal(tx, actor, input);
-  }
-
-  /**
-   * The entry of the connector when a try failed (US-07-04): a temporary failure waits for its next try, anything else
-   * goes to the failure queue for an IT Admin to decide. Throws ProvisioningTaskNotFoundError,
-   * ProvisioningTaskNotConnectorError and ProvisioningTaskStateError.
-   */
-  recordProvisioningFailure(input: {
-    taskId: string;
-    kind: ProvisioningFailureKind;
-    detail: string;
-    now?: Date;
-  }): Promise<FailureRecorded> {
-    return this.provisioningFailures.recordFailure(input);
   }
 
   /**

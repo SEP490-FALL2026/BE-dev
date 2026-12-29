@@ -47,22 +47,6 @@ export function calendarDays(from: BusinessDate, to: BusinessDate): number {
 }
 
 /**
- * Days in `month` during which the purchase period `[startDate, endExclusive)` was paid.
- * Unbounded ends fall to the month boundaries. Pure.
- */
-export function daysPaidOf(
-  startDate: BusinessDate | null,
-  endExclusive: BusinessDate | null,
-  month: BusinessDate,
-): number {
-  const { start, nextStart } = monthBoundsOf(month);
-  const from = startDate !== null && startDate > start ? startDate : start;
-  const until = endExclusive !== null && endExclusive < nextStart ? endExclusive : nextStart;
-
-  return calendarDays(from, until);
-}
-
-/**
  * Total seat-days held on a period within `month`, counting all active days regardless of whether the holder had a
  * department placement (: a held seat without a placement is still held, not idle). When a period window is
  * provided, clamps each seat interval to the paid period bounds so days outside the period never offset days inside it. Pure.
@@ -289,11 +273,6 @@ export function unallocatedMinorOf(input: {
     (input.deviceLotPurchasesMinor ?? 0n) +
     (input.replacementKeysMinor ?? 0n)
   );
-}
-
-/** Whether cumulative shared-pool spend exceeds the configured reserve strictly (`>`). Null when no reserve is set. */
-export function isPoolOverReserve(totalMinor: bigint, reserveMinor: bigint | null): boolean | null {
-  return reserveMinor === null ? null : totalMinor > reserveMinor;
 }
 
 export function roleRightForecastMinor(input: {

@@ -45,23 +45,16 @@ describe('license key import and the kind of its plan, racing (integration, P28-
     await relay?.stop();
   });
 
-  const importKeys = (subscriptionId: string, keys: string[]) =>
-    request(h.server()).post('/api/v1/license-keys/imports').set(h.as(h.it1)).send({ subscriptionId, keys });
+  const importKeys = (lotId: string, keys: string[]) =>
+    request(h.server()).post(`/api/v1/license-lots/${lotId}/keys`).set(h.as(h.it1)).send({ keys });
   const changeToK1 = (planId: string, extra: Record<string, unknown> = {}) =>
     request(h.server())
       .patch(`/api/v1/plans/${planId}`)
       .set(h.as(h.it1))
       .send({ provisioningType: 'K1', pricingModel: 'PER_SEAT', controlLevel: 'FULL', ...extra });
-  const purchase = async () => {
-    const subscriptionId = await h.subscription(50, 'K4');
-    const planId = (
-      await h.ctx.sql.query<{ plan_id: string }>(`SELECT plan_id FROM subscriptions WHERE id = $1`, [subscriptionId])
-    ).rows[0].plan_id;
-
-    return { subscriptionId, planId };
-  };
-  const keysOf = async (subscriptionId: string) =>
-    (await h.ctx.sql.query(`SELECT 1 FROM license_keys WHERE subscription_id = $1`, [subscriptionId])).rowCount;
+  const purchase = () => h.openingLot(50);
+  const keysOf = async (lotId: string) =>
+    (await h.ctx.sql.query(`SELECT 1 FROM license_keys WHERE license_lot_id = $1`, [lotId])).rowCount;
   const kindOf = async (planId: string) =>
     (await h.ctx.sql.query<{ type: string }>(`SELECT provisioning_type AS type FROM plans WHERE id = $1`, [planId]))
       .rows[0].type;
@@ -124,19 +117,19 @@ describe('license key import and the kind of its plan, racing (integration, P28-
   });
 
   it('import first: the change of kind waits for the import in flight, then is refused because the keys are kept', async () => {
-    const { subscriptionId, planId } = await purchase();
+    const { lotId, planId } = await purchase();
     const held = key('HELD');
     const other = await purchase();
     const fingerprint = h.ctx.app.get(LicenseKeyCipher, { strict: false }).fingerprint(held);
     await holder.query('BEGIN');
     await holder.query(
-      `INSERT INTO license_keys (id, organization_id, subscription_id, cost_borne, fingerprint, masked, ciphertext, cipher_key_id,
+      `INSERT INTO license_keys (id, organization_id, license_lot_id, cost_borne, fingerprint, masked, ciphertext, cipher_key_id,
          imported_by_app_user_id)
        VALUES ($1, $2, $3, true, $4, 'HELD', decode(repeat('00', 29), 'hex'), 'k1', $5)`,
-      [randomUUID(), h.seed.organizationId, other.subscriptionId, fingerprint, h.it1.appUserId],
+      [randomUUID(), h.seed.organizationId, other.lotId, fingerprint, h.it1.appUserId],
     );
 
-    const importing = importKeys(subscriptionId, [held, key('C')]).then((response) => response);
+    const importing = importKeys(lotId, [held, key('C')]).then((response) => response);
     await waitForLockWaiters(h.ctx.sql, 1);
     const changing = changeToK1(planId).then((response) => response);
     await waitForLockWaiters(h.ctx.sql, 2);
@@ -148,7 +141,7 @@ describe('license key import and the kind of its plan, racing (integration, P28-
     expect(h.codeOf(changeRes)).toBe('PLAN.IN_USE_BLOCKS_CHANGE');
     expect((changeRes.body as { error: { details: { reason: string } } }).error.details.reason).toBe('LICENSE_KEYS');
     expect(await kindOf(planId)).toBe('K4');
-    expect(await keysOf(subscriptionId)).toBe(2);
+    expect(await keysOf(lotId)).toBe(2);
   });
 
   it('import first (lot): real POST /license-lots/:id/keys holds shared plan lock until commit while PATCH /plans waits, then refuses with LICENSE_KEYS', async () => {
@@ -171,10 +164,10 @@ describe('license key import and the kind of its plan, racing (integration, P28-
     const fingerprint = h.ctx.app.get(LicenseKeyCipher, { strict: false }).fingerprint(held);
     await holder.query('BEGIN');
     await holder.query(
-      `INSERT INTO license_keys (id, organization_id, subscription_id, cost_borne, fingerprint, masked, ciphertext, cipher_key_id,
+      `INSERT INTO license_keys (id, organization_id, license_lot_id, cost_borne, fingerprint, masked, ciphertext, cipher_key_id,
          imported_by_app_user_id)
        VALUES ($1, $2, $3, true, $4, 'LHELD', decode(repeat('00', 29), 'hex'), 'k1', $5)`,
-      [randomUUID(), h.seed.organizationId, other.subscriptionId, fingerprint, h.it1.appUserId],
+      [randomUUID(), h.seed.organizationId, other.lotId, fingerprint, h.it1.appUserId],
     );
 
     const importing = request(h.server())
@@ -197,7 +190,7 @@ describe('license key import and the kind of its plan, racing (integration, P28-
   });
 
   it('stores a batch in the same number of statements whatever its size', async () => {
-    const [small, large] = [(await purchase()).subscriptionId, (await purchase()).subscriptionId];
+    const [small, large] = [(await purchase()).lotId, (await purchase()).lotId];
 
     const few = await counter.run(() =>
       importKeys(
@@ -367,10 +360,10 @@ describe('license key import and the kind of its plan, racing (integration, P28-
     const fingerprint = h.ctx.app.get(LicenseKeyCipher, { strict: false }).fingerprint(held);
     await holder.query('BEGIN');
     await holder.query(
-      `INSERT INTO license_keys (id, organization_id, subscription_id, cost_borne, fingerprint, masked, ciphertext, cipher_key_id,
+      `INSERT INTO license_keys (id, organization_id, license_lot_id, cost_borne, fingerprint, masked, ciphertext, cipher_key_id,
          imported_by_app_user_id)
        VALUES ($1, $2, $3, true, $4, 'RHELD', decode(repeat('00', 29), 'hex'), 'k1', $5)`,
-      [randomUUID(), h.seed.organizationId, other.subscriptionId, fingerprint, h.it1.appUserId],
+      [randomUUID(), h.seed.organizationId, other.lotId, fingerprint, h.it1.appUserId],
     );
 
     const importing = request(h.server())

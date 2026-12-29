@@ -1,6 +1,6 @@
 import {
   periodKeyOf,
-  runningUncommittedByCostCenter,
+  runningUncommittedWithFlagsByCostCenter,
   type RunningUncommittedCommitment,
   type RunningUncommittedInput,
   type RunningUncommittedK1Seat,
@@ -32,11 +32,8 @@ const seat = (over: Partial<RunningUncommittedSeat> = {}): RunningUncommittedSea
   ...over,
 });
 
-const run = (
-  seats: RunningUncommittedSeat[],
-  over: Partial<RunningUncommittedInput> = {},
-): ReturnType<typeof runningUncommittedByCostCenter> =>
-  runningUncommittedByCostCenter({
+const run = (seats: RunningUncommittedSeat[], over: Partial<RunningUncommittedInput> = {}): Map<string, bigint> =>
+  runningUncommittedWithFlagsByCostCenter({
     year: NEXT_YEAR,
     today: TODAY,
     seats,
@@ -46,7 +43,7 @@ const run = (
     commitmentByRequest: new Map(),
     runMonthsBySubscription: new Map(),
     ...over,
-  });
+  }).totals;
 
 describe('running uncommitted cost of the year after: a seat with no Request counts until its last day', () => {
   it('counts nothing for a seat whose right ends on 09/12 of this year', () => {
@@ -237,7 +234,7 @@ describe('running uncommitted cost stops at the last day of the seat in every ye
       ...over,
     });
     const k1Run = (seats: RunningUncommittedK1Seat[], year: number, today: string = TODAY) =>
-      runningUncommittedByCostCenter({
+      runningUncommittedWithFlagsByCostCenter({
         year,
         today,
         seats: [],
@@ -246,7 +243,7 @@ describe('running uncommitted cost stops at the last day of the seat in every ye
         runMonthsBySubscription: new Map(),
         k1UnrequestedSeats: seats,
         k1ReferencePriceByPlan: new Map([['plan-k1', PRICE]]),
-      });
+      }).totals;
 
     it('counts nothing of the year after for a seat whose right ends on 09/12 of this year', () => {
       expect(k1Run([k1({ expectedEndOn: '2026-12-09' })], NEXT_YEAR).get(CC_ENG) ?? 0n).toBe(0n);

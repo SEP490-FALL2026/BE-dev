@@ -211,18 +211,6 @@ export class SpendRoutingService {
   }
 
   /**
-   * A request that could not be checked goes back to the queue of its head, where the check runs again when they send it:
-   * nothing was decided and nothing was made for the approver.
-   */
-  async backToSubmission(tx: DbTx, request: AccessRequestRecord): Promise<void> {
-    await this.requests.setState(
-      tx,
-      request.id,
-      request.routing?.mode === 'ONE_STEP' ? 'AWAITING_REQUESTER_REVISION' : 'AWAITING_SPEND_SUBMISSION',
-    );
-  }
-
-  /**
    * Opens the spend step for the spending approver, or leaves it waiting: nobody takes it in their place. The request is given the state
    * of the step (the caller writes it). Used by the check of a request within the base and by the confirmation of the reserve.
    */

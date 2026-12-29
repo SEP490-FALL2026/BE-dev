@@ -1,7 +1,12 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import type { PersonalDataPayload } from '../../../src/modules/dashboards/personal-data/personal-data-facts.service';
-import { declareApplication, declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
+import {
+  declareApplication,
+  declarePlan,
+  declareSubscription,
+  insertOpeningLot,
+} from '../../support/builders/catalog.builder';
 import { DashboardHarness } from '../../support/dashboard-harness';
 
 const PNG = Buffer.from([
@@ -70,12 +75,12 @@ describe('personal data export (integration, real PostgreSQL, J1)', () => {
       controlLevel: 'FULL',
       keyBinding: 'DEVICE_KEY',
     });
-    const visioSub = await declareSubscription(h.ctx, h.it1.accessToken, {
+    const visioLot = await insertOpeningLot(h.ctx, {
       planId: visioPlanId,
-      kind: 'PERPETUAL',
-      unitPrice: { amount: '1000000', currency: 'VND' },
-      startDate: '2026-01-05',
-      purchasedQuantity: 2,
+      responsibleEmployeeId: h.it1.employeeId,
+      purchasedOn: '2026-01-05',
+      quantity: 2,
+      unitPriceMinor: 1_000_000n,
     });
     const aiAppId = await declareApplication(h.ctx, h.it1.accessToken, {
       name: h.unique('Codex J1'),
@@ -148,9 +153,9 @@ describe('personal data export (integration, real PostgreSQL, J1)', () => {
     );
     const keyId = randomUUID();
     await h.ctx.sql.query(
-      `INSERT INTO license_keys (id, organization_id, subscription_id, cost_borne, fingerprint, masked, ciphertext, cipher_key_id, imported_by_app_user_id)
+      `INSERT INTO license_keys (id, organization_id, license_lot_id, cost_borne, fingerprint, masked, ciphertext, cipher_key_id, imported_by_app_user_id)
        VALUES ($1, $2, $3, true, $4, 'VISIO-****-9999', $5, 'k1', $6)`,
-      [keyId, h.seed.organizationId, visioSub, randomBytes(32).toString('hex'), randomBytes(40), h.it1.appUserId],
+      [keyId, h.seed.organizationId, visioLot, randomBytes(32).toString('hex'), randomBytes(40), h.it1.appUserId],
     );
     await h.ctx.sql.query(
       `INSERT INTO device_activations (id, organization_id, device_id, plan_id, license_key_id, origin, activated_on, activated_at, activated_by_app_user_id)

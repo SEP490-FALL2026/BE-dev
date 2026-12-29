@@ -1,4 +1,4 @@
-import { formatRate } from '../../../core/money/rate';
+import { formatRate } from './price/subscription-price.policy';
 import type { SubscriptionRecord, SubscriptionState } from './subscription.types';
 
 /** What the audit trail keeps of a subscription: the business fields, the price and its frozen conversion as text. */

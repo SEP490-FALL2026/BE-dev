@@ -4,7 +4,6 @@ import {
   milestoneDay,
   milestoneReached,
   pendingNoticeOwed,
-  plansLeftWithoutAdmin,
 } from './it-handover.policy';
 
 describe('it-handover.policy (one hand-over of an IT Admin who leaves, no blocker)', () => {
@@ -85,19 +84,6 @@ describe('it-handover.policy (one hand-over of an IT Admin who leaves, no blocke
       expect(pendingNoticeOwed({ milestoneReached: false, cancelled: false, remaining: 2 })).toBe(false);
       expect(pendingNoticeOwed({ milestoneReached: true, cancelled: false, remaining: 0 })).toBe(false);
       expect(pendingNoticeOwed({ milestoneReached: true, cancelled: true, remaining: 2 })).toBe(false);
-    });
-  });
-
-  describe('plansLeftWithoutAdmin: the plans nobody else who works administers', () => {
-    it('keeps only the roles with no other admin working: one left is a flag, not work', () => {
-      const roles = [
-        { planId: 'figma', othersWorking: 1 },
-        { planId: 'miro', othersWorking: 0 },
-        { planId: 'canva', othersWorking: 2 },
-      ];
-
-      expect(plansLeftWithoutAdmin(roles)).toEqual([{ planId: 'miro', othersWorking: 0 }]);
-      expect(plansLeftWithoutAdmin([])).toEqual([]);
     });
   });
 });

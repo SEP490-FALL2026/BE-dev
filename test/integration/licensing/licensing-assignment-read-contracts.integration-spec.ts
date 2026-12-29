@@ -130,17 +130,17 @@ describe('assignment and license key read contracts (integration, real PostgreSQ
   }, 120_000);
 
   it('cuts the page of license keys, counts them and counts the usable ones in one repeatable-read transaction', async () => {
-    const subscriptionId = await h.subscription(5, 'K4');
+    const { lotId } = await h.openingLot(5);
     await request(h.server())
-      .post('/api/v1/license-keys/imports')
+      .post(`/api/v1/license-lots/${lotId}/keys`)
       .set(h.as(h.it1))
-      .send({ subscriptionId, keys: ['KEY-LD11-0001-ABCDE-12345', 'KEY-LD11-0002-ABCDE-12345'] })
+      .send({ keys: ['KEY-LD11-0001-ABCDE-12345', 'KEY-LD11-0002-ABCDE-12345'] })
       .expect(201);
 
     const { result, statements } = await counter.run(() =>
       request(h.server())
         .get('/api/v1/license-keys')
-        .query({ subscriptionId, pageSize: 1 })
+        .query({ licenseLotId: lotId, pageSize: 1 })
         .set(h.as(h.it1))
         .expect(200),
     );

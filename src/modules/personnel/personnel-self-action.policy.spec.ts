@@ -1,25 +1,11 @@
 import {
   operatorSubjectRefusal,
-  personnelWriterRefusal,
   readAccessOf,
   technicalStepRefusal,
   userWriterRefusal,
 } from './personnel-self-action.policy';
-import type { PersonnelActor } from './public/personnel.types';
 
 const principal = (roles: string[], employeeId = 'actor') => ({ roles, employeeId });
-const user = (roles: string[], employeeId = 'actor'): PersonnelActor => ({
-  kind: 'USER',
-  principal: {
-    subject: 's',
-    appUserId: 'a',
-    sessionId: 'x',
-    employeeId,
-    directRoles: roles,
-    roles,
-  },
-});
-const operator: PersonnelActor = { kind: 'OPERATOR', ticketId: 't', ticketRef: 'CHG-1' };
 
 describe('who writes an event of the personnel context', () => {
   it('lets the Super Admin write about another person', () => {
@@ -47,24 +33,6 @@ describe('who the controlled procedure serves', () => {
   it('accepts the operator only for a person who holds the Super Admin role', () => {
     expect(operatorSubjectRefusal(true)).toBeNull();
     expect(operatorSubjectRefusal(false)).toBe('FORBIDDEN');
-  });
-
-  it('applies the rule that fits the kind of actor', () => {
-    const facts = { subjectEmployeeId: 'subject' };
-    expect(personnelWriterRefusal({ ...facts, actor: operator, subjectHoldsSuperAdmin: true })).toBeNull();
-    expect(personnelWriterRefusal({ ...facts, actor: operator, subjectHoldsSuperAdmin: false })).toBe('FORBIDDEN');
-    expect(
-      personnelWriterRefusal({ ...facts, actor: user(['SUPER_ADMIN']), subjectHoldsSuperAdmin: false }),
-    ).toBeNull();
-    expect(
-      personnelWriterRefusal({ ...facts, actor: user(['SUPER_ADMIN'], 'subject'), subjectHoldsSuperAdmin: true }),
-    ).toBe('SELF_CHANGE_FORBIDDEN');
-  });
-
-  it('never lets a signed-in person use the roles of the subject to pass', () => {
-    expect(
-      personnelWriterRefusal({ actor: user(['IT_ADMIN']), subjectEmployeeId: 'subject', subjectHoldsSuperAdmin: true }),
-    ).toBe('FORBIDDEN');
   });
 });
 

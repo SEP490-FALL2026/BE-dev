@@ -254,7 +254,6 @@ async function build(
     ),
     {
       poolExpectationFactsOf: jest.fn().mockResolvedValue({ isK2: false }),
-      poolSubscriptionOfRequest: jest.fn(),
       k1AnnualAllocationFactsOf: jest.fn().mockResolvedValue(null),
       lotConfirmationContextOf: jest.fn().mockResolvedValue(null),
       recipientsOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve([r.submittedByEmployeeId])),

@@ -18,13 +18,6 @@ export function dayOffset(day: string, days: number): string {
   return format(new Date(parse(day).getTime() + days * MS_PER_DAY));
 }
 
-/** The last day of the month of `day`. */
-export function endOfMonth(day: string): string {
-  const date = parse(day);
-
-  return format(new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)));
-}
-
 /** The same day `months` months later (earlier when negative), clamped to the last day of the target month. */
 export function addMonths(day: string, months: number): string {
   const date = parse(day);
@@ -37,9 +30,4 @@ export function addMonths(day: string, months: number): string {
 /** Whole days from `from` to `to`. */
 export function daysBetween(from: string, to: string): number {
   return Math.round((parse(to).getTime() - parse(from).getTime()) / MS_PER_DAY);
-}
-
-/** The day `days` before the first of January of `year`. */
-export function dayBeforeNewYear(year: number, days: number): string {
-  return format(new Date(Date.UTC(year, 0, 1 - days)));
 }

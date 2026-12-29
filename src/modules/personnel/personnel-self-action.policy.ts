@@ -1,6 +1,5 @@
 import type { AuthenticatedPrincipal } from '../../infrastructure/security/tokens/access-token-verifier.port';
 import type { PersonnelAccessProblem } from './public/personnel.errors';
-import type { PersonnelActor } from './public/personnel.types';
 
 /**
  * Who may record, move, cancel or hand an event about a person, and who may not do it about themselves (`QĐ-87a`, `QĐ-87b`, `QĐ-87c`,
@@ -28,17 +27,6 @@ export function userWriterRefusal(principal: Caller, subjectEmployeeId: string):
 /** The refusal of the controlled procedure on a person: it serves only the one who holds the `SUPER_ADMIN` role. */
 export function operatorSubjectRefusal(subjectHoldsSuperAdmin: boolean): PersonnelAccessProblem | null {
   return subjectHoldsSuperAdmin ? null : 'FORBIDDEN';
-}
-
-/** Both rules for either kind of actor. The facts about the roles of the subject are read only for the operator. */
-export function personnelWriterRefusal(facts: {
-  actor: PersonnelActor;
-  subjectEmployeeId: string;
-  subjectHoldsSuperAdmin: boolean;
-}): PersonnelAccessProblem | null {
-  return facts.actor.kind === 'USER'
-    ? userWriterRefusal(facts.actor.principal, facts.subjectEmployeeId)
-    : operatorSubjectRefusal(facts.subjectHoldsSuperAdmin);
 }
 
 /**

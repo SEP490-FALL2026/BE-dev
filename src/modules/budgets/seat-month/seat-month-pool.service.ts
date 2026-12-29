@@ -36,11 +36,4 @@ export class SeatMonthPoolService {
       unallocatedMinor: line.unallocatedMinor,
     }));
   }
-
-  /** Cumulative shared-pool unallocated total for ended months of `year` up to `throughMonth`. */
-  async yearLineMinor(year: number, only?: string, throughMonth = 12): Promise<bigint> {
-    const figures = await this.poolFacts.yearFigures(year, throughMonth, only);
-
-    return figures.unallocatedMinor;
-  }
 }

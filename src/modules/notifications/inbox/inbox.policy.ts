@@ -48,7 +48,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   REQUEST_CANCELLED: ['requestId', 'reasonKind'],
   REQUEST_WAITING_CONTROLLED: STEP,
   REQUEST_WAITING_ENDED: STEP,
-  REQUEST_TERM_MONTHS_CLEARED: ['requestId', 'clearedMonths'],
   STEP_ASSIGNED: [
     'requestId',
     'stepKind',
@@ -234,7 +233,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ],
   SUBSCRIPTION_RENEWAL_KEPT: ['subscriptionId', 'renewalOn', 'purchasedQuantity', 'seatsNeeded', 'workspaceId'],
   SUBSCRIPTION_RENEWAL_DATA_QUALITY: ['subscriptionId', 'problem'],
-  SUBSCRIPTION_RENEWAL_LATE: ['renewalId', 'subscriptionId', 'baseDate'],
   // The result of the adjustment of a subscription (`SBF-20` §13): what the IT Admin chose and the vendor did, the seats and the new period; no figure of money.
   SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: [
     'renewalId',
@@ -310,7 +308,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'reason',
   ],
   // The admins a plan keeps at the vendor (`QĐ-110k`): how many are left; and a subscription that gained seats (`QĐ-110v`).
-  VENDOR_ADMINS_BELOW_MINIMUM: ['planId', 'applicationId', 'adminCount'],
   WORKSPACE_ADMIN_NOT_WORKING: ['workspaceId', 'employeeId', 'workingAdminCount'],
   WORKSPACE_EMERGENCY_SEAT_ENDED: ['workspaceId', 'applicationId', 'planId', 'endOn', 'endReason'],
   DEPARTMENT_WITHOUT_HEAD: ['departmentId', 'waitingCount'],

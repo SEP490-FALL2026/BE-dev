@@ -23,11 +23,6 @@ export function recipientsOf(people: readonly (string | null | undefined)[]): st
   return [...new Set(people.filter((person): person is string => typeof person === 'string' && person !== ''))];
 }
 
-/** Keeps the IT Admin only while the person can act as one (role held, account usable): an alert never goes to a lost role. */
-export function usableOrNull(itAdminEmployeeId: string | null, usable: ReadonlySet<string>): string | null {
-  return itAdminEmployeeId !== null && usable.has(itAdminEmployeeId) ? itAdminEmployeeId : null;
-}
-
 /** Line 3: a right ends within seven days; once for each right, end date and person, whichever audience they were told as first. */
 export function expiryReminderAlert(input: {
   assignmentId: string;

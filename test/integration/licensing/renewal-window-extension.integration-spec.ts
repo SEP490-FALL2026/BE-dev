@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
-import { renewalEndOf } from '../../../src/core/term-limit';
+import { renewalStartOf, termEndOf } from '../../../src/core/term-limit';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { ExpiryRenewalWindowService } from '../../../src/modules/licensing/expiry/expiry-renewal-window.service';
 import { LicensingRenewalApi } from '../../../src/modules/licensing/public/licensing-renewal.api';
@@ -52,7 +52,8 @@ describe('the window and the IT extension of a renewal (integration, real Postgr
     businessReason: REASON,
   });
   /** The last day of a renewal of `months` months of a right that ends on `previousEnd`, as the server works it out from the day after. */
-  const endAfter = (previousEnd: string, months: number) => renewalEndOf({ previousEnd, today: h.today(), months });
+  const endAfter = (previousEnd: string, months: number) =>
+    termEndOf(renewalStartOf({ previousEnd, today: h.today() }), months);
   const extensionTaskOf = async (requestId: string) =>
     (
       await h.ctx.sql.query<{ id: string; kind: string; status: string; assignment_id: string }>(

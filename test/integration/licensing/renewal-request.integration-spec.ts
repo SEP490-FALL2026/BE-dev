@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { LicensingRenewalApi } from '../../../src/modules/licensing/public/licensing-renewal.api';
-import { renewalEndOf } from '../../../src/core/term-limit';
+import { renewalStartOf, termEndOf } from '../../../src/core/term-limit';
 import { monthsBetween } from '../../../src/modules/requests/renewal-request/renewal-request.policy';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { ReturnHarness, type RenewalWire } from '../../support/return-harness';
@@ -64,7 +64,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
   });
   /** The last day of a renewal of `months` months of a right that ends on `previousEnd`, as the server works it out. */
   const endAfter = (previousEnd: string | undefined, months: number) =>
-    renewalEndOf({ previousEnd: previousEnd ?? '', today: h.today(), months });
+    termEndOf(renewalStartOf({ previousEnd: previousEnd ?? '', today: h.today() }), months);
   /**
    * BR-MF1-08a: a renewal is sent only from RENEWAL_WINDOW_DAYS (at most 90) before the end. A right that ends on 31/12 can be renewed from
    * early October; the window is widened to its most for the cases of QĐ-109b, and on a day it cannot open yet the case checks the refusal

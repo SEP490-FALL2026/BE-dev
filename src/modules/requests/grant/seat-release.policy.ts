@@ -147,19 +147,6 @@ export function k1RevocationOutcome(
   return { endsOn, paidThroughOn: effectivePaidThrough, lockLabel };
 }
 
-/**
- * The first day the right taken back no longer costs anything: for K2 the day it ends (it holds the seat on every day before it); for K1 the
- * day after the last day paid for, since what was paid is not given back. Null for any other kind, whose commitment does not go back by day.
- */
-export function revocationEndsOn(
-  facts: Pick<RevocationCompletedFacts, 'provisioningType' | 'endedOn' | 'paidThroughOn'> & {
-    personalCommitmentMonths?: 1 | 12 | null;
-    billingAnchorOn?: BusinessDate | null;
-  },
-): BusinessDate | null {
-  return k1RevocationOutcome(facts).endsOn;
-}
-
 /** Whether a commitment can go back by the day at all: a year still open, a price a month kept on it, something still held. */
 function releasable(
   commitment: SeatCommitment,
@@ -315,18 +302,6 @@ export function lateGrantBreakdown(input: {
   const amount = releaseOnLateGrant({ monthlyMinor: commitment.seatMonthlyMinor, grantedOn, firstMonth: first });
 
   return amount > 0n ? { amountMinor: smaller(amount, commitment.heldMinor), months: [] } : ZERO_BREAKDOWN;
-}
-
-/**
- * What one seat of the commitment gives back when its K2 right is granted on `grantedOn`, after the commitment began (`M-10`).
- */
-export function lateGrantShare(input: {
-  commitment: SeatCommitment;
-  coverage: SeatCoverage;
-  grantedOn: BusinessDate;
-  currentYear: number;
-}): bigint {
-  return lateGrantBreakdown(input).amountMinor;
 }
 
 /** Whether the grant of this kind gives back the days before it: only a K2 right, whose seat is bought for the year (`M-10`). */

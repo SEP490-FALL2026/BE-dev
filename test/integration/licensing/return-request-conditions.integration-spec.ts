@@ -34,8 +34,8 @@ describe('which seat may be returned, and what the return leaves behind over Pos
   const written = async (person: Person, unit: Unit, shape: 'K4' | 'SERVICE') => {
     const id = randomUUID();
     // A service seat sits on the subscription its own department owns (QĐ-89a).
-    const target = shape === 'K4' ? await h.subscription(5, 'K4') : subscriptionId;
-    const planId = await h.planOf(target);
+    const target = shape === 'SERVICE' ? subscriptionId : null;
+    const planId = target ? await h.planOf(target) : await h.plan('K4');
     await h.ctx.sql.query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
          account_identifier, normalized_account_identifier, reason, cost_center_id, owning_department_id, valid_from,

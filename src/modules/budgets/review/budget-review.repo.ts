@@ -357,17 +357,6 @@ export class BudgetReviewRepo {
     return counts;
   }
 
-  /** The Cost Centers of the period, in order of id: what the head of a department is told when a month is closed. */
-  async costCenterIdsOf(periodId: string, tx?: DbTx): Promise<string[]> {
-    const rows = await (tx ?? this.prisma).budgetReviewLine.findMany({
-      where: { periodId },
-      select: { costCenterId: true },
-      orderBy: { costCenterId: 'asc' },
-    });
-
-    return rows.map((row) => row.costCenterId);
-  }
-
   /** The period read with a lock that the signature queues behind (`FOR SHARE`): what an explanation reads before it writes, so a period signed in between is read as signed. */
   async findSharedLocked(tx: DbTx, id: string): Promise<ReviewPeriodRecord | null> {
     await tx.$queryRaw`SELECT id FROM budget_review_periods WHERE id = ${id}::uuid FOR SHARE`;

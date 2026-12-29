@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import {
-  ProvisioningAnotherItAdminNeededError,
-  RevocationRefusedError,
-} from '../../../src/modules/licensing/public/licensing.errors';
+import { RevocationRefusedError } from '../../../src/modules/licensing/public/licensing.errors';
 import { REVOCATION_SOURCES } from '../../../src/modules/licensing/public/licensing.types';
 import type { ApiAccount } from '../../support/api-accounts';
 import { RevocationHarness, type RevocationTaskWire } from '../../support/revocation-harness';
@@ -18,7 +15,6 @@ const refusal = async (call: Promise<unknown>): Promise<string | null> => {
     return null;
   } catch (error) {
     if (error instanceof RevocationRefusedError) return error.problem;
-    if (error instanceof ProvisioningAnotherItAdminNeededError) return 'ANOTHER_IT_ADMIN_NEEDED';
 
     return (error as Error).name;
   }

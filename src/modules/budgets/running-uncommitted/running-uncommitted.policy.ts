@@ -230,13 +230,6 @@ export function runningUncommittedWithFlagsByCostCenter(input: RunningUncommitte
   return { totals, flagsByCostCenter };
 }
 
-/**
- * Computes running uncommitted cost per Cost Center for `year` on `today`.
- */
-export function runningUncommittedByCostCenter(input: RunningUncommittedInput): Map<string, bigint> {
-  return runningUncommittedWithFlagsByCostCenter(input).totals;
-}
-
 function k1MonthsLeftInYear(
   seat: RunningUncommittedK1Seat,
   today: BusinessDate,

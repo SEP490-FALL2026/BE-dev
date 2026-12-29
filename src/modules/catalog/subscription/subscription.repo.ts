@@ -1,12 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
-import { formatRate, parseRate } from '../../../core/money/rate';
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { BaselineSubscription } from '../public/catalog.types';
 import { type LivenessFacts } from './pool/subscription-pool.policy';
-import { monthlyPriceOf } from './price/subscription-price.policy';
+import { formatRate, monthlyPriceOf, parseRate } from './price/subscription-price.policy';
 import { derivedMonthlyUnitPriceMinor } from './subscription.policy';
 import {
   findPricedCyclesInDb,
@@ -526,7 +525,7 @@ export class SubscriptionRepo {
         kind: 'TERM',
         status: 'ACTIVE',
         startDate: { not: null },
-        billingCycle: { in: ['MONTHLY', 'QUARTERLY', 'ANNUAL'] },
+        billingCycle: { in: ['MONTHLY', 'ANNUAL'] },
       },
       select: PAID_TERM_FIELDS,
       orderBy: { id: 'asc' },

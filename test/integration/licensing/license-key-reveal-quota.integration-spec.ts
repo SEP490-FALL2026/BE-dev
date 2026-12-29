@@ -13,19 +13,15 @@ describe('how many license keys an account may open (integration, real PostgreSQ
   beforeAll(async () => {
     await h.start();
     it2 = await h.account('E-IT2', await h.person('E-IT2'), 'IT_ADMIN');
-    const subscriptionId = await h.subscription(60, 'K4');
+    const { lotId } = await h.openingLot(60);
     const keys = Array.from(
       { length: 40 },
       (_, index) => `KEY-QUOTA-${String(index + 1).padStart(4, '0')}-ABCDE-12345`,
     );
-    await request(h.server())
-      .post('/api/v1/license-keys/imports')
-      .set(h.as(h.it1))
-      .send({ subscriptionId, keys })
-      .expect(201);
+    await request(h.server()).post(`/api/v1/license-lots/${lotId}/keys`).set(h.as(h.it1)).send({ keys }).expect(201);
     ids = (
-      await h.ctx.sql.query<{ id: string }>(`SELECT id FROM license_keys WHERE subscription_id = $1 ORDER BY masked`, [
-        subscriptionId,
+      await h.ctx.sql.query<{ id: string }>(`SELECT id FROM license_keys WHERE license_lot_id = $1 ORDER BY masked`, [
+        lotId,
       ])
     ).rows.map((row) => row.id);
   }, 300000);

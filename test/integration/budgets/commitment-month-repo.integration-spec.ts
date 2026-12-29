@@ -119,7 +119,7 @@ describe('budget_commitment_months, invoices_pool_figures, and M2/M3 schema guar
     let m2: string;
     let m3: string;
 
-    it('writes slices, locks ordered keys, updates applied/released/settled_at, and counts held months', async () => {
+    it('writes and locks slices in month order and records application, release and settlement', async () => {
       const existing = new Set((await months.ofCommitment(commitmentId)).map((row) => row.month));
       const available = Array.from(
         { length: 12 },
@@ -127,7 +127,6 @@ describe('budget_commitment_months, invoices_pool_figures, and M2/M3 schema guar
       ).filter((month) => !existing.has(month));
       [m1, m2, m3] = available;
       const settledAt = new Date(`${m2.slice(0, 8)}05T00:00:00.000Z`);
-      const beforeCount = await months.countHeldByYear(organizationId, h.year);
 
       await runner.run(async (tx) => {
         await months.lockOrganizationMonth(tx, organizationId, m1);
@@ -135,11 +134,8 @@ describe('budget_commitment_months, invoices_pool_figures, and M2/M3 schema guar
           { commitmentId, month: m1, seatCount: 2, shareMinor: 1_000_000n },
           { commitmentId, month: m2, seatCount: 2, shareMinor: 1_000_000n },
         ]);
-        const locked = await months.lockByCommitmentAndMonths(tx, [
-          { commitmentId, month: m2 },
-          { commitmentId, month: m1 },
-        ]);
-        expect(locked.map((row) => row.month)).toEqual([m1, m2]);
+        const locked = await months.lockOfCommitment(tx, commitmentId);
+        expect(locked.map((row) => row.month)).toEqual([...existing, m1, m2].sort());
 
         await months.addApplied(tx, commitmentId, m1, 700_000n);
         await months.addReleased(tx, commitmentId, m1, 300_000n, settledAt);
@@ -157,11 +153,8 @@ describe('budget_commitment_months, invoices_pool_figures, and M2/M3 schema guar
         settledAt: null,
       });
 
-      expect(await months.countHeldByYear(organizationId, h.year)).toEqual({
-        commitments: beforeCount.commitments,
-        months: beforeCount.months + 2,
-        unsettledMonths: beforeCount.unsettledMonths + 2,
-      });
+      expect(rows).toHaveLength(2);
+      expect(rows[1]).toMatchObject({ month: m2, settledAt: null });
 
       await runner.run((tx) => months.markSettled(tx, commitmentId, m1, settledAt));
       expect((await months.listUnsettledForMonth(organizationId, m2)).map((c) => c.commitmentId)).toEqual([

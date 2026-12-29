@@ -17,5 +17,3 @@ export const createProposalFormLinesCodec = (table: string, column: string) =>
       })),
     }),
   });
-
-export const proposalFormLinesJson = createProposalFormLinesCodec('budget_proposals', 'form_lines');

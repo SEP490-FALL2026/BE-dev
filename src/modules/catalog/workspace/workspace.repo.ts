@@ -275,7 +275,7 @@ export class WorkspaceRepo {
            OR (
              s.status = 'ACTIVE'
              AND NOT EXISTS (SELECT 1 FROM subscriptions n WHERE n.renewed_from_id = s.id)
-             AND (s.kind = 'PERPETUAL' OR s.end_date IS NULL OR s.end_date >= ${today}::date)
+             AND (s.end_date IS NULL OR s.end_date >= ${today}::date)
            )
          )
        GROUP BY s.workspace_id`;

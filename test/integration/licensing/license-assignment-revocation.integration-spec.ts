@@ -27,6 +27,7 @@ interface Page {
 describe('the holders of a subscription and their revocation, over HTTP (integration, real PostgreSQL)', () => {
   let counter = 0;
   const code = () => `E-REV-${(counter += 1)}`;
+  let k4PlanId: string;
   const ids = {
     k2: '',
     k1: '',
@@ -68,6 +69,9 @@ describe('the holders of a subscription and their revocation, over HTTP (integra
   const pageOf = async (query: Record<string, string | number>) => h.dataOf<Page>(await get(query).expect(200));
   const rowOf = async (subscriptionId: string, assignmentId: string, extra: Record<string, string | number> = {}) =>
     (await pageOf({ subscriptionId, pageSize: 100, ...extra })).items.find((row) => row.id === assignmentId);
+
+  const k4Holder = async (assignmentId: string) =>
+    (await pageOf({ planId: k4PlanId, pageSize: 100 })).items.find((row) => row.id === assignmentId);
 
   const insertAssignment = async (
     subscriptionId: string,
@@ -129,22 +133,23 @@ describe('the holders of a subscription and their revocation, over HTTP (integra
     tasks.k1Revoked = (await h.open(ids.k1Revoked, 'DEPARTURE')).taskId;
 
     // K4: a key is a seat with the person who holds it; two keys are given out and the revocation of one is open.
-    ids.k4 = await h.subscription(5, 'K4');
-    const planId = await h.planOf(ids.k4);
+    const lot = await h.openingLot(5);
+    ids.k4 = lot.lotId;
+    k4PlanId = lot.planId;
     await request(h.server())
-      .post('/api/v1/license-keys/imports')
+      .post(`/api/v1/license-lots/${lot.lotId}/keys`)
       .set(h.as(h.it1))
-      .send({ subscriptionId: ids.k4, keys: ['REV-001-ABCDE-12345', 'REV-002-ABCDE-12345', 'REV-003-ABCDE-12345'] })
+      .send({ keys: ['REV-001-ABCDE-12345', 'REV-002-ABCDE-12345', 'REV-003-ABCDE-12345'] })
       .expect(201);
     const keys = (
       await h.ctx.sql.query<{ id: string }>(
-        `SELECT id FROM license_keys WHERE subscription_id = $1 ORDER BY imported_at, id`,
+        `SELECT id FROM license_keys WHERE license_lot_id = $1 ORDER BY imported_at, id`,
         [ids.k4],
       )
     ).rows;
     const given: { assignmentId: string }[] = [];
     for (const key of keys.slice(0, 2)) {
-      const task = await h.granted(await h.person(code()), planId, { subscriptionId: ids.k4 });
+      const task = await h.granted(await h.person(code()), k4PlanId, { subscriptionId: ids.k4 });
       await h.claim(task.id).expect(200);
       await h.complete(task.id, { evidence: 'Key activated', licenseKeyId: key.id }).expect(200);
       given.push({ assignmentId: task.assignmentId });
@@ -222,12 +227,12 @@ describe('the holders of a subscription and their revocation, over HTTP (integra
         status: 'QUEUED',
       });
       expect((await ofK1(ids.k1Plain))?.revocation).toBeNull();
-      expect((await rowOf(ids.k4, ids.keyHolderRevoked))?.revocation).toMatchObject({
+      expect((await k4Holder(ids.keyHolderRevoked))?.revocation).toMatchObject({
         taskId: tasks.keyHolderRevoked,
         status: 'QUEUED',
         claimableNow: true,
       });
-      expect((await rowOf(ids.k4, ids.keyHolder))?.revocation).toBeNull();
+      expect((await k4Holder(ids.keyHolder))?.revocation).toBeNull();
     });
 
     it('is a revocation task, the one the routes of provisioning work on', async () => {
@@ -324,8 +329,8 @@ describe('the holders of a subscription and their revocation, over HTTP (integra
       expect(last.items).toHaveLength(1);
     });
 
-    it('lists the holders of the keys of a K4 subscription, one person for each key given out', async () => {
-      const rows = (await pageOf({ subscriptionId: ids.k4, activeOnly: 'true', pageSize: 100 })).items;
+    it('lists the holders of the keys of a K4 plan, one person for each key given out', async () => {
+      const rows = (await pageOf({ planId: k4PlanId, activeOnly: 'true', pageSize: 100 })).items;
 
       expect(rows.map((row) => row.id).sort()).toEqual([ids.keyHolderRevoked, ids.keyHolder].sort());
       for (const row of rows) expect(row.employee.employeeCode).toEqual(expect.any(String));
@@ -343,12 +348,12 @@ describe('the holders of a subscription and their revocation, over HTTP (integra
       expect(active.items.map((row) => row.id)).not.toContain(ids.k1Ended);
     });
 
-    it('agrees with the stock summary for a K4 plan: the keys given out are the rights in force of its subscription', async () => {
-      const planId = await h.planOf(ids.k4);
+    it('agrees with the stock summary for a K4 plan: the keys given out are the rights in force of its plan', async () => {
+      const planId = k4PlanId;
       const stock = h.dataOf<{ items: { stock: { kind: string; assigned?: number } }[] }>(
         await request(h.server()).get('/api/v1/stock-summary').query({ planId }).set(h.as(h.it1)).expect(200),
       ).items[0].stock;
-      const active = await pageOf({ subscriptionId: ids.k4, activeOnly: 'true', pageSize: 100 });
+      const active = await pageOf({ planId: k4PlanId, activeOnly: 'true', pageSize: 100 });
 
       expect(stock).toMatchObject({ kind: 'KEYS', assigned: active.pagination.totalItems });
     });

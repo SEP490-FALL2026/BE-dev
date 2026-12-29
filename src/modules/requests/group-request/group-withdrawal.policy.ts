@@ -64,9 +64,6 @@ const isEndedWithoutSeat = (state: LineState): boolean =>
 /** Whether the line of the person already holds a part of the commitment, which goes back when they are withdrawn. */
 export const holdsMoney = (state: LineState): boolean => state === 'APPROVED' || state === 'EXECUTING';
 
-/** Whether the person has a task of the grant that the withdrawal has to ask licensing about. */
-export const hasGrantTask = (state: LineState): boolean => state === 'EXECUTING';
-
 /** What the withdrawal of one line did: it ended, or it waits for the IT Admin to close the task of a grant that had failed. */
 export type Withdrawn = { kind: 'ENDED'; released: boolean } | { kind: 'WAITING_FOR_IT'; taskId: string };
 

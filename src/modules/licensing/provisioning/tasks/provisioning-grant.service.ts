@@ -21,7 +21,7 @@ import { PurchaseNotAllowedError } from '../../shared-pool/shared-pool.errors';
  * GrantRequestRefusedError, SeatTargetNotFoundError, ProvisioningTypeNotSupportedError, ProvisioningSubscriptionError,
  * SeatQuantityUnknownError, EmployeeNotFoundError, ProvisioningBeneficiaryDepartedError, ProvisioningBeneficiaryNotStartedError,
  * ProvisioningPersonalAccountError, ProvisioningAccountIdentifierRequiredError, ProvisioningResponsibleNotInDepartmentError,
- * ProvisioningResponsibleInvalidError, ProvisioningAnotherItAdminNeededError and AssignmentConflictError.
+ * ProvisioningResponsibleInvalidError and AssignmentConflictError.
  *
  * The task is the IT Admin's from the moment it exists: whoever presses "Grant" takes the work (`QĐ-111m`). Pressing it again for the same
  * request and person, or another IT Admin pressing it, makes nothing new: the answer is the task that exists, whoever took it, so that a double

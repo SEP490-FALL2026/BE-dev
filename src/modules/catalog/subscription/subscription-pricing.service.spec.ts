@@ -19,7 +19,6 @@ describe('QĐ-111an: the pricing of a subscription reads dong and no exchange ra
     Promise.resolve({ amountMinor: BigInt(amount.replace('.', '')), currency }),
   );
   const businessToday = jest.fn(() => Promise.resolve('2026-11-14'));
-  // `snapshotMoney` is not given on purpose: the service must not call it, or the test fails by a TypeError.
   const finance = { parseMoney } as unknown as FinanceApi;
   const organization = { businessToday } as unknown as OrganizationReadApi;
   const service = new SubscriptionPricingService(finance, organization);

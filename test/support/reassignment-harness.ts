@@ -1,7 +1,7 @@
 import { OneStepConversionService } from '../../src/modules/requests/reassignment/one-step-conversion.service';
 import request from 'supertest';
 import { TransactionRunner } from '../../src/infrastructure/database/transaction-runner';
-import { OrganizationApi } from '../../src/modules/organization/public/organization.api';
+import { OrganizationChangeService } from '../../src/modules/organization/change-announcement/organization-change.service';
 import { OrganizationReadApi } from '../../src/modules/organization/public/organization-read.api';
 import type { NewOrganizationChange } from '../../src/modules/organization/public/organization.types';
 import { StepReassignmentService } from '../../src/modules/requests/reassignment/step-reassignment.service';
@@ -54,11 +54,11 @@ export interface WaitWire {
  */
 export class ReassignmentHarness extends SpendHarness {
   private runner = () => this.ctx.app.get(TransactionRunner, { strict: false });
-  private organization = () => this.ctx.app.get(OrganizationApi, { strict: false });
+  private changes = () => this.ctx.app.get(OrganizationChangeService, { strict: false });
 
   /** Announces a change of the organization in a transaction of its own, as the item that writes it will in its own. */
   async emit(change: NewOrganizationChange): Promise<void> {
-    await this.runner().run((tx) => this.organization().emitChange(tx, change));
+    await this.runner().run((tx) => this.changes().emit(tx, change));
   }
 
   /**
@@ -79,7 +79,7 @@ export class ReassignmentHarness extends SpendHarness {
                 ${today}::date)
         RETURNING id`;
       if (options.announce === false) return;
-      await this.organization().emitChange(tx, {
+      await this.changes().emit(tx, {
         kind: 'PLACEMENT_START',
         placementId: created.id,
         employeeId,
@@ -95,7 +95,7 @@ export class ReassignmentHarness extends SpendHarness {
     await this.runner().run(async (tx) => {
       await tx.$executeRaw`UPDATE employees SET status = 'TERMINATED'::"EmployeeStatus" WHERE id = ${employeeId}::uuid`;
       if (options.announce === false) return;
-      await this.organization().emitChange(tx, { kind: 'EMPLOYEE_LEFT', employeeId, effectiveOn: this.today() });
+      await this.changes().emit(tx, { kind: 'EMPLOYEE_LEFT', employeeId, effectiveOn: this.today() });
     });
   }
 

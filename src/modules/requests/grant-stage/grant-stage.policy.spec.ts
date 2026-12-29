@@ -1,8 +1,29 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GRANT_QUEUE_STATE_MAP, type GrantQueueState } from '../grant-queue/grant-queue.repo';
+import type { GrantQueueState } from '../grant-queue/grant-queue.repo';
 import { GRANT_STAGE_RULES, grantStageOf } from './grant-stage.policy';
 import type { GrantStage } from './grant-stage.types';
+
+/** State mapping locked to the SQL `CASE` expressions below and cross-checked with `grantStageOf` (SPEC 1.7 §4.5.1). */
+const GRANT_QUEUE_STATE_MAP: {
+  readonly single: Readonly<Record<string, GrantQueueState>>;
+  readonly groupLine: Readonly<Record<string, GrantQueueState>>;
+} = {
+  single: {
+    AWAITING_EXECUTION: 'WAITING',
+    EXECUTING: 'EXECUTING',
+    AWAITING_IT_CLOSE: 'EXECUTING',
+    COMPLETED: 'DONE',
+    FAILED: 'DONE',
+  },
+  groupLine: {
+    APPROVED: 'WAITING',
+    EXECUTING: 'EXECUTING',
+    AWAITING_IT_CLOSE: 'EXECUTING',
+    COMPLETED: 'DONE',
+    FAILED: 'DONE',
+  },
+};
 
 const QUEUE_TO_STAGE: Record<GrantQueueState, GrantStage> = {
   WAITING: 'WAITING_GRANT',

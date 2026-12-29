@@ -300,13 +300,6 @@ export class OpenGrantTaskRepo {
     return { rootAssignmentId: rows[0].true_root_id ?? segments[0].assignmentId, segments };
   }
 
-  /** Maps each request id to its top-most ancestor assignment id for K1 Tier 0 locking. */
-  async k1AnnualRootsOfRequests(roots: SeatRootsOfRequests, tx?: DbTx): Promise<Map<string, string>> {
-    const details = await this.k1AnnualChainDetails(roots, tx);
-
-    return new Map([...details].map(([reqId, detail]) => [reqId, detail.rootAssignmentId]));
-  }
-
   /** Resolves root assignment id plus lineage assignments and GRANT request ids for K1 annual requests (`F-7`). */
   async k1AnnualChainDetails(roots: SeatRootsOfRequests, tx?: DbTx): Promise<Map<string, K1AnnualChainDetail>> {
     if (roots.grantRequestIds.length === 0 && roots.namedRoots.length === 0) return new Map();

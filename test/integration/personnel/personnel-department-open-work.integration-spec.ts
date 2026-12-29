@@ -38,7 +38,7 @@ describe('what the personnel context keeps a department in use for (integration,
     return { department, head, member };
   };
   const openWork = async (departmentId: string, limit = 50): Promise<Use> =>
-    (await h.organizationService().getDepartmentUse(departmentId, h.today(), limit)).openWork;
+    (await h.departmentUse().readDepartment(departmentId, h.today(), limit)).openWork;
   const move = (member: Person, to: Department, effectiveOn = h.day(20)) =>
     h.recorded({ employeeId: member.employeeId, toDepartmentId: to.id, effectiveOn, groundsNote: h.groundsNote });
   const depart = (member: Person) => h.recordedCase(member, { lastWorkingDay: h.day(10) });
@@ -212,7 +212,7 @@ describe('what the personnel context keeps a department in use for (integration,
 
       const inside = await h.ctx.app
         .get(TransactionRunner, { strict: false })
-        .run((tx) => h.organizationService().getDepartmentUse(department.id, h.today(), 10, tx));
+        .run((tx) => h.departmentUse().readDepartment(department.id, h.today(), 10, tx));
 
       expect(inside.openWork.total).toBe(1);
     });

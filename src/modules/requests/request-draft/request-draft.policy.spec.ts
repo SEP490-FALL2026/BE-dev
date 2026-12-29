@@ -1,4 +1,4 @@
-import { beneficiaryCountOf, draftVerdict, kindOfType, REQUEST_TYPE_OF_KIND } from './request-draft.policy';
+import { beneficiaryCountOf, draftVerdict, REQUEST_TYPE_OF_KIND } from './request-draft.policy';
 
 describe('the draft of a paid request (spec L.1, F27)', () => {
   describe('whose it is and whether it is still a draft', () => {
@@ -26,13 +26,6 @@ describe('the draft of a paid request (spec L.1, F27)', () => {
   describe('what it becomes', () => {
     it('is a request of one person or a request for a group; a service account is no kind of draft any more (QĐ-110m)', () => {
       expect(REQUEST_TYPE_OF_KIND).toEqual({ INDIVIDUAL: 'GRANT', GROUP: 'GROUP_GRANT' });
-      expect(kindOfType('GRANT')).toBe('INDIVIDUAL');
-      expect(kindOfType('GROUP_GRANT')).toBe('GROUP');
-      expect(kindOfType('SERVICE_ACCOUNT')).toBeNull();
-    });
-
-    it('is never a renewal', () => {
-      expect(kindOfType('RENEWAL')).toBeNull();
     });
   });
 

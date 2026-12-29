@@ -173,15 +173,6 @@ export class OffboardingRepo {
     return rows.length === 0 ? null : this.find(id, tx);
   }
 
-  /** The case of the person that is not cancelled: a handover under way or a departure (at most one: a partial unique index). */
-  async findLiveOf(tx: DbTx, employeeId: string): Promise<OffboardingRecord | null> {
-    const row = await tx.offboardingCase.findFirst({
-      where: { employeeId, state: { in: ['HANDING_OVER', 'LEFT'] } },
-    });
-
-    return row && toRecord(row);
-  }
-
   /** The id of another waiting transfer that names the person to follow the head of its department (they cannot leave before it is settled), or null. */
   async pendingTransferNaming(tx: DbTx, employeeId: string): Promise<string | null> {
     const rows = await tx.$queryRaw<{ id: string }[]>`

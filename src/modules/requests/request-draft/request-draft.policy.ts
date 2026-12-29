@@ -12,13 +12,6 @@ export const REQUEST_TYPE_OF_KIND = {
   GROUP: 'GROUP_GRANT',
 } as const satisfies Record<DraftKind, string>;
 
-/** The kind of draft a request of this type is, or null for a type that is never kept as a draft. */
-export function kindOfType(type: string): DraftKind | null {
-  const found = (Object.entries(REQUEST_TYPE_OF_KIND) as [DraftKind, string][]).find(([, value]) => value === type);
-
-  return found ? found[0] : null;
-}
-
 /** What a caller meets when they ask for a draft by its id: theirs and still a draft, not theirs or not there, or theirs and sent already. */
 export type DraftVerdict = 'OK' | 'NOT_FOUND' | 'NOT_DRAFT';
 

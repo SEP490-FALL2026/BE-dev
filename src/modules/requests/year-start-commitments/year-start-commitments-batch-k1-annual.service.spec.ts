@@ -95,7 +95,6 @@ function setup(candidates: YearStartCandidate[], seats: GrantedSeatOfRequest[] =
   const listK1AnnualChainDetails = jest.fn().mockResolvedValue(new Map());
   const grants = {
     listHeldSeatsOfRequests: jest.fn().mockResolvedValue(seats),
-    listK1AnnualRootsOfRequests: jest.fn().mockResolvedValue(new Map()),
     listK1AnnualChainDetails,
     listK1AnnualPaidSeatsOn: jest.fn().mockResolvedValue([]),
   };

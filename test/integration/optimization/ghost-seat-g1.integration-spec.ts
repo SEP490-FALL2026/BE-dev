@@ -1,4 +1,6 @@
+import request from 'supertest';
 import { GhostSeatService } from '../../../src/modules/optimization/ghost-seat/ghost-seat.service';
+import { insertOpeningLot } from '../../support/builders/catalog.builder';
 import { GhostSeatWorld } from '../../support/ghost-seat-world';
 
 const w = new GhostSeatWorld();
@@ -40,23 +42,37 @@ describe('G1: the free seats of a subscription (integration, real PostgreSQL)', 
   });
 
   it('W3-26 (K4 ACCOUNT vs DEVICE_KEY): K4 ACCOUNT lot emits G1 (REGRANT_BEFORE_PURCHASE, counts_toward_vacant_cost=false) and K4 DEVICE_KEY gets no G1', async () => {
-    const accountLotSub = await w.worldSubscription(5, 'K4');
-    await w.fillSeats(accountLotSub, 3);
+    const accountLot = await w.openingLot(5);
+    await request(w.server())
+      .post(`/api/v1/license-lots/${accountLot.lotId}/keys`)
+      .set(w.as(w.it1))
+      .send({ keys: ['G1-ACCOUNT-001-ABCDE', 'G1-ACCOUNT-002-ABCDE', 'G1-ACCOUNT-003-ABCDE'] })
+      .expect(201);
+    const { rows: keys } = await w.ctx.sql.query<{ id: string }>(
+      'SELECT id FROM license_keys WHERE license_lot_id = $1 ORDER BY id',
+      [accountLot.lotId],
+    );
+    expect(keys).toHaveLength(3);
+    for (const [index, key] of keys.entries()) {
+      const employeeId = await w.person(`E-G1-K4-${index + 1}`);
+      const task = await w.granted(employeeId, accountLot.planId, { subscriptionId: accountLot.lotId });
+      await w.claim(task.id).expect(200);
+      await w.complete(task.id, { evidence: 'Key activated', licenseKeyId: key.id }).expect(200);
+    }
 
     const devicePlanId = await w.plan('K4');
     await w.ctx.sql.query(`UPDATE plans SET key_binding = 'DEVICE_KEY' WHERE id = $1`, [devicePlanId]);
-    const { declareSubscription } = await import('../../support/builders/catalog.builder');
-    const deviceSub = await declareSubscription(w.ctx, w.it1.accessToken, {
+    const deviceLotId = await insertOpeningLot(w.ctx, {
       planId: devicePlanId,
-      kind: 'PERPETUAL',
-      unitPrice: { amount: '1000000', currency: 'VND' },
-      startDate: '2026-01-05',
-      purchasedQuantity: 5,
+      responsibleEmployeeId: w.it1.employeeId,
+      purchasedOn: '2026-01-05',
+      quantity: 5,
+      unitPriceMinor: 1_000_000n,
     });
 
     await w.runRules();
 
-    const [g1, ...others] = await w.g1Of(accountLotSub);
+    const [g1, ...others] = await w.g1Of(accountLot.lotId);
     expect(others).toEqual([]);
     expect(g1).toMatchObject({
       group: 'G1',
@@ -65,7 +81,7 @@ describe('G1: the free seats of a subscription (integration, real PostgreSQL)', 
     });
     expect(g1.evidence).toMatchObject({ group: 'G1', action: 'REGRANT_BEFORE_PURCHASE' });
     expect(g1.free_seats).toBeGreaterThanOrEqual(2);
-    expect(await w.g1Of(deviceSub)).toEqual([]);
+    expect(await w.g1Of(deviceLotId)).toEqual([]);
   });
 
   it('US-10-01 AC-9, INV-01: 10 seats all taken by assignments (those waiting for their grant included) give no G1; a failed grant frees its seat', async () => {
