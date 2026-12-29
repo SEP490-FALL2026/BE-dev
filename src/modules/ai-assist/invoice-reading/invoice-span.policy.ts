@@ -15,6 +15,7 @@ import {
   numberPattern,
   removeAggregateTaxLine,
 } from './invoice-money-role.policy';
+import { numberOf, stripSign, vndGroupedNumberOf, type InvoiceLocale } from './invoice-number.policy';
 import { taxLabelOf } from './invoice-tax-label.policy';
 import {
   currencyCodes,
@@ -35,7 +36,7 @@ import {
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
 type Kind = 'text' | 'date' | 'number' | 'currency' | 'period';
-export type InvoiceLocale = 'vi' | 'en';
+export type { InvoiceLocale };
 
 export const fieldReasonSchema = z.enum([
   'NOT_VERBATIM',
@@ -57,41 +58,6 @@ type Field = z.output<typeof fieldSchema>;
 const missing: Field = { status: 'NOT_FOUND', value: null };
 const manualOf = (reason: FieldReason): Field => ({ status: 'MANUAL_ONLY', value: null, reason });
 const checkOf = (reason: FieldReason, value: string | null = null): Field => ({ status: 'NEEDS_CHECK', value, reason });
-
-function stripSign(raw: string): { unsigned: string; negative: boolean } {
-  const trimmed = raw.trim();
-  if (trimmed.startsWith('(') && trimmed.endsWith(')')) {
-    return { unsigned: trimmed.slice(1, -1).trim(), negative: true };
-  }
-  if (trimmed.startsWith('-') || trimmed.startsWith('−')) {
-    return { unsigned: trimmed.slice(1).trim(), negative: true };
-  }
-  return { unsigned: trimmed, negative: false };
-}
-
-function numberOf(value: string, locale: InvoiceLocale, allowNegative: boolean): string | null {
-  const { unsigned, negative } = stripSign(value);
-  if (negative && !allowNegative) return null;
-  const compact = unsigned.replace(/[\u00a0\u202f]/gu, ' ');
-  const match = /^(\d{1,3})([., ])(\d{3})$/u.exec(compact);
-  if (match && match[2] !== ' ') return null;
-  const english = /^(?:\d+|\d{1,3}(?:[, ]\d{3})+)(?:\.\d+)?$/u;
-  const vietnamese = /^(?:\d+|\d{1,3}(?:[. ]\d{3})+)(?:,\d+)?$/u;
-  const grammar = locale === 'vi' ? vietnamese : english;
-  if (!grammar.test(compact)) return null;
-  const canonical = locale === 'vi' ? compact.replace(/[. ]/gu, '').replace(',', '.') : compact.replace(/[, ]/gu, '');
-  const decimal = new Prisma.Decimal(canonical);
-  return (negative ? decimal.negated() : decimal).toFixed();
-}
-
-function vndGroupedNumberOf(value: string, sep: '.' | ',', allowNegative: boolean): string | null {
-  const { unsigned, negative } = stripSign(value);
-  if (negative && !allowNegative) return null;
-  const pattern = sep === '.' ? /^\d{1,3}(?:\.\d{3})+$/u : /^\d{1,3}(?:,\d{3})+$/u;
-  if (!pattern.test(unsigned)) return null;
-  const decimal = new Prisma.Decimal(unsigned.replaceAll(sep, ''));
-  return (negative ? decimal.negated() : decimal).toFixed();
-}
 
 const parse = (
   value: string,
