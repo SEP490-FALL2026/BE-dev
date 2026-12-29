@@ -67,9 +67,11 @@ describe('what a Cost Center carries into the year, from the requests (T-BG2, QÄ
   const keptOf = async (u: Unit, kept: number): Promise<string> => {
     const id = await h.waitingForApprover(u, k2, { amount: 1 * M });
     await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
+    // Keep the approved old-year month as well as the saved amount of the new year, regardless of when approval ran.
     await h.ctx.sql.query(
-      `UPDATE access_requests SET term_until_year_end = false, term_months = 6, expected_end_date = NULL, budget_year = $2, next_year_amount_minor = $3 WHERE id = $1`,
-      [id, h.year, kept],
+      `UPDATE access_requests SET term_until_year_end = false, term_months = 6, expected_end_date = NULL,
+         budget_year = $2, next_year_amount_minor = $3, amount_minor = $4, amount_months = 1 WHERE id = $1`,
+      [id, h.year, kept, M],
     );
 
     return id;
