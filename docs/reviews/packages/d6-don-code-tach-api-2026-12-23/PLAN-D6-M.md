@@ -85,7 +85,7 @@ readSubscriptionBilling(input: { subscriptionId; period; serviceMonth; seatPurch
 - Hóa đơn mua thêm ghế: số ghế của lần mua, sai, _mọi dòng `live` cùng giá_.
 - Hàng thứ ba của bảng: `source` là `{ kind: 'SUBSCRIPTION', billingCycle, purchasedQuantity: null, monthlyPriceMinor: null }`, `ceilingParts` rỗng, để không so tiền và không gắn cờ _vượt_. Hôm nay `seatsOfSelectedLines` lấy cột của kỳ cho **từng** dòng nên cộng lặp.
 
-- `purchase-invoice-subscription-link.service.ts` `factsOf` dùng hàm này; `expectedUnitPrice = null` khi `comparesOriginalPrice` sai; `LinkFacts` thêm `unitPriceOptional`. Đường kiểm lại lúc ký (`subscriptionPoolExpectation`) giữ chữ ký.
+- `purchase-invoice-subscription-link.service.ts` `factsOf` dùng hàm này; `expectedUnitPrice = null` khi `comparesOriginalPrice` sai; `LinkFacts` thêm `unitPriceOptional`. Đường kiểm lại lúc ký và phiếu đối chiếu (`subscriptionPoolExpectation`) giữ chữ ký, nhưng đọc số ghế qua **cùng một hàm** (`seatsOfSelectedLines` đã sửa): cùng ngày thanh toán. `source` cũng dựng ở một chỗ: ca nhiều dòng chưa mở sổ trả số lượng, giá `null` ở cả đường ký, không rơi về cột của kỳ qua `wholeSubscriptionSource`. Sửa một đường thì lúc nộp khớp mà lúc ký lại mở phiếu lệch (VD-M1s, VD-M1j).
 
 **Đơn giá trống:** `unitPriceOriginal` thành `OriginalPrice | null` ở `PurchaseInvoiceFormInput` (tùy chọn), `PurchaseInvoiceMoney`, `PurchaseInvoiceMatchInput`, `KeptPurchaseInvoiceFigures`; `matchPurchaseInvoice` bỏ qua vế đơn giá khi trống. `PurchaseInvoiceMoney` thêm `invoiceCurrency: string`. Kiểm ở `plan()` ngay sau `factsOf`: thiếu mà `unitPriceOptional` sai ⟹ `UNIT_PRICE_REQUIRED`; đường nộp lại đi qua cùng chỗ này, với mọi loại hóa đơn.
 
