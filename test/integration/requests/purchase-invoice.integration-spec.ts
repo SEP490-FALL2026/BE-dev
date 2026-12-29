@@ -518,6 +518,42 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     expect(kept.status).toBe(201);
   });
 
+  it('VD-12d: license-lot preview & submit enforce responsible IT Admin (200/201 vs 403) and reject duplicate open submit (409)', async () => {
+    const plan4 = await h.plan('K4');
+    const lot = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO license_lots (id, organization_id, plan_id, purchased_on, license_count, unit_price_minor, purpose,
+         responsible_it_admin_employee_id, updated_at)
+       VALUES ($1, $2, $3, '2026-11-01', 3, 1000000, 'STOCK', $4, now())`,
+      [lot, h.seed.organizationId, plan4, h.it1.employeeId],
+    );
+    const bodyOf = (extra: Record<string, unknown> = {}) => {
+      const { requestId: _req, ...rest } = form(randomUUID(), { quantity: 3 });
+      void _req;
+      return { ...rest, licenseLotId: lot, ...extra };
+    };
+
+    await api('post', '/license-lot/preview', h.it1).send(bodyOf()).expect(200);
+    const bPreview = await api('post', '/license-lot/preview', it2).send(bodyOf()).expect(403);
+    expect((bPreview.body as { error: { code: string } }).error.code).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
+
+    const bSubmit = await api('post', '/license-lot', it2)
+      .send(bodyOf({ documentIds: [await document(it2)] }))
+      .expect(403);
+    expect((bSubmit.body as { error: { code: string } }).error.code).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
+
+    await api('post', '/license-lot', h.it1)
+      .send(bodyOf({ documentIds: [await document(h.it1)] }))
+      .expect(201);
+
+    const dup = await api('post', '/license-lot', h.it1)
+      .send(
+        bodyOf({ vendorInvoiceNumber: `VD12D-DUP-${randomUUID().slice(0, 8)}`, documentIds: [await document(h.it1)] }),
+      )
+      .expect(409);
+    expect((dup.body as { error: { code: string } }).error.code).toBe('PURCHASE_INVOICE.LOT_ALREADY_INVOICED');
+  });
+
   it('marks over an invoice of the shared pool, linked to the pool or renewal, and refuses a K2 request link (B3B-06, QĐ-103w(3), QĐ-104c(3), QĐ-104d)', async () => {
     const pool = await takeOwnerOff(h, await h.subscription(10, 'K2'));
     // 10 seats at 1.000.000 đ a month (the harness price); the renewal day is 05/12, so September has three months to it.
