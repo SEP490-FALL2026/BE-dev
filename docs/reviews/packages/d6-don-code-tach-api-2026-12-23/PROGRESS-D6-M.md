@@ -1,8 +1,15 @@
 # PROGRESS Đợt 6 Lát M
 
-- **Bản:** Mốc 1 (đang hoàn thiện trước M2)
-- **Nhánh:** `feat/d6-m-business-fixes` (tách từ `origin/int/d6`, đã rebase lên `977b245da`)
+- **Bản:** Mốc 1 đã gộp vào `int/d6` (`5f21f422a`), chuyển sang M2
+- **Nhánh:** `feat/d6-m-business-fixes` (tách từ `origin/int/d6`, đã rebase lên `977b245da`, Mốc 1 tại `4d5163988`, đã ff-only `origin/int/d6` `5f21f422a`)
 - **SPEC / PLAN:** [SPEC-D6-M.md](SPEC-D6-M.md) 1.1, [PLAN-D6-M.md](PLAN-D6-M.md) 1.1
+
+## Mốc 1 (M3, M4, M5, M1)
+
+- **Branch SHA:** `4d5163988`
+- **CI đủ (`feat/d6-m-business-fixes`):** `52565073733` (9/9 job xanh: `select`, `quality`, `http-contract`, `e2e-smoke`, `integration-inband`, `integration-release-clock`, `integration (1/2/3)`)
+- **Gộp `int/d6`:** `977b245da` → **`5f21f422a`**
+- **Nightly (`int/d6` `5f21f422a`):** `52573697224` (6/6 job xanh: `mutation`, `flows`, `integration-inband`, `integration (1/2/3)`)
 
 ## Gộp dev (Chặng A)
 
