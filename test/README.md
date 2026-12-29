@@ -6,14 +6,15 @@ chế database dùng riêng: [test/support/README.md](support/README.md).
 
 ## Năm tầng, mỗi tầng một mục đích
 
-| Tầng          | Ở đâu                                             | Chứng minh                                                                               | Không làm                             | Lệnh                    |
-| ------------- | ------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------- | ----------------------- |
-| Unit          | `src/**/*.spec.ts`                                | policy thuần, mapper, schema DTO, guard/pipe riêng lẻ                                    | không Nest app, không DB              | `pnpm test`             |
-| Gate tĩnh     | `test/gates/*.gate-spec.ts`                       | kiến trúc, OpenAPI, lệnh vận hành, migration, compose                                    | không chạy app                        | `pnpm test:gates`       |
-| HTTP contract | `test/http/<module>/*.http-spec.ts`               | guard, khai quyền, validate, mã lỗi, envelope, OpenAPI                                   | không DB (repo/port giả khi cần)      | `pnpm test:http`        |
-| Integration   | `test/integration/<module>/*.integration-spec.ts` | ràng buộc DB, SQL của repo, transaction, khóa, đồng thời, role H7, CLI                   | không đi qua HTTP chỉ để dựng dữ liệu | `pnpm test:integration` |
-| E2E smoke     | `test/e2e/*.e2e-spec.ts`                          | vài hành trình nghiệp vụ qua HTTP + PostgreSQL thật                                      | không kiểm từng nhánh lỗi             | `pnpm test:e2e`         |
-| Main flows    | `test/flows/*.flow-spec.ts`                       | 5 main flow qua API thật, đăng nhập thật theo vai, dataset seed, đồng hồ điều khiển được | không mock bước, không chạy mỗi PR    | `pnpm test:flows`       |
+| Tầng                           | Ở đâu                                               | Chứng minh                                                                               | Không làm                             | Lệnh                                  |
+| ------------------------------ | --------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------- | ------------------------------------- |
+| Unit                           | `src/**/*.spec.ts`                                  | policy thuần, mapper, schema DTO, guard/pipe riêng lẻ                                    | không Nest app, không DB              | `pnpm test`                           |
+| Gate tĩnh                      | `test/gates/*.gate-spec.ts`                         | kiến trúc, OpenAPI, lệnh vận hành, migration, compose                                    | không chạy app                        | `pnpm test:gates`                     |
+| HTTP contract                  | `test/http/<module>/*.http-spec.ts`                 | guard, khai quyền, validate, mã lỗi, envelope, OpenAPI                                   | không DB (repo/port giả khi cần)      | `pnpm test:http`                      |
+| Integration                    | `test/integration/<module>/*.integration-spec.ts`   | ràng buộc DB, SQL của repo, transaction, khóa, đồng thời, role H7, CLI                   | không đi qua HTTP chỉ để dựng dữ liệu | `pnpm test:integration`               |
+| Integration theo mốc phát hành | [15 suite đã chọn](config/release-clock-suites.cjs) | phát lại lịch sử nâng cấp và tạm kiểm seed demo trên runner ngày 26/12/2026              |                                       | `pnpm test:integration:release-clock` |
+| E2E smoke                      | `test/e2e/*.e2e-spec.ts`                            | vài hành trình nghiệp vụ qua HTTP + PostgreSQL thật                                      | không kiểm từng nhánh lỗi             | `pnpm test:e2e`                       |
+| Main flows                     | `test/flows/*.flow-spec.ts`                         | 5 main flow qua API thật, đăng nhập thật theo vai, dataset seed, đồng hồ điều khiển được | không mock bước, không chạy mỗi PR    | `pnpm test:flows`                     |
 
 Script trong `scripts/**/*.test.mjs` chạy bằng `pnpm rules:test` và `pnpm test:scripts`. Chưa có browser suite.
 
@@ -37,6 +38,7 @@ pnpm test:integration                        # song song, mỗi file một datab
 pnpm test:integration -- test/integration/requests --maxWorkers=4
 pnpm test:integration:serial                 # test/integration/_serial: role cluster, chạy tuần tự
 pnpm test:integration:timing                 # *.timing-spec.ts: giới hạn thời gian thực, chạy tuần tự
+pnpm test:integration:release-clock          # trên runner đồng hồ 26/12/2026, chạy cả song song lẫn _serial
 pnpm test:e2e                                # tuần tự
 pnpm test:flows                              # 5 main flow: dataset seed 1 lần/lượt, tuần tự
 pnpm test:flows -- -t "@D1"                  # chỉ kịch bản thuộc Đợt 1 (tag trong tên describe/it)
@@ -148,17 +150,23 @@ it('refuses an employee with 403', async () => {
 
 ## CI
 
-| Sự kiện                   | Chạy                                                                                                                                     |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| push/PR `dev`             | `quality` (`pnpm check`), `http-contract`, 3 shard `integration` của module đổi + module phụ thuộc; timing/serial ở `integration-inband` |
-| push `main`               | như trên nhưng integration **đầy đủ**, thêm `e2e-smoke`; `deploy` chỉ khi mọi job xanh                                                   |
-| Chủ nhật 02:00 VN (`dev`) | integration đầy đủ + timing + serial + E2E + `pnpm test:flows` (job `flows`) + `pnpm test:mutation`, lưu báo cáo thời gian               |
+| Sự kiện                   | Chạy                                                                                                                                                                                                                        |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| push/PR `dev`             | `quality` (`pnpm check`), `http-contract`, 3 shard `integration` của module đổi + module phụ thuộc; timing/serial ở `integration-inband`; `integration-release-clock` khi có module integration hoặc suite serial được chọn |
+| push `main`               | như trên nhưng integration **đầy đủ**, thêm `e2e-smoke`; `deploy` chỉ khi mọi job xanh                                                                                                                                      |
+| `workflow_dispatch`       | CI đầy đủ gồm cả `e2e-smoke` và `integration-release-clock`                                                                                                                                                                 |
+| Chủ nhật 02:00 VN (`dev`) | integration đầy đủ + timing + serial + E2E + `integration-release-clock` + `flows` + mutation, lưu báo cáo thời gian                                                                                                        |
 
 PR chỉ chạy khi đích là `dev`; push `main` vẫn chạy đầy đủ. Push `dev` ở repo deploy `WDP301-FA26-GR8/BE` chỉ chạy
 `select` rồi bỏ qua các job test; repo phát triển vẫn chạy bình thường. Chỉ run PR cũ bị hủy khi có run PR mới; mỗi run
 push và `workflow_dispatch` có nhóm `concurrency` riêng nên không bao giờ bị hủy hay bỏ khỏi hàng đợi. Job in-band chỉ khởi
 động khi thư mục được chọn có `*.timing-spec.ts` hoặc cần `_serial`. Ba shard và job in-band có artifact thời gian riêng;
 deploy đợi tất cả xanh.
+
+Job `integration-release-clock` chạy 10 suite nâng cấp và tạm chạy 5 suite seed ở `2026-12-26 05:00` UTC. Nightly dùng
+cùng đồng hồ cho `flows` cho tới khi Đợt 7 sửa seed. Từ 01/01/2027, chạy tay 15 suite này với đồng hồ thật sẽ đỏ. Xem kết
+quả ở job riêng trên GitHub Actions. CI đặt `TEST_SKIP_RELEASE_CLOCK=1` ở các job integration thường để chuyển đúng 15
+suite sang job riêng. Lệnh chạy tay và `pnpm test:discovery` vẫn tìm đủ suite khi biến này chưa đặt.
 Timeout shard tạm giữ 70 phút, chờ ít nhất hai run `main` để đặt theo số đo của
 [ci-integration-shards](../docs/workspace/items/ci-integration-shards/plan.md).
 

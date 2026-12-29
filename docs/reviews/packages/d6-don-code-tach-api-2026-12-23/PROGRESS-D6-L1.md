@@ -35,3 +35,22 @@ CI chính của `cca6af558` xanh toàn bộ job kiểm thử. [CI 51884152579](h
 ## Phạm vi sửa
 
 Các suite phụ thuộc đồng hồ dùng năm của fixture cho lịch nghiệp vụ, hoặc dùng ngày tương đối khi mục đích là một mốc trong tương lai. Kỳ vọng trạng thái, số tiền và số đếm được giữ theo cùng kịch bản.
+
+## R1 theo D27-7 đến D27-9
+
+- Gộp `origin/dev` tại `c58fd1aa1`. Bản `dev` có thêm mã Đợt 5B và AI sau khi prompt R1 được chốt, nên số suite được đếm lại trên nền mới.
+- GAP-3: reset số tiền đã hoàn trên các dòng cam kết theo tháng trong fixture D-87. Kỳ vọng hoàn tiền giữ nguyên.
+- GAP-4: các ca xem trước K2 dùng số tháng lịch có giao với kỳ sử dụng trong năm ngân sách.
+- GAP-2 và GAP-1: CI và nightly chạy riêng 10 suite nâng cấp và 5 suite seed tại 05:00 UTC ngày 26/12/2026. Nightly `flows` dùng cùng ngày. GAP-1 còn nợ sửa seed ở Đợt 7.
+
+Số suite theo `jest --listTests` với toàn bộ module, trước và sau `TEST_SKIP_RELEASE_CLOCK=1`:
+
+| Job / runner              | Trước | Sau |
+| ------------------------- | ----: | --: |
+| Integration shard 1       |   257 | 252 |
+| Integration shard 2       |   256 | 252 |
+| Integration shard 3       |   256 | 251 |
+| In-band timing            |     8 |   8 |
+| In-band serial            |    14 |  13 |
+| Integration release clock |     0 |  15 |
+| Tổng                      |   791 | 791 |

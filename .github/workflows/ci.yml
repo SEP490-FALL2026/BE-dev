@@ -229,6 +229,8 @@ jobs:
   integration:
     needs: select
     if: needs.select.outputs.run == 'true' && needs.select.outputs.paths != 'NONE'
+    env:
+      TEST_SKIP_RELEASE_CLOCK: '1'
     strategy:
       fail-fast: false
       matrix:
@@ -281,6 +283,8 @@ jobs:
   integration-inband:
     needs: select
     if: needs.select.outputs.run == 'true' && (needs.select.outputs.timing == 'TIMING' || needs.select.outputs.serial == 'SERIAL')
+    env:
+      TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
     # Keep initial headroom until two main runs provide shard measurements.
     timeout-minutes: 70
@@ -331,6 +335,55 @@ jobs:
           path: reports/test-timings/
           if-no-files-found: ignore
 
+  integration-release-clock:
+    needs: select
+    if: needs.select.outputs.run == 'true' && (needs.select.outputs.paths != 'NONE' || needs.select.outputs.serial == 'SERIAL')
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    services:
+      postgres: *postgres
+      redis: *redis
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up the backend
+        uses: ./.github/actions/setup
+
+      - name: Provision the test database role
+        uses: ./.github/actions/test-database
+        with:
+          container: ${{ job.services.postgres.id }}
+
+      - name: Build
+        run: pnpm build
+
+      - name: Set the 2026 release clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2026-12-26 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
+      - name: Run the release-clock integration suites
+        env:
+          TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
+          TEST_DATABASE_BOOTSTRAP_URL: postgresql://ci_bootstrap:ci-bootstrap-only@127.0.0.1:5432/postgres
+          TEST_REDIS_URL: redis://127.0.0.1:6379
+          TEST_CLI_RUNTIME: dist
+        run: pnpm test:integration:release-clock
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
+
+      - name: Keep test timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-timings-integration-release-clock
+          path: reports/test-timings/
+          if-no-files-found: ignore
+
   e2e-smoke:
     needs: select
     if: needs.select.outputs.run == 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
@@ -357,7 +410,7 @@ jobs:
 
   deploy:
     name: Deploy to VPS
-    needs: [quality, http-contract, integration, integration-inband, e2e-smoke]
+    needs: [quality, http-contract, integration, integration-inband, integration-release-clock, e2e-smoke]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     uses: ./.github/workflows/deploy.yml
     with:

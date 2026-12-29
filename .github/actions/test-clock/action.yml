@@ -1,0 +1,38 @@
+name: Set or restore the test clock
+description: Changes the wall clock of a disposable GitHub runner and verifies the PostgreSQL business date.
+inputs:
+  utc:
+    description: UTC timestamp to set. Omit to restore the runner clock.
+  postgres:
+    description: PostgreSQL service container ID, when present.
+runs:
+  using: composite
+  steps:
+    - name: Set the disposable runner clock
+      if: inputs.utc != ''
+      shell: bash
+      env:
+        TEST_UTC: ${{ inputs.utc }}
+        POSTGRES_CONTAINER: ${{ inputs.postgres }}
+      run: |
+        printf '%s %s\n' "$(date +%s)" "$(cut -d. -f1 /proc/uptime)" > "$RUNNER_TEMP/test-clock"
+        sudo timedatectl set-ntp false
+        sudo date -u -s "$TEST_UTC"
+        test "$(date -u +%F)" = "${TEST_UTC%% *}"
+        if [ -n "$POSTGRES_CONTAINER" ]; then
+          db_day=$(docker exec "$POSTGRES_CONTAINER" psql -U ci_bootstrap -d postgres -XAtc "SELECT (now() AT TIME ZONE 'Asia/Ho_Chi_Minh')::date")
+          echo "PostgreSQL business day: $db_day"
+          test "$db_day" = "${TEST_UTC%% *}"
+        fi
+
+    - name: Restore the disposable runner clock
+      if: inputs.utc == ''
+      shell: bash
+      run: |
+        if [ -s "$RUNNER_TEMP/test-clock" ]; then
+          read -r original started < "$RUNNER_TEMP/test-clock"
+          now=$(cut -d. -f1 /proc/uptime)
+          sudo date -u -s "@$((original + now - started))"
+          sudo timedatectl set-ntp true
+          rm "$RUNNER_TEMP/test-clock"
+        fi
