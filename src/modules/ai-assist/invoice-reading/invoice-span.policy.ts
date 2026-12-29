@@ -404,6 +404,21 @@ function resolveDate(span: { text: string } | null, locale: InvoiceLocale, sourc
   return raw;
 }
 
+function buildMoneyReader(
+  sourceText: string,
+  locale: InvoiceLocale,
+  verifiedVnd: boolean,
+  allowGrouped: boolean,
+): (text: string) => string | null {
+  const groupSep = allowGrouped ? groupSeparatorOf(sourceText) : null;
+  return (text: string) => {
+    const trimmed = text.trim();
+    const direct = parse(trimmed, 'number', locale, sourceText, verifiedVnd, true);
+    if (direct !== null) return direct;
+    return groupSep !== null ? groupedNumberOf(trimmed, groupSep, true) : null;
+  };
+}
+
 function createMoneyReader(
   sourceText: string,
   locale: InvoiceLocale,
@@ -448,7 +463,12 @@ export function mapInvoice(
   businessDate: BusinessDate,
   textSource: InvoiceTextSource = 'PDF_TEXT',
 ): MappedInvoice {
-  const repairResult = repairInvoice(input);
+  const { field: rawCurrency, verifiedVnd } = resolveCurrency(input.header.currency, locale, input.sourceText);
+  const allowGrouped =
+    (rawCurrency.value === null || rawCurrency.value === 'VND') &&
+    !hasDeclaredNonVndCurrency(input.sourceText, currencyCodes);
+  const readMoney = buildMoneyReader(input.sourceText, locale, verifiedVnd, allowGrouped);
+  const repairResult = repairInvoice(input, readMoney);
   const { parsed, repaired, cleaned } = repairResult;
   const review = (f: Field): Field =>
     textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
@@ -456,12 +476,8 @@ export function mapInvoice(
   const read = (span: { text: string } | null, kind: Kind) =>
     review(spanToValue(span, kind, locale, parsed.sourceText));
   const { header } = parsed;
-  const { field: rawCurrency, verifiedVnd } = resolveCurrency(header.currency, locale, parsed.sourceText);
   const currency = review(rawCurrency);
   let signConflict = false;
-  const allowGrouped =
-    (currency.value === null || currency.value === 'VND') &&
-    !hasDeclaredNonVndCurrency(parsed.sourceText, currencyCodes);
   const money = createMoneyReader(parsed.sourceText, locale, verifiedVnd, allowGrouped, review, () => {
     signConflict = true;
   });

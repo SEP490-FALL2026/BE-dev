@@ -13,6 +13,24 @@ export function numberPattern(text: string): RegExp {
 const SIGN_STRIP_TAIL = /(?:\s|đ|₫|vnđ|vnd|\$|€)+$/gu;
 const PAREN_OPEN_TAIL = /\((?:\s|đ|₫|vnđ|vnd|\$|€)*$/u;
 const PAREN_CLOSE_HEAD = /^(?:\s|đ|₫|vnđ|vnd|\$|€)*\)/u;
+const ISO_CODES = new Set(Intl.supportedValuesOf('currency'));
+const PAREN_ISO_OPEN = /\((?:\s*([A-Z]{3})\s+)?$/u;
+const PAREN_ISO_CLOSE = /^(?:\s*([A-Z]{3}))?\s*\)/u;
+
+function isAllInIsoParens(text: string, sourceText: string): boolean {
+  const raw = sourceText.normalize('NFKC');
+  const folded = fold(raw, true);
+  if (raw.length !== folded.length) return false;
+  const matches = [...folded.matchAll(numberPattern(text))];
+  if (matches.length === 0) return false;
+  return matches.every((match) => {
+    const open = PAREN_ISO_OPEN.exec(raw.slice(0, match.index));
+    const close = PAREN_ISO_CLOSE.exec(raw.slice(match.index + match[0].length));
+    if (!open || !close) return false;
+    const code = open[1] ?? close[1];
+    return code !== undefined && ISO_CODES.has(code) && !(open[1] && close[1]);
+  });
+}
 
 export function hasNegativeOccurrence(spanText: string, sourceText: string): boolean {
   const text = spanText.trim();
@@ -26,7 +44,7 @@ export function hasNegativeOccurrence(spanText: string, sourceText: string): boo
     if ((last === '-' || last === '−') && !/[\p{L}\p{N}]/u.test(stripped.at(-2) ?? '')) return true;
     if (PAREN_OPEN_TAIL.test(before) && PAREN_CLOSE_HEAD.test(after)) return true;
   }
-  return false;
+  return isAllInIsoParens(text, sourceText);
 }
 
 type Reading = { status: string; value: string | null; reason?: string };

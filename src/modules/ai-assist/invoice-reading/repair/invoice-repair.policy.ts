@@ -21,6 +21,7 @@ import {
   printsEnglishMoney,
 } from './invoice-source-format.policy';
 import type { MoneyText, RepairMarks } from './invoice-repair.types';
+import { repairParenthesizedAmounts } from './invoice-sign.policy';
 import { repairLineStructure } from './invoice-structure.policy';
 import { repairTaxHeader, shouldDowngradeTaxTotal } from './invoice-tax-repair.policy';
 
@@ -288,7 +289,7 @@ function repairDescUnitInArbitraryTables(
   }
 }
 
-export function repairInvoice(parsed: InvoiceParsedV2, _readMoney?: MoneyText): RepairedInvoice {
+export function repairInvoice(parsed: InvoiceParsedV2, readMoney?: MoneyText): RepairedInvoice {
   const copy = cloneParsed(parsed);
   const rawLines = parsed.lines.map((l) => ({ ...l }));
   const marks: RepairMarks = {
@@ -318,6 +319,7 @@ export function repairInvoice(parsed: InvoiceParsedV2, _readMoney?: MoneyText): 
   repairDescUnitInArbitraryTables(copy.lines, copy.sourceText, marks.repaired, marks.doubted);
   repairTaxHeader(copy.header, copy.sourceText, marks.repaired);
   repairLineStructure(copy.lines, copy.sourceText, marks, rawLines);
+  if (readMoney) repairParenthesizedAmounts(copy, rawLines, readMoney, marks);
   return { parsed: copy, ...marks };
 }
 
