@@ -183,6 +183,51 @@ describe('SaaS issue evidence retention (integration, real PostgreSQL, VD-J3..J3
     await h.readIssue(duplicate.id, it1.account).expect(200);
   });
 
+  it('SPEC J3: uses organization calendar-day boundary so a file attached at 10:00 on day D expires at 08:00 on D+90 and stays on D+89', async () => {
+    restoreToday = h.pretendToday(MONDAY);
+    const { member, assignmentId } = await reporter();
+    const original = await h.reported(member.account, assignmentId);
+    const duplicate = await h.reported(member.account, assignmentId);
+    const dupFile = await takeEvidence();
+    const dayDAt10Ict = '2026-09-01T03:00:00.000Z';
+
+    await h.ctx.sql.query(
+      `UPDATE saas_issues SET state = 'DUPLICATE', duplicate_of_id = $2, duplicate_reason = 'Boundary check' WHERE id = $1`,
+      [duplicate.id, original.id],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO saas_issue_entries (id, issue_id, kind, author_employee_id, author_role, from_state, to_state, created_at)
+       VALUES ($1, $2, 'TRANSITION', $3, 'IT_ADMIN', 'NEW', 'DUPLICATE', $4::timestamptz)`,
+      [randomUUID(), duplicate.id, it1.employeeId, dayDAt10Ict],
+    );
+    await h.ctx.sql.query(
+      `UPDATE document_attachments
+          SET status = 'READY', evidence_owner_kind = 'SAAS_ISSUE', evidence_owner_id = $2, attached_at = $3::timestamptz
+        WHERE id = $1`,
+      [dupFile.id, duplicate.id, dayDAt10Ict],
+    );
+
+    const retention = h.ctx.app.get(SaasIssueEvidenceRetentionService, { strict: false });
+
+    // D + 89 at 08:00 Asia/Ho_Chi_Minh -> still before day 90, file stays.
+    await retention.sweep(new Date('2026-11-29T01:00:00.000Z'));
+    expect(h.storage.objects.has(dupFile.key)).toBe(true);
+    const { rows: beforeRows } = await h.ctx.sql.query<{ status: string }>(
+      `SELECT status::text AS status FROM document_attachments WHERE id = $1`,
+      [dupFile.id],
+    );
+    expect(beforeRows[0].status).toBe('READY');
+
+    // D + 90 at 08:00 Asia/Ho_Chi_Minh -> elapsed by calendar day, file expires.
+    await retention.sweep(new Date('2026-11-30T01:00:00.000Z'));
+    expect(h.storage.objects.has(dupFile.key)).toBe(false);
+    const { rows: afterRows } = await h.ctx.sql.query<{ status: string }>(
+      `SELECT status::text AS status FROM document_attachments WHERE id = $1`,
+      [dupFile.id],
+    );
+    expect(afterRows[0].status).toBe('EXPIRED');
+  });
+
   it('VD-J3d: continues past object storage failure on one file and expires it on subsequent sweep once storage recovers', async () => {
     restoreToday = h.pretendToday(MONDAY);
     const { member, assignmentId } = await reporter();

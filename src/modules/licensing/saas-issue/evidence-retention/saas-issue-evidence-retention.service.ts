@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, businessDateAt } from '../../../../core/business-date';
+import { instantAtWallClock } from '../../../../core/working-days';
 import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { SaasIssueRepo } from '../saas-issue.repo';
@@ -23,13 +24,17 @@ export class SaasIssueEvidenceRetentionService {
     const organization = await this.organizationReads.getOrganization();
     if (!organization) return { deleted: 0 };
     const today = businessDateAt(now, organization.timeZone);
+    const attachedBefore = instantAtWallClock(
+      { date: addDays(today, -(RETENTION_DAYS - 1)), msOfDay: 0 },
+      organization.timeZone,
+    );
     let afterOwnerId: string | undefined;
     let deleted = 0;
 
     for (;;) {
       const ownerIds = await this.catalog.evidenceOwnersWithFiles({
         kind: 'SAAS_ISSUE',
-        attachedBefore: new Date(now.getTime() - RETENTION_DAYS * 86_400_000),
+        attachedBefore,
         ...(afterOwnerId ? { afterOwnerId } : {}),
         limit: BATCH,
       });
