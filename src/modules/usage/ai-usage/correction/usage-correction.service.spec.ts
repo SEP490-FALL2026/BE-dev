@@ -80,15 +80,16 @@ describe('UsageCorrectionService', () => {
       from: input.from,
       to: input.to,
     });
-    expect(devices.deviceExists.mock.calls[0][1]).toBe(tx);
-    expect(devices.registrationsOfDevice.mock.calls[0][1]).toBe(tx);
-    expect(usage.registrationsWithToolUsage.mock.calls[0][0]).toBe(tx);
-    expect(scope.actingRegistrationsOfDevice.mock.calls[0][2]).toBe(tx);
-    expect(usage.deleteDays.mock.calls[0][0]).toBe(tx);
-    expect(audit.record.mock.calls[0][0]).toBe(tx);
-    expect(notifications.notifyInApp.mock.calls[0][0]).toBe(tx);
+    const argAt = (mock: jest.Mock, index: number): unknown => (mock.mock.calls as unknown[][])[0]?.[index];
+    expect(argAt(devices.deviceExists, 1)).toBe(tx);
+    expect(argAt(devices.registrationsOfDevice, 1)).toBe(tx);
+    expect(argAt(usage.registrationsWithToolUsage, 0)).toBe(tx);
+    expect(argAt(scope.actingRegistrationsOfDevice, 2)).toBe(tx);
+    expect(argAt(usage.deleteDays, 0)).toBe(tx);
+    expect(argAt(audit.record, 0)).toBe(tx);
+    expect(argAt(notifications.notifyInApp, 0)).toBe(tx);
     expect(notifications.notifyInApp).toHaveBeenCalledTimes(1);
-    expect(notifications.notifyInApp.mock.calls[0][1]).toMatchObject({ recipientEmployeeId: 'emp-lan' });
+    expect(argAt(notifications.notifyInApp, 1)).toMatchObject({ recipientEmployeeId: 'emp-lan' });
   });
 
   it('returns deletedDays: 0 without deleting, auditing, or notifying when scoped device only has caller holding with no usage in range', async () => {
