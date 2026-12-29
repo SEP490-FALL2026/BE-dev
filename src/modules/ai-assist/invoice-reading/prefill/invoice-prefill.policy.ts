@@ -399,7 +399,7 @@ function resolveQtyAndPriceCells(
       layout.reasons,
     );
   } else {
-    missing.push('unitPriceOriginal');
+    if (!layout.unitPriceBlank) missing.push('unitPriceOriginal');
     const unitReasons = currencyField.value ? layout.reasons : [...layout.reasons, 'CURRENCY_UNKNOWN' as const];
     cells.unitPriceOriginal = makeCell('NONE', 'CHECK', unitReasons);
   }
