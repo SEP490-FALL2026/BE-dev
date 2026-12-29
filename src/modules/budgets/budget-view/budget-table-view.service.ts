@@ -1,7 +1,6 @@
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import { effectiveReserveOf } from '../budget/budget.policy';
 import { Injectable, Logger } from '@nestjs/common';
-import { DONG } from '../../../core/money/money';
 import { pageOf } from '../../../core/application/pagination';
 import { BudgetFactsService, type MoneyView } from '../budget/budget-facts.service';
 import { SeatMonthRepo } from '../seat-month/seat-month.repo';
@@ -104,7 +103,7 @@ export class BudgetTableViewService {
     poolMinor: bigint;
   } | null> {
     const { sums, cycle, company, lines } = await this.loadYearFigures(year);
-    const reportingCurrency = cycle?.currency ?? DONG;
+    const reportingCurrency = cycle?.currency ?? (await this.facts.reportingCurrency());
     if (sums.size > 1 || (sums.size === 1 && !sums.has(reportingCurrency))) {
       this.logger.warn(
         `KPI-1 unavailable for budget year ${year}: mixed or non-reporting currency (${[...sums.keys()].join(', ')}; expected ${reportingCurrency}).`,
