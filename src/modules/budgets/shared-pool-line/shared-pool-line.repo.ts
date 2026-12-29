@@ -4,12 +4,6 @@ import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 
-export interface MonthlyInvoiceVariance {
-  month: BusinessDate;
-  varianceMinor: bigint;
-  varianceInReviewMinor: bigint;
-}
-
 export interface InvoiceVarianceTotals {
   varianceMinor: bigint;
   varianceInReviewMinor: bigint;
@@ -60,30 +54,6 @@ export class SharedPoolLineRepo {
     return new Map(
       rows.map((row) => [row.assignmentId, { days: row._sum.days ?? 0, price: row._min.monthlyPriceMinor }]),
     );
-  }
-
-  async invoiceVariancesByMonth(
-    input: { organizationId: string; from: BusinessDate; until: BusinessDate },
-    tx?: DbTx,
-  ): Promise<MonthlyInvoiceVariance[]> {
-    const rows = await (tx ?? this.prisma).$queryRaw<{ month: string; variance: string; variance_in_review: string }[]>`
-      SELECT to_char(i.pool_variance_month, 'YYYY-MM-DD') AS month,
-             COALESCE(SUM(i.pool_variance_minor) FILTER (WHERE NOT (i.pool_variance_in_review AND r.invoice_id IS NULL)), 0)::text AS variance,
-             COALESCE(SUM(i.pool_variance_minor) FILTER (WHERE i.pool_variance_in_review AND r.invoice_id IS NULL), 0)::text AS variance_in_review
-        FROM invoices i
-        LEFT JOIN invoice_pool_variance_resolutions r ON r.invoice_id = i.id
-       WHERE i.organization_id = ${input.organizationId}::uuid
-         AND i.pool_variance_month >= ${input.from}::date
-         AND i.pool_variance_month < ${input.until}::date
-         AND i.pool_variance_minor IS NOT NULL
-       GROUP BY i.pool_variance_month
-       ORDER BY i.pool_variance_month ASC`;
-
-    return rows.map((row) => ({
-      month: row.month,
-      varianceMinor: BigInt(row.variance),
-      varianceInReviewMinor: BigInt(row.variance_in_review),
-    }));
   }
 
   async invoiceVariancesTotals(

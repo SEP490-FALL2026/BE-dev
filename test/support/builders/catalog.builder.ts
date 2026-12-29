@@ -115,6 +115,29 @@ export async function declarePlan(ctx: HttpTestApp, itAdminToken: string, body: 
   return id;
 }
 
+/** Inserts a purchased lot when a test only needs the resulting stock. */
+export async function insertOpeningLot(
+  ctx: HttpTestApp,
+  input: {
+    planId: string;
+    responsibleEmployeeId: string;
+    purchasedOn: string;
+    quantity: number;
+    unitPriceMinor: bigint;
+  },
+): Promise<string> {
+  const { rows } = await ctx.sql.query<{ id: string }>(
+    `INSERT INTO license_lots (id, organization_id, plan_id, purchased_on, license_count, unit_price_minor, purpose,
+                               responsible_it_admin_employee_id, updated_at)
+      SELECT gen_random_uuid(), organization_id, id, $2::date, $3, $4, 'OPENING', $5, now()
+        FROM plans WHERE id = $1
+      RETURNING id`,
+    [input.planId, input.purchasedOn, input.quantity, input.unitPriceMinor, input.responsibleEmployeeId],
+  );
+
+  return rows[0].id;
+}
+
 type SubscriptionFixtureInput = {
   lines?: unknown[];
   planId?: string;

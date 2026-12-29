@@ -78,7 +78,6 @@ describe('the table of seat-months keeps one row for a seat, a month and a depar
     expect(kept).toHaveLength(2);
     expect(kept.map((one) => one.amountMinor).sort((a, b) => Number(a - b))).toEqual([77_419n, 322_581n]);
     expect(september).toHaveLength(1);
-    expect(await repo.countOfMonth('2026-09-01')).toBeGreaterThanOrEqual(1);
   });
 
   it('refuses what cannot be: a day that is not the first of a month, more days than the month has, an amount taken from a commitment that is not there or that is more than the amount', async () => {

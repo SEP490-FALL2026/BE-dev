@@ -12,7 +12,6 @@ import { OrganizationContextService } from '../organization-context.service';
 import { OrganizationRepo } from '../organization.repo';
 import { resolveUnplacedWorkDesignee } from '../unplaced-work-designation/unplaced-work-designation.policy';
 import { UnplacedWorkDesignationRepo } from '../unplaced-work-designation/unplaced-work-designation.repo';
-import { EmployeeNotStartedError } from './organization.errors';
 import {
   ActiveUnplacedWorkDesignation,
   CostCenterBrief,
@@ -67,13 +66,6 @@ export class OrganizationReadApi {
     if (employeeIds.length === 0) return new Set();
 
     return this.employees.notStartedAmong(employeeIds, onDate ?? (await this.businessToday(new Date(), tx)), tx);
-  }
-
-  /** Throws `EmployeeNotStartedError` when any of `employeeIds` only has future placement(s) after `onDate`. */
-  async assertStartedInDepartment(employeeIds: readonly string[], onDate?: BusinessDate, tx?: DbTx): Promise<void> {
-    const notStarted = await this.notStartedAmong(employeeIds, onDate, tx);
-    const firstId = employeeIds.find((id) => notStarted.has(id));
-    if (firstId !== undefined) throw new EmployeeNotStartedError(firstId);
   }
 
   async getScheduledFirstPlacement(
@@ -199,11 +191,6 @@ export class OrganizationReadApi {
         itAdminEmployeeId: await this.departments.itAdminInChargeOf(placement.departmentId, tx),
       }
     );
-  }
-
-  /** The departments this employee is named IT Admin in charge of, while they still work (an unlocked read, `US-01-11`). */
-  getDepartmentIdsInChargeOf(employeeId: string, tx?: DbTx): Promise<string[]> {
-    return this.departments.idsInChargeOf(employeeId, tx);
   }
 
   /** What an IT Admin reads: the departments that name them, active substitute assignments, and the common queue. */
@@ -393,11 +380,6 @@ export class OrganizationReadApi {
   /** The installation's organization, or null before bootstrap. */
   getOrganization(tx?: DbTx): Promise<OrganizationRecord | null> {
     return this.repo.findOrganization(tx);
-  }
-
-  /** The organization, its row held shared until `tx` ends: a caller freezing a value into the reporting currency (DB-01). */
-  getOrganizationShared(tx: DbTx): Promise<OrganizationRecord | null> {
-    return this.repo.findOrganizationShared(tx);
   }
 
   /** The Cost Centers with these ids as far as they exist: code, name, kind and status (`ACTIVE` ones take new use). */

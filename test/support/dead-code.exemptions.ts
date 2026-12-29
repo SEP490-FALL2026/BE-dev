@@ -11,16 +11,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Outside the reviewed removal list; held for individual review.',
   },
   {
-    file: 'src/cli/seed/demo-dates.ts',
-    name: 'dayBeforeNewYear',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/cli/seed/demo-dates.ts',
-    name: 'endOfMonth',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/cli/seed/steps/bm10-template.fake.ts',
     name: 'fakeBm10Template',
     reason: 'Outside the reviewed removal list; held for individual review.',
@@ -36,11 +26,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Non-production reference in test/support/seed-v6-queries.ts.',
   },
   {
-    file: 'src/core/application/pagination.ts',
-    name: 'normalizePageSize',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/core/csv.ts',
     name: 'parseCsv',
     reason: 'Outside the reviewed removal list; held for individual review.',
@@ -49,16 +34,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     file: 'src/core/extension/hook.ts',
     name: 'isBound',
     reason: 'Non-production reference in test/http/platform/extension-points.http-spec.ts.',
-  },
-  {
-    file: 'src/core/term-limit.ts',
-    name: 'checkTerm',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/core/term-limit.ts',
-    name: 'k1RemainingBillingStart',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
     file: 'src/infrastructure/config/database-host.ts',
@@ -111,68 +86,8 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/budgets/invoice/invoice-allocation.repo.ts',
-    name: 'idsWithLines',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/invoice/invoice-allocation.repo.ts',
-    name: 'totalOfInvoice',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/invoice/invoice-year-application.repo.ts',
-    name: 'appliedOf',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/proposal/form/proposal-form-lines.json.ts',
-    name: 'proposalFormLinesJson',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/modules/budgets/running-uncommitted/running-uncommitted.policy.ts',
     name: 'runningUncommittedByCostCenter',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/seat-month/seat-month-pool.service.ts',
-    name: 'yearLineMinor',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/seat-month/seat-month.repo.ts',
-    name: 'countOfMonth',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/shared-pool-line/shared-pool-line.policy.ts',
-    name: 'daysPaidOf',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/shared-pool-line/shared-pool-line.policy.ts',
-    name: 'isPoolOverReserve',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/shared-pool-line/shared-pool-line.repo.ts',
-    name: 'invoiceVariancesByMonth',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/catalog/functional-group/functional-group-standard.policy.ts',
-    name: 'systemKeyOfStandardName',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/catalog/subscription/pool/subscription-pool.policy.ts',
-    name: 'liveIdsByPlan',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/catalog/subscription/pool/subscription-pool.policy.ts',
-    name: 'liveSiblingsOf',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
@@ -181,38 +96,8 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Outside the reviewed removal list; held for individual review.',
   },
   {
-    file: 'src/modules/finance/public/finance.api.ts',
-    name: 'snapshotMoney',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/licensing/expiry/expiry.policy.ts',
-    name: 'reminderDayOf',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/licensing/expiry/expiry.policy.ts',
-    name: 'revocationOpensOn',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/licensing/licensing-alerts.policy.ts',
-    name: 'usableOrNull',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/modules/licensing/public/licensing-department-tools.api.ts',
     name: 'addDepartmentSoftwareFromCatalogLink',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/licensing/public/licensing-open-grants.api.ts',
-    name: 'listK1AnnualRootsOfRequests',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/licensing/subscription-renewal/savings/renewal-savings.repo.ts',
-    name: 'findByNextSubscriptionId',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
@@ -224,36 +109,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     file: 'src/modules/notifications/inbox/notification-text/inbox-notification-text.policy.ts',
     name: 'templateVariables',
     reason: 'Outside the reviewed removal list; held for individual review.',
-  },
-  {
-    file: 'src/modules/organization/public/organization-read.api.ts',
-    name: 'assertStartedInDepartment',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/organization/public/organization-read.api.ts',
-    name: 'getDepartmentIdsInChargeOf',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/personnel/it-handover/it-handover.policy.ts',
-    name: 'plansLeftWithoutAdmin',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/personnel/personnel-self-action.policy.ts',
-    name: 'personnelWriterRefusal',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/requests/cancellation/cancellation.policy.ts',
-    name: 'isOpenForLeaver',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/requests/grant-queue/grant-queue.repo.ts',
-    name: 'GRANT_QUEUE_STATE_MAP',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
     file: 'src/modules/requests/grant/seat-release.policy.ts',
@@ -271,16 +126,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/requests/group-request/group-withdrawal.policy.ts',
-    name: 'hasGrantTask',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/requests/purchase-invoice/purchase-invoice-plan.service.ts',
-    name: 'poolSubscriptionOfRequest',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/modules/requests/repricing/quote-pricing.policy.ts',
     name: 'priceFromQuote',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
@@ -288,11 +133,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
   {
     file: 'src/modules/requests/repricing/quote-pricing.policy.ts',
     name: 'pricingRecordOfQuote',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/requests/request-draft/request-draft.policy.ts',
-    name: 'kindOfType',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
 ];

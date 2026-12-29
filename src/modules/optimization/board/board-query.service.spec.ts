@@ -60,7 +60,6 @@ function build(overrides: { itScope?: string[]; members?: Record<string, string[
     ),
     getDepartmentMemberIds: jest.fn().mockRejectedValue(new Error('one read for each department is the old way')),
     getEmployees: jest.fn().mockResolvedValue([{ id: 'emp-1', employeeCode: 'E1', fullName: 'Nguyen Van A' }]),
-    getDepartmentIdsInChargeOf: jest.fn().mockResolvedValue(['must-not-be-used']),
   };
   const catalog = {
     getPlanSummaries: jest.fn().mockResolvedValue([{ planId: 'plan-1', planName: 'Pro', applicationName: 'Jira' }]),
@@ -106,7 +105,6 @@ describe('R-20, m-14: MINE is the scope of the reader', () => {
       expect.objectContaining({ departmentIds: ['d-it', 'd-no-it'] }),
       expect.anything(),
     );
-    expect(organizationReads.getDepartmentIdsInChargeOf).not.toHaveBeenCalled();
     const usable = organizationReads.getItAdminScope.mock.calls[0]?.[1];
     await expect(usable(['it-1'])).resolves.toEqual(new Set(['it-1']));
     expect(identity.findUsableItAdminEmployeeIds).toHaveBeenCalledWith(['it-1']);

@@ -218,7 +218,6 @@ function build(
     settlement,
     {
       poolExpectationFactsOf,
-      poolSubscriptionOfRequest: jest.fn(),
       k1AnnualAllocationFactsOf,
       lotConfirmationContextOf: jest.fn().mockResolvedValue(null),
       recipientsOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve([r.submittedByEmployeeId])),

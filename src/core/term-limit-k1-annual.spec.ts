@@ -1,4 +1,4 @@
-import { checkTermMonths, k1NextBillingOn, k1PaidThroughOn, k1RemainingBillingStart } from './term-limit';
+import { checkTermMonths, k1NextBillingOn, k1PaidThroughOn } from './term-limit';
 
 describe('W3-17: K1 annual term fixed 12m, contract end boundary, and rolling cycle helpers', () => {
   it.each([
@@ -70,7 +70,7 @@ describe('W3-17: K1 annual term fixed 12m, contract end boundary, and rolling cy
     },
   );
 
-  it('computes K1 paidThroughOn, nextBillingOn, and remainingBillingStart accurately', () => {
+  it('computes K1 paidThroughOn and nextBillingOn for the current cycle', () => {
     expect(k1PaidThroughOn('2026-11-05', '2027-03-20', 12)).toBe('2027-11-04');
     expect(k1PaidThroughOn('2026-11-05', '2027-11-04', 12)).toBe('2027-11-04');
     expect(k1PaidThroughOn('2026-11-05', '2027-11-05', 12)).toBe('2028-11-04');
@@ -78,7 +78,7 @@ describe('W3-17: K1 annual term fixed 12m, contract end boundary, and rolling cy
     expect(k1NextBillingOn('2026-11-05', '2027-03-20')).toBe('2027-04-05');
     expect(k1NextBillingOn('2026-11-05', '2027-04-05')).toBe('2027-04-05');
 
-    expect(k1RemainingBillingStart('2026-11-05', '2027-03-20')).toBe('2027-04-05');
-    expect(k1RemainingBillingStart('2026-11-05', '2027-03-05')).toBe('2027-04-05');
+    expect(k1PaidThroughOn('2026-11-05', '2027-03-20', 1)).toBe('2027-04-04');
+    expect(k1PaidThroughOn('2026-11-05', '2027-03-05', 1)).toBe('2027-04-04');
   });
 });

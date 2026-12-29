@@ -24,8 +24,8 @@ describe('REQUEST license-lot creation vs request cancellation race (integration
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
-    const k4SubId = await h.subscription(1, 'K4');
-    k4PlanId = await h.planOf(k4SubId);
+    const lot = await h.openingLot(1);
+    k4PlanId = lot.planId;
     unit = await h.departmentWithHead('P-W7R');
     await h.budgetFor(unit, { total: 5000 * M, held: 0, spent: 0 });
     await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });

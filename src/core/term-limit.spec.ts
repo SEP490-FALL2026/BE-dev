@@ -1,6 +1,5 @@
 import {
   calendarMonthsIn,
-  checkTerm,
   checkTermMonths,
   endAfterGrant,
   lastMonthBeginsOn,
@@ -8,7 +7,6 @@ import {
   renewalChargedFrom,
   renewalStartOf,
   termEndOf,
-  termLimitOf,
   termRunOf,
   termRunWithFlagOf,
   type TermKind,
@@ -35,18 +33,14 @@ describe('renewalChargedFrom', () => {
 });
 
 describe('the term a request may ask for (US-05-01 AC-4, QĐ-98)', () => {
-  it('gives a year and nothing else: no end day at the end of the calendar year (QĐ-104a)', () => {
-    expect(termLimitOf()).toEqual({ maxMonths: 12 });
-  });
-
   it('ends a term the day before the same day months later', () => {
     expect(termEndOf('2026-11-05', 1)).toBe('2026-12-04');
     expect(termEndOf('2026-01-31', 1)).toBe('2026-02-27');
   });
 
   it('allows twelve months and refuses thirteen', () => {
-    expect(checkTerm({ months: 12 })).toBeNull();
-    expect(checkTerm({ months: 13 })).toEqual({ maxMonths: 12 });
+    expect(checkTermMonths({ kind: 'K2', termMonths: 12, fixedTermPerson: false })).toBeNull();
+    expect(checkTermMonths({ kind: 'K2', termMonths: 13, fixedTermPerson: false })).toBe('TERM_MONTHS_OUT_OF_RANGE');
   });
 
   it('does not cut a term at 31 December: six months from the 15th of November end on the 14th of May (R-D03)', () => {

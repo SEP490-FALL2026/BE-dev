@@ -290,13 +290,16 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
   });
 
   it('S-1: refuses 422 SUBSCRIPTION_PLAN_MISMATCH a K4 grant that names the lot of another plan, and keeps no assignment or task', async () => {
-    const lot = await h.subscription(3, 'K4');
+    const { lotId } = await h.openingLot(3);
     const otherPlan = await h.plan('K4');
+    const requestId = h.gate.grantable(e5, otherPlan);
+    const before = await assignmentsOf(e5);
 
-    const refused = await h.grant({ requestId: h.gate.grantable(e5, otherPlan), subscriptionId: lot }).expect(422);
+    const refused = await h.grant({ requestId, subscriptionId: lotId }).expect(422);
 
     expect(h.codeOf(refused)).toBe('PROVISIONING.SUBSCRIPTION_PLAN_MISMATCH');
-    expect(await tasksOf(lot)).toBe(0);
+    expect(await count('SELECT count(*) AS n FROM provisioning_tasks WHERE request_id = $1', [requestId])).toBe(0);
+    expect(await assignmentsOf(e5)).toBe(before);
   });
 
   // Rewritten for BR-MF1-09 / QĐ-103d: K4 is granted from the key pool (k4-key-pool-grant.integration-spec.ts); K3 stays refused.

@@ -2,10 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { HttpTestApp } from '../http-test-app';
 
 /*
- * The subscriptions the routes refuse since W3-27 (a purchase made once, and anything of a plan of personal accounts) are still the precondition of the suites of
- * wave 2: a purchase of license keys is a perpetual subscription, and the pools of K1 were subscriptions. Declaring them by the service is refused, so a suite that only
- * needs one as a precondition gets the row, as the migrations leave the data that exists: a perpetual purchase is a lot of the same id (the test databases carry the bridge of
- * `legacy-perpetual-lot-bridge.ts`), and a K1 subscription stays a row. A suite that proves the refusal calls the route itself. No assertion lives here.
+ * Builds fixtures for older data the routes now refuse. A K1 pool is a subscription. A complete K4 purchase still used by legacy tests has
+ * an opening lot carrying the subscription id, just as the migration linked them. Current K4 tests use a lot directly.
  */
 
 interface LegacyBody {
@@ -74,11 +72,20 @@ export async function insertLegacySubscription(
     return id;
   }
   await ctx.sql.query(
-    `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, purchased_quantity, billing_cycle, commitment_term_months,
-       start_date, end_date, renewal_date, responsible_it_admin_employee_id, unit_price_minor, unit_price_currency, price_recorded_on, price_rate,
-       price_rate_date, price_rate_source, price_reporting_minor, price_reporting_currency, monthly_unit_price_minor, updated_at)
-     VALUES ($1, $2, $3, $4::"SubscriptionKind", 'ACTIVE'::"SubscriptionStatus", $5, $6::"BillingCycle", $7, $8, $9, $10, $11, $12, 'VND', $8, 1.0, $8,
-       'SAME_CURRENCY'::"PriceRateSource", $12, 'VND', $13, now())`,
+    `WITH subscription AS (
+       INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, purchased_quantity, billing_cycle, commitment_term_months,
+          start_date, end_date, renewal_date, responsible_it_admin_employee_id, unit_price_minor, unit_price_currency, price_recorded_on, price_rate,
+          price_rate_date, price_rate_source, price_reporting_minor, price_reporting_currency, monthly_unit_price_minor, updated_at)
+       VALUES ($1, $2, $3, $4::"SubscriptionKind", 'ACTIVE'::"SubscriptionStatus", $5, $6::"BillingCycle", $7, $8, $9, $10, $11, $12, 'VND', $8, 1.0, $8,
+          'SAME_CURRENCY'::"PriceRateSource", $12, 'VND', $13, now())
+       RETURNING id, organization_id, plan_id, start_date, purchased_quantity, unit_price_minor, responsible_it_admin_employee_id
+     )
+     INSERT INTO license_lots (id, organization_id, plan_id, purchased_on, license_count, unit_price_minor, purpose,
+                               responsible_it_admin_employee_id, legacy_subscription_id, updated_at)
+     SELECT s.id, s.organization_id, s.plan_id, s.start_date, GREATEST(COALESCE(s.purchased_quantity, 0), 1),
+            s.unit_price_minor, 'OPENING', s.responsible_it_admin_employee_id, s.id, now()
+       FROM subscription s JOIN plans p ON p.id = s.plan_id
+      WHERE $14::boolean AND p.provisioning_type = 'K4' AND p.key_binding IS DISTINCT FROM 'DEVICE_BUNDLED'`,
     [
       id,
       organizationId,
@@ -93,6 +100,7 @@ export async function insertLegacySubscription(
       input.responsibleItAdminEmployeeId ?? responsibleEmployeeId,
       unit,
       monthly,
+      perpetual,
     ],
   );
 

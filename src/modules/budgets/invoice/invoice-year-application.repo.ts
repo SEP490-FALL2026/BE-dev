@@ -87,14 +87,4 @@ export class InvoiceYearApplicationRepo {
 
     return rows.map(toRecord);
   }
-
-  /** What an invoice was applied to a Cost Center for in a year, summed over its rows; zero when it was not. */
-  async appliedOf(invoiceId: string, year: number, costCenterId: string, tx?: DbTx): Promise<bigint> {
-    const sum = await (tx ?? this.prisma).invoiceYearApplication.aggregate({
-      where: { invoiceId, year, costCenterId },
-      _sum: { appliedMinor: true },
-    });
-
-    return sum._sum.appliedMinor ?? 0n;
-  }
 }

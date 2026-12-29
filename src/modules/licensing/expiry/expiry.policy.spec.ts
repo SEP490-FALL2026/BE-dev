@@ -3,11 +3,9 @@ import {
   daysOverdue,
   isExpired,
   queueStatusOf,
-  reminderDayOf,
   reminderHeldBack,
   reminderRange,
   remindersOwed,
-  revocationOpensOn,
   startRefusalOf,
   systemRevocationOwed,
 } from './expiry.policy';
@@ -82,8 +80,8 @@ describe('the rules of a right that ends on a day (US-03-05)', () => {
 
     it('ends on 04/11/2026, is reminded from 28/10 and has its revocation opened by the system on 05/11', () => {
       expect(end).toBe('2026-11-04');
-      expect(reminderDayOf(end)).toBe('2026-10-28');
-      expect(revocationOpensOn(end)).toBe('2026-11-05');
+      expect(isExpired(end, '2026-11-04')).toBe(false);
+      expect(isExpired(end, '2026-11-05')).toBe(true);
       // The reminder range is the same rule seen from the day of the pass: it reaches the end on the 28th and not on the 27th.
       expect(reminderRange('2026-10-27').to < end).toBe(true);
       expect(reminderRange('2026-10-28').to >= end).toBe(true);
@@ -93,8 +91,10 @@ describe('the rules of a right that ends on a day (US-03-05)', () => {
       const renewedEnd = termEndOf('2026-11-05', 3);
 
       expect(renewedEnd).toBe('2027-02-04');
-      expect(reminderDayOf(renewedEnd)).toBe('2027-01-28');
-      expect(revocationOpensOn(renewedEnd)).toBe('2027-02-05');
+      expect(reminderRange('2027-01-27').to < renewedEnd).toBe(true);
+      expect(reminderRange('2027-01-28').to).toBe(renewedEnd);
+      expect(isExpired(renewedEnd, '2027-02-04')).toBe(false);
+      expect(isExpired(renewedEnd, '2027-02-05')).toBe(true);
     });
 
     const owed = {

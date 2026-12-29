@@ -9,19 +9,6 @@ export interface CurrencyRecord {
   minorUnit: number;
 }
 
-/**
- * What a money value was worth in the reporting currency when it was recorded; frozen, never recomputed (INV-04). Every amount is in the
- * reporting currency (`QĐ-111an`), so the snapshot is always the one of the same currency: rate 1, `SAME_CURRENCY`, no rate row.
- */
-export interface ConversionSnapshot {
-  rate: ScaledRate;
-  rateDate: BusinessDate;
-  rateSource: 'SAME_CURRENCY';
-  reportingAmountMinor: bigint;
-  reportingCurrency: string;
-  exchangeRateId: null;
-}
-
 // The tax profile shapes other modules read (the catalog vendor routes), as the public surface of the module.
 export type TaxGroup = 'T1' | 'T2' | 'T3';
 export type TaxPayer = 'VENDOR_COLLECTS' | 'BUYER_REMITS';

@@ -46,7 +46,7 @@ describe('the payment schedules of the subscriptions that run a period (PI-2, PI
   it('leaves out a draft, a purchase made once and a cycle with no payment day, and keeps the period before a continuation', async () => {
     const kept = await h.subscription(10, 'K2');
     const draft = await h.draftSubscription('K2');
-    const once = await h.subscription(5, 'K4');
+    const { lotId: once } = await h.openingLot(5);
     const continued = await h.subscription(10, 'K2');
     // The period that follows, recorded the way a renewal outcome records it: the earlier one still has a payment schedule capped at the day before the continuation.
     const next = (

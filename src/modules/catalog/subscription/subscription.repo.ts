@@ -526,7 +526,7 @@ export class SubscriptionRepo {
         kind: 'TERM',
         status: 'ACTIVE',
         startDate: { not: null },
-        billingCycle: { in: ['MONTHLY', 'QUARTERLY', 'ANNUAL'] },
+        billingCycle: { in: ['MONTHLY', 'ANNUAL'] },
       },
       select: PAID_TERM_FIELDS,
       orderBy: { id: 'asc' },

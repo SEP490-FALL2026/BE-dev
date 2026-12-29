@@ -3,6 +3,7 @@ import request from 'supertest';
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import { SeatMonthPoolService } from '../../../src/modules/budgets/seat-month/seat-month-pool.service';
+import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-facts.service';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SeatMonthSubscriptionService } from '../../../src/modules/budgets/seat-month/seat-month-subscription.service';
 import { SeatMonthRepo } from '../../../src/modules/budgets/seat-month/seat-month.repo';
@@ -32,6 +33,7 @@ describe('a month of the seats of a K2 pool is charged to the departments of the
   const month = () => `${h.year}-10-01`;
   const service = () => h.ctx.app.get(SeatMonthService, { strict: false });
   const poolService = () => h.ctx.app.get(SeatMonthPoolService, { strict: false });
+  const poolFacts = () => h.ctx.app.get(SharedPoolLineFactsService, { strict: false });
 
   beforeAll(async () => {
     await h.start();
@@ -398,7 +400,7 @@ describe('a month of the seats of a K2 pool is charged to the departments of the
 
     const july = await poolService().linesOfMonth(`${h.year}-07-01`, pool, 10);
     const september = await poolService().linesOfMonth(`${h.year}-09-01`, pool, 10);
-    const year = await poolService().yearLineMinor(h.year, pool);
+    const year = (await poolFacts().yearFigures(h.year, 12, pool)).unallocatedMinor;
     jest.restoreAllMocks();
 
     expect(july).toEqual([
@@ -606,7 +608,9 @@ describe('a month of the seats of a K2 pool is charged to the departments of the
     const year = await h.ctx.app.get(SeatMonthRepo, { strict: false }).yearTotals(h.year);
     expect(year.companyMinor).toBeGreaterThanOrEqual(4_000_000n);
     expect(BigInt(summary.companySpent.amount)).toBe(year.companyMinor);
-    expect(BigInt(summary.sharedPoolUnallocated.amount)).toBe(await poolService().yearLineMinor(h.year));
+    expect(BigInt(summary.sharedPoolUnallocated.amount)).toBe(
+      (await poolFacts().yearFigures(h.year, 12)).unallocatedMinor,
+    );
   });
 
   interface ListWire {

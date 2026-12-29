@@ -22,7 +22,7 @@ operating-parameters, personnel, requests ([module-graph](../../../docs/generate
       `getMemberIdsOfDepartments` (thành viên của nhiều phòng trong một câu lệnh),
       `getDepartmentHeads`, `getHeadedDepartment(…, tx?)`, `isDepartmentHead(…, tx?)`, `departmentsWithoutHead`; IT Admin phụ trách và
       phạm vi làm việc: `getItAdminInCharge`, `getItAdminScope` (phạm vi đọc),
-      `getItAdminActingScope` (phạm vi hành động, không có hàng chung), `getDepartmentIdsInChargeOf`, `itAdminsActingFor`,
+      `getItAdminActingScope` (phạm vi hành động, không có hàng chung), `itAdminsActingFor`,
       `itAdminsActingForUnplacedWork`, `findActiveUnplacedWorkIdsForDesignee`, `listActiveUnplacedWorkDesignations`,
       `getActiveDepartmentsForItCoverage`, `workDepartmentsOf`, `getEmployeeIdsOfWorkDepartments`.
     - Nhân viên: `getEmployee`, `getEmployeeByCode`, `getEmployeesByCodes`, `getEmployeesByWorkEmails` (theo email công việc đã chuẩn hóa, gồm
