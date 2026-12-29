@@ -48,7 +48,9 @@ Soát lại 29/12 trên `int/d6` `92e277641` và `dev` `c58fd1aa1`. Nhánh `feat
 **Đọc tên từ AI** (không đụng `mapInvoice`: hàm này đang đúng 60 dòng và gói Hóa đơn AI đang sửa):
 
 ```ts
-// ai-assist/invoice-reconciliation/seller-name.policy.ts (mới; gốc invoice-reading/ đã đủ 25 tệp)
+// ai-assist/invoice-reading/seller-name/seller-name.policy.ts (mới, thư mục con vì gốc invoice-reading/ đã đủ 25 tệp).
+// KHÔNG đặt ở invoice-reconciliation/: nhóm đó đang nhập invoice-reading/, đặt ngược lại thì capability-graph đỏ vì vòng.
+// Kiểu `Field` chưa được export ở invoice-span.policy.ts: export thêm.
 /** VERIFIED khi tên có nguyên văn trong văn bản; không có ⟹ NEEDS_CHECK, NOT_VERBATIM; AI không trả ⟹ NOT_FOUND. OCR ⟹ hạ như các ô khác. */
 export function sellerNameField(span: { text: string } | null, sourceText: string, textSource: InvoiceTextSource): Field;
 ```
@@ -75,6 +77,7 @@ export const PURCHASE_INVOICE_FLAGS = ['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPE
 ```
 
 - Danh sách cờ đang viết tay ở **ba** nơi: `labels/purchase-invoice-labels.policy.ts:12`, `purchase-invoice.dto.ts:11,16`, schema ảnh chụp ở tệp trên. Cả ba dùng hằng này; trần = độ dài của nó.
+- **Ghép cờ:** `PurchaseInvoicePlanService` dựng `flags` mà không biết tên hãng, và không nhận hook. `PurchaseInvoiceSubmissionService` thêm một hàm riêng `withSellerName(plan, documentIds, sellerNames, tx?)`, trả `flags` đã nối `SELLER_NAME_DIFFERS` ở cuối cùng `sellerName`; `preview` và `keep` cùng gọi. `keep` đang gần 60 dòng nên tách phần dựng dữ liệu chèn ra hàm. `toPreview` và chi tiết nhận thêm `sellerName`.
 - `detailFlagsOf` (`purchase-invoice.mapper.ts`) tự nối thêm `NO_EXPECTED_AMOUNT` lúc đọc ⟹ hóa đơn lưu ba cờ có thể trả bốn (VD-H2d).
 - Tên nhà cung cấp: `CatalogApi.getVendorName(vendorId, tx)`; trả `null` ⟹ coi là khớp.
 
@@ -85,11 +88,11 @@ export const PURCHASE_INVOICE_FLAGS = ['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPE
 assertPurchaseDocumentsAttachable(actor: AuthenticatedPrincipal, documentIds: readonly string[]): Promise<void>;
 ```
 
-Phần kiểm trùng mã tách khỏi `keep` thành hàm dùng chung. `documentIds` thiếu hoặc rỗng ⟹ không gọi hàm này và không gọi hook. Bốn thân xem trước thêm `documentIds?` (tối đa 20).
+Phần kiểm trùng mã tách khỏi `keep` thành hàm dùng chung. `documentIds` thiếu hoặc rỗng ⟹ không gọi hàm này và không gọi hook. Bốn thân xem trước thêm `documentIds?` (tối đa 20). Bốn bảng `*_PREVIEW_ERRORS` hiện không khai lỗi tệp ⟹ khai thêm 422 `PURCHASE_INVOICE.DOCUMENT_INVALID`.
 
 **Migration** `purchase_invoice_seller_name`: cột `seller_name TEXT NULL`; mốc lớn hơn mọi migration ở `int/d6`, kể cả của M1. `purchase_invoices_guard`: bản hiệu lực là bản **mới nhất** trong `prisma/migrations` (ngày 29/12: `20261203000200_w3_license_lots`; M1 có thể không đổi). Hàm này so **danh sách cột viết tay**, nên phải chép nguyên bản mới nhất rồi thêm `seller_name` vào **cả hai** vế; quên thì hóa đơn đã nộp vẫn sửa được tên hãng. Test: UPDATE thẳng `seller_name` của hóa đơn `SUBMITTED` bị từ chối.
 
-**Test:** VD-H2 → H2g, MUT-H2, H2b. Test cũ: ca xem trước có tệp 422 ⟹ nhận; `purchase-invoice-confirmation.http-spec.ts` ca trần ba cờ. Mọi ca của `test/fixtures/ai-g4-fix/` giữ kết quả (chỉ thêm ô `sellerName`). `FE-HANDOFF.md`: các dòng H đã có, soát lại theo mã thật.
+**Test:** VD-H2 → H2g, MUT-H2, H2b. Test cũ: ca xem trước có tệp 422 ⟹ nhận; `purchase-invoice-confirmation.http-spec.ts` ca trần ba cờ. Mọi ca của `test/fixtures/ai-g4-fix/` giữ nguyên kết quả: ô mới điền **sau** `mapInvoice`. `FE-HANDOFF.md`: các dòng H đã có, soát lại theo mã thật.
 
 **Ca phải soát thêm:**
 
@@ -99,7 +102,7 @@ Phần kiểm trùng mã tách khỏi `keep` thành hàm dùng chung. `documentI
 | Tên nhà cung cấp chỉ gồm cụm pháp nhân (_Công ty TNHH_) | rỗng sau chuẩn hóa ⟹ khớp, không cờ |
 | Xem trước với tệp của người khác | 422 như lúc nộp, không lộ tên hãng |
 | Tắt công tắc AI giữa lúc xem trước và lúc nộp | lúc nộp không cờ; không lỗi |
-| Tên hãng dài trên 200 ký tự hoặc có xuống dòng | lưu nguyên chữ, không lỗi 500 |
+| Tên hãng đúng 200 ký tự, hoặc có xuống dòng | lưu nguyên chữ, không lỗi 500. Trên 200 ký tự thì hợp đồng AI đã từ chối cả bản đọc, như nay |
 
 ### H3 — gói `K1` năm
 

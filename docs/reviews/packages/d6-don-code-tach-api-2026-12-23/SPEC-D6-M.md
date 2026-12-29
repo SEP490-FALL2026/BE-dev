@@ -85,9 +85,9 @@ Ba người đã được duyệt đang chờ GitHub, kho hết ghế. IT mua 3 
 
 1. Mỗi lời nhắn **không đổi trạng thái** gửi một thông báo trong ứng dụng, mã `SAAS_ISSUE_MESSAGE_ADDED`, cùng giao dịch với lời nhắn. IT nhắn thì báo người báo; người báo nhắn thì báo phía IT.
 2. Lời nhắn đưa phiếu từ _Chờ người báo_ về _Đang xử lý_ vẫn chỉ có thông báo đổi trạng thái như nay, không gửi thêm.
-3. **Phía IT là ai:** người đang làm thay, không có thì người đang phụ trách phòng của người báo; không có cả hai thì IT được giao phiếu; cũng không có thì không gửi. Luật này áp cho cả ba lời của người báo: nhắn, trả lời câu hỏi, mở lại phiếu. Hôm nay hai loại sau báo cho IT được giao lúc gửi phiếu, dù người đó đã hết phụ trách và không xử lý được nữa (`QĐ-118d`).
+3. **Phía IT là ai:** người đang làm thay; không có, hoặc người đó chính là người báo, thì người đang phụ trách phòng của người báo; không có cả hai thì IT được giao phiếu; cũng không có thì không gửi. Luật này áp cho cả ba lời của người báo: nhắn, trả lời câu hỏi, mở lại phiếu. Hôm nay hai loại sau báo cho IT được giao lúc gửi phiếu, dù người đó đã hết phụ trách và không xử lý được nữa (`QĐ-118d`).
 4. Không báo cho người vừa tự nhắn. Trưởng phòng không nhận.
-5. Thông báo không chứa nội dung lời nhắn, vì có thể lẫn mật khẩu. Chữ: _Người báo vừa nhắn trong phiếu {mã}. Mở phiếu để đọc._ và _IT Admin vừa nhắn trong phiếu {mã}. Mở phiếu để đọc._ Bấm vào mở phiếu.
+5. Thông báo không chứa nội dung lời nhắn, vì có thể lẫn mật khẩu. Tiêu đề: _Phiếu báo lỗi có lời nhắn mới_ (en: _New message on an issue report_). Chữ: _Người báo vừa nhắn trong phiếu {mã}. Mở phiếu để đọc._ và _IT Admin vừa nhắn trong phiếu {mã}. Mở phiếu để đọc._ (en: _The reporter wrote on issue report {mã}. Open it to read._ / _The IT Admin wrote on issue report {mã}. Open it to read._) Bấm vào mở phiếu.
 
 Thông báo quá hạn phản hồi, tự đóng phiếu, đổi trạng thái do IT làm: giữ nguyên.
 
@@ -157,7 +157,8 @@ Giá Standard 500.000 đ, Premium 800.000 đ, trả tháng, ngày thanh toán m�
 | VD-M4e | Phiếu _Chờ người báo_ | Lan nhắn | Phiếu về _Đang xử lý_; Hà nhận đúng một thông báo, là `SAAS_ISSUE_STATE_CHANGED` | integration |
 | VD-M4f | Phiếu giao cho Hà; phòng chuyển sang Quân phụ trách | Lan nhắn; phiếu khác đang _Chờ người báo_, Lan trả lời; phiếu khác nữa _Đã giải quyết_, Lan mở lại | Cả ba báo cho Quân; Hà không nhận | integration |
 | VD-M4g | Phòng không còn ai phụ trách hay làm thay. Phiếu một giao cho Hà, phiếu hai chưa giao ai | Lan nhắn vào từng phiếu | 201 cả hai; phiếu một báo Hà; phiếu hai không gửi thông báo | integration |
-| VD-M4h | Hà là IT phụ trách, tự gửi phiếu cho quyền của mình | Hà nhắn | 201, không có thông báo | integration |
+| VD-M4h | Hà là IT phụ trách, không ai làm thay; Hà tự gửi phiếu cho quyền của mình | Hà nhắn | 201, không có thông báo | integration |
+| VD-M4i | Tú làm thay phòng của chính mình, Hà vẫn đang phụ trách và dùng được; Tú gửi phiếu cho quyền của mình | Tú nhắn | 201; Hà nhận một thông báo, Tú không nhận | integration |
 | VD-M5 | Lan giữ hai máy có bộ thu thập, đã xác nhận; Minh giữ máy không cài; Tú đã dừng thu | Phát hành bản cần xác nhận lại | Lan nhận đúng một thông báo, câu _cần xác nhận_; Minh, Tú không nhận | integration |
 | VD-M5b | Như trên | Phát hành bản chỉ sửa câu chữ | Lan nhận câu _đã cập nhật_, máy vẫn đã xác nhận | integration |
 
@@ -189,4 +190,5 @@ Giá Standard 500.000 đ, Premium 800.000 đ, trả tháng, ngày thanh toán m�
 | MUT-M4c | Gửi báo lời nhắn cả khi lời đó đổi trạng thái | VD-M4e |
 | MUT-M4d | Báo IT được giao thay vì IT đang phụ trách | VD-M4f |
 | MUT-M4e | Bỏ kiểm người nhận là người vừa nhắn | VD-M4h |
+| MUT-M4f | Người làm thay là người báo mà không chuyển sang người phụ trách | VD-M4i |
 | MUT-M5 | Mỗi máy một thông báo / bỏ lọc bộ thu thập / bỏ lọc đã dừng thu | VD-M5 |

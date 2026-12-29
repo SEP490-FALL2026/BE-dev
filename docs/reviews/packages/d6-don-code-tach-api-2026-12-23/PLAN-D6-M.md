@@ -27,7 +27,7 @@ requireActing(tx: DbTx | undefined, actor: AuthenticatedPrincipal, issue: SaasIs
 /** Thân của resolveDepartmentAssignee đang ở saas-issue.service.ts. */
 assigneeOf(tx: DbTx, reporterEmployeeId: string, today: BusinessDate): Promise<{ departmentId: string | null; assignee: { employeeId: string; byFallback: boolean } | null }>;
 superAdminId(tx: DbTx): Promise<string | null>;
-/** SPEC M4 khoản 3: assigneeOf(...).assignee?.employeeId ?? issue.assignedItAdminEmployeeId. */
+/** SPEC M4 khoản 3, theo thứ tự: substitute (khác người báo) → inCharge (khác người báo) → issue.assignedItAdminEmployeeId. Đọc thẳng `itAdminsActingFor`, vì `assigneeOf` không trả `inCharge` khi có người làm thay. */
 itSideOf(tx: DbTx, issue: SaasIssueRecord, today: BusinessDate): Promise<string | null>;
 ```
 
@@ -42,15 +42,16 @@ itSideOf(tx: DbTx, issue: SaasIssueRecord, today: BusinessDate): Promise<string 
 
   Bỏ qua khi người nhận trống hoặc là người nhắn. `params`: `issueId`, `issueCode`, `authorRole`. `eventKey`: `SAAS_ISSUE_MESSAGE_ADDED:<entry.id>`.
 - `addMessage`: `!resumes` ⟹ `messageAdded`; `resumes` ⟹ giữ `stateChanged`. Người nhận tính một lần: vai `REPORTER` ⟹ `itSideOf`, vai `IT_ADMIN` ⟹ người báo; audit `notifyEmployeeId` (cả hai sự kiện) dùng đúng giá trị này. `reopen` làm như vậy.
-- `stateChanged` nhận người nhận từ nơi gọi, không tự suy từ `trigger`. Lệnh của IT vẫn truyền người báo.
-- Mã `SAAS_ISSUE_MESSAGE_ADDED` là chữ, không cần migration. Khai ở `notifications.types.ts`, `inbox.policy.ts` (`PARAM_KEYS_BY_CODE`), `notification-texts-ops.types.ts` (`by: 'authorRole'`, cả `vi` và `en`). Đích đi theo subject `SAAS_ISSUE` ⟹ `saasIssueGet`, không thêm dòng ở `notification-target.policy.ts`. Cập nhật README của `licensing`, `notifications` và mô tả OpenAPI `saasIssueAddMessage`.
+- Chữ ký mới: `stateChanged(tx, issue, entry, trigger, recipientEmployeeId: string | null, actorEmployeeId)`. Người nhận do nơi gọi truyền, không tự suy từ `trigger`; lệnh của IT truyền người báo.
+- Đăng ký `SaasIssueActingService` ở `licensing.module.ts`. `SaasIssueSweepService` vẫn giữ `IdentityAccessApi` cho `resolveOverdueRecipients`, thêm lớp mới là vừa đủ 8 tham số. Bốn spec dựng tay các lớp này phải sửa constructor: `saas-issue.service.spec.ts`, `saas-issue-handling.service.spec.ts`, `saas-issue-sweep.service.spec.ts`, `saas-issue.repo.spec.ts`.
+- Mã `SAAS_ISSUE_MESSAGE_ADDED` là chữ, không cần migration. Khai ở `notifications.types.ts`, `inbox.policy.ts` (`PARAM_KEYS_BY_CODE`), `notification-texts-ops.types.ts` (`by: 'authorRole'`, cả `vi` và `en`), và `notification-text.domains.spec.ts` (`'SAAS_ISSUE_MESSAGE_ADDED.authorRole'`: `REPORTER`, `IT_ADMIN`; thiếu thì ca _has a domain for every variant_ đỏ). Thêm ca vào `notification-text.saas-ops.spec.ts`, `notification-target.policy.spec.ts`. Đích đi theo subject `SAAS_ISSUE` ⟹ `saasIssueGet`, không thêm dòng ở `notification-target.policy.ts`. Cập nhật README của `licensing`, `notifications` và mô tả OpenAPI `saasIssueAddMessage`, `saasIssueReopen` (nay ghi _the IT Admin it was given to_).
 - Thư mục `saas-issue/` đang đúng 25 tệp ⟹ không thêm tệp ở gốc; test mới viết vào `saas-issue-notifications.integration-spec.ts`.
 - Test cũ `does not tell of a message that changes no state…` khóa hành vi trái SPEC mới: đổi tên và kỳ vọng, ghi `SPEC M4: không báo ⟹ báo bên kia`. Phần IT tự xử lý phiếu của mình trong test đó giữ nguyên.
-- [ ] VD-M4 → VD-M4h, MUT-M4 → MUT-M4e. Test cũ nhắn bằng IT không phụ trách thì sửa dữ liệu, ghi lý do.
+- [ ] VD-M4 → VD-M4i, MUT-M4 → MUT-M4f. Test cũ nhắn bằng IT không phụ trách thì sửa dữ liệu, ghi lý do.
 
 ## M5 — thông báo theo dõi
 
-- Mã `MONITORING_NOTICE_PUBLISHED`, khai đủ năm nơi như `COLLECTOR_DATA_CORRECTED` ở commit `f972911db`: `notifications.types.ts`, `inbox.policy.ts`, `notification-target.policy.ts`, `notification-labels.types.ts`, `notification-texts-ops.types.ts`. Mã là chữ, không cần migration.
+- Mã `MONITORING_NOTICE_PUBLISHED`, khai đủ năm nơi như `COLLECTOR_DATA_CORRECTED` ở commit `f972911db`: `notifications.types.ts`, `inbox.policy.ts`, `notification-target.policy.ts`, `notification-labels.types.ts`, `notification-texts-ops.types.ts`. Mã là chữ, không cần migration. Khai thêm `'MONITORING_NOTICE_PUBLISHED.requiresReacknowledgement'` ở `notification-text.domains.spec.ts`.
 - Hai câu ở SPEC chọn bằng **nhánh theo tham số** của `inbox-notification-text.policy.ts` (`by` / `cases`) trên `requiresReacknowledgement`. Không dùng nhóm tùy chọn `[…]`: ở đó `false` vẫn tính là có giá trị.
 - `devices/notice/notice-publication-notifier.service.ts` (mới), gọi trong giao dịch của `NoticeService.publish`:
 

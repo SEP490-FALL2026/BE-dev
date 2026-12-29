@@ -22,8 +22,8 @@ git grep -nE "provisioningTaskComplete|purchaseInvoice(Submit|Preview)|subscript
 
 | Nhánh gộp | Tách từ | Chứa | Sau khi review |
 | --- | --- | --- | --- |
-| `int/d6-dev` | `origin/dev` | F, G, H (trừ H2), I, J, K, L và máy chủ 5B của Đợt 5 | Vào `dev` trước, vì không xóa route FE đang gọi |
-| `int/d6` | `int/d6-dev`, lúc bắt đầu lát đầu tiên trong A–D | A, B, C, D, E1, H2 | Vào `dev` cùng lượt FE đổi màn (`D24-48`) |
+| `int/d6-dev` | `origin/dev` | F, G, H (trừ H2), I, J, L và máy chủ 5B của Đợt 5 | Vào `dev` trước, vì không xóa route FE đang gọi |
+| `int/d6` | `int/d6-dev`, lúc bắt đầu lát đầu tiên trong A–D | A, B, C, D, E1, M, H2; M6 chỉ sau khi điều phối review | Vào `dev` cùng lượt FE đổi màn (`D24-48`) |
 
 E2 ở nhánh riêng `chore/d6-e2-retired-values`, tách từ `int/d6` sau E1, **không** gộp vào đâu: nó chỉ lên máy chủ sau khi E1 đã chạy ở đó. Ngay trước khi phát hành E2: gộp `dev` mới nhất vào nhánh này, đổi mốc migration cho lớn hơn mọi migration ở `dev`, đối chiếu lại bảng đối tượng (PLAN-D6-E mục 6) với DB đã chạy hết `dev`, chạy lại CI; điều phối giao việc này khi đến lúc. Lát T ở repo Tool-SEP, không gộp vào hai nhánh trên.
 
@@ -31,11 +31,11 @@ E2 ở nhánh riêng `chore/d6-e2-retired-values`, tách từ `int/d6` sau E1, *
 
 1. Tách từ nhánh gộp mới nhất, worktree riêng dưới `D:/FPT/FALL2026/worktrees/`.
 2. Làm xong, gộp nhánh gộp vào nhánh con, chạy lại các generator (`openapi.json`, `docs/generated/`, `src/generated/`), không giải xung đột tệp sinh bằng tay.
-3. CI xanh ở đúng SHA cuối của nhánh con ⟹ **coder tự gộp** vào nhánh gộp bằng `git merge --no-ff`, ghi SHA trước và sau vào PROGRESS. Nightly chạy trên nhánh gộp sau mỗi lát; đỏ ⟹ sửa xong mới sang lát kế. Hai người không chạy nightly cùng lúc.
+3. CI xanh ở đúng SHA cuối của nhánh con ⟹ **coder tự gộp** vào nhánh gộp bằng `git merge --no-ff`, ghi SHA trước và sau vào PROGRESS. **Trừ E2 và M6**: hai lát này để ở nhánh riêng tới khi điều phối review. Nightly chạy trên nhánh gộp sau mỗi lát; đỏ ⟹ sửa xong mới sang lát kế. Hai người không chạy nightly cùng lúc.
 4. Có thay đổi mới ở `int/d6-dev` ⟹ người đang làm trên `int/d6` gộp sang trước khi bắt đầu lát kế.
 5. Hai nhánh cùng có migration ⟹ nhánh gộp sau đổi mốc thời gian migration của mình cho lớn hơn mọi migration đang có ở nhánh gộp. Migration chưa vào `dev` nên đổi được; đã vào `dev` thì cấm.
 6. **Trước mỗi PR vào `dev`, điều phối** gộp `dev` mới nhất, rồi xếp lại mốc các migration **chưa** vào `dev` theo thứ tự phát hành: 5B → `int/d6-dev` → `int/d6` → E2, giữ thứ tự trong từng nhánh (H4: enum trước CHECK). Lý do: H2 có thể đã ở `int/d6` trước khi một lát khác thêm migration mới hơn vào `int/d6-dev`, mà `int/d6-dev` lại phát hành trước. Sau mỗi lượt phát hành, điều phối đăng ký tên cuối vào `merged-migrations.txt`.
-7. **Ai đưa `dev` vào một nhánh gộp** (ví dụ trước H2, K) thì đối chiếu `prisma/migrations` với `scripts/verify/merged-migrations.txt` trước khi chạy CI: giữ tên migration đã vào `dev` và tên của 5B, dời các migration Đợt 6 có mốc nhỏ hơn hoặc bằng mốc cuối của danh sách.
+7. **Ai đưa `dev` vào một nhánh gộp** (mục 1c) thì đối chiếu `prisma/migrations` với `scripts/verify/merged-migrations.txt` trước khi chạy CI: giữ tên migration đã vào `dev` và tên của 5B, dời các migration Đợt 6 có mốc nhỏ hơn hoặc bằng mốc cuối của danh sách.
 
 **Máy chủ 5B:** Neon báo xong Phần 1 của Đợt 5 (CI, nightly xanh) ⟹ **Bảo** gộp `feat/5b-b-account-usage` vào `int/d6-dev`, giải xung đột với phần mình đã làm, chạy lại CI. 5B có sửa thêm sau đó ⟹ gộp lại lần nữa. 5B vào `dev` **trước** Đợt 6, bằng PR riêng của Đợt 5 (PLAN-DOT-5), nên **không** đổi tên migration của 5B; đổi mốc các migration của Đợt 6 đang nhỏ hơn nó. Đây là ngoại lệ của luật 5.
 
@@ -69,8 +69,8 @@ Mỗi cột làm nối tiếp từ trên xuống. Chia để hai người không
 `dev` hơn hai nhánh gộp đúng hai thứ: AI Gói 4 và tài liệu. Máy chủ 5B hai nhánh đã có, nhưng `dev` nhận 5B bằng một commit gộp nên Git báo xung đột 15 tệp. Điều phối đã thử `git merge-tree -X ours` ngày 29/12: ngoài `docs/` và `src/modules/ai-assist/`, kết quả chỉ thêm `merged-migrations.txt` một dòng, năm tệp `test/fixtures/ai-g4-fix/` và hai spec `test/integration/ai-assist/`.
 
 1. Nhánh `feat/d6-sync-dev` từ `origin/int/d6-dev`; `git merge --no-ff -X ours origin/dev`.
-2. **Kiểm ngay sau khi gộp:** `git diff --stat origin/int/d6-dev HEAD -- . ':!docs' ':!src/modules/ai-assist'` chỉ ra đúng các tệp vừa kể. Có tệp khác ⟹ xem từng tệp: `dev` đã có thêm mã mới sau 29/12 thì giữ mã đó, ghi GAP (d).
-3. **Tài liệu:** trong `docs/reviews/`, lấy bản `dev` cho mọi SPEC, PLAN, `DECISIONS.md`, sổ nợ; giữ nguyên các tệp `PROGRESS-*` của hai nhánh gộp. `FE-HANDOFF.md` gộp tay: phần lát A → E lấy ở nhánh gộp, phần còn lại lấy ở `dev`, không mất dòng nào của bên nào.
+2. **Kiểm ngay sau khi gộp:** `git diff --stat origin/int/d6-dev HEAD -- . ':!docs' ':!src/modules/ai-assist'` chỉ ra đúng các tệp vừa kể. Có tệp khác ⟹ xem từng tệp: `dev` đã có thêm mã mới sau 29/12 thì giữ mã đó, ghi GAP (d). Kiểm riêng phần AI: `git diff --stat origin/dev HEAD -- src/modules/ai-assist` phải **rỗng**; ở nhánh sang `int/d6` chỉ còn `invocation/invocation.repo.ts` (−23) và `invocation.types.ts` (−6), do E1.
+3. **Tài liệu:** trong `docs/reviews/`, lấy bản `dev` cho mọi SPEC, PLAN, `DECISIONS.md`, sổ nợ; giữ nguyên các tệp `PROGRESS-*` của hai nhánh gộp. `FE-HANDOFF.md`: giữ **trọn** bản của nhánh gộp, cả phần A → E lẫn F → K, vì bản đó đã cập nhật theo mã; từ `dev` chỉ thêm ba dòng _Phiếu báo lỗi, màn nhân viên_, _Phiếu báo lỗi, màn IT_, _Hộp thông báo_ (`SAAS_ISSUE_MESSAGE_ADDED`). Bước sang `int/d6` cũng vậy: giữ bản `int/d6`, kiểm có đủ ba dòng này.
 4. **Migration:** `20261231011000_licensing_capacity_at_ledger_opening` trùng mốc với `20261231011000_usage_account_days` đã vào `dev` ⟹ đổi thành `20261231011100_licensing_capacity_at_ledger_opening` (vẫn đứng trước `20261231012000_…`). Thiếu bước này thì `migration-order.gate-spec.ts` đỏ. Không đổi nội dung SQL, không đổi migration khác. Postgres cục bộ đã áp tên cũ thì tạo lại DB thử.
 5. Chạy lại generator (`openapi.json`, `docs/generated/`, `src/generated/`). `pnpm typecheck`: lát E1 đã xóa `stuckOf`, `markRunning`, `StuckInvocation` ở `int/d6`; AI Gói 4 không gọi chúng.
 6. CI đủ và nightly xanh ⟹ gộp vào `int/d6-dev`, rồi đưa `int/d6-dev` sang `int/d6` bằng nhánh `feat/d6-sync-dev-api`, kiểm như bước 2 với gốc `origin/int/d6`, CI xanh ⟹ gộp. Ghi hai SHA vào `PROGRESS-D6-M.md`, mục _Gộp dev_.
