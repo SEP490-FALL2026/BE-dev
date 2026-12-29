@@ -1,10 +1,5 @@
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
-import {
-  SubscriptionDatesInvalidError,
-  SubscriptionPerpetualHasNoTermError,
-  SubscriptionPerpetualNeedsLicensedApplicationError,
-  SubscriptionPlanHasNoSubscriptionError,
-} from './subscription.errors';
+import { SubscriptionDatesInvalidError, SubscriptionPlanHasNoSubscriptionError } from './subscription.errors';
 import { toSubscriptionApiException } from './subscription.http-errors';
 
 function expectSubCode(fn: () => unknown, ErrorClass: new (...args: never[]) => Error, code: string): unknown {
@@ -98,14 +93,6 @@ describe('deriveNotice (US-04-03: the table that picks the milestone)', () => {
       source: 'MISSING',
     });
   });
-
-  it('AC-8: a perpetual purchase has no milestone and nothing to warn about', () => {
-    expect(deriveNotice({ kind: 'PERPETUAL', ...none })).toEqual({
-      source: 'NOT_APPLICABLE',
-      deadline: null,
-      baseDate: null,
-    });
-  });
 });
 
 describe('noticeWarnings', () => {
@@ -166,14 +153,6 @@ describe('missingData (what keeps a subscription a draft)', () => {
     expect(missingData({ ...complete, planPricingModel: 'FLAT_RATE', quantity: null })).toEqual([]);
     expect(missingData({ ...complete, planPricingModel: 'CONCURRENT', quantity: null })).toEqual([]);
   });
-
-  it('a perpetual purchase needs a quantity and a purchase date but no billing cycle', () => {
-    const perpetual = { ...complete, kind: 'PERPETUAL' as const, billingCycle: null };
-
-    expect(missingData(perpetual)).toEqual([]);
-    expect(missingData({ ...perpetual, quantity: null, planPricingModel: 'FLAT_RATE' })).toEqual(['QUANTITY']);
-    expect(missingData({ ...perpetual, startDate: null })).toEqual(['START_DATE']);
-  });
 });
 
 describe('assertSubscriptionShape', () => {
@@ -190,18 +169,9 @@ describe('assertSubscriptionShape', () => {
     autoRenew: false,
     allowsMidTermReduction: false,
   };
-  const perpetual = {
-    ...term,
-    kind: 'PERPETUAL' as const,
-    applicationKind: 'LICENSED' as const,
-    endDate: null,
-    billingCycle: null,
-    startDate: '2026-03-15',
-  };
 
-  it('accepts a term subscription and a perpetual purchase of licensed software', () => {
+  it('accepts a term subscription', () => {
     expect(() => assertSubscriptionShape(term)).not.toThrow();
-    expect(() => assertSubscriptionShape(perpetual)).not.toThrow();
   });
 
   it('gives a K5 plan of an internal application no subscription', () => {
@@ -210,42 +180,6 @@ describe('assertSubscriptionShape', () => {
       SubscriptionPlanHasNoSubscriptionError,
       'SUBSCRIPTION.PLAN_HAS_NO_SUBSCRIPTION',
     );
-  });
-
-  it('keeps a perpetual purchase to licensed software or to a K4 plan, the plan bought once (B-5)', () => {
-    const saas = { ...perpetual, applicationKind: 'SAAS' as const };
-    expectSubCode(
-      () => assertSubscriptionShape(saas),
-      SubscriptionPerpetualNeedsLicensedApplicationError,
-      'SUBSCRIPTION.PERPETUAL_NEEDS_LICENSED_APPLICATION',
-    );
-    expect(() => assertSubscriptionShape({ ...saas, planProvisioningType: 'K4' })).not.toThrow();
-  });
-
-  it.each([
-    ['endDate', { endDate: '2027-01-01' }],
-    ['renewalDate', { renewalDate: '2027-01-01' }],
-    ['noticeDeadline', { noticeDeadline: '2026-12-01' }],
-    ['noticePeriodDays', { noticePeriodDays: 30 }],
-    ['billingCycle', { billingCycle: 'ANNUAL' }],
-    ['autoRenew', { autoRenew: true }],
-    ['allowsMidTermReduction', { allowsMidTermReduction: true }],
-  ])('AC-8: refuses %s on a perpetual purchase, naming it', (field, extra) => {
-    const err = expectSubCode(
-      () => assertSubscriptionShape({ ...perpetual, ...extra }),
-      SubscriptionPerpetualHasNoTermError,
-      'SUBSCRIPTION.PERPETUAL_HAS_NO_TERM',
-    );
-    expect((err as SubscriptionPerpetualHasNoTermError).fields).toEqual([field]);
-  });
-
-  it('names every term field a perpetual purchase carries at once', () => {
-    const err = expectSubCode(
-      () => assertSubscriptionShape({ ...perpetual, endDate: '2027-01-01', autoRenew: true }),
-      SubscriptionPerpetualHasNoTermError,
-      'SUBSCRIPTION.PERPETUAL_HAS_NO_TERM',
-    );
-    expect((err as SubscriptionPerpetualHasNoTermError).fields).toEqual(['endDate', 'autoRenew']);
   });
 
   it.each([

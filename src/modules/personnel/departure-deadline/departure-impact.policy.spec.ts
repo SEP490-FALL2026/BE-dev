@@ -53,7 +53,6 @@ describe('a seat the departure would take away', () => {
     ['K2', true],
     ['K4', true],
     ['K5', true],
-    ['K3', false],
   ])('a seat of kind %s is revocable: %s', (provisioningType, revocable) => {
     expect(rightToRevokeOf(seat({ provisioningType })).revocable).toBe(revocable);
   });

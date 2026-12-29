@@ -332,7 +332,7 @@ export function departureRevocationSource(mode: AccessBlockMode): 'DEPARTURE' | 
 export interface RightFacts {
   assignmentId: string;
   subscriptionId: string | null;
-  /** K1, K2 and K5 have a revocation; K3 and K4 do not (yet). */
+  /** All provisioning kinds in use have a revocation. */
   revocable: boolean;
   provisioningType: string;
   validUntil: BusinessDate | null;
@@ -350,7 +350,7 @@ export interface RevocationFacts {
   lockGiven: boolean;
 }
 
-/** The first right named that is not there or has no revocation (K3, K4), in the order named; null when all can be taken. */
+/** The first right named that is not there or has no revocation, in the order named; null when all can be taken. */
 export function namedRightsRefusal(named: readonly string[], rights: readonly RightFacts[]): OffboardingRefusal | null {
   const byId = new Map(rights.map((right) => [right.assignmentId, right]));
   for (const id of named) {

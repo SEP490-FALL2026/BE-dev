@@ -202,7 +202,6 @@ describe('who records and reads a renewal and what is refused (integration, real
       const dated = await h.termWithSeats(unit, 20, { quantity: 1, ...year() });
       const undated = await h.term({ autoRenew: true });
       const draft = await h.draftSubscription();
-      const perpetual = await h.perpetual();
       const withDepartment = await h.term({
         type: 'K1',
         billingCycle: 'MONTHLY',
@@ -214,7 +213,6 @@ describe('who records and reads a renewal and what is refused (integration, real
       expect(h.codeOf(await write(undated).expect(409))).toBe('SUBSCRIPTION_RENEWAL.CONTRACT_DATA_INCOMPLETE');
       for (const [subscriptionId, reason] of [
         [draft, 'NOT_ACTIVE'],
-        [perpetual, 'PERPETUAL'],
         [withDepartment, 'NOT_POOL_TERM'],
       ] as const) {
         const refused = await write(subscriptionId).expect(409);

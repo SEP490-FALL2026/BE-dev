@@ -199,7 +199,7 @@ export class ProvisioningGrantCompletion {
     tx: DbTx,
     params: {
       task: ProvisioningTaskRecord;
-      provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+      provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
       completedOn: string;
       granted: { effectiveFrom: string; expectedEndDate: string | null };
       keyMeta: { licenseKeyId: string; licenseLotId: string | null; costBorne: boolean } | null;
@@ -235,7 +235,7 @@ export class ProvisioningGrantCompletion {
     params: {
       task: ProvisioningTaskRecord;
       organizationId: string;
-      provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+      provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
       completedOn: string;
       licenseKeyId: string | undefined;
     },

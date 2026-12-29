@@ -100,9 +100,9 @@ describe('the role-right end sweep', () => {
     const { service, openRoleRights, open } = setup();
     openRoleRights.mockResolvedValue([first, second, { ...first, id: 'third' }, { ...second, id: 'fourth' }]);
     open
-      .mockRejectedValueOnce(new RevocationRefusedError('TYPE_NOT_SUPPORTED', 'K3'))
+      .mockRejectedValueOnce(new RevocationRefusedError('SOURCE_REQUIRED'))
       .mockRejectedValueOnce(new RevocationRefusedError('ASSIGNMENT_IS_SERVICE_ACCOUNT'))
-      .mockRejectedValueOnce(new RevocationRefusedError('TYPE_NOT_SUPPORTED', 'K3'))
+      .mockRejectedValueOnce(new RevocationRefusedError('SOURCE_REQUIRED'))
       .mockRejectedValueOnce(new Error('unexpected'));
     const log = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     try {
@@ -115,7 +115,7 @@ describe('the role-right end sweep', () => {
       );
       expect(log).toHaveBeenNthCalledWith(
         2,
-        'Opening role-right revocation refused: REVOCATION.TYPE_NOT_SUPPORTED (2 rights)',
+        'Opening role-right revocation refused: REVOCATION.SOURCE_REQUIRED (2 rights)',
       );
       expect(log).toHaveBeenNthCalledWith(
         3,

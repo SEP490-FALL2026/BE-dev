@@ -19,7 +19,7 @@ const g2 = z.strictObject({
   employeeId: z.uuid(),
   leftOn: day.nullable(),
   planId: z.uuid(),
-  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']),
+  provisioningType: z.enum(['K1', 'K2', 'K4', 'K5']),
   terminatingAccess: z.strictObject({ until: day }).nullable(),
 });
 

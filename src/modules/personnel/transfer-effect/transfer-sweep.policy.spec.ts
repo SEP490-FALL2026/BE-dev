@@ -73,10 +73,6 @@ describe('rightsToTakeBack (personal rights in snapshot, still in force, revocab
     expect(rightsToTakeBack([seat('a', '2026-09-01', { provisioningType: type })], picture(['a']))).toHaveLength(1);
   });
 
-  it('leaves out a K3 right: no task can be made for it', () => {
-    expect(rightsToTakeBack([seat('a', '2026-09-01', { provisioningType: 'K3' })], picture(['a']))).toEqual([]);
-  });
-
   it('is empty for a person who holds nothing', () => {
     expect(rightsToTakeBack([], picture([]))).toEqual([]);
   });

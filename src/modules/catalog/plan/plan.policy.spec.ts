@@ -10,7 +10,6 @@ import {
   PlanPricingModelRequiredError,
   PlanPrimaryOwnerNotListedError,
   PlanProvisioningTypeMismatchError,
-  PlanProvisioningTypeNotSupportedError,
   PlanReferenceCommitmentNotApplicableError,
   PlanWorkspaceLimitExceededError,
   PlanWorkspaceMemberDuplicateError,
@@ -87,18 +86,6 @@ describe('assertPlanShape', () => {
         controlLevel: null,
       }),
     ).not.toThrow();
-  });
-
-  it('refuses K3, which is specified only (OQ-B-03), before anything else', () => {
-    expect(() =>
-      assertPlanShape({
-        ...saas,
-        applicationKind: 'INTERNAL',
-        provisioningType: 'K3',
-        pricingModel: null,
-        controlLevel: null,
-      }),
-    ).toThrow(PlanProvisioningTypeNotSupportedError);
   });
 
   it.each([
@@ -303,10 +290,6 @@ describe('derivedPricingModel (B-5: the kind of provisioning says how a plan is 
     expect(derivedPricingModel('K4')).toBeNull();
     expect(derivedPricingModel('K5')).toBeNull();
   });
-
-  it('leaves K3, which cannot be declared yet, with none', () => {
-    expect(derivedPricingModel('K3')).toBeNull();
-  });
 });
 
 describe('assertPricingModelDerived (B-5: a pricing model that is sent is the one the kind implies)', () => {
@@ -341,7 +324,7 @@ describe('QĐ-113a: the reference price of a plan', () => {
     expect(() => assertReferencePrice(kind, { amountMinor: 0n, currency: 'VND' })).not.toThrow();
   });
 
-  it.each(['K3', 'K5'] as const)('is refused on a %s plan', (kind) => {
+  it.each(['K5'] as const)('is refused on a %s plan', (kind) => {
     expect(() => assertReferencePrice(kind, price)).toThrow(PlanReferencePriceNotApplicableError);
     expect(() => assertReferencePrice(kind, null)).not.toThrow();
   });
@@ -370,7 +353,7 @@ describe('W3-02: referenceCommitmentMonths of a plan', () => {
     expect(() => assertReferenceCommitmentMonths(kind, null)).not.toThrow();
   });
 
-  it.each(['K3', 'K4', 'K5'] as const)('refuses non-null on a %s plan', (kind) => {
+  it.each(['K4', 'K5'] as const)('refuses non-null on a %s plan', (kind) => {
     expect(() => assertReferenceCommitmentMonths(kind, 12)).toThrow(PlanReferenceCommitmentNotApplicableError);
     expect(() => assertReferenceCommitmentMonths(kind, null)).not.toThrow();
   });

@@ -99,7 +99,7 @@ describe('OpenAPI input enums & legacy K3 response descriptions (W6-15)', () => 
     expect(k3Inputs).toEqual([]);
   });
 
-  it('H: preserves K3 in response enums with a non-empty legacy description', () => {
+  it('E2: excludes retired values from responses of the applicable modules', () => {
     const hits: Array<{ path: string; enum: unknown[]; description: string | undefined }> = [];
 
     for (const [routePath, pathItem] of Object.entries(document.paths ?? {})) {
@@ -119,9 +119,8 @@ describe('OpenAPI input enums & legacy K3 response descriptions (W6-15)', () => 
       }
     }
 
-    const k3Responses = hits.filter((hit) => hit.enum.includes('K3'));
-    expect(k3Responses.length).toBeGreaterThan(0);
-    const missingDescription = k3Responses.filter((hit) => !hit.description || !hit.description.includes('K3'));
-    expect(missingDescription).toEqual([]);
+    expect(hits.filter((hit) => ['K3', 'PERPETUAL', 'QUARTERLY'].some((value) => hit.enum.includes(value)))).toEqual(
+      [],
+    );
   });
 });

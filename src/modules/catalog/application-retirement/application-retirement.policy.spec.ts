@@ -16,11 +16,8 @@ describe('the subscriptions that stop a software from being retired (US-04-01 AC
     expect(activeTermSubscriptions(rows, TODAY).map((row) => row.id)).toEqual(['s-open', 's-today', 's-later']);
   });
 
-  it('leave out a term that has run out, and a perpetual purchase, which never stops it (no liquidation)', () => {
-    const rows = [
-      { id: 's-over', planId: 'p', kind: 'TERM' as const, endDate: '2026-10-19' },
-      { id: 's-perpetual', planId: 'p', kind: 'PERPETUAL' as const, endDate: null },
-    ];
+  it('leave out a term that has run out', () => {
+    const rows = [{ id: 's-over', planId: 'p', kind: 'TERM' as const, endDate: '2026-10-19' }];
 
     expect(activeTermSubscriptions(rows, TODAY)).toEqual([]);
   });

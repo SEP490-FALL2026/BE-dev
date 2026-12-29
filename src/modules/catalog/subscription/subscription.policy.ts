@@ -3,8 +3,6 @@ import { DONG, type Money } from '../../../core/money/money';
 import { isPricedInDong } from './price/subscription-price.policy';
 import {
   SubscriptionDatesInvalidError,
-  SubscriptionPerpetualHasNoTermError,
-  SubscriptionPerpetualNeedsLicensedApplicationError,
   SubscriptionPlanHasNoSubscriptionError,
   SubscriptionPriceMismatchError,
 } from './subscription.errors';
@@ -41,10 +39,9 @@ export interface NoticeResult {
 /**
  * The table that picks the milestone (`US-04-03`, `FR-1.4`, `QĐ-62l`): a declared deadline is used; without one, a notice
  * period infers it from the renewal date (else the end date) and marks it unconfirmed; with neither, a subscription that
- * does not renew itself takes its end date, and one that does is not guessed. A perpetual purchase has no milestone.
+ * does not renew itself takes its end date, and one that does is not guessed.
  */
 export function deriveNotice(input: NoticeInput): NoticeResult {
-  if (input.kind === 'PERPETUAL') return { source: 'NOT_APPLICABLE', deadline: null, baseDate: null };
   if (input.noticeDeadline !== null) {
     return { source: 'DECLARED', deadline: input.noticeDeadline, baseDate: input.noticeDeadline };
   }
@@ -69,7 +66,7 @@ export function noticeWarnings(source: NoticeSource): SubscriptionWarning[] {
 
 /**
  * The alert dates of a subscription are the days it needs the IT Admin (`FR-8.2`): the point of adjustment, and for a plan by the year
- * the red alert after it. A subscription with no point of adjustment (a purchase made once, a draft, a period a later one continues,
+ * the red alert after it. A subscription with no point of adjustment (a draft, a period a later one continues,
  * no date to count from) has none.
  */
 export function alertDates(
@@ -91,17 +88,16 @@ export interface CompletenessInput {
 }
 
 /**
- * What keeps a subscription a draft, in a fixed order. A per-seat plan and a perpetual purchase need a quantity; a
- * term subscription needs a billing cycle; any needs a start (purchase) date and a price in dong (`QĐ-111an`: no exchange rate is
+ * What keeps a subscription a draft, in a fixed order. A per-seat plan needs a quantity. A subscription needs a billing cycle, a start date and a price in dong (`QĐ-111an`: no exchange rate is
  * asked for, so none can be missing).
  */
 export function missingData(input: CompletenessInput): MissingItem[] {
   const missing: MissingItem[] = [];
-  if (input.quantity === null && (input.planPricingModel === 'PER_SEAT' || input.kind === 'PERPETUAL')) {
+  if (input.quantity === null && input.planPricingModel === 'PER_SEAT') {
     missing.push('QUANTITY');
   }
   if (input.startDate === null) missing.push('START_DATE');
-  if (input.kind === 'TERM' && input.billingCycle === null) missing.push('BILLING_CYCLE');
+  if (input.billingCycle === null) missing.push('BILLING_CYCLE');
   if (!input.hasPrice) missing.push('UNIT_PRICE');
 
   return missing;
@@ -124,26 +120,11 @@ export interface ShapeInput {
 }
 
 /**
- * The rules a subscription meets whatever its state, in a fixed order: a K5 plan has none; a perpetual purchase belongs
- * to licensed software or to a K4 plan (the plan bought once, `B-5`) and carries no term; the dates are in order. Throws the first that fails.
+ * The rules a subscription meets whatever its state, in a fixed order: a K5 plan and a machine-bundled plan have no subscription, and the dates must be in order. Throws the first that fails.
  */
 export function assertSubscriptionShape(input: ShapeInput): void {
   if (input.planProvisioningType === 'K5') throw new SubscriptionPlanHasNoSubscriptionError();
   if (input.planKeyBinding === 'DEVICE_BUNDLED') throw new SubscriptionPlanHasNoSubscriptionError();
-  if (input.kind === 'PERPETUAL') {
-    if (input.applicationKind !== 'LICENSED' && input.planProvisioningType !== 'K4')
-      throw new SubscriptionPerpetualNeedsLicensedApplicationError();
-    const fields = [
-      input.endDate !== null ? 'endDate' : null,
-      input.renewalDate !== null ? 'renewalDate' : null,
-      input.noticeDeadline !== null ? 'noticeDeadline' : null,
-      input.noticePeriodDays !== null ? 'noticePeriodDays' : null,
-      input.billingCycle !== null ? 'billingCycle' : null,
-      input.autoRenew ? 'autoRenew' : null,
-      input.allowsMidTermReduction ? 'allowsMidTermReduction' : null,
-    ].filter((field): field is string => field !== null);
-    if (fields.length > 0) throw new SubscriptionPerpetualHasNoTermError(fields);
-  }
 
   if (input.startDate !== null && input.endDate !== null && input.startDate > input.endDate) {
     throw new SubscriptionDatesInvalidError('START_AFTER_END');
@@ -320,7 +301,6 @@ export function isStaleEdit(expectedUpdatedAt: Date | undefined, currentUpdatedA
 
 const CYCLE_MONTHS_BY_CYCLE: Readonly<Record<string, bigint>> = {
   MONTHLY: 1n,
-  QUARTERLY: 3n,
   ANNUAL: 12n,
 };
 
@@ -400,9 +380,6 @@ export function resolveSubscriptionPrices(input: {
 }): { monthlyUnitPriceMinor: bigint | null; unitMoney: Money | null } {
   const currentMonthly = input.currentMonthlyMinor ?? null;
   const currentUnit = input.currentUnitMoney ?? null;
-  if (input.kind === 'PERPETUAL') {
-    return { monthlyUnitPriceMinor: null, unitMoney: input.sentUnit ?? currentUnit };
-  }
   const m = cycleMonthsOf(input.billingCycle);
   if (input.sentMonthly !== undefined || input.sentUnit !== undefined) {
     return resolveSentPrices(m, input.sentMonthly, input.sentUnit);

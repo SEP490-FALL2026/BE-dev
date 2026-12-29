@@ -66,7 +66,7 @@ describe('cleanTermsUrl', () => {
 
 describe('assertTermsApplicable', () => {
   it('has terms for every kind of plan but K5', () => {
-    for (const type of ['K1', 'K2', 'K3', 'K4'] as const) expect(() => assertTermsApplicable(type)).not.toThrow();
+    for (const type of ['K1', 'K2', 'K4'] as const) expect(() => assertTermsApplicable(type)).not.toThrow();
     expect(() => assertTermsApplicable('K5')).toThrow(PlanTermsNotApplicableError);
   });
 });
@@ -82,7 +82,7 @@ describe('assertInstallLimit (QĐ-66al)', () => {
   });
 
   it('refuses a number for a plan that is not K4', () => {
-    for (const type of ['K1', 'K2', 'K3', 'K5'] as const) {
+    for (const type of ['K1', 'K2', 'K5'] as const) {
       expect(() => assertInstallLimit(type, 2)).toThrow(PlanTermsInstallLimitNumericOnlyForK4Error);
     }
   });

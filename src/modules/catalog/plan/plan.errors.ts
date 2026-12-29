@@ -41,13 +41,6 @@ export class PlanApplicationRetiredError extends Error {
   }
 }
 
-export class PlanProvisioningTypeNotSupportedError extends Error {
-  constructor() {
-    super('The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.');
-    this.name = 'PlanProvisioningTypeNotSupportedError';
-  }
-}
-
 export class PlanProvisioningTypeMismatchError extends Error {
   constructor() {
     super('An internal application has only K5 plans, and K5 belongs to internal applications only.');
@@ -187,7 +180,6 @@ export type PlanChangeBlock =
   | 'ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY'
   | 'LICENSE_KEYS'
   | 'LICENSE_LOTS'
-  | 'PERPETUAL_SUBSCRIPTIONS'
   | 'TERM_SUBSCRIPTIONS'
   | 'CONTRACT_LINKS'
   | 'KEY_BINDING_PURCHASES'
@@ -210,7 +202,7 @@ export class PlanReferencePriceNotVndError extends Error {
   }
 }
 
-/** Only a plan that is paid for (K1, K2, K4) has a reference price (`QĐ-113a`): a K5 plan costs nothing and K3 cannot be declared yet. */
+/** Only a plan that is paid for (K1, K2, K4) has a reference price (`QĐ-113a`): a K5 plan costs nothing. */
 export class PlanReferencePriceNotApplicableError extends Error {
   constructor() {
     super('Only a K1, K2 or K4 plan has a reference price.');

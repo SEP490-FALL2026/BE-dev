@@ -29,7 +29,7 @@ describe('which plans take a group of people (US-05-17 AC-14)', () => {
     expect(checkGroupPlan({ applicationKind: 'LICENSED', provisioningType: 'K2' })).toBeNull();
   });
 
-  it.each(['K1', 'K3', 'K4', 'K5'] as const)('refuses the kind %s: it does not give each person an account', (kind) => {
+  it.each(['K1', 'K4', 'K5'] as const)('refuses the kind %s: it does not give each person an account', (kind) => {
     expect(checkGroupPlan({ applicationKind: 'SAAS', provisioningType: kind })).toBe('KIND_NOT_MULTI_SEAT');
   });
 

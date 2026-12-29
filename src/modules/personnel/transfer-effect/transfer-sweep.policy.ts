@@ -50,7 +50,7 @@ function isGranting(
 
 /**
  * The personal rights the system takes back: rights of the old department in the snapshot (`isOldRightOf`), still in force
- * (`validUntil === null`), revocable (not K3), and not currently being granted (`!isGranting`).
+ * (`validUntil === null`), revocable, and not currently being granted (`!isGranting`).
  */
 export function rightsToTakeBack<
   T extends {

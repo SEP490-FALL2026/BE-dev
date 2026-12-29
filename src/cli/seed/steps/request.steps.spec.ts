@@ -42,7 +42,7 @@ describe('the checklist a scenario sends to complete the grant of a K1 seat', ()
     expect(grantChecklistBody('K1', NOW).k1Checklist).not.toHaveProperty('evidence');
   });
 
-  it.each([['K2'], ['K3'], ['K4'], ['K5'], [null]])('sends nothing for %s', (type) => {
+  it.each([['K2'], ['K4'], ['K5'], [null]])('sends nothing for %s', (type) => {
     expect(grantChecklistBody(type, NOW)).toEqual({});
   });
 });

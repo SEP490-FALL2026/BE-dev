@@ -2,7 +2,7 @@ import type { PoolSubscription } from '../../catalog/public/catalog.types';
 import type { WorkspaceChoice } from './shared-pool.types';
 import { PurchaseNotAllowedError, PurchaseNotApplicableError, PurchaseReasonRequiredError } from './shared-pool.errors';
 
-type ProvisioningType = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+type ProvisioningType = 'K1' | 'K2' | 'K4' | 'K5';
 
 /** What the pool of a plan holds today: the seats or keys free to grant, and those still being taken back. */
 export interface PoolStock {

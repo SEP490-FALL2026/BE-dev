@@ -766,20 +766,5 @@ describe('plans and workspace profiles over HTTP (integration, real PostgreSQL)'
       );
       expect(paged.items.map((item) => item.name)).toEqual(['C plan']);
     });
-
-    it('reads a legacy K3 plan via GET (G) and keeps planUpdate 422 PLAN.PROVISIONING_TYPE_NOT_SUPPORTED for a legacy K3 row', async () => {
-      const app = await application();
-      const legacy = await plan(app);
-      await ctx.sql.query(
-        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, tier = NULL WHERE id = $1`,
-        [legacy.id],
-      );
-
-      const fetched = dataOf<PlanWire>(await getPlan(legacy.id, finance).expect(200));
-      expect(fetched.provisioningType).toBe('K3');
-
-      const patched = await patchPlan(legacy.id, { name: 'Renamed legacy' }).expect(422);
-      expect(codeOf(patched)).toBe('PLAN.PROVISIONING_TYPE_NOT_SUPPORTED');
-    });
   });
 });

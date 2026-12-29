@@ -20,7 +20,7 @@ async function sqlState(sql: Client, text: string, values: unknown[] = []): Prom
 
 interface SubscriptionInput {
   planId?: string;
-  kind?: 'TERM' | 'PERPETUAL';
+  kind?: 'TERM';
   status?: 'DRAFT' | 'ACTIVE';
   quantity?: number | null;
   price?: { minor: bigint; currency: string } | null;
@@ -46,7 +46,6 @@ describe('subscriptions (integration, PostgreSQL constraints)', () => {
   let perSeatPlan: string;
   let flatPlan: string;
   let licensedPlan: string;
-  let boughtOncePlan: string;
   let internalPlan: string;
   let rateId: string;
 
@@ -169,7 +168,6 @@ describe('subscriptions (integration, PostgreSQL constraints)', () => {
     licensedPlan = await newPlan('LICENSED', 'Office', 'K4', 'PER_SEAT', 'FULL');
     internalPlan = await newPlan('INTERNAL', 'Portal', 'K5', null, null);
     // B-5: a K4 plan of an application that is not LICENSED, with no pricing model: what the one-command declaration makes.
-    boughtOncePlan = await newPlan('SAAS', 'Acrobat', 'K4', null, 'FULL');
   }, 60000);
 
   afterAll(async () => {
@@ -223,43 +221,11 @@ describe('subscriptions (integration, PostgreSQL constraints)', () => {
     expect(await insert({ price: null, renewalDate: '2026-12-01', noticeDeadline: '2026-12-31' })).toBe('23514');
   });
 
-  it('gives a perpetual purchase no term at all: no end, renewal, notice, cycle, auto renewal or mid-term reduction (QĐ-49c)', async () => {
-    const perpetual = (extra: SubscriptionInput) =>
-      insert({ kind: 'PERPETUAL', planId: licensedPlan, price: null, startDate: '2026-03-15', quantity: 50, ...extra });
-
-    expect(await perpetual({})).toBeNull();
-    expect(await perpetual({ endDate: '2027-01-01' })).toBe('23514');
-    expect(await perpetual({ renewalDate: '2027-01-01' })).toBe('23514');
-    expect(await perpetual({ noticeDeadline: '2026-12-01' })).toBe('23514');
-    expect(await perpetual({ noticePeriodDays: 30 })).toBe('23514');
-    expect(await perpetual({ billingCycle: 'ANNUAL' })).toBe('23514');
-    expect(await perpetual({ autoRenew: true })).toBe('23514');
-    expect(await perpetual({ allowsReduction: true })).toBe('23514');
-  });
-
-  it('is active only with its data complete: a start date, a price with its snapshot, a cycle for a term, a quantity for a purchase', async () => {
+  it('is active only with its data complete: a start date, a price with its snapshot, a billing cycle', async () => {
     expect(await insert(complete({ startDate: null }))).toBe('23514');
     expect(await insert(complete({ price: null }))).toBe('23514');
     expect(await insert(complete({ snapshot: false }))).toBe('23514');
     expect(await insert(complete({ billingCycle: null }))).toBe('23514');
-    expect(
-      await insert({
-        kind: 'PERPETUAL',
-        planId: licensedPlan,
-        status: 'ACTIVE',
-        quantity: null,
-        startDate: '2026-03-15',
-      }),
-    ).toBe('23514');
-    expect(
-      await insert({
-        kind: 'PERPETUAL',
-        planId: licensedPlan,
-        status: 'ACTIVE',
-        quantity: 50,
-        startDate: '2026-03-15',
-      }),
-    ).toBeNull();
   });
 
   // W3 (QĐ-116ag): the seats of a K2 plan live on the lines of its period, so the trigger asks the quantity of a per-seat plan that is not K2.
@@ -270,16 +236,8 @@ describe('subscriptions (integration, PostgreSQL constraints)', () => {
     expect(await insert({ price: null, quantity: null })).toBeNull();
   });
 
-  it('gives an internal application no subscription, and allows a perpetual purchase for licensed software only (trigger)', async () => {
+  it('gives an internal application no subscription (trigger)', async () => {
     expect(await insert({ price: null, planId: internalPlan })).toBe('23514');
-    expect(await insert({ price: null, kind: 'PERPETUAL', planId: perSeatPlan, startDate: '2026-03-15' })).toBe(
-      '23514',
-    );
-    expect(await insert({ price: null, kind: 'PERPETUAL', planId: licensedPlan, startDate: '2026-03-15' })).toBeNull();
-    // A K4 plan is the plan bought once, whatever kind its application has (B-5).
-    expect(
-      await insert({ price: null, kind: 'PERPETUAL', planId: boughtOncePlan, startDate: '2026-03-15' }),
-    ).toBeNull();
   });
 
   it('refuses a subscription for a plan that does not exist (foreign key)', async () => {

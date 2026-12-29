@@ -211,20 +211,6 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
 
       expect(coveredMonthsOf(period)).toEqual(['2026-11']);
     });
-
-    it('is the months of the cycle for a payment by the quarter, across the year', () => {
-      const [period] = subscriptionPaymentPeriods({
-        billingCycle: 'QUARTERLY',
-        startDate: '2026-11-15',
-        endDate: null,
-        renewalDate: '2027-02-15',
-        autoRenew: true,
-        notBefore: '2026-11-15',
-        until: '2026-11-30',
-      });
-
-      expect(coveredMonthsOf(period)).toEqual(['2026-11', '2026-12', '2027-01']);
-    });
   });
 
   describe('the last day a request pays for', () => {
@@ -367,10 +353,6 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
       expect(due({ paymentDate: '2027-02-28', nextPaymentDate: feb?.nextPaymentDate, billingCycle: 'MONTHLY' })).toBe(
         '2027-04-06',
       );
-    });
-
-    it('quarterly invoicedLater counts 5 working days from paymentDate + 3 months', () => {
-      expect(due({ paymentDate: '2026-11-10', billingCycle: 'QUARTERLY' })).toBe('2027-02-16');
     });
 
     it('annual invoicedLater adds SEAT_PURCHASE_LATE_INVOICE_DAYS calendar days', () => {

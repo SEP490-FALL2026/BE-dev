@@ -36,7 +36,7 @@ export function assertRevocationSource(source: string | undefined): RevocationSo
 /**
  * Whether the seat may be revoked, judged in this order: it is a personal one (a service account is answered for by a person
  * and is not among the rights a departure takes away), it is still open, and its kind of provisioning has a revocation (K1,
- * K2, K4 whose key goes back to the store, K5; K3 is specified only). Throws RevocationRefusedError and AssignmentNotOpenError.
+ * K2, K4 whose key goes back to the store, K5). Throws RevocationRefusedError and AssignmentNotOpenError.
  */
 export function assertRevocable(input: {
   kind: AssignmentKind;
@@ -45,7 +45,6 @@ export function assertRevocable(input: {
 }): void {
   if (input.kind === 'SERVICE') throw new RevocationRefusedError('ASSIGNMENT_IS_SERVICE_ACCOUNT');
   if (!input.open) throw new AssignmentNotOpenError();
-  if (input.provisioningType === 'K3') throw new RevocationRefusedError('TYPE_NOT_SUPPORTED', input.provisioningType);
 }
 
 /** A revocation is completed as one, and the completion of a grant is not for it. Throws ProvisioningTaskStateError. */

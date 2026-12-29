@@ -264,18 +264,6 @@ describe('PurchaseInvoiceMissingPeriodsQueryService (PI-2, QĐ-111x, R-30)', () 
 
       expect(await monthsOf({ ...owned, months })).toEqual(['2026-10', '2026-12']);
     });
-    it('is paid once for the months of its cycle: an invoice of any of the three months of a quarter pays the quarter', async () => {
-      const quarterly = schedule({
-        billingCycle: 'QUARTERLY',
-        startDate: '2026-10-05',
-        recordedAt: new Date('2026-10-01T03:00:00Z'),
-      });
-      const months = none();
-
-      expect(await monthsOf({ schedules: [quarterly], today: '2026-12-14', months })).toEqual(['2026-10']);
-      months.bySubscription.set('s-1', new Set(['2026-12']));
-      expect(await monthsOf({ schedules: [quarterly], today: '2026-12-14', months })).toEqual([]);
-    });
   });
 
   describe('the subscription periods an IT Admin sees', () => {

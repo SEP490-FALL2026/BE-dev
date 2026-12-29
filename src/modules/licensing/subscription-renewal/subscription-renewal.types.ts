@@ -2,8 +2,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { RenewalFinancialSnapshot } from '../public/licensing-renewal.types';
 
 export type RenewalChoice = 'RENEW' | 'REDUCE' | 'CANCEL' | 'INCREASE';
-/** `STALE`: a case closed without an outcome: one waiting for the head when the one-write renewal came, or one out of date. */
-export type RenewalState = 'PROPOSED' | 'DECIDED' | 'OUTCOME_RECORDED' | 'STALE';
+export type RenewalState = 'PROPOSED' | 'DECIDED' | 'OUTCOME_RECORDED';
 export type ExecutionPoint = 'AS_PLANNED' | 'MID_TERM' | 'NEXT_RENEWAL';
 export type RenewalOutcomeKind = 'AS_DECIDED' | 'VENDOR_REFUSED' | 'DIFFERENT' | 'UNCONFIRMED';
 export type NoticeBasis = 'DECLARED' | 'INFERRED_UNCONFIRMED' | 'BY_END_DATE' | 'BY_RENEWAL_DATE' | 'BY_PAYMENT_DATE';

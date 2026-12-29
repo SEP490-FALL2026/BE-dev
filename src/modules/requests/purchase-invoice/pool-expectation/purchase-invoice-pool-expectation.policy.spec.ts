@@ -40,7 +40,7 @@ describe('purchase-invoice pool expectation policy (W3-05)', () => {
     }
 
     const sub = (
-      billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null,
+      billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null,
       purchasedQuantity: number | null,
       monthlyPriceMinor: bigint | null,
     ): PoolInvoiceExpectationSource => ({
@@ -51,7 +51,7 @@ describe('purchase-invoice pool expectation policy (W3-05)', () => {
     });
 
     const topUp = (
-      billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null,
+      billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null,
       monthlyPriceMinor: bigint | null,
       renewalDate: BusinessDate | null,
       endDate: BusinessDate | null,
@@ -210,19 +210,6 @@ describe('purchase-invoice pool expectation policy (W3-05)', () => {
         noExpectedAmount: false,
       },
       {
-        name: '12. N8: Quarterly period invoice 4 seats x 300,000 -> 3,600,000',
-        source: sub('QUARTERLY', 4, 300_000n),
-        netMinor: 3_600_000n,
-        nonDeductibleTaxMinor: 0n,
-        thresholdPercent: 5,
-        varianceMonth: '2027-01-01',
-        expectedMinor: 3_600_000n,
-        varianceMinor: 0n,
-        inReview: false,
-        exceedsThreshold: false,
-        noExpectedAmount: false,
-      },
-      {
         name: '13. Annual top-up without renewalDate, endDate 30/06/2027 -> R = 01/07/2027 -> 3,666,667',
         source: topUp('ANNUAL', STANDARD_MONTHLY, null, '2027-06-30', ['2026-11-21']),
         netMinor: 3_666_667n,
@@ -312,10 +299,7 @@ describe('purchase-invoice pool expectation policy (W3-05)', () => {
       expect(overNeg5.poolFigures.inReview).toBe(true);
     });
 
-    it('supports QUARTERLY top-up R grid and returns null for missing quantity, OTHER cycle, or missing top-up dates', () => {
-      expect(expectedPoolAmountOf(topUp('QUARTERLY', STANDARD_MONTHLY, '2027-01-01', null, ['2026-11-21']))).toBe(
-        666_667n,
-      );
+    it('returns null for missing quantity, OTHER cycle, or missing top-up dates', () => {
       expect(expectedPoolAmountOf(sub('OTHER', 11, STANDARD_MONTHLY))).toBeNull();
       expect(expectedPoolAmountOf(sub('ANNUAL', null, STANDARD_MONTHLY))).toBeNull();
       expect(expectedPoolAmountOf(topUp('ANNUAL', STANDARD_MONTHLY, '2027-07-01', '2027-06-30', null))).toBeNull();

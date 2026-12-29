@@ -176,7 +176,7 @@ export const pricingSchema = z.strictObject({
   missingReason: z.enum(['NO_PRICED_SUBSCRIPTION', 'CYCLE_UNKNOWN', 'AMOUNT_TOO_LARGE', 'AWAITING_QUOTE']).nullable(),
   amount: moneySchema.nullable(),
   unitPrice: moneySchema.nullable(),
-  billingCycle: z.enum(['MONTHLY', 'QUARTERLY', 'ANNUAL', 'OTHER']).nullable(),
+  billingCycle: z.enum(['MONTHLY', 'ANNUAL', 'OTHER']).nullable(),
   kind: z.enum(['RECURRING', 'ONE_TIME']).nullable(),
   months: z.number().int().min(0).max(12).nullable(),
   monthlyPrice: moneySchema.nullable(),
@@ -203,11 +203,7 @@ export const planSwitchViewSchema = z
   .strictObject({
     fromAssignmentId: z.uuid(),
     fromPlan: z.strictObject({ id: z.uuid(), name: z.string() }),
-    fromProvisioningType: z
-      .enum(['K1', 'K2', 'K3', 'K4', 'K5'])
-      .describe(
-        'Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired.',
-      ),
+    fromProvisioningType: z.enum(['K1', 'K2', 'K4', 'K5']).describe('Provisioning type of the replaced plan.'),
     fromMonthlyPrice: moneySchema.nullable(),
     fromPaidThroughOn: z.string().nullable(),
     outcome: z

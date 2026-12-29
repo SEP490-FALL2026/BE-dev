@@ -4,7 +4,6 @@ import { assertCompletionRoute, grantCompletionRouteOf, revocationRouteOf } from
 it.each([
   ['K1', 'personal-completion', 'personal-revocation'],
   ['K2', 'seat-completion', 'seat-revocation'],
-  ['K3', null, null],
   ['K4', 'key-completion', 'key-revocation'],
   ['K5', 'internal-completion', 'internal-revocation'],
 ] as const)('selects the grant and revocation routes for %s', (type, grant, revocation) => {

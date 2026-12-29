@@ -16,7 +16,7 @@ export interface RecordRefusal {
 
 /** Why a subscription has no renewal (`details.reason` of `NOT_RENEWABLE`). */
 export type NotRenewableReason =
-  'PERPETUAL' | 'INTERNAL' | 'NOT_POOL_TERM' | 'NOT_ACTIVE' | 'ALREADY_CONTINUED' | 'CANCELLED' | 'MEMBER_COUNTED';
+  'INTERNAL' | 'NOT_POOL_TERM' | 'NOT_ACTIVE' | 'ALREADY_CONTINUED' | 'CANCELLED' | 'MEMBER_COUNTED';
 
 /**
  * The reason a subscription has no point of adjustment (`SBF-20` §4.1), the first of the list: a perpetual purchase, internal software, a
@@ -24,7 +24,6 @@ export type NotRenewableReason =
  * counted by its members (`MEMBER_COUNTED`), or a subscription the company recorded as cancelled (`ending`). Null when it has.
  */
 function notRenewableReason(period: RenewalPeriodFacts, ending: boolean): NotRenewableReason | null {
-  if (period.kind === 'PERPETUAL') return 'PERPETUAL';
   if (period.applicationKind === 'INTERNAL') return 'INTERNAL';
   if (period.provisioningType !== 'K2') return 'NOT_POOL_TERM';
   if (period.status !== 'ACTIVE') return 'NOT_ACTIVE';
@@ -171,7 +170,7 @@ export function nextStartProblem(adjustment: PeriodAdjustment, startDate: Busine
 /**
  * The case that already stands for the period (`SBF-20` §4.4 step 7, R2-1): the live case of the same deadline, or a case left `DECIDED` before
  * the one-write renewal, whose base date followed the old rule and still waits for its outcome. Null
- * when none does. A `STALE` case is not among the cases given.
+ * when none does.
  */
 export function existingCaseOf(cases: readonly RenewalRecord[], deadline: BusinessDate): RenewalRecord | null {
   return (

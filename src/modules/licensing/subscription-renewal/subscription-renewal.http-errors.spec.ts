@@ -6,7 +6,6 @@ import type { NotRenewableReason } from './record/renewal-record.policy';
 describe('NOT_RENEWABLE message (F4)', () => {
   it('names every reason the policy can give, CANCELLED included', () => {
     const reasons: Record<NotRenewableReason, true> = {
-      PERPETUAL: true,
       INTERNAL: true,
       NOT_POOL_TERM: true,
       NOT_ACTIVE: true,

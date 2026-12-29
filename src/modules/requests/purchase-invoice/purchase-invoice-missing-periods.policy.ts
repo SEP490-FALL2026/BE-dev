@@ -14,9 +14,9 @@ export { INVOICE_DUE_WORKING_DAYS, invoiceDueDate };
  */
 
 /** The cycles a payment day repeats by; a plan paid in another way has no payment day to name. */
-export type PaymentCycle = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
+export type PaymentCycle = 'MONTHLY' | 'ANNUAL';
 
-const MONTHS_OF_CYCLE: Readonly<Record<PaymentCycle, number>> = { MONTHLY: 1, QUARTERLY: 3, ANNUAL: 12 };
+const MONTHS_OF_CYCLE: Readonly<Record<PaymentCycle, number>> = { MONTHLY: 1, ANNUAL: 12 };
 
 /** One payment of a right and the months it pays for. */
 export interface PaymentPeriod {
@@ -34,7 +34,7 @@ export interface PaymentPeriod {
 /**
  * Due date of a period accounting for `invoicedLater` (F-7, T-3):
  * - standard: 5th working day from `paymentDate`
- * - `invoicedLater` MONTHLY/QUARTERLY: 5th working day from next period's paymentDate (+1 or +3 months)
+ * - `invoicedLater` MONTHLY: 5th working day from next period's paymentDate (+1 month)
  * - `invoicedLater` ANNUAL: `paymentDate + lateInvoiceDays` calendar days (`SEAT_PURCHASE_LATE_INVOICE_DAYS`).
  */
 export function periodDueDate(input: {
@@ -47,8 +47,7 @@ export function periodDueDate(input: {
 }): BusinessDate {
   if (!input.invoicedLater) return invoiceDueDate(input.paymentDate, input.nonWorkingDates);
   if (input.billingCycle === 'ANNUAL') return addDays(input.paymentDate, input.lateInvoiceDays);
-  const nextPeriodDay =
-    input.nextPaymentDate ?? addMonths(input.paymentDate, input.billingCycle === 'QUARTERLY' ? 3 : 1);
+  const nextPeriodDay = input.nextPaymentDate ?? addMonths(input.paymentDate, 1);
 
   return invoiceDueDate(nextPeriodDay, input.nonWorkingDates);
 }

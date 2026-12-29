@@ -31,7 +31,6 @@ import {
   SubscriptionPriceOnLinesError,
   SubscriptionBillingCycleUnsupportedError,
   SubscriptionBillingLongerThanCommitmentError,
-  SubscriptionCommitmentTermNotAllowedError,
   SubscriptionCommitmentTermRequiredError,
   SubscriptionK1MonthlyOnlyError,
   SubscriptionMembersMonthlyOnlyError,
@@ -46,8 +45,6 @@ import {
   SubscriptionDatesInvalidError,
   SubscriptionDuplicatePlanError,
   SubscriptionNotFoundError,
-  SubscriptionPerpetualHasNoTermError,
-  SubscriptionPerpetualNeedsLicensedApplicationError,
   SubscriptionPlanHasNoSubscriptionError,
   SubscriptionPlanNotFoundError,
   SubscriptionStillDraftError,
@@ -122,12 +119,6 @@ export function toSubscriptionApiException(error: unknown): unknown {
   if (error instanceof SubscriptionPlanHasNoSubscriptionError) {
     return refuse(UNPROCESSABLE, 'SUBSCRIPTION.PLAN_HAS_NO_SUBSCRIPTION', error.message);
   }
-  if (error instanceof SubscriptionPerpetualNeedsLicensedApplicationError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.PERPETUAL_NEEDS_LICENSED_APPLICATION', error.message);
-  }
-  if (error instanceof SubscriptionPerpetualHasNoTermError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.PERPETUAL_HAS_NO_TERM', error.message, { fields: error.fields });
-  }
   if (error instanceof SubscriptionDatesInvalidError) {
     return refuse(UNPROCESSABLE, 'SUBSCRIPTION.DATES_INVALID', error.message, { reason: error.reason });
   }
@@ -160,9 +151,6 @@ export function toSubscriptionApiException(error: unknown): unknown {
   }
   if (error instanceof SubscriptionCommitmentTermRequiredError) {
     return refuse(UNPROCESSABLE, 'SUBSCRIPTION.COMMITMENT_TERM_REQUIRED', error.message);
-  }
-  if (error instanceof SubscriptionCommitmentTermNotAllowedError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.COMMITMENT_TERM_NOT_ALLOWED', error.message);
   }
   if (error instanceof SubscriptionK1MonthlyOnlyError) {
     return refuse(UNPROCESSABLE, 'SUBSCRIPTION.K1_MONTHLY_ONLY', error.message);
@@ -217,8 +205,6 @@ export const SUBSCRIPTION_ERROR_EXAMPLES = {
   PLAN_NOT_FOUND: example(new SubscriptionPlanNotFoundError()),
   APPLICATION_RETIRED: example(new SubscriptionApplicationRetiredError()),
   PLAN_HAS_NO_SUBSCRIPTION: example(new SubscriptionPlanHasNoSubscriptionError()),
-  PERPETUAL_NEEDS_LICENSED_APPLICATION: example(new SubscriptionPerpetualNeedsLicensedApplicationError()),
-  PERPETUAL_HAS_NO_TERM: example(new SubscriptionPerpetualHasNoTermError(['endDate'])),
   DATES_INVALID: example(new SubscriptionDatesInvalidError('START_AFTER_END')),
   UPDATE_EMPTY: example(new SubscriptionUpdateEmptyError()),
   STILL_DRAFT: example(new SubscriptionStillDraftError(['UNIT_PRICE'])),
@@ -226,7 +212,6 @@ export const SUBSCRIPTION_ERROR_EXAMPLES = {
   PRICE_ON_LINES: example(new SubscriptionPriceOnLinesError()),
   PRICE_MISMATCH: example(new SubscriptionPriceMismatchError(6_000_000n)),
   COMMITMENT_TERM_REQUIRED: example(new SubscriptionCommitmentTermRequiredError()),
-  COMMITMENT_TERM_NOT_ALLOWED: example(new SubscriptionCommitmentTermNotAllowedError()),
   K1_MONTHLY_ONLY: example(new SubscriptionK1MonthlyOnlyError()),
   K4_PERPETUAL_ONLY: example(new SubscriptionK4PerpetualOnlyError()),
   BILLING_LONGER_THAN_COMMITMENT: example(new SubscriptionBillingLongerThanCommitmentError()),

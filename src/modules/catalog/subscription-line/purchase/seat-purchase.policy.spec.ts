@@ -232,16 +232,6 @@ describe('seat-purchase.policy (W3-18)', () => {
         purchasedOn: '2026-11-21',
         expected: 166_667n,
       },
-      {
-        name: 'QUARTERLY 1 seat on 2026-11-21 cycle 01/01 -> 666,667',
-        seats: 1,
-        monthlyUnitPriceMinor: 500_000n,
-        billingCycle: 'QUARTERLY' as const,
-        renewalDate: '2027-01-01',
-        endDate: '2027-06-30',
-        purchasedOn: '2026-11-21',
-        expected: 666_667n,
-      },
     ])('$name', ({ seats, monthlyUnitPriceMinor, billingCycle, renewalDate, endDate, purchasedOn, expected }) => {
       expect(
         seatPurchaseExpectedAmount({

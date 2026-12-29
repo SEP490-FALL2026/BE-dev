@@ -45,7 +45,7 @@ describe('QĐ-113a the price of a seat for savings is the price of a subscriptio
         ...REFERENCE,
         unitPrice: { amountMinor: 3_000_000n, currency: 'VND' },
         monthlyPriceMinor: 1_000_000n,
-        billingCycle: 'QUARTERLY',
+        billingCycle: 'ANNUAL',
         source: 'SUBSCRIPTION',
       }),
     });
@@ -53,7 +53,7 @@ describe('QĐ-113a the price of a seat for savings is the price of a subscriptio
     expect(await context.price('plan')).toEqual({
       monthlyPriceMinor: 1_000_000n,
       currency: 'VND',
-      billingCycle: 'QUARTERLY',
+      billingCycle: 'ANNUAL',
     });
   });
 });

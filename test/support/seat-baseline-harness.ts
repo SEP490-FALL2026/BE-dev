@@ -5,6 +5,7 @@ import { OrganizationApi } from '../../src/modules/organization/public/organizat
 import type { ApiAccount } from './api-accounts';
 import { buildActivatedAccount, signIn } from './builders/account.builder';
 import { declareApplication, declarePlan, declareSubscription, insertOpeningLot } from './builders/catalog.builder';
+import { insertLegacySubscription } from './builders/legacy-subscription.builder';
 import { createCostCenter } from './builders/organization.builder';
 import { changeSeatsFixture } from './seat-ledger-calls';
 import {
@@ -227,23 +228,21 @@ export class SeatHarness {
     const planId = await this.plan(type, quantity === null ? 'FLAT_RATE' : 'PER_SEAT');
     const billingCycle = options.billingCycle ?? 'MONTHLY';
     const monthly = options.monthlyPrice ?? '1000000';
-    const unitAmount = type === 'K4' || billingCycle === 'MONTHLY' ? monthly : (BigInt(monthly) * 12n).toString();
+    const unitAmount = billingCycle === 'MONTHLY' ? monthly : (BigInt(monthly) * 12n).toString();
 
-    // A K4 plan is bought once (B-5): what is written for it is a perpetual purchase, which has no billing cycle.
-    return declareSubscription(this.ctx, this.it1.accessToken, {
+    const term = {
       planId,
-      kind: type === 'K4' ? 'PERPETUAL' : 'TERM',
+      kind: 'TERM',
       unitPrice: { amount: unitAmount, currency: 'VND' },
-      ...(type === 'K4'
-        ? {}
-        : {
-            billingCycle,
-            ...(billingCycle === 'ANNUAL' ? { monthlyUnitPrice: { amount: monthly, currency: 'VND' } } : {}),
-          }),
+      billingCycle,
+      ...(billingCycle === 'ANNUAL' ? { monthlyUnitPrice: { amount: monthly, currency: 'VND' } } : {}),
       startDate: options.startDate ?? '2026-01-05',
       ...(options.endDate ? { endDate: options.endDate } : {}),
       ...(quantity === null ? {} : { purchasedQuantity: quantity }),
-    });
+    };
+
+    if (type === 'K4') return insertLegacySubscription(this.ctx, term, this.it1.employeeId);
+    return declareSubscription(this.ctx, this.it1.accessToken, term);
   }
 
   /** A purchased K4 lot and its plan. */
@@ -261,12 +260,12 @@ export class SeatHarness {
   }
 
   /** A subscription that still lacks data (no price, start, cycle): a draft, which takes no seat (US-04-03 AC-6). */
-  async draftSubscription(type: 'K1' | 'K2' | 'K4' = 'K2'): Promise<string> {
+  async draftSubscription(type: 'K1' | 'K2' = 'K2'): Promise<string> {
     const planId = await this.plan(type);
 
     return declareSubscription(this.ctx, this.it1.accessToken, {
       planId,
-      kind: type === 'K4' ? 'PERPETUAL' : 'TERM',
+      kind: 'TERM',
       purchasedQuantity: 10,
     });
   }

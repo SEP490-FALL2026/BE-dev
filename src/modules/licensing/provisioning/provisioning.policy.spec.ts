@@ -5,7 +5,6 @@ import {
   ProvisioningSubscriptionError,
   ProvisioningTaskNotManualError,
   ProvisioningTaskStateError,
-  ProvisioningTypeNotSupportedError,
 } from '../public/licensing.errors';
 import {
   ProvisioningItAdminRequiredError,
@@ -15,7 +14,6 @@ import {
 import {
   actingItAdminsViewOf,
   assertActingItAdmin,
-  assertGrantableType,
   assertItAdmin,
   assertKeyFits,
   assertSubscriptionChoice,
@@ -69,21 +67,6 @@ describe('steps of a task by the kind of provisioning (US-07-02 AC-4, US-07-01 A
     expect(doneWhenFor('K2')).toBe('MEMBER_ACTIVE');
     expect(doneWhenFor('K4')).toBe('KEY_ASSIGNED_WITH_DEVICE');
     expect(doneWhenFor('K5')).toBe('CONFIRMED_WITH_EVIDENCE');
-  });
-
-  it('K3 is only specified: it has no card', () => {
-    expect(stepsFor('K3', 'a@congty.vn')).toEqual([]);
-  });
-});
-
-describe('the kinds that can be granted now (RB-4, BR-MF1-09)', () => {
-  // Rewritten for BR-MF1-09 / QĐ-103d: K4 is granted from the key pool of its plan; only K3 stays refused.
-  it.each(['K1', 'K2', 'K4', 'K5'] as const)('accepts %s', (type) => {
-    expect(() => assertGrantableType(type)).not.toThrow();
-  });
-
-  it('refuses K3, which is only specified', () => {
-    expect(() => assertGrantableType('K3')).toThrow(ProvisioningTypeNotSupportedError);
   });
 });
 

@@ -80,9 +80,6 @@ export class ReturnSeatGate {
       if (error instanceof RevocationRefusedError && error.problem === 'ASSIGNMENT_IS_SERVICE_ACCOUNT') {
         throw new ReturnRequestRefusedError('ASSIGNMENT_NOT_RETURNABLE', 'SERVICE_ACCOUNT');
       }
-      if (error instanceof RevocationRefusedError && error.problem === 'TYPE_NOT_SUPPORTED') {
-        throw new ReturnRequestRefusedError('ASSIGNMENT_NOT_RETURNABLE', 'PLAN_NOT_SUPPORTED');
-      }
       throw error;
     }
   }

@@ -1,9 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { Client } from 'pg';
 import request from 'supertest';
-import { PROJECT_ROOT } from '../../support/cli-process';
+import { PROJECT_ROOT, stopCliProcesses } from '../../support/cli-process';
 import { ContractHarness } from '../../support/contract-harness';
+import { dropDisposableDatabase, provisionDisposableDatabase } from '../../support/disposable-database';
+import { deployMigrations, migrationBefore, migrationEndingWith } from '../../support/migration-history';
+import { lineWorld } from '../../support/w3-lines-world';
 
 const h = new ContractHarness();
 
@@ -77,27 +81,6 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
         code: '23514',
         constraint: 'plans_change_keeps_contract_links',
       });
-      expect((await h.contractOf(contract)).subscriptionCount).toBe(1);
-    }, 120000);
-
-    // QĐ-115au: only a subscription of a K2 plan rests on a contract (the route answers 422 for K4), so the case holds the K2 plan only.
-    it('refuses the same for K3 by the row (the route does not take K3 as a target, 422 VALIDATION_ERROR)', async () => {
-      const contract = await h.contractWith({ name: 'Plan rời kho dùng chung', vendorId: vendor });
-      const k2 = await h.subscriptionOfVendor(NAME, 'K2');
-      await h.linkSubscription(contract, k2.subscriptionId).expect(201);
-      await withoutProfile(k2.planId);
-
-      // W6A-20: K3 is rejected at the DTO input layer (422 VALIDATION_ERROR); legacy K3 rows still hit PLAN.PROVISIONING_TYPE_NOT_SUPPORTED.
-      expect(h.codeOf(await patchPlan(k2.planId, { provisioningType: 'K3' }).expect(422))).toBe('VALIDATION_ERROR');
-      expect(
-        await refusalOf(`UPDATE plans SET provisioning_type = 'K3'::"ProvisioningType", tier = NULL WHERE id = $1`, [
-          k2.planId,
-        ]),
-      ).toEqual({
-        code: '23514',
-        constraint: 'plans_change_keeps_contract_links',
-      });
-      expect(await typeOf(k2.planId)).toBe('K2');
       expect((await h.contractOf(contract)).subscriptionCount).toBe(1);
     }, 120000);
 
@@ -188,22 +171,42 @@ describe('a contract link keeps the rule after it is made (integration, real Pos
       ),
       'utf8',
     );
-    await h.ctx.sql.query(migration);
-    await h.ctx.sql.query(migration);
-
-    const contract = await h.contractWith({ name: 'Sau khi áp hai lần', vendorId: vendor });
-    const sub = await h.subscriptionOfVendor(NAME, 'K2');
-    await h.linkSubscription(contract, sub.subscriptionId).expect(201);
-    expect(
-      await refusalOf(`UPDATE plans SET provisioning_type = 'K1', tier = NULL WHERE id = $1`, [sub.planId]),
-    ).toEqual({
-      code: '23514',
-      constraint: 'plans_change_keeps_contract_links',
-    });
-    const { rows } = await h.ctx.sql.query<{ events: string }>(
-      `SELECT string_agg(event_manipulation, ',' ORDER BY event_manipulation) AS events
-         FROM information_schema.triggers WHERE trigger_name = 'contract_subscriptions_check'`,
-    );
-    expect(rows[0].events).toBe('INSERT,UPDATE');
-  }, 120000);
+    const database = await provisionDisposableDatabase();
+    const sql = new Client({ connectionString: database.url });
+    const through = migrationBefore(migrationEndingWith('_d6_drop_retired_enum_values'));
+    try {
+      const result = await deployMigrations(database, { through });
+      if (result.code !== 0) throw new Error(result.stdout + result.stderr);
+      await sql.connect();
+      const world = await lineWorld(sql);
+      const { vendorId, workspaceId } = await world.vendor('Historical vendor');
+      const planId = await world.plan(vendorId, 'Historical plan', 'K2');
+      const subscriptionId = await world.period(planId, workspaceId);
+      const contractId = randomUUID();
+      await sql.query(migration);
+      await sql.query(migration);
+      await sql.query(
+        `INSERT INTO contracts (id, organization_id, vendor_id, name, created_by_app_user_id)
+         VALUES ($1, $2, $3, 'Historical contract', gen_random_uuid())`,
+        [contractId, world.organizationId, vendorId],
+      );
+      await sql.query(
+        `INSERT INTO contract_subscriptions (id, contract_id, subscription_id, linked_by_app_user_id)
+         VALUES (gen_random_uuid(), $1, $2, gen_random_uuid())`,
+        [contractId, subscriptionId],
+      );
+      await expect(
+        sql.query(`UPDATE plans SET provisioning_type = 'K1', tier = NULL WHERE id = $1`, [planId]),
+      ).rejects.toMatchObject({ code: '23514', constraint: 'plans_change_keeps_contract_links' });
+      const { rows } = await sql.query<{ events: string }>(
+        `SELECT string_agg(event_manipulation, ',' ORDER BY event_manipulation) AS events
+           FROM information_schema.triggers WHERE trigger_name = 'contract_subscriptions_check'`,
+      );
+      expect(rows[0].events).toBe('INSERT,UPDATE');
+    } finally {
+      await sql.end();
+      await dropDisposableDatabase(database);
+      stopCliProcesses();
+    }
+  }, 240000);
 });

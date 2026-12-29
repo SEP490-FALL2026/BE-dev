@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { Logger } from '@nestjs/common';
 import { ExpiryHarness } from '../../support/expiry-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 
@@ -240,36 +239,6 @@ describe('the system opens the revocation of a right that ended (integration, re
     await h.openDue();
 
     expect(await tasksOf(serviceSeat)).toEqual([]);
-  });
-
-  it('asks nothing of a right whose plan has no revocation (K3) and logs no error for it, pass after pass', async () => {
-    seq += 1;
-    on('2026-08-10');
-    const unit = await h.departmentWithHead(`P-XS${seq}`);
-    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
-    await longAgo(unit);
-    const subscriptionId = await h.subscription(10, 'K1');
-    const planId = await h.planOf(subscriptionId);
-    const assignmentId = await h.seatOf(
-      unit.member,
-      { subscriptionId },
-      { grantedOn: '2026-08-05', expectedEndDate: '2026-11-04' },
-    );
-    // K3 is specified and not built: nothing could complete its revocation, so the gate refuses it (`TYPE_NOT_SUPPORTED`).
-    await h.ctx.sql.query(
-      `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, tier = NULL WHERE id = $1`,
-      [planId],
-    );
-    const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-
-    on('2026-11-05');
-    await h.openDue();
-    on('2026-11-06');
-    await h.openDue();
-
-    expect(await tasksOf(assignmentId)).toEqual([]);
-    expect(logged).not.toHaveBeenCalled();
-    expect(await h.seatRow(assignmentId)).toMatchObject({ valid_until: null, expected_end_date: '2026-11-04' });
   });
 
   describe('the reminder follows the end the right has (R-27)', () => {

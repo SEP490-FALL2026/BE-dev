@@ -85,7 +85,7 @@ export const AUDIT_ACTION_CALLEES: readonly AuditActionCallee[] = [
   {
     file: 'licensing/device-activation/device-activation.service.ts',
     name: 'recordAudit',
-    line: 227,
+    line: 226,
     actionParamIndex: 2,
   },
   {

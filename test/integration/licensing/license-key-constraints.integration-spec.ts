@@ -104,13 +104,13 @@ describe('license keys (integration, PostgreSQL constraints)', () => {
     subscriptionId = randomUUID();
     await sql.query(
       `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, purchased_quantity)
-       VALUES ($1, $2, $3, 'PERPETUAL', 'DRAFT', 50)`,
+       VALUES ($1, $2, $3, 'TERM', 'DRAFT', 50)`,
       [subscriptionId, organizationId, planId],
     );
     otherSubscriptionId = randomUUID();
     await sql.query(
       `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, purchased_quantity)
-       VALUES ($1, $2, $3, 'PERPETUAL', 'DRAFT', 10)`,
+       VALUES ($1, $2, $3, 'TERM', 'DRAFT', 10)`,
       [otherSubscriptionId, organizationId, planId],
     );
   }, 90000);

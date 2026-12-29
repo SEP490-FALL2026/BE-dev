@@ -83,8 +83,7 @@ export class ExpiryRevocationService {
     } catch (error) {
       // The right ended between the reading and the asking (a return, a revocation completed): nothing is left to ask.
       if (error instanceof AssignmentNotOpenError) return 0;
-      // The gate refuses a right it cannot take away (K3 is specified and not built): there is no revocation to open, and the same answer every
-      // hour is no fault to log. The right stays in the queue of the IT Admin, who sees what its plan allows.
+      // A right refused by the gate stays in the IT Admin queue.
       if (error instanceof RevocationRefusedError) return 0;
       // The holder has only a placement that starts later: no technical work is made for them yet (`B-3`), so the right is skipped and tried again
       // at the next pass (once the placement starts it opens); the warning is written once, not every hour.

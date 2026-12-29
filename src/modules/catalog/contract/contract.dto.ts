@@ -128,15 +128,12 @@ const contractSummarySchema = z.strictObject({
 const contractSubscriptionSchema = z.strictObject({
   subscriptionId: z.uuid(),
   status: z.enum(['DRAFT', 'ACTIVE']),
-  kind: z.enum(['TERM', 'PERPETUAL']),
+  kind: z.enum(['TERM']),
   startDate: responseBusinessDate.nullable(),
   endDate: responseBusinessDate.nullable(),
   planId: z.uuid(),
   planName: z.string(),
-  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({
-    description:
-      'K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read.',
-  }),
+  provisioningType: z.enum(['K1', 'K2', 'K4', 'K5']),
   applicationId: z.uuid(),
   applicationName: z.string(),
   logoUrl: z.string().nullable().meta({

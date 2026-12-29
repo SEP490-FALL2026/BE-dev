@@ -22,11 +22,11 @@ export type PlanRefusal =
 
 /**
  * Whether a plan takes a group. The kind of grant decides, not the name: K2 is the only kind that gives each person an account of
- * their own, and K3 is not grantable yet, K4 is bound to a device and K5 has no seat.
+ * their own, while K4 is bound to a device and K5 has no seat.
  */
 export function checkGroupPlan(plan: {
   applicationKind: 'SAAS' | 'LICENSED' | 'INTERNAL';
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
 }): PlanRefusal | null {
   if (plan.applicationKind === 'INTERNAL') return 'NOT_PAID_SOFTWARE';
 

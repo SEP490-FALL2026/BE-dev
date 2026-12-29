@@ -223,7 +223,7 @@ describe('Renewal carry purchase on ledger and grant shortcut (integration, real
       invoice_obligation: string;
       invoice_due_on: string | null;
       monthly_unit_price_minor: string;
-      billing_cycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null;
+      billing_cycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null;
       renewal_date: string | null;
       end_date: string | null;
     }>(

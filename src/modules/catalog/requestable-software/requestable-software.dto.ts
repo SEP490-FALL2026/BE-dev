@@ -75,10 +75,7 @@ const requestableApplicationDetailSchema = requestableApplicationSummarySchema.e
 const requestablePlanSummarySchema = z.strictObject({
   id: z.uuid(),
   name: z.string(),
-  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({
-    description:
-      'K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read.',
-  }),
+  provisioningType: z.enum(['K1', 'K2', 'K4', 'K5']),
   application: z.strictObject({
     id: z.uuid(),
     name: z.string(),

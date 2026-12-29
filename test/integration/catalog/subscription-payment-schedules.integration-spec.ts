@@ -43,7 +43,7 @@ describe('the payment schedules of the subscriptions that run a period (PI-2, PI
     expect(schedule?.recordedAt).toBeInstanceOf(Date);
   });
 
-  it('leaves out a draft, a purchase made once and a cycle with no payment day, and keeps the period before a continuation', async () => {
+  it('leaves out a draft and a purchase made once, and keeps the period before a continuation', async () => {
     const kept = await h.subscription(10, 'K2');
     const draft = await h.draftSubscription('K2');
     const { lotId: once } = await h.openingLot(5);
@@ -63,8 +63,6 @@ describe('the payment schedules of the subscriptions that run a period (PI-2, PI
         }),
       )
     ).subscriptionId;
-    const odd = await h.subscription(10, 'K2');
-    await h.ctx.sql.query(`UPDATE subscriptions SET billing_cycle = 'OTHER' WHERE id = $1`, [odd]);
 
     const everyone = await idsOf();
 
@@ -73,6 +71,6 @@ describe('the payment schedules of the subscriptions that run a period (PI-2, PI
     expect((await api().listPaymentSchedules()).find((row) => row.subscriptionId === continued)?.endsOn).toBe(
       '2026-03-04',
     );
-    for (const left of [draft, once, odd]) expect(everyone.has(left)).toBe(false);
+    for (const left of [draft, once]) expect(everyone.has(left)).toBe(false);
   });
 });

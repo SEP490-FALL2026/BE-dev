@@ -79,15 +79,7 @@ describe('BR-MF1-09: the commitment made on 01/01 for a right that goes on', () 
       });
     });
 
-    it('BR-MF1-09e: a quarterly price is a third of it a month; a fraction of a minor unit is paid in full', () => {
-      expect(
-        amount([seat()], {
-          ...MONTHLY,
-          billingCycle: 'QUARTERLY',
-          unitPrice: { amountMinor: 60000n, currency: 'VND' },
-          monthlyPriceMinor: 20000n,
-        }),
-      ).toMatchObject({ amountMinor: 240000n, seatMonthlyMinor: 20000n });
+    it('BR-MF1-09e: preserves the stored annual monthly price and approved amount', () => {
       expect(
         amount([seat()], {
           ...MONTHLY,

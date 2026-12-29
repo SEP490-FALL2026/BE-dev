@@ -12,7 +12,7 @@ export function assertAdminConsoleApplicable(provisioningType: ProvisioningType,
 
 /**
  * Whether a plan needs at least two IT Admins who administer it at the vendor (`QĐ-110k`, `QĐ-110u`, `R-53`): a `K2` plan (a workspace) always,
- * a `K4` plan only when the IT Admin said it has an admin console; `K1` (a personal plan), `K3` and `K5` (internal software) never.
+ * a `K4` plan only when the IT Admin said it has an admin console; `K1` (a personal plan) and `K5` (internal software) never.
  */
 export function needsVendorAdmins(provisioningType: ProvisioningType, hasAdminConsole: boolean): boolean {
   return provisioningType === 'K2' || (provisioningType === 'K4' && hasAdminConsole);

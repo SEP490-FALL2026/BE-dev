@@ -197,28 +197,9 @@ export class SubscriptionViewService {
     };
   }
 
-  /**
-   * The records as they are answered, with the derived notice, alerts, warnings, tax profile and estimate. A subscription that became a lot (a perpetual purchase)
-   * says who answers for the lot, which is where that is written.
-   */
+  /** Views with derived notices, alerts, warnings and tax estimates. */
   async viewAll(records: SubscriptionRecord[]): Promise<SubscriptionView[]> {
     if (records.length === 0) return [];
-    const lotOwners = await this.lotFacts.lotResponsibles(
-      records.filter((record) => record.kind === 'PERPETUAL').map((record) => record.id),
-    );
-
-    return this.viewResolved(
-      lotOwners.size === 0
-        ? records
-        : records.map((record) =>
-            lotOwners.has(record.id)
-              ? { ...record, responsibleItAdminEmployeeId: lotOwners.get(record.id) ?? null }
-              : record,
-          ),
-    );
-  }
-
-  private async viewResolved(records: SubscriptionRecord[]): Promise<SubscriptionView[]> {
     // A priced subscription answers its tax profile from the read its estimate came from, so the two are one version
     //; only the vendors of the subscriptions without a price are read for their profile alone.
     const unpricedVendors = records.filter((record) => record.unitPrice === null).map((record) => record.vendor.id);

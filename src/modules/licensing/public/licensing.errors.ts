@@ -133,14 +133,6 @@ export class GrantRequestRefusedError extends Error {
   }
 }
 
-/** The plan is K3 (SSO/SCIM, specified only): no grant for it yet (`RB-4`). K4 is granted from the key pool of its plan (`QĐ-103d`). */
-export class ProvisioningTypeNotSupportedError extends Error {
-  constructor(readonly provisioningType: string) {
-    super(`A ${provisioningType} plan cannot be granted yet.`);
-    this.name = 'ProvisioningTypeNotSupportedError';
-  }
-}
-
 export type ProvisioningSubscriptionProblem =
   'REQUIRED' | 'NOT_ALLOWED' | 'PLAN_MISMATCH' | 'NOT_GRANTABLE' | 'NEXT_PERIOD_SEATS';
 
@@ -386,11 +378,11 @@ export class LicenseKeyRevealLimitError extends Error {
   }
 }
 
-export type RevocationProblem = 'SOURCE_REQUIRED' | 'ASSIGNMENT_IS_SERVICE_ACCOUNT' | 'TYPE_NOT_SUPPORTED';
+export type RevocationProblem = 'SOURCE_REQUIRED' | 'ASSIGNMENT_IS_SERVICE_ACCOUNT';
 
 /**
  * The seat cannot be revoked: no source says why, the assignment is a service account (answered for by a person, not part
- * of the personal rights a departure takes away: `US-03-04` AC-17), or its kind of provisioning has no revocation (K3, which is specified only; K4 is revoked and its key goes back to the store, `QĐ-103d`).
+ * of the personal rights a departure takes away: `US-03-04` AC-17).
  */
 export class RevocationRefusedError extends Error {
   constructor(

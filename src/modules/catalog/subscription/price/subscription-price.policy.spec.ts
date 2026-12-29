@@ -114,10 +114,7 @@ describe('B1A-03: what a state lacks, so a change that would lower an active sub
 });
 
 describe('W3-02: monthlyPriceOf and monthlyCostOf read monthlyUnitPriceMinor directly without dividing', () => {
-  const priced = (
-    monthlyUnitPriceMinor: bigint | null,
-    billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null,
-  ) => ({
+  const priced = (monthlyUnitPriceMinor: bigint | null, billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null) => ({
     billingCycle,
     monthlyUnitPriceMinor,
   });
@@ -137,7 +134,6 @@ describe('W3-02: monthlyPriceOf and monthlyCostOf read monthlyUnitPriceMinor dir
       { monthlyPriceMinor: 83_333n, cycleMonths: 12 },
     ],
     ['annual rounded half-up (kills floor 83.333)', 83_334n, 'ANNUAL', { monthlyPriceMinor: 83_334n, cycleMonths: 12 }],
-    ['quarterly stored directly', 333_333n, 'QUARTERLY', { monthlyPriceMinor: 333_333n, cycleMonths: 3 }],
     ['null monthly price on monthly cycle', null, 'MONTHLY', { monthlyPriceMinor: null, cycleMonths: 1 }],
     ['OTHER billing cycle', 500_000n, 'OTHER', { monthlyPriceMinor: null, cycleMonths: null }],
     ['null billing cycle', 500_000n, null, { monthlyPriceMinor: null, cycleMonths: null }],
@@ -186,6 +182,5 @@ describe('QĐ-113a: what the reference price of a plan stands for', () => {
   it('is nothing for a plan with no price, or of a kind that costs nothing', () => {
     expect(referencePriceSourceOf('K2', null)).toBeNull();
     expect(referencePriceSourceOf('K5', price)).toBeNull();
-    expect(referencePriceSourceOf('K3', price)).toBeNull();
   });
 });

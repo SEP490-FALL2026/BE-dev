@@ -58,6 +58,17 @@ Không còn trả: `SUBSCRIPTION.LINES_XOR_PLAN`, `PERPETUAL_IS_LICENSE_LOT`, `S
 | Tổng quan Super Admin (`I6`)                | `GET /dashboards/super-admin` thêm `kpi1` (`year`, `ratioBp`, `departmentMinor`, `withoutCostCenterMinor`, `poolMinor`), **nullable** (trả `kpi1: null` khi trộn/sai đồng tiền báo cáo)                | Hiện KPI-1 (`ratioBp / 100` %); khi `kpi1 = null` hoặc `ratioBp = null` thì hiện gạch ngang / _chưa có dữ liệu_                                                                     | I, I2 |
 | Định danh usage (`I7`)                      | `403 USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN` trên `resolve` và `end`                                                                                                                                     | Hiện thông báo cấm IT Admin tự gán hoặc tự kết thúc ánh xạ của chính mình                                                                                                           | I2    |
 
+## Lát E2: giá trị API đã nghỉ
+
+| Giá trị     | Phạm vi                                                                                    | FE làm                                                                                       |
+| ----------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| `K3`        | `provisioningType` trên gói, yêu cầu, hợp đồng, cấp quyền, gia hạn, hồ sơ nghỉ và danh mục | Bỏ nhánh xử lý K3. Gửi K3 vẫn nhận 422 `VALIDATION_ERROR`.                                   |
+| `PERPETUAL` | `kind` của thuê bao và thuê bao trong hợp đồng                                             | Thuê bao chỉ trả `TERM`. Mua K4 tiếp tục qua lô khóa.                                        |
+| `QUARTERLY` | `billingCycle` trên thuê bao, yêu cầu và gia hạn                                           | Bỏ cách hiển thị và tính khoản theo quý. `OTHER` vẫn dùng trong dữ liệu yêu cầu mua một lần. |
+| `STALE`     | `state` của hồ sơ gia hạn                                                                  | Bỏ bộ lọc và nhãn trạng thái này trên màn gia hạn.                                           |
+
+Các lý do đã nghỉ gồm `PLAN.IN_USE_BLOCKS_CHANGE` với `PERPETUAL_SUBSCRIPTIONS`, và `SUBSCRIPTION_RENEWAL.NOT_RENEWABLE` với `PERPETUAL`. Bỏ nhánh cho `PLAN.PROVISIONING_TYPE_NOT_SUPPORTED`, `PROVISIONING.TYPE_NOT_SUPPORTED`, `REVOCATION.TYPE_NOT_SUPPORTED` và lý do `PLAN_NOT_SUPPORTED` của thao tác trả quyền. `SEAT_BASELINE.PLAN_NOT_SUPPORTED` và `OFFBOARDING_CASE.REVOCATION_NOT_SUPPORTED` vẫn nằm trong hợp đồng API.
+
 ## Operation ID của các route hoàn tất
 
 | Đoạn cuối route        | Operation ID                        |

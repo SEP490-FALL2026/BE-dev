@@ -214,28 +214,6 @@ describe('opening the revocation of a seat, the one gate of every source (integr
   });
 
   describe('which seat may be revoked', () => {
-    // Rewritten for BR-MF1-09 / QĐ-103d: K4 is revocable now (its key goes back to the store); K3 is the kind with no revocation.
-    it('refuses a seat of K3, which has no revocation, and writes nothing', async () => {
-      const subscriptionId = await h.subscription(5, 'K2');
-      const planId = await h.planOf(subscriptionId);
-      await h.ctx.sql.query(
-        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL, tier = NULL WHERE id = $1`,
-        [planId],
-      );
-      const assignmentId = randomUUID();
-      const holder = await h.person(code());
-      await h.ctx.sql.query(
-        `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
-           account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id)
-         VALUES ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, 'k4@acme.vn', 'k4@acme.vn', '2026-01-05', 'ACTUAL', $6)`,
-        [assignmentId, h.seed.organizationId, planId, subscriptionId, holder, randomUUID()],
-      );
-      const before = await tasks();
-
-      expect(await refusal(h.open(assignmentId, 'RETURN'))).toBe('TYPE_NOT_SUPPORTED');
-      expect(await tasks()).toBe(before);
-    });
-
     it('refuses a service account: a person answers for it and a departure does not take it away', async () => {
       const subscriptionId = await h.subscription(5, 'K2');
       const unit = await h.ownUnit();

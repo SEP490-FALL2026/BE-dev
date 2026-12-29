@@ -302,22 +302,6 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
     expect(await assignmentsOf(e5)).toBe(before);
   });
 
-  // Rewritten for BR-MF1-09 / QĐ-103d: K4 is granted from the key pool (k4-key-pool-grant.integration-spec.ts); K3 stays refused.
-  it('refuses K3, which is only specified, and keeps no assignment or task', async () => {
-    const subscriptionId = await h.subscription(5, 'K2');
-    const planId = await h.planOf(subscriptionId);
-    await h.ctx.sql.query(
-      `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL, tier = NULL WHERE id = $1`,
-      [planId],
-    );
-
-    const refused = await h.grant({ requestId: h.gate.grantable(e5, planId), subscriptionId }).expect(409);
-
-    expect(h.codeOf(refused)).toBe('PROVISIONING.TYPE_NOT_SUPPORTED');
-    expect(h.detailsOf(refused)).toMatchObject({ provisioningType: 'K3' });
-    expect(await tasksOf(subscriptionId)).toBe(0);
-  });
-
   it('AC-9 (US-07-01): grants only to a company account: a personal one, another company or no work email is refused', async () => {
     const { subscriptionId, planId } = await k2();
     const noMail = await h.member('P-DES', 'E-NOMAIL', designer);

@@ -89,7 +89,7 @@ export class PlanReferencePriceRepo {
   ): Promise<
     Array<{
       planId: string;
-      provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+      provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
       monthlyUnitPriceMinor: bigint | null;
       referenceCommitmentMonths: number | null;
     }>

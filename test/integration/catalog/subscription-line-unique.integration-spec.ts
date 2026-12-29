@@ -68,7 +68,7 @@ describe('the lines of a subscription period (integration, real PostgreSQL)', ()
     const atlassian = await w.vendor('Atlassian');
     const seats = await w.plan(anthropic.vendorId, 'Claude Team');
     const jira = await w.plan(atlassian.vendorId, 'Jira');
-    const docs = await w.plan(anthropic.vendorId, 'Claude Docs', 'K3');
+    const docs = await w.plan(anthropic.vendorId, 'Claude Docs', 'K1');
     const period = await w.period(seats, anthropic.workspaceId);
 
     await expect(w.line(period, anthropic.workspaceId, jira)).rejects.toMatchObject({

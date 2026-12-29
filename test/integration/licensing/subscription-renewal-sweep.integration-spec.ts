@@ -397,7 +397,7 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
 
   describe('what has no point of adjustment', () => {
     it('never alerts, warns nor records anything for a perpetual purchase or for a plan that is not a pool of seats (FR-1.12(9))', async () => {
-      const perpetual = await h.perpetual();
+      const { lotId } = await h.openingLot(2);
       const licensed = await h.term({
         type: 'K1',
         billingCycle: 'MONTHLY',
@@ -409,7 +409,7 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
       await h.sweepOn(h.inDays(13));
       await h.sweepOn(h.inDays(65));
 
-      for (const subscriptionId of [perpetual, licensed]) {
+      for (const subscriptionId of [lotId, licensed]) {
         for (const code of [
           'SUBSCRIPTION_RENEWAL_ALERT',
           'SUBSCRIPTION_RENEWAL_RED_ALERT',

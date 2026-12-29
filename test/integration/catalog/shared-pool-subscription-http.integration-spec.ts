@@ -125,22 +125,21 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
       expect(await n('subscriptions')).toBe(before);
     });
 
-    it('Q-09: a new write names only MONTHLY or ANNUAL, and a stored quarterly cycle is read with a warning and changed as before', async () => {
+    it('Q-09: a new write names only MONTHLY or ANNUAL', async () => {
       const { planId } = await plan();
 
       // QĐ-115o: the body names MONTHLY or ANNUAL only, so any other cycle is a body the validation refuses.
       expect(codeOf(await create({ ...BASE, planId, billingCycle: 'QUARTERLY' }).expect(422))).toBe('VALIDATION_ERROR');
       expect(codeOf(await create({ ...BASE, planId, billingCycle: 'OTHER' }).expect(422))).toBe('VALIDATION_ERROR');
       const old = dataOf<PoolWire>(await create({ ...BASE, planId, billingCycle: 'ANNUAL' }).expect(201));
-      await h.ctx.sql.query(`UPDATE subscriptions SET billing_cycle = 'QUARTERLY' WHERE id = $1`, [old.id]);
 
       const read = dataOf<PoolWire>(await get(old.id).expect(200));
       // The seats are not written by the subscription any more (QĐ-115f): another field stands for the change.
       const changed = dataOf<PoolWire>(await patch(old.id, { vendorMinimumSeats: 6 }).expect(200));
       const refused = await patch(old.id, { billingCycle: 'OTHER' }).expect(422);
 
-      expect(read).toMatchObject({ billingCycle: 'QUARTERLY', warnings: ['BILLING_CYCLE_LEGACY'] });
-      expect(changed).toMatchObject({ billingCycle: 'QUARTERLY', vendorMinimumSeats: 6 });
+      expect(read).toMatchObject({ billingCycle: 'ANNUAL' });
+      expect(changed).toMatchObject({ billingCycle: 'ANNUAL', vendorMinimumSeats: 6 });
       expect(codeOf(refused)).toBe('VALIDATION_ERROR');
     });
   });

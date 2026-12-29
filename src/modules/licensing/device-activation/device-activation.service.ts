@@ -89,7 +89,7 @@ export class DeviceActivationService {
         keyExists: false,
         keyPlanId: null,
         planId: input.planId,
-        purchaseKind: null,
+        hasLot: false,
         purchaseStatus: null,
         keyWithdrawn: false,
         freeLicenseCount: 0,
@@ -154,7 +154,6 @@ export class DeviceActivationService {
     input: OpenActivationInput,
   ): void {
     // A lot is a purchase of a K4 plan that can always give its licenses out: it has no draft state.
-    const purchaseKind = purchase ? 'PERPETUAL' : null;
     const freeCount = purchase ? freeLicenses({ purchasedQuantity: purchase.licenseCount, occupiedCount }) : 0;
 
     this.assertOpenVerdict(
@@ -165,7 +164,7 @@ export class DeviceActivationService {
         keyExists: true,
         keyPlanId: keyMeta.planId,
         planId: input.planId,
-        purchaseKind,
+        hasLot: purchase !== null,
         purchaseStatus: purchase ? 'ACTIVE' : null,
         keyWithdrawn: keyMeta.withdrawnAt !== null,
         freeLicenseCount: freeCount,

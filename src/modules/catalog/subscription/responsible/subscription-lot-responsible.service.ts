@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
-import { LicenseLotRepo } from '../../license-lot/license-lot.repo';
 import { SubscriptionPeriodLinesService } from '../../subscription-line/subscription-period-lines.service';
 import { isLineServingOn } from '../../line-serving/line-serving.policy';
 import { SubscriptionLineRepo } from '../../subscription-line/subscription-line.repo';
@@ -15,23 +14,15 @@ export interface SubscriptionLineWithSeats {
 }
 
 /**
- * Who answers for a subscription that is a lot and which periods already carry subscription lines:
+ * Which periods already carry subscription lines:
  * kept in its own collaborator so `SubscriptionViewService` stays focused and under the constructor parameter cap.
  */
 @Injectable()
 export class SubscriptionLotResponsibleService {
   constructor(
-    private readonly lots: LicenseLotRepo,
     private readonly lines: SubscriptionLineRepo,
     private readonly periodLines: SubscriptionPeriodLinesService,
   ) {}
-
-  /** For each of these subscriptions that is a lot (the lot has its id), the IT Admin who answers for the lot; the others are absent. */
-  async lotResponsibles(ids: readonly string[], tx?: DbTx): Promise<ReadonlyMap<string, string | null>> {
-    const found = await this.lots.findMany(ids, tx);
-
-    return new Map([...found].map(([id, lot]) => [id, lot.responsibleItAdminEmployeeId]));
-  }
 
   /** Ids of periods among `ids` that already carry at least one subscription line. */
   async withLines(ids: readonly string[], tx?: DbTx): Promise<ReadonlySet<string>> {

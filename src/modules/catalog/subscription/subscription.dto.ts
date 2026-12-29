@@ -10,10 +10,10 @@ import { NO_PROFILE_NULL, NO_PROFILE_ZERO } from '../../../infrastructure/http/d
  * finance facade and answers with its own code. Money is text, never a JSON number (ADR-0007). The plan and the kind are
  * not fields of a change, and nothing required can be cleared: only the four optional term fields take `null`.
  */
-const kind = z.enum(['TERM', 'PERPETUAL']);
+const kind = z.enum(['TERM']);
 const status = z.enum(['DRAFT', 'ACTIVE']);
 // Data written earlier may hold a quarterly or other cycle, so the answer names all four; new writes only accept MONTHLY or ANNUAL.
-const billingCycle = z.enum(['MONTHLY', 'QUARTERLY', 'ANNUAL', 'OTHER']);
+const billingCycle = z.enum(['MONTHLY', 'ANNUAL', 'OTHER']);
 const declarableBillingCycle = z.enum(['MONTHLY', 'ANNUAL']);
 const commitmentTermMonths = z.union([z.literal(1), z.literal(12)]);
 const vendorMinimumSeats = z.number().int().min(1).max(1_000_000_000);

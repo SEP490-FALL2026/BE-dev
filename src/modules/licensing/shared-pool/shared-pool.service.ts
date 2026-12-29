@@ -30,7 +30,7 @@ import {
 
 const idOf = (subscription: PoolSubscription): string => subscription.subscriptionId;
 
-type ProvisioningType = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+type ProvisioningType = 'K1' | 'K2' | 'K4' | 'K5';
 
 function freeSeatsOfSubscription(
   subscription: PoolSubscription,

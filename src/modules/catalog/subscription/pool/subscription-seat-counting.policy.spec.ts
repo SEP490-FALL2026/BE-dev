@@ -69,12 +69,6 @@ describe('W3-11 (QĐ-115g): a subscription counted by the members the vendor cou
     expect(() => assertPoolTerms(members({ seatCounting: 'FIXED', renewalDate: null }))).not.toThrow();
     expect(() => assertPoolTerms(members({ seatCounting: undefined, renewalDate: null }))).not.toThrow();
   });
-
-  it('is not judged for a perpetual purchase, which commits to no term at all', () => {
-    expect(() =>
-      assertPoolTerms(members({ kind: 'PERPETUAL', commitmentTermMonths: null, renewalDate: null })),
-    ).not.toThrow();
-  });
 });
 
 describe('the state a subscription starts with and the one an update leaves: how its seats are counted (W3-11)', () => {

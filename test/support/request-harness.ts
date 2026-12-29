@@ -45,7 +45,7 @@ export interface AccessRequestWire {
     missingReason: 'NO_PRICED_SUBSCRIPTION' | 'CYCLE_UNKNOWN' | 'AMOUNT_TOO_LARGE' | 'AWAITING_QUOTE' | null;
     amount: { amount: string; currency: string } | null;
     unitPrice: { amount: string; currency: string } | null;
-    billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null;
+    billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null;
     kind: 'RECURRING' | 'ONE_TIME' | null;
     months: number | null;
     monthlyPrice: { amount: string; currency: string } | null;

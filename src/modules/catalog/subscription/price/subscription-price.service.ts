@@ -91,7 +91,7 @@ export class SubscriptionPriceService {
   async pricedCyclesOfPlans(
     planIds: readonly string[],
     tx?: DbTx,
-  ): Promise<Map<string, 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>> {
+  ): Promise<Map<string, 'MONTHLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>> {
     const cycles = await this.subscriptions.findPricedCyclesOfPlans(
       planIds,
       await this.organizationReads.businessToday(new Date(), tx),

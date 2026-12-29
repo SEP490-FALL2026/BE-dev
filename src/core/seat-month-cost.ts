@@ -98,7 +98,7 @@ export function seatLastDay(input: {
 
 const DAY_MS = 86_400_000;
 
-export type BillingCycleKind = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+export type BillingCycleKind = 'MONTHLY' | 'ANNUAL' | 'OTHER';
 
 function calendarDaysBetween(from: BusinessDate, to: BusinessDate): number {
   if (to <= from) return 0;
@@ -153,7 +153,7 @@ export function coverFraction(from: BusinessDate, toInclusive: BusinessDate): { 
 /**
  * First renewal or billing payment boundary `R` strictly after `fromDate`:
  * - `ANNUAL`: `renewalDate ?? (endDate + 1)`
- * - `MONTHLY` / `QUARTERLY`: first grid date strictly after `fromDate` anchored at `renewalDate ?? endDate`.
+ * - `MONTHLY`: first grid date strictly after `fromDate` anchored at `renewalDate ?? endDate`.
  */
 export function nextBillingBoundary(input: {
   billingCycle: BillingCycleKind | null;
@@ -164,7 +164,7 @@ export function nextBillingBoundary(input: {
   if (input.billingCycle === 'ANNUAL') {
     return input.renewalDate ?? (input.endDate !== null ? addDays(input.endDate, 1) : null);
   }
-  if (input.billingCycle === 'MONTHLY' || input.billingCycle === 'QUARTERLY') {
+  if (input.billingCycle === 'MONTHLY') {
     const anchor = input.renewalDate ?? input.endDate;
     if (anchor === null) return null;
     const stepMonths = input.billingCycle === 'MONTHLY' ? 1 : 3;

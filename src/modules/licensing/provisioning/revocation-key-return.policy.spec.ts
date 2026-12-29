@@ -8,7 +8,7 @@ import { assertNotBefore, planCompletion, planKeyReturn, type CompletionInput } 
 
 const TODAY = '2026-10-24';
 const STARTED = '2026-01-05';
-const context = (type: 'K1' | 'K2' | 'K3' | 'K4' | 'K5', startsOn = STARTED) => ({ type, startsOn, today: TODAY });
+const context = (type: 'K1' | 'K2' | 'K4' | 'K5', startsOn = STARTED) => ({ type, startsOn, today: TODAY });
 const problemOf = (run: () => unknown): string | null => {
   try {
     run();

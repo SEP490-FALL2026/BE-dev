@@ -32,7 +32,6 @@ import {
   ProvisioningTaskNotFoundError,
   ProvisioningTaskNotManualError,
   ProvisioningTaskStateError,
-  ProvisioningTypeNotSupportedError,
   RevocationCompletionError,
   RevocationRefusedError,
   SeatApplicationRetiredError,
@@ -120,11 +119,6 @@ export function toProvisioningApiException(error: unknown): unknown {
   }
   if (error instanceof EmployeeNotFoundError) return refuse(HttpStatus.NOT_FOUND, 'EMPLOYEE.NOT_FOUND', error.message);
   if (error instanceof EmployeeNotStartedError) return refuse(CONFLICT, 'EMPLOYEE.NOT_STARTED', error.message);
-  if (error instanceof ProvisioningTypeNotSupportedError) {
-    return refuse(CONFLICT, 'PROVISIONING.TYPE_NOT_SUPPORTED', error.message, {
-      provisioningType: error.provisioningType,
-    });
-  }
   if (error instanceof ProvisioningSubscriptionError) {
     return refuse(UNPROCESSABLE, `PROVISIONING.SUBSCRIPTION_${error.problem}`, error.message);
   }
@@ -343,7 +337,6 @@ export const PROVISIONING_GRANT_EXAMPLES = {
     example(new GrantRequestRefusedError('NOT_IN_CATALOG')),
     example(new GrantRequestRefusedError('BOUNDARY_NOT_CHECKED')),
     example(new ProvisioningResponsibleNotInDepartmentError()),
-    example(new ProvisioningTypeNotSupportedError('K3')),
     PROVISIONING_ERROR_EXAMPLES.BENEFICIARY_DEPARTED,
     example(new ProvisioningBeneficiaryNotStartedError('<request-id>', '2026-01-01')),
     example(new ProvisioningContractEndedError('<request-id>', '2026-01-01')),

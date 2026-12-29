@@ -59,7 +59,7 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
     const id = randomUUID();
     await sql.query(
       `INSERT INTO subscriptions (id, organization_id, plan_id, kind, status, purchased_quantity)
-       VALUES ($1, $2, $3, 'PERPETUAL', 'DRAFT', $4)`,
+       VALUES ($1, $2, $3, 'TERM', 'DRAFT', $4)`,
       [id, org, planId, licenses],
     );
     // A purchase of keys is a lot since M6 (W3-24): the lot of the same id the migration makes of a perpetual purchase.
@@ -239,7 +239,7 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
       expect(await refusal(sql, `UPDATE plans SET key_binding = 'DEVICE_KEY' WHERE id = $1`, [planId])).toBeNull();
     });
 
-    it('blocks entering K4 bound to a machine when assignments or perpetual purchases exist, while allowing K4 ACCOUNT', async () => {
+    it('protects existing assignments and lot purchases when a plan becomes device-bound', async () => {
       const assignedK2 = await plan(null, 'K2');
       await sql.query(
         `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, employee_id, account_identifier,
@@ -267,14 +267,12 @@ describe('activations of a machine, the keys of a lot and the binding of a plan 
         ),
       ).toBeNull();
 
-      const perpetualK2 = await plan(null, 'K2');
-      await purchase(perpetualK2, 5);
+      const stockedK4 = await plan('ACCOUNT');
+      await purchase(stockedK4, 5);
 
-      const blockedByPurchase = await refusal(
-        sql,
-        `UPDATE plans SET provisioning_type = 'K4', pricing_model = NULL, key_binding = 'DEVICE_BUNDLED', tier = NULL WHERE id = $1`,
-        [perpetualK2],
-      );
+      const blockedByPurchase = await refusal(sql, `UPDATE plans SET key_binding = 'DEVICE_BUNDLED' WHERE id = $1`, [
+        stockedK4,
+      ]);
       expect(blockedByPurchase).toMatchObject({
         code: '23514',
         constraint: 'plans_change_keeps_key_binding',

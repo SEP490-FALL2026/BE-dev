@@ -9,7 +9,7 @@ import {
 
 export { coverFraction };
 
-export type PoolInvoiceBillingCycle = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+export type PoolInvoiceBillingCycle = 'MONTHLY' | 'ANNUAL' | 'OTHER';
 
 /** Read seats at a reached cycle payment in the service month; otherwise keep the former month/start-day rule. */
 export function billingDayOf(input: {
@@ -100,7 +100,6 @@ export interface PoolInvoiceExpectationResult {
 
 const PERIOD_CYCLE_MONTHS: Readonly<Record<Exclude<PoolInvoiceBillingCycle, 'OTHER'>, bigint>> = {
   MONTHLY: 1n,
-  QUARTERLY: 3n,
   ANNUAL: 12n,
 };
 

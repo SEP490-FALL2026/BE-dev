@@ -27,7 +27,7 @@ export const endAfterGrant = (facts: {
   return facts.expectedEndDate > latest ? latest : facts.expectedEndDate;
 };
 
-export type TermKind = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+export type TermKind = 'K1' | 'K2' | 'K4' | 'K5';
 
 /** The most months a request for `K1` asks for: a plan bought by the month is not a plan to keep (`QĐ-106b`, `QĐ-111i`). */
 export const K1_TERM_LIMIT_MONTHS = 12;

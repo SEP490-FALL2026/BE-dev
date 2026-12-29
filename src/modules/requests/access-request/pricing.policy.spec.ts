@@ -124,7 +124,7 @@ describe('BR-MF1-06: the amount of a request is the price of the months left of 
     expect(
       requestAmountOf(
         input({
-          billingCycle: 'QUARTERLY',
+          billingCycle: 'ANNUAL',
           unitPrice: { amountMinor: 300n, currency: 'USD' },
           monthlyPriceMinor: 100n,
           checkDate: '2026-10-01',

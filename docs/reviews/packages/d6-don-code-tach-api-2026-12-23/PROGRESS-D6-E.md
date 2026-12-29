@@ -84,3 +84,20 @@ GAP-E1 · `HeadPeriodOfEmployee`, `Quote` và `normalizedNote` xuất hiện khi
 - Đồng bộ với `int/d6` tại `da12508d5`. Trong `SpendStepRepo`, `firstGivenOpenSpendOf` và `openSpendAmong` vẫn hết nơi gọi trên cây đã gộp. Giữ cách sắp xếp `createdAt`, rồi `id` của `openSpendOverview` để danh sách khớp với `pageOpenSpendOf` theo phần Neon mới gộp.
 - Sau đồng bộ, `pnpm check` phát hiện import `declareSubscription` bị thiếu ở ca dữ liệu cá nhân của Neon. Đã khôi phục import cho fixture thuê bao `TERM` và giữ fixture lô của E1. VD-J1/J1d và VD-J2 đều qua trên PostgreSQL, bộ unit tỷ giá qua 14/14. OpenAPI sinh lại khớp `int/d6` tại `da12508d5`.
 - Cổng kiến trúc từ chối re-export bộ đọc tỷ giá qua tệp chính của nhóm `subscription/price`. Đưa hai hàm đọc và định dạng tỷ giá vào chính sách giá hiện có của nhóm, dùng cùng hằng số biểu diễn tỷ giá 1 và giữ các ca kiểm số thập phân. [CI của bản re-export](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52462691758).
+
+## Tích hợp E1
+
+- Ứng viên `5a0e91f32` qua [CI 52466950033](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52466950033). Đã gộp từ `da12508d5` lên `92e277641` trên `int/d6`. Cây mã của commit gộp trùng ứng viên đã kiểm. [CI tích hợp 52492778823](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52492778823).
+
+## E2 trên nhánh riêng
+
+- Đối chiếu `pg_get_functiondef` trên hai DB PostgreSQL 17 chạy hết lịch sử của `origin/dev` tại `a6adbda78` và của nền tích hợp. Trong 12 hàm liên quan, `license_assignment_check_capacity` khác định nghĩa. Migration lấy bản nền tích hợp để giữ cách tính sức chứa tại ngày mở sổ. Chỉ mục `subscription_renewals_state_notice_base_date_idx` được PostgreSQL tự dựng lại.
+- Lượt thử SQL trên DB cục bộ có `shared-demo-v5` giữ nguyên 19 gói, 9 thuê bao, 4 lô, 2 hồ sơ gia hạn và 60 yêu cầu. Ba yêu cầu có `OTHER` còn nguyên. Seed không có khuyến nghị ghost seat mang `K3`.
+- `pg_dump --schema-only` trước và sau SQL dự thảo khác 21 dòng thêm, 41 dòng bỏ. Bốn enum giảm giá trị, hai CHECK cũ chỉ dùng cho mua một lần được bỏ, CHECK đang dùng được dựng lại, thuê bao bị cấm `OTHER` và chỉ mục kỳ gia hạn trở thành unique vô điều kiện. `prisma migrate diff` với schema Prisma dự thảo trả mã 0.
+- Ca kiểm E2 nằm trong `retired-values-migration.integration-spec.ts`. VD-E3c nằm trong `subscription-priced-kind.spec.ts`. Bản đầu qua VD-E2b/c/d, VD-E3 và VD-E3b nhưng Prisma chỉ báo giao dịch đã bị hủy ở cả năm ca VD-E2. Dùng cách gửi một lượt SQL của migration `20261231001500_requests_drop_retired_enum_values` để giữ thông báo `P0001` từ lệnh kiểm đầu.
+- MUT-E2c trên DB dùng riêng: bỏ nhóm sáu hàm có biến kiểu enum, hoặc chỉ bỏ `subscriptions_renewal_chain`, đều cho `cache lookup failed for type` khi kết nối cũ ghi lại. SQL đầy đủ cho phép ghi lại bốn loại bản ghi khi kết nối vẫn mở.
+- Sau sửa, mười ca VD-E2 đến VD-E3b đều qua với `prisma migrate deploy`. Lượt unit theo các tệp thay đổi qua 940/940, gồm VD-E3c. Bốn bộ HTTP về schema enum, ví dụ OpenAPI, khai gói và thuê bao qua 85/85. OpenAPI còn 463 đường dẫn và 528 operation. Các vị trí bỏ enum và lý do bỏ đã ghi ở FE-HANDOFF.
+- MUT-E2 và MUT-E2b trên DB riêng. Bỏ bước tạo lại `subscription_renewals_guard` giữ chữ `STALE` trong thân hàm. Bỏ `UNIQUE` cho phép hai hồ sơ cùng kỳ tồn tại. Bản đầy đủ có một hồ sơ và thân hàm không còn chữ đó.
+- GAP-E2 · Ca replay migration liên kết hợp đồng từng chạy SQL lịch sử trên DB hiện tại. Sau E2, hàm lịch sử tham chiếu enum cũ và trả `22P02`. Chuyển ca kiểm chạy migration cũ hai lần sang DB dừng trước E2. Hai ca giữ liên kết và chuyển liên kết ở schema hiện tại tiếp tục kiểm qua HTTP và SQL.
+- MUT-E3 · Trả `RECURRING` ở giá thuê bao của K4 làm VD-E3b đỏ. Trả `RECURRING` ở giá của dòng làm VD-E3c đỏ. Dùng `MONTHLY` thay kết quả `ONE_TIME` ở lượt đọc chu kỳ theo thuê bao làm VD-E3b đỏ. Ba lần đều phục hồi mã nguồn sau ca kiểm.
+- Lượt kiểm theo 24 tệp integration qua 323 ca và đỏ hai ca trong lần đầu. Đã kiểm lại 25/25 trong hai tệp sau khi tách replay lịch sử như trên và đổi fixture kiểm khóa gắn máy sang lô K4 thật. Các ca nhập khóa theo mã thuê bao cũ, thu hồi quyền K4 chưa có khóa và gia hạn sau thay enum đã qua.

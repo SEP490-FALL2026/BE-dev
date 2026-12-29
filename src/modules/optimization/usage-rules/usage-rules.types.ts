@@ -35,6 +35,6 @@ export interface UsageApplicationContext {
   price: (planId: string) => Promise<{
     monthlyPriceMinor: bigint | null;
     currency: string;
-    billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+    billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER';
   } | null>;
 }

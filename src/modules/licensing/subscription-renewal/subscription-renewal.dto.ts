@@ -11,7 +11,7 @@ import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evide
  */
 const choice = z.enum(RENEWAL_CHOICES);
 const outcome = z.enum(RENEWAL_OUTCOMES);
-const states = z.enum(['PROPOSED', 'DECIDED', 'OUTCOME_RECORDED', 'STALE']);
+const states = z.enum(['PROPOSED', 'DECIDED', 'OUTCOME_RECORDED']);
 const executionPoint = z.enum(['AS_PLANNED', 'MID_TERM', 'NEXT_RENEWAL']);
 const deadlineKind = z.enum(['AUTO_RENEWAL_INCIDENT', 'EXPIRY_MARKED']);
 const quantity = z.number().int().min(0).max(1_000_000_000);
@@ -41,7 +41,7 @@ const nextPeriodSchema = z
     purchasedQuantity: quantity.optional(),
     unitPrice: money.optional(),
     lines: z.array(nextPeriodLineSchema).min(1).max(RENEWAL_LINES_MAX).optional(),
-    billingCycle: z.enum(['MONTHLY', 'QUARTERLY', 'ANNUAL', 'OTHER']),
+    billingCycle: z.enum(['MONTHLY', 'ANNUAL', 'OTHER']),
     startDate: businessDate,
     endDate: businessDate.optional(),
     renewalDate: businessDate.optional(),
@@ -174,9 +174,8 @@ const subscriptionBrief = z.strictObject({
   planName: z.string(),
   applicationId: z.uuid(),
   applicationName: z.string(),
-  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({
-    description:
-      'K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool). K3 only appears on legacy records created before it was retired.',
+  provisioningType: z.enum(['K1', 'K2', 'K4', 'K5']).meta({
+    description: 'K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool).',
   }),
   responsibleItAdmin: z
     .strictObject({ employeeId: z.uuid(), employeeCode: z.string(), fullName: z.string() })

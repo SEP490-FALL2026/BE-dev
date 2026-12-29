@@ -186,7 +186,7 @@ fixture SQL không chứng minh workflow tạo tài khoản. Dùng `bodyOf(respo
   `ranking`, `propose` (the one write of the result, `SBF-20` §4.4), `adjustment`, `outcome` (legacy: only for a case decided before the one
   write), `deadlineEvents`), `sweepOn(day)` (the hourly pass by hand as if it were that day), `unit(members)` (a department with its Cost
   Center, a head, members and IT1 in charge), `term(options)` and `termWithSeats(unit, deadlineInDays)` (term subscriptions with a milestone
-  and seats), `perpetual()`, `recordedRenewal` (201 or fail), `legacyDecidedRenewal` (a case in state `DECIDED`, written as the old routes
+  and seats), `recordedRenewal` (201 or fail), `legacyDecidedRenewal` (a case in state `DECIDED`, written as the old routes
   did), `openRevocation(assignmentId)`, `notices(code, subject)`, `caseRow`, `revocationReasons` and `left(person)`. Who records and reads and
   what is refused are in `subscription-renewal-rules.integration-spec.ts`, the result recorded and the chain of periods in
   `subscription-renewal-outcome.integration-spec.ts`, the cases decided before in `subscription-renewal-legacy-outcome.integration-spec.ts`, the

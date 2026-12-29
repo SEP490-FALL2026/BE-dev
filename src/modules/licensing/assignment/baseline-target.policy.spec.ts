@@ -84,11 +84,8 @@ describe('assertBaselineTarget (AC-11, AC-12, INV-01)', () => {
     }
   });
 
-  it('turns away a K4 plan, which needs the key vault and the company devices, and a K3 plan', () => {
+  it('turns away a K4 plan, which needs the key vault and the company devices', () => {
     expect(() => assertBaselineTarget({ subscriptionId: 's1' }, subscription({ provisioningType: 'K4' }))).toThrow(
-      SeatPlanNotSupportedError,
-    );
-    expect(() => assertBaselineTarget({ subscriptionId: 's1' }, subscription({ provisioningType: 'K3' }))).toThrow(
       SeatPlanNotSupportedError,
     );
   });

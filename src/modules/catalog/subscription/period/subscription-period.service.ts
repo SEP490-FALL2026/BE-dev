@@ -130,7 +130,7 @@ export function endsOnOfPaidTermLines(
 /** The payment schedule of a row that has what one needs (a cycle and a start day); a row that lacks one has no payment day. */
 function scheduleOf(row: PaidTermRow): PaymentScheduleFacts | null {
   if (row.startDate === null) return null;
-  if (row.billingCycle !== 'MONTHLY' && row.billingCycle !== 'QUARTERLY' && row.billingCycle !== 'ANNUAL') return null;
+  if (row.billingCycle !== 'MONTHLY' && row.billingCycle !== 'ANNUAL') return null;
 
   return {
     subscriptionId: row.id,

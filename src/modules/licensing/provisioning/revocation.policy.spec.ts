@@ -23,7 +23,7 @@ import {
 
 const TODAY = '2026-10-24';
 const STARTED = '2026-01-05';
-const context = (type: 'K1' | 'K2' | 'K3' | 'K4' | 'K5', startsOn = STARTED) => ({ type, startsOn, today: TODAY });
+const context = (type: 'K1' | 'K2' | 'K4' | 'K5', startsOn = STARTED) => ({ type, startsOn, today: TODAY });
 const problemOf = (run: () => unknown): string | null => {
   try {
     run();
@@ -58,10 +58,6 @@ describe('which seat may be revoked (US-07-05 AC-8, US-03-04 AC-17)', () => {
     expect(problemOf(() => assertRevocable({ ...personalOpen, provisioningType }))).toBeNull();
   });
 
-  it('refuses a seat of K3, which has no revocation', () => {
-    expect(problemOf(() => assertRevocable({ ...personalOpen, provisioningType: 'K3' }))).toBe('TYPE_NOT_SUPPORTED');
-  });
-
   it('refuses a service account, whoever answers for it and whatever its kind', () => {
     expect(problemOf(() => assertRevocable({ ...personalOpen, kind: 'SERVICE' }))).toBe(
       'ASSIGNMENT_IS_SERVICE_ACCOUNT',
@@ -72,11 +68,11 @@ describe('which seat may be revoked (US-07-05 AC-8, US-03-04 AC-17)', () => {
     expect(problemOf(() => assertRevocable({ ...personalOpen, open: false }))).toBe('NOT_OPEN');
   });
 
-  it('judges in the order: a service account first, then an open seat, then the kind', () => {
-    expect(problemOf(() => assertRevocable({ kind: 'SERVICE', open: false, provisioningType: 'K3' }))).toBe(
+  it('judges in the order: a service account first, then an open seat', () => {
+    expect(problemOf(() => assertRevocable({ kind: 'SERVICE', open: false, provisioningType: 'K4' }))).toBe(
       'ASSIGNMENT_IS_SERVICE_ACCOUNT',
     );
-    expect(problemOf(() => assertRevocable({ kind: 'PERSONAL', open: false, provisioningType: 'K3' }))).toBe(
+    expect(problemOf(() => assertRevocable({ kind: 'PERSONAL', open: false, provisioningType: 'K4' }))).toBe(
       'NOT_OPEN',
     );
   });
@@ -97,12 +93,11 @@ describe('which seat may be revoked (US-07-05 AC-8, US-03-04 AC-17)', () => {
 });
 
 describe('how a revocation is completed, by kind (US-07-05 AC-1, AC-4, AC-5, AC-8)', () => {
-  it('has one way for K1, K4 and K5, two for K2, and none for K3', () => {
+  it('has one way for K1, K4 and K5, two for K2', () => {
     expect(completionsFor('K1')).toEqual(['RENEWAL_CANCELLED']);
     expect(completionsFor('K2')).toEqual(['ACCOUNT_REMOVED', 'ALREADY_GONE']);
     expect(completionsFor('K4')).toEqual(['KEY_DEACTIVATED']);
     expect(completionsFor('K5')).toEqual(['OFF_SYSTEM_REVOKED']);
-    expect(completionsFor('K3')).toEqual([]);
   });
 
   it.each([
@@ -111,7 +106,6 @@ describe('how a revocation is completed, by kind (US-07-05 AC-1, AC-4, AC-5, AC-
     ['K2', 'RENEWAL_CANCELLED'],
     ['K1', 'ACCOUNT_REMOVED'],
     ['K1', 'ALREADY_GONE'],
-    ['K3', 'ACCOUNT_REMOVED'],
     ['K4', 'OFF_SYSTEM_REVOKED'],
     ['K2', 'KEY_DEACTIVATED'],
   ] as const)('refuses %s completed as %s', (type, completion) => {
@@ -364,7 +358,6 @@ describe('the card of a revocation (US-07-05 AC-1, AC-5, AC-8)', () => {
       'REVOKE_IN_INTERNAL_SOFTWARE',
       'CONFIRM_WITH_EVIDENCE',
     ]);
-    expect(stepsFor('K3', 'a@x.vn', 'REVOKE')).toEqual([]);
     expect(stepsFor('K4', 'a@x.vn', 'REVOKE').map((step) => step.code)).toEqual([
       'DEACTIVATE_KEY_ON_DEVICE',
       'CONFIRM_WITH_EVIDENCE',

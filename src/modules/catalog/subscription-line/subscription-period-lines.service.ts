@@ -277,7 +277,7 @@ export class SubscriptionPeriodLinesService {
       id: string;
       planId: string;
       planProvisioningType: string;
-      kind: 'TERM' | 'PERPETUAL';
+      kind: 'TERM';
       workspace: { id: string; name: string } | null;
       startDate: BusinessDate | null;
       purchasedQuantity: number | null;

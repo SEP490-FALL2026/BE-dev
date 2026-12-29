@@ -1,6 +1,6 @@
 import type { CommitmentToRelease, RightToRevoke } from './departure-impact.types';
 
-/** K1, K2, K4 (the key goes back to the store) and K5 have a revocation; K3 does not, so a task cannot be made for it. */
+/** K1, K2, K4 (the key goes back to the store) and K5 have a revocation. */
 export const isRevocableType = (provisioningType: string): boolean =>
   provisioningType === 'K1' || provisioningType === 'K2' || provisioningType === 'K4' || provisioningType === 'K5';
 

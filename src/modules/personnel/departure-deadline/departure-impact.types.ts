@@ -6,7 +6,7 @@ export interface RightToRevoke {
   application: { id: string; name: string };
   plan: { id: string; name: string };
   provisioningType: string;
-  /** A task can take the seat away (K1, K2, K4, K5); K3 has no revocation yet. */
+  /** A task can take the seat away (K1, K2, K4, K5). */
   revocable: boolean;
   revocationNote: string | null;
   /** A task of the queue already works on taking it away. */

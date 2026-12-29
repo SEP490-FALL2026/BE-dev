@@ -8,7 +8,7 @@ import type { RuleSkipDetail } from '../rule-run/rule-run-skip-detail.json';
 import type { SkipGate } from '../rule-run/rule-run.repo';
 
 type Pricing = 'PER_SEAT' | 'FLAT_RATE' | 'CONCURRENT' | 'CONSUMPTION' | 'PER_HOST' | null;
-type Kind = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+type Kind = 'K1' | 'K2' | 'K4' | 'K5';
 type KeyBinding = 'ACCOUNT' | 'DEVICE_KEY' | 'DEVICE_BUNDLED' | null;
 
 /** A subscription or license lot that grants seats/keys today, as Gate 1 of `G1` reads it. */
@@ -62,7 +62,7 @@ export const isUsageRuleEligibleSeat = (seat: {
 
 /**
  * `G1` (`US-10-01` AC-1, AC-7..9; `K-A10`): includes `K2` `PER_SEAT` subscriptions and `K4` `ACCOUNT` lots (`countsTowardVacantCost = false`).
- * `K4` `DEVICE_KEY`/`DEVICE_BUNDLED`, `K1`, `K3`, and non-`PER_SEAT` legacy plans are excluded (`OUT_OF_SCOPE`).
+ * `K4` `DEVICE_KEY`/`DEVICE_BUNDLED`, `K1`, and non-`PER_SEAT` legacy plans are excluded (`OUT_OF_SCOPE`).
  */
 export function decideG1(vacancy: VacancyFacts | null, open: Pick<GhostSeatRecord, 'freeSeats'> | null): G1Decision {
   const close = (reason: GhostSeatCloseReason): G1Step => (open ? { kind: 'CLOSE', reason } : { kind: 'NONE' });

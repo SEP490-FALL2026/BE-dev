@@ -243,16 +243,13 @@ const rightSchema = z.strictObject({
   assignmentId: z.uuid(),
   application: z.strictObject({ id: z.uuid(), name: z.string() }),
   plan: z.strictObject({ id: z.uuid(), name: z.string() }),
-  provisioningType: z.enum(['K1', 'K2', 'K3', 'K4', 'K5']).meta({
-    description:
-      'K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read.',
-  }),
+  provisioningType: z.enum(['K1', 'K2', 'K4', 'K5']),
   /** What to do before the right is taken away, from the plan. */
   revocationNote: z.string().nullable(),
   grantReason: z.string().nullable(),
   effectiveFrom: z.string(),
   validUntil: z.string().nullable(),
-  /** A task can take it away: false only for K3 (SSO/SCIM), which is specified and has no revocation; K4 is revoked and its key goes back to the store. */
+  /** A task can take it away. Always true for the kinds in use. A revoked K4 key goes back to the store. */
   revocable: z.boolean(),
   revocation: z
     .strictObject({

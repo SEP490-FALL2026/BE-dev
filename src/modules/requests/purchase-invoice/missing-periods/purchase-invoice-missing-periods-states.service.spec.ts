@@ -161,7 +161,7 @@ function buildService(world: World) {
           billingCycle: s.billingCycle,
           purchasedQuantity: 10,
           monthlyPriceMinor: 100000n,
-          cycleMonths: s.billingCycle === 'MONTHLY' ? 1 : s.billingCycle === 'QUARTERLY' ? 3 : 12,
+          cycleMonths: s.billingCycle === 'MONTHLY' ? 1 : 12,
           startDate: s.startDate,
           endDate: s.endDate,
           endExclusive: null,

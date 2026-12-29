@@ -6,7 +6,6 @@ import {
   ProvisioningSubscriptionError,
   ProvisioningTaskNotManualError,
   ProvisioningTaskStateError,
-  ProvisioningTypeNotSupportedError,
 } from '../public/licensing.errors';
 import {
   ProvisioningItAdminRequiredError,
@@ -36,7 +35,7 @@ const CONFIRM: TaskStep = { code: 'CONFIRM_WITH_EVIDENCE' };
 
 /**
  * The steps of the card of a manual task, by the kind of provisioning of the plan (`US-07-02` AC-4, `US-07-01` AC-7,
- * AC-8). K3 is only specified and has no card. A K2 step names no identity but "whoever does the work": the account that
+ * AC-8). A K2 step names no identity but "whoever does the work": the account that
  * administers the workspace is that IT Admin's own, never shared (`QĐ-77d`).
  */
 export function stepsFor(
@@ -54,15 +53,13 @@ export function stepsFor(
       return [{ code: 'OPEN_KEY_STORE' }, { code: 'ASSIGN_KEY_WITH_COMPANY_DEVICE' }, CONFIRM];
     case 'K5':
       return [{ code: 'GRANT_IN_INTERNAL_SOFTWARE', accountIdentifier }, CONFIRM];
-    case 'K3':
-      return [];
   }
 }
 
 /**
  * The steps of the card of a revocation (`US-07-05`): K1 cancels the renewal at the provider and records what is known of the
  * access, K2 removes the member under the name of the IT Admin who works (`QĐ-77d`), K4 deactivates the key on the device it was used
- * on (the key goes back to the store, `QĐ-103d`), K5 revokes in the internal software. K3 is specified only: it has no card.
+ * on (the key goes back to the store, `QĐ-103d`), K5 revokes in the internal software.
  */
 function revocationStepsFor(type: ProvisioningKind): TaskStep[] {
   switch (type) {
@@ -103,11 +100,6 @@ export function doneWhenFor(type: ProvisioningKind, taskKind: ProvisioningTaskKi
     default:
       return 'CONFIRMED_WITH_EVIDENCE';
   }
-}
-
-/** K3 is specified only (`RB-4`): it is not granted. K4 is granted from the key pool of the plan (`QĐ-103d`). */
-export function assertGrantableType(type: ProvisioningKind): void {
-  if (type === 'K3') throw new ProvisioningTypeNotSupportedError(type);
 }
 
 /**

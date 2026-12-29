@@ -15,7 +15,7 @@ export type PlanSwitchOutcome = 'REVOKE_AFTER_GRANT' | 'NOTHING_TO_REVOKE' | 'NO
 export interface PlanSwitchRawView {
   fromAssignmentId: string;
   fromPlan: { id: string; name: string };
-  fromProvisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  fromProvisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   fromMonthlyPrice: { amountMinor: bigint; currency: string } | null;
   fromPaidThroughOn: BusinessDate | null;
   outcome: PlanSwitchOutcome | null;
@@ -114,7 +114,7 @@ export class AccessRequestViewFactsService {
     quote: Awaited<ReturnType<CatalogApi['getPlanPrice']>>,
   ): { amountMinor: bigint; currency: string } | null {
     if (!quote || quote.kind !== 'RECURRING' || !quote.unitPrice) return null;
-    const divisor = quote.billingCycle === 'ANNUAL' ? 12n : quote.billingCycle === 'QUARTERLY' ? 3n : 1n;
+    const divisor = quote.billingCycle === 'ANNUAL' ? 12n : 1n;
     return { amountMinor: quote.unitPrice.amountMinor / divisor, currency: quote.unitPrice.currency };
   }
 

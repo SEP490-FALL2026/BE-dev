@@ -11,7 +11,6 @@ import {
   PlanPricingModelRequiredError,
   PlanPrimaryOwnerNotListedError,
   PlanProvisioningTypeMismatchError,
-  PlanProvisioningTypeNotSupportedError,
   PlanReferenceCommitmentNotApplicableError,
   PlanReferencePriceNotApplicableError,
   PlanReferencePriceNotVndError,
@@ -70,12 +69,11 @@ export interface PlanShape {
 }
 
 /**
- * The rules a plan must meet whatever its fields are, in a fixed order: K3 is not declarable yet; an internal application
+ * The rules a plan must meet whatever its fields are, in a fixed order: an internal application
  * has K5 plans only and K5 belongs to no other; K1 and K2 name a pricing model, K4 may have none (it is bought once, `B-5`) and
  * K5 has none; K1, K2 and K4 name a control level; the data-loss flag needs the note that says what is lost. Throws the first one that fails.
  */
 export function assertPlanShape(plan: PlanShape): void {
-  if (plan.provisioningType === 'K3') throw new PlanProvisioningTypeNotSupportedError();
   if ((plan.applicationKind === 'INTERNAL') !== (plan.provisioningType === 'K5')) {
     throw new PlanProvisioningTypeMismatchError();
   }
@@ -89,7 +87,7 @@ export function assertPlanShape(plan: PlanShape): void {
 
 /**
  * How a plan is priced, from the kind of provisioning (`B-5`, `QĐ-111f`): the IT Admin is not asked. K1 and K2 are bought per seat; K4 is
- * bought once (the model has no value for that, and its subscriptions are perpetual purchases); K5 has no price. K3 cannot be declared yet.
+ * bought once with license lots. K5 has no price.
  */
 export function derivedPricingModel(type: ProvisioningType): PricingModel | null {
   return type === 'K1' || type === 'K2' ? 'PER_SEAT' : null;
@@ -189,7 +187,7 @@ export function assertReferencePriceKind(type: ProvisioningType): void {
  */
 export function referencePriceOnKindChange(from: ProvisioningType, to: ProvisioningType): 'KEEP' | 'CLEAR' {
   if (from === to) return 'KEEP';
-  if (to === 'K5' || to === 'K3') return 'CLEAR';
+  if (to === 'K5') return 'CLEAR';
 
   return (from === 'K4') !== (to === 'K4') ? 'CLEAR' : 'KEEP';
 }

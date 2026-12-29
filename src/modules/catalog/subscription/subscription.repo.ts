@@ -397,7 +397,7 @@ export class SubscriptionRepo {
     planIds: readonly string[],
     today: BusinessDate,
     tx?: DbTx,
-  ): Promise<Map<string, 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>> {
+  ): Promise<Map<string, 'MONTHLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>> {
     return findPricedCyclesInDb(tx ?? this.prisma, planIds, today);
   }
 

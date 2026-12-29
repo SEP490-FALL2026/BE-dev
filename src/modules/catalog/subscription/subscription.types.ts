@@ -1,9 +1,9 @@
 import type { BusinessDate } from '../../../core/business-date';
 
-export type SubscriptionKind = 'TERM' | 'PERPETUAL';
+export type SubscriptionKind = 'TERM';
 export type SubscriptionStatus = 'DRAFT' | 'ACTIVE';
 /** What the database can hold; a new write takes only `MONTHLY` and `ANNUAL` (`SUBSCRIPTION.BILLING_CYCLE_UNSUPPORTED`). */
-export type BillingCycle = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+export type BillingCycle = 'MONTHLY' | 'ANNUAL' | 'OTHER';
 export type DeclarableBillingCycle = 'MONTHLY' | 'ANNUAL';
 export type PriceRateSource = 'MANUAL' | 'SAME_CURRENCY';
 export type NoticeSource = 'DECLARED' | 'INFERRED_UNCONFIRMED' | 'BY_END_DATE' | 'MISSING' | 'NOT_APPLICABLE';
@@ -13,7 +13,7 @@ export type MissingItem = 'QUANTITY' | 'START_DATE' | 'BILLING_CYCLE' | 'UNIT_PR
 export type SubscriptionWarning = 'NO_ALERT_ANCHOR' | 'RESPONSIBLE_MISSING' | 'BILLING_CYCLE_LEGACY' | 'SHOULD_MERGE';
 export type PlanPricingModel = 'PER_SEAT' | 'FLAT_RATE' | 'CONCURRENT' | 'CONSUMPTION' | 'PER_HOST';
 export type ApplicationKind = 'SAAS' | 'LICENSED' | 'INTERNAL';
-export type ProvisioningType = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+export type ProvisioningType = 'K1' | 'K2' | 'K4' | 'K5';
 /** How a K4 plan is bound once bought (a copy of the plan capability's type, which this one does not import). */
 export type PlanKeyBinding = 'ACCOUNT' | 'DEVICE_KEY' | 'DEVICE_BUNDLED';
 

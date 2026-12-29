@@ -66,13 +66,9 @@ describe('when a seat may be returned (US-05-13)', () => {
   it('gives the first reason it cannot, in the order a person should learn it', () => {
     expect(checkReturnable({ ...returnable, open: false, kind: 'SERVICE', provisioningType: 'K4' })).toBe('NOT_OPEN');
     expect(checkReturnable({ ...returnable, kind: 'SERVICE', provisioningType: 'K4' })).toBe('SERVICE_ACCOUNT');
-    expect(checkReturnable({ ...returnable, provisioningType: 'K3', grant: 'NOT_COMPLETED' })).toBe(
-      'PLAN_NOT_SUPPORTED',
-    );
     expect(checkReturnable({ ...returnable, provisioningType: 'K4', grant: 'NOT_COMPLETED' })).toBe(
       'GRANT_NOT_COMPLETED',
     );
-    expect(checkReturnable({ ...returnable, provisioningType: 'K3' })).toBe('PLAN_NOT_SUPPORTED');
     expect(checkReturnable({ ...returnable, grant: 'NOT_COMPLETED' })).toBe('GRANT_NOT_COMPLETED');
   });
 });

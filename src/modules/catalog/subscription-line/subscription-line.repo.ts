@@ -70,7 +70,7 @@ const toPeriodLockRecord = (row: PeriodLockSqlRow) => ({
   id: row.id,
   organizationId: row.organization_id,
   workspaceId: row.workspace_id,
-  kind: row.kind as 'TERM' | 'PERPETUAL',
+  kind: row.kind as 'TERM',
   status: row.status as 'DRAFT' | 'ACTIVE',
   startDate: row.start_date ? fromDateColumn(row.start_date) : null,
   endDate: row.end_date ? fromDateColumn(row.end_date) : null,
@@ -160,7 +160,7 @@ export class SubscriptionLineRepo {
   async periodFactsOf(
     lineId: string,
     tx?: DbTx,
-  ): Promise<{ billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null; invoicedLater: boolean } | null> {
+  ): Promise<{ billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null; invoicedLater: boolean } | null> {
     const row = await (tx ?? this.prisma).subscriptionLine.findUnique({
       where: { id: lineId },
       select: { subscription: { select: { billingCycle: true, invoicedLater: true } } },

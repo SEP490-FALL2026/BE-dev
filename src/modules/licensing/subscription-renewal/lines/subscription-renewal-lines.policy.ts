@@ -315,7 +315,7 @@ export function nextPeriodDatesForAutoRenewal(
   >,
   adjustment: Pick<PeriodAdjustment, 'commitment' | 'end'>,
 ): {
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER';
   startDate: BusinessDate;
   endDate?: BusinessDate;
   renewalDate?: BusinessDate;

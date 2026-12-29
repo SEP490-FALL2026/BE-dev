@@ -28,20 +28,6 @@ export class SubscriptionPlanHasNoSubscriptionError extends Error {
   }
 }
 
-export class SubscriptionPerpetualNeedsLicensedApplicationError extends Error {
-  constructor() {
-    super('A perpetual purchase belongs to licensed software.');
-    this.name = 'SubscriptionPerpetualNeedsLicensedApplicationError';
-  }
-}
-
-export class SubscriptionPerpetualHasNoTermError extends Error {
-  constructor(readonly fields: string[]) {
-    super('A perpetual purchase has no end date, renewal, notice, billing cycle, auto renewal or mid-term reduction.');
-    this.name = 'SubscriptionPerpetualHasNoTermError';
-  }
-}
-
 export class SubscriptionDatesInvalidError extends Error {
   constructor(readonly reason: string) {
     super('The dates are not in order.');
@@ -90,13 +76,6 @@ export class SubscriptionCommitmentTermRequiredError extends Error {
 }
 
 /** A perpetual purchase commits to no term (`QĐ-103e`). */
-export class SubscriptionCommitmentTermNotAllowedError extends Error {
-  constructor() {
-    super('A perpetual purchase commits to no term.');
-    this.name = 'SubscriptionCommitmentTermNotAllowedError';
-  }
-}
-
 /** A K1 plan is bought for one month at a time and paid by the month (R-E01). */
 export class SubscriptionK1MonthlyOnlyError extends Error {
   constructor() {

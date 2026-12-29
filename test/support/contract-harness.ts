@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { insertLegacySubscription } from './builders/legacy-subscription.builder';
 import type { ApiAccount } from './api-accounts';
 import { declareApplication, declarePlan, declareSubscription } from './builders/catalog.builder';
 import { DocumentHarness } from './document-harness';
@@ -61,7 +62,7 @@ export class ContractHarness extends DocumentHarness {
 
   /**
    * A subscription of a new application of the vendor named (the vendor is made once for the name), of a plan of the kind of provisioning
-   * given: its id and the id of the vendor. A K4 plan is of licensed software and a purchase for good (unless the application is given).
+   * given: its id and the id of the vendor. A K4 plan is of licensed software and has a historical term fixture.
    */
   async subscriptionOfVendor(
     vendorName: string,
@@ -86,14 +87,18 @@ export class ContractHarness extends DocumentHarness {
       pricingModel: 'PER_SEAT',
       controlLevel: 'FULL',
     });
-    const subscriptionId = await declareSubscription(this.ctx, token, {
+    const term = {
       planId,
-      kind: type === 'K4' ? 'PERPETUAL' : 'TERM',
+      kind: 'TERM',
+      billingCycle: 'MONTHLY',
       unitPrice: { amount: '1000000', currency: 'VND' },
-      ...(type === 'K4' ? {} : { billingCycle: 'MONTHLY' }),
       startDate: '2026-01-05',
       purchasedQuantity: 10,
-    });
+    };
+    const subscriptionId =
+      type === 'K4'
+        ? await insertLegacySubscription(this.ctx, term, this.it1.employeeId)
+        : await declareSubscription(this.ctx, token, term);
     const { rows } = await this.ctx.sql.query<{ vendor_id: string }>(
       `SELECT vendor_id FROM applications WHERE id = $1`,
       [applicationId],

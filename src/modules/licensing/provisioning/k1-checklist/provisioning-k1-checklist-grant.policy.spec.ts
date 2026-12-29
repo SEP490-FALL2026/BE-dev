@@ -175,7 +175,7 @@ describe('planK1GrantChecklist: the checklist that completes the grant of a K1 s
   });
 
   describe('a grant of another kind of provisioning has no checklist', () => {
-    it.each<ProvisioningKind>(['K2', 'K3', 'K4', 'K5'])('%s: none to keep, and one that is sent is refused', (type) => {
+    it.each<ProvisioningKind>(['K2', 'K4', 'K5'])('%s: none to keep, and one that is sent is refused', (type) => {
       expect(plan(undefined, { type, evidence: 'ok' })).toBeNull();
       // Nothing is told of the steps: this kind of grant has none.
       const refused = refusalOf(() => plan(claimOf(), { type }));

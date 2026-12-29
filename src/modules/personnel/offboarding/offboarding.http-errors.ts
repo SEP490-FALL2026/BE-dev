@@ -179,8 +179,7 @@ export const OFFBOARDING_ERROR_EXAMPLES = {
   REVOCATION_NOT_SUPPORTED: example(
     new OffboardingRefusedError('REVOCATION_NOT_SUPPORTED', {
       assignmentId: '<assignment-id>',
-      problem: 'TYPE_NOT_SUPPORTED',
-      provisioningType: 'K3',
+      problem: 'ASSIGNMENT_IS_SERVICE_ACCOUNT',
     }),
   ),
   // One example per code in a response: the reason a caller has to act on (`D-S28`); `NO_OPEN_PLACEMENT` is in the descriptions.

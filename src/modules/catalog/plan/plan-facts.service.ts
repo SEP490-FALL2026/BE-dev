@@ -168,7 +168,7 @@ export class PlanFactsService implements ApplicationPlans {
   plansOfApplication(
     applicationId: string,
     tx?: DbTx,
-  ): Promise<{ id: string; name: string; provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5' }[]> {
+  ): Promise<{ id: string; name: string; provisioningType: 'K1' | 'K2' | 'K4' | 'K5' }[]> {
     return this.plans.findOfApplication(applicationId, tx);
   }
 

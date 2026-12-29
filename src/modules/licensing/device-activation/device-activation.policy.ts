@@ -31,7 +31,7 @@ export interface OpenActivationFacts {
   keyExists: boolean;
   keyPlanId: string | null;
   planId: string;
-  purchaseKind: string | null;
+  hasLot: boolean;
   purchaseStatus: string | null;
   keyWithdrawn: boolean;
   freeLicenseCount: number;
@@ -53,7 +53,7 @@ function judgeDeviceKeyOpen(facts: OpenActivationFacts): OpenActivationVerdict {
   if (facts.licenseKeyId === null) return 'KEY_REQUIRED';
   if (!facts.keyExists) return 'KEY_NOT_FOUND';
   if (facts.keyPlanId !== facts.planId) return 'KEY_NOT_OF_PLAN';
-  if (facts.purchaseKind !== 'PERPETUAL' || facts.purchaseStatus !== 'ACTIVE') return 'PURCHASE_NOT_ACTIVE';
+  if (!facts.hasLot || facts.purchaseStatus !== 'ACTIVE') return 'PURCHASE_NOT_ACTIVE';
   if (facts.keyWithdrawn) return 'KEY_WITHDRAWN';
   if (facts.freeLicenseCount <= 0) return 'LOT_FULL';
 

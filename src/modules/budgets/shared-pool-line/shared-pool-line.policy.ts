@@ -225,8 +225,8 @@ export function poolPeriodMonthCost(
 /** Whether a subscription record belongs in the shared-pool lines of a month (`K2` `TERM` active with seats or runs). */
 export function isEligiblePoolPeriod(record: {
   status: 'DRAFT' | 'ACTIVE';
-  kind: 'TERM' | 'PERPETUAL';
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  kind: 'TERM';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   hasSeatOrRun: boolean;
 }): boolean {
   return (

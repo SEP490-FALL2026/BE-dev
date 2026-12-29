@@ -8,12 +8,12 @@ import { DbTx } from '../../../infrastructure/database/transaction-runner';
 export interface ContractSubscriptionBrief {
   subscriptionId: string;
   status: 'DRAFT' | 'ACTIVE';
-  kind: 'TERM' | 'PERPETUAL';
+  kind: 'TERM';
   startDate: BusinessDate | null;
   endDate: BusinessDate | null;
   planId: string;
   planName: string;
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   applicationId: string;
   applicationName: string;
   logoUrl: string | null;

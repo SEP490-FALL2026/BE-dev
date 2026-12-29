@@ -198,20 +198,6 @@ describe('adjustmentPointOf: where the IT Admin adjusts a subscription before it
       expect(redAlertOf('2026-12-20', 'MONTHLY', 7)).toBeNull();
     });
   });
-
-  it('has none for a purchase made once: it has no period, so it never enters a list of what ends (a K4 key)', () => {
-    expect(
-      pointOf(
-        annual({
-          kind: 'PERPETUAL',
-          commitmentTermMonths: null,
-          billingCycle: null,
-          renewalDate: null,
-          autoRenew: false,
-        }),
-      ),
-    ).toBeNull();
-  });
 });
 
 describe('runsAPeriod: the subscriptions that have a point of adjustment at all', () => {
@@ -221,9 +207,8 @@ describe('runsAPeriod: the subscriptions that have a point of adjustment at all'
     expect(runsAPeriod(running)).toBe(true);
   });
 
-  it('is not a draft, a purchase made once, or a period a later one continues', () => {
+  it('is not a draft or a period a later one continues', () => {
     expect(runsAPeriod({ ...running, status: 'DRAFT' })).toBe(false);
-    expect(runsAPeriod({ ...running, kind: 'PERPETUAL' })).toBe(false);
     expect(runsAPeriod({ ...running, hasSuccessor: true })).toBe(false);
   });
 });

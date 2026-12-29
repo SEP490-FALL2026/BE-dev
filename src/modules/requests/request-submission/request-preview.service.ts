@@ -204,7 +204,7 @@ export class RequestPreviewService {
         prices.set(planId, null);
         continue;
       }
-      const divisor = quote.billingCycle === 'ANNUAL' ? 12n : quote.billingCycle === 'QUARTERLY' ? 3n : 1n;
+      const divisor = quote.billingCycle === 'ANNUAL' ? 12n : 1n;
       prices.set(planId, {
         amountMinor: quote.unitPrice.amountMinor / divisor,
         currency: quote.unitPrice.currency,

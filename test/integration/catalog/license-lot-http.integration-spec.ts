@@ -1,7 +1,8 @@
 import request from 'supertest';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
 import { HttpTestApp, SeededInstallation, createHttpTestApp, seedInstallation } from '../../support/http-test-app';
-import { declareApplication, declareSubscription } from '../../support/builders/catalog.builder';
+import { declareApplication } from '../../support/builders/catalog.builder';
+import { insertLegacySubscription } from '../../support/builders/legacy-subscription.builder';
 
 interface LotWire {
   id: string;
@@ -248,13 +249,25 @@ describe('the lots of licenses over HTTP (integration, real PostgreSQL)', () => 
 
   it('refuses a new lot without legacySubscriptionId on the old import route (404), and restricts legacy lots to the responsible IT Admin (403)', async () => {
     const lot = await makeLot();
-    const legacyId = await declareSubscription(ctx, it1.accessToken, {
-      planId: await plan(),
-      kind: 'PERPETUAL',
-      purchasedQuantity: 3,
-      unitPrice: { amount: '5000000', currency: 'VND' },
-      startDate: '2026-01-05',
-    });
+    const planId = await plan();
+    const legacyId = await insertLegacySubscription(
+      ctx,
+      {
+        planId,
+        kind: 'TERM',
+        billingCycle: 'MONTHLY',
+        purchasedQuantity: 3,
+        unitPrice: { amount: '5000000', currency: 'VND' },
+        startDate: '2026-01-05',
+      },
+      it1.employeeId,
+    );
+    await ctx.sql.query(
+      `INSERT INTO license_lots (id, organization_id, plan_id, purchased_on, license_count, unit_price_minor, purpose,
+                             legacy_subscription_id, responsible_it_admin_employee_id, updated_at)
+       VALUES ($1, $2, $3, '2026-01-05', 3, 5000000, 'OPENING', $1, $4, now())`,
+      [legacyId, seed.organizationId, planId, it1.employeeId],
+    );
 
     expect(
       codeOf(

@@ -1,6 +1,6 @@
 import { potentialSavingOf, type SavingFacts } from './potential-saving.policy';
 
-const price = (monthlyPriceMinor: bigint | null, billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER') => ({
+const price = (monthlyPriceMinor: bigint | null, billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER') => ({
   monthlyPriceMinor,
   currency: 'VND',
   billingCycle,
@@ -101,7 +101,7 @@ describe('the potential saving of a seat (FR-4.15, R-J09, US-10-04 AC-3, DA6-31,
       name: 'K1 stays UNKNOWN in B1 with 1 month amountAtPoint',
       input: {
         provisioningType: 'K1',
-        price: price(15n, 'QUARTERLY'),
+        price: price(15n, 'MONTHLY'),
       },
       expected: {
         monthlyAmountMinor: '15',

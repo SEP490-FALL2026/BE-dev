@@ -4,7 +4,6 @@ import { ProvisioningCompletionRouteMismatchError } from './provisioning.errors'
 const grantRoutes = {
   K1: 'personal-completion',
   K2: 'seat-completion',
-  K3: null,
   K4: 'key-completion',
   K5: 'internal-completion',
 } as const satisfies Record<ProvisioningKind, string | null>;
@@ -12,7 +11,6 @@ const grantRoutes = {
 const revocationRoutes = {
   K1: 'personal-revocation',
   K2: 'seat-revocation',
-  K3: null,
   K4: 'key-revocation',
   K5: 'internal-revocation',
 } as const satisfies Record<ProvisioningKind, string | null>;

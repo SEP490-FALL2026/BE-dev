@@ -2,7 +2,6 @@ import { fromDateColumn, type BusinessDate } from '../../../../core/business-dat
 import {
   SubscriptionBillingCycleUnsupportedError,
   SubscriptionBillingLongerThanCommitmentError,
-  SubscriptionCommitmentTermNotAllowedError,
   SubscriptionCommitmentTermRequiredError,
   SubscriptionK1MonthlyOnlyError,
   SubscriptionK4PerpetualOnlyError,
@@ -35,7 +34,7 @@ export interface PoolTermsInput {
 
 const DECLARABLE_CYCLES: readonly string[] = ['MONTHLY', 'ANNUAL'] satisfies readonly DeclarableBillingCycle[];
 
-/** A new write names only a monthly or an annual billing cycle (`Q-09`); `QUARTERLY` and `OTHER` stay readable on data written earlier. */
+/** A new write names only a monthly or an annual billing cycle (`Q-09`); OTHER remains readable for compatibility. */
 export function assertDeclarableCycle(billingCycle: string | undefined): void {
   if (billingCycle !== undefined && !DECLARABLE_CYCLES.includes(billingCycle)) {
     throw new SubscriptionBillingCycleUnsupportedError(billingCycle);
@@ -53,17 +52,11 @@ function assertTermOfKind(input: PoolTermsInput): void {
 }
 
 /**
- * The rules of the shared pool on a write (`QĐ-103e`, `QĐ-104d`(3), R-E01, R-G01), in a fixed order: a perpetual purchase commits to no
- * term; paying by the year for a commitment of one month is refused; a K1 plan is for one month and paid by the month; a term that
- * becomes active names its commitment; a K4 plan is bought once, so only a perpetual purchase is written for it (`B-5`). Throws the first that fails. Data older than the rules is not judged by a write that does not
+ * The rules of the shared pool on a write (`QĐ-103e`, `QĐ-104d`(3), R-E01, R-G01), in a fixed order: paying by the year for a commitment of one month is refused; a K1 plan is for one month and paid by the month; a term that
+ * becomes active names its commitment; a K4 plan is bought once, so purchases use license lots (`B-5`). Throws the first that fails. Data older than the rules is not judged by a write that does not
  * touch these fields: the caller says when to call this.
  */
 export function assertPoolTerms(input: PoolTermsInput): void {
-  if (input.kind === 'PERPETUAL') {
-    if (input.commitmentTermMonths !== null) throw new SubscriptionCommitmentTermNotAllowedError();
-
-    return;
-  }
   assertMembersTerms(input);
   if (input.commitmentTermMonths === 1 && input.billingCycle === 'ANNUAL') {
     throw new SubscriptionBillingLongerThanCommitmentError();
@@ -99,7 +92,7 @@ export function poolWarnings(record: {
 }): SubscriptionWarning[] {
   const warnings: SubscriptionWarning[] = [];
   if (record.status === 'ACTIVE' && record.responsibleItAdminEmployeeId === null) warnings.push('RESPONSIBLE_MISSING');
-  if (record.billingCycle === 'QUARTERLY' || record.billingCycle === 'OTHER') warnings.push('BILLING_CYCLE_LEGACY');
+  if (record.billingCycle === 'OTHER') warnings.push('BILLING_CYCLE_LEGACY');
 
   return warnings;
 }
@@ -119,7 +112,6 @@ export interface PriceSource {
 /** The months a billing cycle spans; null for a cycle that cannot be counted in months. */
 const CYCLE_MONTHS: Readonly<Record<BillingCycle, number | null>> = {
   MONTHLY: 1,
-  QUARTERLY: 3,
   ANNUAL: 12,
   OTHER: null,
 };
@@ -197,7 +189,7 @@ export function isLiveSubscription(row: LivenessFacts, today: string): boolean {
   if (row.status === 'DRAFT') return true;
   if (row.renewed) return false;
 
-  return row.kind === 'PERPETUAL' || row.endDate === null || row.endDate >= today;
+  return row.endDate === null || row.endDate >= today;
 }
 
 const workspacePlanKey = (workspaceId: string | null | undefined, planId: string): string =>

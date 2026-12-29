@@ -16,7 +16,6 @@ import { calendarMonthsIn, monthsBeginningIn } from '../../../core/term-limit';
 
 const CYCLE_MONTHS: Readonly<Record<Exclude<BillingCycleCode, 'OTHER'>, number>> = {
   MONTHLY: 1,
-  QUARTERLY: 3,
   ANNUAL: 12,
 };
 
@@ -24,7 +23,7 @@ export interface PricingInput {
   /** Pricing model: RECURRING (monthly/yearly) or ONE_TIME (perpetual license or key, `QĐ-106d`). */
   kind: 'RECURRING' | 'ONE_TIME';
   /** Plan provisioning type (`K2` counts calendar months; `K1` and others keep rolling months). */
-  provisioningType?: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType?: 'K1' | 'K2' | 'K4' | 'K5';
   /** The unit price per person per billing period of the plan; null when the plan has no priced subscription. */
   unitPrice: Money | null;
   /** Monthly price per seat in dong from `monthly_unit_price_minor` (or plan reference); avoids re-dividing `unitPrice`. */
@@ -94,7 +93,7 @@ export function monthlyPriceOf(price: {
 
 function isAnnualFirstPurchaseCommitment(price: {
   billingCycle: BillingCycleCode | null;
-  provisioningType?: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType?: 'K1' | 'K2' | 'K4' | 'K5';
   referenceCommitmentMonths?: 1 | 12 | null;
 }): boolean {
   if (price.provisioningType === 'K2') return (price.referenceCommitmentMonths ?? 12) === 12;
@@ -113,7 +112,7 @@ export function annualVendorAmountOf(price: {
   unitPrice: Money;
   monthlyPriceMinor?: bigint | null;
   billingCycle: BillingCycleCode | null;
-  provisioningType?: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType?: 'K1' | 'K2' | 'K4' | 'K5';
   referenceCommitmentMonths?: 1 | 12 | null;
   firstPurchaseOnly?: boolean;
 }): Money | null {
@@ -269,7 +268,7 @@ function recurringAmountOf(
 export interface RequestPriceInput extends Pick<PricingInput, 'beneficiaries' | 'checkDate' | 'endDate' | 'from'> {
   planId: string;
   free: boolean;
-  provisioningType?: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType?: 'K1' | 'K2' | 'K4' | 'K5';
   /**
    * The last day of the right of each person it is for, when they do not all end on the same day: a person with a term is cut at the end of
    * the contract, the others are not (R-38). Seats that end on the same day cost the same, so each end is counted once. When given,
@@ -285,7 +284,7 @@ export interface RequestPriceInput extends Pick<PricingInput, 'beneficiaries' | 
 
 export interface RequestPlanPrice {
   kind: 'RECURRING' | 'ONE_TIME';
-  provisioningType?: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType?: 'K1' | 'K2' | 'K4' | 'K5';
   unitPrice: Money;
   monthlyPriceMinor?: bigint | null;
   billingCycle: BillingCycleCode;

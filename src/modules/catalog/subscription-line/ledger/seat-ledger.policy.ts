@@ -3,7 +3,7 @@ import { nthWorkingDayFrom, type NonWorkingDates } from '../../../../core/workin
 import type { SeatInvoiceObligation } from '../purchase/seat-purchase.types';
 import { SeatLedgerEffectiveInClosedMonthError } from '../subscription-line.errors';
 
-export type LedgerBillingCycle = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+export type LedgerBillingCycle = 'MONTHLY' | 'ANNUAL' | 'OTHER';
 import { SeatLedgerInvalidEntryError } from './seat-ledger.errors';
 import type { NewSeatChange } from './seat-ledger.types';
 

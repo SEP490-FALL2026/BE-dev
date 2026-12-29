@@ -18,7 +18,7 @@ import { PurchaseNotAllowedError } from '../../shared-pool/shared-pool.errors';
  * the department of whoever holds it. A personal seat is the beneficiary's, under a company account; a service account (`US-05-21`) is
  * answered for by a person of the department that owns it, under the identifier the IT Admin enters. The seat goes only on a subscription of
  * the plan: the one the IT Admin names or, when none is named, the one the shared pool of the plan gives (`BR-MF1-09`), whoever owns it. Throws ProvisioningItAdminRequiredError,
- * GrantRequestRefusedError, SeatTargetNotFoundError, ProvisioningTypeNotSupportedError, ProvisioningSubscriptionError,
+ * GrantRequestRefusedError, SeatTargetNotFoundError, ProvisioningSubscriptionError,
  * SeatQuantityUnknownError, EmployeeNotFoundError, ProvisioningBeneficiaryDepartedError, ProvisioningBeneficiaryNotStartedError,
  * ProvisioningPersonalAccountError, ProvisioningAccountIdentifierRequiredError, ProvisioningResponsibleNotInDepartmentError,
  * ProvisioningResponsibleInvalidError and AssignmentConflictError.

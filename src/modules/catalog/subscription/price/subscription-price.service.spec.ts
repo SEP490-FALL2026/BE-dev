@@ -15,43 +15,40 @@ const DAY_OF_ORGANIZATION = { businessToday: jest.fn().mockResolvedValue('2026-1
 
 describe('BR-MF1-06 shared catalog price facts', () => {
   it.each([
-    ['TERM', 'RECURRING', 100n],
-    ['PERPETUAL', 'ONE_TIME', null],
-  ] as const)(
-    'maps %s once for API and worker price readers',
-    async (subscriptionKind, kind, monthlyUnitPriceMinor) => {
-      const findPricedOfPlan = jest.fn().mockResolvedValue({
-        subscriptionKind,
-        provisioningType: subscriptionKind === 'PERPETUAL' ? 'K4' : 'K2',
-        referenceCommitmentMonths: null,
-        unitPriceMinor: 100n,
-        monthlyUnitPriceMinor,
-        currency: 'VND',
-        reporting: { amountMinor: 4n, currency: 'USD' },
-        billingCycle: 'MONTHLY',
-        allowsMidTermReduction: false,
-      });
-      const service = new SubscriptionPriceService(
-        { findPricedOfPlan } as unknown as SubscriptionRepo,
-        { findPlanProvisioningType: jest.fn().mockResolvedValue('K2') } as unknown as PlanReferencePriceRepo,
-        noLotStock(),
-        DAY_OF_ORGANIZATION,
-      );
-      const tx = {} as DbTx;
-      expect(await service.priceOfPlan('plan', tx)).toEqual({
-        kind,
-        provisioningType: subscriptionKind === 'PERPETUAL' ? 'K4' : 'K2',
-        referenceCommitmentMonths: null,
-        unitPrice: { amountMinor: 100n, currency: 'VND' },
-        reportingUnitPrice: { amountMinor: 4n, currency: 'USD' },
-        monthlyPriceMinor: monthlyUnitPriceMinor,
-        billingCycle: 'MONTHLY',
-        allowsMidTermReduction: false,
-        source: 'SUBSCRIPTION',
-      });
-      expect(findPricedOfPlan).toHaveBeenCalledWith('plan', '2026-11-29', tx, undefined);
-    },
-  );
+    ['RECURRING', 'RECURRING', 100n],
+    ['ONE_TIME', 'ONE_TIME', null],
+  ] as const)('maps %s once for API and worker price readers', async (priceKind, kind, monthlyUnitPriceMinor) => {
+    const findPricedOfPlan = jest.fn().mockResolvedValue({
+      priceKind,
+      provisioningType: priceKind === 'ONE_TIME' ? 'K4' : 'K2',
+      referenceCommitmentMonths: null,
+      unitPriceMinor: 100n,
+      monthlyUnitPriceMinor,
+      currency: 'VND',
+      reporting: { amountMinor: 4n, currency: 'USD' },
+      billingCycle: 'MONTHLY',
+      allowsMidTermReduction: false,
+    });
+    const service = new SubscriptionPriceService(
+      { findPricedOfPlan } as unknown as SubscriptionRepo,
+      { findPlanProvisioningType: jest.fn().mockResolvedValue('K2') } as unknown as PlanReferencePriceRepo,
+      noLotStock(),
+      DAY_OF_ORGANIZATION,
+    );
+    const tx = {} as DbTx;
+    expect(await service.priceOfPlan('plan', tx)).toEqual({
+      kind,
+      provisioningType: priceKind === 'ONE_TIME' ? 'K4' : 'K2',
+      referenceCommitmentMonths: null,
+      unitPrice: { amountMinor: 100n, currency: 'VND' },
+      reportingUnitPrice: { amountMinor: 4n, currency: 'USD' },
+      monthlyPriceMinor: monthlyUnitPriceMinor,
+      billingCycle: 'MONTHLY',
+      allowsMidTermReduction: false,
+      source: 'SUBSCRIPTION',
+    });
+    expect(findPricedOfPlan).toHaveBeenCalledWith('plan', '2026-11-29', tx, undefined);
+  });
 
   it('keeps an absent price absent when the plan has no reference price either', async () => {
     const service = new SubscriptionPriceService(
@@ -72,7 +69,7 @@ describe('BR-MF1-06 shared catalog price facts', () => {
       const service = new SubscriptionPriceService(
         {
           findPricedOfPlan: jest.fn().mockResolvedValue({
-            subscriptionKind: 'TERM',
+            priceKind: 'RECURRING',
             unitPriceMinor: 700n,
             currency: 'VND',
             reporting: null,

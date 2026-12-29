@@ -99,7 +99,7 @@ export interface BeneficiaryGonePreview {
 /**
  * The old rights of a person whose transfer has taken effect (`QĐ-111bg`, MF3-B.3): the money held for each of them by the department they
  * left goes back by the day, from the day the transfer takes effect, once. `rights` are the personal rights the person held then; a kind whose
- * price is not by the month (K3, K4, K5) gives nothing back.
+ * price is not by the month (K4, K5) gives nothing back.
  */
 export interface TransferReleaseInput {
   transferId: string;

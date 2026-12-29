@@ -1,7 +1,7 @@
 import type { BusinessDate } from '../../../core/business-date';
 import type { Money } from '../../../core/money/money';
 
-export type QuoteCycle = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
+export type QuoteCycle = 'MONTHLY' | 'ANNUAL';
 
 export interface Quote {
   /** The price before tax of one person for one billing cycle, in dong (`QĐ-111an`). */

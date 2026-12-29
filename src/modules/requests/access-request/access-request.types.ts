@@ -1,7 +1,7 @@
 import type { Money } from '../../../core/money/money';
 import type { BusinessDate } from '../../../core/business-date';
 import type { AccessRequestBranchCode, RequestPolicy, RequestStepState } from './access-request.policy';
-export type BillingCycleCode = 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+export type BillingCycleCode = 'MONTHLY' | 'ANNUAL' | 'OTHER';
 export type MissingPriceReason = 'NO_PRICED_SUBSCRIPTION' | 'CYCLE_UNKNOWN' | 'AMOUNT_TOO_LARGE' | 'AWAITING_QUOTE';
 import type { WaitingReason } from './routing.policy';
 

@@ -155,7 +155,7 @@ export interface AssignmentListFilter {
   take: number;
 }
 
-export type ProvisioningKind = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+export type ProvisioningKind = 'K1' | 'K2' | 'K4' | 'K5';
 export type ProvisioningTaskKind = 'GRANT' | 'REVOKE' | 'EXTEND';
 export type ProvisioningChannel = 'MANUAL' | 'CONNECTOR';
 export type ProvisioningTaskStatus =

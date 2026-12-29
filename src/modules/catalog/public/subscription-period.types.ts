@@ -42,18 +42,18 @@ export interface RenewalPeriodFacts {
   applicationKind: 'SAAS' | 'LICENSED' | 'INTERNAL';
   /** The IT Admin who answers for the subscription; null when it names none (`QĐ-103v`(4)). */
   responsibleItAdminEmployeeId: string | null;
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   /** The months the purchase commits to (`QĐ-103e`); null when none is declared. */
   commitmentTermMonths: 1 | 12 | null;
   /** The least number of seats the vendor sells, when it says one (`QĐ-103e`). */
   vendorMinimumSeats: number | null;
   /** The subscription that prices its plan when there are several of it. */
   isPrimaryForPlan: boolean;
-  kind: 'TERM' | 'PERPETUAL';
+  kind: 'TERM';
   status: 'DRAFT' | 'ACTIVE';
   purchasedQuantity: number | null;
   unitPrice: { amountMinor: bigint; currency: string } | null;
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null;
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null;
   startDate: BusinessDate | null;
   endDate: BusinessDate | null;
   renewalDate: BusinessDate | null;
@@ -118,7 +118,7 @@ export interface NextPeriodInput {
   renewalId?: string;
   autoRecorded?: boolean;
   recordedByEmployeeId?: string | null;
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER';
   startDate: BusinessDate;
   endDate?: BusinessDate;
   renewalDate?: BusinessDate;
@@ -151,7 +151,7 @@ export interface PaymentScheduleFacts {
   planId: string;
   /** The IT Admin who answers for the subscription and submits its renewal invoices; null when it names none. */
   responsibleItAdminEmployeeId: string | null;
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL';
+  billingCycle: 'MONTHLY' | 'ANNUAL';
   startDate: BusinessDate;
   endDate: BusinessDate | null;
   renewalDate: BusinessDate | null;
@@ -173,11 +173,11 @@ export interface SubscriptionPurchaseFacts {
   planId: string;
   /** The IT Admin who answers for the subscription; null when it names none (`QĐ-103v`(4)). */
   responsibleItAdminEmployeeId: string | null;
-  kind: 'TERM' | 'PERPETUAL';
+  kind: 'TERM';
   status: 'DRAFT' | 'ACTIVE';
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   commitmentTermMonths: 1 | 12 | null;
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null;
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null;
   purchasedQuantity: number | null;
   /** What one seat costs a month in dong from `monthly_unit_price_minor`; null when unset or non-periodic. */
   monthlyPriceMinor: bigint | null;

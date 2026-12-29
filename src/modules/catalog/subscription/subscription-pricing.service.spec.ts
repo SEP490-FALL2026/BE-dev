@@ -236,13 +236,13 @@ describe('SubscriptionFactsService.priceOfSubscription (B2-R7)', () => {
     });
   });
 
-  it('falls back to subscription price columns when no line exists (historical / PERPETUAL)', async () => {
+  it('falls back to subscription price columns when no line exists (historical term)', async () => {
     const subscriptions = {
       find: jest.fn().mockResolvedValue({
         id: 'sub-legacy',
         planId: 'plan-k4',
-        kind: 'PERPETUAL',
-        billingCycle: null,
+        kind: 'TERM',
+        billingCycle: 'ANNUAL',
         unitPrice: { amountMinor: 12_000_000n, currency: 'VND', recordedOn: '2026-01-05' },
         monthlyUnitPriceMinor: null,
         priceSnapshot: { reportingMinor: 12_000_000n, reportingCurrency: 'VND' },
@@ -263,11 +263,11 @@ describe('SubscriptionFactsService.priceOfSubscription (B2-R7)', () => {
 
     const price = await service.priceOfSubscription('sub-legacy');
     expect(price).toEqual({
-      kind: 'ONE_TIME',
+      kind: 'RECURRING',
       unitPrice: { amountMinor: 12_000_000n, currency: 'VND' },
       reportingUnitPrice: { amountMinor: 12_000_000n, currency: 'VND' },
       monthlyPriceMinor: null,
-      billingCycle: 'OTHER',
+      billingCycle: 'ANNUAL',
     });
   });
 });

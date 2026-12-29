@@ -123,7 +123,6 @@ export function adjustmentPointOf(
 type PeriodOf = Omit<AdjustmentPoint, 'point'>;
 
 function periodOf(input: AdjustmentInput, today: BusinessDate): PeriodOf | null {
-  if (input.kind === 'PERPETUAL') return null;
   if (isByTheMonth(input)) return monthly(input, today);
   const notice = deriveNotice(input);
   if (notice.source === 'DECLARED' || notice.source === 'INFERRED_UNCONFIRMED') {

@@ -208,9 +208,6 @@ describe('seat-release policy (RV-07, M-06, M-10)', () => {
       expect(
         k1RevocationOutcome({ provisioningType: 'K5', endedOn: '2026-11-16', paidThroughOn: null }).endsOn,
       ).toBeNull();
-      expect(
-        k1RevocationOutcome({ provisioningType: 'K3', endedOn: '2026-11-16', paidThroughOn: null }).endsOn,
-      ).toBeNull();
     });
   });
 
@@ -333,7 +330,7 @@ describe('seat-release policy (RV-07, M-06, M-10)', () => {
       ).toBe('2026-12-01');
     });
 
-    it.each(['K3', 'K4', 'K5'] as const)('a %s right has no price a month: nothing goes back by the day', (kind) => {
+    it.each(['K4', 'K5'] as const)('a %s right has no price a month: nothing goes back by the day', (kind) => {
       expect(transferReleaseEndsOn(kind, '2026-11-16')).toBeNull();
     });
 

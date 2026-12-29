@@ -45,7 +45,7 @@ describe('SubscriptionPoolService.assertVendorAdmins and assertActivation', () =
       planId: string;
       workspaceId?: string | null;
       status: 'DRAFT' | 'ACTIVE';
-      kind: 'TERM' | 'PERPETUAL';
+      kind: 'TERM';
       endDate: string | null;
       renewed: boolean;
     }>;

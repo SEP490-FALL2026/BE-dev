@@ -90,11 +90,7 @@ describe('the order of the refusals of a recorded renewal (SBF-20 §4.4 steps 2,
     expect(run({})).toEqual({ adjustment: adjustment() });
   });
 
-  it('names why a subscription has no renewal, in the order perpetual, internal, not a pool term, not active, continued (step 2)', () => {
-    expect(reason({ kind: 'PERPETUAL', provisioningType: 'K4' })).toEqual({
-      problem: 'NOT_RENEWABLE',
-      details: { reason: 'PERPETUAL' },
-    });
+  it('names why a subscription has no renewal, in the order internal, not a pool term, not active, continued (step 2)', () => {
     expect(reason({ applicationKind: 'INTERNAL', provisioningType: 'K5' })).toEqual({
       problem: 'NOT_RENEWABLE',
       details: { reason: 'INTERNAL' },
@@ -116,15 +112,11 @@ describe('the order of the refusals of a recorded renewal (SBF-20 §4.4 steps 2,
       refusal: { details: { reason: 'ALREADY_CONTINUED' } },
     });
     // Several at once: the first of the list answers.
-    expect(reason({ kind: 'PERPETUAL', status: 'DRAFT', renewedById: 'next', provisioningType: 'K4' })).toMatchObject({
-      details: { reason: 'PERPETUAL' },
-    });
     expect(reason({ status: 'DRAFT', renewedById: 'next' })).toMatchObject({ details: { reason: 'NOT_ACTIVE' } });
   });
 
   it('asks for the contract data when no date gives a point, after the reasons of step 2 and before the point (step 2, 4)', () => {
     expect(reason({ adjustment: null })).toEqual({ problem: 'CONTRACT_DATA_INCOMPLETE' });
-    expect(reason({ adjustment: null, kind: 'PERPETUAL' })).toMatchObject({ problem: 'NOT_RENEWABLE' });
     expect(run({ adjustment: null }, '2026-10-01')).toEqual({ refusal: { problem: 'CONTRACT_DATA_INCOMPLETE' } });
   });
 
@@ -340,9 +332,6 @@ describe('the point of adjustment read before a result is recorded (SBF-20 §5, 
   it('names why a subscription has no point, with the same reasons as the write (K1, K4, K5 and the others)', () => {
     expect(pointOf(period({ provisioningType: 'K1' }), false)).toEqual({
       refusal: { problem: 'NOT_RENEWABLE', details: { reason: 'NOT_POOL_TERM' } },
-    });
-    expect(pointOf(period({ kind: 'PERPETUAL', provisioningType: 'K4' }), false)).toEqual({
-      refusal: { problem: 'NOT_RENEWABLE', details: { reason: 'PERPETUAL' } },
     });
     expect(pointOf(period({ applicationKind: 'INTERNAL', provisioningType: 'K5' }), false)).toEqual({
       refusal: { problem: 'NOT_RENEWABLE', details: { reason: 'INTERNAL' } },

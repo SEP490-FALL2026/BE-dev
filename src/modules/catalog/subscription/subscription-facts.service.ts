@@ -20,7 +20,6 @@ import type { BillingCycle, SubscriptionKind, SubscriptionRecord } from './subsc
 
 const LINE_CYCLE_MONTHS: Readonly<Record<BillingCycle, number>> = {
   MONTHLY: 1,
-  QUARTERLY: 3,
   ANNUAL: 12,
   OTHER: 1,
 };
@@ -121,13 +120,12 @@ export class SubscriptionFactsService {
     const record = await this.subscriptions.find(subscriptionId, tx);
     if (!record) return null;
     const line = await this.resolveLineForPrice(subscriptionId, planId ?? record.planId, tx);
-    const perpetual = record.kind === 'PERPETUAL';
-    if (!perpetual && !record.billingCycle) return null;
+    if (!record.billingCycle) return null;
     if (line) return this.priceFromLine(record, line);
     if (!record.unitPrice) return null;
 
     return {
-      kind: perpetual ? 'ONE_TIME' : 'RECURRING',
+      kind: 'RECURRING',
       unitPrice: { amountMinor: record.unitPrice.amountMinor, currency: record.unitPrice.currency },
       reportingUnitPrice: record.priceSnapshot && {
         amountMinor: record.priceSnapshot.reportingMinor,
@@ -166,7 +164,7 @@ export class SubscriptionFactsService {
         : { amountMinor: derivedMinor, currency: DONG };
 
     return {
-      kind: record.kind === 'PERPETUAL' ? 'ONE_TIME' : 'RECURRING',
+      kind: 'RECURRING',
       unitPrice,
       reportingUnitPrice,
       monthlyPriceMinor: line.monthlyUnitPriceMinor,
@@ -181,7 +179,7 @@ export class SubscriptionFactsService {
   pricedCyclesOfPlans(
     planIds: readonly string[],
     tx?: DbTx,
-  ): Promise<ReadonlyMap<string, 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>> {
+  ): Promise<ReadonlyMap<string, 'MONTHLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>> {
     return this.pricing.pricedCyclesOfPlans(planIds, tx);
   }
 

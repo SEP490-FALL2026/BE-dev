@@ -71,7 +71,7 @@ describe('judgePurchase', () => {
   });
 
   it('BR-MF1-09b: only K2 and K4 have a pool to top up', () => {
-    for (const provisioningType of ['K1', 'K3', 'K5'] as const) {
+    for (const provisioningType of ['K1', 'K5'] as const) {
       expect(() => judgePurchase({ provisioningType, purchase: {}, stock: EMPTY })).toThrow(PurchaseNotApplicableError);
     }
   });

@@ -505,8 +505,7 @@ model BudgetAttachment {
 
 /// The budget cycle of a year (QĐ-103i, BR-MF4-01, QĐ-111z): the deadlines, the annual ceiling of the software budget and the shared-pool
 /// reserve. It is a draft while `openedAt` is NULL (Finance edits or deletes it freely), open from then until the submission deadline, and
-/// locked after it. `publishedAt`, `publishedByEmployeeId`, `firstPublishedAt` and the ceilings of the departments are no longer written
-/// (QĐ-111aa); the columns stay for the cycles written before.
+/// locked after it.
 model BudgetCycle {
   id                    String    @id @default(uuid(7)) @db.Uuid
   organizationId        String    @map("organization_id") @db.Uuid

@@ -10,7 +10,7 @@ export interface PlanVendorChargeContext {
   today: BusinessDate;
   free: number;
   commitmentTermMonths: 1 | 12 | null;
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null;
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null;
   renewalDate: BusinessDate | null;
   endDate: BusinessDate | null;
   monthlyUnitPriceMinor: bigint;

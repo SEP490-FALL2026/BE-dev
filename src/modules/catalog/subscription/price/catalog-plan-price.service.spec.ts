@@ -12,7 +12,7 @@ describe('CatalogPlanPriceService', () => {
     const subService = new CatalogPlanPriceService(
       {
         findPricedOfPlan: jest.fn().mockResolvedValue({
-          subscriptionKind: 'TERM',
+          priceKind: 'RECURRING',
           provisioningType: 'K2',
           referenceCommitmentMonths: 12,
           unitPriceMinor: 6_000_000n,

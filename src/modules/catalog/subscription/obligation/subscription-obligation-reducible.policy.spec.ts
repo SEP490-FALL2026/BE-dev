@@ -58,8 +58,7 @@ describe('earliestReducibleOn: earliest effective date for seat reduction (Q-F /
     expect(earliestReducibleOn(sub, '2027-02-16')).toBe('2027-03-15');
   });
 
-  it('returns null for perpetual plans or plans without dates', () => {
-    expect(earliestReducibleOn(annual({ kind: 'PERPETUAL' }), '2027-02-01')).toBeNull();
+  it('returns null for plans without dates', () => {
     expect(
       earliestReducibleOn(
         annual({ renewalDate: null, endDate: null, noticeDeadline: null, noticePeriodDays: null }),

@@ -102,16 +102,6 @@ describe('SubscriptionPeriodService: the periods the renewal reads, the shared p
     expect(facts.adjustment).toBeNull();
   });
 
-  it('has no adjustment for a purchase made once', async () => {
-    subscriptions.findMany.mockResolvedValue([
-      record({ kind: 'PERPETUAL', commitmentTermMonths: null, billingCycle: null, noticeDeadline: null }),
-    ]);
-
-    const [facts] = await service.facts(['sub-1']);
-
-    expect(facts.adjustment).toBeNull();
-  });
-
   it('keeps the periods of every subscription', async () => {
     subscriptions.findMany.mockResolvedValue([record({})]);
     subscriptions.successorsOf.mockResolvedValue(new Map([['sub-1', 'sub-2']]));

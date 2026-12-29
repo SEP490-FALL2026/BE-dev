@@ -157,15 +157,15 @@ describe('PlanSwitchRevocationService.afterGrantCompleted (T5b)', () => {
 
   it('AC-20: swallows RevocationRefusedError, audits NOT_REVOKED with problem, and notifies IT Admin', async () => {
     const f = buildSut();
-    f.licensing.openRevocation.mockRejectedValue(new RevocationRefusedError('TYPE_NOT_SUPPORTED'));
+    f.licensing.openRevocation.mockRejectedValue(new RevocationRefusedError('SOURCE_REQUIRED'));
 
     const result = await f.service.afterGrantCompleted(tx, REQ, '2026-12-03', NOW);
 
-    expect(result).toEqual({ mode: 'NOT_REVOKED', revocationTaskId: null, reason: 'TYPE_NOT_SUPPORTED' });
+    expect(result).toEqual({ mode: 'NOT_REVOKED', revocationTaskId: null, reason: 'SOURCE_REQUIRED' });
     expect(f.audit.record).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({
-        after: expect.objectContaining({ mode: 'NOT_REVOKED', reason: 'TYPE_NOT_SUPPORTED' }) as unknown,
+        after: expect.objectContaining({ mode: 'NOT_REVOKED', reason: 'SOURCE_REQUIRED' }) as unknown,
       }),
     );
     expect(f.notifications.notifyInApp).toHaveBeenCalledWith(
@@ -192,7 +192,7 @@ describe('PlanSwitchRevocationService.afterGrantCompleted (T5b)', () => {
 
   it('M-2: falls back to Super Admin for PLAN_SWITCH_MANUAL_REVOKE when department has no IT Admin', async () => {
     const f = buildSut();
-    f.licensing.openRevocation.mockRejectedValue(new RevocationRefusedError('TYPE_NOT_SUPPORTED'));
+    f.licensing.openRevocation.mockRejectedValue(new RevocationRefusedError('SOURCE_REQUIRED'));
     f.organizationReads.itAdminsActingFor.mockResolvedValue(
       new Map([['dept-1', { actors: [], defaultAssignee: null }]]),
     );
@@ -200,7 +200,7 @@ describe('PlanSwitchRevocationService.afterGrantCompleted (T5b)', () => {
 
     const result = await f.service.afterGrantCompleted(tx, REQ, '2026-12-03', NOW);
 
-    expect(result).toEqual({ mode: 'NOT_REVOKED', revocationTaskId: null, reason: 'TYPE_NOT_SUPPORTED' });
+    expect(result).toEqual({ mode: 'NOT_REVOKED', revocationTaskId: null, reason: 'SOURCE_REQUIRED' });
     expect(f.notifications.notifyInApp).toHaveBeenCalledWith(
       tx,
       expect.objectContaining({

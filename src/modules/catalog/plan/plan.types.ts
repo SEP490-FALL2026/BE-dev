@@ -1,4 +1,4 @@
-export type ProvisioningType = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+export type ProvisioningType = 'K1' | 'K2' | 'K4' | 'K5';
 export type PricingModel = 'PER_SEAT' | 'FLAT_RATE' | 'CONCURRENT' | 'CONSUMPTION' | 'PER_HOST';
 export type ControlLevel = 'FULL' | 'PARTIAL' | 'UNCONTROLLABLE';
 export type SharingPolicy = 'ALLOWED' | 'NOT_ALLOWED';

@@ -68,7 +68,7 @@ export function isPricedInDong(state: { unitPrice: { currency: string } | null; 
   return state.unitPrice !== null && state.unitPrice.currency === PRICE_CURRENCY && state.priceSnapshot !== null;
 }
 
-const CYCLE_MONTHS: Readonly<Record<string, number>> = { MONTHLY: 1, QUARTERLY: 3, ANNUAL: 12 };
+const CYCLE_MONTHS: Readonly<Record<string, number>> = { MONTHLY: 1, ANNUAL: 12 };
 
 /**
  * The price of one seat for one month in dong, read directly from the stored `monthlyUnitPriceMinor` column (`QĐ-115e`).
@@ -92,14 +92,14 @@ export function monthlyCostOf(record: Pick<SubscriptionRecord, 'billingCycle' | 
 /** What a plan is bought at, and where that price comes from: a subscription of the plan, or the reference price of the plan itself (`QĐ-113a`). */
 export interface PlanPriceFacts {
   kind: 'RECURRING' | 'ONE_TIME';
-  provisioningType?: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType?: 'K1' | 'K2' | 'K4' | 'K5';
   referenceCommitmentMonths?: 1 | 12 | null;
   unitPrice: Money;
   /** The unit price converted to the reporting currency when it was recorded (`M-17`); null when it was not converted. */
   reportingUnitPrice: Money | null;
   /** The monthly price of one seat in dong from `monthly_unit_price_minor` (or `referencePriceMinor` for K1/K2); null for `ONE_TIME` or when unset. */
   monthlyPriceMinor: bigint | null;
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER';
   /** The subscription may be cut before its term ends (`QĐ-96f`): a request on it runs to the end of the fiscal year at most. */
   allowsMidTermReduction: boolean;
   /** `SUBSCRIPTION`: the main subscription of the plan prices it; `PLAN_REFERENCE`: the plan has none that does and its own reference price stands in (`QĐ-113a`). */
@@ -107,18 +107,18 @@ export interface PlanPriceFacts {
 }
 
 export function subscriptionPlanPriceOf(priced: {
-  subscriptionKind: string;
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  priceKind: 'ONE_TIME' | 'RECURRING';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   referenceCommitmentMonths: 1 | 12 | null;
   unitPriceMinor: bigint;
   currency: string;
   reporting: Money | null;
   monthlyUnitPriceMinor?: bigint | null;
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER';
   allowsMidTermReduction: boolean;
 }): PlanPriceFacts {
   return {
-    kind: priced.subscriptionKind === 'PERPETUAL' ? 'ONE_TIME' : 'RECURRING',
+    kind: priced.priceKind,
     provisioningType: priced.provisioningType,
     referenceCommitmentMonths: priced.referenceCommitmentMonths,
     unitPrice: { amountMinor: priced.unitPriceMinor, currency: priced.currency },

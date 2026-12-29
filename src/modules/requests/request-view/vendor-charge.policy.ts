@@ -20,7 +20,7 @@ export interface VendorChargeEstimate {
   tierStepSeats?: number;
 }
 
-const SUPPORTED_CYCLES: ReadonlySet<string> = new Set(['ANNUAL', 'MONTHLY', 'QUARTERLY']);
+const SUPPORTED_CYCLES: ReadonlySet<string> = new Set(['ANNUAL', 'MONTHLY']);
 
 function isEligibleForVendorCharge(input: VendorChargeInput): boolean {
   return (

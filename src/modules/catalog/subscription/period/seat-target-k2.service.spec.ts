@@ -28,7 +28,7 @@ const seatTargetSub = (provisioningType: 'K1' | 'K2' | 'K4' = 'K2'): Subscriptio
     id: 'sub-1',
     planId: 'plan-1',
     planProvisioningType: provisioningType,
-    kind: provisioningType === 'K4' ? 'PERPETUAL' : 'TERM',
+    kind: 'TERM',
     status: 'ACTIVE',
     purchasedQuantity: 10,
     billingCycle: provisioningType === 'K4' ? null : 'ANNUAL',

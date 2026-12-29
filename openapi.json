@@ -15026,7 +15026,7 @@
             }
           },
           "409": {
-            "description": "The person has not started working in a department yet (EMPLOYEE.NOT_STARTED), is not blocked yet (OFFBOARDING_CASE.CASE_NOT_BLOCKED) or the case is closed (CASE_CLOSED), the lock of the company account is not recorded (ACCOUNT_LOCK_NOT_RECORDED) or was recorded already (ALREADY_RECORDED), a seat named has no revocation (REVOCATION_NOT_SUPPORTED, with details.problem SOURCE_REQUIRED, ASSIGNMENT_IS_SERVICE_ACCOUNT or TYPE_NOT_SUPPORTED, and details.provisioningType when it is the kind of the seat), there is nothing left to take away or all selected seats already carry the reason of this departure (NOTHING_TO_REVOKE), or the person or the case was changed meanwhile (CONCURRENT_CHANGE).",
+            "description": "The person has not started working in a department yet (EMPLOYEE.NOT_STARTED), is not blocked yet (OFFBOARDING_CASE.CASE_NOT_BLOCKED) or the case is closed (CASE_CLOSED), the lock of the company account is not recorded (ACCOUNT_LOCK_NOT_RECORDED) or was recorded already (ALREADY_RECORDED), a seat named has no revocation (REVOCATION_NOT_SUPPORTED, with details.problem SOURCE_REQUIRED or ASSIGNMENT_IS_SERVICE_ACCOUNT, and details.provisioningType when it is the kind of the seat), there is nothing left to take away or all selected seats already carry the reason of this departure (NOTHING_TO_REVOKE), or the person or the case was changed meanwhile (CONCURRENT_CHANGE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -15093,11 +15093,7 @@
                       "error": {
                         "code": "OFFBOARDING_CASE.REVOCATION_NOT_SUPPORTED",
                         "message": "The kind of provisioning of the seat has no revocation yet.",
-                        "details": {
-                          "assignmentId": "<assignment-id>",
-                          "problem": "TYPE_NOT_SUPPORTED",
-                          "provisioningType": "K3"
-                        },
+                        "details": { "assignmentId": "<assignment-id>", "problem": "ASSIGNMENT_IS_SERVICE_ACCOUNT" },
                         "requestId": "req_example"
                       }
                     }
@@ -25260,7 +25256,7 @@
             }
           },
           "409": {
-            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, PERPETUAL_SUBSCRIPTIONS (a perpetual purchase of an application that is not licensed hangs on the K4 plan), TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a perpetual purchase hangs on the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS).",
+            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a license lot exists for the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25875,7 +25871,7 @@
             }
           },
           "409": {
-            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, PERPETUAL_SUBSCRIPTIONS (a perpetual purchase of an application that is not licensed hangs on the K4 plan), TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a perpetual purchase hangs on the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS). A tier change cannot leave open lines of the same period with different tiers (PLAN.TIER_IN_USE). A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).",
+            "description": "The application already has a plan of this name (PLAN.NAME_TAKEN) or the plan still has a workspace profile or a numeric install limit the new kind cannot keep (PLAN.WORKSPACE_PROFILE_BLOCKS_TYPE_CHANGE, PLAN.TERMS_BLOCK_TYPE_CHANGE), or a subscription or license key of the plan would no longer fit the new pricing model or kind (PLAN.IN_USE_BLOCKS_CHANGE, `details.reason`: ACTIVE_SUBSCRIPTION_WITHOUT_QUANTITY, LICENSE_KEYS, LICENSE_LOTS, TERM_SUBSCRIPTIONS (a subscription over a term hangs on a plan that would become K4, which is bought once), CONTRACT_LINKS (a subscription of the plan rests on a contract, which only a plan of a shared stock, K2 or K4, has), KEY_BINDING_PURCHASES (a license lot exists for the plan, so its keyBinding cannot change), KEY_BINDING_ASSIGNMENTS (a person holds a seat of the plan), DEVICE_ACTIVATIONS (a machine holds an activation of the plan) or SUBSCRIPTIONS). A tier change cannot leave open lines of the same period with different tiers (PLAN.TIER_IN_USE). A legacy annual K1 plan with running grants cannot switch to a monthly or unset commitment term (PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -25995,7 +25991,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_NOT_SUPPORTED (for existing legacy K3 plans), PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY. K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
+            "description": "The request is invalid (VALIDATION_ERROR) or a rule refuses it: PLAN.NAME_INVALID, NOTE_INVALID, PROVISIONING_TYPE_MISMATCH, PRICING_MODEL_REQUIRED, PRICING_MODEL_NOT_APPLICABLE, PRICING_MODEL_NOT_DERIVED (the pricing model follows the kind of provisioning: leave it out or send the implied one; details.expected), CONTROL_LEVEL_REQUIRED, ADMIN_CONSOLE_NOT_APPLICABLE (the flag hasAdminConsole belongs to a K4 plan alone, and not to one bundled with the machine), REFERENCE_PRICE_NOT_VND (the reference price is in dong), KEY_BINDING_NOT_APPLICABLE (only a K4 plan has a keyBinding), REFERENCE_PRICE_NOT_APPLICABLE (only a K1, K2 or K4 plan has one, and a K4 plan bundled with the machine has none), REFERENCE_COMMITMENT_NOT_APPLICABLE (only a K1 or K2 plan has a reference commitment term), REFERENCE_PRICE_NOT_POSITIVE (zero or less is no price), MONEY_SCALE_EXCEEDED, MONEY_OUT_OF_RANGE (a too large amount) or UPDATE_EMPTY. K1 plans offer only monthly commitments (PLAN.K1_ANNUAL_NOT_OFFERED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -26164,17 +26160,6 @@
                       "error": {
                         "code": "PLAN.K1_ANNUAL_NOT_OFFERED",
                         "message": "K1 plans offer monthly commitments only.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED": {
-                    "summary": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "PLAN.PROVISIONING_TYPE_NOT_SUPPORTED",
-                        "message": "The kind K3 (SSO/SCIM) is specified only and cannot be declared yet.",
                         "requestId": "req_example"
                       }
                     }
@@ -28338,12 +28323,7 @@
             "in": "query",
             "schema": { "type": "string", "enum": ["DRAFT", "ACTIVE"] }
           },
-          {
-            "name": "kind",
-            "required": false,
-            "in": "query",
-            "schema": { "type": "string", "enum": ["TERM", "PERPETUAL"] }
-          },
+          { "name": "kind", "required": false, "in": "query", "schema": { "type": "string", "enum": ["TERM"] } },
           {
             "name": "warning",
             "required": false,
@@ -29440,18 +29420,6 @@
                       }
                     }
                   },
-                  "SUBSCRIPTION.PERPETUAL_HAS_NO_TERM": {
-                    "summary": "A perpetual purchase has no end date, renewal, notice, billing cycle, auto renewal or mid-term reduction.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.PERPETUAL_HAS_NO_TERM",
-                        "message": "A perpetual purchase has no end date, renewal, notice, billing cycle, auto renewal or mid-term reduction.",
-                        "details": { "fields": ["endDate"] },
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
                   "SUBSCRIPTION.DATES_INVALID": {
                     "summary": "The dates are not in order.",
                     "value": {
@@ -29483,17 +29451,6 @@
                       "error": {
                         "code": "SUBSCRIPTION.COMMITMENT_TERM_REQUIRED",
                         "message": "A term subscription needs the months it commits to: 1 or 12.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "SUBSCRIPTION.COMMITMENT_TERM_NOT_ALLOWED": {
-                    "summary": "A perpetual purchase commits to no term.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "SUBSCRIPTION.COMMITMENT_TERM_NOT_ALLOWED",
-                        "message": "A perpetual purchase commits to no term.",
                         "requestId": "req_example"
                       }
                     }
@@ -42215,7 +42172,7 @@
             }
           },
           "409": {
-            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), TYPE_NOT_SUPPORTED (K3), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the plan still has a free seat in that workspace (K2) or a free key (K4): details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (an in-place plan switch within the same subscription is unavailable for this case: details.subscriptionId, details.switchFromAssignmentId and details.reason — NOT_K2, SOURCE_ON_OTHER_PERIOD, NEXT_PERIOD_RECORDED, SOURCE_NOT_STARTED, ROLE_RIGHT, MACHINE_ACCOUNT, MEMBERS_COUNTING or ACCOUNT_DIFFERS), SWITCH_SOURCE_BUSY (the old seat already has an open revocation or another pending in-place switch: details.sourceAssignmentId, details.reason REVOCATION_OPEN with details.revocationTaskId or SWITCH_PENDING with details.revocationTaskId null), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
+            "description": "PROVISIONING.REQUEST_NOT_APPROVED, REQUEST_ENDED (the request was refused, withdrawn, cancelled or closed as failed; a request that was granted answers with its task instead, 201), REQUEST_NOT_IN_CATALOG (the software is not registered in the catalog yet), REQUEST_BOUNDARY_NOT_CHECKED and RESPONSIBLE_NOT_IN_DEPARTMENT (only for a request for a service account kept from the earlier releases: its boundary was not accepted, or the person who answers for it left its department or the company), PLAN_BOUND_TO_DEVICE (the K4 plan moved from ACCOUNT to a device-bound mode after the Request was submitted), BENEFICIARY_DEPARTED (the person has left, or a departure has blocked their access from today though they are not marked left yet: details.cause LEFT or ACCESS_BLOCKED, details.nextStep CANCEL_REQUEST), BENEFICIARY_NOT_STARTED (details.startsOn: the person joins later), EMPLOYEE.NOT_STARTED (the beneficiary has not started working in a department yet), CONTRACT_ENDED (details.contractEndDate: the contract of a contractor, freelancer or intern ended before today, so no seat is granted), PURCHASE_NOT_ALLOWED (a `purchase` was sent while the plan still has a free seat in that workspace (K2) or a free key (K4): details.freeSeats and details.subscriptionIds), SWITCH_SAME_SUBSCRIPTION (an in-place plan switch within the same subscription is unavailable for this case: details.subscriptionId, details.switchFromAssignmentId and details.reason — NOT_K2, SOURCE_ON_OTHER_PERIOD, NEXT_PERIOD_RECORDED, SOURCE_NOT_STARTED, ROLE_RIGHT, MACHINE_ACCOUNT, MEMBERS_COUNTING or ACCOUNT_DIFFERS), SWITCH_SOURCE_BUSY (the old seat already has an open revocation or another pending in-place switch: details.sourceAssignmentId, details.reason REVOCATION_OPEN with details.revocationTaskId or SWITCH_PENDING with details.revocationTaskId null), SEAT_TARGET.APPLICATION_RETIRED, or LICENSE_ASSIGNMENT.SEAT_CAPACITY (the subscription has no free seat and no `purchase` was sent: details.freeSeatsInPool is how many seats the other subscriptions of the plan hold free). A refused purchase is kept in the audit trail with the free seats (PROVISIONING_TASK.PURCHASE_REFUSED).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -42271,18 +42228,6 @@
                       "error": {
                         "code": "PROVISIONING.RESPONSIBLE_NOT_IN_DEPARTMENT",
                         "message": "The person who answers for the service account is not active in the department that owns it.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "PROVISIONING.TYPE_NOT_SUPPORTED": {
-                    "summary": "A K3 plan cannot be granted yet.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "PROVISIONING.TYPE_NOT_SUPPORTED",
-                        "message": "A K3 plan cannot be granted yet.",
-                        "details": { "provisioningType": "K3" },
                         "requestId": "req_example"
                       }
                     }
@@ -50498,7 +50443,7 @@
             }
           },
           "409": {
-            "description": "The right was ended already (ASSIGNMENT_EXPIRY.NOT_OPEN), its end day has not passed (ASSIGNMENT_EXPIRY.NOT_EXPIRED), a renewal sent in time waits for its decision (ASSIGNMENT_EXPIRY.RENEWAL_PENDING), the holder has not started working in a department yet (EMPLOYEE.NOT_STARTED), or the revocation gate refuses the kind of grant (REVOCATION.TYPE_NOT_SUPPORTED). Nothing is written.",
+            "description": "The right was ended already (ASSIGNMENT_EXPIRY.NOT_OPEN), its end day has not passed (ASSIGNMENT_EXPIRY.NOT_EXPIRED), a renewal sent in time waits for its decision (ASSIGNMENT_EXPIRY.RENEWAL_PENDING), the holder has not started working in a department yet (EMPLOYEE.NOT_STARTED). Nothing is written.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -50543,18 +50488,6 @@
                       "error": {
                         "code": "EMPLOYEE.NOT_STARTED",
                         "message": "The employee has not started working in a department yet.",
-                        "requestId": "req_example"
-                      }
-                    }
-                  },
-                  "REVOCATION.TYPE_NOT_SUPPORTED": {
-                    "summary": "The seat cannot be revoked: TYPE_NOT_SUPPORTED.",
-                    "value": {
-                      "success": false,
-                      "error": {
-                        "code": "REVOCATION.TYPE_NOT_SUPPORTED",
-                        "message": "The seat cannot be revoked: TYPE_NOT_SUPPORTED.",
-                        "details": { "provisioningType": "K3" },
                         "requestId": "req_example"
                       }
                     }
@@ -53402,7 +53335,7 @@
             "name": "state",
             "required": false,
             "in": "query",
-            "schema": { "type": "string", "enum": ["PROPOSED", "DECIDED", "OUTCOME_RECORDED", "STALE"] }
+            "schema": { "type": "string", "enum": ["PROPOSED", "DECIDED", "OUTCOME_RECORDED"] }
           },
           {
             "name": "subscriptionId",
@@ -53444,7 +53377,7 @@
         ],
         "responses": {
           "200": {
-            "description": "A page of the renewal cases: the period, the day the case counts from and where it comes from (a declared or an inferred cancellation deadline, the renewal day, the payment day or the end date), the choice recorded, the decision and the outcome. The IT Admin and Finance (who only reads) see every case; nobody else reads them. Cases are not scoped by department: each subscription names the IT Admin who answers for it (subscription.responsibleItAdmin) and its kind of provisioning (subscription.provisioningType: K1 personal seats, K2 or K4 a shared pool). A case that waited for a head before the one-write renewal is closed (state STALE); waitingReason is always null. Filter by state, by subscription or by the late flag; mine=true keeps the renewals of the subscriptions the caller answers for (the default view of an IT Admin).",
+            "description": "A page of the renewal cases: the period, the day the case counts from and where it comes from (a declared or an inferred cancellation deadline, the renewal day, the payment day or the end date), the choice recorded, the decision and the outcome. The IT Admin and Finance (who only reads) see every case; nobody else reads them. Cases are not scoped by department: each subscription names the IT Admin who answers for it (subscription.responsibleItAdmin) and its kind of provisioning (subscription.provisioningType: K1 personal seats, K2 or K4 a shared pool). The waitingReason field is always null. Filter by state, by subscription or by the late flag; mine=true keeps the renewals of the subscriptions the caller answers for (the default view of an IT Admin).",
             "content": {
               "application/json": {
                 "schema": {
@@ -53725,12 +53658,12 @@
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
                   "SUBSCRIPTION_RENEWAL.NOT_RENEWABLE": {
-                    "summary": "Only a fixed-seat live shared-pool term has an adjustment point (PERPETUAL, INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
+                    "summary": "Only a fixed-seat live shared-pool term has an adjustment point (INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "SUBSCRIPTION_RENEWAL.NOT_RENEWABLE",
-                        "message": "Only a fixed-seat live shared-pool term has an adjustment point (PERPETUAL, INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
+                        "message": "Only a fixed-seat live shared-pool term has an adjustment point (INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
                         "details": { "reason": "ALREADY_CONTINUED" },
                         "requestId": "req_example"
                       }
@@ -54187,18 +54120,18 @@
             }
           },
           "409": {
-            "description": "The subscription has no point of adjustment: a perpetual purchase, internal software, a term that is not a workspace of the shared pool (a key or a one-time license), a draft, a period already continued, a subscription counted by its members, or a subscription already recorded as cancelled (SUBSCRIPTION_RENEWAL.NOT_RENEWABLE, details.reason PERPETUAL, INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, MEMBER_COUNTED or CANCELLED); a cancellation decided before the one-write rule still waits for its outcome (SUBSCRIPTION_RENEWAL.ALREADY_PROPOSED, details.renewalId: the IT Admin records its outcome first); no date gives its point and its contract data must be completed first (SUBSCRIPTION_RENEWAL.CONTRACT_DATA_INCOMPLETE).",
+            "description": "The subscription has no point of adjustment: a perpetual purchase, internal software, a term that is not a workspace of the shared pool (a key or a one-time license), a draft, a period already continued, a subscription counted by its members, or a subscription already recorded as cancelled (SUBSCRIPTION_RENEWAL.NOT_RENEWABLE, details.reason INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, MEMBER_COUNTED or CANCELLED); a cancellation decided before the one-write rule still waits for its outcome (SUBSCRIPTION_RENEWAL.ALREADY_PROPOSED, details.renewalId: the IT Admin records its outcome first); no date gives its point and its contract data must be completed first (SUBSCRIPTION_RENEWAL.CONTRACT_DATA_INCOMPLETE).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
                   "SUBSCRIPTION_RENEWAL.NOT_RENEWABLE": {
-                    "summary": "Only a fixed-seat live shared-pool term has an adjustment point (PERPETUAL, INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
+                    "summary": "Only a fixed-seat live shared-pool term has an adjustment point (INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "SUBSCRIPTION_RENEWAL.NOT_RENEWABLE",
-                        "message": "Only a fixed-seat live shared-pool term has an adjustment point (PERPETUAL, INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
+                        "message": "Only a fixed-seat live shared-pool term has an adjustment point (INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
                         "details": { "reason": "ALREADY_CONTINUED" },
                         "requestId": "req_example"
                       }
@@ -54829,12 +54762,12 @@
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
                   "SUBSCRIPTION_RENEWAL.NOT_RENEWABLE": {
-                    "summary": "Only a fixed-seat live shared-pool term has an adjustment point (PERPETUAL, INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
+                    "summary": "Only a fixed-seat live shared-pool term has an adjustment point (INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "SUBSCRIPTION_RENEWAL.NOT_RENEWABLE",
-                        "message": "Only a fixed-seat live shared-pool term has an adjustment point (PERPETUAL, INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
+                        "message": "Only a fixed-seat live shared-pool term has an adjustment point (INTERNAL, NOT_POOL_TERM, NOT_ACTIVE, ALREADY_CONTINUED, CANCELLED, MEMBER_COUNTED).",
                         "details": { "reason": "ALREADY_CONTINUED" },
                         "requestId": "req_example"
                       }
@@ -134943,11 +134876,7 @@
                       "required": ["id", "name"],
                       "additionalProperties": false
                     },
-                    "provisioningType": {
-                      "type": "string",
-                      "enum": ["K1", "K2", "K3", "K4", "K5"],
-                      "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                    },
+                    "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                     "revocationNote": { "type": "string", "nullable": true },
                     "grantReason": { "type": "string", "nullable": true },
                     "effectiveFrom": { "type": "string" },
@@ -138074,11 +138003,7 @@
                     "nullable": true
                   },
                   "name": { "type": "string" },
-                  "provisioningType": {
-                    "type": "string",
-                    "enum": ["K1", "K2", "K3", "K4", "K5"],
-                    "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                  },
+                  "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                   "tier": { "type": "string", "nullable": true },
                   "keyBinding": {
                     "type": "string",
@@ -138289,11 +138214,7 @@
                       "nullable": true
                     },
                     "name": { "type": "string" },
-                    "provisioningType": {
-                      "type": "string",
-                      "enum": ["K1", "K2", "K3", "K4", "K5"],
-                      "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                    },
+                    "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                     "tier": { "type": "string", "nullable": true },
                     "keyBinding": {
                       "type": "string",
@@ -138438,11 +138359,7 @@
                 "nullable": true
               },
               "name": { "type": "string" },
-              "provisioningType": {
-                "type": "string",
-                "enum": ["K1", "K2", "K3", "K4", "K5"],
-                "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-              },
+              "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
               "tier": { "type": "string", "nullable": true },
               "keyBinding": {
                 "type": "string",
@@ -138527,11 +138444,7 @@
                 "nullable": true
               },
               "name": { "type": "string" },
-              "provisioningType": {
-                "type": "string",
-                "enum": ["K1", "K2", "K3", "K4", "K5"],
-                "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-              },
+              "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
               "tier": { "type": "string", "nullable": true },
               "keyBinding": {
                 "type": "string",
@@ -139444,7 +139357,7 @@
                       "required": ["id", "name"],
                       "additionalProperties": false
                     },
-                    "kind": { "type": "string", "enum": ["TERM", "PERPETUAL"] },
+                    "kind": { "type": "string", "enum": ["TERM"] },
                     "status": { "type": "string", "enum": ["DRAFT", "ACTIVE"] },
                     "missingFinancialData": { "type": "boolean" },
                     "missing": {
@@ -139480,7 +139393,7 @@
                     },
                     "billingCycle": {
                       "type": "string",
-                      "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
+                      "enum": ["MONTHLY", "ANNUAL", "OTHER", null],
                       "nullable": true
                     },
                     "commitmentTermMonths": {
@@ -139895,7 +139808,7 @@
                 "required": ["id", "name"],
                 "additionalProperties": false
               },
-              "kind": { "type": "string", "enum": ["TERM", "PERPETUAL"] },
+              "kind": { "type": "string", "enum": ["TERM"] },
               "status": { "type": "string", "enum": ["DRAFT", "ACTIVE"] },
               "missingFinancialData": { "type": "boolean" },
               "missing": {
@@ -139929,11 +139842,7 @@
                 "additionalProperties": false,
                 "nullable": true
               },
-              "billingCycle": {
-                "type": "string",
-                "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
-                "nullable": true
-              },
+              "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL", "OTHER", null], "nullable": true },
               "commitmentTermMonths": {
                 "anyOf": [
                   { "type": "number", "enum": [1] },
@@ -140694,7 +140603,7 @@
                 "required": ["id", "name"],
                 "additionalProperties": false
               },
-              "kind": { "type": "string", "enum": ["TERM", "PERPETUAL"] },
+              "kind": { "type": "string", "enum": ["TERM"] },
               "status": { "type": "string", "enum": ["DRAFT", "ACTIVE"] },
               "missingFinancialData": { "type": "boolean" },
               "missing": {
@@ -140728,11 +140637,7 @@
                 "additionalProperties": false,
                 "nullable": true
               },
-              "billingCycle": {
-                "type": "string",
-                "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
-                "nullable": true
-              },
+              "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL", "OTHER", null], "nullable": true },
               "commitmentTermMonths": {
                 "anyOf": [
                   { "type": "number", "enum": [1] },
@@ -141914,7 +141819,7 @@
                       "properties": {
                         "subscriptionId": { "type": "string", "format": "uuid" },
                         "status": { "type": "string", "enum": ["DRAFT", "ACTIVE"] },
-                        "kind": { "type": "string", "enum": ["TERM", "PERPETUAL"] },
+                        "kind": { "type": "string", "enum": ["TERM"] },
                         "startDate": {
                           "type": "string",
                           "format": "date",
@@ -141929,11 +141834,7 @@
                         },
                         "planId": { "type": "string", "format": "uuid" },
                         "planName": { "type": "string" },
-                        "provisioningType": {
-                          "type": "string",
-                          "enum": ["K1", "K2", "K3", "K4", "K5"],
-                          "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                        },
+                        "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                         "applicationId": { "type": "string", "format": "uuid" },
                         "applicationName": { "type": "string" },
                         "logoUrl": {
@@ -142109,7 +142010,7 @@
                 "properties": {
                   "subscriptionId": { "type": "string", "format": "uuid" },
                   "status": { "type": "string", "enum": ["DRAFT", "ACTIVE"] },
-                  "kind": { "type": "string", "enum": ["TERM", "PERPETUAL"] },
+                  "kind": { "type": "string", "enum": ["TERM"] },
                   "startDate": {
                     "type": "string",
                     "format": "date",
@@ -142124,11 +142025,7 @@
                   },
                   "planId": { "type": "string", "format": "uuid" },
                   "planName": { "type": "string" },
-                  "provisioningType": {
-                    "type": "string",
-                    "enum": ["K1", "K2", "K3", "K4", "K5"],
-                    "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                  },
+                  "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                   "applicationId": { "type": "string", "format": "uuid" },
                   "applicationName": { "type": "string" },
                   "logoUrl": {
@@ -142618,11 +142515,7 @@
                   "properties": {
                     "id": { "type": "string", "format": "uuid" },
                     "name": { "type": "string" },
-                    "provisioningType": {
-                      "type": "string",
-                      "enum": ["K1", "K2", "K3", "K4", "K5"],
-                      "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                    },
+                    "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                     "application": {
                       "type": "object",
                       "properties": {
@@ -142716,11 +142609,7 @@
             "properties": {
               "id": { "type": "string", "format": "uuid" },
               "name": { "type": "string" },
-              "provisioningType": {
-                "type": "string",
-                "enum": ["K1", "K2", "K3", "K4", "K5"],
-                "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-              },
+              "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
               "application": {
                 "type": "object",
                 "properties": {
@@ -144267,11 +144156,7 @@
                       "planName": { "type": "string" },
                       "applicationId": { "type": "string", "format": "uuid" },
                       "applicationName": { "type": "string" },
-                      "provisioningType": {
-                        "type": "string",
-                        "enum": ["K1", "K2", "K3", "K4", "K5"],
-                        "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                      },
+                      "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                       "preRevocationNote": {
                         "description": "The note the plan carries now about what to do before the seat is taken away, read when the card is read, not a copy kept when the task was opened. Read only: nobody confirms it. Null on a grant and when the plan has no note.",
                         "type": "string",
@@ -144681,11 +144566,7 @@
                         "planName": { "type": "string" },
                         "applicationId": { "type": "string", "format": "uuid" },
                         "applicationName": { "type": "string" },
-                        "provisioningType": {
-                          "type": "string",
-                          "enum": ["K1", "K2", "K3", "K4", "K5"],
-                          "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                        },
+                        "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                         "preRevocationNote": {
                           "description": "The note the plan carries now about what to do before the seat is taken away, read when the card is read, not a copy kept when the task was opened. Read only: nobody confirms it. Null on a grant and when the plan has no note.",
                           "type": "string",
@@ -144952,11 +144833,7 @@
                       "planName": { "type": "string" },
                       "applicationId": { "type": "string", "format": "uuid" },
                       "applicationName": { "type": "string" },
-                      "provisioningType": {
-                        "type": "string",
-                        "enum": ["K1", "K2", "K3", "K4", "K5"],
-                        "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                      },
+                      "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                       "preRevocationNote": {
                         "description": "The note the plan carries now about what to do before the seat is taken away, read when the card is read, not a copy kept when the task was opened. Read only: nobody confirms it. Null on a grant and when the plan has no note.",
                         "type": "string",
@@ -146022,11 +145899,7 @@
                         "planName": { "type": "string" },
                         "applicationId": { "type": "string", "format": "uuid" },
                         "applicationName": { "type": "string" },
-                        "provisioningType": {
-                          "type": "string",
-                          "enum": ["K1", "K2", "K3", "K4", "K5"],
-                          "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                        }
+                        "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] }
                       },
                       "required": ["planId", "planName", "applicationId", "applicationName", "provisioningType"],
                       "additionalProperties": false
@@ -146813,11 +146686,7 @@
                       "required": ["id", "name"],
                       "additionalProperties": false
                     },
-                    "provisioningType": {
-                      "type": "string",
-                      "enum": ["K1", "K2", "K3", "K4", "K5"],
-                      "description": "K3 only appears on data created before it was retired: no plan can be declared or changed to it, and a record that still has it can only be read."
-                    },
+                    "provisioningType": { "type": "string", "enum": ["K1", "K2", "K4", "K5"] },
                     "status": {
                       "type": "string",
                       "enum": ["UPCOMING", "PROVISIONING", "ACTIVE", "EXPIRED", "REVOKING", "ENDING", "ENDED"]
@@ -146906,7 +146775,7 @@
                   "type": "object",
                   "properties": {
                     "id": { "type": "string", "format": "uuid" },
-                    "state": { "type": "string", "enum": ["PROPOSED", "DECIDED", "OUTCOME_RECORDED", "STALE"] },
+                    "state": { "type": "string", "enum": ["PROPOSED", "DECIDED", "OUTCOME_RECORDED"] },
                     "subscription": {
                       "type": "object",
                       "properties": {
@@ -146917,8 +146786,8 @@
                         "applicationName": { "type": "string" },
                         "provisioningType": {
                           "type": "string",
-                          "enum": ["K1", "K2", "K3", "K4", "K5"],
-                          "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool). K3 only appears on legacy records created before it was retired."
+                          "enum": ["K1", "K2", "K4", "K5"],
+                          "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool)."
                         },
                         "responsibleItAdmin": {
                           "type": "object",
@@ -147192,7 +147061,7 @@
                 "type": "object",
                 "properties": {
                   "id": { "type": "string", "format": "uuid" },
-                  "state": { "type": "string", "enum": ["PROPOSED", "DECIDED", "OUTCOME_RECORDED", "STALE"] },
+                  "state": { "type": "string", "enum": ["PROPOSED", "DECIDED", "OUTCOME_RECORDED"] },
                   "subscription": {
                     "type": "object",
                     "properties": {
@@ -147203,8 +147072,8 @@
                       "applicationName": { "type": "string" },
                       "provisioningType": {
                         "type": "string",
-                        "enum": ["K1", "K2", "K3", "K4", "K5"],
-                        "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool). K3 only appears on legacy records created before it was retired."
+                        "enum": ["K1", "K2", "K4", "K5"],
+                        "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool)."
                       },
                       "responsibleItAdmin": {
                         "type": "object",
@@ -147743,7 +147612,7 @@
                   "additionalProperties": false
                 }
               },
-              "billingCycle": { "type": "string", "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER"] },
+              "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL", "OTHER"] },
               "startDate": {
                 "type": "string",
                 "format": "date",
@@ -147830,7 +147699,7 @@
                   "additionalProperties": false
                 }
               },
-              "billingCycle": { "type": "string", "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER"] },
+              "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL", "OTHER"] },
               "startDate": {
                 "type": "string",
                 "format": "date",
@@ -147887,8 +147756,8 @@
                         "applicationName": { "type": "string" },
                         "provisioningType": {
                           "type": "string",
-                          "enum": ["K1", "K2", "K3", "K4", "K5"],
-                          "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool). K3 only appears on legacy records created before it was retired."
+                          "enum": ["K1", "K2", "K4", "K5"],
+                          "description": "K1 is a plan of personal seats; K2 and K4 are shared pools (a workspace, a key pool)."
                         },
                         "responsibleItAdmin": {
                           "type": "object",
@@ -164319,8 +164188,8 @@
                       },
                       "fromProvisioningType": {
                         "type": "string",
-                        "enum": ["K1", "K2", "K3", "K4", "K5"],
-                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                        "enum": ["K1", "K2", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan."
                       },
                       "fromMonthlyPrice": {
                         "type": "object",
@@ -164472,7 +164341,7 @@
                       },
                       "billingCycle": {
                         "type": "string",
-                        "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
+                        "enum": ["MONTHLY", "ANNUAL", "OTHER", null],
                         "nullable": true
                       },
                       "kind": { "type": "string", "enum": ["RECURRING", "ONE_TIME", null], "nullable": true },
@@ -164997,8 +164866,8 @@
                       },
                       "fromProvisioningType": {
                         "type": "string",
-                        "enum": ["K1", "K2", "K3", "K4", "K5"],
-                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                        "enum": ["K1", "K2", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan."
                       },
                       "fromMonthlyPrice": {
                         "type": "object",
@@ -165150,7 +165019,7 @@
                       },
                       "billingCycle": {
                         "type": "string",
-                        "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
+                        "enum": ["MONTHLY", "ANNUAL", "OTHER", null],
                         "nullable": true
                       },
                       "kind": { "type": "string", "enum": ["RECURRING", "ONE_TIME", null], "nullable": true },
@@ -165671,7 +165540,7 @@
                       },
                       "billingCycle": {
                         "type": "string",
-                        "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
+                        "enum": ["MONTHLY", "ANNUAL", "OTHER", null],
                         "nullable": true
                       },
                       "kind": { "type": "string", "enum": ["RECURRING", "ONE_TIME", null], "nullable": true },
@@ -166130,8 +165999,8 @@
                           },
                           "fromProvisioningType": {
                             "type": "string",
-                            "enum": ["K1", "K2", "K3", "K4", "K5"],
-                            "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                            "enum": ["K1", "K2", "K4", "K5"],
+                            "description": "Provisioning type of the replaced plan."
                           },
                           "fromMonthlyPrice": {
                             "type": "object",
@@ -166296,7 +166165,7 @@
                           },
                           "billingCycle": {
                             "type": "string",
-                            "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
+                            "enum": ["MONTHLY", "ANNUAL", "OTHER", null],
                             "nullable": true
                           },
                           "kind": { "type": "string", "enum": ["RECURRING", "ONE_TIME", null], "nullable": true },
@@ -170248,8 +170117,8 @@
                       },
                       "fromProvisioningType": {
                         "type": "string",
-                        "enum": ["K1", "K2", "K3", "K4", "K5"],
-                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                        "enum": ["K1", "K2", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan."
                       },
                       "fromMonthlyPrice": {
                         "type": "object",
@@ -170401,7 +170270,7 @@
                       },
                       "billingCycle": {
                         "type": "string",
-                        "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
+                        "enum": ["MONTHLY", "ANNUAL", "OTHER", null],
                         "nullable": true
                       },
                       "kind": { "type": "string", "enum": ["RECURRING", "ONE_TIME", null], "nullable": true },
@@ -173281,11 +173150,7 @@
                     "additionalProperties": false,
                     "nullable": true
                   },
-                  "billingCycle": {
-                    "type": "string",
-                    "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
-                    "nullable": true
-                  },
+                  "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL", "OTHER", null], "nullable": true },
                   "kind": { "type": "string", "enum": ["RECURRING", "ONE_TIME", null], "nullable": true },
                   "months": { "type": "integer", "minimum": 0, "maximum": 12, "nullable": true },
                   "monthlyPrice": {
@@ -173516,8 +173381,8 @@
                       },
                       "fromProvisioningType": {
                         "type": "string",
-                        "enum": ["K1", "K2", "K3", "K4", "K5"],
-                        "description": "Provisioning type of the replaced plan; K3 only appears on legacy records created before it was retired."
+                        "enum": ["K1", "K2", "K4", "K5"],
+                        "description": "Provisioning type of the replaced plan."
                       },
                       "fromMonthlyPrice": {
                         "type": "object",
@@ -173669,7 +173534,7 @@
                       },
                       "billingCycle": {
                         "type": "string",
-                        "enum": ["MONTHLY", "QUARTERLY", "ANNUAL", "OTHER", null],
+                        "enum": ["MONTHLY", "ANNUAL", "OTHER", null],
                         "nullable": true
                       },
                       "kind": { "type": "string", "enum": ["RECURRING", "ONE_TIME", null], "nullable": true },

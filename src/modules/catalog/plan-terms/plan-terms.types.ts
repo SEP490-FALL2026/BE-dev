@@ -1,6 +1,6 @@
 import type { BusinessDate } from '../../../core/business-date';
 
-export type ProvisioningType = 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+export type ProvisioningType = 'K1' | 'K2' | 'K4' | 'K5';
 export type SharingPolicy = 'ALLOWED' | 'NOT_ALLOWED';
 export type NoticeSource = 'DECLARED' | 'INFERRED_UNCONFIRMED' | 'BY_END_DATE';
 

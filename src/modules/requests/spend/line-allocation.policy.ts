@@ -36,7 +36,7 @@ export interface LineAmounts {
  * cannot be counted by the month.
  */
 export function lineAmountsOf(input: {
-  provisioningType?: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType?: 'K1' | 'K2' | 'K4' | 'K5';
   unitPrice: Money;
   monthlyPriceMinor?: bigint | null;
   billingCycle: BillingCycleCode;

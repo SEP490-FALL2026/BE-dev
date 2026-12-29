@@ -4,7 +4,7 @@ import { toSubscriptionApiException } from '../subscription.http-errors';
 import { assertSubscriptionShape } from '../subscription.policy';
 
 const perpetualOfK4 = {
-  kind: 'PERPETUAL' as const,
+  kind: 'TERM' as const,
   applicationKind: 'LICENSED' as const,
   planProvisioningType: 'K4' as const,
   startDate: '2026-03-15' as string | null,

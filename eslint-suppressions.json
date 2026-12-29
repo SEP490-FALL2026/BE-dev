@@ -19,11 +19,6 @@
       "count": 1
     }
   },
-  "src/modules/catalog/subscription/subscription.policy.ts": {
-    "complexity": {
-      "count": 1
-    }
-  },
   "src/modules/catalog/subscription/subscription.repo.ts": {
     "complexity": {
       "count": 1

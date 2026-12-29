@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { OffboardingHarness, type CaseWire, type RightWire } from '../../support/offboarding-harness';
 import type { Department, Person } from '../../support/request-harness';
@@ -286,24 +285,9 @@ describe('the departure of a person, the revocations and the closing (integratio
   });
 
   describe('the kinds of provisioning (AC-16, AC-21)', () => {
-    it('refuses a seat that has no revocation as a whole command, skips it by default and keeps a K1 whose access runs on', async () => {
+    it('finishes the revocations and keeps the K1 access until the paid date', async () => {
       const k1 = await h.subscription(60, 'K1');
-      const k4 = await h.subscription(60, 'K2');
       const { person, seats } = await leaver([figma, k1]);
-      // A K4 seat has no import path yet: it is written the way a request would write it.
-      const k4Seat = randomUUID();
-      await h.ctx.sql.query(
-        `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
-           account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id)
-         VALUES ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, 'k4@acme.vn', 'k4@acme.vn', '2026-01-05', 'ACTUAL', $6)`,
-        [k4Seat, h.seed.organizationId, await h.planOf(k4), k4, person.employeeId, randomUUID()],
-      );
-      // BR-MF1-09 / QĐ-103d: K4 is revocable now (its key goes back to the store); K3 is the kind left with no revocation.
-      await h.ctx.sql.query(
-        `UPDATE plans SET provisioning_type = 'K3', pricing_model = NULL, key_binding = NULL, tier = NULL WHERE id = $1`,
-        [await h.planOf(k4)],
-      );
-      seats.push(k4Seat);
       const wire = await h.recordedCase(person);
       await h.leaveOnLastDay(wire.id).expect(200);
       await h
@@ -312,16 +296,6 @@ describe('the departure of a person, the revocations and the closing (integratio
       const tasks = await h.taskCount();
       const [k2Seat, k1Seat] = seats;
 
-      const named = await h.revokeRights(wire.id, { assignmentIds: [k2Seat, k4Seat] });
-      expect([named.status, h.codeOf(named)]).toEqual([409, 'OFFBOARDING_CASE.REVOCATION_NOT_SUPPORTED']);
-      expect(h.detailsOf(named)).toMatchObject({ assignmentId: k4Seat, provisioningType: 'K3' });
-      expect(await h.taskCount()).toBe(tasks);
-
-      const rights = await rightsOf(wire.id);
-      expect(rights.find((right) => right.assignmentId === k4Seat)).toMatchObject({
-        revocable: false,
-        provisioningType: 'K3',
-      });
       await h.revokeRights(wire.id, {}).expect(200);
       expect(await h.taskCount()).toBe(tasks + 2);
       const after = await rightsOf(wire.id);
@@ -341,10 +315,10 @@ describe('the departure of a person, the revocations and the closing (integratio
         .expect(200);
 
       const detail = h.dataOf<CaseWire>(await h.readCase(wire.id).expect(200));
-      expect(detail.heldRights).toBe(2);
-      // A K1 whose access runs on has its task completed, so it does not keep the case open (QĐ-110e); the seat with no revocation (K3) does.
+      expect(detail.heldRights).toBe(1);
+      // The K1 task completes when the paid-through date is recorded.
       // The last K1 revocation ticked the lock of the mailbox, which the system wrote.
-      expect(detail.blockers).toEqual({ PERSONAL_RIGHTS_OPEN: 1 });
+      expect(detail.blockers).toEqual({});
       expect(detail.mailboxLock).toMatchObject({ recordedBySystem: true });
       expect((await rightsOf(wire.id)).find((right) => right.assignmentId === k1Seat)?.accessRunsOnUntil).toBe(
         h.day(36),

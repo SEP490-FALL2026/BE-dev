@@ -10,9 +10,8 @@ import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import { YEAR_START_REQUEST_STATES } from '../year-start-commitments/year-start-commitments.policy';
 import { PricingViewService, type CostTerm, type CostView } from './pricing-view.service';
 
-const CYCLE_MONTHS: Readonly<Record<'MONTHLY' | 'QUARTERLY' | 'ANNUAL', bigint>> = {
+const CYCLE_MONTHS: Readonly<Record<'MONTHLY' | 'ANNUAL', bigint>> = {
   MONTHLY: 1n,
-  QUARTERLY: 3n,
   ANNUAL: 12n,
 };
 

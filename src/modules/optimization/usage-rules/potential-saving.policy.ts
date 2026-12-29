@@ -3,12 +3,12 @@ import { k1NextBillingOn, k1PaidThroughOn } from '../../../core/term-limit';
 import type { GhostSeatPotentialSaving } from '../ghost-seat/ghost-seat-evidence.json';
 
 export interface SavingFacts {
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   /** The monthly price of one seat (from `monthly_unit_price_minor`) and its billing cycle; null when the plan has no price. */
   price: {
     monthlyPriceMinor: bigint | null;
     currency: string;
-    billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+    billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER';
   } | null;
   /** Seats included in the potential saving estimate (defaults to 1 for a single-seat recommendation). */
   seats?: number;
@@ -30,7 +30,7 @@ const NEVER_SAVING: GhostSeatPotentialSaving = {
   realisableAt: 'NEVER',
 };
 
-const k2TermOf = (facts: SavingFacts, billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL'): number =>
+const k2TermOf = (facts: SavingFacts, billingCycle: 'MONTHLY' | 'ANNUAL'): number =>
   facts.commitmentTermMonths ?? (billingCycle === 'ANNUAL' ? 12 : 1);
 
 function k1SavingSchedule(facts: SavingFacts): {

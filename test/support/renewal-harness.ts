@@ -6,7 +6,7 @@ import { SubscriptionRenewalRepo } from '../../src/modules/licensing/subscriptio
 import type { DeciderRole } from '../../src/modules/licensing/subscription-renewal/subscription-renewal.types';
 import { SubscriptionRenewalSweepService } from '../../src/modules/licensing/subscription-renewal/subscription-renewal-sweep.service';
 import type { ApiAccount } from './api-accounts';
-import { declareApplication, declarePlan, declareSubscription } from './builders/catalog.builder';
+import { declareSubscription } from './builders/catalog.builder';
 import { ExpiryHarness } from './expiry-harness';
 import type { Department, Person } from './request-harness';
 
@@ -15,7 +15,7 @@ export interface TermOptions {
   quantity?: number;
   unitPrice?: string;
   currency?: string;
-  billingCycle?: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+  billingCycle?: 'MONTHLY' | 'ANNUAL' | 'OTHER';
   startDate?: string;
   endDate?: string;
   renewalDate?: string;
@@ -111,32 +111,6 @@ export class RenewalHarness extends ExpiryHarness {
       ...(options.noticePeriodDays !== undefined ? { noticePeriodDays: options.noticePeriodDays } : {}),
       autoRenew: options.autoRenew ?? false,
       allowsMidTermReduction: options.allowsMidTermReduction ?? false,
-    });
-  }
-
-  /** A perpetual purchase of licensed software (no term, no milestone: `QĐ-49c`). */
-  async perpetual(): Promise<string> {
-    const applicationId = await declareApplication(this.ctx, this.it1.accessToken, {
-      name: this.unique('Licensed'),
-      kind: 'LICENSED',
-      vendorName: this.unique('Vendor'),
-      dataSensitivity: 'LOW',
-      communication: { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false },
-    });
-    const planId = await declarePlan(this.ctx, this.it1.accessToken, {
-      applicationId,
-      name: this.unique('Plan'),
-      provisioningType: 'K1',
-      pricingModel: 'PER_SEAT',
-      controlLevel: 'FULL',
-    });
-
-    return declareSubscription(this.ctx, this.it1.accessToken, {
-      planId,
-      kind: 'PERPETUAL',
-      purchasedQuantity: 5,
-      unitPrice: { amount: '1000000', currency: 'VND' },
-      startDate: this.inDays(-100),
     });
   }
 

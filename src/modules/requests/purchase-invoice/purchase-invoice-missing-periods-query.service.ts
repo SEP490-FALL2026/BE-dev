@@ -69,7 +69,7 @@ function stateOfSubscriptionPeriod(
   paymentDate: BusinessDate,
 ): InvoicePeriodState {
   if (!sub || sub.kind !== 'TERM' || sub.status !== 'ACTIVE' || sub.startDate === null) return 'NOT_OWED';
-  if (sub.billingCycle !== 'MONTHLY' && sub.billingCycle !== 'QUARTERLY' && sub.billingCycle !== 'ANNUAL') {
+  if (sub.billingCycle !== 'MONTHLY' && sub.billingCycle !== 'ANNUAL') {
     return 'NOT_OWED';
   }
   const endsOn = endsOnOfSubscriptionLines(lines);

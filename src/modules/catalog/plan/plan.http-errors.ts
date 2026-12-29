@@ -15,7 +15,6 @@ import {
   PlanNameTakenError,
   PlanApplicationNotFoundError,
   PlanApplicationRetiredError,
-  PlanProvisioningTypeNotSupportedError,
   PlanProvisioningTypeMismatchError,
   PlanReferenceCommitmentNotApplicableError,
   PlanReferencePriceNotApplicableError,
@@ -68,8 +67,6 @@ export function toPlanApiException(error: unknown): unknown {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.APPLICATION_NOT_FOUND', error.message);
   if (error instanceof PlanApplicationRetiredError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.APPLICATION_RETIRED', error.message);
-  if (error instanceof PlanProvisioningTypeNotSupportedError)
-    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.PROVISIONING_TYPE_NOT_SUPPORTED', error.message);
   if (error instanceof PlanProvisioningTypeMismatchError)
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'PLAN.PROVISIONING_TYPE_MISMATCH', error.message);
   if (error instanceof PlanPricingModelRequiredError)
@@ -167,7 +164,6 @@ export const PLAN_ERROR_EXAMPLES = {
   NOTE_INVALID: example(new PlanNoteInvalidError()),
   APPLICATION_NOT_FOUND: example(new PlanApplicationNotFoundError()),
   APPLICATION_RETIRED: example(new PlanApplicationRetiredError()),
-  PROVISIONING_TYPE_NOT_SUPPORTED: example(new PlanProvisioningTypeNotSupportedError()),
   PROVISIONING_TYPE_MISMATCH: example(new PlanProvisioningTypeMismatchError()),
   PRICING_MODEL_REQUIRED: example(new PlanPricingModelRequiredError()),
   PRICING_MODEL_NOT_APPLICABLE: example(new PlanPricingModelNotApplicableError()),

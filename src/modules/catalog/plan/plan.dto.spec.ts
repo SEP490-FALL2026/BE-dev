@@ -7,8 +7,8 @@ const BASE_OUTPUT_PLAN = {
   applicationId: APP_ID,
   applicationName: 'Figma',
   applicationLogoUrl: null,
-  name: 'Legacy K3 plan',
-  provisioningType: 'K3',
+  name: 'Plan response',
+  provisioningType: 'K1',
   tier: null,
   keyBinding: null,
   pricingModel: null,
@@ -56,7 +56,7 @@ describe('plan.dto provisioningType input vs output (W6-15)', () => {
     expect(listPlansQuerySchema.safeParse({ provisioningType: kind }).success).toBe(true);
   });
 
-  it.each(['K1', 'K2', 'K3', 'K4', 'K5'] as const)('keeps %s on planSchema response DTO (legacy read)', (kind) => {
+  it.each(['K1', 'K2', 'K4', 'K5'] as const)('reads %s on planSchema response DTO', (kind) => {
     expect(planSchema.safeParse({ ...BASE_OUTPUT_PLAN, provisioningType: kind }).success).toBe(true);
   });
 

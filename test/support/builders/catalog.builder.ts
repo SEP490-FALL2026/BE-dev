@@ -154,7 +154,7 @@ export function subscriptionFixtureBody(input: object): object {
   const { planId, kind, purchasedQuantity, vendorMinimumSeats, unitPrice, monthlyUnitPrice, ...terms } =
     input as SubscriptionFixtureInput;
   if (terms.lines) return kind === 'TERM' ? terms : input;
-  if (!planId || kind === 'PERPETUAL') return input;
+  if (!planId || (kind !== undefined && kind !== 'TERM')) return input;
   const months = terms.billingCycle === 'ANNUAL' ? 12n : 1n;
   const price = monthlyUnitPrice ?? monthlyFixturePrice(unitPrice, months);
   return {
@@ -177,16 +177,13 @@ export async function declareSubscription(ctx: HttpTestApp, itAdminToken: string
   const actor = await principalOf(ctx, itAdminToken);
   const { planId } = body as { planId?: string };
   if (planId) await ensureVendorAdmins(ctx, planId, actor.employeeId);
-  // What the route refuses since W3-27 (a purchase made once, a plan of personal accounts) is written as a row: see legacy-subscription.builder.ts.
+  // What the route refuses since W3-27 (a plan of personal accounts) is written as a row: see legacy-subscription.builder.ts.
   if (await isRetiredDeclaration(ctx, body))
     return insertLegacySubscription(ctx, sent(body) as object, actor.employeeId);
-  const { kind, billingCycle } = body as { kind?: string; billingCycle?: string };
+  const { billingCycle } = body as { billingCycle?: string };
   // A subscription that becomes active names the months it commits to and the IT Admin who answers for it (QĐ-103e, QĐ-103v(4)):
   // the commitment follows the cycle the body names, and the IT Admin who declares it answers for it.
-  const commitment =
-    kind === 'PERPETUAL' || billingCycle === undefined
-      ? {}
-      : { commitmentTermMonths: billingCycle === 'MONTHLY' ? 1 : 12 };
+  const commitment = billingCycle === undefined ? {} : { commitmentTermMonths: billingCycle === 'MONTHLY' ? 1 : 12 };
 
   return (
     await ctx.app

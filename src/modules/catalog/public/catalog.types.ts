@@ -36,7 +36,7 @@ export interface SeatTarget {
   applicationId: string;
   applicationName: string;
   applicationKind: 'SAAS' | 'LICENSED' | 'INTERNAL';
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   /** How a K4 plan is bound once bought (to an account, to a machine by a key, or bundled with the machine); null for every other kind. */
   keyBinding: 'ACCOUNT' | 'DEVICE_KEY' | 'DEVICE_BUNDLED' | null;
   /** Reference commitment months on a K1/K2 plan (`1 | 12`), or null when unset or for other kinds. */
@@ -113,7 +113,7 @@ export interface SubscriptionPrice {
   /** The monthly unit price per seat in dong from `monthly_unit_price_minor`; null for perpetual purchases or when unset. */
   monthlyPriceMinor: bigint | null;
   /** `OTHER` for a perpetual purchase, which has no billing cycle. */
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER';
 }
 
 /** How much of the catalog exists, for the onboarding checklist: judged from the data, not from how it was entered. */
@@ -140,7 +140,7 @@ export interface PlanRevocationInfo {
   applicationName: string;
   /** The https link to the logo image the IT Admin pasted, or null. */
   applicationLogoUrl: string | null;
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   revocationNote: string | null;
 }
 
@@ -149,7 +149,7 @@ export interface RuleSubscription {
   subscriptionId: string;
   planId: string;
   applicationId: string;
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   /** Null while the plan has no pricing model; the rules take only `PER_SEAT`. */
   pricingModel: 'PER_SEAT' | 'FLAT_RATE' | 'CONCURRENT' | 'CONSUMPTION' | 'PER_HOST' | null;
   /** The seats bought; null when the subscription has none. */
@@ -162,7 +162,7 @@ export interface CatalogEntry {
   name: string;
   status: 'APPROVED' | 'RETIRED';
   vendor: { id: string; name: string } | null;
-  plans: { planId: string; name: string; provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5' }[];
+  plans: { planId: string; name: string; provisioningType: 'K1' | 'K2' | 'K4' | 'K5' }[];
   planTotal: number;
   /** The plan of the application that has the name asked for (names compared ignoring case, accents and blanks); null when there is none or none was asked. */
   planNamed: { planId: string; name: string } | null;
@@ -229,14 +229,14 @@ export interface BaselineSubscription {
   planName: string;
   applicationName: string;
   /** `K2`/`K4` is the shared pool of the company (`QĐ-103d`): its idle seats are the pool's line of the baseline. */
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   /** The seats bought; null for a purchase that has none (perpetual, or priced another way). */
   purchasedQuantity: number | null;
   /** The unit price in the reporting currency as recorded when the price was; null when it has none. */
   unitPriceReportingMinor: bigint | null;
   /** The monthly price per seat in dong from `monthly_unit_price_minor`; null when unset. */
   monthlyPriceMinor: bigint | null;
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null;
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null;
   startDate: string | null;
   endDate: string | null;
   /** The day it renews by itself, when it does. */

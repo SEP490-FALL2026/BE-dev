@@ -12,12 +12,7 @@ import {
 } from '../../public/licensing.errors';
 import { GrantRequestGateHook } from '../../public/licensing.extension-points';
 import { maxAttempts as maxAttemptsFor } from '../failure.policy';
-import {
-  assertGrantableType,
-  assertItAdmin,
-  assertSubscriptionChoice,
-  chooseServiceIdentifier,
-} from '../provisioning.policy';
+import { assertItAdmin, assertSubscriptionChoice, chooseServiceIdentifier } from '../provisioning.policy';
 
 /** What the grant of the seat of a request is asked to do, before anything is locked or written. */
 export interface GrantInput {
@@ -58,7 +53,6 @@ export class ProvisioningGrantPlanner {
 
     const plan: SeatTarget | null = await this.catalog.findSeatTarget({ planId: answer.planId });
     if (!plan) throw new SeatTargetNotFoundError('PLAN');
-    assertGrantableType(plan.provisioningType);
     assertSubscriptionChoice(plan.provisioningType, input.subscriptionId);
 
     const organization = await this.organizationReads.getOrganization();

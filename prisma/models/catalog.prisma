@@ -180,7 +180,6 @@ enum PlanKeyBinding {
 enum ProvisioningType {
   K1
   K2
-  K3
   K4
   K5
 }
@@ -302,7 +301,6 @@ model PlanWorkspaceProfile {
 
 enum SubscriptionKind {
   TERM
-  PERPETUAL
 }
 
 enum SubscriptionStatus {
@@ -312,7 +310,6 @@ enum SubscriptionStatus {
 
 enum BillingCycle {
   MONTHLY
-  QUARTERLY
   ANNUAL
   OTHER
 }
@@ -322,7 +319,7 @@ enum PriceRateSource {
   SAME_CURRENCY
 }
 
-// A subscription for a term, or a perpetual purchase, of a plan (US-04-03). The unit price keeps its conversion snapshot
+// A term subscription of a plan (US-04-03). The unit price keeps its conversion snapshot
 // (ADR-0007), frozen when the price is recorded. The CHECKs and the triggers live in the migration.
 model Subscription {
   id                     String             @id @default(uuid()) @db.Uuid

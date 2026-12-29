@@ -128,13 +128,10 @@ describe('shared-pool-line.policy: W3-04 idle cost & pool reserve boundaries', (
     expect(res.idleCostMinor).toBe(500_000n);
   });
 
-  it('case 8: filters out DRAFT, non-K2, non-TERM, or periods with neither seats nor prior runs', () => {
+  it('case 8: filters out DRAFT, non-K2 or periods with neither seats nor prior runs', () => {
     expect(isEligiblePoolPeriod({ status: 'DRAFT', kind: 'TERM', provisioningType: 'K2', hasSeatOrRun: true })).toBe(
       false,
     );
-    expect(
-      isEligiblePoolPeriod({ status: 'ACTIVE', kind: 'PERPETUAL', provisioningType: 'K2', hasSeatOrRun: true }),
-    ).toBe(false);
     expect(isEligiblePoolPeriod({ status: 'ACTIVE', kind: 'TERM', provisioningType: 'K1', hasSeatOrRun: true })).toBe(
       false,
     );

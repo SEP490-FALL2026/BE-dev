@@ -83,7 +83,7 @@ describe('the subscriptions near or past their adjustment point, over HTTP (inte
     ids.pastNoSeat = await byTheMonth({ endDate: addDays(today, -3) });
     // A plan by the month whose payment day passed yesterday and that nobody adjusted just goes on (QĐ-103e): its deadline is the next payment day.
     ids.monthGoesOn = await byTheMonth({ renewalDate: addDays(today, -1) });
-    ids.once = await h.subscription(3, 'K4');
+    ids.once = (await h.openingLot(3)).lotId;
     // A plan by the year past its deadline to cancel with its renewal day still ahead: the contract runs, so it is near its end, not past it.
     ids.noticePast = await byTheYear({ noticeDeadline: addDays(today, -2), renewalDate: addDays(today, 10) });
     // The renewal day of a plan by the year has passed while seats are held: the result was not recorded in time.
@@ -228,12 +228,11 @@ describe('the subscriptions near or past their adjustment point, over HTTP (inte
   describe('the rows', () => {
     it('say nothing of expiry when no filter is asked and a row is not near its point', async () => {
       expect(await rowOf(ids.paymentFar)).toMatchObject({ expiry: null, daysLeft: 20 });
-      expect(await rowOf(ids.once)).toMatchObject({ expiry: null, daysLeft: null, deadlineKind: null });
+      expect(await rowOf(ids.once)).toBeUndefined();
     });
 
-    it('carry the seats of a shared pool: bought, held, free, and under revocation; none for a purchase made once', async () => {
+    it('carry the seats of a shared pool: bought, held, free and under revocation', async () => {
       expect((await rowOf(ids.paymentSoon))?.seats).toEqual({ purchased: 5, assigned: 2, free: 3, inRevocation: 0 });
-      expect((await rowOf(ids.once))?.seats).toBeNull();
     });
 
     it('name who answers for the subscription and when it was created', async () => {

@@ -64,7 +64,7 @@ export interface SpendView {
 export interface PlanSwitchView {
   fromAssignmentId: string;
   fromPlan: { id: string; name: string };
-  fromProvisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  fromProvisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   fromMonthlyPrice: MoneyView | null;
   fromPaidThroughOn: string | null;
   outcome: PlanSwitchOutcome | null;

@@ -2,7 +2,6 @@ import { toDateColumn } from '../../../../core/business-date';
 import {
   SubscriptionBillingCycleUnsupportedError,
   SubscriptionBillingLongerThanCommitmentError,
-  SubscriptionCommitmentTermNotAllowedError,
   SubscriptionCommitmentTermRequiredError,
   SubscriptionK1MonthlyOnlyError,
   SubscriptionK4PerpetualOnlyError,
@@ -69,17 +68,6 @@ describe('the rules of the shared pool on a write (QĐ-103e, QĐ-104d(3), R-E01,
     expect(() => assertPoolTerms({ ...term, billingCycle: 'MONTHLY', commitmentTermMonths: 12 })).not.toThrow();
   });
 
-  it('R-G01: a perpetual purchase commits to no term', () => {
-    expectSubError(
-      () => assertPoolTerms({ ...term, kind: 'PERPETUAL', billingCycle: null, commitmentTermMonths: 12 }),
-      SubscriptionCommitmentTermNotAllowedError,
-      'SUBSCRIPTION.COMMITMENT_TERM_NOT_ALLOWED',
-    );
-    expect(() =>
-      assertPoolTerms({ ...term, kind: 'PERPETUAL', billingCycle: null, commitmentTermMonths: null, activating: true }),
-    ).not.toThrow();
-  });
-
   it('R-E01: a K1 plan is for one month and paid by the month', () => {
     const k1 = { ...term, planProvisioningType: 'K1' as const };
 
@@ -98,7 +86,7 @@ describe('the rules of the shared pool on a write (QĐ-103e, QĐ-104d(3), R-E01,
     ).not.toThrow();
   });
 
-  it('B-5: a K4 plan is bought once, so what is written for it is a perpetual purchase and never a term', () => {
+  it('B-5: a K4 plan is bought once, so term writes are refused', () => {
     const k4 = { ...term, planProvisioningType: 'K4' as const, billingCycle: 'MONTHLY' as const };
 
     expectSubError(
@@ -111,9 +99,6 @@ describe('the rules of the shared pool on a write (QĐ-103e, QĐ-104d(3), R-E01,
       SubscriptionK4PerpetualOnlyError,
       'SUBSCRIPTION.K4_PERPETUAL_ONLY',
     );
-    expect(() =>
-      assertPoolTerms({ ...k4, kind: 'PERPETUAL', billingCycle: null, commitmentTermMonths: null, activating: true }),
-    ).not.toThrow();
     expect(() =>
       assertPoolTerms({ ...term, planProvisioningType: 'K2' as const, commitmentTermMonths: 12 }),
     ).not.toThrow();
@@ -150,9 +135,6 @@ describe('the rules of the shared pool on a write (QĐ-103e, QĐ-104d(3), R-E01,
       'RESPONSIBLE_MISSING',
     ]);
     expect(poolWarnings({ status: 'DRAFT', billingCycle: null, responsibleItAdminEmployeeId: null })).toEqual([]);
-    expect(poolWarnings({ status: 'ACTIVE', billingCycle: 'QUARTERLY', responsibleItAdminEmployeeId: 'it-1' })).toEqual(
-      ['BILLING_CYCLE_LEGACY'],
-    );
     expect(poolWarnings({ status: 'ACTIVE', billingCycle: 'OTHER', responsibleItAdminEmployeeId: null })).toEqual([
       'RESPONSIBLE_MISSING',
       'BILLING_CYCLE_LEGACY',
@@ -183,7 +165,6 @@ describe('BR-MF1-07: the subscription that gives a plan its price (Q-04 C)', () 
       pickPriceSource([
         source({ id: 'monthly', unitPriceMinor: 1000n }),
         source({ id: 'annual', billingCycle: 'ANNUAL', unitPriceMinor: 15_000n }),
-        source({ id: 'quarterly', billingCycle: 'QUARTERLY', unitPriceMinor: 2000n }),
       ])?.id,
     ).toBe('annual');
   });
@@ -235,11 +216,10 @@ describe('the subscription that still holds the pool of its plan (R-E02, QĐ-104
   });
   const TODAY = '2026-11-09';
 
-  it('is live as a draft, active with no end, active ending today or later, and perpetual whatever its end', () => {
+  it('is live as a draft, active with no end, active ending today or later', () => {
     expect(isLiveSubscription(row({ status: 'DRAFT', endDate: '2020-01-01' }), TODAY)).toBe(true);
     expect(isLiveSubscription(row(), TODAY)).toBe(true);
     expect(isLiveSubscription(row({ endDate: TODAY }), TODAY)).toBe(true);
-    expect(isLiveSubscription(row({ kind: 'PERPETUAL', endDate: '2020-01-01' }), TODAY)).toBe(true);
   });
 
   it('is not live once its period ended, or when a later period continues it', () => {
@@ -266,7 +246,7 @@ describe('the subscription that still holds the pool of its plan (R-E02, QĐ-104
   });
 
   it('knows that only the K2 and K4 plans have the pool', () => {
-    expect(['K1', 'K2', 'K3', 'K4', 'K5'].filter((type) => isPooledPlan(type as 'K1'))).toEqual(['K2', 'K4']);
+    expect(['K1', 'K2', 'K4', 'K5'].filter((type) => isPooledPlan(type as 'K1'))).toEqual(['K2', 'K4']);
   });
 });
 

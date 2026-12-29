@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { insertLegacySubscription } from '../../support/builders/legacy-subscription.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import type { TaskWire } from '../../support/provisioning-harness';
 import { RevocationHarness } from '../../support/revocation-harness';
@@ -260,8 +261,8 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
   });
 
   it('BR-MF1-09: a K4 seat granted before the key pool holds no key: the revocation asks nothing about a key, ends it and records none (Owner 12/11/2026)', async () => {
-    const subscriptionId = await h.subscription(3, 'K4');
-    const planId = await h.planOf(subscriptionId);
+    const planId = await h.plan('K4');
+    const subscriptionId = await insertLegacySubscription(h.ctx, { planId, purchasedQuantity: 3 }, h.it1.employeeId);
     const assignmentId = await seatWithoutKey(planId, `E-K4R-OLD-${(counter += 1)}`, subscriptionId);
     const { taskId } = await h.open(assignmentId, 'RETURN');
     await h.claim(taskId).expect(200);

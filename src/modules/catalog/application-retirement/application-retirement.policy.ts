@@ -14,7 +14,7 @@ export const RETIREMENT_LIST_LIMIT = 50;
  * subscriptions that have not run out, that is with no end date or an end date today or later. A perpetual purchase never
  * stops it and needs no liquidation first (`QĐ-66f`).
  */
-export function activeTermSubscriptions<T extends { kind: 'TERM' | 'PERPETUAL'; endDate: BusinessDate | null }>(
+export function activeTermSubscriptions<T extends { kind: 'TERM'; endDate: BusinessDate | null }>(
   subscriptions: readonly T[],
   today: BusinessDate,
 ): T[] {

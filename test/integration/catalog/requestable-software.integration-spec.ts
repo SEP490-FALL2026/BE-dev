@@ -56,7 +56,7 @@ describe('the software a person may request (integration, real PostgreSQL)', () 
   let licensed: Software;
   let internal: Software;
   let unpriced: Software;
-  let otherCycle: Software;
+  let notion: Software;
   let pricedElsewhere: Software;
   let retired: Software;
   let planless: string;
@@ -81,18 +81,15 @@ describe('the software a person may request (integration, real PostgreSQL)', () 
       ...(kind === 'INTERNAL' ? {} : { pricingModel: 'PER_SEAT', controlLevel: 'FULL' }),
     });
     for (const { cycle } of pricedFor) {
-      const subscriptionId = await declareSubscription(h.ctx, h.it1.accessToken, {
+      await declareSubscription(h.ctx, h.it1.accessToken, {
         planId,
         kind: 'TERM',
         unitPrice: { amount: '1000000', currency: 'VND' },
         // A new write takes only MONTHLY or ANNUAL: a cycle that cannot be counted in months is data written earlier.
-        billingCycle: cycle === 'OTHER' ? 'MONTHLY' : (cycle ?? 'MONTHLY'),
+        billingCycle: cycle ?? 'MONTHLY',
         startDate: '2026-01-05',
         purchasedQuantity: 10,
       });
-      if (cycle === 'OTHER') {
-        await h.ctx.sql.query(`UPDATE subscriptions SET billing_cycle = 'OTHER' WHERE id = $1`, [subscriptionId]);
-      }
     }
 
     return { applicationId, planId };
@@ -134,7 +131,7 @@ describe('the software a person may request (integration, real PostgreSQL)', () 
     licensed = await software('LICENSED', 'Sel Autodesk', [{ departmentId: design.id }]);
     internal = await software('INTERNAL', 'Sel Report Portal');
     unpriced = await software('SAAS', 'Sel Miro');
-    otherCycle = await software('SAAS', 'Sel Notion', [{ departmentId: design.id, cycle: 'OTHER' }]);
+    notion = await software('SAAS', 'Sel Notion');
     pricedElsewhere = await software('SAAS', 'Sel Slack', [{ departmentId: elsewhere.id }]);
     retired = await software('SAAS', 'Sel Retired', [{ departmentId: design.id }]);
     await h.ctx.sql.query(`UPDATE applications SET catalog_status = 'RETIRED', retired_at = now() WHERE id = $1`, [
@@ -265,7 +262,6 @@ describe('the software a person may request (integration, real PostgreSQL)', () 
       ['licensed software priced by the department', () => licensed, 'PRICED', null],
       ['internal software', () => internal, 'NOT_APPLICABLE', null],
       ['paid software nobody prices', () => unpriced, 'MISSING', 'NO_PRICED_SUBSCRIPTION'],
-      ['paid software billed in a cycle that is not counted', () => otherCycle, 'MISSING', 'CYCLE_UNKNOWN'],
       // BR-MF1-07 (S1-02): the plan has a price whichever department owns the subscription that gives it.
       ['paid software only another department has a subscription of', () => pricedElsewhere, 'PRICED', null],
     ])('%s', async (_name, which, status, missingReason) => {
@@ -350,7 +346,7 @@ describe('the software a person may request (integration, real PostgreSQL)', () 
       const byKind = await plansFor(designer, 'search=sel&kind=LICENSED');
 
       expect(byPlan.items.map((row) => row.id)).toEqual([unpriced.planId]);
-      expect(byApplication.items.map((row) => row.id)).toEqual([otherCycle.planId]);
+      expect(byApplication.items.map((row) => row.id)).toEqual([notion.planId]);
       expect(ofOne.items.map((row) => row.id)).toEqual([licensed.planId]);
       expect(byKind.items.map((row) => row.id)).toEqual([licensed.planId]);
     });

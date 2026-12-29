@@ -4,7 +4,7 @@ import { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { pickPriceSource } from './pool/subscription-pool.policy';
-import type { BillingCycle, SubscriptionKind } from './subscription.types';
+import type { BillingCycle } from './subscription.types';
 
 /** The queries that tell which subscription prices a plan: shared by the price reads of `SubscriptionRepo`. */
 
@@ -49,7 +49,6 @@ export const pricedOn = (on: BusinessDate): Prisma.SubscriptionWhereInput => {
   };
 };
 export const PRICE_FIELDS = {
-  kind: true,
   unitPriceMinor: true,
   unitPriceCurrency: true,
   monthlyUnitPriceMinor: true,
@@ -81,8 +80,8 @@ export const withPriceSource = <
 
 export interface PricedOfPlanResult {
   subscriptionId: string;
-  subscriptionKind: 'TERM' | 'PERPETUAL';
-  provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5';
+  priceKind: 'RECURRING' | 'ONE_TIME';
+  provisioningType: 'K1' | 'K2' | 'K4' | 'K5';
   referenceCommitmentMonths: 1 | 12 | null;
   unitPriceMinor: bigint;
   monthlyUnitPriceMinor: bigint | null;
@@ -96,8 +95,7 @@ export interface PricedOfPlanResult {
 /** Maps a priced subscription row returned by `pickPriceSource` into plan price facts. */
 export function toPricedOfPlan(row: {
   id: string;
-  kind: 'TERM' | 'PERPETUAL';
-  plan: { provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5'; referenceCommitmentMonths: number | null };
+  plan: { provisioningType: 'K1' | 'K2' | 'K4' | 'K5'; referenceCommitmentMonths: number | null };
   unitPriceMinor: bigint | null;
   monthlyUnitPriceMinor: bigint | null;
   unitPriceCurrency: string | null;
@@ -110,7 +108,7 @@ export function toPricedOfPlan(row: {
 
   return {
     subscriptionId: row.id,
-    subscriptionKind: row.plan.provisioningType === 'K4' ? 'PERPETUAL' : row.kind,
+    priceKind: row.plan.provisioningType === 'K4' ? 'ONE_TIME' : 'RECURRING',
     provisioningType: row.plan.provisioningType,
     referenceCommitmentMonths:
       row.plan.referenceCommitmentMonths === 1 || row.plan.referenceCommitmentMonths === 12
@@ -130,7 +128,6 @@ export function toPricedOfPlan(row: {
 
 const LINE_CYCLE_MONTHS: Readonly<Record<BillingCycle, number>> = {
   MONTHLY: 1,
-  QUARTERLY: 3,
   ANNUAL: 12,
   OTHER: 1,
 };
@@ -233,7 +230,7 @@ export function toPricedLineOfPlan(winner: ReturnType<typeof withLinePriceSource
 
   return {
     subscriptionId: subscription.id,
-    subscriptionKind: plan.provisioningType === 'K4' ? 'PERPETUAL' : subscription.kind,
+    priceKind: plan.provisioningType === 'K4' ? 'ONE_TIME' : 'RECURRING',
     provisioningType: plan.provisioningType,
     referenceCommitmentMonths:
       plan.referenceCommitmentMonths === 1 || plan.referenceCommitmentMonths === 12
@@ -280,10 +277,17 @@ export async function findPricedLineOfPlan(
 
 /** Collects billing cycles from `subscription_lines` for `planIds` into `cycles`. */
 export async function collectLineCycles(
-  db: DbTx | PrismaService,
+  db: {
+    subscriptionLine: {
+      findMany(args: {
+        where: Prisma.SubscriptionLineWhereInput;
+        select: typeof LINE_PRICE_SELECT;
+      }): PromiseLike<LinePriceRow[]>;
+    };
+  },
   planIds: readonly string[],
   today: BusinessDate,
-  cycles: Map<string, 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>,
+  cycles: Map<string, 'MONTHLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>,
 ): Promise<void> {
   const lineRows = await db.subscriptionLine.findMany({
     where: { planId: { in: [...planIds] }, ...livePricedLineOf(today) },
@@ -296,9 +300,7 @@ export async function collectLineCycles(
   for (const [planId, sources] of byPlan) {
     const chosen = pickPriceSource(sources);
     if (!chosen) continue;
-    const isPerpetual =
-      chosen.lineRow.plan.provisioningType === 'K4' || chosen.lineRow.subscription.kind === 'PERPETUAL';
-    cycles.set(planId, isPerpetual ? 'ONE_TIME' : chosen.billingCycle);
+    cycles.set(planId, chosen.lineRow.plan.provisioningType === 'K4' ? 'ONE_TIME' : chosen.billingCycle);
   }
 }
 
@@ -307,8 +309,8 @@ export async function findPricedCyclesInDb(
   db: DbTx | PrismaService,
   planIds: readonly string[],
   today: BusinessDate,
-): Promise<Map<string, 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>> {
-  const cycles = new Map<string, 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>();
+): Promise<Map<string, 'MONTHLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>> {
+  const cycles = new Map<string, 'MONTHLY' | 'ANNUAL' | 'OTHER' | 'ONE_TIME'>();
   if (planIds.length === 0) return cycles;
   await collectLineCycles(db, planIds, today, cycles);
 
@@ -318,14 +320,13 @@ export async function findPricedCyclesInDb(
     where: { planId: { in: remaining }, ...livePricedOf(today), lines: { none: {} } },
     select: { id: true, planId: true, startDate: true, isPrimaryForPlan: true, ...PRICE_FIELDS, ...PLAN_KIND },
   });
-  const byPlan = new Map<string, Array<ReturnType<typeof withPriceSource> & { kind: SubscriptionKind }>>();
+  const byPlan = new Map<string, Array<ReturnType<typeof withPriceSource<(typeof rows)[number]>>>>();
   for (const row of rows) {
-    const kind: SubscriptionKind = row.plan.provisioningType === 'K4' ? 'PERPETUAL' : row.kind;
-    byPlan.set(row.planId, [...(byPlan.get(row.planId) ?? []), { ...withPriceSource(row), kind }]);
+    byPlan.set(row.planId, [...(byPlan.get(row.planId) ?? []), withPriceSource(row)]);
   }
   for (const [planId, sources] of byPlan) {
     const chosen = pickPriceSource(sources);
-    if (chosen) cycles.set(planId, chosen.kind === 'PERPETUAL' ? 'ONE_TIME' : chosen.billingCycle);
+    if (chosen) cycles.set(planId, chosen.plan.provisioningType === 'K4' ? 'ONE_TIME' : chosen.billingCycle);
   }
 
   return cycles;

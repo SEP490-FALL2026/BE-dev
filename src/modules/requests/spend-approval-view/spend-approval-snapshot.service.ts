@@ -106,7 +106,7 @@ export class SpendApprovalSnapshotService {
   async annualVendorAmountOf(request: AccessRequestRecord): Promise<ApprovalDetailWire['annualVendorAmount']> {
     const { pricing } = request;
     if (pricing.status !== 'PRICED' || pricing.kind !== 'RECURRING' || pricing.unitPrice === null) return null;
-    let provisioningType: 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | undefined;
+    let provisioningType: 'K1' | 'K2' | 'K4' | 'K5' | undefined;
     let referenceCommitmentMonths: 1 | 12 | null | undefined;
     let monthlyPriceMinor = pricing.monthlyPriceMinor;
     if (request.planId !== null) {

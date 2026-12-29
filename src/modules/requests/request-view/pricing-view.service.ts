@@ -27,7 +27,7 @@ export interface PricingView {
   missingReason: 'NO_PRICED_SUBSCRIPTION' | 'CYCLE_UNKNOWN' | 'AMOUNT_TOO_LARGE' | 'AWAITING_QUOTE' | null;
   amount: MoneyView | null;
   unitPrice: MoneyView | null;
-  billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null;
+  billingCycle: 'MONTHLY' | 'ANNUAL' | 'OTHER' | null;
   /** How the price is counted: by the month (`RECURRING`) or once (`ONE_TIME`, a key or a perpetual license). */
   kind: 'RECURRING' | 'ONE_TIME' | null;
   /** The months of the year the amount covers; null for a one-time price, 0 for a right that begins in a later year (`QĐ-109b`). */
