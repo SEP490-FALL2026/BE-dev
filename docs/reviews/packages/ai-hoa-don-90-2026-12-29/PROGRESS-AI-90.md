@@ -15,8 +15,16 @@
 | A — T3 | Luật 5 và mã ISO trong `hasNegativeOccurrence` | `f48a4742a` |
 | A — T4 | README, rút `mapInvoice`, `PROGRESS-AI-90.md` | `c09aff244` |
 | B — 0d | 6 test `G-1..G-6` (không đổi mã sản phẩm) | `8e6277d8c` |
-| B — 0e | Chặn câu chèn lệnh §3.6 (`VD-12..15b`, `MUT-7..12`) | *(commit chứa cập nhật này)* |
-| C — Lát K | 8 nợ `#152, #117, #122, #11, #119, #109, #120, #121` | *(cập nhật sau Chặng C)* |
+| B — 0e | Chặn câu chèn lệnh §3.6 (`VD-12..15b`, `MUT-7..12`) | `349527264` |
+| C — `#152` | `NumberIndex`, cửa sổ dấu `SIGN_WINDOW = 64` (`VD-K3`) | `f7f23891e` |
+| C — `#117` | Bỏ dòng kẻ `>=3` gạch và ô `\| - \|` (`VD-K6`, `MUT-K6`) | `76d1983c8` |
+| C — `#122` | Số hóa đơn in hoa một khoảng trắng (`VD-K7`) | `d093d7cc4` |
+| C — `#11` | `incl. GST`/`including GST`, `pcs.`, cột thuế suất, mẫu trống (`VD-K8`) | `d2917ed8a` |
+| C — `#119` | Bỏ năm nằm trong số văn bản (`VD-K1`, `VD-K1b`, `MUT-K1`) | `87984981a` |
+| C — `#109` | Thứ tự kiểm trần, `YEAR_PAST`, thông báo `AI.RATE_LIMITED` (`VD-K4`, `VD-K9`, `MUT-K4`) | `aaafefc29` |
+| C — `#120` | Tách 2 transaction trong `expire`, giữ lượt 1 khi lỗi đọc lại `mode()` (`VD-K5`, `MUT-K5`) | `e32bf30bd` |
+| C — `#121` | Kiểm dấu tiếng Việt trong `allowsHeldConsistency` (`VD-K2`) | `6357f48d6` |
+| C — Fix | Chỉnh `VD-2c` sang `'ABC 12 3'` theo `#122` và thu hẹp kiểu trả về `recordUnreadable` (`#109`) | `3dbc09a34` |
 
 ## 2. Chặng A — Bảng VD ⟹ test
 
@@ -80,5 +88,69 @@ Toàn bộ unit `src/modules/ai-assist` sau T3: **64/64 suites, 1430/1430 tests 
 ## 5. Chặng B — `G-1..G-6` và chặn câu chèn lệnh §3.6
 
 - **0d (`8e6277d8c`):** 6/6 test `G-1..G-6` xanh trên mã hiện tại (`analysis-postcheck.policy.spec.ts`, `repair/invoice-repair.policy.spec.ts` — 186/186 tests pass); 6/6 đột biến ở bảng SPEC-ARA-V5 §3.5 đều đỏ đúng test (`G-1`..`G-6`).
-- **0e:** `analysis-instruction.policy.ts` + `analysis-postcheck.policy.ts` (`checkedPairs`), 237/237 tests pass (gồm toàn bộ `VD-G4-FIX*.json`, `VD-12` 16 ca, `VD-13` 46 ca, `VD-14/14b/14c`, `VD-15` 8 ca, `VD-15b`, 20.000 ký tự < 1s, Kirin ngoài tên ô).
+- **0e (`349527264`):** `analysis-instruction.policy.ts` + `analysis-postcheck.policy.ts` (`checkedPairs`), 237/237 tests pass (gồm toàn bộ `VD-G4-FIX*.json`, `VD-12` 16 ca, `VD-13` 46 ca, `VD-14/14b/14c`, `VD-15` 8 ca, `VD-15b`, 20.000 ký tự < 1s, Kirin ngoài tên ô).
 - **Đột biến §3.6 (13/13 KILLED):** `MUT-7` (`VD-12`), `MUT-8` (`VD-13`), `MUT-8b-verb`/`MUT-8b-silent` (`VD-13`), `MUT-9` (`VD-12`), `MUT-10` (`VD-14`/`VD-14c`), `MUT-10-oneside` (`VD-14c`), `MUT-11-drop` (`VD-15`), `MUT-11-verb`/`MUT-11-field`/`MUT-11-anywhere`/`MUT-11-same` (`VD-13`), `MUT-12` (`VD-15b`).
+
+## 6. Chặng C — Lát K (8 nợ AI)
+
+### Kiểm chứng cuối sau `3dbc09a34`
+- `pnpm test -- src/modules/ai-assist`: **64/64 suites, 1555/1555 tests PASS** (gồm `test/fixtures/ai-g4-fix/*.json` và `test/fixtures/ai-inv-90/vd.json`).
+- `node node_modules/typescript/bin/tsc --noEmit`: **PASS** (exit 0).
+- `pnpm arch:check`: **PASS** (exit 0).
+- `eslint` các tệp sửa trong `#120`, `#121`, `3dbc09a34`: **0 lỗi, 0 cảnh báo**.
+
+### Số đo hiệu năng `VD-K3` (`#152`, `invoice-number-style.spec.ts`)
+- Đầu vào: 11.990 ký tự, 10 dòng hàng, trung vị 5 lần: **trước `1495.9 ms`** (`[1489.5, 1490.8, 1495.9, 1515.0, 1600.0]`) ⟹ **sau `121.3 ms`** (`[115.5, 115.7, 121.3, 121.4, 148.2]`); **0 dòng hàng: `17.8 ms`**.
+- Snapshot JSON 6 tệp VD (187 ca, 223.398 bytes): **byte-equal (`true`)**.
+
+### Bảng VD ⟹ test (Lát K)
+| Mã | Tệp test | Kết quả |
+| --- | --- | --- |
+| `VD-K1`, `VD-K1b` | `src/modules/ai-assist/ceiling-document/ceiling-span.policy.spec.ts` | Xanh (kèm ca `05/2027/QĐ-TC` có năm trần `2027`) |
+| `VD-K2` | `src/modules/ai-assist/decision-analysis-model/analysis-postcheck.policy.spec.ts` | Xanh (kèm 4 ca `đầu tháng`, `chưa dùng`, `đâu`, `khong dung`) |
+| `VD-K3` | `src/modules/ai-assist/invoice-reading/invoice-number-style.spec.ts` | Xanh (`121.3 ms`) |
+| `VD-K4`, `VD-K9` | `src/modules/ai-assist/ceiling-document/ceiling-document-reading.service.spec.ts` | Xanh |
+| `VD-K5` | `src/modules/ai-assist/decision-analysis-model/analysis-invocation.service.spec.ts` | Xanh (kèm `D6-K #120` giữ lượt 1 ở `invoice-reading-run.service.spec.ts`) |
+| `VD-K6` | `src/modules/ai-assist/invoice-reading/invoice-money-role.policy.spec.ts` | Xanh (gồm em/en-dash và test trực tiếp `withoutDashCells`) |
+| `VD-K7` | `src/modules/ai-assist/invoice-reading/invoice-description-evidence.policy.spec.ts` | Xanh |
+| `VD-K8` | `src/modules/ai-assist/invoice-reading/invoice-span.policy.spec.ts` | Xanh (kèm `pcs.`, cột thuế suất `8%`, mẫu trống) |
+
+### Bảng MUT ⟹ test đỏ (Lát K)
+| Mã | Kết quả |
+| --- | --- |
+| `MUT-K1` | **KILLED** (`ceiling-span.policy.spec.ts`) |
+| `MUT-K4` | **KILLED** (`ceiling-document-reading.service.spec.ts`) |
+| `MUT-K5` | **KILLED** (`analysis-invocation.service.spec.ts` — `VD-K5 runs analysis expiry and ceiling expiry in separate transactions and rethrows the first error`) |
+| `MUT-K6` | **KILLED** (5/5 biến thể trên `invoice-money-role.policy.spec.ts`) |
+
+### Bảng GAP (Lát K)
+| Mã | Nợ | Tệp | Việc thấy | Cách xử lý / Lý do |
+| --- | --- | --- | --- | --- |
+| `GAP-K1` | `#117` | `invoice-money-role.policy.spec.ts` | `VD-K6(b)` xanh sẵn vì `\|` không nằm trong `SIGN_STRIP_TAIL`. | Đã thêm test trực tiếp `withoutDashCells`. |
+| `GAP-K2` | `#11` | `invoice-span.policy.spec.ts` | Ba ca `pcs.`, cột thuế suất `8%`, và mẫu trống xanh sẵn trên mã hiện tại (loại (d)). | Giữ test hồi quy trong `D6-K #11`. |
+| `GAP-K3` | `#109` | `ceiling-document-reading.service.spec.ts` | `Y1-w-floor` và stub `ai-service-simulated.policy.ts` (`marker.parsed`) đã hỗ trợ sẵn (loại (d)). | Không sửa thêm stub. |
+| `GAP-K4` | `#122` | `invoice-b1-vd.policy.spec.ts:107` | Luật `PLAN-D6-KL.md` §1.3 (`/^[A-Z][A-Z0-9/-]{0,9} \d[\dA-Z/-]{2,}$/`) chấp nhận số hóa đơn in hoa một khoảng trắng (`INV 001` và cả `ABC 123`), xung đột với ca cũ `VD-2c` `'ABC 123'` từ G1. | Đổi ca `'ABC 123'` thành `'ABC 12 3'` để giữ kiểm tra từ chối nhiều khoảng trắng; không nới lỏng `SPACED_INVOICE_NUMBER`. |
+| `GAP-K5` | `#120` | `invoice-reading-run.service.ts` | Khi đọc lại `this.mode()` trước lượt 2 bị lỗi DB, lỗi làm mất kết quả lượt 1 đã đọc xong. | Bọc `.then((next) => next === row.providerMode, () => false)` để giữ `firstResult`; thêm test `D6-K #120`. |
+
+## 7. Chặng D — AI-module v5 và công cụ chấm
+
+### AI-module (`D:/FPT/FALL2026/worktrees/ai-ara-v5`, không gộp `main`)
+- **`feat/ara-v5-p` (`96d75b7`, đã push):** `ac2915e` (chép 3 `labels.json`), `09593e3` (P1 `VD-8`, `MUT-3` killed), `7a2c8d3` (P2 `ara-prompt-v5`, tỉ lệ dài `8612/7699 = 1.12`), `96d75b7` (P3 sửa E501, xóa v2/v3, README, `docs/PROGRESS-ARA-V5.md`). Full `pytest` trước khi ngắt dòng E501: `299 passed, 7 skipped, 27 deselected, 1 warning, 20 subtests passed`; sau ngắt dòng E501: `ruff` sạch và 3 file prompt/app test `53 passed`.
+- **`feat/ara-v5-t` (`4e25ed1`, đã push, tách từ `96d75b7`):** `919d876` (T1 `ABOUT`/`CLAIM`), `3d0638c` (T2 `relation_claims.py`, `VD-6..VD-11`, `MUT-1..MUT-6` đều killed), `4e25ed1` (T3 `ara-prompt-v5t`, tỉ lệ dài `8445/7699 = 1.10`, docs). `ruff` sạch; full `pytest`: `309 passed, 7 skipped, 27 deselected, 1 warning, 20 subtests passed`.
+- **Chưa kiểm:** `tests/test_grammar_contract.py` (`-m modal`, cần GPU Modal).
+- **GAP AI-module:** xem chi tiết `GAP-1..GAP-6` trong `docs/PROGRESS-ARA-V5.md` trên 2 nhánh trên (thiếu `uv` dùng `.venv` repo chính; README dòng 30 giữ `inv-prompt-v1`; giữ v4 để test độ dài; giữ v5 trên nhánh T để đối chiếu; cập nhật `test_analysis_app.py:169-174` sang `ABOUT`/`CLAIM`; thêm `test_empty_string_quote_is_schema_mismatch`).
+
+### Công cụ chấm BE (`tests/ai-audit-v5`, SHA `d209aa9e1`, đã push — không gộp `dev`)
+- Đã merge `origin/dev` `a074f5baa` (chỉ xung đột `pnpm-lock.yaml`, lấy `--theirs` rồi `pnpm install`). Không sửa `src/`.
+- Kiểm chứng: `tsc --noEmit` **PASS**, 2 suite audit **76/76 tests PASS**, `eslint` 10 tệp **0 lỗi, 0 cảnh báo**.
+- Lệnh dựng lại `final`:
+  `pnpm exec ts-node scripts/dev/rebuild-ai-audit-final.ts --raw <raw.jsonl> --out <cases.jsonl> [--dataset-dir <thư-mục-chứa-analysis-facts.json>] [--no-fallback]`
+
+### Bảng GAP (Công cụ chấm `tests/ai-audit-v5`)
+| Mã | Tệp | Việc thấy / Xử lý |
+| --- | --- | --- |
+| `GAP-D1` | `scripts/dev/score-ai-audit.ts` | Thêm `shouldUseFactId(label, final, mode)` để giữ tương thích 57 test fixture cũ không có `factId`. |
+| `GAP-D2` | `test/ai-audit/ai-audit-document-observations.ts` | Giữ nguyên export `selectInvoicePass` cũ (cho `G4-T-VD-6(a)`), thêm `chooseInvoicePass` mới và chuyển `observeInvoice` + `ai-audit-dataset.ai-audit.ts` sang dùng `chooseInvoicePass`. |
+| `GAP-D3` | `scripts/dev/score-ai-audit-cells.ts` | `modelRelations` chỉ lọc `relationTasks`, bỏ `TERM` và `storedRelations`, không thêm cờ lọc riêng `case = ERROR`. |
+| `GAP-D4` | `test/ai-audit/ai-audit-dataset.ai-audit.ts` | Chưa chạy bộ mẫu thật / `jest.ai-audit.cjs` cần Postgres do giới hạn RAM. |
+| `GAP-D5` | `test/ai-audit/ai-audit-analysis-observations.ts` | `attachFactIds` dựa vào cờ `deterministic: true` từ `analysis-readings.policy.ts` (`heldToolReadingOf`). |
