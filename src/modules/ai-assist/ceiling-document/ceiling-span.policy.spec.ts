@@ -269,4 +269,28 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     expect(result.ceilingAmountMinor).toEqual({ value: null, status: 'NOT_FOUND' });
     expect(result.signedOn).toEqual({ value: '2027-01-12', status: 'VERIFIED' });
   });
+
+  it('VD-K1 ignores year inside document number 05/2027/QĐ-TC', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: null },
+      'Quyết định số 05/2027/QĐ-TC',
+    );
+    expect(result.year).toEqual({ value: 2027, status: 'NEEDS_CHECK' });
+  });
+
+  it('VD-K1b verifies standalone ceiling year 2028 beside document number 05/2027/QĐ-TC', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2028' }, ceilingAmount: null, signedOn: null },
+      'Số 05/2027/QĐ-TC, trần cho năm 2028',
+    );
+    expect(result.year).toEqual({ value: 2028, status: 'VERIFIED' });
+  });
+
+  it('D6-K #119 still verifies standalone year 2027 when document number also has 2027', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: null },
+      'Số 05/2027/QĐ-TC, trần năm 2027',
+    );
+    expect(result.year).toEqual({ value: 2027, status: 'VERIFIED' });
+  });
 });

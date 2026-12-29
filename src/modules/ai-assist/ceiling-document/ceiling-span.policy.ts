@@ -73,6 +73,7 @@ type VerifiedField<T> = { value: T | null; status: 'VERIFIED' | 'NEEDS_CHECK' | 
 
 const DATE_PHRASE_RE =
   /(?<![0-9])(?:[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}|ngày\s+[0-9]{1,2}\s+tháng\s+[0-9]{1,2}\s+năm\s+[0-9]{4})(?![0-9])/giu;
+const DOCUMENT_NUMBER_RE = /(?<![0-9])[0-9]+\/20[0-9]{2}\/\p{L}/gu;
 const STANDALONE_YEAR_RE = /(?<![0-9])20[0-9]{2}(?![0-9])/gu;
 const YEAR_ANCHOR_RE = /\b(?:tran|ngan sach|nam tai chinh|cho nam|ceiling|budget|fiscal year)\b/u;
 const SIGN_HEAD_RE = /^\s*(?:[a-z]+\s+){0,4}[a-z]+,\s*ngay\b/u;
@@ -90,6 +91,14 @@ function findDatePhrases(text: string): Array<{ start: number; end: number; raw:
   return result;
 }
 
+/** Khoảng của số hiệu dạng số/năm/chữ: `05/2027/QĐ-TC`, `12/2026/TT-BTC`. */
+function documentNumberSpans(sentence: string): Array<{ start: number; end: number }> {
+  return [...sentence.matchAll(DOCUMENT_NUMBER_RE)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+}
+
 function verifyCeilingYear(span: { text: string } | null | undefined, sourceText: string): VerifiedField<number> {
   if (!span) return { value: null, status: 'NOT_FOUND' };
   if (!sourceText.includes(span.text)) return { value: null, status: 'NEEDS_CHECK' };
@@ -99,12 +108,12 @@ function verifyCeilingYear(span: { text: string } | null | undefined, sourceText
   const anchored = new Set<number>();
   const outsideDate = new Set<number>();
   for (const sentence of sourceText.split(/(?<!\d)\.(?!\d)|[\r\n]+/u)) {
-    const dates = findDatePhrases(sentence);
+    const excluded = [...findDatePhrases(sentence), ...documentNumberSpans(sentence)];
     const hasAnchor = YEAR_ANCHOR_RE.test(stripMarks(fold(sentence, true)));
     for (const match of sentence.matchAll(STANDALONE_YEAR_RE)) {
       const start = match.index;
       const end = start + match[0].length;
-      if (dates.some((d) => start < d.end && d.start < end)) continue;
+      if (excluded.some((d) => start < d.end && d.start < end)) continue;
       const year = Number(match[0]);
       outsideDate.add(year);
       if (hasAnchor) anchored.add(year);
