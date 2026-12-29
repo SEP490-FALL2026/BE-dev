@@ -35,7 +35,7 @@ export class UsageCorrectionController {
   @ApiSuccessResponse(UsageCorrectionResponseDto, {
     message: 'USAGE_CORRECTION.APPLIED',
     description:
-      'Deletes the device collector usage days (and cascaded per-account rows) for the given tool in [from, to] within acting IT Admin authority. Deleted days usually remain empty; they may reappear only if the collector resends them under SPEC-5A §3.4 / SPEC-DOT-5 §6.',
+      'Deletes the device collector usage days (and cascaded per-account rows) for the given tool in [from, to] (maximum 366 days inclusive, from <= to) within acting IT Admin authority. Deleted days usually remain empty; they may reappear only if the collector resends them under SPEC-5A §3.4 / SPEC-DOT-5 §6.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,
@@ -53,7 +53,8 @@ export class UsageCorrectionController {
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
-      description: 'The device id or correction request body is invalid (VALIDATION_ERROR).',
+      description:
+        'The device id or correction request body is invalid, including from > to or a range exceeding 366 days inclusive (VALIDATION_ERROR).',
       examples: [VALIDATION_EXAMPLE],
     },
   )
