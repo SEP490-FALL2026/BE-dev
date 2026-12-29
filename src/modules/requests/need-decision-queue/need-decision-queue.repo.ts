@@ -95,35 +95,6 @@ export class NeedDecisionQueueRepo {
   async countOpenOf(employeeId: string, type?: NeedQueueType): Promise<number> {
     return this.prisma.accessRequestStep.count({ where: openWhere(employeeId, type) });
   }
-
-  /**
-   * The first `take` need steps that wait for the person now (the filter of the queue), the earliest given first (`id` breaks ties),
-   * and how many wait in all. Reads only; takes no row lock.
-   */
-  async firstGivenOpenOf(
-    employeeId: string,
-    take: number,
-    tx?: DbTx,
-  ): Promise<{ rows: NeedQueueRow[]; total: number }> {
-    const client = tx ?? this.prisma;
-    const where = openWhere(employeeId);
-
-    return {
-      rows: await client.accessRequestStep.findMany({ where, orderBy: GIVEN_ORDER, take, select: ROW_SELECT }),
-      total: await client.accessRequestStep.count({ where }),
-    };
-  }
-
-  /** Which of the steps are need steps that wait for the person now, by the filter of the queue. */
-  async openAmong(employeeId: string, stepIds: readonly string[], tx?: DbTx): Promise<string[]> {
-    if (stepIds.length === 0) return [];
-    const rows = await (tx ?? this.prisma).accessRequestStep.findMany({
-      where: { ...openWhere(employeeId), id: { in: [...stepIds] } },
-      select: { id: true },
-    });
-
-    return rows.map((row) => row.id);
-  }
 }
 
 function openWhere(employeeId: string, type?: NeedQueueType): Prisma.AccessRequestStepWhereInput {

@@ -381,11 +381,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/requests/grant/seat-release.repo.ts',
-    name: 'requestCostCenters',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/modules/requests/group-request/group-line-decision.policy.ts',
     name: 'refusalsWithoutReason',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
@@ -394,16 +389,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     file: 'src/modules/requests/group-request/group-withdrawal.policy.ts',
     name: 'hasGrantTask',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/requests/need-decision-queue/need-decision-queue.repo.ts',
-    name: 'firstGivenOpenOf',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/requests/need-decision-queue/need-decision-queue.repo.ts',
-    name: 'openAmong',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/modules/requests/purchase-invoice/purchase-invoice-plan.service.ts',
@@ -424,46 +409,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     file: 'src/modules/requests/request-draft/request-draft.policy.ts',
     name: 'kindOfType',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/requests/request-intake/request-sender.service.ts',
-    name: 'startOneStep',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/requests/request-ticket/request-ticket.dto.ts',
-    name: 'ticketItemRefusalSchema',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/requests/reserve-confirmation/reserve-confirmation.repo.ts',
-    name: 'ofSteps',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/requests/return-request/return-request.repo.ts',
-    name: 'findAwaitingByTask',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/requests/spend/spend-routing.service.ts',
-    name: 'backToSubmission',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/requests/spend/spend-step.repo.ts',
-    name: 'firstGivenOpenSpendOf',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/requests/spend/spend-step.repo.ts',
-    name: 'hasOpenStep',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/requests/spend/spend-step.repo.ts',
-    name: 'openSpendAmong',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/modules/usage/identity/identity.repo.ts',

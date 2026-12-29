@@ -105,16 +105,6 @@ export class SpendStepRepo {
     return row ? toRecord(row) : null;
   }
 
-  /** Whether any step of the request is open (held or waiting), whatever its kind. */
-  async hasOpenStep(requestId: string, tx?: DbTx): Promise<boolean> {
-    const row = await (tx ?? this.prisma).accessRequestStep.findFirst({
-      where: { requestId, state: { in: ['PENDING', 'WAITING'] } },
-      select: { id: true },
-    });
-
-    return row !== null;
-  }
-
   /** The newest step of this kind, open or not. */
   async findLatest(requestId: string, kind: SpendStepKind, tx?: DbTx): Promise<SpendStepRecord | null> {
     const row = await (tx ?? this.prisma).accessRequestStep.findFirst({
@@ -206,52 +196,6 @@ export class SpendStepRepo {
     ]);
 
     return { rows, total };
-  }
-
-  /**
-   * The first `take` spend steps the queue of the approver holds for the person, the earliest given first (`id` breaks ties), with
-   * the whole reason of each request, and how many there are in all. Reads only; takes no row lock.
-   */
-  async firstGivenOpenSpendOf(employeeId: string, take: number, tx?: DbTx) {
-    const client = tx ?? this.prisma;
-    const where = openSpendWhere(employeeId);
-
-    return {
-      rows: await client.accessRequestStep.findMany({
-        where,
-        orderBy: [{ assignedAt: 'asc' }, { id: 'asc' }],
-        take,
-        select: {
-          id: true,
-          requestId: true,
-          assignedAt: true,
-          request: {
-            select: {
-              type: true,
-              planId: true,
-              businessReason: true,
-              termMonths: true,
-              amountMinor: true,
-              amountCurrency: true,
-              beneficiaries: { select: { employeeId: true }, orderBy: { position: 'asc' }, take: 1 },
-              _count: { select: { beneficiaries: true } },
-            },
-          },
-        },
-      }),
-      total: await client.accessRequestStep.count({ where }),
-    };
-  }
-
-  /** Which of the steps are spend steps the queue of the approver holds for the person now. */
-  async openSpendAmong(employeeId: string, stepIds: readonly string[], tx?: DbTx): Promise<string[]> {
-    if (stepIds.length === 0) return [];
-    const rows = await (tx ?? this.prisma).accessRequestStep.findMany({
-      where: { ...openSpendWhere(employeeId), id: { in: [...stepIds] } },
-      select: { id: true },
-    });
-
-    return rows.map((row) => row.id);
   }
 
   /** All open spend steps assigned to `employeeId`, oldest assigned first, for the spending-approver dashboard. */
