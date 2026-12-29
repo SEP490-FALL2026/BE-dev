@@ -297,39 +297,6 @@ export class PurchaseInvoicePoolService {
     });
   }
 
-  /**
-   * What an invoice of a period is judged by, one part for each line it pays for: a seat purchase is the seats bought at the price of its
-   * line; otherwise the lines chosen (all of them when none is chosen) each with its seats on the day of billing at the price of that line.
-   * A period with no line is one part at the columns of the period.
-   */
-  async ceilingPartsOf(input: {
-    period: SubscriptionPurchaseFacts;
-    serviceMonth: BusinessDate;
-    seatPurchaseId: string | null;
-    subscriptionLineIds: readonly string[];
-    expectedQuantity: number | null;
-    tx?: DbTx;
-  }): Promise<CeilingPart[]> {
-    const { period, serviceMonth, seatPurchaseId, tx } = input;
-    const priced = (monthlyPriceMinor: bigint | null) => pricingOf({ ...period, monthlyPriceMinor });
-    if (seatPurchaseId !== null) {
-      const purchase = await this.seatLedger.findSeatPurchase(seatPurchaseId, tx);
-      const [line] = purchase ? await this.seatLedger.linesOfIds([purchase.subscriptionLineId], tx) : [];
-
-      return [{ quantity: input.expectedQuantity, pricing: priced(line?.monthlyUnitPriceMinor ?? null) }];
-    }
-    const { live, selected } = await this.seatsOfSelectedLines(period, serviceMonth, input.subscriptionLineIds, tx);
-    if (selected.length === 0) {
-      return [{ quantity: input.expectedQuantity, pricing: await this.seatPricingOf(period, period.planId, tx) }];
-    }
-    if (selected.some((entry) => !entry.ledgerOpen) && live.length > 1) return [];
-    if (selected.some((entry) => !entry.ledgerOpen)) {
-      return [{ quantity: input.expectedQuantity, pricing: await this.seatPricingOf(period, period.planId, tx) }];
-    }
-
-    return selected.map((entry) => ({ quantity: entry.seats, pricing: priced(entry.line.monthlyUnitPriceMinor) }));
-  }
-
   /** The lines a period invoice pays for (the chosen ones, all when none is chosen) with their seats on the day of billing. */
   private async seatsOfSelectedLines(
     period: SubscriptionPurchaseFacts,

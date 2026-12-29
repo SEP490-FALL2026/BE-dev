@@ -178,9 +178,10 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
     };
 
     const source = await service.subscriptionSource(input);
+    const { ceilingParts } = await service.readSubscriptionBilling(input);
     expect(source).toMatchObject({ lines: [{ seats, monthlyPriceMinor: 100_000n }] });
     expect(expectedPoolAmountOf(source)).toBe(expectedMinor);
-    expect(await service.ceilingPartsOf({ ...input, expectedQuantity: null })).toEqual([
+    expect(ceilingParts).toEqual([
       { quantity: seats, pricing: { monthlyMinor: 100_000n, cycleMonths: 1, renewalDate: '2026-11-15' } },
     ]);
     expect(seatsOnDays).toHaveBeenCalledWith(['line-1'], day, day, undefined);
