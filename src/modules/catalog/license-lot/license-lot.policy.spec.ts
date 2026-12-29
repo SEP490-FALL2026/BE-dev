@@ -3,6 +3,7 @@ import {
   LicenseLotPlanNotK4Error,
   LicenseLotPriceLockedError,
   LicenseLotPurposeNotAvailableError,
+  LicenseLotRequestNotAllowedError,
   LicenseLotRequestRequiredError,
   LicenseLotVendorAdminsRequiredError,
 } from './license-lot.errors';
@@ -80,6 +81,19 @@ describe('what a lot of licenses may be (W3-24)', () => {
       () => assertCreatable({ ...account, purpose: 'REQUEST' }),
       LicenseLotRequestRequiredError,
       'LICENSE_LOT.REQUEST_REQUIRED',
+    );
+  });
+
+  it('VD-M3 refuses a requestId when purpose is not REQUEST', () => {
+    expectLotError(
+      () => assertCreatable({ ...account, purpose: 'STOCK', requestId: 'r-1' }),
+      LicenseLotRequestNotAllowedError,
+      'LICENSE_LOT.REQUEST_NOT_ALLOWED',
+    );
+    expectLotError(
+      () => assertCreatable({ ...machine, purpose: 'REPLACEMENT', requestId: 'r-1' }),
+      LicenseLotRequestNotAllowedError,
+      'LICENSE_LOT.REQUEST_NOT_ALLOWED',
     );
   });
 });

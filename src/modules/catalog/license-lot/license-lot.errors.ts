@@ -83,6 +83,14 @@ export class LicenseLotRequestRequiredError extends Error {
   }
 }
 
+/** A lot not bought for a request must not name a request. */
+export class LicenseLotRequestNotAllowedError extends Error {
+  constructor() {
+    super('Only a lot bought for a request may name a request.');
+    this.name = 'LicenseLotRequestNotAllowedError';
+  }
+}
+
 /** The person named is not an IT Admin who works now. */
 export class LicenseLotResponsibleNotItAdminError extends Error {
   constructor() {
