@@ -1,4 +1,5 @@
 const base = require('./jest.base.cjs');
+const { parallel } = require('./release-clock-suites.cjs');
 
 // Real PostgreSQL (and later S3-compatible storage). Never mocks the boundary under test.
 // H7-RUN-01: the committed migrations are deployed once per run into a template that every suite copies.
@@ -9,7 +10,13 @@ module.exports = {
   ...base,
   roots: ['<rootDir>/test/integration'],
   testRegex: '\.integration-spec\.ts$',
-  testPathIgnorePatterns: ['/node_modules/', '/test/integration/_serial/'],
+  testPathIgnorePatterns: [
+    '/node_modules/',
+    '/test/integration/_serial/',
+    ...(process.env.TEST_SKIP_RELEASE_CLOCK === '1'
+      ? parallel.map((suite) => `/${suite.replaceAll('.', '\\.')}$`)
+      : []),
+  ],
   testTimeout: 30000,
   // Measures each beforeAll for the timing report (inherited by the timing and _serial runners).
   testEnvironment: '<rootDir>/test/config/timing-environment.cjs',

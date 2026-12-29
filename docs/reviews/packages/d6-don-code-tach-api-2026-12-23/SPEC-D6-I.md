@@ -1,7 +1,7 @@
 # SPEC Đợt 6 lát I — kho, workspace, số liệu dùng
 
-- **Bản:** 0.7 (25/12/2026), theo EGM hai lượt và readiness ([tổng hợp](egm/00-TONG-HOP.md)). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 7, 8; `D25-40`). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh. PLAN: [PLAN-D6-I](PLAN-D6-I.md).
-- **Quyết định:** `D24-5`, `D24-12`, `D24-14`, `D24-15`, `D24-20`, `D24-35`, `D24-41`, `D24-47`, `D25-19`, `D25-37` (7, 8), `D25-40`. Đã đóng: #23 (`D24-13`).
+- **Bản:** 0.8 (27/12/2026): **chỉ I6 đổi** (`D27-5`), I1 → I5 và I7 giữ nguyên bản 0.7. Bản 0.7 (25/12/2026), theo EGM hai lượt và readiness ([tổng hợp](egm/00-TONG-HOP.md)). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 7, 8; `D25-40`). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh. PLAN: [PLAN-D6-I](PLAN-D6-I.md).
+- **Quyết định:** `D24-5`, `D24-12`, `D24-14`, `D24-15`, `D24-20`, `D27-5` (thay `D24-35`), `D24-41`, `D24-47`, `D25-19`, `D25-37` (7, 8), `D25-40`. Đã đóng: #23 (`D24-13`).
 - Kiểu cấp: `K1` gói cá nhân, `K2` seat trong thuê bao chung, `K4` khóa bản quyền theo lô.
 - **Bắt đầu khi:** theo [PLAN-D6](PLAN-D6.md) mục 1a. I4 chỉ lên `dev` sau khi bản Tool Đợt 5 đã phát hành.
 
@@ -56,22 +56,23 @@ Khi cấp xong một seat `K2`, dù IT nêu thuê bao hay hệ thống tự ch�
 
 Nợ #33 (xóa số liệu khi người giữ máy nghỉ việc) làm ở `SPEC-DOT-5` §4.1 (`D25-19`). Đợt 6 **không** làm, không có VD, không có MUT.
 
-## I6. KPI-1 tự tính (nợ #43, `D24-15`)
+## I6. KPI-1 tự tính (nợ #43, `D24-15`, `D27-5`)
 
-KPI-1 đo tỷ lệ chi tiêu phần mềm khớp danh mục. Hiện tính tay.
+KPI-1 đo nỗi đau PP-3: kế toán thấy tiền ra mà không biết phòng nào dùng. Công thức cũ (`D24-35`) luôn ra 100 % vì luồng chi ngoài quy trình đã bỏ (`QĐ-130b`).
 
-**Công thức (`D24-35`):**
+**Công thức:** `KPI-1 = P ÷ (P + C + K)`, năm tài chính của ngày xem, tiền báo cáo:
 
-`KPI-1 = tiền hóa đơn đã ký gắn được với thuê bao, lô khóa hoặc Request trong danh mục ÷ (tiền đó + chi ngoài quy trình đã ghi nhận)`, trong năm tài chính, chưa thuế.
+| Ký hiệu | Là gì | Lấy ở đâu |
+| --- | --- | --- |
+| `P` | thực chi đã tính cho các phòng | tổng `spent` mà `BudgetTableViewService.summary(year)` đang cộng |
+| `C` | phòng có dùng nhưng chưa có Cost Center | `withoutCostCenterMinor` của `yearTotals(year)` |
+| `K` | kho chịu: seat trống, chưa phân bổ, quyền theo vai, seat khẩn cấp, chênh lệch hóa đơn | `unallocatedMinor` của `yearFigures(year)`; âm thì tính là 0 |
 
-- _Trong năm_: theo **tháng dịch vụ** của hóa đơn, không theo ngày ký. Hóa đơn cũ không có tháng dịch vụ lấy năm của ngày lập.
-- Tử số: hóa đơn Finance đã ký. Chưa ký không tính.
-- Mẫu số thêm: khoản của hồ sơ ngoài quy trình đã chốt `RECORD_SPENT`.
-- Năm là năm của ngày xem. Trang tổng quan không có ô chọn năm.
-- Mẫu bằng 0 ⟹ `null`, hiện _chưa có dữ liệu_.
-- Trả ở trang tổng quan Super Admin cạnh các KPI khác, kèm tử, mẫu.
-
-Hồ sơ ngoài quy trình đang ẩn khỏi demo ⟹ trong demo KPI-1 sẽ là 100 %. Nói rõ điều này khi trình bày.
+- Dùng đúng các hàm đang nuôi tổng quan năm của Finance, không viết phép cộng thứ hai. Không dùng `companySpent`, vì số đó còn mang chênh lệch thời điểm ghi hóa đơn.
+- Ví dụ: `P` 92 triệu, `C` 2 triệu, `K` 6 triệu ⟹ 92 %.
+- `P + C + K = 0` ⟹ `null`, hiện _chưa có dữ liệu_, không hiện 0. Tỷ lệ là phần vạn, làm tròn xuống.
+- Chỉ trả ở trang tổng quan Super Admin, kèm ba số `P`, `C`, `K`. Trang không có ô chọn năm.
+- Tên hiện: _Tỷ lệ chi phí phần mềm đã tính cho phòng_.
 
 ## I7. Việc nhỏ
 
@@ -109,8 +110,8 @@ Trong VD-I3 → VD-I3i, _tệp_ hay _danh sách_ là báo cáo của nguồn kha
 | VD-I4c | Ngày có đúng 50.000 lượt; ngày khác 50.001 | Tool gửi | Ngày đầu nhận, ngày sau từ chối | unit |
 | VD-I4d | Máy của Lan, trước đó IT Quân từng giữ; cả hai thời gian có số liệu trong khoảng xóa; phòng của Quân do IT khác phụ trách | Quân xóa | 403 `USAGE_CORRECTION.SELF_CHANGE_FORBIDDEN`, không dòng nào mất, kể cả dòng của Lan | integration |
 | VD-I4e | (a) IT không phụ trách phòng của người giữ máy; (b) IT phụ trách phòng đó bị khóa tài khoản, IT phòng khác gọi | Xóa | Cả hai 403 `AUTHORIZATION.FORBIDDEN`, không dòng nào mất | integration |
-| VD-I6 | Hóa đơn đã ký 90 triệu, chi ngoài quy trình 10 triệu | Đọc tổng quan | `ratioBp = 9000`, tử 90 triệu, chi ngoài 10 triệu | integration |
-| VD-I6b | Hóa đơn ký 05/01/2027 cho tháng dịch vụ 12/2026 | Gọi `catalogMatchedSpendOf(2026)` và `(2027)` | Có trong 2026, không có trong 2027 | integration |
+| VD-I6 | Các phòng chịu 92 triệu; phòng chưa có Cost Center 2 triệu; kho chịu 6 triệu | Đọc tổng quan | `ratioBp = 9200`, đủ ba số; `P`, `C`, `K` bằng đúng số ở tổng quan năm của Finance | integration |
+| VD-I6b | (a) năm chưa có đồng nào; (b) phòng 10 triệu, kho âm 1 triệu do chênh lệch hóa đơn | Tính | (a) `null`; (b) `ratioBp = 10000`, `K` trả 0 | unit |
 | VD-I7b | Thuê bao cam kết 1 tháng, tự gia hạn, `renewalDate` 01/01/2027; hôm nay 20/12/2026 | Đọc khuyến nghị thu hồi | `NEXT_BILLING`, ngày 01/01 | integration |
 | VD-I7c | Ánh xạ định danh đang trỏ tới chính IT | IT gỡ | 403 | integration |
 | VD-I7 | IT nhập tệp có định danh trùng chính mình | Gắn cho mình | 403 | integration |

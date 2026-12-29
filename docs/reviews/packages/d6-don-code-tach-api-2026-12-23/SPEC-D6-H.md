@@ -1,8 +1,8 @@
 # SPEC Đợt 6 lát H — hóa đơn
 
-- **Bản:** 0.9 (26/12/2026), theo EGM hai lượt ([tổng hợp](egm/00-TONG-HOP.md)). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 6, 11). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh.
+- **Bản:** 1.0 (29/12/2026): H1, H3, H4, H5 đã code; **H2 soát lại trên `int/d6` `92e277641` và `dev` `c58fd1aa1`**, giao Neon. Bản 0.9 qua EGM hai lượt ([tổng hợp](egm/00-TONG-HOP.md)). Owner đã duyệt thiết kế (`D25-37` điểm 6, 11). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh.
 - **Quyết định:** `D24-5`, `D24-8`, `D24-11`. Đã đóng: #3, #6, #7 (`D24-7`, `D24-9`, `D24-10`). Dòng nợ: [TRIAGE](research/TRIAGE-NO-2026-12-24.md).
-- **Bắt đầu khi:** theo [PLAN-D6](PLAN-D6.md) mục 1a. H1, H3, H4, H5 làm khi lát F đã vào `int/d6-dev`, và **trước** lát B vì cùng sửa `purchase-invoice/`. **H2 làm sau lát B**, trên `int/d6`, khi AI Gói 4 đã vào `dev` (`D26-3`): mọi chỗ H2 nói _xem trước_, _nộp_ là tám route mới của lát B (SPEC-D6 mục 5).
+- **Bắt đầu khi:** theo [PLAN-D6](PLAN-D6.md) mục 1a. H1, H3, H4, H5 làm khi lát F đã vào `int/d6-dev`, và **trước** lát B vì cùng sửa `purchase-invoice/`. **H2 làm sau lát B, sau khi `int/d6` đã nhận `dev` (PLAN-D6 mục 1c) và đã có M1 của lát M** (`D26-3`, `D29-21`): mọi chỗ H2 nói _xem trước_, _nộp_ là tám route mới của lát B (SPEC-D6 mục 5).
 
 ## H1. Lô khóa quá hạn chưa có hóa đơn (nợ #2)
 
@@ -37,6 +37,7 @@ AI đã trả `sellerName` nhưng BE chưa đọc. Hóa đơn ghi tên hãng kh�
 
 - Xem trước nhận thêm `documentIds?`, trần như lúc nộp; thiếu hoặc rỗng ⟹ không có cờ này. Kiểm trùng, người tải, mục đích, trạng thái chờ gắn như lúc nộp, cùng mã lỗi, nhưng không ghi gì. Hiện xem trước có tệp đang bị 422, nay được nhận.
 - Xem trước và chi tiết trả `sellerName: string | null`.
+- Kết quả đọc hóa đơn của AI thêm `fields.sellerName` (có thể vắng ở bản đọc cũ).
 - Trần số cờ (`PURCHASE_INVOICE_FLAGS_MAX`) nâng từ 3 lên 4, ở **cả hai** nơi: hóa đơn và ảnh chụp đối soát. Sót nơi sau thì Finance không ký được hóa đơn có cờ mới.
 
 **Migration.** `purchase_invoices.seller_name` (`TEXT NULL`), thêm vào hàm chặn sửa của bảng.

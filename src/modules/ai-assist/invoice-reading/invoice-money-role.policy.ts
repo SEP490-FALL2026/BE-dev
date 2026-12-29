@@ -1,12 +1,12 @@
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
 import { Prisma } from '../../../generated/prisma/client';
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 
 const currencyCodePattern = Intl.supportedValuesOf('currency')
   .map((code) => fold(code, true))
   .join('|');
 export function numberPattern(text: string): RegExp {
-  const escaped = fold(text, true).replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+  const escaped = escapeRegExp(fold(text, true));
   return new RegExp(`(?<![\\w.,])${escaped}(?=(?:${currencyCodePattern})(?![\\p{L}\\p{N}_])|(?![\\w]|[.,]\\d))`, 'gu');
 }
 
@@ -33,11 +33,20 @@ type Reading = { status: string; value: string | null; reason?: string };
 type MoneyLine = { quantity: Reading; unitPrice: Reading; amount: Reading };
 const ambiguous = (reading: Reading): Reading => ({ ...reading, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' });
 
+const NEGATIVE_SYMBOLS = ['€', '$', '£', '₫', 'đ', 'vnđ'] as const;
+
 function moneyMatches(source: string, text: string | undefined) {
   if (!text) return [];
   const negative = /^(?:-|−)(.*)$|^\((.*)\)$/u.exec(text);
   const unsigned = (negative?.[1] ?? negative?.[2])?.trim();
-  const forms = unsigned ? [`-${unsigned}`, `−${unsigned}`, `(${unsigned})`] : [text];
+  const forms = unsigned
+    ? [
+        `-${unsigned}`,
+        `−${unsigned}`,
+        `(${unsigned})`,
+        ...NEGATIVE_SYMBOLS.flatMap((symbol) => [`(${unsigned}${symbol})`, `(${unsigned} ${symbol})`]),
+      ]
+    : [text];
   return forms.flatMap((form) => [...source.matchAll(numberPattern(form))]);
 }
 
@@ -82,7 +91,8 @@ export function applyMoneyRoleEvidence(
     line.amount = ambiguous(line.amount);
 }
 
-const AGGREGATE_TAX_LABEL = /(?:tong thue|tong tien thue|cong tien thue|tong cong thue|total tax|tax total)/u;
+export const AGGREGATE_TAX_LABEL =
+  /(?<![\p{L}\p{N}])(?:tong thue|tong tien thue|cong tien thue|tong cong thue|total tax|tax total|vat total|total vat)(?![\p{L}\p{N}])/u;
 
 export function removeAggregateTaxLine<T extends { label: { value: string | null }; amount: { value: string | null } }>(
   taxLines: T[],

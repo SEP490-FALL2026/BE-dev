@@ -25,6 +25,7 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
 
   beforeAll(async () => {
     await h.start();
+    await h.openedCycle(2026); // The fixed historical reports also need a budget cycle when the runner is in 2027.
     await h.withApprover();
   }, 240000);
 

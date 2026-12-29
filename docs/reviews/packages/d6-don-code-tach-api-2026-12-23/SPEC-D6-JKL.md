@@ -1,6 +1,6 @@
 # SPEC Đợt 6 lát J, K, L — luồng phụ, AI, seed và test
 
-- **Bản:** 0.7 (25/12/2026), theo EGM hai lượt và readiness ([tổng hợp](egm/00-TONG-HOP.md)). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 9, 10; `D25-38`, `D25-43` → `D25-45`). PLAN: [H, J](PLAN-D6-HIJKL.md), [K, L](PLAN-D6-KL.md). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh; lát K đọc `origin/feat/ai-g4-fix`.
+- **Bản:** 0.9 (29/12/2026): J1 thêm nhãn nhóm tài khoản, che email đồng nghiệp, trạng thái riêng ở Request nhóm (`D29-1`, `D29-2`); đã code ở lượt R1 của Neon. Bản 0.8 (27/12/2026): J1 bổ sung ba trường theo luật có sẵn (`D27-15`), phần seed chuyển sang Đợt 7 trừ #98 đã làm (`D27-13`); lượt sửa này chưa soát độc lập. Bản 0.7 (25/12/2026), theo EGM hai lượt và readiness ([tổng hợp](egm/00-TONG-HOP.md)). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 9, 10; `D25-38`, `D25-43` → `D25-45`). PLAN: [H, J](PLAN-D6-HIJKL.md), [K, L](PLAN-D6-KL.md). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh; lát K đọc `origin/feat/ai-g4-fix`.
 - **Quyết định:** `D24-5`, `D24-16`, `D24-17`. Đã đóng hoặc dời: #93, #118, #151.
 - **Bắt đầu khi:** theo [PLAN-D6](PLAN-D6.md) mục 1a; #141 làm ngay; K làm cuối, khi AI Gói 4 đã vào `dev` (`D26-3`).
 
@@ -12,14 +12,18 @@
 
 | Phần | Trường |
 | --- | --- |
-| Hồ sơ | mã, họ tên, email công ty, loại lao động, ngày vào, ngày hết hợp đồng, chức danh |
+| Hồ sơ | mã, họ tên, email công ty, loại lao động, ngày vào, ngày hết hợp đồng, chức danh, số điện thoại công việc, ảnh đại diện (`QĐ-111at`) |
 | Phòng | tên phòng, từ ngày, tới ngày |
 | Quyền | phần mềm, gói, trạng thái, từ ngày, tới ngày |
+| Quyền gắn máy | phần mềm, gói, tên máy, kiểu gắn (`DEVICE_KEY` hay `DEVICE_BUNDLED`), từ ngày; của máy tôi **đang giữ** (`QĐ-116p`) |
 | Request | mã, loại, phần mềm, gói, trạng thái, ngày gửi, vai của tôi (gửi hoặc thụ hưởng); lý do xin **chỉ khi tôi là người gửi** |
 | Máy | tên máy, hệ điều hành, từ ngày, tới ngày |
-| Số liệu dùng | ngày, công cụ, tài khoản, lượt, token |
+| Số liệu dùng | ngày, công cụ, lượt, token; theo từng tài khoản: nhãn nhóm (`OWN`, `COLLEAGUE`, `OTHER`, `UNKNOWN`), email, lượt, token |
 
 - **Không** có: tên hay mã của bất kỳ người nào khác, nhận xét và lý do của người duyệt, đánh giá của AI, kết luận ghost seat, khóa bản quyền, bí mật, đường dẫn tệp.
+- **Email tài khoản đồng nghiệp** (`D29-1`): dòng nhóm `COLLEAGUE` có `email = null`, giữ nhãn nhóm, lượt, token. Ba nhóm kia giữ email như màn số liệu máy. `GET /me/devices/{id}/usage` không đổi.
+- **Request nhóm** (`D29-2`): trạng thái là của **riêng người tải**, như `myLine.state` ở màn _Request của tôi_. Người gửi không có dòng của mình trong nhóm thì ghi trạng thái của Request.
+- **Ảnh đại diện** nằm ngay trong tệp: `avatar = { contentType, base64 }`, không phải liên kết, vì liên kết hết hạn. Chưa có ảnh, chưa có số điện thoại ⟹ `null`. Kho tệp lỗi khi đọc ảnh ⟹ vẫn trả tệp, `avatar = null`, `avatarUnavailable = true`; bình thường là `false`.
 - Chỉ chính chủ. Mọi tài khoản đang hoạt động gọi được. Ghi audit `PERSONAL_DATA.EXPORTED`, chỉ có số dòng mỗi phần. Tối đa 5 lần trong 24 giờ kể từ lần đầu. Lần thứ sáu ⟹ 429 `PERSONAL_DATA.RATE_LIMITED` và chặn 24 giờ kể từ lần đó (cách chạy sẵn có của `AccountRateLimiter`); `details.retryAfterSeconds` là số giây còn lại của lần chặn.
 - **Phiếu yêu cầu sửa — sau demo (`D24-31`), không giao trong Đợt 6:** nhân viên gửi `POST /me/personal-data/correction-requests` (nội dung ≤ 1.000 ký tự). Super Admin xem danh sách, sửa bằng màn có sẵn, đóng phiếu kèm kết quả. Mỗi người một phiếu đang mở. Người gửi nhận thông báo khi đóng.
 
@@ -61,13 +65,13 @@ Tệp minh chứng của phiếu báo lỗi SaaS bị xóa ở kho tệp sau 90 
 
 ## Lát K — AI
 
-Làm sau Gói 4. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau commit cuối; điều phối chạy bộ giữ kín trước khi merge. Tỷ lệ giảm ở ca nào ⟹ dừng, báo. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
+Làm **ngay sau [SPEC-INV-90](../ai-hoa-don-90-2026-12-29/SPEC-INV-90.md)**, trên cùng nhánh `feat/ai-90` từ `origin/dev` (29/12): lát K chỉ sửa `ai-assist` và câu chữ, không cần mã Đợt 6. 63 ca của `VD-INV-90.json` và năm tệp `VD-G4-FIX*.json` phải giữ kết quả. **Số trong ngoặc**, gồm cả số quy đổi, do SPEC-INV-90 luật 5 quyết trọn; #117 ở lát K chỉ còn dòng kẻ và ô gạch. Coder không đọc `.dev/`; điều phối chấm lại các bộ đã lộ bằng câu trả lời đã lưu, trên SHA trước và sau lát K. Ô đang đúng bị hỏng ⟹ sửa. Không thêm từ vào danh sách từ (`D24-36`). Phần sửa **prompt** Phân tích là gói riêng: [ai-phan-tich-v5](../ai-phan-tich-v5-2026-12-24/SPEC-ARA-V5.md).
 
 | Nợ | Luật |
 | --- | --- |
 | #11 | Đọc đúng ba dạng hóa đơn: dòng **tổng** ghi _incl. GST_ hoặc _including GST_ mà tổng bằng tiền hàng in ra (không cộng thêm thuế), cột `pcs.` là đơn vị hoặc số lượng, cột thuế suất không bị nhầm là tiền. Mẫu trống ⟹ để trống, không báo lỗi |
 | #109 | Đọc văn bản Trần: (4) test giả lập trả giá trị riêng cho từng khóa; (5) kỳ chưa có ⟹ 404 trước khi xét 429, 503; (6) `YEAR_PAST` có `details.year`; năm hết hạn giữa lúc đọc thì lịch sử ghi đúng mã _năm đã qua_, không ghi _thiếu tệp_ như nay; (7) câu 429 chung nói rõ gồm cả hóa đơn và văn bản giao Trần. Thêm test `Trần: 1.200.000 tỉ đồng` với đoạn trích `1.200.000` ⟹ `NEEDS_CHECK` |
-| #117 | `(1.250.000 VND)` là số âm, trừ khi nó chú thích cho chính số đó hoặc cho số tiền loại khác đứng ngay trước ngoặc, hoặc nằm giữa câu. Dòng kẻ `-----` và ô `-` là trống, không phải âm. Tiền giảm trừ in `-100.000` hay `(100.000)` sau một nhãn vẫn là âm |
+| #117 | Dòng kẻ từ ba gạch (`-----`) và ô chỉ có một gạch giữa hai dấu `\|` (`Phí A \| - \| 1.250.000`) là trống, không phải dấu âm. Gạch cách số bằng khoảng trắng hay tab, dù bao nhiêu, không phân biệt được với dấu trừ in sát lề trái ô ⟹ như nay: để trống cho người nhập. Tiền giảm trừ in `-100.000`, `--100.000` hay `(100.000)` vẫn là âm, kể cả khi sau ngoặc còn chữ. Số quy đổi trong ngoặc: như SPEC-INV-90 luật 5, để trống |
 | #119 | Năm nằm trong số hiệu văn bản (`05/2027/QĐ-…`) không được dùng làm năm của Trần |
 | #120 | Lượt dọn của đọc Trần và của phân tích chạy hai giao dịch riêng; lượt sau lỗi không hủy kết quả lượt trước |
 | #121 | `allowsHeldConsistency` xét chữ **còn dấu**: _Em dùng nốt Canva_ không bị hiểu là phủ định |
@@ -76,7 +80,9 @@ Làm sau Gói 4. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau 
 
 ## Lát L — seed, test, việc vặt
 
-### L1. Seed
+### L1. Seed — **chuyển sang Đợt 7** (`D27-13`), không làm ở lát L
+
+> Trừ **#98 đã làm ở Đợt 6** (`PROGRESS-D6-L.md` trên `int/d6-dev`), các dòng dưới, `VD-L1` và test đi kèm làm ở [SPEC Đợt 7](../d7-seed-ci-2026-12-27/SPEC.md). Giữ lại ở đây để tra.
 
 | Nợ | Luật |
 | --- | --- |
@@ -108,8 +114,11 @@ Làm sau Gói 4. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau 
 | Mã | Cho | Khi | Thì | Test |
 | --- | --- | --- | --- | --- |
 | VD-J1 | Lan có Request bị trưởng phòng từ chối kèm lý do; và một Request do Minh gửi mà Lan được thụ hưởng | Lan tải dữ liệu | Có cả hai Request; không có lý do từ chối, không có tên Minh hay lý do Minh viết; tập khóa JSON đúng bảng ở J1 | integration |
+| VD-J1d | Lan có ảnh PNG, số điện thoại `0901 234 567`; đang giữ máy có Office kèm máy và một khóa Visio gắn máy. Minh chưa có ảnh, chưa có số, không giữ máy | Từng người tải dữ liệu; rồi Lan tải khi kho tệp lỗi | Lan: ảnh đúng nội dung đã tải lên, đúng số, hai quyền gắn máy, không có mã khóa Visio. Minh: hai trường `null`, danh sách quyền gắn máy rỗng. Kho lỗi: tệp vẫn có, `avatarUnavailable = true` | integration |
 | VD-J1b | Tài khoản khác | Đoán đường dẫn của Lan | Không có route nào nhận mã người khác | http |
 | VD-J1c | An gọi tải dữ liệu lần thứ sáu trong 24 giờ | — | 429 `PERSONAL_DATA.RATE_LIMITED`; lần thứ năm vẫn được | http |
+| VD-J1e | Máy Lan đang giữ có một ngày dùng bằng tài khoản của Lan (10 lượt, 500 token) và của Minh (5 lượt, 250 token) | Lan tải dữ liệu | Dòng `OWN` có email của Lan; dòng `COLLEAGUE` có `email = null`, 5 lượt, 250 token; tệp không chứa email hay mã của Minh | integration |
+| VD-J1f | Request nhóm do Minh gửi, Minh không thụ hưởng, Request còn `PENDING`; dòng của Lan đã bị từ chối nhu cầu | Lan tải; rồi Minh tải | Lan: `NEED_REJECTED`, không có lý do từ chối. Minh: `PENDING` | integration |
 | VD-J2 | 3 Request chờ người gọi: A 1.200.000 đ năm nay và 300.000 đ năm sau, đã quá hạn; B 800.000 đ năm nay; C chưa có giá. 1 Request chờ người duyệt chi khác. 2 phiên bản ngân sách `SENT` | Người duyệt chi mở tổng quan | Chờ 3, quá hạn 1, tổng năm nay 2.000.000 đ (C không cộng, vẫn đếm); phiên bản 2; ba mục dẫn `AT_SOURCE`, `count` null | integration |
 | VD-J3 | Phiếu đóng 01/09 có 2 tệp; phiếu khác đóng 03/09 có 1 tệp | Quét 01/12 | Hai tệp của phiếu đầu mất ở kho và ở danh sách; phiếu và lịch sử còn; tệp của phiếu sau còn | integration |
 | VD-J3b | Phiếu _Đã giải quyết_ từ 01/09, người báo mở lại, giải quyết lại, hệ thống đóng 25/11 | Quét 01/12 | Tệp còn | integration |
@@ -124,7 +133,7 @@ Làm sau Gói 4. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau 
 | VD-K3 | Hóa đơn 12.000 ký tự toàn số ngắn | `mapInvoice` | Trung vị 5 lần đo < 200 ms, ghi PROGRESS; test unit chặn ở 1.000 ms để không đỏ oan trên CI | unit |
 | VD-K4 | Năm chưa có kỳ, tài khoản đã hết hạn mức, dịch vụ AI chưa cấu hình | Đọc văn bản Trần | 404 `BUDGET.CYCLE_NOT_FOUND`, hạn mức không đổi | unit |
 | VD-K5 | Bước dọn của Phân tích lỗi DB; ca hai: bước dọn của đọc Trần lỗi | Lượt dọn | Phần kia vẫn dọn xong; lỗi được ném lại | unit |
-| VD-K6 | (a) `Tổng cộng: 1.250.000 (1.250.000 VND)`; (b) ô bảng chỉ chứa `(1.250.000 VND)`; (c) `Giảm giá: -100.000`; (d) `Discount ($100.00)`; (e) `Giảm giá 10%: (100.000)`; (f) `Giảm trừ: (100.000) VND` | AI trích số dương | (a) `VERIFIED` 1250000, không có `signConflict`; (b) → (f) `NEEDS_CHECK`, `signConflict` | unit |
+| VD-K6 | (a) `Phí: ----- 1.250.000`; (b) `Phí A \| - \| 1.250.000`; (c) `Phí A`, hai khoảng trắng, `-`, hai khoảng trắng, `1.250.000`; ca (c) thay khoảng trắng bằng tab; (d) `Giảm giá: -100.000`; (e) `Discount ($100.00)`; (f) `Giảm giá 10%: (100.000)`; (g) `Giảm trừ: (100.000) VND`; (h) `Phí (1.250.000 VND) cho tháng 11`; (i) `Giảm giá 1 (500.000) (500.000) Tháng 11/2026`; (j) `Hoàn tiền (500.000) theo HĐ 12`; (k) `Giảm giá - 500.000 đ`; (l) `Discount -$ 5.00`; (m) `Giảm giá \| - 500.000 \| x`; (n) `Chiết khấu   -      500.000`; (o) `Giảm giá: --100.000`; (p) `Tổng cộng 50.00 USD (1.250.000 VND)` | AI trích số dương | (a), (b) đọc ra số dương, không `signConflict`; (c) → (p) ô trống, `NEEDS_CHECK`, `signConflict` | unit |
 | VD-K7 | `INV 001`; `Trang 1`; `TRANG 1`; `ngày 5`; `tháng 11` | Đọc số hóa đơn | Nhận; bốn ca sau `null` | unit |
 | VD-K8 | `Subtotal 118.10`, `GST 5% 5.62`, `Total incl. GST 118.10`; ca hai: cùng văn bản với tổng 130.00 | Đọc hóa đơn | Không có `TOTAL_MISMATCH`; ca hai có | unit |
 | VD-K9 | Năm hết hạn giữa lúc AI đọc; ca hai: cùng lúc đó tệp không đọc được | Lưu kết quả | Lịch sử ghi `BUDGET.CYCLE_YEAR_PAST` ở cả hai ca | unit |
@@ -133,6 +142,7 @@ Làm sau Gói 4. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau 
 | Mã | Đột biến | Phải đỏ |
 | --- | --- | --- |
 | MUT-J1 | Trả cả ghi chú của người duyệt | VD-J1 |
+| MUT-J1b | Bỏ lọc _máy đang giữ_ / trả mã khóa | VD-J1d |
 | MUT-J2 | Đếm bước của mọi người duyệt thay vì người gọi / cộng cả `nextYearAmountMinor` | VD-J2 / VD-J2 |
 | MUT-J3 | Lấy mốc `resolved_at` lần đầu thay cho `closed_at` / lấy mốc 88 ngày / bỏ phiếu _Trùng_ | VD-J3b / VD-J3 / VD-J3c |
 | MUT-J4 | Bỏ đăng ký hook | VD-J4 (kiểm trước khi chạy lượt quét) |
@@ -141,7 +151,7 @@ Làm sau Gói 4. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau 
 | MUT-K1 | Bỏ lọc số hiệu văn bản | VD-K1, VD-K1b |
 | MUT-K4 | Đưa bước hạn mức lên trước | VD-K4 |
 | MUT-K5 | Gộp lại một giao dịch | VD-K5 |
-| MUT-K6 | Bỏ ca chú thích _cùng số đứng ngay trước ngoặc_ / coi mọi số đứng trước ngoặc là chú thích / coi gạch dính số sau nhãn là dương | VD-K6 (a) / VD-K6 (e) / VD-K6 (c) |
+| MUT-K6 | Bỏ luật dòng kẻ / bỏ luật ô gạch / coi khoảng trắng, tab là mốc ô / hai gạch đã là dòng kẻ / coi ngoặc có chữ theo sau là dương | VD-K6 (a) / (b) / (c), (n) / (o) / (h), (i), (j) |
 
 VD-J6 và MUT-J6 đã bỏ cùng J5 (`D25-43`).
 

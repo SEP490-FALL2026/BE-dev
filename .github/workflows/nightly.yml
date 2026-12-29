@@ -19,6 +19,8 @@ permissions:
 
 jobs:
   integration:
+    env:
+      TEST_SKIP_RELEASE_CLOCK: '1'
     strategy:
       fail-fast: false
       matrix:
@@ -79,6 +81,8 @@ jobs:
           if-no-files-found: ignore
 
   integration-inband:
+    env:
+      TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
     timeout-minutes: 50
     services:
@@ -129,6 +133,55 @@ jobs:
           path: reports/test-timings/
           if-no-files-found: ignore
 
+  integration-release-clock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    services:
+      postgres: *postgres
+      redis: *redis
+    steps:
+      - name: Check out dev
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'dev' }}
+
+      - name: Set up the backend
+        uses: ./.github/actions/setup
+
+      - name: Provision the test database role
+        uses: ./.github/actions/test-database
+        with:
+          container: ${{ job.services.postgres.id }}
+
+      - name: Build
+        run: pnpm build
+
+      - name: Set the 2026 release clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2026-12-26 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
+      - name: Run the release-clock integration suites
+        env:
+          TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
+          TEST_DATABASE_BOOTSTRAP_URL: postgresql://ci_bootstrap:ci-bootstrap-only@127.0.0.1:5432/postgres
+          TEST_REDIS_URL: redis://127.0.0.1:6379
+          TEST_CLI_RUNTIME: dist
+        run: pnpm test:integration:release-clock
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
+
+      - name: Keep test timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-test-timings-integration-release-clock
+          path: reports/test-timings/
+          if-no-files-found: ignore
+
   flows:
     runs-on: ubuntu-latest
     # The five main flows through the real API on the demo dataset (`pnpm test:flows`): about 1 min 40 s on a development machine, with
@@ -151,10 +204,20 @@ jobs:
         with:
           container: ${{ job.services.postgres.id }}
 
+      - name: Set the 2026 release clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2026-12-26 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run the main flows
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:flows
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
 
       - name: Keep test timings
         if: always()
