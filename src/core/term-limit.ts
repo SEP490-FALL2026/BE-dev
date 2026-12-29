@@ -286,13 +286,6 @@ export function checkTerm(facts: { months: number }): TermLimit | null {
 export const renewalStartOf = (facts: { previousEnd: BusinessDate; today: BusinessDate }): BusinessDate =>
   facts.today <= facts.previousEnd ? addDays(facts.previousEnd, 1) : facts.today;
 
-/**
- * The last day of a renewal that asks for `months` more (`QĐ-98`, R-15): it begins on `renewalStartOf` and runs for the
- * months asked, never cut at the end of a calendar year.
- */
-export const renewalEndOf = (facts: { previousEnd: BusinessDate; today: BusinessDate; months: number }): BusinessDate =>
-  effectiveEndOf({ start: renewalStartOf(facts), months: facts.months });
-
 /** A K2 renewal skips its boundary month when the previous right already counted it. */
 export function renewalChargedFrom(facts: {
   previousEnd: BusinessDate;
@@ -306,13 +299,6 @@ export function renewalChargedFrom(facts: {
 
   return facts.start > nextStart ? facts.start : nextStart;
 }
-
-/**
- * The last day of a term of `months` months that begins on `start`: the day a seat granted for the term ends when nobody
- * gave it another (`QĐ-98`, R-15).
- */
-export const effectiveEndOf = (facts: { start: BusinessDate; months: number }): BusinessDate =>
-  termEndOf(facts.start, facts.months);
 
 /**
  * Last day of the K1 rolling commitment period covering `asOf` (`billingAnchorOn + k * commitmentMonths - 1 day`, smallest `k >= 1`).

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ApiAccount } from '../../support/api-accounts';
 import { addDays } from '../../../src/core/business-date';
-import { effectiveEndOf } from '../../../src/core/term-limit';
+import { termEndOf } from '../../../src/core/term-limit';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { declarePlan } from '../../support/builders/catalog.builder';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
@@ -407,7 +407,7 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
         )
       ).rows.map((row) => row.expected_end_date);
     /** The last day of the term the request asked for (6 months in `grantable`): never cut at the end of the calendar year (`QĐ-104a`). */
-    const termEnd = () => effectiveEndOf({ start: h.today(), months: 6 });
+    const termEnd = () => termEndOf(h.today(), 6);
 
     it.each([
       ['a contractor', 'CONTRACTOR'],

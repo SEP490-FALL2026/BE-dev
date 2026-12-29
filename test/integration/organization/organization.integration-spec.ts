@@ -47,6 +47,7 @@ describe('organization foundation (integration)', () => {
   let runner: TransactionRunner;
   let organization: OrganizationApi;
   let organizationReads: OrganizationReadApi;
+  let departments: DepartmentRecordService;
   let sql: Client;
   let organizationId: string;
   let unitCostCenterId: string;
@@ -58,7 +59,7 @@ describe('organization foundation (integration)', () => {
     const config = testConfig({ DATABASE_URL: database.url });
     prisma = new PrismaService(config);
     runner = new TransactionRunner(prisma, config);
-    const departments = new DepartmentRecordService(
+    departments = new DepartmentRecordService(
       new DepartmentRepo(prisma),
       new DepartmentHeadRepo(prisma),
       new DepartmentItCoverageRepo(prisma),
@@ -449,8 +450,7 @@ describe('organization foundation (integration)', () => {
           cost_center: 'CC-P-NOHEAD',
         },
       ]);
-      const lock = (code: string) =>
-        runner.run((tx) => organizationReads.lockDepartmentForEntry(tx, organizationId, code));
+      const lock = (code: string) => runner.run((tx) => departments.lockForEntry(tx, organizationId, code));
       await expect(lock('P-NOHEAD')).resolves.toEqual({
         id: created.id,
         code: 'P-NOHEAD',

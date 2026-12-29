@@ -18,10 +18,10 @@ operating-parameters, personnel, requests ([module-graph](../../../docs/generate
   - `OrganizationReadApi` ([public/organization-read.api.ts](public/organization-read.api.ts)), 38 phương thức đọc:
     - Chung: `businessToday` — hôm nay theo múi giờ của tổ chức; `getOrganization`, `getOrganizationShared` (`FOR SHARE`),
       `getCompanyEmailDomains`, `countUnmarkedChangesAsOf` (cho `ops:inspect`).
-    - Phòng ban: `getDepartmentBrief(s)`, `getActiveDepartmentIds`, `lockDepartmentShared`, `lockDepartmentForEntry`, `getDepartmentMemberIds`,
+    - Phòng ban: `getDepartmentBrief(s)`, `getActiveDepartmentIds`, `lockDepartmentShared`, `getDepartmentMemberIds`,
       `getMemberIdsOfDepartments` (thành viên của nhiều phòng trong một câu lệnh),
       `getDepartmentHeads`, `getHeadedDepartment(…, tx?)`, `isDepartmentHead(…, tx?)`, `departmentsWithoutHead`; IT Admin phụ trách và
-      phạm vi làm việc: `getItAdminInCharge`, `getItAdminInChargeOfDepartment`, `getItAdminScope` (phạm vi đọc),
+      phạm vi làm việc: `getItAdminInCharge`, `getItAdminScope` (phạm vi đọc),
       `getItAdminActingScope` (phạm vi hành động, không có hàng chung), `getDepartmentIdsInChargeOf`, `itAdminsActingFor`,
       `itAdminsActingForUnplacedWork`, `findActiveUnplacedWorkIdsForDesignee`, `listActiveUnplacedWorkDesignations`,
       `getActiveDepartmentsForItCoverage`, `workDepartmentsOf`, `getEmployeeIdsOfWorkDepartments`.

@@ -18,7 +18,6 @@ import {
   CostCenterBrief,
   CostedOwningUnit,
   DepartmentBrief,
-  DepartmentEntryLock,
   EmployeeCandidate,
   EmployeeHeadPeriod,
   EmployeeImportNames,
@@ -200,11 +199,6 @@ export class OrganizationReadApi {
         itAdminEmployeeId: await this.departments.itAdminInChargeOf(placement.departmentId, tx),
       }
     );
-  }
-
-  /** The IT Admin in charge of the department, named only while still working; null when there is none (`US-01-11`). */
-  getItAdminInChargeOfDepartment(departmentId: string, tx?: DbTx): Promise<string | null> {
-    return this.departments.itAdminInChargeOf(departmentId, tx);
   }
 
   /** The departments this employee is named IT Admin in charge of, while they still work (an unlocked read, `US-01-11`). */
@@ -406,11 +400,6 @@ export class OrganizationReadApi {
     return this.repo.findOrganizationShared(tx);
   }
 
-  /** The Cost Centers with these codes as far as they exist, for the imports that name them by code. */
-  getCostCentersByCodes(codes: readonly string[], tx?: DbTx): Promise<CostCenterBrief[]> {
-    return this.costCenters.findBriefsByCodes(codes, tx);
-  }
-
   /** The Cost Centers with these ids as far as they exist: code, name, kind and status (`ACTIVE` ones take new use). */
   costCentersByIds(ids: readonly string[], tx?: DbTx): Promise<CostCenterBrief[]> {
     return this.costCenters.findBriefs(ids, tx);
@@ -493,11 +482,6 @@ export class OrganizationReadApi {
   /** The row locks a write of imported people needs: the departments. */
   lockForEmployeeImport(tx: DbTx, departmentIds: string[]): Promise<void> {
     return this.employees.lockForImport(tx, departmentIds);
-  }
-
-  /** `FOR SHARE` on the department a person is entered into (it must stay until commit), then its state; null if none. */
-  lockDepartmentForEntry(tx: DbTx, organizationId: string, code: string): Promise<DepartmentEntryLock | null> {
-    return this.departments.lockForEntry(tx, organizationId, code);
   }
 
   isWorkEmailTaken(tx: DbTx, organizationId: string, normalizedWorkEmail: string): Promise<boolean> {

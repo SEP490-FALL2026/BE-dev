@@ -16,6 +16,7 @@ GAP-E1-1 · [CI 52410797508](https://github.com/SEP490-FALL2026/BE-dev/actions/r
 - `catalog`: bỏ năm khai báo nhóm 1, cập nhật tài liệu facade và bỏ bốn dòng miễn trừ. Luồng tính tiền ghế vẫn dùng `AssignmentRequestTermRepo.ofRequests`. Gate xanh 3/3, bộ unit catalog xanh 1.136/1.136.
 - `licensing`: bỏ chín khai báo nhóm 1 và chín dòng miễn trừ. Gate xanh 3/3, bộ unit licensing xanh 1.236/1.236.
 - `requests`: bỏ 11 khai báo nhóm 1, cùng schema và bảng mã riêng của ca chỉ kiểm danh sách đã nghỉ theo PLAN E1-2. Các enum kết quả đang dùng vẫn được kiểm. Gate xanh 3/3, bộ unit requests xanh 2.335/2.335 và lượt tập trung DTO xanh 9/9.
+- Các module còn lại: đã dọn hết danh sách nhóm 1 trên worktree. Cổng kiểm mã thừa và cấu trúc tệp test xanh 23/23. Số dòng miễn trừ đã xuống dưới giới hạn 400 dòng của tệp hỗ trợ.
 
 ## Kiểm thử cần giữ khi chuyển các điểm gọi
 
@@ -31,3 +32,5 @@ GAP-E1-1 · [CI 52410797508](https://github.com/SEP490-FALL2026/BE-dev/actions/r
 | `recordProvisioningFailure` | Ghi kết quả cấp lỗi | `ProvisioningFailureService.recordFailure`, điểm vào hàng đợi |
 | `renewalEndOf` | Mốc kết thúc quyền được gia hạn | `termEndOf` trên ngày bắt đầu gia hạn, giữ các ngày kỳ vọng |
 | `getCostCentersByCodes` | Tra cứu Cost Center theo lô mã | Bỏ ca của facade chỉ còn test gọi theo PLAN E1-3 |
+
+Các điểm gọi `announceDueChanges`, `recordProvisioningFailure` và `lockDepartmentForEntry` đã được chuyển sang service trong bảng. Ca SQL gia hạn vẫn kiểm mỗi kỳ chỉ có một hồ sơ đang mở sau khi bỏ thao tác `closeStale`. Ca PostgreSQL về hợp đồng baseline xanh 9/9 sau khi bỏ facade `getCostCentersByCodes`. `getOrganizationShared` đang được `FinanceApi` sử dụng trên nền hiện tại và được giữ lại.

@@ -150,16 +150,6 @@ export class CostCenterRepo {
     return new Map(rows.map((row) => [row.id, `${row.code} · ${row.name}`]));
   }
 
-  /** The Cost Centers with these codes, as far as they exist, without their department. */
-  async findBriefsByCodes(codes: readonly string[], tx?: DbTx): Promise<CostCenterBrief[]> {
-    if (codes.length === 0) return [];
-
-    return (tx ?? this.prisma).costCenter.findMany({
-      where: { code: { in: [...codes] } },
-      select: { id: true, code: true, name: true, kind: true, status: true, departmentId: true },
-    });
-  }
-
   /**
    * Takes `FOR SHARE` on the Cost Centers with these ids, in the order of the ids so two writers never wait on each
    * other in a circle, then reads them in a separate statement: a Cost Center cannot be made inactive until the

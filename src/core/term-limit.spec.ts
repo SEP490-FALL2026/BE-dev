@@ -2,12 +2,10 @@ import {
   calendarMonthsIn,
   checkTerm,
   checkTermMonths,
-  effectiveEndOf,
   endAfterGrant,
   lastMonthBeginsOn,
   monthsBeginningIn,
   renewalChargedFrom,
-  renewalEndOf,
   renewalStartOf,
   termEndOf,
   termLimitOf,
@@ -15,6 +13,9 @@ import {
   termRunWithFlagOf,
   type TermKind,
 } from './term-limit';
+
+const renewalEnd = (previousEnd: string, today: string, months: number) =>
+  termEndOf(renewalStartOf({ previousEnd, today }), months);
 
 describe('renewalChargedFrom', () => {
   it.each([
@@ -49,9 +50,9 @@ describe('the term a request may ask for (US-05-01 AC-4, QĐ-98)', () => {
   });
 
   it('does not cut a term at 31 December: six months from the 15th of November end on the 14th of May (R-D03)', () => {
-    expect(effectiveEndOf({ start: '2026-11-15', months: 6 })).toBe('2027-05-14');
-    expect(effectiveEndOf({ start: '2026-11-05', months: 3 })).toBe('2027-02-04');
-    expect(effectiveEndOf({ start: '2026-11-05', months: 1 })).toBe('2026-12-04');
+    expect(termEndOf('2026-11-15', 6)).toBe('2027-05-14');
+    expect(termEndOf('2026-11-05', 3)).toBe('2027-02-04');
+    expect(termEndOf('2026-11-05', 1)).toBe('2026-12-04');
   });
 });
 
@@ -63,17 +64,17 @@ describe('the end of a renewal (QĐ-98, R-15, R-M2)', () => {
   });
 
   it('runs the months asked from there, over the end of a month and a year', () => {
-    expect(renewalEndOf({ previousEnd: '2026-01-30', today: '2026-01-10', months: 1 })).toBe('2026-02-27');
-    expect(renewalEndOf({ previousEnd: '2026-12-31', today: '2026-12-01', months: 6 })).toBe('2027-06-30');
+    expect(renewalEnd('2026-01-30', '2026-01-10', 1)).toBe('2026-02-27');
+    expect(renewalEnd('2026-12-31', '2026-12-01', 6)).toBe('2027-06-30');
   });
 
   it('starts from today when the right has ended', () => {
-    expect(renewalEndOf({ previousEnd: '2026-11-03', today: '2026-11-05', months: 3 })).toBe('2027-02-04');
+    expect(renewalEnd('2026-11-03', '2026-11-05', 3)).toBe('2027-02-04');
   });
 
   it('is not cut at the end of the calendar year it begins in', () => {
-    expect(renewalEndOf({ previousEnd: '2026-11-30', today: '2026-11-20', months: 6 })).toBe('2027-05-31');
-    expect(renewalEndOf({ previousEnd: '2026-12-31', today: '2026-12-20', months: 12 })).toBe('2027-12-31');
+    expect(renewalEnd('2026-11-30', '2026-11-20', 6)).toBe('2027-05-31');
+    expect(renewalEnd('2026-12-31', '2026-12-20', 12)).toBe('2027-12-31');
   });
 });
 

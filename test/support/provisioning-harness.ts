@@ -1,6 +1,6 @@
 import { grantCompletionPath } from './provisioning-completion';
 import request from 'supertest';
-import { LicensingApi } from '../../src/modules/licensing/public/licensing.api';
+import { ProvisioningFailureService } from '../../src/modules/licensing/provisioning/provisioning-failure.service';
 import { GrantRequestGateHook } from '../../src/modules/licensing/public/licensing.extension-points';
 import type { ProvisioningFailureKind } from '../../src/modules/licensing/public/licensing.types';
 import type { ApiAccount } from './api-accounts';
@@ -256,9 +256,14 @@ export class ProvisioningHarness extends SeatHarness {
   closeFailed = (id: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server()).post(`/api/v1/provisioning-tasks/${id}/close-failed`).set(this.as(account)).send(body);
 
-  /** What the connector will call when a try fails (`US-07-03` does not exist yet): the facade of the module. */
+  /** Record the failed attempt through the service that owns the failure queue. */
   recordFailure = (taskId: string, kind: ProvisioningFailureKind, detail = `error of ${kind}`, now?: Date) =>
-    this.ctx.app.get(LicensingApi).recordProvisioningFailure({ taskId, kind, detail, ...(now ? { now } : {}) });
+    this.ctx.app.get(ProvisioningFailureService, { strict: false }).recordFailure({
+      taskId,
+      kind,
+      detail,
+      ...(now ? { now } : {}),
+    });
 
   /**
    * Gives the task back to the queue with nobody on it, as the product does. The grant takes the work for the IT Admin who presses it, so a task

@@ -8,7 +8,6 @@ import {
   type RecordRealisedSavingInput,
   type RecordRealisedSavingResult,
 } from '../subscription-renewal/savings/renewal-savings.service';
-import { ProvisioningFailureService, type FailureRecorded } from '../provisioning/provisioning-failure.service';
 import {
   ProvisioningCancellationService,
   type GrantCancelInput,
@@ -24,7 +23,6 @@ import type {
   OpenedRevocation,
   OpenRevocationInput,
   PersonalSeat,
-  ProvisioningFailureKind,
   ProvisioningKind,
   ProvisioningTaskStatus,
   RightChain,
@@ -46,7 +44,6 @@ import type { GrantTaskRef } from './licensing-open-grants.types';
 export class LicensingApi {
   constructor(
     private readonly assignments: AssignmentService,
-    private readonly provisioningFailures: ProvisioningFailureService,
     private readonly cancellations: ProvisioningCancellationService,
     private readonly revocations: RevocationService,
     private readonly withdrawals: RevocationWithdrawalService,
@@ -266,20 +263,6 @@ export class LicensingApi {
     input: GrantCancelInput,
   ): Promise<GrantCancellation> {
     return this.cancellations.cancelForWithdrawal(tx, actor, input);
-  }
-
-  /**
-   * The entry of the connector when a try failed (US-07-04): a temporary failure waits for its next try, anything else
-   * goes to the failure queue for an IT Admin to decide. Throws ProvisioningTaskNotFoundError,
-   * ProvisioningTaskNotConnectorError and ProvisioningTaskStateError.
-   */
-  recordProvisioningFailure(input: {
-    taskId: string;
-    kind: ProvisioningFailureKind;
-    detail: string;
-    now?: Date;
-  }): Promise<FailureRecorded> {
-    return this.provisioningFailures.recordFailure(input);
   }
 
   /**

@@ -21,11 +21,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/cli/seed/seed-calendar.ts',
-    name: 'calendarFor',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/cli/seed/steps/bm10-template.fake.ts',
     name: 'fakeBm10Template',
     reason: 'Outside the reviewed removal list; held for individual review.',
@@ -66,11 +61,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/core/term-limit.ts',
-    name: 'renewalEndOf',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/infrastructure/config/database-host.ts',
     name: 'classifyDatabaseUrl',
     reason: 'Non-production reference in scripts/dev/local-database-host.mjs.',
@@ -79,11 +69,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     file: 'src/infrastructure/confirmation-code/confirmation-code-store.contract.ts',
     name: 'describeConfirmationCodeStoreContract',
     reason: 'Non-production reference in test/integration/platform/redis-confirmation-code-store.integration-spec.ts.',
-  },
-  {
-    file: 'src/infrastructure/http/dto/success-envelope.dto.ts',
-    name: 'SuccessEnvelope',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/infrastructure/http/user-messages.ts',
@@ -206,33 +191,8 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Outside the reviewed removal list; held for individual review.',
   },
   {
-    file: 'src/modules/devices/registry/registry.repo.ts',
-    name: 'deviceIdByAssetCode',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/modules/finance/public/finance.api.ts',
     name: 'snapshotMoney',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/identity-access/access-block/access-block.service.ts',
-    name: 'isBlockedOn',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/identity-access/confirmation/confirmation-code.policy.ts',
-    name: 'CONFIRMATION_CODE_HOURLY_PER_SUBJECT_LIMIT',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/identity-access/confirmation/confirmation-code.policy.ts',
-    name: 'StoredConfirmation',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/identity-access/confirmation/confirmation-code.policy.ts',
-    name: 'verifyConfirmationCode',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
@@ -261,18 +221,8 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
-    file: 'src/modules/licensing/public/licensing.api.ts',
-    name: 'recordProvisioningFailure',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/modules/licensing/subscription-renewal/savings/renewal-savings.repo.ts',
     name: 'findByNextSubscriptionId',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/licensing/subscription-renewal/subscription-renewal.repo.ts',
-    name: 'closeStale',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
@@ -286,43 +236,13 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Outside the reviewed removal list; held for individual review.',
   },
   {
-    file: 'src/modules/operating-parameters/non-working-dates.service.ts',
-    name: 'isNonWorking',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/optimization/escalation/escalation-facts.service.ts',
-    name: 'isInCharge',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/organization/public/organization-history.api.ts',
-    name: 'announceDueChanges',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/organization/public/organization-history.api.ts',
-    name: 'getHeadPeriodsOf',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
     file: 'src/modules/organization/public/organization-read.api.ts',
     name: 'assertStartedInDepartment',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
     file: 'src/modules/organization/public/organization-read.api.ts',
-    name: 'getCostCentersByCodes',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/organization/public/organization-read.api.ts',
     name: 'getDepartmentIdsInChargeOf',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/organization/public/organization-read.api.ts',
-    name: 'lockDepartmentForEntry',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
   },
   {
@@ -349,11 +269,6 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     file: 'src/modules/personnel/it-handover/it-handover.policy.ts',
     name: 'plansLeftWithoutAdmin',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/personnel/offboarding/offboarding.repo.ts',
-    name: 'findLiveOf',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
   {
     file: 'src/modules/personnel/personnel-self-action.policy.ts',
@@ -409,20 +324,5 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     file: 'src/modules/requests/request-draft/request-draft.policy.ts',
     name: 'kindOfType',
     reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/usage/identity/identity.repo.ts',
-    name: 'resolveByMapping',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/usage/identity/no-assignment-finding.repo.ts',
-    name: 'countOpen',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
-  },
-  {
-    file: 'src/modules/usage/identity/no-assignment-finding.repo.ts',
-    name: 'employeesWithOpen',
-    reason: 'Inventory section 1: approved removal after a fresh reference check.',
   },
 ];

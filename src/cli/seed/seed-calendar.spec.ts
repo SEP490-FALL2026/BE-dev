@@ -1,4 +1,4 @@
-import { businessYearOf, calendarRefusal, seedCalendar } from './seed-calendar';
+import { businessYearOf, calendarRefusal } from './seed-calendar';
 
 const facts = (mode: 'plan' | 'apply', today: string, datasetYear: number | null = null) => ({
   mode,
@@ -33,17 +33,5 @@ describe('the calendar of the demo dataset', () => {
     expect(businessYearOf('2026-12-31T18:30:00.000Z', 'Asia/Ho_Chi_Minh')).toBe(2027);
     expect(businessYearOf('2027-01-01T03:00:00.000Z', 'America/Los_Angeles')).toBe(2026);
     expect(businessYearOf('2026-10-30T09:00:00.000Z', 'UTC')).toBe(2026);
-  });
-});
-
-describe('shared paid-request budget calendar', () => {
-  it.each([
-    ['2026-01-01', [2026, 2027]],
-    ['2026-06-15', [2026, 2027]],
-    ['2026-11-05', [2026, 2027]],
-    ['2026-12-31', [2026, 2027]],
-    ['2027-12-10', [2027, 2028]],
-  ] as const)('writes the budgets of the year and of the next one on %s', (today, years) => {
-    expect(seedCalendar(today).years).toEqual(years);
   });
 });

@@ -178,16 +178,6 @@ export class SubscriptionRenewalRepo {
     return endingAmongOf(tx ?? this.prisma, subscriptionIds);
   }
 
-  /** Closes a proposal that waits as out of date: the period is free for a new one. False when it no longer waits. */
-  async closeStale(tx: DbTx, id: string): Promise<boolean> {
-    const { count } = await tx.subscriptionRenewal.updateMany({
-      where: { id, state: 'PROPOSED' },
-      data: { state: 'STALE' },
-    });
-
-    return count === 1;
-  }
-
   async recordDecision(tx: DbTx, id: string, decision: DecisionWrite): Promise<RenewalRecord> {
     const row = await tx.subscriptionRenewal.update({
       where: { id },

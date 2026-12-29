@@ -108,15 +108,6 @@ export class RegistryRepo {
     return tx.managedDevice.findMany({ where: { id: { in: uniqueIds } }, select: DEVICE_SELECT });
   }
 
-  async deviceIdByAssetCode(tx: DbTx, organizationId: string, normalizedAssetCode: string): Promise<string | null> {
-    const row = await tx.managedDevice.findUnique({
-      where: { organizationId_normalizedAssetCode: { organizationId, normalizedAssetCode } },
-      select: { id: true },
-    });
-
-    return row?.id ?? null;
-  }
-
   insertDevice(
     tx: DbTx,
     input: {

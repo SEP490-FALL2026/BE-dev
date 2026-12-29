@@ -44,11 +44,6 @@ export class NonWorkingDatesService {
     return pageOf(items, total, query.page, query.pageSize);
   }
 
-  /** Whether `date` is a non-working date; for the working-day arithmetic of the workflows to come. */
-  async isNonWorking(date: BusinessDate): Promise<boolean> {
-    return (await this.repo.listNonWorkingDates({ from: date, to: date })).length > 0;
-  }
-
   async add(actor: AuthenticatedPrincipal, input: { date: BusinessDate; reason: string }): Promise<NonWorkingDateRow> {
     const reason = this.requireReason(input.reason);
     await this.assertNotPast(input.date);

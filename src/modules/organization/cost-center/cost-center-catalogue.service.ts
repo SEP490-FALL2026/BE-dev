@@ -28,10 +28,6 @@ export class CostCenterCatalogueService {
     return this.repo.findBriefs(ids, tx);
   }
 
-  findBriefsByCodes(codes: readonly string[], tx?: DbTx): Promise<CostCenterBrief[]> {
-    return this.repo.findBriefsByCodes(codes, tx);
-  }
-
   lockSharedBriefs(tx: DbTx, ids: readonly string[]): Promise<CostCenterBrief[]> {
     return this.repo.lockSharedBriefs(tx, ids);
   }
