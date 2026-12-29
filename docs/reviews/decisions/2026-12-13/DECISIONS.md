@@ -669,5 +669,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D29-15 | Gói Phân tích AI chỉ sửa Phân tích, Hóa đơn (86 %) vẫn chặn deploy theo `D21-5` | **Làm cả Phân tích lẫn Hóa đơn tới 90 %** trước khi deploy dịch vụ AI. Giữ nguyên `D21-5`. Hóa đơn cần gói riêng. Gọi AI thật vẫn phải xin phép |
 | D29-16 | Tool: báo cáo HTML (có email) xóa trượt lúc nhân viên bỏ chọn công cụ; app ghi _sẽ thử lại_ mà không thử (`SPEC-D6-T` T3 khoản 7) | **App tự xóa lại** đúng tệp đã đánh dấu, ở lần mở sau và đầu mỗi lượt thu. Báo cáo tạo sau đó không bị đụng. Làm ở lượt R3 |
 | D29-17 | AI đọc hóa đơn điều chỉnh giảm: máy chủ thêm dấu âm cho số in trong ngoặc thì để mức tin nào (ngoại lệ của `D22-1`) | **`VERIFIED`**, vì chỉ thêm dấu khi mọi phép cộng, nhân của hóa đơn đều khớp (`SPEC-INV-90` luật 5) |
+| D29-18 | _Ranking prompt_ (`NEW-13`, `bugsBE.txt`): xếp hạng câu lệnh nhân viên gõ cho AI | **Bỏ.** Muốn xếp hạng thì phải đọc nội dung câu lệnh của nhân viên, trái nguyên tắc chỉ thu số liệu tối thiểu: Tool chỉ gửi số lượt dùng, không gửi nội dung |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

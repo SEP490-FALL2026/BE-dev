@@ -301,10 +301,10 @@ Kiểm trên `origin/dev` `c58fd1aa1` và `origin/int/d6` `92e277641`. Mười l
 | Hoàn thành phần AI | Hóa đơn 90 %, Phân tích v5, H2, lát K, chấm cuối rồi deploy |
 | Rà luồng workspace, gói (`NEW-12`) | một phần ở lát I, M, M6; lượt rà trọn vẹn ở _Sau Đ9_ |
 | Ẩn luồng ngoài quy trình của từng vai (`BUG-09`) | FE; chưa có danh sách màn (Q-17 chưa trả lời) |
-| **Chat phiếu báo lỗi thiếu realtime** | **sót**: BE chỉ có thông báo trong ứng dụng, không có kênh đẩy |
-| **Nhiều tệp hợp đồng thì làm _abstract_** | **sót**: chưa rõ ý, chờ Owner nói rõ |
-| **Luật API theo SOLID ghi vào `docs/rules`** (`NEW-11`) | **sót**: quyết ở `D12-18`, chưa có câu nào trong `docs/rules` |
-| **Xem làm được _ranking prompt_ không** (`NEW-13`) | **sót**: chưa ai nghiên cứu |
+| **Chat phiếu báo lỗi thiếu realtime** | **chờ Owner chọn** chat hay phiếu có trả lời. BE đã có phiếu, lời nhắn, mở lại; nhưng lời nhắn không đổi trạng thái thì **không báo cho bên kia** (`saas-issue.service.ts` `addMessage`). FE `main` `b14d852a` chưa gọi ba API: đọc trao đổi, gửi lời nhắn, mở lại |
+| Nhiều tệp thì làm _abstract_ (góp ý mentor 14/12: MF-4 và rà soát chỉ xử lý Excel) | xong ở Đợt 1b, 1c (`D14-6`, `D14-13`, `D14-34` → `D14-38`, `D16-G`): đọc `BM-10`, `BM-12`, `BM-13` qua lớp chung `infrastructure/spreadsheet`; PDF có lớp chữ của văn bản giao Trần đọc qua `AiServiceClient`. PDF scan và ảnh: không đọc (`D14-36`) |
+| Luật API theo SOLID ghi vào `docs/rules` (`NEW-11`) | xong: `docs/rules/api-contract.md`, mục `API-ONE-JOB.1` |
+| Xem làm được _ranking prompt_ không (`NEW-13`) | bỏ, `D29-18` |
 | Mười một flow phụ và O-1 → O-3 ở cuối tệp | đã xử lý: xem dòng _flow phụ_ ở mục 4; tải dữ liệu cá nhân (#2) ở Đợt 6 lát J |
 
 ## 4. Đã đóng (phát hiện lượt này, chuyển xuống "Đã đóng" của BACKLOG khi Owner đồng ý)
