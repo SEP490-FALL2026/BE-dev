@@ -652,5 +652,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D28-7 | Khai lô khóa mua dự trữ mà gửi kèm `requestId` thì lỗi 500 | **Trả 422 có mã rõ** trước khi ghi DB. `BACKLOG` 161 |
 | D28-8 | IT Admin phòng khác nhắn được vào phiếu báo lỗi phần mềm mà họ không đọc được (đọc 404, nhắn 201) | **Chỉ IT làm được cho phòng của người báo mới nhắn được** (`QĐ-118d`). `BACKLOG` 162 |
 | D28-9 | Phát hành thông báo theo dõi mới mà người giữ máy không được báo | **Gửi thông báo trong ứng dụng** cho người giữ máy đang thu số liệu (`FR-10.4`, `US-09-03` AC-3, AC-8), nói rõ có cần xác nhận lại hay không. `BACKLOG` 163 |
+| D29-1 | Tệp dữ liệu cá nhân (`GET /me/personal-data`): máy của Lan có số liệu ghi bằng tài khoản của đồng nghiệp | **Để trống email ở dòng nhóm `COLLEAGUE`**, giữ nhãn nhóm, số lượt, token. `OWN`, `OTHER`, `UNKNOWN` như nay. Màn số liệu máy không đổi |
+| D29-2 | Tệp dữ liệu cá nhân: Request nhóm ghi trạng thái nào | **Trạng thái của riêng người đó**, như `myLine.state` ở màn _Request của tôi_. Người gửi không có dòng của mình trong nhóm thì ghi trạng thái của Request |
+| D29-3 | Hóa đơn đúng của **một dòng** trong thuê bao nhiều dòng vẫn bị xếp lệch số lượng, vì máy chủ so với tổng ghế cả thuê bao | **Sửa trong Đợt 6**, viết SPEC chung với `D28-6` → `D28-9`: so với số ghế của đúng dòng được chọn. `BACKLOG` 166 |
+| D29-4 | Có gửi riêng #141 (test hỏng khi sang năm 2027) cho Bảo trước 01/01/2027 không | **Chờ gom chung một tin** sau khi review hết phần của Bảo, giữ cách làm chốt ngày 27/12 |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
