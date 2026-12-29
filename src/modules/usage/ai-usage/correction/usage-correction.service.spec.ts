@@ -20,14 +20,15 @@ const actor: AuthenticatedPrincipal = {
 const ownReg = { id: 'reg-own', holderEmployeeId: 'emp-it' };
 const lanReg = { id: 'reg-lan', holderEmployeeId: 'emp-lan' };
 
-function setup() {
+function setup(overrides: { registrations?: ReadonlyArray<{ id: string; holderEmployeeId: string }> } = {}) {
   const tx = { marker: 'correction-tx' } as unknown as DbTx;
+  const registrations = overrides.registrations ?? [ownReg, lanReg];
   const devices = {
     deviceExists: jest.fn().mockResolvedValue(true),
-    registrationsOfDevice: jest.fn().mockResolvedValue([ownReg, lanReg]),
+    registrationsOfDevice: jest.fn().mockResolvedValue(registrations),
   };
   const scope = {
-    actingRegistrationsOfDevice: jest.fn().mockResolvedValue([ownReg, lanReg]),
+    actingRegistrationsOfDevice: jest.fn().mockResolvedValue(registrations),
   };
   const usage = {
     registrationsWithToolUsage: jest.fn().mockResolvedValue([]),
@@ -88,5 +89,16 @@ describe('UsageCorrectionService', () => {
     expect(notifications.notifyInApp.mock.calls[0][0]).toBe(tx);
     expect(notifications.notifyInApp).toHaveBeenCalledTimes(1);
     expect(notifications.notifyInApp.mock.calls[0][1]).toMatchObject({ recipientEmployeeId: 'emp-lan' });
+  });
+
+  it('returns deletedDays: 0 without deleting, auditing, or notifying when scoped device only has caller holding with no usage in range', async () => {
+    const { service, usage, audit, notifications } = setup({ registrations: [ownReg] });
+
+    const result = await service.apply(actor, 'device-1', input);
+
+    expect(result).toEqual({ deletedDays: 0 });
+    expect(usage.deleteDays).not.toHaveBeenCalled();
+    expect(audit.record).not.toHaveBeenCalled();
+    expect(notifications.notifyInApp).not.toHaveBeenCalled();
   });
 });
