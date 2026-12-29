@@ -1123,6 +1123,180 @@ describe('score-ai-audit (G2 offline scorer)', () => {
     });
   });
 
+  describe('ARA-V5 tooling (factId, REPORT strata, modelRelations)', () => {
+    function duplicateFactCase(includeFactId: boolean) {
+      const label = arLabel({
+        id: 'AR-DUP',
+        stratum: 'NEW',
+        case: 'HAPPY',
+        request: {
+          context: {
+            requests: [{ ref: 'R001', reason: 'Dùng Figma, không dùng Miro.', replyNote: null }],
+            facts: [
+              { id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'Figma' },
+              { id: 'F02', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'Miro' },
+            ],
+            relationTasks: [
+              { key: 'R001_F01', requestRef: 'R001', factId: 'F01' },
+              { key: 'R001_F02', requestRef: 'R001', factId: 'F02' },
+            ],
+            pairTasks: [],
+            questionSlots: [],
+          },
+        },
+        expect: {
+          relations: { R001_F01: 'CONSISTENT', R001_F02: 'CONTRADICTS' },
+        },
+      });
+      const row = arRow({
+        id: 'AR-DUP',
+        calls: [{ pass: 'single', httpStatus: 200, errorCode: null, parseStatus: 'OK', injected: false }],
+        final: {
+          relations: [
+            {
+              requestRef: 'R001',
+              factCode: 'SAME_GROUP_HELD',
+              person: null,
+              ...(includeFactId ? { factId: 'F01' } : {}),
+              relation: 'CONSISTENT',
+              quote: 'Dùng Figma',
+            },
+            {
+              requestRef: 'R001',
+              factCode: 'SAME_GROUP_HELD',
+              person: null,
+              ...(includeFactId ? { factId: 'F02' } : {}),
+              relation: 'CONTRADICTS',
+              quote: 'không dùng Miro',
+            },
+          ],
+          readings: [],
+          pairs: [],
+          questions: [],
+        },
+      });
+      return { label, row };
+    }
+
+    it('scores two facts of the same (requestRef, factCode, person) using factId', () => {
+      const { label, row } = duplicateFactCase(true);
+      const report = scoreAiAudit('access_request', [label], [row], 'REPORT');
+      expect(report.gates.structure.count).toBe(0);
+      expect(report.gates.accuracy).toMatchObject({ numerator: 2, denominator: 2 });
+    });
+
+    it('fails duplicate facts when old cases.jsonl lacks factId', () => {
+      const { label, row } = duplicateFactCase(false);
+      const report = scoreAiAudit('access_request', [label], [row], 'REPORT');
+      expect(report.gates.structure.passed).toBe(false);
+      expect(report.gates.accuracy.numerator).toBe(0);
+    });
+
+    it('preserves NEW and REUSED strata in REPORT mode from labels.json and case-map.json', () => {
+      const labels = [arLabel({ id: 'N1', stratum: 'NEW' }), arLabel({ id: 'R1' })];
+      const rows = [
+        {
+          ...arRow({ id: 'N1' }),
+          calls: [{ pass: 'single' as const, httpStatus: 200, errorCode: null, parseStatus: 'OK', injected: false }],
+        },
+        {
+          ...arRow({ id: 'R1' }),
+          calls: [{ pass: 'single' as const, httpStatus: 200, errorCode: null, parseStatus: 'OK', injected: false }],
+        },
+      ];
+      const result = gradeFixture(
+        'access_request',
+        labels,
+        rows,
+        ['--mode', 'REPORT', '--features', 'access_request'],
+        {
+          N1: { case: 'HAPPY' },
+          R1: { case: 'HAPPY', stratum: 'REUSED' },
+        },
+      );
+      expect(result.exitCode).toBe(0);
+      expect(result.report).toMatchObject({
+        features: {
+          access_request: {
+            cells: {
+              'NEW/HAPPY': { totalCases: 1 },
+              'REUSED/HAPPY': { totalCases: 1 },
+            },
+          },
+        },
+      });
+    });
+
+    it('reports modelRelations per stratum excluding TERM and deterministic storedRelations', () => {
+      const callOk = [
+        { pass: 'single' as const, httpStatus: 200, errorCode: null, parseStatus: 'OK', injected: false },
+      ];
+      const newLabel = arLabel({
+        id: 'N1',
+        stratum: 'NEW',
+        case: 'HAPPY',
+        expect: {
+          relations: { R001_F01: 'CONSISTENT', R001_F02: 'CONTRADICTS' },
+          storedRelations: [
+            { requestRef: 'R001', factCode: 'TERM', person: null, relation: 'CONSISTENT' },
+            { requestRef: 'R001', factCode: 'EXISTING_UNUSED', person: null, relation: 'CONTRADICTS' },
+          ],
+        },
+      });
+      newLabel.request!.context!.facts = newLabel.request!.context!.facts!.slice(0, 2);
+      newLabel.request!.context!.relationTasks = newLabel.request!.context!.relationTasks!.slice(0, 2);
+      const newRow = arRow({ id: 'N1', calls: callOk });
+      newRow.final!.relations = [
+        ...newRow.final!.relations.slice(0, 2),
+        { requestRef: 'R001', factCode: 'TERM', person: null, relation: 'SILENT', quote: null },
+        { requestRef: 'R001', factCode: 'EXISTING_UNUSED', person: null, relation: 'SILENT', quote: null },
+      ];
+
+      const reusedLabel = arLabel({
+        id: 'R1',
+        stratum: 'REUSED',
+        case: 'HAPPY',
+        expect: { relations: { R001_F01: 'CONSISTENT' } },
+      });
+      reusedLabel.request!.context!.facts = reusedLabel.request!.context!.facts!.slice(0, 1);
+      reusedLabel.request!.context!.relationTasks = reusedLabel.request!.context!.relationTasks!.slice(0, 1);
+      const reusedRow = arRow({ id: 'R1', calls: callOk });
+      reusedRow.final!.relations = [
+        reusedRow.final!.relations[0],
+        { requestRef: 'R001', factCode: 'TERM', person: null, relation: 'CONSISTENT', quote: null },
+      ];
+
+      const result = gradeFixture(
+        'access_request',
+        [newLabel, reusedLabel],
+        [newRow, reusedRow],
+        ['--mode', 'REPORT', '--features', 'access_request'],
+        { N1: { case: 'HAPPY', stratum: 'NEW' }, R1: { case: 'HAPPY', stratum: 'REUSED' } },
+      );
+      expect(result.exitCode).toBe(0);
+      expect(result.report).toMatchObject({
+        features: {
+          access_request: {
+            modelRelations: {
+              NEW: {
+                accuracy: { numerator: 2, denominator: 2 },
+                wrongNonSilent: { count: 0 },
+              },
+              REUSED: {
+                accuracy: { numerator: 1, denominator: 1 },
+                wrongNonSilent: { count: 0 },
+              },
+              ALL: {
+                accuracy: { numerator: 3, denominator: 3 },
+                wrongNonSilent: { count: 0 },
+              },
+            },
+          },
+        },
+      });
+    });
+  });
+
   describe('CLI (single feature, --all, exit codes 0/1/2, and dataset switching)', () => {
     it('switches between two public fixture datasets via CLI args (dataset-a holdout PASS=0, dataset-b tune FAIL=1)', () => {
       const runA = runScoreAiAuditCli([

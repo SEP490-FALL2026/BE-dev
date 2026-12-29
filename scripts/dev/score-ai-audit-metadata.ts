@@ -83,10 +83,23 @@ export function analysisPeopleFromFacts(
   return people;
 }
 
-function readMetadata(source: unknown, id: string, feature: AuditFeature, mode: AuditMode): LabelMetadata {
+function resolveReportStratum(source: Record<string, unknown>, fallback?: unknown): Stratum {
+  const raw = source.stratum ?? fallback;
+  if (raw === undefined || raw === null) return 'TUNE';
+  if (raw === 'NEW' || raw === 'REUSED' || raw === 'TUNE') return raw;
+  return raw as Stratum;
+}
+
+function readMetadata(
+  source: unknown,
+  id: string,
+  feature: AuditFeature,
+  mode: AuditMode,
+  fallbackStratum?: unknown,
+): LabelMetadata {
   const data = isRecord(source) ? source : {};
   const group = data.case;
-  const stratum = mode === 'REPORT' ? 'TUNE' : data.stratum;
+  const stratum = mode === 'REPORT' ? resolveReportStratum(data, fallbackStratum) : data.stratum;
   const kind = ERROR_KINDS[feature].find((known) => known === data.errorKind);
   if (stratum !== 'NEW' && stratum !== 'REUSED' && stratum !== 'TUNE') {
     throw new AuditContractError(`Invalid stratum for ${id}`);
@@ -108,7 +121,7 @@ function readMetadata(source: unknown, id: string, feature: AuditFeature, mode: 
   };
 }
 
-export function applyAuditMetadata<T extends { id: string }>(
+export function applyAuditMetadata<T extends { id: string; stratum?: Stratum }>(
   feature: AuditFeature,
   labels: T[],
   dir: string,
@@ -120,10 +133,12 @@ export function applyAuditMetadata<T extends { id: string }>(
   return labels.map((label) => {
     if (seen.has(label.id)) throw new AuditContractError(`Duplicate label ID: ${label.id}`);
     seen.add(label.id);
+    const unclassifiedStratum =
+      label.stratum === 'NEW' || label.stratum === 'REUSED' || label.stratum === 'TUNE' ? label.stratum : 'TUNE';
     const metadata: LabelMetadata =
       mode === 'REPORT' && !Object.hasOwn(caseMap, label.id)
-        ? { stratum: 'TUNE', case: 'UNCLASSIFIED', errorKind: undefined, imageOnlyFields: undefined }
-        : readMetadata(mode === 'REPORT' ? caseMap[label.id] : label, label.id, feature, mode);
+        ? { stratum: unclassifiedStratum, case: 'UNCLASSIFIED', errorKind: undefined, imageOnlyFields: undefined }
+        : readMetadata(mode === 'REPORT' ? caseMap[label.id] : label, label.id, feature, mode, label.stratum);
     return { ...label, ...metadata };
   });
 }

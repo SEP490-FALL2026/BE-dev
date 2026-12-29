@@ -52,6 +52,7 @@ export interface AccessRequestFinalRelation {
   requestRef: string;
   factCode: string;
   person: string | null;
+  factId?: string;
   relation: RelationEnum;
   quote: string | null;
 }
@@ -100,6 +101,7 @@ export interface AuditCaseRow<TFinal = unknown> {
 }
 
 export interface AuditCall {
+  invocationId?: string;
   pass: 'vi' | 'en' | 'single';
   httpStatus: number | null;
   errorCode: string | null;
@@ -923,8 +925,31 @@ function scoreCeiling(
   };
 }
 
-function relationBizKey(requestRef: string, factCode: string, person: string | null): string {
-  return `${requestRef}|${factCode}|${person ?? ''}`;
+export function relationBizKey(requestRef: string, factCode: string, person: string | null, factId?: string): string {
+  return factId ? `${requestRef}|${factCode}|${person ?? ''}|${factId}` : `${requestRef}|${factCode}|${person ?? ''}`;
+}
+
+export function shouldUseFactId(
+  label: Pick<AccessRequestLabel, 'factPeople' | 'request' | 'expect'>,
+  final: AccessRequestFinalOutput | null | undefined,
+  mode?: AuditMode,
+): boolean {
+  if (Array.isArray(final?.relations) && final.relations.some((r) => typeof r.factId === 'string')) return true;
+  const ctx = label.request?.context;
+  const exp = label.expect?.relations;
+  if (!ctx || !Array.isArray(ctx.relationTasks) || !Array.isArray(ctx.facts) || !isRecord(exp)) return false;
+  const taskByKey = new Map(ctx.relationTasks.map((t) => [t.key, t]));
+  const factById = new Map(ctx.facts.map((f) => [f.id, f]));
+  const seen = new Set<string>();
+  for (const taskKey of Object.keys(exp)) {
+    const task = taskByKey.get(taskKey);
+    const fact = task ? factById.get(task.factId) : undefined;
+    if (!task || !fact) continue;
+    const base = relationBizKey(task.requestRef, fact.code, mode ? (label.factPeople?.[task.factId] ?? null) : null);
+    if (seen.has(base)) return true;
+    seen.add(base);
+  }
+  return false;
 }
 
 function canonicalPairView(fin: AccessRequestFinalOutput): string {
@@ -933,12 +958,13 @@ function canonicalPairView(fin: AccessRequestFinalOutput): string {
       requestRef: r.requestRef,
       factCode: r.factCode,
       person: r.person ?? null,
+      ...(r.factId !== undefined ? { factId: r.factId } : {}),
       relation: r.relation,
       quote: r.quote ?? null,
     }))
     .sort((a, b) =>
-      relationBizKey(a.requestRef, a.factCode, a.person).localeCompare(
-        relationBizKey(b.requestRef, b.factCode, b.person),
+      relationBizKey(a.requestRef, a.factCode, a.person, a.factId).localeCompare(
+        relationBizKey(b.requestRef, b.factCode, b.person, b.factId),
       ),
     );
   const readings = [...fin.readings]
@@ -1019,7 +1045,9 @@ function scoreAccessRequest(
       continue;
     }
 
-    // Build business key map from expect.relations[<taskKey>] -> (requestRef, factCode, null)
+    // Build business key map from expect.relations[<taskKey>] -> (requestRef, factCode, person[, factId])
+    const row = idx.rowById.get(label.id);
+    const useFactId = shouldUseFactId(label, row?.final ?? null, mode);
     const taskByKey = new Map(ctx.relationTasks.map((t) => [t.key, t]));
     const factById = new Map(ctx.facts.map((f) => [f.id, f]));
     const reqByRef = new Map(ctx.requests.map((r) => [r.ref, r]));
@@ -1036,7 +1064,12 @@ function scoreAccessRequest(
         pushIssue(errorsById, { id: label.id, kind: 'UNMAPPED_RELATION_TASK', field: taskKey });
         continue;
       }
-      const bKey = relationBizKey(task.requestRef, fact.code, mode ? (label.factPeople?.[task.factId] ?? null) : null);
+      const bKey = relationBizKey(
+        task.requestRef,
+        fact.code,
+        mode ? (label.factPeople?.[task.factId] ?? null) : null,
+        useFactId ? task.factId : undefined,
+      );
       if (expectedByBizKey.has(bKey)) {
         structureErrorCount += 1;
         pushIssue(errorsById, { id: label.id, kind: 'DUPLICATE_LABEL_RELATION_KEY', field: bKey });
@@ -1059,14 +1092,13 @@ function scoreAccessRequest(
         ) {
           throw new AuditContractError(`Invalid stored relation for ${label.id}`);
         }
-        const key = relationBizKey(relation.requestRef, relation.factCode, relation.person);
+        const key = relationBizKey(relation.requestRef, relation.factCode, relation.person, relation.factId);
         if (expectedByBizKey.has(key))
           throw new AuditContractError(`Duplicate stored relation for ${label.id}: ${key}`);
         expectedByBizKey.set(key, relation.relation);
       }
     }
 
-    const row = idx.rowById.get(label.id);
     if (
       !row ||
       row.httpStatus !== 200 ||
@@ -1106,7 +1138,7 @@ function scoreAccessRequest(
           }
         }
         for (const rel of fin.relations) {
-          const bKey = relationBizKey(rel.requestRef, rel.factCode, rel.person ?? null);
+          const bKey = relationBizKey(rel.requestRef, rel.factCode, rel.person ?? null, rel.factId);
           if (actualByBizKey.has(bKey)) {
             structureErrorCount += 1;
             pushIssue(errorsById, { id: label.id, kind: 'DUPLICATE_OUTPUT_KEY', field: bKey });
@@ -1346,7 +1378,7 @@ function omitUnlabelledStoredRelations(
     relations: final.relations.filter(
       (relation) =>
         relation.factCode !== 'TERM' ||
-        expected.has(relationBizKey(relation.requestRef, relation.factCode, relation.person)),
+        expected.has(relationBizKey(relation.requestRef, relation.factCode, relation.person, relation.factId)),
     ),
   };
 }

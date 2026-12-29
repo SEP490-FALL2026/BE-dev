@@ -20,6 +20,7 @@ import {
   AiServiceTimeoutError,
   AiServiceUnavailableError,
 } from '../../src/modules/ai-assist/ai-service/ai-service.errors';
+import { InvoiceReadingInvocationService } from '../../src/modules/ai-assist/invoice-reading/invoice-reading-invocation.service';
 import { InvoiceReadingRunService } from '../../src/modules/ai-assist/invoice-reading/invoice-reading-run.service';
 import { OperatingParametersApi } from '../../src/modules/operating-parameters/public/operating-parameters.api';
 import {
@@ -45,9 +46,19 @@ import {
   type AuditMode,
 } from '../../scripts/dev/score-ai-audit-metadata';
 import { BudgetAttachmentHarness } from '../support/budget-attachment-harness';
+import { ACCOUNT_PASSWORD, type ApiAccount } from '../support/api-accounts';
+import { signIn } from '../support/builders/account.builder';
 import { loadRunnerAnalysisContext, observeAnalysis } from './ai-audit-analysis-observations';
-import { observeCeiling, observeInvoice } from './ai-audit-document-observations';
+import {
+  callsForInvocation,
+  checkInvoiceSourceText,
+  chooseInvoicePass,
+  observeCeiling,
+  observeInvoice,
+  type InvoiceSourceCheck,
+} from './ai-audit-document-observations';
 import { injectedClient } from './ai-audit-injected-client';
+import { needsRefresh } from './ai-audit-session';
 import { putOperatingParameter } from '../support/operating-parameter-http';
 import { pretendBusinessToday } from '../support/pretend-today';
 
@@ -73,6 +84,7 @@ interface RawLabelsFile {
 }
 
 interface CapturedCall<TParsed = unknown> {
+  invocationId?: string;
   injected: boolean;
   locale?: 'vi' | 'en';
   sourceText?: string;
@@ -225,6 +237,7 @@ function analysisInvocationError(code: string | null): string {
 
 function captureAuditCall(call: CapturedCall): AuditCall {
   return {
+    ...(call.invocationId ? { invocationId: call.invocationId } : {}),
     pass: call.locale === 'vi' || call.locale === 'en' ? call.locale : 'single',
     httpStatus: call.httpStatus,
     errorCode: call.errorCode,
@@ -249,6 +262,15 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     { dir: string; businessDate: string; labels: Array<InvoiceLabel | CeilingLabel | AccessRequestLabel> }
   >;
   let businessDay: ReturnType<typeof pretendBusinessToday>;
+  const sessionIssuedAt = new Map<string, number>();
+
+  async function refreshSessionIfNeeded(account: ApiAccount): Promise<void> {
+    const now = Date.now();
+    const issuedAt = sessionIssuedAt.get(account.email) ?? 0;
+    if (!needsRefresh(issuedAt, now)) return;
+    account.accessToken = await signIn(h.ctx, account.email, ACCOUNT_PASSWORD);
+    sessionIssuedAt.set(account.email, Date.now());
+  }
 
   const setParam = (key: string, value: string) =>
     putOperatingParameter(h.server(), { Authorization: `Bearer ${h.admin}` }, key, value).expect(200);
@@ -302,6 +324,9 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
       ],
     });
     businessDay = pretendBusinessToday(h.ctx.app, FIXED_BUSINESS_DATE);
+    const issuedAt = Date.now();
+    sessionIssuedAt.set(h.it1.email, issuedAt);
+    sessionIssuedAt.set(h.finance.email, issuedAt);
     await setParam('AI_ENABLED', 'ON');
     await setParam('AI_APPROVER_ASSIST_ENABLED', 'ON');
     await setParam('AI_INVOICE_READING_ENABLED', 'ON');
@@ -333,21 +358,41 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     const invoiceRunner = h.ctx.app.get(InvoiceReadingRunService);
     const rows: Array<AuditCaseRow<InvoiceFinalOutput>> = [];
     const rawRows: Array<Record<string, unknown>> = [];
+    const sourceFailures: Array<{ id: string } & InvoiceSourceCheck> = [];
+    const callsByInvocation = new Map<string, Array<CapturedCall<InvoiceParsedV2>>>();
+    const injectionByReading = new Map<string, HttpAiServiceClient>();
+    const injectionByInvocation = new Map<string, HttpAiServiceClient>();
+
+    // eslint-disable-next-line @typescript-eslint/unbound-method
+    const origAdmit = InvoiceReadingInvocationService.prototype.admit;
+    const admitSpy = jest.spyOn(InvoiceReadingInvocationService.prototype, 'admit').mockImplementation(async function (
+      this: InvoiceReadingInvocationService,
+      row,
+      source,
+    ) {
+      const invocationId = await origAdmit.call(this, row, source);
+      const inj = injectionByReading.get(row.id);
+      if (invocationId && inj) injectionByInvocation.set(invocationId, inj);
+      return invocationId;
+    });
 
     // eslint-disable-next-line @typescript-eslint/unbound-method
     const origReadInvoice = HttpAiServiceClient.prototype.readInvoice;
-    let activeCalls: Array<CapturedCall<InvoiceParsedV2>> = [];
-    let invoiceInjection: HttpAiServiceClient | undefined;
     const spy = jest.spyOn(HttpAiServiceClient.prototype, 'readInvoice').mockImplementation(async function (
       this: HttpAiServiceClient,
       req,
       sig,
     ): Promise<InvoiceExtractionResponseV2> {
+      const invocationId = req.invocationId;
+      const injection = injectionByInvocation.get(invocationId);
+      const list = callsByInvocation.get(invocationId) ?? [];
+      callsByInvocation.set(invocationId, list);
       try {
-        const res = await origReadInvoice.call(invoiceInjection ?? this, req, sig);
-        activeCalls.push({
+        const res = await origReadInvoice.call(injection ?? this, req, sig);
+        list.push({
+          invocationId,
           locale: req.locale,
-          injected: Boolean(invoiceInjection),
+          injected: Boolean(injection),
           httpStatus: 200,
           parseStatus: res.parseStatus,
           textSource: res.textSource ?? null,
@@ -355,14 +400,15 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           promptTokens: res.usage.promptTokens,
           completionTokens: res.usage.completionTokens,
           errorCode: null,
-          parsed: cfg.rawDir ? (res.parsed ?? null) : undefined,
+          parsed: res.parsed ?? null,
         });
         return res;
       } catch (error) {
         const c = classifyClientError(error);
-        activeCalls.push({
+        list.push({
+          invocationId,
           locale: req.locale,
-          injected: Boolean(invoiceInjection),
+          injected: Boolean(injection),
           httpStatus: c.httpStatus,
           parseStatus: null,
           textSource: null,
@@ -376,9 +422,14 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
       }
     });
 
-    function recordInvoiceRaw(label: InvoiceLabel, final: InvoiceFinalOutput | null, businessDate: string): void {
+    function recordInvoiceRaw(
+      label: InvoiceLabel,
+      callsForCase: Array<CapturedCall<InvoiceParsedV2>>,
+      final: InvoiceFinalOutput | null,
+      businessDate: string,
+    ): void {
       if (!cfg.rawDir) return;
-      const calls = activeCalls.flatMap((call) =>
+      const calls = callsForCase.flatMap((call) =>
         call.locale
           ? [
               {
@@ -400,8 +451,10 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
 
     try {
       for (const rawLabel of data.labels as Array<InvoiceLabel & { file: string; mediaType?: string }>) {
-        activeCalls = [];
-        invoiceInjection = injectedClient(rawLabel.errorKind);
+        await refreshSessionIfNeeded(h.it1);
+        const injection = injectedClient(rawLabel.errorKind);
+        let readingId: string | undefined;
+        let activeCalls: Array<CapturedCall<InvoiceParsedV2>> = [];
         try {
           const bytes = readFileSync(join(data.dir, 'files', rawLabel.file));
           const mediaType = rawLabel.mediaType ?? 'application/pdf';
@@ -415,7 +468,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           if (postRes.status !== 202) {
             rows.push({
               schemaVersion: SCHEMA_VERSION,
-              calls: activeCalls.map(captureAuditCall),
+              calls: [],
               feature: 'invoice',
               id: rawLabel.id,
               businessDate: data.businessDate,
@@ -426,11 +479,12 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
               final: null,
               errorCode: (postRes.body as { error?: { code?: string } })?.error?.code ?? `HTTP_${postRes.status}`,
             });
-            recordInvoiceRaw(rawLabel, null, data.businessDate);
+            recordInvoiceRaw(rawLabel, [], null, data.businessDate);
             continue;
           }
 
-          const { readingId } = h.dataOf<{ readingId: string }>(postRes);
+          readingId = h.dataOf<{ readingId: string }>(postRes).readingId;
+          if (injection) injectionByReading.set(readingId, injection);
           for (let tick = 0; tick < 5; tick += 1) {
             await invoiceRunner.runOnce(new AbortController().signal);
             const st = await h.ctx.sql.query<{ status: string }>(
@@ -458,31 +512,34 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
           }>(getRes);
 
           const inv = await h.ctx.sql.query<{
+            invocation_id: string | null;
             provider_mode: string | null;
             status: string | null;
             error_code: string | null;
-            latency_ms: number | null;
-            prompt_tokens: number | null;
-            completion_tokens: number | null;
           }>(
-            `SELECT i.provider_mode, i.status, i.error_code, i.latency_ms, i.prompt_tokens, i.completion_tokens
+            `SELECT r.invocation_id, i.provider_mode, i.status, i.error_code
                FROM purchase_invoice_readings r
                LEFT JOIN ai_invocations i ON i.id = r.invocation_id
               WHERE r.id = $1`,
             [readingId],
           );
           const invRow = inv.rows[0];
-
-          // Pick metadata of the selected pass (pass 2 if its telemetry matches persisted invocation, else pass 1)
+          activeCalls = callsForInvocation(callsByInvocation, invRow?.invocation_id ?? null);
+          const invoiceCalls = activeCalls.flatMap((call) =>
+            call.locale ? [{ ...call, locale: call.locale, parsed: call.parsed ?? null }] : [],
+          );
+          const selectedLocale = chooseInvoicePass(invoiceCalls, data.businessDate);
           const selected =
-            activeCalls.length > 1 &&
-            invRow &&
-            activeCalls[1].parseStatus === 'OK' &&
-            activeCalls[1].latencyMs === invRow.latency_ms &&
-            activeCalls[1].promptTokens === invRow.prompt_tokens &&
-            activeCalls[1].completionTokens === invRow.completion_tokens
-              ? activeCalls[1]
-              : (activeCalls[0] ?? null);
+            (selectedLocale ? activeCalls.find((call) => call.locale === selectedLocale) : undefined) ??
+            activeCalls[0] ??
+            null;
+          const sourceCheck = checkInvoiceSourceText(
+            rawLabel,
+            reading.textSource ?? selected?.textSource ?? null,
+            selected?.parsed?.sourceText ?? null,
+            Boolean(selected?.injected),
+          );
+          if (sourceCheck) sourceFailures.push({ id: rawLabel.id, ...sourceCheck });
 
           const fin: InvoiceFinalOutput | null = reading.result
             ? {
@@ -536,7 +593,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             clientErrorCode: selected?.errorCode ?? null,
             readingStatus: reading.status,
           });
-          recordInvoiceRaw(rawLabel, fin, data.businessDate);
+          recordInvoiceRaw(rawLabel, activeCalls, fin, data.businessDate);
         } catch (error) {
           const c = classifyClientError(error);
           rows.push({
@@ -552,11 +609,14 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
             final: null,
             errorCode: c.errorCode,
           });
-          recordInvoiceRaw(rawLabel, null, data.businessDate);
+          recordInvoiceRaw(rawLabel, activeCalls, null, data.businessDate);
+        } finally {
+          if (readingId) injectionByReading.delete(readingId);
         }
       }
     } finally {
       spy.mockRestore();
+      admitSpy.mockRestore();
     }
 
     const outPath = join(cfg.outDir, `invoice-run${cfg.run}.cases.jsonl`);
@@ -569,6 +629,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
       );
     }
     expect(rows).toHaveLength(data.labels.length);
+    expect(sourceFailures).toEqual([]);
   }, 1_800_000);
 
   it('runs ceiling dataset via production POST check + GET cycle (year 2027) and writes JSONL', async () => {
@@ -642,6 +703,7 @@ describe('AI audit dataset runner (C2: invoice, ceiling, access_request)', () =>
     try {
       let prevAttachmentId: string | null = null;
       for (const rawLabel of data.labels as Array<CeilingLabel & { file: string }>) {
+        await refreshSessionIfNeeded(h.finance);
         lastCall = null;
         ceilingInjection = injectedClient(rawLabel.errorKind);
         try {

@@ -1,12 +1,21 @@
-import type {
-  AccessRequestLabel,
-  AuditCaseRow,
-  AuditScoreReport,
-  CeilingLabel,
-  GateCheck,
-  InvoiceLabel,
+import {
+  relationBizKey,
+  shouldUseFactId,
+  type AccessRequestFinalOutput,
+  type AccessRequestLabel,
+  type AuditCaseRow,
+  type AuditScoreReport,
+  type CeilingLabel,
+  type GateCheck,
+  type InvoiceLabel,
 } from './score-ai-audit';
-import { AuditContractError, type AuditFeature, type AuditMode, type CaseGroup } from './score-ai-audit-metadata';
+import {
+  AuditContractError,
+  type AuditFeature,
+  type AuditMode,
+  type CaseGroup,
+  type Stratum,
+} from './score-ai-audit-metadata';
 import { countUnexpectedCalls, scoreErrorCase } from './score-ai-audit-errors';
 
 export type AuditLabel = InvoiceLabel | CeilingLabel | AccessRequestLabel;
@@ -18,12 +27,23 @@ interface Cell {
   hybridAccuracy?: { numerator: number; denominator: number; value: number | null };
 }
 
+export interface ModelRelationsSummary {
+  totalCases: number;
+  accuracy: GateCheck;
+  recall_CONSISTENT: GateCheck;
+  recall_CONTRADICTS: GateCheck;
+  recall_SILENT: GateCheck;
+  wrongNonSilent: GateCheck;
+  quoteVerbatim: GateCheck;
+}
+
 export interface CellScoreReport extends Omit<AuditScoreReport, 'passed'> {
   passed?: boolean;
   scoringMode: AuditMode;
   unclassifiedCases: number;
   cells: Record<string, Cell>;
   pooledHappy: Record<string, GateCheck>;
+  modelRelations?: Record<string, ModelRelationsSummary>;
   legacy?: Record<string, GateCheck>;
 }
 
@@ -124,6 +144,100 @@ function errorGates(labels: AuditLabel[], rows: AuditCaseRow[], report: AuditSco
   };
 }
 
+function activeStrata(labels: AuditLabel[], mode: AuditMode): readonly Stratum[] {
+  if (mode === 'GATE') return ['NEW', 'REUSED'];
+  const hasSplit = labels.some((label) => label.stratum === 'NEW' || label.stratum === 'REUSED');
+  return (['NEW', 'REUSED', 'TUNE'] as const).filter(
+    (stratum) =>
+      (stratum === 'TUNE' && !hasSplit) ||
+      labels.some((label) => label.stratum === stratum && label.case !== 'UNCLASSIFIED'),
+  );
+}
+
+function modelRelationsOf(
+  labels: AccessRequestLabel[],
+  rows: AuditCaseRow[],
+  strata: readonly Stratum[],
+  mode: AuditMode,
+  score: Scorer,
+): Record<string, ModelRelationsSummary> {
+  const rowById = new Map(rows.map((row) => [row.id, row]));
+  const filteredLabels: AccessRequestLabel[] = [];
+  const filteredRows: AuditCaseRow[] = [];
+
+  for (const label of labels) {
+    const ctx = label.request?.context;
+    const exp = label.expect?.relations;
+    const taskByKey = new Map((ctx?.relationTasks ?? []).map((t) => [t.key, t]));
+    const factById = new Map((ctx?.facts ?? []).map((f) => [f.id, f]));
+    const modelExpect = Object.fromEntries(
+      Object.entries(exp ?? {}).filter(([taskKey]) => {
+        const task = taskByKey.get(taskKey);
+        const fact = task ? factById.get(task.factId) : undefined;
+        return task !== undefined && fact !== undefined && fact.code !== 'TERM';
+      }),
+    );
+    const trimmedLabel: AccessRequestLabel = {
+      ...label,
+      expect: { ...label.expect, relations: modelExpect, storedRelations: undefined },
+    };
+    filteredLabels.push(trimmedLabel);
+
+    const row = rowById.get(label.id);
+    if (!row) continue;
+    const fin = row.final as AccessRequestFinalOutput | null;
+    if (!fin || !Array.isArray(fin.relations)) {
+      filteredRows.push(row);
+      continue;
+    }
+    const useFactId = shouldUseFactId(trimmedLabel, fin, mode);
+    const allowedKeys = new Set(
+      Object.keys(modelExpect).flatMap((taskKey) => {
+        const task = taskByKey.get(taskKey);
+        const fact = task ? factById.get(task.factId) : undefined;
+        if (!task || !fact) return [];
+        const person = label.factPeople?.[task.factId] ?? null;
+        return [relationBizKey(task.requestRef, fact.code, person, useFactId ? task.factId : undefined)];
+      }),
+    );
+    filteredRows.push({
+      ...row,
+      final: {
+        ...fin,
+        relations: fin.relations.filter((rel) =>
+          allowedKeys.has(relationBizKey(rel.requestRef, rel.factCode, rel.person ?? null, rel.factId)),
+        ),
+      },
+    });
+  }
+
+  const summarize = (subsetLabels: AccessRequestLabel[]): ModelRelationsSummary => {
+    const ids = new Set(subsetLabels.map(({ id }) => id));
+    const report = score(
+      'access_request',
+      subsetLabels,
+      filteredRows.filter(({ id }) => ids.has(id)),
+      mode,
+    );
+    return {
+      totalCases: subsetLabels.length,
+      accuracy: report.gates.accuracy,
+      recall_CONSISTENT: report.gates.recall_CONSISTENT,
+      recall_CONTRADICTS: report.gates.recall_CONTRADICTS,
+      recall_SILENT: report.gates.recall_SILENT,
+      wrongNonSilent: report.gates.wrongNonSilent,
+      quoteVerbatim: report.gates.quoteVerbatim,
+    };
+  };
+
+  const result: Record<string, ModelRelationsSummary> = {};
+  for (const stratum of strata) {
+    result[stratum] = summarize(filteredLabels.filter((label) => label.stratum === stratum));
+  }
+  result.ALL = summarize(filteredLabels);
+  return result;
+}
+
 export function scoreAuditCells(
   feature: AuditFeature,
   labels: AuditLabel[],
@@ -153,7 +267,8 @@ export function scoreAuditCells(
     rows.filter(({ id }) => happyIds.has(id)),
     mode,
   ).gates;
-  for (const stratum of mode === 'GATE' ? ['NEW', 'REUSED'] : ['TUNE']) {
+  const strata = activeStrata(labels, mode);
+  for (const stratum of strata) {
     for (const group of ['HAPPY', 'ERROR']) {
       const key = `${stratum}/${group}`;
       const cellLabels = labels.filter((label) => label.stratum === stratum && label.case === group);
@@ -168,6 +283,7 @@ export function scoreAuditCells(
       );
     }
   }
+  const modelRelations = feature === 'access_request' ? modelRelationsOf(labels, rows, strata, mode, score) : undefined;
   const passed =
     overall.gates.structure.passed &&
     Object.values(cells).every(({ gates }) => Object.values(gates).every((gate) => gate.passed)) &&
@@ -185,6 +301,7 @@ export function scoreAuditCells(
     unclassifiedCases: labels.filter((label) => label.case === 'UNCLASSIFIED').length,
     cells,
     pooledHappy,
+    ...(modelRelations ? { modelRelations } : {}),
     ...(legacy ? { legacy } : {}),
   };
 }

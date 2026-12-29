@@ -14,6 +14,10 @@ import type {
   InvoiceTextSource,
 } from '../../src/modules/ai-assist/ai-service/ai-contract-v2.types';
 import { mapInvoice, spanToValue } from '../../src/modules/ai-assist/invoice-reading/invoice-span.policy';
+import {
+  canPreferSecondPass,
+  invoiceLocale,
+} from '../../src/modules/ai-assist/invoice-reading/invoice-reading-run.service';
 import { verifyCeilingSpans } from '../../src/modules/ai-assist/ceiling-document/ceiling-span.policy';
 import { countUnexpectedCalls } from '../../scripts/dev/score-ai-audit-errors';
 
@@ -23,6 +27,7 @@ export type InvoiceCall = Call & {
   parsed: InvoiceParsedV2 | null;
   textSource: InvoiceTextSource | null;
 };
+export type InvoiceSourceCheck = { code: 'EMPTY_SOURCE_TEXT' | 'MISSING_INVOICE_NUMBER'; expected: string };
 export type CeilingCall = Call & { parsed: CeilingDecisionParsedV2 | null; sourceText: string | null };
 type Pass = InvoiceCall['locale'];
 type SpanField = ReturnType<typeof spanToValue>;
@@ -90,6 +95,51 @@ function selectPassOnFields(
   const expected = project(flatten(final), keys);
   const equal = (['vi', 'en'] as const).filter((pass) => passes[pass] && project(passes[pass], keys) === expected);
   return equal.length === 1 ? equal[0] : 'AMBIGUOUS';
+}
+
+export function callsForInvocation<T>(
+  callsByInvocation: ReadonlyMap<string, T[]>,
+  invocationId: string | null | undefined,
+): T[] {
+  if (!invocationId) return [];
+  return callsByInvocation.get(invocationId) ?? [];
+}
+
+export function chooseInvoicePass(
+  calls: ReadonlyArray<Pick<InvoiceCall, 'locale' | 'parseStatus' | 'parsed' | 'textSource'>>,
+  date: string,
+): Pass | null {
+  const first = calls.find((call) => call.locale === 'vi');
+  if (!first) return null;
+  if (first.parseStatus !== 'OK' || !first.parsed) return 'vi';
+  if (invoiceLocale(first.parsed) !== 'en') return 'vi';
+  const second = calls.find((call) => call.locale === 'en');
+  if (!second || second.parseStatus !== 'OK' || !second.parsed) return 'vi';
+  const firstMapped = mapInvoice(first.parsed, 'vi', date, first.textSource ?? 'PDF_TEXT');
+  const secondMapped = mapInvoice(second.parsed, 'en', date, second.textSource ?? 'PDF_TEXT');
+  return canPreferSecondPass(firstMapped, secondMapped) ? 'en' : 'vi';
+}
+
+function collapseWs(text: string): string {
+  return text.replace(/\s+/gu, ' ').trim();
+}
+
+export function checkInvoiceSourceText(
+  label: Pick<InvoiceLabel, 'case' | 'textSource' | 'header'>,
+  callTextSource: InvoiceTextSource | null,
+  sourceText: string | null | undefined,
+  injected: boolean,
+): InvoiceSourceCheck | null {
+  if (injected || label.case !== 'HAPPY') return null;
+  if (label.textSource === 'OCR' || callTextSource === 'OCR') return null;
+  const effectiveSource = callTextSource ?? label.textSource ?? null;
+  if (effectiveSource !== 'PDF_TEXT') return null;
+  const rawExpected = label.header?.vendorInvoiceNumber;
+  const expected = typeof rawExpected === 'string' ? rawExpected.trim() : '';
+  if (!expected) return null;
+  if (!sourceText || !sourceText.trim()) return { code: 'EMPTY_SOURCE_TEXT', expected };
+  if (!collapseWs(sourceText).includes(collapseWs(expected))) return { code: 'MISSING_INVOICE_NUMBER', expected };
+  return null;
 }
 
 function readRawInvoice(parsed: InvoiceParsedV2, locale: Pass): DocumentFields {
@@ -193,35 +243,48 @@ export function observeInvoice(
   final: InvoiceFinalOutput | null,
   date: string,
 ) {
-  const mapped: Partial<Record<Pass, DocumentFields>> = {};
+  const selectedPass = chooseInvoicePass(calls, date);
+  const selectedCall = selectedPass ? calls.find((entry) => entry.locale === selectedPass) : undefined;
+  const sourceCheck = checkInvoiceSourceText(
+    label,
+    selectedCall?.textSource ?? null,
+    selectedCall?.parsed?.sourceText ?? null,
+    Boolean(selectedCall?.injected),
+  );
   const passes = Object.fromEntries(
     (['vi', 'en'] as const).map<[Pass, InvoicePassObservation]>((locale) => {
       const call = calls.find((entry) => entry.locale === locale);
       if (!call) return [locale, { layer1: absent('NOT_CALLED'), layer2: absent('NOT_CALLED') }];
       const { parsed, ...meta } = call;
       const transport = countUnexpectedCalls({ calls: [{ ...meta, pass: locale }] }, label.errorKind);
-      if (!parsed)
+      if (!parsed) {
+        const issues = [
+          ...(transport ? [{ code: 'TRANSPORT' }] : []),
+          ...(locale === selectedPass && sourceCheck ? [{ code: sourceCheck.code }] : []),
+        ];
         return [
           locale,
           {
             layer1: { ...meta, parsed: absent('NO_PARSED_RESPONSE') },
             layer2: absent('NO_PARSED_RESPONSE'),
-            issues: transport ? [{ code: 'TRANSPORT' }] : [],
+            issues,
           },
         ];
+      }
       const layer2 = mapInvoice(parsed, locale, date, call.textSource ?? 'PDF_TEXT');
       const values = readRawInvoice(parsed, locale);
       const fields = flatten<SpanField>({ header: layer2.fields, lines: layer2.lines, taxLines: layer2.taxLines });
-      mapped[locale] = fields;
-      return [
-        locale,
-        { layer1: { ...meta, parsed, values }, layer2, issues: invoiceIssues(label, values, fields, final) },
+      const issues = [
+        ...invoiceIssues(label, values, fields, final),
+        ...(locale === selectedPass && sourceCheck ? [{ code: sourceCheck.code }] : []),
       ];
+      return [locale, { layer1: { ...meta, parsed, values }, layer2, issues }];
     }),
   );
   return {
     passes,
-    layer3: { result: final ?? absent('NO_STORED_READING'), selectedPass: selectPassOnFields(label, mapped, final) },
+    sourceCheck,
+    layer3: { result: final ?? absent('NO_STORED_READING'), selectedPass: selectedPass ?? 'AMBIGUOUS' },
     layer4: label,
   };
 }

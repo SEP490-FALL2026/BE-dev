@@ -1,5 +1,10 @@
 import { join } from 'node:path';
-import type { AuditCall, AccessRequestFinalOutput, AccessRequestLabel } from '../../scripts/dev/score-ai-audit';
+import type {
+  AuditCall,
+  AccessRequestFinalOutput,
+  AccessRequestFinalRelation,
+  AccessRequestLabel,
+} from '../../scripts/dev/score-ai-audit';
 import { analysisPeopleFromFacts, isRecord, loadSidecar } from '../../scripts/dev/score-ai-audit-metadata';
 import type { AnalysisContextV2, AnalysisParsedV2 } from '../../src/modules/ai-assist/ai-service/ai-contract-v2.types';
 import type { ComposedAnalysisContext } from '../../src/modules/ai-assist/decision-analysis-model/analysis-context.policy';
@@ -73,8 +78,12 @@ function requestFacts(
   };
 }
 
-export function loadRunnerAnalysisContext(dir: string, id: string, wire: AnalysisContextV2): ComposedAnalysisContext {
-  const sidecar = loadSidecar(join(dir, 'analysis-facts.json'), true);
+export function loadRunnerAnalysisContext(
+  dir: string | undefined,
+  id: string,
+  wire: AnalysisContextV2,
+): ComposedAnalysisContext {
+  const sidecar = dir ? loadSidecar(join(dir, 'analysis-facts.json'), true) : {};
   const item = Object.hasOwn(sidecar, id) ? sidecar[id] : undefined;
   if (item !== undefined && !isRecord(item)) throw new Error(`Invalid analysis facts for ${id}`);
   const refs = item ?? {};
@@ -104,6 +113,7 @@ interface StoredAnalysis {
     Omit<AccessRequestFinalOutput['relations'][number], 'requestRef' | 'person'> & {
       requestId: string;
       lineEmployeeId: string | null;
+      deterministic?: boolean;
     }
   >;
   tasks: Array<Omit<AccessRequestFinalOutput['readings'][number], 'requestRef'> & { requestId: string }>;
@@ -116,18 +126,45 @@ interface StoredAnalysis {
   questions: Array<Omit<AccessRequestFinalOutput['questions'][number], 'requestRef'> & { requestId: string }>;
 }
 
-function storedOutput(payload: CheckedAiPayload | null): AccessRequestFinalOutput | null {
+function attachFactIds(
+  relations: StoredAnalysis['relations'],
+  context: ComposedAnalysisContext,
+): AccessRequestFinalRelation[] {
+  const factById = new Map(context.wire.facts.map((fact) => [fact.id, fact]));
+  const tasksByBase = new Map<string, string[]>();
+  for (const task of context.wire.relationTasks) {
+    const fact = factById.get(task.factId);
+    if (!fact) continue;
+    const person = context.factPeople.get(task.factId) ?? null;
+    const base = `${task.requestRef}|${fact.code}|${person ?? ''}`;
+    const list = tasksByBase.get(base) ?? [];
+    list.push(task.factId);
+    tasksByBase.set(base, list);
+  }
+  const cursor = new Map<string, number>();
+  return relations.flatMap(({ requestId, lineEmployeeId, relation, quote, factCode, deterministic }) => {
+    const person = lineEmployeeId ?? null;
+    const base = `${requestId}|${factCode}|${person ?? ''}`;
+    const groupFactIds = tasksByBase.get(base);
+    const row: AccessRequestFinalRelation = { requestRef: requestId, person, relation, quote, factCode };
+    if (!groupFactIds || groupFactIds.length === 0) return [row];
+    if (deterministic) return groupFactIds.map((factId) => ({ ...row, factId }));
+    const index = cursor.get(base) ?? 0;
+    cursor.set(base, index + 1);
+    const factId = groupFactIds[index];
+    return [factId ? { ...row, factId } : row];
+  });
+}
+
+function storedOutput(
+  payload: CheckedAiPayload | null,
+  context: ComposedAnalysisContext,
+): AccessRequestFinalOutput | null {
   if (!payload) return null;
   // Both storage policies emit this feature-specific shape through the generic JSON column type.
   const stored = payload as unknown as StoredAnalysis;
   return {
-    relations: stored.relations.map(({ requestId, lineEmployeeId, relation, quote, factCode }) => ({
-      requestRef: requestId,
-      person: lineEmployeeId ?? null,
-      relation,
-      quote,
-      factCode,
-    })),
+    relations: attachFactIds(stored.relations, context),
     readings: stored.tasks.map(({ requestId, purpose, quote }) => ({ requestRef: requestId, purpose, quote })),
     pairs: stored.pairs.map(({ requestIdA, requestIdB, relation, quoteA, quoteB }) => ({
       requestRefA: requestIdA,
@@ -154,6 +191,7 @@ function keyedRelations(context: ComposedAnalysisContext, parsed: AnalysisParsed
       {
         key,
         taskKey,
+        factId,
         requestRef,
         factCode: fact.code,
         person,
@@ -178,7 +216,11 @@ function relationIssues(
     const expected = label.expect?.relations?.[row.taskKey];
     const after = checked?.relations[row.taskKey];
     const stored = final?.relations.find(
-      (item) => item.requestRef === row.requestRef && item.factCode === row.factCode && item.person === row.person,
+      (item) =>
+        item.requestRef === row.requestRef &&
+        item.factCode === row.factCode &&
+        item.person === row.person &&
+        (item.factId === undefined || item.factId === row.factId),
     );
     if ('absent' in row || row.relation !== expected || (row.relation === 'CONTRADICTS' && !row.quote?.trim())) {
       issues.push({ code: 'MODEL', key: row.key });
@@ -210,6 +252,7 @@ export function observeAnalysis(
       : useDeterministicFallback
         ? toStoredDeterministicReadings(context)
         : null,
+    context,
   );
   const rawRelations = keyedRelations(context, parsed);
   const issues = relationIssues(label, rawRelations, checked, final, parsed !== null);
