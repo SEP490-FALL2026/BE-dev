@@ -4,7 +4,7 @@ import { addMonths } from '../../../../core/fiscal-year';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { CatalogApi } from '../../../catalog/public/catalog.api';
 import { LicenseLotApi } from '../../../catalog/public/license-lot.api';
-import { SeatLedgerApi } from '../../../catalog/public/seat-ledger.api';
+import { SeatLedgerApi, purchasePriceMinor, type SeatPurchaseRecord } from '../../../catalog/public/seat-ledger.api';
 import type { SubscriptionPurchaseFacts } from '../../../catalog/public/subscription-period.types';
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import { LicensingOpenGrantsApi } from '../../../licensing/public/licensing-open-grants.api';
@@ -158,9 +158,9 @@ export class PurchaseInvoicePoolService {
     tx?: DbTx,
   ): Promise<{ billing: PeriodBilling; source: PoolInvoiceExpectationSource; ceilingParts: CeilingPart[] }> {
     const purchase = await this.seatLedger.findSeatPurchase(seatPurchaseId, tx);
-    const [line] = purchase ? await this.seatLedger.linesOfIds([purchase.subscriptionLineId], tx) : [];
+    const effectiveMonthly = purchase ? await this.purchaseMonthlyPriceOf(purchase, tx) : null;
     const expectedQuantity = purchase?.quantity ?? 0;
-    const pricing = pricingOf({ ...period, monthlyPriceMinor: line?.monthlyUnitPriceMinor ?? null });
+    const pricing = pricingOf({ ...period, monthlyPriceMinor: effectiveMonthly });
 
     return {
       billing: {
@@ -168,7 +168,15 @@ export class PurchaseInvoicePoolService {
         unitPriceOptional: false,
         comparesOriginalPrice: new Set(live.map((l) => l.monthlyUnitPriceMinor)).size <= 1,
       },
-      source: await this.seatPurchaseSource(seatPurchaseId, period, serviceMonth, tx),
+      source: {
+        kind: 'SEAT_PURCHASE',
+        billingCycle: period.billingCycle,
+        monthlyPriceMinor: effectiveMonthly ?? period.monthlyPriceMinor,
+        quantity: expectedQuantity,
+        purchasedOn: purchase?.purchasedOn ?? serviceMonth,
+        renewalDate: period.renewalDate,
+        endDate: period.endDate,
+      },
       ceilingParts: [{ quantity: expectedQuantity, pricing }],
     };
   }
@@ -315,22 +323,22 @@ export class PurchaseInvoicePoolService {
       serviceMonth,
       startDate: period.startDate,
     });
+    const selectedIds = selectedLines.map((l) => l.id);
     const seatsMap =
-      selectedLines.length > 0
-        ? await this.seatLedger.seatsOnDays(
-            selectedLines.map((l) => l.id),
-            billingDay,
-            billingDay,
-            tx,
-          )
+      selectedIds.length > 0
+        ? await this.seatLedger.seatsOnDays(selectedIds, billingDay, billingDay, tx)
         : new Map<string, Map<BusinessDate, number>>();
+    const replacedMap =
+      selectedIds.length > 0
+        ? await this.seatLedger.replacedNotYetReducedOn(selectedIds, billingDay, tx)
+        : new Map<string, number>();
 
     return {
       billingDay,
       live,
       selected: selectedLines.map((line) => ({
         line,
-        seats: seatsMap.get(line.id)?.get(billingDay) ?? 0,
+        seats: Math.max(0, (seatsMap.get(line.id)?.get(billingDay) ?? 0) - (replacedMap.get(line.id) ?? 0)),
         ledgerOpen: line.ledgerOpenedOn !== null && line.ledgerOpenedOn <= billingDay,
       })),
     };
@@ -358,6 +366,17 @@ export class PurchaseInvoicePoolService {
     };
   }
 
+  private async purchaseMonthlyPriceOf(purchase: SeatPurchaseRecord, tx?: DbTx): Promise<bigint | null> {
+    const ids = purchase.replacesLineId
+      ? [purchase.subscriptionLineId, purchase.replacesLineId]
+      : [purchase.subscriptionLineId];
+    const lines = await this.seatLedger.linesOfIds(ids, tx);
+    const newLine = lines.find((l) => l.id === purchase.subscriptionLineId);
+    if (!newLine) return null;
+    const oldLine = purchase.replacesLineId ? lines.find((l) => l.id === purchase.replacesLineId) : undefined;
+    return purchasePriceMinor(newLine.monthlyUnitPriceMinor, oldLine?.monthlyUnitPriceMinor ?? null);
+  }
+
   private async seatPurchaseSource(
     seatPurchaseId: string,
     period: SubscriptionPurchaseFacts,
@@ -365,12 +384,12 @@ export class PurchaseInvoicePoolService {
     tx?: DbTx,
   ): Promise<PoolInvoiceExpectationSource> {
     const purchase = await this.seatLedger.findSeatPurchase(seatPurchaseId, tx);
-    const [line] = purchase ? await this.seatLedger.linesOfIds([purchase.subscriptionLineId], tx) : [];
+    const effectiveMonthly = purchase ? await this.purchaseMonthlyPriceOf(purchase, tx) : null;
 
     return {
       kind: 'SEAT_PURCHASE',
       billingCycle: period.billingCycle,
-      monthlyPriceMinor: line?.monthlyUnitPriceMinor ?? period.monthlyPriceMinor,
+      monthlyPriceMinor: effectiveMonthly ?? period.monthlyPriceMinor,
       quantity: purchase?.quantity ?? 0,
       purchasedOn: purchase?.purchasedOn ?? serviceMonth,
       renewalDate: period.renewalDate,

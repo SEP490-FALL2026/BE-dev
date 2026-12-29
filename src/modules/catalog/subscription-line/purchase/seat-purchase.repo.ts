@@ -3,6 +3,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../../cor
 import { Prisma } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { purchasePriceMinor } from './seat-purchase.policy';
 import type {
   NewSeatPurchase,
   SeatInvoiceObligation,
@@ -104,8 +105,48 @@ export class SeatPurchaseRepo {
 
     return rows.map((row) => ({
       purchase: toRecord(row),
-      monthlyUnitPriceMinor: priceByLine.get(row.subscriptionLineId) ?? 0n,
+      monthlyUnitPriceMinor: purchasePriceMinor(
+        priceByLine.get(row.subscriptionLineId) ?? 0n,
+        row.replacesLineId !== null ? (priceByLine.get(row.replacesLineId) ?? null) : null,
+      ),
     }));
+  }
+
+  /**
+   * Count of seats per replaced line that were upgraded at the vendor on or before `day`
+   * (`purchased_on <= day`) whose matching `REDUCE` row on the old line has not taken effect by `day` (`SPEC M6 §4`).
+   */
+  async replacedNotYetReducedOn(
+    lineIds: readonly string[],
+    day: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Map<string, number>> {
+    const counts = new Map<string, number>();
+    if (lineIds.length === 0) return counts;
+    const db = tx ?? this.prisma;
+    const ids = [...new Set(lineIds)];
+    const rows = await db.$queryRaw<{ line_id: string; cnt: number }[]>`
+      SELECT p.replaces_line_id AS line_id, count(*)::int AS cnt
+        FROM seat_purchases p
+        JOIN seat_changes add_c
+          ON add_c.seat_purchase_id = p.id
+         AND add_c.reason = 'TOP_UP'
+       WHERE p.replaces_line_id = ANY(${ids}::uuid[])
+         AND p.purchased_on <= ${day}::date
+         AND NOT EXISTS (
+           SELECT 1
+             FROM seat_changes red_c
+            WHERE red_c.subscription_line_id = p.replaces_line_id
+              AND red_c.reason = 'REDUCE'
+              AND red_c.request_id = add_c.request_id
+              AND red_c.beneficiary_employee_id = add_c.beneficiary_employee_id
+              AND red_c.effective_on <= ${day}::date
+         )
+       GROUP BY p.replaces_line_id
+    `;
+    for (const row of rows) counts.set(row.line_id, row.cnt);
+
+    return counts;
   }
 
   /** The purchases of a line, oldest first. */

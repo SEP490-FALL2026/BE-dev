@@ -51,6 +51,7 @@ import {
   assertStockAllowsSeatPurchase,
   isSeatPurchaseInvoiceOverdue,
   overduePurchaseInvoiceRecipients,
+  purchasePriceMinor,
   seatPurchaseExpectedAmount,
   seatPurchaseNetExpectedAmount,
 } from '../subscription-line/purchase/seat-purchase.policy';
@@ -121,6 +122,7 @@ export {
   assertStockAllowsSeatPurchase,
   isSeatPurchaseInvoiceOverdue,
   overduePurchaseInvoiceRecipients,
+  purchasePriceMinor,
   seatPurchaseExpectedAmount,
   seatPurchaseNetExpectedAmount,
 };
@@ -251,5 +253,10 @@ export class SeatLedgerApi {
 
   ofSubscriptionMonthNoInvoice(subscriptionId: string, from: BusinessDate, untilExclusive: BusinessDate, tx?: DbTx) {
     return this.purchases.ofSubscriptionMonthNoInvoice(subscriptionId, from, untilExclusive, tx);
+  }
+
+  /** Seats per old line upgraded at the vendor by `day` whose matching `REDUCE` row takes effect after `day` (`SPEC M6 §4`). */
+  replacedNotYetReducedOn(lineIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<Map<string, number>> {
+    return this.purchases.replacedNotYetReducedOn(lineIds, day, tx);
   }
 }
