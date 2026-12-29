@@ -77,3 +77,18 @@ tháng lịch cho cả kỳ cũ và kỳ mới. Giữ kỳ vọng hai lượt qu
 Log nightly xác nhận PostgreSQL dùng ngày 26/12/2026 cho job riêng, chạy đủ 15 suite với 113 test qua. Hai đối chứng tiền
 xác nhận cả ba ca kiểm thử qua ở bản chuẩn và đỏ khi đưa hồi quy vào bản sao dùng một lần. Đối chứng cục bộ MUT-L1c và
 MUT-L1d đều đỏ đúng assertion khi bỏ chốt `deploy` hoặc khi loại nhầm `seed-calendar`.
+
+### Kiểm chứng sau khi sửa fixture gia hạn cuối tháng
+
+Tất cả các lượt dưới đây đều xanh. Các lượt CI đầy đủ gồm quality, HTTP, E2E và toàn bộ integration. Nightly 02/01 chạy
+thêm mutation và `flows`. Lượt tích hợp 02/01 kiểm chứng bốn fixture phụ thuộc ngày chỉ có trên nhánh tích hợp. Lượt ngày
+thật trên `int/d6-dev` kiểm luôn bản sửa gia hạn sau cùng.
+
+| Lượt                          | SHA kiểm thử | GitHub Actions                                                                    |
+| ----------------------------- | ------------ | --------------------------------------------------------------------------------- |
+| CI ngày thật                  | `61abb5729`  | [52521161175](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52521161175) |
+| CI ngày 02/01/2027            | `6b63513cd`  | [52521166412](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52521166412) |
+| CI ngày 29/01/2027            | `6b63513cd`  | [52521156767](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52521156767) |
+| Nightly ngày 02/01/2027       | `6b63513cd`  | [52521170915](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52521170915) |
+| CI tích hợp ngày 02/01/2027   | `73fe6aa9e`  | [52518978891](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52518978891) |
+| CI ngày thật của `int/d6-dev` | `4ead34e86`  | [52522171792](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52522171792) |
