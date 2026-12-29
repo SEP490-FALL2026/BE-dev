@@ -93,7 +93,6 @@ function buildService(world: World) {
   const lotCoverage = jest.fn((ids: readonly string[]) => {
     const matched = (world.lots ?? []).filter((id) => ids.includes(id));
     return Promise.resolve({
-      existingIds: new Set(matched),
       coveredIds: new Set(world.coveredLots ?? []),
       lots: new Map(matched.map((id) => [id, { unitPriceMinor: 1_000_000n }])),
     });

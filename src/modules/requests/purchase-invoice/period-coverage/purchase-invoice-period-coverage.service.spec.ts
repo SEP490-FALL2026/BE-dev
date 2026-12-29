@@ -48,9 +48,7 @@ describe('PurchaseInvoiceCoverageRepo & Service (S2.1)', () => {
   });
 
   it('forwards lotCoverage and unpaidLots to UnpaidLotsService', async () => {
-    const lotCoverage = jest
-      .fn()
-      .mockResolvedValue({ existingIds: new Set(['lot-1', 'lot-2']), coveredIds: new Set(['lot-1']), lots: new Map() });
+    const lotCoverage = jest.fn().mockResolvedValue({ coveredIds: new Set(['lot-1']), lots: new Map() });
     const unpaidLots = jest.fn().mockResolvedValue([]);
     const service = new PurchaseInvoiceCoverageService(makeRepo(jest.fn()), {
       lotCoverage,
@@ -58,7 +56,6 @@ describe('PurchaseInvoiceCoverageRepo & Service (S2.1)', () => {
     } as unknown as UnpaidLotsService);
 
     const result = await service.lotCoverage(['lot-1', 'lot-2', 'lot-missing']);
-    expect(result.existingIds).toEqual(new Set(['lot-1', 'lot-2']));
     expect(result.coveredIds).toEqual(new Set(['lot-1']));
     expect(await service.unpaidLots('2026-12-07')).toEqual([]);
     expect(unpaidLots).toHaveBeenCalledWith('2026-12-07', undefined);
