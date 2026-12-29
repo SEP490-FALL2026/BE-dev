@@ -27,7 +27,9 @@ requireActing(tx: DbTx | undefined, actor: AuthenticatedPrincipal, issue: SaasIs
 /** Thân của resolveDepartmentAssignee đang ở saas-issue.service.ts. */
 assigneeOf(tx: DbTx, reporterEmployeeId: string, today: BusinessDate): Promise<{ departmentId: string | null; assignee: { employeeId: string; byFallback: boolean } | null }>;
 superAdminId(tx: DbTx): Promise<string | null>;
-/** SPEC M4 khoản 3, theo thứ tự: substitute (khác người báo) → inCharge (khác người báo) → issue.assignedItAdminEmployeeId. Đọc thẳng `itAdminsActingFor`, vì `assigneeOf` không trả `inCharge` khi có người làm thay. */
+/** SPEC M4 khoản 3: substitute !== null && substitute !== issue.reporterEmployeeId ? substitute : (inCharge ?? substitute ?? issue.assignedItAdminEmployeeId).
+ * Kết quả có thể là chính người báo; bước gửi bỏ qua theo khoản 4, không trả null ở đây (MUT-M4e).
+ * Đọc thẳng `itAdminsActingFor`, vì `assigneeOf` không trả `inCharge` khi có người làm thay. */
 itSideOf(tx: DbTx, issue: SaasIssueRecord, today: BusinessDate): Promise<string | null>;
 ```
 
@@ -47,7 +49,7 @@ itSideOf(tx: DbTx, issue: SaasIssueRecord, today: BusinessDate): Promise<string 
 - Mã `SAAS_ISSUE_MESSAGE_ADDED` là chữ, không cần migration. Khai ở `notifications.types.ts`, `inbox.policy.ts` (`PARAM_KEYS_BY_CODE`), `notification-texts-ops.types.ts` (`by: 'authorRole'`, cả `vi` và `en`), và `notification-text.domains.spec.ts` (`'SAAS_ISSUE_MESSAGE_ADDED.authorRole'`: `REPORTER`, `IT_ADMIN`; thiếu thì ca _has a domain for every variant_ đỏ). Thêm ca vào `notification-text.saas-ops.spec.ts`, `notification-target.policy.spec.ts`. Đích đi theo subject `SAAS_ISSUE` ⟹ `saasIssueGet`, không thêm dòng ở `notification-target.policy.ts`. Cập nhật README của `licensing`, `notifications` và mô tả OpenAPI `saasIssueAddMessage`, `saasIssueReopen` (nay ghi _the IT Admin it was given to_).
 - Thư mục `saas-issue/` đang đúng 25 tệp ⟹ không thêm tệp ở gốc; test mới viết vào `saas-issue-notifications.integration-spec.ts`.
 - Test cũ `does not tell of a message that changes no state…` khóa hành vi trái SPEC mới: đổi tên và kỳ vọng, ghi `SPEC M4: không báo ⟹ báo bên kia`. Phần IT tự xử lý phiếu của mình trong test đó giữ nguyên.
-- [ ] VD-M4 → VD-M4i, MUT-M4 → MUT-M4f. Test cũ nhắn bằng IT không phụ trách thì sửa dữ liệu, ghi lý do.
+- [ ] VD-M4 → VD-M4j, MUT-M4 → MUT-M4f. Test cũ nhắn bằng IT không phụ trách thì sửa dữ liệu, ghi lý do.
 
 ## M5 — thông báo theo dõi
 

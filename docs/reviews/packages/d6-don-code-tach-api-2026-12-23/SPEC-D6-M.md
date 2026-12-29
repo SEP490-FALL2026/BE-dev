@@ -1,6 +1,6 @@
 # SPEC Đợt 6 lát M — năm chỗ máy chủ lệch nghiệp vụ
 
-- **Bản:** 1.1 (29/12/2026): thêm phần _Báo lời nhắn_ ở M4 theo `D29-19`, `D29-20`; phần thêm này điều phối tự soát, chưa qua lượt soát độc lập. Bản 1.0 đã qua bốn lượt soát, readiness **Đạt** cả năm mục ([egm/33](egm/33-M-ready-0.4-opus-2026-12-29.md), tổng hợp [egm/34](egm/34-M-TONG-HOP-2026-12-29.md)): vai chính ([egm/30](egm/30-M-main-0.1-opus-2026-12-29.md)), vai nhẹ ([egm/31](egm/31-M-light-0.2-opus-2026-12-29.md)), readiness ([egm/32](egm/32-M-ready-0.3-opus-2026-12-29.md)). Mã đối chiếu: `origin/int/d6` `da12508d5`. Ca ghi _chạy thật_ đã chạy trên Postgres; còn lại đọc mã.
+- **Bản:** 1.1 (29/12/2026): thêm phần _Báo lời nhắn_ ở M4 theo `D29-19`, `D29-20`; phần thêm đã soát độc lập hai lượt, **Đạt** ([egm/38](egm/38-D6-ready-29-12-opus-2026-12-29.md), [egm/39](egm/39-D6-ready-confirm-opus-2026-12-29.md)). Bản 1.0 đã qua bốn lượt soát, readiness **Đạt** cả năm mục ([egm/33](egm/33-M-ready-0.4-opus-2026-12-29.md), tổng hợp [egm/34](egm/34-M-TONG-HOP-2026-12-29.md)): vai chính ([egm/30](egm/30-M-main-0.1-opus-2026-12-29.md)), vai nhẹ ([egm/31](egm/31-M-light-0.2-opus-2026-12-29.md)), readiness ([egm/32](egm/32-M-ready-0.3-opus-2026-12-29.md)). Mã đối chiếu: `origin/int/d6` `da12508d5`. Ca ghi _chạy thật_ đã chạy trên Postgres; còn lại đọc mã.
 - **Quyết định:** `D28-6` → `D28-9`, `D29-3`, `D29-5`, `D29-6`, `D29-10`, `D29-11`, `D29-19`, `D29-20`. Nợ: 160 → 163, 166. PLAN: [PLAN-D6-M](PLAN-D6-M.md).
 - **Nâng loại ghế giữa kỳ** (nợ 167) là gói riêng, làm ngay sau lát này trong cùng chat (`D29-21`): [SPEC-D6-M6](SPEC-D6-M6.md).
 - **Bắt đầu khi:** `int/d6` đã nhận `dev` ([PLAN-D6](PLAN-D6.md) mục 1c), nên có AI Gói 4; M1 khoản 6 làm cùng M1.
@@ -85,11 +85,11 @@ Ba người đã được duyệt đang chờ GitHub, kho hết ghế. IT mua 3 
 
 1. Mỗi lời nhắn **không đổi trạng thái** gửi một thông báo trong ứng dụng, mã `SAAS_ISSUE_MESSAGE_ADDED`, cùng giao dịch với lời nhắn. IT nhắn thì báo người báo; người báo nhắn thì báo phía IT.
 2. Lời nhắn đưa phiếu từ _Chờ người báo_ về _Đang xử lý_ vẫn chỉ có thông báo đổi trạng thái như nay, không gửi thêm.
-3. **Phía IT là ai:** người đang làm thay; không có, hoặc người đó chính là người báo, thì người đang phụ trách phòng của người báo; không có cả hai thì IT được giao phiếu; cũng không có thì không gửi. Luật này áp cho cả ba lời của người báo: nhắn, trả lời câu hỏi, mở lại phiếu. Hôm nay hai loại sau báo cho IT được giao lúc gửi phiếu, dù người đó đã hết phụ trách và không xử lý được nữa (`QĐ-118d`).
+3. **Phía IT là ai:** người đang làm thay; không có, hoặc người đó chính là người báo, thì người đang phụ trách phòng của người báo; không có cả hai thì IT được giao phiếu; cũng không có thì không gửi. IT được giao phiếu chỉ dùng khi phòng **không có ai** đang phụ trách hay làm thay; người báo là IT duy nhất xử lý được phòng mình ⟹ không gửi (khoản 4). Luật này áp cho cả ba lời của người báo: nhắn, trả lời câu hỏi, mở lại phiếu. Hôm nay hai loại sau báo cho IT được giao lúc gửi phiếu, dù người đó đã hết phụ trách và không xử lý được nữa (`QĐ-118d`).
 4. Không báo cho người vừa tự nhắn. Trưởng phòng không nhận.
 5. Thông báo không chứa nội dung lời nhắn, vì có thể lẫn mật khẩu. Tiêu đề: _Phiếu báo lỗi có lời nhắn mới_ (en: _New message on an issue report_). Chữ: _Người báo vừa nhắn trong phiếu {mã}. Mở phiếu để đọc._ và _IT Admin vừa nhắn trong phiếu {mã}. Mở phiếu để đọc._ (en: _The reporter wrote on issue report {mã}. Open it to read._ / _The IT Admin wrote on issue report {mã}. Open it to read._) Bấm vào mở phiếu.
 
-Thông báo quá hạn phản hồi, tự đóng phiếu, đổi trạng thái do IT làm: giữ nguyên.
+Thông báo lúc gửi phiếu, quá hạn phản hồi, tự đóng phiếu, đổi trạng thái do IT làm: giữ nguyên.
 
 ## M5. Ra bản thông báo theo dõi mới (nợ 163, `FR-10.4`, `US-09-03` AC-3, AC-8)
 
@@ -159,6 +159,7 @@ Giá Standard 500.000 đ, Premium 800.000 đ, trả tháng, ngày thanh toán m�
 | VD-M4g | Phòng không còn ai phụ trách hay làm thay. Phiếu một giao cho Hà, phiếu hai chưa giao ai | Lan nhắn vào từng phiếu | 201 cả hai; phiếu một báo Hà; phiếu hai không gửi thông báo | integration |
 | VD-M4h | Hà là IT phụ trách, không ai làm thay; Hà tự gửi phiếu cho quyền của mình | Hà nhắn | 201, không có thông báo | integration |
 | VD-M4i | Tú làm thay phòng của chính mình, Hà vẫn đang phụ trách và dùng được; Tú gửi phiếu cho quyền của mình | Tú nhắn | 201; Hà nhận một thông báo, Tú không nhận | integration |
+| VD-M4j | Phiếu của Hà giao cho Quân; sau đó phòng chuyển sang Hà phụ trách, không ai làm thay | Hà nhắn | 201; Quân không nhận, Hà không nhận | integration |
 | VD-M5 | Lan giữ hai máy có bộ thu thập, đã xác nhận; Minh giữ máy không cài; Tú đã dừng thu | Phát hành bản cần xác nhận lại | Lan nhận đúng một thông báo, câu _cần xác nhận_; Minh, Tú không nhận | integration |
 | VD-M5b | Như trên | Phát hành bản chỉ sửa câu chữ | Lan nhận câu _đã cập nhật_, máy vẫn đã xác nhận | integration |
 
@@ -190,5 +191,5 @@ Giá Standard 500.000 đ, Premium 800.000 đ, trả tháng, ngày thanh toán m�
 | MUT-M4c | Gửi báo lời nhắn cả khi lời đó đổi trạng thái | VD-M4e |
 | MUT-M4d | Báo IT được giao thay vì IT đang phụ trách | VD-M4f |
 | MUT-M4e | Bỏ kiểm người nhận là người vừa nhắn | VD-M4h |
-| MUT-M4f | Người làm thay là người báo mà không chuyển sang người phụ trách | VD-M4i |
+| MUT-M4f | Người làm thay là người báo mà không chuyển sang người phụ trách / người phụ trách là người báo thì chuyển sang IT được giao | VD-M4i / VD-M4j |
 | MUT-M5 | Mỗi máy một thông báo / bỏ lọc bộ thu thập / bỏ lọc đã dừng thu | VD-M5 |

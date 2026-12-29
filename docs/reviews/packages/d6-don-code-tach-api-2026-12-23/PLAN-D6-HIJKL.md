@@ -1,6 +1,6 @@
 # PLAN Đợt 6 lát H và J (thứ tự chung của H → L)
 
-- **Bản:** 0.14 (27/12/2026), theo [H](SPEC-D6-H.md) 0.9 và [J, K, L](SPEC-D6-JKL.md) 0.8; so với 0.13 chỉ J1 đổi. **Chưa giao.** Tên tệp ở `origin/dev` `f40d30661`.
+- **Bản:** 0.15 (29/12/2026: H2 viết lại theo SPEC-D6-H 1.0, giao Neon, `D29-21`); 0.14 (27/12/2026), theo [H](SPEC-D6-H.md) 0.9 và [J, K, L](SPEC-D6-JKL.md) 0.8; so với 0.13 chỉ J1 đổi. **Chưa giao.** Tên tệp ở `origin/dev` `f40d30661`.
 - **0.3:** lát I tách ra [PLAN-D6-I](PLAN-D6-I.md), lát K và L tách ra [PLAN-D6-KL](PLAN-D6-KL.md).
 - Mọi lát đều đủ chữ ký hàm. Coder vẫn phải soát lại tên trên `dev` lúc bắt đầu.
 
