@@ -1,6 +1,36 @@
 import { Prisma } from '../../../generated/prisma/client';
+import { escapeRegExp, fold } from '../invocation/text-fold.policy';
 
 export type InvoiceLocale = 'vi' | 'en';
+
+export const currencyCodePattern = Intl.supportedValuesOf('currency')
+  .map((code) => fold(code, true))
+  .join('|');
+
+export function numberPattern(text: string): RegExp {
+  const escaped = escapeRegExp(fold(text, true));
+  return new RegExp(`(?<![\\w.,])${escaped}(?=(?:${currencyCodePattern})(?![\\p{L}\\p{N}_])|(?![\\w]|[.,]\\d))`, 'gu');
+}
+
+export interface NumberIndex {
+  matchesOf(text: string): readonly { index: number; length: number }[];
+}
+
+/** Gập văn bản một lần; mỗi chuỗi số chỉ quét một lần rồi nhớ kết quả trong một lần gọi mapInvoice. */
+export function numberIndexOf(sourceText: string): NumberIndex {
+  const folded = fold(sourceText, true);
+  const cache = new Map<string, readonly { index: number; length: number }[]>();
+  return {
+    matchesOf(text: string) {
+      const key = fold(text, true);
+      const cached = cache.get(key);
+      if (cached) return cached;
+      const matches = [...folded.matchAll(numberPattern(key))].map((m) => ({ index: m.index, length: m[0].length }));
+      cache.set(key, matches);
+      return matches;
+    },
+  };
+}
 
 export function stripSign(raw: string): { unsigned: string; negative: boolean } {
   const trimmed = raw.trim();

@@ -12,12 +12,22 @@ import {
 import {
   applyMoneyRoleEvidence,
   hasNegativeOccurrence,
+  lineMismatch,
   minorStepOf,
-  numberPattern,
   removeAggregateTaxLine,
+  subtotalMismatch,
   taxSumOf,
+  totalMismatch,
 } from './invoice-money-role.policy';
-import { numberOf, stripSign, vndGroupedNumberOf, type InvoiceLocale } from './invoice-number.policy';
+import {
+  numberIndexOf,
+  numberOf,
+  numberPattern,
+  stripSign,
+  vndGroupedNumberOf,
+  type InvoiceLocale,
+  type NumberIndex,
+} from './invoice-number.policy';
 import { taxLabelOf } from './invoice-tax-label.policy';
 import {
   currencyCodes,
@@ -86,8 +96,8 @@ const parse = (
   }
 };
 
-function isVerbatimSpan(kind: Kind, text: string, source: string): boolean {
-  if (kind === 'number') return numberPattern(text).test(source);
+function isVerbatimSpan(kind: Kind, text: string, source: string, numberIndex?: NumberIndex): boolean {
+  if (kind === 'number') return numberIndex ? numberIndex.matchesOf(text).length > 0 : numberPattern(text).test(source);
   if (kind === 'date') return hasDateSpan(source, fold(text, true));
   return source.includes(fold(text, true));
 }
@@ -99,6 +109,7 @@ export function spanToValue(
   sourceText: string,
   vndAmount = false,
   allowNegative = false,
+  numberIndex?: NumberIndex,
 ): Field {
   if (!span) return missing;
   const text = span.text.trim();
@@ -114,9 +125,9 @@ export function spanToValue(
         `\u2212${symbol}${unsigned}`,
         `(${symbol}${unsigned})`,
         ...(symbol ? [`(${unsigned}${symbol})`, `(${unsigned} ${symbol})`] : []),
-      ].some((form) => numberPattern(form).test(source)),
+      ].some((form) => (numberIndex ? numberIndex.matchesOf(form).length > 0 : numberPattern(form).test(source))),
     );
-  const verbatim = isVerbatimSpan(kind, text, source);
+  const verbatim = isVerbatimSpan(kind, text, source, numberIndex);
   if (text === '' || (!verbatim && !equivalentNegative)) return checkOf('NOT_VERBATIM');
   const value = parse(text, kind, locale, sourceText, vndAmount, allowNegative);
   return value === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value };
@@ -197,29 +208,6 @@ function taxChecksOf(
     }
   }
   return result;
-}
-
-function lineMismatch(line: Line): boolean {
-  const { quantity, unitPrice, amount } = line;
-  return (
-    quantity.value !== null &&
-    unitPrice.value !== null &&
-    amount.value !== null &&
-    !new Prisma.Decimal(quantity.value).times(unitPrice.value).equals(amount.value)
-  );
-}
-
-function subtotalMismatch(lines: Line[], subtotal: Field): boolean {
-  if (subtotal.value === null || lines.length === 0) return false;
-  const amounts = lines.flatMap((line) => (line.amount.value === null ? [] : [line.amount.value]));
-  if (amounts.length !== lines.length) return false;
-  return !amounts.reduce((sum, value) => sum.plus(value), new Prisma.Decimal(0)).equals(subtotal.value);
-}
-
-function totalMismatch(subtotal: Field, tax: Field, taxLines: TaxLine[], total: Field): boolean {
-  const effectiveTax = tax.value ?? taxSumOf(taxLines)?.toFixed() ?? null;
-  if (subtotal.value === null || effectiveTax === null || total.value === null) return false;
-  return !new Prisma.Decimal(subtotal.value).plus(effectiveTax).equals(total.value);
 }
 
 function checksOf(
@@ -413,10 +401,11 @@ function createMoneyReader(
   allowGrouped: boolean,
   review: (f: Field) => Field,
   onSignConflict: () => void,
+  numberIndex: NumberIndex,
 ) {
   const groupSep = allowGrouped ? groupSeparatorOf(sourceText) : null;
   return (span: { text: string } | null, allowNegative = false): Field => {
-    const raw = spanToValue(span, 'number', locale, sourceText, verifiedVnd, allowNegative);
+    const raw = spanToValue(span, 'number', locale, sourceText, verifiedVnd, allowNegative, numberIndex);
     const grouped =
       span && raw.value === null && raw.reason === 'AMBIGUOUS' && groupSep !== null
         ? groupedNumberOf(span.text, groupSep, allowNegative)
@@ -426,7 +415,7 @@ function createMoneyReader(
       span &&
       f.value !== null &&
       new Prisma.Decimal(f.value).greaterThan(0) &&
-      hasNegativeOccurrence(span.text, sourceText)
+      hasNegativeOccurrence(span.text, sourceText, numberIndex)
     ) {
       onSignConflict();
       return checkOf('AMBIGUOUS');
@@ -483,13 +472,22 @@ export function mapInvoice(
   const review = (f: Field): Field =>
     textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
   const downgrade = (path: string, field: Field): Field => downgradeField(path, field, repairResult);
+  const numIndex = numberIndexOf(parsed.sourceText);
   const read = (span: { text: string } | null, kind: Kind) =>
-    review(spanToValue(span, kind, locale, parsed.sourceText));
+    review(spanToValue(span, kind, locale, parsed.sourceText, false, false, numIndex));
   const currency = review(rawCurrency);
   let signConflict = false;
-  const money = createMoneyReader(parsed.sourceText, locale, verifiedVnd, allowGrouped, review, () => {
-    signConflict = true;
-  });
+  const money = createMoneyReader(
+    parsed.sourceText,
+    locale,
+    verifiedVnd,
+    allowGrouped,
+    review,
+    () => {
+      signConflict = true;
+    },
+    numIndex,
+  );
   const amounts = {
     subtotal: money(header.subtotal, true),
     tax: money(header.taxTotal, true),

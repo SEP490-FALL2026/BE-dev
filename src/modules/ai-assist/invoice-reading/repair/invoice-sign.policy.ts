@@ -1,8 +1,7 @@
 import { Prisma } from '../../../../generated/prisma/client';
 import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
 import { escapeRegExp, fold } from '../../invocation/text-fold.policy';
-import { numberPattern } from '../invoice-money-role.policy';
-import { stripSign } from '../invoice-number.policy';
+import { numberPattern, stripSign } from '../invoice-number.policy';
 import type { MoneyText, RepairMarks } from './invoice-repair.types';
 import { currencyCodes } from './invoice-source-format.policy';
 

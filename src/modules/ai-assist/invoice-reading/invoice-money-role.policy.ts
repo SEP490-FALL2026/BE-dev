@@ -1,14 +1,7 @@
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
 import { Prisma } from '../../../generated/prisma/client';
-import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
-
-const currencyCodePattern = Intl.supportedValuesOf('currency')
-  .map((code) => fold(code, true))
-  .join('|');
-export function numberPattern(text: string): RegExp {
-  const escaped = escapeRegExp(fold(text, true));
-  return new RegExp(`(?<![\\w.,])${escaped}(?=(?:${currencyCodePattern})(?![\\p{L}\\p{N}_])|(?![\\w]|[.,]\\d))`, 'gu');
-}
+import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { numberIndexOf, numberPattern, type NumberIndex } from './invoice-number.policy';
 
 const SIGN_STRIP_TAIL = /(?:\s|đ|₫|vnđ|vnd|\$|€)+$/gu;
 const PAREN_OPEN_TAIL = /\((?:\s|đ|₫|vnđ|vnd|\$|€)*$/u;
@@ -16,35 +9,39 @@ const PAREN_CLOSE_HEAD = /^(?:\s|đ|₫|vnđ|vnd|\$|€)*\)/u;
 const ISO_CODES = new Set(Intl.supportedValuesOf('currency'));
 const PAREN_ISO_OPEN = /\((?:\s*([A-Z]{3})\s+)?$/u;
 const PAREN_ISO_CLOSE = /^(?:\s*([A-Z]{3}))?\s*\)/u;
+const SIGN_WINDOW = 64;
 
-function isAllInIsoParens(text: string, sourceText: string): boolean {
+function isAllInIsoParens(text: string, sourceText: string, numberIndex?: NumberIndex): boolean {
   const raw = sourceText.normalize('NFKC');
   const folded = fold(raw, true);
   if (raw.length !== folded.length) return false;
-  const matches = [...folded.matchAll(numberPattern(text))];
+  const matches = (numberIndex ?? numberIndexOf(sourceText)).matchesOf(text);
   if (matches.length === 0) return false;
   return matches.every((match) => {
-    const open = PAREN_ISO_OPEN.exec(raw.slice(0, match.index));
-    const close = PAREN_ISO_CLOSE.exec(raw.slice(match.index + match[0].length));
+    const end = match.index + match.length;
+    const open = PAREN_ISO_OPEN.exec(raw.slice(Math.max(0, match.index - SIGN_WINDOW), match.index));
+    const close = PAREN_ISO_CLOSE.exec(raw.slice(end, Math.min(raw.length, end + SIGN_WINDOW)));
     if (!open || !close) return false;
     const code = open[1] ?? close[1];
     return code !== undefined && ISO_CODES.has(code) && !(open[1] && close[1]);
   });
 }
 
-export function hasNegativeOccurrence(spanText: string, sourceText: string): boolean {
+export function hasNegativeOccurrence(spanText: string, sourceText: string, numberIndex?: NumberIndex): boolean {
   const text = spanText.trim();
   if (!text) return false;
   const source = fold(sourceText, true);
-  for (const match of source.matchAll(numberPattern(text))) {
-    const before = source.slice(0, match.index);
-    const after = source.slice(match.index + match[0].length);
+  const matches = (numberIndex ?? numberIndexOf(sourceText)).matchesOf(text);
+  for (const match of matches) {
+    const end = match.index + match.length;
+    const before = source.slice(Math.max(0, match.index - SIGN_WINDOW), match.index);
+    const after = source.slice(end, Math.min(source.length, end + SIGN_WINDOW));
     const stripped = before.replace(SIGN_STRIP_TAIL, '');
     const last = stripped.at(-1);
     if ((last === '-' || last === '−') && !/[\p{L}\p{N}]/u.test(stripped.at(-2) ?? '')) return true;
     if (PAREN_OPEN_TAIL.test(before) && PAREN_CLOSE_HEAD.test(after)) return true;
   }
-  return isAllInIsoParens(text, sourceText);
+  return isAllInIsoParens(text, sourceText, numberIndex);
 }
 
 type Reading = { status: string; value: string | null; reason?: string };
@@ -148,6 +145,40 @@ export function minorStepOf(currency: string | null): Prisma.Decimal {
 export function taxSumOf(taxLines: ReadonlyArray<{ amount: { value: string | null } }>): Prisma.Decimal | null {
   if (taxLines.length === 0 || taxLines.some((t) => t.amount.value === null)) return null;
   return taxLines.reduce((sum, t) => sum.plus(t.amount.value!), new Prisma.Decimal(0));
+}
+
+type ArithmeticLine = {
+  quantity: { value: string | null };
+  unitPrice: { value: string | null };
+  amount: { value: string | null };
+};
+
+export function lineMismatch(line: ArithmeticLine): boolean {
+  const { quantity, unitPrice, amount } = line;
+  return (
+    quantity.value !== null &&
+    unitPrice.value !== null &&
+    amount.value !== null &&
+    !new Prisma.Decimal(quantity.value).times(unitPrice.value).equals(amount.value)
+  );
+}
+
+export function subtotalMismatch(lines: ReadonlyArray<ArithmeticLine>, subtotal: { value: string | null }): boolean {
+  if (subtotal.value === null || lines.length === 0) return false;
+  const amounts = lines.flatMap((line) => (line.amount.value === null ? [] : [line.amount.value]));
+  if (amounts.length !== lines.length) return false;
+  return !amounts.reduce((sum, value) => sum.plus(value), new Prisma.Decimal(0)).equals(subtotal.value);
+}
+
+export function totalMismatch(
+  subtotal: { value: string | null },
+  tax: { value: string | null },
+  taxLines: ReadonlyArray<{ amount: { value: string | null } }>,
+  total: { value: string | null },
+): boolean {
+  const effectiveTax = tax.value ?? taxSumOf(taxLines)?.toFixed() ?? null;
+  if (subtotal.value === null || effectiveTax === null || total.value === null) return false;
+  return !new Prisma.Decimal(subtotal.value).plus(effectiveTax).equals(total.value);
 }
 
 export function removeAggregateTaxLine<T extends { label: { value: string | null }; amount: { value: string | null } }>(

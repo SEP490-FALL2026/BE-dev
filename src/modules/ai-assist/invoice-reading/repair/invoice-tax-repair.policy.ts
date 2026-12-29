@@ -1,7 +1,8 @@
 import { Prisma } from '../../../../generated/prisma/client';
 import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
 import { escapeRegExp, fold, stripMarks } from '../../invocation/text-fold.policy';
-import { AGGREGATE_TAX_LABEL, numberPattern } from '../invoice-money-role.policy';
+import { AGGREGATE_TAX_LABEL } from '../invoice-money-role.policy';
+import { numberPattern } from '../invoice-number.policy';
 import { normalizePrintedNumber, samePrintedNumber } from './invoice-row.policy';
 
 const CURRENCY_SUFFIX = new Set([

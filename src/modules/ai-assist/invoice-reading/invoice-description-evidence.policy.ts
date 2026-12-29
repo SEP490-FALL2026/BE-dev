@@ -1,6 +1,6 @@
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
-import { numberPattern } from './invoice-money-role.policy';
+import { numberPattern } from './invoice-number.policy';
 
 const INVOICE_UNIT_PHRASES = [
   'người dùng',
