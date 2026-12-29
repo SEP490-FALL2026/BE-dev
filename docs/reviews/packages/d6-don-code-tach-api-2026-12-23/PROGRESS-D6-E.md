@@ -66,3 +66,11 @@ Các ca tích hợp đọc việc mở, phát sự kiện tổ chức và dựng
 CI của `1432dd47c` qua ba shard integration, integration in-band, HTTP contract và E2E smoke. Job quality báo import, biến và ép kiểu không còn dùng sau khi dọn mã. Đã sửa đúng các vị trí trong [log CI](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52427293331).
 
 Các lượt PostgreSQL tiếp theo xanh 24/24 cho cấp, thu hồi khóa và chi phí tránh được; 34/34 cho dashboard, điều kiện trả quyền, phân trang và giới hạn đọc; 20/20 cho kho khóa; 10/10 cho cạnh tranh giữa nhập khóa, sửa gói và ngừng phần mềm; 28/28 cho luật dữ liệu catalog và màn phần mềm của tôi. Ca tải lô tối đa dùng ngưỡng 200 của route theo ID lô, và lỗi đọc lô không tồn tại giữ mã `SUBSCRIPTION.NOT_FOUND` trên API danh sách khóa.
+
+### Kiểm kê còn lại
+
+Đã chuyển ca áp tiền và khóa lát tháng sang `commitmentApplication`, `remainingOfSlice` và `lockOfCommitment`. Ca PostgreSQL xanh 6/6, gồm hai thứ tự khóa chồng nhau của #141. Các ca tiền chưa cam kết đọc trực tiếp chính sách đang chạy, xanh 70/70. Ca thu hồi và cấp quyền dùng ID lô K4, cùng ca import baseline từ chối K4, xanh 64/64. Bộ lịch sử tiến trình AI chạy 9/9 với điểm vào `insertRunning` và quy tắc hết hạn hiện hành.
+
+Facade thêm phần mềm khi liên kết Request và bộ tính tiền từ báo giá riêng đã hết điểm gọi runtime. Luồng đề xuất phần mềm kiểm lại việc ghi một lần, giữ giao dịch và ghi Audit ở `ensureEntry`. Bộ cân tiền hiện hành giữ các ca tính lại theo gói và gia hạn.
+
+GAP-E1 · `HeadPeriodOfEmployee`, `Quote` và `normalizedNote` xuất hiện khi quét lại sau lần dọn này. Hai kiểu và hợp đồng chuẩn hóa ghi chú cũ nằm ngoài danh sách xóa đã duyệt. Giữ chúng với lý do trong danh sách miễn trừ. Giới hạn và ký tự của ghi chú đường HTTP vẫn do DTO kiểm.

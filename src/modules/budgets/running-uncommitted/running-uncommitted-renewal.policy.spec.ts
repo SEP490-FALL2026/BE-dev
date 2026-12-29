@@ -1,6 +1,6 @@
 import {
   periodKeyOf,
-  runningUncommittedByCostCenter,
+  runningUncommittedWithFlagsByCostCenter,
   type RunningUncommittedCommitment,
   type RunningUncommittedPeriod,
   type RunningUncommittedSeat,
@@ -39,7 +39,7 @@ describe('running cost of a continued seat', () => {
     ['released renewal commitment', commitments({ ...held, state: 'RELEASED' }), 600_000n],
     ['neither request has a commitment', new Map<string, RunningUncommittedCommitment>(), 600_000n],
   ] as const)('uses the old commitment only when the renewal has none: %s', (_, commitmentByRequest, amount) => {
-    const total = runningUncommittedByCostCenter({
+    const total = runningUncommittedWithFlagsByCostCenter({
       year: 2026,
       today: '2026-12-31',
       seats: [seat({ source: 'REQUEST', requestId: 'r2', previousRequestId: 'r1', heldFrom: '2026-12-30' })],
@@ -48,7 +48,7 @@ describe('running cost of a continued seat', () => {
       ]),
       commitmentByRequest,
       runMonthsBySubscription: new Map(),
-    });
+    }).totals;
 
     expect(total.get(CC_TK) ?? 0n).toBe(amount);
   });
@@ -60,7 +60,7 @@ describe('running cost of a continued seat', () => {
   ] as const)(
     'keeps an uncharged baseline boundary month when the old right ends on %s',
     (renewedEnd, today, runs, amount) => {
-      const total = runningUncommittedByCostCenter({
+      const total = runningUncommittedWithFlagsByCostCenter({
         year: 2027,
         today,
         seats: [
@@ -69,7 +69,7 @@ describe('running cost of a continued seat', () => {
         periodBySubscriptionPlan: new Map([[periodKeyOf('sub-1', 'plan-1'), period({ monthlyPriceMinor: 600_000n })]]),
         commitmentByRequest: new Map([['r2', held]]),
         runMonthsBySubscription: new Map([['sub-1', new Set<number>(runs)]]),
-      });
+      }).totals;
 
       expect(total.get(CC_TK) ?? 0n).toBe(amount);
     },

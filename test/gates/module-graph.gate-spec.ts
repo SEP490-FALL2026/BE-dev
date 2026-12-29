@@ -142,7 +142,6 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'DevicesLocalSeedFacadeModule: LocalDemoCollectorApi',
   'LicensingModule: LicensingOpenGrantsApi',
   // IN-1.2 (QĐ-111c): the list of software of a department, which the link of a request to the catalog writes when the IT Admin ticks it (DS.4).
-  'LicensingModule: LicensingDepartmentToolsApi',
   'OptimizationModule: OptimizationApi',
   'OptimizationDecisionFactsFacadeModule: OptimizationDecisionFactsApi',
   'LicensingModule: LicensingSeatBaselineApi',

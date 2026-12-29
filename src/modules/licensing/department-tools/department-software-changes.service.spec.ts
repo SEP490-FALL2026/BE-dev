@@ -1,12 +1,7 @@
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import {
-  DepartmentSoftwareNoteInvalidError,
-  DepartmentSoftwareNotInCatalogError,
-  ToolsDepartmentNotFoundError,
-  ToolsDepartmentOutOfScopeError,
-} from '../public/licensing.errors';
+import { DepartmentSoftwareNotInCatalogError, ToolsDepartmentOutOfScopeError } from '../public/licensing.errors';
 import { DepartmentSoftwareChangesService } from './department-software-changes.service';
 import { toDepartmentSoftwareApiException } from './department-software.http-errors';
 import type { SoftwareEntry } from './department-software.types';
@@ -55,16 +50,16 @@ function build() {
   return { service, repo, view, organizationReads, audit };
 }
 
-const input = { departmentId: DEPARTMENT, applicationId: APPLICATION, planId: PLAN, note: null };
+const item = { applicationId: APPLICATION, planId: PLAN };
 
-describe('DepartmentSoftwareChangesService.addFromCatalogLink (the tick "add to the list of the department" of the link to the catalog, IN-1)', () => {
+describe('DepartmentSoftwareChangesService.ensureEntry', () => {
   it('writes the place in the transaction of the caller, audits it once and says it was added', async () => {
     const { service, repo, audit } = build();
     repo.insertEntries.mockResolvedValue([entry('entry-1')]);
 
-    const result = await service.addFromCatalogLink(TX, IT_ADMIN, input);
+    const result = await service.ensureEntry(TX, IT_ADMIN, ORGANIZATION, DEPARTMENT, item, null);
 
-    expect(result).toEqual({ entryId: 'entry-1', added: true });
+    expect(result).toEqual({ entry: entry('entry-1'), created: true });
     expect(repo.insertEntries).toHaveBeenCalledWith(TX, {
       organizationId: ORGANIZATION,
       departmentId: DEPARTMENT,
@@ -86,7 +81,7 @@ describe('DepartmentSoftwareChangesService.addFromCatalogLink (the tick "add to 
     const { service, repo } = build();
     repo.insertEntries.mockResolvedValue([entry('entry-1')]);
 
-    await service.addFromCatalogLink(TX, IT_ADMIN, { ...input, note: 'linked from a request' });
+    await service.ensureEntry(TX, IT_ADMIN, ORGANIZATION, DEPARTMENT, item, 'linked from a request');
 
     expect(repo.insertEntries).toHaveBeenCalledWith(
       TX,
@@ -94,53 +89,14 @@ describe('DepartmentSoftwareChangesService.addFromCatalogLink (the tick "add to 
     );
   });
 
-  it('trims the note, and keeps no note when nothing is left of it (DS-R2)', async () => {
-    const { service, repo } = build();
-    repo.insertEntries.mockResolvedValue([entry('entry-1')]);
-
-    await service.addFromCatalogLink(TX, IT_ADMIN, { ...input, note: '  linked from a request  ' });
-    await service.addFromCatalogLink(TX, IT_ADMIN, { ...input, note: '   ' });
-
-    expect(repo.insertEntries).toHaveBeenNthCalledWith(
-      1,
-      TX,
-      expect.objectContaining({ items: [{ applicationId: APPLICATION, planId: PLAN, note: 'linked from a request' }] }),
-    );
-    expect(repo.insertEntries).toHaveBeenNthCalledWith(
-      2,
-      TX,
-      expect.objectContaining({ items: [{ applicationId: APPLICATION, planId: PLAN, note: null }] }),
-    );
-  });
-
-  it.each([
-    ['one over the limit', 'x'.repeat(501), 'TOO_LONG'],
-    ['a NUL no text column keeps', 'a\u0000b', 'ILLEGAL_CHARACTER'],
-  ])(
-    'refuses a note with %s before any statement, so the transaction of the caller stays alive (DS-R2)',
-    async (_name, note, reason) => {
-      const { service, repo, view, organizationReads } = build();
-
-      const refused = await service
-        .addFromCatalogLink(TX, IT_ADMIN, { ...input, note })
-        .catch((error: unknown) => error);
-
-      expect(refused).toBeInstanceOf(DepartmentSoftwareNoteInvalidError);
-      expect((refused as DepartmentSoftwareNoteInvalidError).reason).toBe(reason);
-      expect(repo.insertEntries).not.toHaveBeenCalled();
-      expect(view.assertInCatalog).not.toHaveBeenCalled();
-      expect(organizationReads.lockDepartmentShared).not.toHaveBeenCalled();
-    },
-  );
-
   it('answers the entry that is there when the place is listed already, and writes and audits nothing more', async () => {
     const { service, repo, audit } = build();
     repo.insertEntries.mockResolvedValue([]);
     repo.findEntryByPlace.mockResolvedValue(entry('entry-9'));
 
-    const result = await service.addFromCatalogLink(TX, IT_ADMIN, input);
+    const result = await service.ensureEntry(TX, IT_ADMIN, ORGANIZATION, DEPARTMENT, item, null);
 
-    expect(result).toEqual({ entryId: 'entry-9', added: false });
+    expect(result).toEqual({ entry: entry('entry-9'), created: false });
     expect(audit.record).not.toHaveBeenCalled();
   });
 
@@ -149,9 +105,9 @@ describe('DepartmentSoftwareChangesService.addFromCatalogLink (the tick "add to 
     repo.insertEntries.mockResolvedValueOnce([]).mockResolvedValueOnce([entry('entry-2')]);
     repo.findEntryByPlace.mockResolvedValueOnce(null);
 
-    const result = await service.addFromCatalogLink(TX, IT_ADMIN, input);
+    const result = await service.ensureEntry(TX, IT_ADMIN, ORGANIZATION, DEPARTMENT, item, null);
 
-    expect(result).toEqual({ entryId: 'entry-2', added: true });
+    expect(result).toEqual({ entry: entry('entry-2'), created: true });
     expect(repo.insertEntries).toHaveBeenCalledTimes(2);
   });
 
@@ -160,31 +116,9 @@ describe('DepartmentSoftwareChangesService.addFromCatalogLink (the tick "add to 
     repo.insertEntries.mockResolvedValue([]);
     repo.findEntryByPlace.mockResolvedValue(null);
 
-    await expect(service.addFromCatalogLink(TX, IT_ADMIN, input)).rejects.toThrow('neither written nor found');
-  });
-
-  it('refuses what the catalog does not offer and writes nothing', async () => {
-    const { service, repo, view } = build();
-    view.assertInCatalog.mockRejectedValue(
-      new DepartmentSoftwareNotInCatalogError([{ applicationId: APPLICATION, planId: PLAN }]),
+    await expect(service.ensureEntry(TX, IT_ADMIN, ORGANIZATION, DEPARTMENT, item, null)).rejects.toThrow(
+      'neither written nor found',
     );
-
-    await expect(service.addFromCatalogLink(TX, IT_ADMIN, input)).rejects.toBeInstanceOf(
-      DepartmentSoftwareNotInCatalogError,
-    );
-
-    expect(view.assertInCatalog).toHaveBeenCalledWith([{ applicationId: APPLICATION, planId: PLAN }], TX);
-    expect(repo.insertEntries).not.toHaveBeenCalled();
-  });
-
-  it('refuses a department that does not exist', async () => {
-    const { service, repo, organizationReads } = build();
-    organizationReads.lockDepartmentShared.mockResolvedValue(null);
-
-    await expect(service.addFromCatalogLink(TX, IT_ADMIN, input)).rejects.toBeInstanceOf(ToolsDepartmentNotFoundError);
-
-    expect(repo.insertEntries).not.toHaveBeenCalled();
-    expect(organizationReads.lockDepartmentShared).toHaveBeenCalledWith(TX, DEPARTMENT);
   });
 });
 

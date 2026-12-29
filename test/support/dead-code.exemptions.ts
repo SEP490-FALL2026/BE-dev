@@ -56,39 +56,15 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Non-production reference in test/gates/audit-action-catalog.gate-spec.ts.',
   },
   {
-    file: 'src/modules/budgets/commitment/month/commitment-month.policy.ts',
-    name: 'applyToMonth',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/commitment/month/commitment-month.repo.ts',
-    name: 'clearSettled',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/commitment/month/commitment-month.repo.ts',
-    name: 'countHeldByYear',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/commitment/month/commitment-month.repo.ts',
-    name: 'lockByCommitmentAndMonths',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/budgets/running-uncommitted/running-uncommitted.policy.ts',
-    name: 'runningUncommittedByCostCenter',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
     file: 'src/modules/catalog/subscription/subscription.errors.ts',
     name: 'PrimaryRefusal',
     reason: 'Outside the reviewed removal list; held for individual review.',
   },
   {
-    file: 'src/modules/licensing/public/licensing-department-tools.api.ts',
-    name: 'addDepartmentSoftwareFromCatalogLink',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
+    file: 'src/modules/licensing/department-tools/department-software.policy.ts',
+    name: 'normalizedNote',
+    reason:
+      'GAP-E1: keep the standalone pre-insert normalization policy pending a decision on the legacy note contract.',
   },
   {
     file: 'src/modules/notifications/inbox/notification-text/inbox-notification-text.policy.ts',
@@ -101,28 +77,13 @@ export const DEAD_CODE_EXEMPTIONS: readonly DeadCodeExemption[] = [
     reason: 'Outside the reviewed removal list; held for individual review.',
   },
   {
-    file: 'src/modules/requests/grant/seat-release.policy.ts',
-    name: 'lateGrantShare',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
+    file: 'src/modules/organization/public/organization.types.ts',
+    name: 'HeadPeriodOfEmployee',
+    reason: 'GAP-E1: public organization history type outside the reviewed removal list.',
   },
   {
-    file: 'src/modules/requests/grant/seat-release.policy.ts',
-    name: 'revocationEndsOn',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/requests/group-request/group-line-decision.policy.ts',
-    name: 'refusalsWithoutReason',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/requests/repricing/quote-pricing.policy.ts',
-    name: 'priceFromQuote',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
-  },
-  {
-    file: 'src/modules/requests/repricing/quote-pricing.policy.ts',
-    name: 'pricingRecordOfQuote',
-    reason: 'Inventory section 2: preserve covered behavior before removing the test-only entry point.',
+    file: 'src/modules/requests/access-request/quote.types.ts',
+    name: 'Quote',
+    reason: 'GAP-E1: stored quote type outside the reviewed removal list.',
   },
 ];

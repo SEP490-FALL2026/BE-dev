@@ -1,7 +1,7 @@
 import type { BusinessDate } from '../../../core/business-date';
 import {
   periodKeyOf,
-  runningUncommittedByCostCenter,
+  runningUncommittedWithFlagsByCostCenter,
   type RunningUncommittedCommitment,
   type RunningUncommittedPeriod,
   type RunningUncommittedSeat,
@@ -34,7 +34,7 @@ const months = (through: number): Set<number> => {
   return set;
 };
 
-describe('runningUncommittedByCostCenter (SPEC-B1 W3-08)', () => {
+describe('runningUncommittedWithFlagsByCostCenter (SPEC-B1 W3-08)', () => {
   it.each<{
     name: string;
     year: number;
@@ -206,34 +206,34 @@ describe('runningUncommittedByCostCenter (SPEC-B1 W3-08)', () => {
       expected: { [CC_TK]: 4_500_000n },
     },
   ])('$name', ({ year, today, seats, periods, commitments, runs, expected }) => {
-    const result = runningUncommittedByCostCenter({
+    const result = runningUncommittedWithFlagsByCostCenter({
       year,
       today,
       seats,
       periodBySubscriptionPlan: new Map(periods),
       commitmentByRequest: new Map(commitments),
       runMonthsBySubscription: new Map(runs),
-    });
+    }).totals;
 
     expect(Object.fromEntries(result)).toEqual(expected);
   });
 
   describe('boundary and mutant-killer cases', () => {
     it('treats validUntil equal to 01/11/2027 as ending before November (last held day 31/10 -> 4 months 7..10)', () => {
-      const result = runningUncommittedByCostCenter({
+      const result = runningUncommittedWithFlagsByCostCenter({
         year: 2027,
         today: '2027-07-08',
         seats: [seat({ heldUntil: '2027-11-01' })],
         periodBySubscriptionPlan: new Map([[periodKeyOf('sub-1', 'plan-1'), period()]]),
         commitmentByRequest: new Map(),
         runMonthsBySubscription: new Map([['sub-1', months(6)]]),
-      });
+      }).totals;
 
       expect(result.get(CC_TK)).toBe(375_000n * 4n);
     });
 
     it('excludes seats not in force on today (heldFrom > today or heldUntil <= today) and seats without costCenterId', () => {
-      const result = runningUncommittedByCostCenter({
+      const result = runningUncommittedWithFlagsByCostCenter({
         year: 2027,
         today: '2027-07-08',
         seats: [
@@ -244,28 +244,28 @@ describe('runningUncommittedByCostCenter (SPEC-B1 W3-08)', () => {
         periodBySubscriptionPlan: new Map([[periodKeyOf('sub-1', 'plan-1'), period()]]),
         commitmentByRequest: new Map(),
         runMonthsBySubscription: new Map([['sub-1', months(6)]]),
-      });
+      }).totals;
 
       expect(result.size).toBe(0);
     });
 
     it('returns empty map when requested year is in the past or more than one year ahead', () => {
       for (const year of [2026, 2029]) {
-        const result = runningUncommittedByCostCenter({
+        const result = runningUncommittedWithFlagsByCostCenter({
           year,
           today: '2027-07-08',
           seats: [seat()],
           periodBySubscriptionPlan: new Map([[periodKeyOf('sub-1', 'plan-1'), period()]]),
           commitmentByRequest: new Map(),
           runMonthsBySubscription: new Map(),
-        });
+        }).totals;
 
         expect(result.size).toBe(0);
       }
     });
 
     it('FIX-B1 F7 (D-10): computes next-year (Y+1) runningUncommitted for active seats (open=12m, end 31/03 next year=3m)', () => {
-      const result = runningUncommittedByCostCenter({
+      const result = runningUncommittedWithFlagsByCostCenter({
         year: 2028,
         today: '2027-07-08',
         seats: [
@@ -283,40 +283,40 @@ describe('runningUncommittedByCostCenter (SPEC-B1 W3-08)', () => {
         ]),
         commitmentByRequest: new Map(),
         runMonthsBySubscription: new Map(),
-      });
+      }).totals;
 
       expect(result.get(CC_TK)).toBe(6_000_000n);
       expect(result.get(CC_KT)).toBe(1_500_000n);
     });
 
     it('clamps heldUntil past year-end (e.g. 2028-03-01) to month 12 of the requested year', () => {
-      const result = runningUncommittedByCostCenter({
+      const result = runningUncommittedWithFlagsByCostCenter({
         year: 2027,
         today: '2027-07-08',
         seats: [seat({ heldUntil: '2028-03-01' })],
         periodBySubscriptionPlan: new Map([[periodKeyOf('sub-1', 'plan-1'), period()]]),
         commitmentByRequest: new Map(),
         runMonthsBySubscription: new Map([['sub-1', months(6)]]),
-      });
+      }).totals;
 
       expect(result.get(CC_TK)).toBe(375_000n * 6n);
     });
 
     it('ignores subscriptions without monthlyPriceMinor or with non-positive monthlyPriceMinor', () => {
-      const result = runningUncommittedByCostCenter({
+      const result = runningUncommittedWithFlagsByCostCenter({
         year: 2027,
         today: '2027-07-08',
         seats: [seat({ subscriptionId: 'no-price' })],
         periodBySubscriptionPlan: new Map([[periodKeyOf('no-price', 'plan-1'), period({ monthlyPriceMinor: null })]]),
         commitmentByRequest: new Map(),
         runMonthsBySubscription: new Map(),
-      });
+      }).totals;
 
       expect(result.size).toBe(0);
     });
 
     it('FIX-W3 B-2: skips seats belonging to exceptRequestIds while keeping other uncommitted seats', () => {
-      const result = runningUncommittedByCostCenter({
+      const result = runningUncommittedWithFlagsByCostCenter({
         year: 2028,
         today: '2027-11-15',
         seats: [
@@ -329,13 +329,13 @@ describe('runningUncommittedByCostCenter (SPEC-B1 W3-08)', () => {
         commitmentByRequest: new Map(),
         runMonthsBySubscription: new Map(),
         exceptRequestIds: new Set(['req-kept']),
-      });
+      }).totals;
 
       expect(result.get(CC_TK)).toBe(4_800_000n);
     });
 
     it('W3-08 & B1-R12: counts open seats from max(heldFrom, periodStartDate, yearStart) without clamping by placement date (transferred Cost Center)', () => {
-      const result = runningUncommittedByCostCenter({
+      const result = runningUncommittedWithFlagsByCostCenter({
         year: 2027,
         today: '2027-11-26',
         seats: [
@@ -361,7 +361,7 @@ describe('runningUncommittedByCostCenter (SPEC-B1 W3-08)', () => {
         ]),
         commitmentByRequest: new Map(),
         runMonthsBySubscription: new Map(),
-      });
+      }).totals;
 
       // K2 counts un-run Jul..Dec (6 months); unrequested K1 counts from today's month Nov..Dec (2 months).
       expect(result.get(CC_TK)).toBe(375_000n * 6n + 200_000n * 2n);

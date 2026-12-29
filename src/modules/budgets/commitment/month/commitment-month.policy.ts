@@ -99,23 +99,6 @@ export function monthRowsOf(input: {
 }
 
 /**
- * Caps monthly invoice application against a slice's remaining held amount (Ca E).
- */
-export function applyToMonth(input: {
-  amountMinor: bigint;
-  shareMinor: bigint;
-  appliedMinor: bigint;
-  releasedMinor: bigint;
-}): { appliedMinor: bigint; unallocatedMinor: bigint } {
-  if (input.amountMinor <= 0n) {
-    return { appliedMinor: 0n, unallocatedMinor: 0n };
-  }
-  const remaining = remainingOfSlice(input);
-  const appliedMinor = minBigInt(input.amountMinor, remaining);
-  return { appliedMinor, unallocatedMinor: input.amountMinor - appliedMinor };
-}
-
-/**
  * Spreads month-specific release targets (LATE_GRANT, REVOKED, GRANTED_FROM_POOL, TRANSFER_EFFECTIVE)
  * onto existing slices, capping each month at its remaining held amount (F1).
  */

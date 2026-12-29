@@ -21,11 +21,6 @@ export interface NewCommitmentMonth {
   shareMinor: bigint;
 }
 
-export interface CommitmentMonthKey {
-  commitmentId: string;
-  month: BusinessDate;
-}
-
 export interface HeldCommitmentMonthCandidate {
   commitmentId: string;
   requestId: string;
@@ -85,23 +80,6 @@ const toCandidate = (row: RawCandidateRow): HeldCommitmentMonthCandidate => ({
   currency: row.currency,
 });
 
-/** Deduplicates and sorts `(commitmentId, month)` pairs strictly ascending so multi-row `FOR UPDATE` never deadlocks. */
-function sortUniqueKeys(keys: readonly CommitmentMonthKey[]): CommitmentMonthKey[] {
-  const seen = new Set<string>();
-  const unique: CommitmentMonthKey[] = [];
-  for (const key of keys) {
-    const composite = `${key.commitmentId}|${key.month}`;
-    if (!seen.has(composite)) {
-      seen.add(composite);
-      unique.push(key);
-    }
-  }
-  return unique.sort((a, b) => {
-    const byId = a.commitmentId.localeCompare(b.commitmentId);
-    return byId !== 0 ? byId : a.month.localeCompare(b.month);
-  });
-}
-
 /**
  * Reader and writer of `budget_commitment_months`: monthly slices of pooled-quota commitments.
  * `commitmentId`, `month`, `seatCount`, and `shareMinor` are immutable after insert; only `appliedMinor`,
@@ -138,24 +116,6 @@ export class CommitmentMonthRepo {
        WHERE commitment_id = ${commitmentId}::uuid
        ORDER BY month ASC
          FOR UPDATE`;
-    return rows.map(toRawRecord);
-  }
-
-  /** Locks the requested `(commitmentId, month)` slices in canonical `(commitmentId, month)` ascending order (Tier 9b). */
-  async lockByCommitmentAndMonths(tx: DbTx, keys: readonly CommitmentMonthKey[]): Promise<CommitmentMonthRecord[]> {
-    const ordered = sortUniqueKeys(keys);
-    if (ordered.length === 0) return [];
-    const commitmentIds = ordered.map((item) => item.commitmentId);
-    const months = ordered.map((item) => item.month);
-    const rows = await tx.$queryRaw<RawMonthRow[]>`
-      SELECT m.commitment_id, to_char(m.month, 'YYYY-MM-DD') AS month, m.seat_count,
-             m.share_minor::text AS share_minor, m.applied_minor::text AS applied_minor,
-             m.released_minor::text AS released_minor, m.settled_at
-        FROM budget_commitment_months m
-        JOIN unnest(${commitmentIds}::uuid[], ${months}::date[]) AS k(commitment_id, month)
-          ON m.commitment_id = k.commitment_id AND m.month = k.month
-       ORDER BY m.commitment_id ASC, m.month ASC
-         FOR UPDATE OF m`;
     return rows.map(toRawRecord);
   }
 
@@ -208,13 +168,6 @@ export class CommitmentMonthRepo {
     });
   }
 
-  async clearSettled(tx: DbTx, commitmentId: string, month: BusinessDate): Promise<void> {
-    await tx.budgetCommitmentMonth.update({
-      where: { commitmentId_month: { commitmentId, month: toDateColumn(month) } },
-      data: { settledAt: null },
-    });
-  }
-
   /** Lists unsettled monthly slices of `HELD` commitments for one organization and month, ordered by `(year, commitmentId)`. */
   async listUnsettledForMonth(
     organizationId: string,
@@ -234,31 +187,6 @@ export class CommitmentMonthRepo {
          AND m.settled_at IS NULL
        ORDER BY c.year ASC, c.id ASC`;
     return rows.map(toCandidate);
-  }
-
-  /** Counts `HELD` commitments with monthly slices in `year` alongside total and unsettled slice counts. */
-  async countHeldByYear(
-    organizationId: string,
-    year: number,
-    tx?: DbTx,
-  ): Promise<{ commitments: number; months: number; unsettledMonths: number }> {
-    const rows = await (tx ?? this.prisma).$queryRaw<
-      { commitments: string; months: string; unsettled_months: string }[]
-    >`
-      SELECT COUNT(DISTINCT c.id)::text AS commitments,
-             COUNT(*)::text AS months,
-             COUNT(*) FILTER (WHERE m.settled_at IS NULL)::text AS unsettled_months
-        FROM budget_commitment_months m
-        JOIN budget_commitments c ON c.id = m.commitment_id
-       WHERE c.organization_id = ${organizationId}::uuid
-         AND c.state = 'HELD'
-         AND c.year = ${year}::int`;
-    const row = rows[0];
-    return {
-      commitments: Number(row?.commitments ?? '0'),
-      months: Number(row?.months ?? '0'),
-      unsettledMonths: Number(row?.unsettled_months ?? '0'),
-    };
   }
 
   /** Years strictly before `beforeYear` that still have unsettled monthly slices of HELD commitments. */

@@ -1,7 +1,7 @@
+import { allocationOf } from '../../../../../test/support/commitment-month-allocation';
 import { monthCostBefore, releaseOnRevocation } from '../../../../core/seat-month-cost';
 import { roundHalfAway } from '../../seat-month/seat-month.policy';
 import {
-  applyToMonth,
   settlementOf,
   spreadRelease,
   spreadRemainder,
@@ -44,11 +44,11 @@ describe('commitment-month policy cases J..F15 (W3-07)', () => {
         const rows = [slice(2027, 1), slice(2027, 2), slice(2027, 3)];
         const late1 = monthCostBefore(STANDARD, '2027-01-31');
         rows[0].releasedMinor += spreadRelease(rows, [{ month: '2027-01-01', amountMinor: late1 }]).totalTakenMinor;
-        const app1 = applyToMonth({ amountMinor: roundHalfAway(STANDARD * 1n, 31n), ...rows[0] }).appliedMinor;
+        const app1 = allocationOf({ amountMinor: roundHalfAway(STANDARD * 1n, 31n), ...rows[0] }).appliedMinor;
         rows[0].appliedMinor += app1;
-        const app2 = applyToMonth({ amountMinor: STANDARD, ...rows[1] }).appliedMinor;
+        const app2 = allocationOf({ amountMinor: STANDARD, ...rows[1] }).appliedMinor;
         rows[1].appliedMinor += app2;
-        const app3 = applyToMonth({ amountMinor: roundHalfAway(STANDARD * 15n, 31n), ...rows[2] }).appliedMinor;
+        const app3 = allocationOf({ amountMinor: roundHalfAway(STANDARD * 15n, 31n), ...rows[2] }).appliedMinor;
         rows[2].appliedMinor += app3;
         const settle1 = settlementOf(rows[0]);
         const settle2 = settlementOf(rows[1]);
@@ -141,7 +141,7 @@ describe('commitment-month policy cases J..F15 (W3-07)', () => {
         ];
         const rel = spreadRelease(rows, targets);
         rows[2].releasedMinor += rel.allocations[0].takeMinor;
-        const app3 = applyToMonth({ amountMinor: roundHalfAway(STANDARD * 22n, 31n), ...rows[2] }).appliedMinor;
+        const app3 = allocationOf({ amountMinor: roundHalfAway(STANDARD * 22n, 31n), ...rows[2] }).appliedMinor;
         rows[2].appliedMinor += app3;
         const settle3 = settlementOf(rows[2]);
         const released1to3 = rows[0].releasedMinor + rows[1].releasedMinor + rows[2].releasedMinor;
@@ -165,7 +165,7 @@ describe('commitment-month policy cases J..F15 (W3-07)', () => {
         rel.allocations.forEach((a, i) => {
           rows[i + 1].releasedMinor += a.takeMinor;
         });
-        const app4 = applyToMonth({ amountMinor: roundHalfAway(STANDARD * 9n, 30n), ...rows[1] }).appliedMinor;
+        const app4 = allocationOf({ amountMinor: roundHalfAway(STANDARD * 9n, 30n), ...rows[1] }).appliedMinor;
         rows[1].appliedMinor += app4;
         const sums = sumSlices(rows);
         return {
@@ -232,7 +232,7 @@ describe('commitment-month policy cases J..F15 (W3-07)', () => {
         const relRev = spreadRelease([m2], [{ month: '2027-02-01', amountMinor: rev }]);
         m2.releasedMinor += relRev.totalTakenMinor;
         const seat2 = roundHalfAway(STANDARD * 4n, 28n);
-        const app2 = applyToMonth({ amountMinor: seat2, ...m2 });
+        const app2 = allocationOf({ amountMinor: seat2, ...m2 });
         m2.appliedMinor += app2.appliedMinor;
         return {
           late: relLate.totalTakenMinor,

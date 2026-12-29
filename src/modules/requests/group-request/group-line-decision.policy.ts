@@ -62,12 +62,6 @@ export interface LineVerdict {
   reason?: string;
 }
 
-/** The people whose refusal gives no reason: a refusal that is not explained is refused (`US-05-04` AC-14). */
-export const refusalsWithoutReason = (verdicts: readonly LineVerdict[]): string[] =>
-  verdicts
-    .filter((verdict) => verdict.decision === 'REJECT' && (verdict.reason ?? '').trim() === '')
-    .map((verdict) => verdict.employeeId);
-
 /** What the decision makes of the step: approved when at least one person goes on, refused when nobody does. */
 export const stepOutcomeOf = (verdicts: readonly LineVerdict[]): 'APPROVED' | 'REJECTED' =>
   verdicts.some((verdict) => verdict.decision === 'APPROVE') ? 'APPROVED' : 'REJECTED';
