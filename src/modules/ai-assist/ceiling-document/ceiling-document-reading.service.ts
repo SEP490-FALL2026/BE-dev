@@ -276,7 +276,7 @@ export class CeilingDocumentReadingService {
     attachmentId: string,
     checkedAt: string,
     providerMode: 'MODEL' | 'SIMULATED',
-  ): Promise<CeilingCheckOutcome> {
+  ): ReturnType<BudgetsApi['recordCeilingDocumentPdf']> {
     return this.budgets.recordCeilingDocumentPdf(year, attachmentId, {
       attachmentId,
       checkedAt,

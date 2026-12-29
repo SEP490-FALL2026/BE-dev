@@ -40,9 +40,10 @@ describe('CeilingDocumentReadingService', () => {
     quotaAllowed?: boolean;
   }) {
     const readCeilingDecision = overrides?.readCeilingDecision ?? jest.fn();
-    const recordCeilingDocumentPdf = jest.fn((_y: number, _id: string, part: CeilingDocumentPdf) =>
-      Promise.resolve({ status: 'OK' as const, part }),
-    );
+    const recordCeilingDocumentPdf = jest.fn<
+      ReturnType<BudgetsApi['recordCeilingDocumentPdf']>,
+      [number, string, CeilingDocumentPdf]
+    >((_y, _id, part) => Promise.resolve({ status: 'OK', part }));
     const finish = jest.fn().mockResolvedValue(true);
     const consume = jest.fn().mockResolvedValue({
       allowed: overrides?.quotaAllowed ?? true,

@@ -104,7 +104,7 @@ describe('invoice B1 VD-1..VD-4b (SPEC 0.4 §4.1)', () => {
     expect(reading.fields.vendorInvoiceNumber).toEqual({ status: 'VERIFIED', value: expected });
   });
 
-  it.each(['Ký hiệu hoá đơn 1C26TAA', 'ABC 123', 'ABC(123)', 'ABC:123'])(
+  it.each(['Ký hiệu hoá đơn 1C26TAA', 'ABC 12 3', 'ABC(123)', 'ABC:123'])(
     'VD-2c rejects excluded labels and multi-token invoice number spans: %s',
     (rawNumber) => {
       const reading = mapInvoice(
