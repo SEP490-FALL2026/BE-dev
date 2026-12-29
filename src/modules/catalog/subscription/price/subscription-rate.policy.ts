@@ -1,4 +1,4 @@
-import { RateMalformedError, RateOutOfRangeError, RateScaleExceededError } from './money.errors';
+import { RateMalformedError, RateOutOfRangeError, RateScaleExceededError } from '../../../../core/money/money.errors';
 
 /** An exchange rate times 10^10, held exactly (ADR-0007 `ScaledRate`). */
 export type ScaledRate = bigint;
