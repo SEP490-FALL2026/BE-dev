@@ -147,12 +147,13 @@ const isSharedPool = (provisioningType: string): boolean => provisioningType ===
 const idleSeats = (purchased: number | null, held: number): number | null =>
   purchased === null ? null : Math.max(0, purchased - held);
 
-/** The idle seats a purchase gives the line of the shared pool: some of a `K2`/`K4` purchase, none of any other or when all are held. */
-export function poolIdleSeats(provisioningType: string, purchased: number | null, held: number): number | null {
+/** Splits the unassigned seats of a K2/K4 purchase between idle and emergency occupancy. */
+export function poolSeats(provisioningType: string, purchased: number | null, held: number, reserved: number) {
   if (!isSharedPool(provisioningType)) return null;
-  const idle = idleSeats(purchased, held);
-
-  return idle === null || idle === 0 ? null : idle;
+  const unassigned = idleSeats(purchased, held);
+  if (unassigned === null || unassigned === 0) return null;
+  const idle = Math.max(0, unassigned - reserved);
+  return { idle, emergency: unassigned - idle };
 }
 
 /**

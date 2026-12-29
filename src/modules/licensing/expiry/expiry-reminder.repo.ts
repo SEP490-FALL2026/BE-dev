@@ -3,6 +3,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
 import type { ReminderAudience } from './expiry.policy';
 
 /** A right that ends within the reminder range and has not been told to everybody it is owed to yet. */
@@ -70,6 +71,7 @@ export class ExpiryReminderRepo {
              to_char(a.expected_end_date, 'YYYY-MM-DD') AS expected_end_date
         FROM license_assignments a
        WHERE a.kind = 'PERSONAL' AND a.valid_until IS NULL AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+         AND ${SQL_NOT_PENDING_IN_PLACE}
          AND a.expected_end_date BETWEEN ${range.from}::date AND ${range.to}::date
          AND (SELECT count(*) FROM assignment_expiry_reminders r
                WHERE r.assignment_id = a.id AND r.expected_end_date = a.expected_end_date) < ${AUDIENCES}

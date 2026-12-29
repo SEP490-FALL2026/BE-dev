@@ -282,7 +282,7 @@ describe('the series of the usage over HTTP (integration, real PostgreSQL)', () 
       expect(later.items.map((item) => item.period)).toEqual([{ start: '2026-11-10', end: '2026-11-15', days: 6 }]);
     });
 
-    it('refuses a range that ends before it starts or is longer than 366 days with 422 and says which', async () => {
+    it('refuses a range that ends before it starts or exceeds one calendar year with 422 and says which', async () => {
       const inverted = await get({ from: '2026-11-10', to: '2026-11-09' }).expect(422);
       const tooLong = await get({ from: '2025-11-14', to: '2026-11-15' }).expect(422);
 
@@ -290,7 +290,14 @@ describe('the series of the usage over HTTP (integration, real PostgreSQL)', () 
       expect(h.detailsOf(inverted)).toEqual({ reason: 'RANGE_INVERTED' });
       expect(h.codeOf(tooLong)).toBe('USAGE_OVERVIEW.RANGE_INVALID');
       expect(h.detailsOf(tooLong)).toEqual({ reason: 'RANGE_TOO_LONG' });
-      await get({ from: '2025-11-15', to: '2026-11-15' }).expect(200);
+      await get({ from: '2025-11-15', to: '2026-11-14' }).expect(200);
+    });
+
+    it('VD-19: refuses GET usage-overview with 2026-01-01 to 2027-01-01 as 422 USAGE_OVERVIEW.RANGE_INVALID RANGE_TOO_LONG', async () => {
+      const response = await get({ from: '2026-01-01', to: '2027-01-01' }).expect(422);
+
+      expect(h.codeOf(response)).toBe('USAGE_OVERVIEW.RANGE_INVALID');
+      expect(h.detailsOf(response)).toEqual({ reason: 'RANGE_TOO_LONG' });
     });
 
     it('refuses a query that is not valid with 422 (a date that does not exist, an unknown way of cutting, a page too large)', async () => {

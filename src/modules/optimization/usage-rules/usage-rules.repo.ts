@@ -18,6 +18,17 @@ export class UsageRulesRepo {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
+   * Acquires transaction-scoped advisory locks `usage-evidence:<applicationId>:<employeeId>` in sorted string order so collector
+   * batches and the weekly G3/G4 pass serialize evidence reads and writes without deadlocking.
+   */
+  async lockUsageEvidence(tx: DbTx, pairs: readonly { applicationId: string; employeeId: string }[]): Promise<void> {
+    const keys = [...new Set(pairs.map((pair) => `usage-evidence:${pair.applicationId}:${pair.employeeId}`))].sort();
+    for (const key of keys) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`;
+    }
+  }
+
+  /**
    * Runs `work` behind a savepoint of `tx`: when it throws, what it wrote is undone and the transaction of the caller goes on (a failed
    * statement would otherwise abort it). Returns whether the work was kept.
    */

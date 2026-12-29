@@ -16,7 +16,7 @@ kiểm khung rồi gắn tệp; migration chỉ thêm và nới.
 
 **Tech Stack:** NestJS + zod, Prisma + SQL tay, Jest (unit/http/gates local; integration/e2e/flows trên CI GitHub).
 
-**Spec:** `SPEC.md` 2.3 cùng thư mục (áp `REVIEW-opus.md` lượt 1–3). **Owner chốt 03/12** (`coordinator/2026-12-03/DECISIONS.md:41`): D-1, D-2 hẹp, D-5, D-6 hẹp; **D-3 đổi — sửa dữ liệu nhập sai cũng bắt buộc tệp**; task chịu ảnh hưởng ghi `[D-n]`.
+**Spec:** `SPEC.md` 2.3 cùng thư mục (áp `REVIEW-opus.md` lượt 1–3). **Owner chốt 03/12** (`decisions/2026-12-03/DECISIONS.md:41`): D-1, D-2 hẹp, D-5, D-6 hẹp; **D-3 đổi — sửa dữ liệu nhập sai cũng bắt buộc tệp**; task chịu ảnh hưởng ghi `[D-n]`.
 
 ## Global Constraints
 

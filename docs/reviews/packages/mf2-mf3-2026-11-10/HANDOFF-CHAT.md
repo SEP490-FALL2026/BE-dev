@@ -36,7 +36,7 @@
    [R3](R3-MOVER-RESPONSIBILITY-RESEARCH.md) điều chuyển/trách nhiệm · [R4](R4-JML-PROVISIONING-RESEARCH.md) Joiner–Mover–Leaver, tài khoản dịch
    vụ, admin nhà cung cấp, phần mềm theo phòng · [R5](R5-EXPANSION-IDEAS.md) ý tưởng mở rộng · [R6](R6-POOL-COST-ALLOCATION-RESEARCH.md) chi phí kho
    (FinOps/kế toán cam kết) · [R7](R7-SAAS-PLATFORMS-COST-ALLOCATION.md) Zylo/Zluri/Torii/ServiceNow.
-4. Prompt sửa flows: [PROMPT-FLOWS-V4.md](PROMPT-FLOWS-V4.md) (đã chạy xong ở `../be-flows`).
+4. Prompt sửa flows: `PROMPT-FLOWS-V4.md` (đã dọn, còn trong lịch sử Git) (đã chạy xong ở `../be-flows`).
 5. **Toàn bộ quyết định Owner 10–12/11** gom ở [QD-110-DRAFT.md](QD-110-DRAFT.md) — `QĐ-110a…v` + mục G, G2, H. **Đây là nguồn luật duy nhất**
    cho đợt tới (chưa ghi vào Docs).
 6. [SPEC.md](SPEC.md) + [PLAN.md](PLAN.md) **v2** (11/11): 16 gói ~126 giờ, hai làn. **Chưa cập nhật** các bổ sung sau khi viết v2 (xem §5 bước 2).

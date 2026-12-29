@@ -82,6 +82,7 @@ export class AssignmentSeatMonthRepo {
       requestId: request?.requestId ?? null,
       previousRequestId: request?.previousRequestId ?? null,
       renewedEnd: request?.renewedEnd ?? null,
+      ...(row.roleRight ? { roleRight: true as const } : {}),
     }));
   }
 
@@ -106,6 +107,7 @@ export class AssignmentSeatMonthRepo {
       heldFrom: heldRange.from,
       heldUntil: heldRange.until,
       expectedEndOn: optionalDay(row.expectedEndDate),
+      ...(row.roleRight ? { roleRight: true as const } : {}),
     }));
   }
 
@@ -127,6 +129,7 @@ export class AssignmentSeatMonthRepo {
         employeeId: true,
         kind: true,
         source: true,
+        roleRight: true,
         owningDepartmentId: true,
         predecessorId: true,
         validFrom: true,

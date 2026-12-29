@@ -3,7 +3,7 @@
 # SPEC 0.3 — Đợt 2: thu hồi khi nghỉ việc / điều chuyển (`feat/d2-thu-hoi`)
 
 > Viết 13/12/2026 (chat điều phối); **0.2** cùng ngày sau khi Owner chốt O-1 → O-9; **0.3** sau review của điều phối (D13-61) — **đủ để giao code**. Đối chiếu `origin/dev` `f55bef9a2`
-> (code = `751414312`) + DB VPS chỉ đọc 13/12. Quyết định Owner: [D13-1 → D13-6, D13-48 → D13-56](../../coordinator/2026-12-13/DECISIONS.md).
+> (code = `751414312`) + DB VPS chỉ đọc 13/12. Quyết định Owner: [D13-1 → D13-6, D13-48 → D13-56](../../decisions/2026-12-13/DECISIONS.md).
 > Bắt đầu code **sau** Đợt 1 (`feat/d1-so-lieu`) merge — thứ tự D12-39: pha A ⟹ Đ1 ⟹ (Đ2, Đ3). **Merge sau Đợt 1b** (gate `migration-order`: `20261231004000` trước `…5000`).
 
 ## 1. Mục tiêu và phạm vi

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
 import type { ProvisioningTaskStatus } from '../public/licensing.types';
 
 /** An open personal right whose end date has passed, with the revocation of it that is under way, if one is. */
@@ -42,6 +43,7 @@ export class ExpiryQueueRepo {
         failedAt: null,
         cancelledAt: null,
         expectedEndDate: { lt: toDateColumn(today) },
+        ...NOT_PENDING_IN_PLACE,
       },
       select: {
         id: true,

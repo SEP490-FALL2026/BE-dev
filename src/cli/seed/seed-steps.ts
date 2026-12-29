@@ -15,9 +15,10 @@ import { CATALOG_LOT_STEPS } from './steps/catalog-lots.steps';
 import { DEMO_STEPS } from './steps/demo.steps';
 import { DEMO_DOCUMENT_STEPS } from './steps/demo-documents.steps';
 import { DEMO_INVOICE_PERIOD_STEPS } from './steps/demo-invoice-period.steps';
-import { DEVICE_INITIAL_STEPS, DEVICE_STEPS } from './steps/devices.steps';
+import { EMERGENCY_SEAT_STEP } from './steps/emergency-seat.steps';
+import { DEMO_ACCOUNT_DEVICE_STEPS, DEVICE_INITIAL_STEPS, DEVICE_STEPS } from './steps/devices.steps';
 import { NEW_DEVICE_STEPS } from './steps/device-new.steps';
-import { COLLECTOR_STEPS } from './steps/collector.steps';
+import { COLLECTOR_STEPS, DEMO_ACCOUNT_COLLECTOR_STEPS } from './steps/collector.steps';
 import { STOP_REQUEST_STEPS } from './steps/device-stops.steps';
 import { aiAnalysisSteps } from './steps/ai-analysis.steps';
 import { draftSteps } from './steps/extras.steps';
@@ -101,7 +102,7 @@ function forFixture(steps: DemoStep[], fixture: DemoFixture): DemoStep[] {
     needs: [
       ...step.needs.filter((key) => keys.has(key)),
       ...(step.key === 'personnel.abrupt-departure' ? ofAbruptLeaver : []),
-      ...(step.key === 'personnel.events' ? ofBlockedInPersonnel : []),
+      ...(step.key === 'personnel.events' ? [...ofBlockedInPersonnel, EMERGENCY_SEAT_STEP.key] : []),
     ],
   }));
 }
@@ -142,6 +143,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     ...draftSteps(),
     // The machines handed to the two people who leave come before their records of departure, which look for an open registration to take back.
     ...NEW_DEVICE_STEPS,
+    EMERGENCY_SEAT_STEP,
     ...PERSONNEL_STEPS,
     ...TRANSFER_REVOCATION_STEPS,
     ...NOTICE_STEPS,
@@ -150,6 +152,8 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // Closed by the IT Admin once the departure is recorded: the person the request was for has left.
     ...requestSteps(fixture.requests.filter((request) => request.target === 'CANCELLED')),
     ...MACHINE_ACCOUNT_STEPS,
+    ...DEMO_ACCOUNT_DEVICE_STEPS,
+    ...DEMO_ACCOUNT_COLLECTOR_STEPS,
     ...USAGE_STEPS,
     ...afterRequests(RENEWAL_STEPS, fixture),
     ...DEVICE_STEPS,

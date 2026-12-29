@@ -54,7 +54,7 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
         'DEPARTURE_ACCESS_BLOCKED',
         { caseId: CASE_ID, employeeId: AN, blockedOn: '2026-10-01', audience: 'SUPER_ADMIN', departmentId: DES },
         'vi',
-        'Nguyễn Văn An (NV0001), phòng Thiết kế, bị từ chối truy cập từ 01/10/2026. Vui lòng đánh dấu người này đã nghỉ việc.',
+        'Nguyễn Văn An (NV0001), phòng Thiết kế, bị chặn truy cập từ 01/10/2026. Vui lòng đánh dấu người này đã nghỉ việc.',
       ],
       [
         'DEPARTURE_ACCESS_BLOCKED',
@@ -271,7 +271,7 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
           audience: 'SUPER_ADMIN',
         },
         'vi',
-        'Có tác vụ thu hồi quyền Figma Pro của Nguyễn Văn An (NV0001), phòng Thiết kế, vì trưởng phòng xác nhận không còn cần, nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+        'Có tác vụ thu hồi quyền Figma Pro của Nguyễn Văn An (NV0001), phòng Thiết kế, vì trưởng phòng xác nhận không còn cần, nhưng phòng chưa có IT Admin phụ trách đang làm việc; vui lòng chỉ định IT Admin làm thay.',
       ],
       [
         'REVOCATION_TASK_OPENED',
@@ -290,7 +290,7 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
         'USAGE_SOURCE_STALE',
         { source: 'Okta CSV', applicationId: APP, coverageTo: '2026-11-10', freshnessDays: 9, audience: 'SUPER_ADMIN' },
         'vi',
-        'Nguồn "Okta CSV" của Figma chỉ có dữ liệu đến 10/11/2026 (cũ 9 ngày) và ứng dụng chưa có IT Admin phụ trách dùng được. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
+        'Nguồn "Okta CSV" của Figma chỉ có dữ liệu đến 10/11/2026 (cũ 9 ngày) và ứng dụng chưa có IT Admin phụ trách đang làm việc. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
       ],
       [
         'USAGE_SOURCE_STALE',
@@ -302,7 +302,7 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
         'USAGE_SOURCE_STALE',
         { source: 'Okta CSV', applicationId: APP, coverageTo: '2026-11-10', freshnessDays: 9 },
         'vi',
-        'Nguồn "Okta CSV" của Figma chỉ có dữ liệu đến 10/11/2026 (cũ 9 ngày), nên chưa thể xác định chỗ nào không được dùng. Vui lòng nhập báo cáo mới.',
+        'Nguồn "Okta CSV" của Figma chỉ có dữ liệu đến 10/11/2026 (cũ 9 ngày), nên chưa thể xác định seat nào không được dùng. Vui lòng nhập báo cáo mới.',
       ],
       [
         'USAGE_SOURCE_STALE',
@@ -314,5 +314,30 @@ describe('Ops and personnel notification texts (notify-clarity)', () => {
     for (const [code, params, locale, message] of cases) {
       expect(renderNotificationText(code, params, locale, NAMES).message).toBe(message);
     }
+  });
+
+  it('VD-20: uses updated R2 notification wording and seat terminology while keeping budget reserve wording', () => {
+    expect(renderNotificationText('STEP_BACKLOG_ALERT', {}, 'vi', NAMES).title).toBe(
+      'Có người đang tồn đọng nhiều bước duyệt',
+    );
+    expect(renderNotificationText('STOCK_IDLE_TASK_OPENED', {}, 'vi', NAMES).title).toBe(
+      'Cần xử lý kho: chi phí seat trống vượt 10%',
+    );
+    expect(
+      renderNotificationText('GHOST_SEAT_G2_DETECTED', { employeeId: AN, applicationId: APP }, 'vi', NAMES),
+    ).toEqual({
+      title: 'Phát hiện seat phần mềm do người đã nghỉ việc giữ',
+      message: 'Nguyễn Văn An đã nghỉ việc nhưng vẫn giữ một seat Figma. Vui lòng xem xét và thu hồi.',
+    });
+    expect(renderNotificationText('MACHINE_ACCOUNT_FLAG_SET', { employeeId: AN, planId: PLAN }, 'vi', NAMES)).toEqual({
+      title: 'Seat được đánh dấu tài khoản máy',
+      message: 'Seat của Nguyễn Văn An (NV0001) thuộc gói Figma Pro đã được đánh dấu dùng cho tài khoản máy.',
+    });
+    expect(renderNotificationText('SEAT_LEDGER_VENDOR_RECORDED', {}, 'vi', NAMES).title).toBe(
+      'Đối chiếu số seat với nhà cung cấp',
+    );
+    expect(renderNotificationText('COMMITMENT_RELEASED_BY_WITHDRAWAL', {}, 'vi', NAMES).title).toBe(
+      'Ngân sách giữ chỗ đã được hoàn trả',
+    );
   });
 });

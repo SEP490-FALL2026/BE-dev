@@ -72,6 +72,8 @@ function serviceOver(
     {
       yearFigures: jest.fn().mockResolvedValue({
         idleCostMinor: 0n,
+        roleRightMinor: 0n,
+        emergencySeatMinor: 0n,
         invoiceVarianceMinor: 0n,
         invoiceVarianceInReviewMinor: 0n,
         deviceLotPurchasesMinor: 0n,
@@ -208,6 +210,8 @@ describe('BR-MF4-05 BudgetTableViewService.summary', () => {
       {
         yearFigures: jest.fn().mockResolvedValue({
           idleCostMinor: 0n,
+          roleRightMinor: 0n,
+          emergencySeatMinor: 0n,
           invoiceVarianceMinor: 0n,
           invoiceVarianceInReviewMinor: 0n,
           deviceLotPurchasesMinor: 0n,
@@ -333,6 +337,8 @@ describe('BR-MF4-05 BudgetTableViewService.summary', () => {
       {
         yearFigures: jest.fn().mockResolvedValue({
           idleCostMinor: 0n,
+          roleRightMinor: 0n,
+          emergencySeatMinor: 0n,
           invoiceVarianceMinor: 0n,
           invoiceVarianceInReviewMinor: 0n,
           deviceLotPurchasesMinor: 0n,

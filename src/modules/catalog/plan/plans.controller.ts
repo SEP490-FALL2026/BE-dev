@@ -203,7 +203,7 @@ export class PlansController {
   @ApiSuccessResponse(WorkspaceProfileResponseDto, {
     message: 'PLAN.WORKSPACE_PROFILE_SET',
     description:
-      'The workspace profile replaces the previous one as a whole; it names the owners, the admins and the emergency account, the email of the company account that owns the plan at the vendor (optional) and a free note, and takes no password. Only a plan that needs admins at the vendor has one: a K2 plan, or a K4 plan with an admin console. The owners and admins are at least two different IT Admins who work now.',
+      'The workspace profile replaces the owners, administrators, emergency account and other profile fields. Only K2 plans and K4 plans with an admin console have a profile. At least two working IT Admins must administer the workspace. An emergency account that occupies a seat keeps its selected line. Select a line through the workspace update route. Omitting the emergency account ends any reservation.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

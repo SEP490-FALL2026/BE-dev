@@ -12,6 +12,7 @@ import { NESTED_ARRAYS_W5A_B11 } from './api-collection-registry-nested-w5a-b11'
 import { NESTED_ARRAYS_BUDGET_LITE_STOCK } from './api-collection-registry-nested-budget-lite-stock';
 import { NESTED_ARRAYS_BRV2 } from './api-collection-registry-nested-brv2';
 import { NESTED_ARRAYS_D2B } from './api-collection-registry-nested-d2b';
+import { NESTED_ARRAYS_D5B } from './api-collection-registry-nested-d5b';
 import { NESTED_ARRAYS_D1C_NEON } from './api-collection-registry-events-d1c-neon';
 import { D1C_BAO_NESTED_ARRAYS } from './api-collection-registry-events-d1c-bao';
 
@@ -384,4 +385,5 @@ export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [
   ...NESTED_ARRAYS_BUDGET_LITE_STOCK,
   ...NESTED_ARRAYS_BRV2,
   ...NESTED_ARRAYS_D1C_NEON,
+  ...NESTED_ARRAYS_D5B,
 ];

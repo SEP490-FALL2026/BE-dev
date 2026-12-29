@@ -240,6 +240,7 @@ describe('the seats the next period needs (integration, real PostgreSQL)', () =>
         heldPastRenewal: 1,
         pendingContinuations: 0,
         approvedAwaitingGrant: 1,
+        emergencySeats: 0,
         seatsNeeded: 2,
         vendorMinimumSeats: null,
         target: 2,

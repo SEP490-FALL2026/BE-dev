@@ -15,7 +15,7 @@ Reviewer độc lập (Opus), chỉ đọc. Không chạy Tool, không sửa cod
 
 - Tool `Tool-SEP` nhánh `main` @ `7a436aa71fd0` (30/11/2026). Không có nhánh `feat/be-send-v2`, nên T-1/T-2/T-3 mới chỉ có trong SPEC.
 - BE `coord-1204` `origin/main` @ `86d075778de8` (04/12/2026, sau `git fetch`).
-- BRD (Phụ lục D, §5.4.4b, §7.5, §7.7.7), `project-decisions.md`, `SBF-05*.md`, `coordinator/2026-12-04b/DECISIONS.md`, `v2/SPEC.md` §6, §8.
+- BRD (Phụ lục D, §5.4.4b, §7.5, §7.7.7), `project-decisions.md`, `SBF-05*.md`, `decisions/2026-12-04b/DECISIONS.md`, `v2/SPEC.md` §6, §8.
 
 Đường dẫn Tool ghi tắt `ai_collector/…` = `D:/FPT/FALL2026/Code/Tool-SEP/ai_collector/…`. Đường dẫn BE ghi theo `origin/main`.
 

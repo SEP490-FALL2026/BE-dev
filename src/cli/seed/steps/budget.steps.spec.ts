@@ -248,7 +248,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
   });
 
   /**
-   * Next year (Y+1): ENG & DES go through CHANGES_REQUESTED_THEN_SENT (v1 returned, v2 sent); FIN & ITO stay DRAFT (ITO from baseline).
+   * Next year: ENG, DES and ITO are sent, FIN stays DRAFT, and HCN is returned from baseline.
    */
   const nextYearWorld = (
     options: {
@@ -274,7 +274,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
 
       return Promise.resolve();
     });
-    const heads = ['cc-ENG', 'cc-DES', 'cc-FIN'];
+    const heads = ['cc-ENG', 'cc-DES', 'cc-FIN', 'cc-ITO'];
     const yearOfPath = (path: string) => Number(/year=(\d+)/.exec(path)?.[1]);
     const call = jest.fn((...[, method, path, body]: [string, string, string, unknown?]): Promise<unknown> => {
       if (method === 'POST') posts.push({ path, body });
@@ -343,6 +343,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
           ['DES', 'cc-DES'],
           ['FIN', 'cc-FIN'],
           ['ITO', 'cc-ITO'],
+          ['HCN', 'cc-HCN'],
         ]),
       },
       demoPassword: 'x',
@@ -351,7 +352,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
     return { ctx, posts, proposals, versions, order, lockBudgetCycle };
   };
 
-  it('sends BM-10 for ENG, DES, FIN, locks cycle 2027 once, and builds Y+1 versions (ENG/DES returned v1 -> sent v2, FIN/ITO draft)', async () => {
+  it('sends BM-10 for ENG, DES, FIN and ITO, locks the cycle once, and builds five Y+1 versions', async () => {
     const world = nextYearWorld();
 
     const outcome = await nextYearStep.run(world.ctx);
@@ -361,6 +362,7 @@ describe('budget.year and budget.next-year (T9b)', () => {
       { cc: 'cc-ENG', year: 2027 },
       { cc: 'cc-DES', year: 2027 },
       { cc: 'cc-FIN', year: 2027 },
+      { cc: 'cc-ITO', year: 2027 },
     ]);
     expect(world.lockBudgetCycle).toHaveBeenCalledTimes(1);
     expect(world.lockBudgetCycle).toHaveBeenCalledWith(2027, '2026-11-16');
@@ -368,7 +370,8 @@ describe('budget.year and budget.next-year (T9b)', () => {
       { cc: 'cc-ENG', number: 1, state: 'SENT' },
       { cc: 'cc-DES', number: 1, state: 'SENT' },
       { cc: 'cc-FIN', number: 1, state: 'DRAFT' },
-      { cc: 'cc-ITO', number: 1, state: 'CHANGES_REQUESTED' },
+      { cc: 'cc-ITO', number: 1, state: 'SENT' },
+      { cc: 'cc-HCN', number: 1, state: 'CHANGES_REQUESTED' },
     ]);
   });
 
@@ -386,18 +389,19 @@ describe('budget.year and budget.next-year (T9b)', () => {
     for (const post of submitted) {
       expect(post.body).toMatchObject({ attachmentIds: ['uploaded-file-1'], formAttachmentId: 'uploaded-file-1' });
     }
-    expect(submitted.map((post) => (post.body as { year: number }).year)).toEqual([2027, 2027, 2027]);
+    expect(submitted.map((post) => (post.body as { year: number }).year)).toEqual([2027, 2027, 2027, 2027]);
   });
 
   it('is present, writing and locking nothing, when the proposals and target versions exist and the cycle is already locked (a rerun)', async () => {
     const world = nextYearWorld({
       locked: true,
-      sent: ['cc-ENG', 'cc-DES', 'cc-FIN'],
+      sent: ['cc-ENG', 'cc-DES', 'cc-FIN', 'cc-ITO'],
       versions: [
         { cc: 'cc-ENG', number: 1, state: 'SENT' },
         { cc: 'cc-DES', number: 1, state: 'SENT' },
         { cc: 'cc-FIN', number: 1, state: 'DRAFT' },
-        { cc: 'cc-ITO', number: 1, state: 'CHANGES_REQUESTED' },
+        { cc: 'cc-ITO', number: 1, state: 'SENT' },
+        { cc: 'cc-HCN', number: 1, state: 'CHANGES_REQUESTED' },
       ],
     });
 

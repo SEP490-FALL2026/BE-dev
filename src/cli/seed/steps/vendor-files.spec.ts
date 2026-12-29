@@ -42,7 +42,7 @@ describe('the usage files of the vendors (research 02/12, section 3)', () => {
     for (const line of body('m365')) expect(line.split(',')).toHaveLength(24);
     const rows = Object.fromEntries(body('m365').map((line) => [line.split(',')[1], line.split(',')[11]]));
     expect(rows['khanh.bui@saoviet.example']).toBe('2026-09-12');
-    expect(rows['rang.mai@saoviet.example']).toBe('');
+    expect(rows['mai.ta@saoviet.example']).toBe('');
     expect(file.evidenceDirection).toBe('POSITIVE_AND_NEGATIVE');
   });
 
@@ -82,5 +82,42 @@ describe('the usage files of the vendors (research 02/12, section 3)', () => {
     for (const source of F.usageSources)
       for (const row of source.rows)
         if (!row.identifier.endsWith('saoviet-old.example')) expect(emails.has(row.identifier)).toBe(true);
+  });
+
+  it('Debt 97: keeps fixture email for seat holders on the app, and uses demoEmails override for non-seat holders', () => {
+    const overridden = {
+      fixture: F,
+      today: '2026-12-01',
+      demoEmails: {
+        finance: 'real.fin@gmail.com',
+        itAdmin: 'real.it@gmail.com',
+        spendingApprover: 'real.ceo@gmail.com',
+      },
+    } as unknown as DemoRunContext;
+    // NV-FIN1 holds baseline seats on chatgpt, m365, jira, figma -> keeps fixture email (lan.pham@saoviet.example)
+    const chatgptMembers = vendorFileOf(
+      overridden,
+      F.usageSources.find((s) => s.key === 'chatgpt')!,
+    ).content;
+    const finFixtureEmail = `${F.people.find((p) => p.code === 'NV-FIN1')!.email}@${F.emailDomain}`;
+    expect(chatgptMembers).toContain(finFixtureEmail);
+    expect(chatgptMembers).not.toContain('real.fin@gmail.com');
+
+    // NV-ITA2 has NO seat on chatgpt -> uses demoEmails.itAdmin so it matches employees.work_email without OPEN unmatched identity
+    expect(chatgptMembers).toContain('real.it@gmail.com');
+    const chatgptLeaderboard = vendorFileOf(
+      overridden,
+      F.usageSources.find((s) => s.key === 'chatgpt-leaderboard')!,
+    ).content;
+    expect(chatgptLeaderboard).toContain('real.it@gmail.com');
+
+    // NV-ITA2 DOES hold a baseline seat on jira -> keeps fixture email in jira report
+    const ita2FixtureEmail = `${F.people.find((p) => p.code === 'NV-ITA2')!.email}@${F.emailDomain}`;
+    const jiraReport = vendorFileOf(
+      overridden,
+      F.usageSources.find((s) => s.key === 'jira')!,
+    ).content;
+    expect(jiraReport).toContain(ita2FixtureEmail);
+    expect(jiraReport).not.toContain('real.it@gmail.com');
   });
 });

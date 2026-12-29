@@ -49,12 +49,12 @@ export class UsageOverviewController {
   @ApiSuccessResponse(UsageOverviewPageResponseDto, {
     message: 'USAGE_OVERVIEW.LISTED',
     description:
-      'A page of the series, oldest period first: for each period (a day, an ISO week or a month, cut to the range) and each department, application or source, the days people were active (activeDays), the days anything told what happened (coveredDays), the status of the data (HAS_DATA, PARTIAL, NO_DATA) and when the data was last updated. Only the people of the departments the caller works are read: a department or a person outside them gives an empty page.',
+      'A page of the series, oldest period first: for each period (a day, an ISO week or a month, cut to the range) and each department, application or source, the days people were active (activeDays), the days anything told what happened (coveredDays), the status of the data (HAS_DATA, PARTIAL, NO_DATA) and when the data was last updated. Collector metrics reflect company-machine measurements and are not split by AI account. Only the people of the departments the caller works are read: a department or a person outside them gives an empty page.',
   })
   @ApiErrorResponses(UNAUTHENTICATED_RESPONSE, FORBIDDEN_USAGE_READ, GUARDED_SERVICE_UNAVAILABLE_RESPONSE, {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     description:
-      'The query is invalid (VALIDATION_ERROR), or the range ends before it starts or is longer than 366 days (USAGE_OVERVIEW.RANGE_INVALID).',
+      'The query is invalid (VALIDATION_ERROR), or the range ends before it starts or exceeds one calendar year (USAGE_OVERVIEW.RANGE_INVALID). Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).',
     examples: [VALIDATION_EXAMPLE, EXAMPLES.RANGE_INVALID],
   })
   async list(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Query() query: UsageOverviewQueryDto) {

@@ -6,8 +6,16 @@ export function memberFindingOf(input: {
   matchedBy: EvidenceMatchMethod;
   windowTo: BusinessDate;
   coveredFromWindowToToday: boolean;
+  declaredAdmin: boolean;
 }): { kind: 'MEMBER'; memberOn: BusinessDate } | null {
-  if (!input.capMemberList || input.matchedBy === 'ALIAS_RULE' || input.coveredFromWindowToToday) return null;
+  if (
+    !input.capMemberList ||
+    input.matchedBy === 'ALIAS_RULE' ||
+    input.coveredFromWindowToToday ||
+    input.declaredAdmin
+  ) {
+    return null;
+  }
 
   return { kind: 'MEMBER', memberOn: input.windowTo };
 }

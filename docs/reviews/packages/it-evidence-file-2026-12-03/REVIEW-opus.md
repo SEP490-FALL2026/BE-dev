@@ -5,7 +5,7 @@
 > trên worktree `Code/specs-1203` = `origin/dev` `2879dc1a5`; FE đọc ở `Code/FE-web` nhánh `merge/fe-roles-audit-02-12` `e7b93475`). Mapping bảng
 > `CLAUDE.md`: hàng _Review trước khi Owner duyệt_ (thêm góc bảo mật tệp). Chỉ đọc tĩnh: không chạy test/DB, không sửa SPEC/PLAN, không commit.
 >
-> **Phạm vi review đã đổi giữa lượt:** Owner chốt 03/12 (`docs/reviews/coordinator/2026-12-03/DECISIONS.md:26-31`) — **mọi** chỗ IT Admin ghi bằng chứng
+> **Phạm vi review đã đổi giữa lượt:** Owner chốt 03/12 (`docs/reviews/decisions/2026-12-03/DECISIONS.md:26-31`) — **mọi** chỗ IT Admin ghi bằng chứng
 > bắt buộc tệp, **không chia pha** (A+B làm ngay), Q-1…Q-4 bắt buộc tệp, **Q-5 nhận máy và Q-6 đóng phiếu SaaS cũng bắt buộc tệp**, ô chữ không bắt
 > buộc ở mọi chỗ. Review dưới đây chấm SPEC 1.0 theo phạm vi mới; mục §1 là việc SPEC 2.0 phải thêm.
 >
@@ -254,7 +254,7 @@ kỹ thuật: route đọc chung mở cho mọi IT Admin lệch tiền lệ `QĐ
 
 ### H2-2 (High, current, nghiệp vụ) — D-2: đóng Request `PENDING`/dòng chưa `EXECUTING` luôn đòi tệp — vượt luật Owner và mời giấy tờ nhân sự vào kho IT
 
-- Luật Owner (`coordinator/2026-12-03/DECISIONS.md:28`): "mọi chỗ IT Admin **ghi bằng chứng**". Đóng Request `PENDING` (chưa có tác vụ) hôm nay **không có ô bằng chứng nào**
+- Luật Owner (`decisions/2026-12-03/DECISIONS.md:28`): "mọi chỗ IT Admin **ghi bằng chứng**". Đóng Request `PENDING` (chưa có tác vụ) hôm nay **không có ô bằng chứng nào**
   (`departure-cancellation.service.ts:86-101`: chỉ đòi chữ khi có tác vụ cần hủy) và IT chưa làm gì ở hãng ⟹ không có "kết quả thực tế" để chứng minh. D-2 vì vậy **mở rộng**
   luật, không chỉ áp luật.
 - SPEC R1 gợi ý nội dung tệp là "**chứng từ người nghỉ/chuyển**" (§3.2 R1). IT không được thấy căn cứ nhân sự (`QĐ-87b`(4), AC-10); bắt IT tải chứng từ đó lên dẫn đến (a) IT phải xin

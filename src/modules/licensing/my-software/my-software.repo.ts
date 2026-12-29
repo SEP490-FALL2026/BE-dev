@@ -11,6 +11,8 @@ export interface MyRightRow extends RightFacts {
   assignmentId: string;
   planId: string;
   effectiveFromBasis: AssignmentDateBasis;
+  grantedOn: BusinessDate | null;
+  switchSourceAssignmentId: string | null;
   successorAssignmentId: string | null;
 }
 
@@ -56,6 +58,8 @@ export class MySoftwareRepo {
             planId: true,
             validFrom: true,
             validFromBasis: true,
+            grantedOn: true,
+            switchSourceAssignmentId: true,
             validUntil: true,
             expectedEndDate: true,
             provisioningTasks: {
@@ -92,6 +96,8 @@ function toRow(row: {
   planId: string;
   validFrom: Date;
   validFromBasis: AssignmentDateBasis;
+  grantedOn: Date | null;
+  switchSourceAssignmentId: string | null;
   validUntil: Date | null;
   expectedEndDate: Date | null;
   provisioningTasks: { kind: 'GRANT' | 'REVOKE' | 'EXTEND'; status: string }[];
@@ -105,6 +111,8 @@ function toRow(row: {
     planId: row.planId,
     effectiveFrom: fromDateColumn(row.validFrom),
     effectiveFromBasis: row.validFromBasis,
+    grantedOn: row.grantedOn ? fromDateColumn(row.grantedOn) : null,
+    switchSourceAssignmentId: row.switchSourceAssignmentId,
     validUntil: row.validUntil ? fromDateColumn(row.validUntil) : null,
     expectedEndDate: row.expectedEndDate ? fromDateColumn(row.expectedEndDate) : null,
     grantOpen: tasks.some((task) => task.kind === 'GRANT'),

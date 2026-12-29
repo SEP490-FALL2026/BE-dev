@@ -1,25 +1,29 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, type BusinessDate } from '../../../../core/business-date';
-import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
-import { SubscriptionPeriodRefusedError } from '../../../catalog/public/subscription-period.errors';
+import {
+  EmergencySeatCarryRefusedError,
+  SubscriptionPeriodRefusedError,
+} from '../../../catalog/public/subscription-period.errors';
 import type {
+  CarrySeat,
   NextPeriodInput,
   PeriodAuditActor,
   RenewalPeriodFacts,
 } from '../../../catalog/public/subscription-period.types';
 import type { AuditValue } from '../../../audit/public/audit.types';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
-import { carriedPast, seatsToCarry } from '../../assignment/assignment.policy';
+import { carriedPast, carryStartOf, seatsToCarry } from '../../assignment/assignment.policy';
 import { AssignmentService } from '../../assignment/assignment.service';
 import { isSystemActor, type SystemActor } from '../../public/licensing.types';
 import { RenewalError } from '../subscription-renewal.errors';
+import { RenewalPeopleLock } from '../people-lock/renewal-people-lock.service';
 import { RenewalPartiesService } from '../subscription-renewal-parties.service';
 import { SubscriptionRenewalSeatRepo } from '../subscription-renewal-seat.repo';
 import { SubscriptionRenewalRepo } from '../subscription-renewal.repo';
 import type {
-  HeldSeat,
   OutcomeWrite,
   RenewalDecisionRecord,
   RenewalOutcomeKind,
@@ -30,6 +34,17 @@ import { RenewalOutcomeTrail } from './renewal-outcome-trail.service';
 
 const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
 
+function carryPeak(seats: readonly CarrySeat[]): number {
+  let peak = 0;
+  for (const day of new Set(seats.map((seat) => seat.from))) {
+    peak = Math.max(
+      peak,
+      seats.filter((seat) => seat.from <= day && (seat.untilExclusive === null || seat.untilExclusive > day)).length,
+    );
+  }
+  return peak;
+}
+
 export interface RecordOutcomeLineInput {
   subscriptionLineId: string;
   quantity: number;
@@ -38,7 +53,7 @@ export interface RecordOutcomeLineInput {
 
 export interface RecordOutcomeNextPeriodInput extends Omit<
   NextPeriodInput,
-  'previousSubscriptionId' | 'lines' | 'purchasedQuantity' | 'unitPrice'
+  'previousSubscriptionId' | 'lines' | 'purchasedQuantity' | 'unitPrice' | 'carrySeats'
 > {
   purchasedQuantity?: number;
   unitPrice?: { amount: string; currency: string };
@@ -122,7 +137,7 @@ export class RenewalOutcomeService {
     private readonly parties: RenewalPartiesService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly trail: RenewalOutcomeTrail,
-    private readonly runner: TransactionRunner,
+    private readonly peopleLock: RenewalPeopleLock,
   ) {}
 
   /** Throws RenewalError; nothing is written then. For a case of before the one-write renewal, left `DECIDED` and waiting for its outcome. */
@@ -132,14 +147,23 @@ export class RenewalOutcomeService {
     input: RecordOutcomeInput,
     now = new Date(),
   ): Promise<RenewalRecord> {
-    return this.runner.run(async (tx) => {
-      const found = await this.awaitingOutcome(tx, id);
-      const access = await this.parties.recordingAccessOf(actor, found.period, tx);
-      if (!access.allowed) throw new RenewalError('NOT_RESPONSIBLE');
-      const today = await this.organizationReads.businessToday(now, tx);
+    return this.peopleLock.run(
+      {
+        subscriptionIdOf: async (tx) => (await this.repo.find(id, tx))?.subscriptionId ?? null,
+        nextStartOf: () => input.nextPeriod?.startDate ?? null,
+        recorderEmployeeId: actor.employeeId,
+        now,
+      },
+      async (tx, confirm) => {
+        const found = await this.awaitingOutcome(tx, id);
+        await confirm(found.period);
+        const access = await this.parties.recordingAccessOf(actor, found.period, tx);
+        if (!access.allowed) throw new RenewalError('NOT_RESPONSIBLE');
+        const today = await this.organizationReads.businessToday(now, tx);
 
-      return (await this.recordIn(tx, actor, found, input, { today, now })).recorded;
-    });
+        return (await this.recordIn(tx, actor, found, input, { today, now })).recorded;
+      },
+    );
   }
 
   /**
@@ -257,22 +281,23 @@ export class RenewalOutcomeService {
   private async assertCarryCapacity(
     tx: DbTx,
     periodId: string,
-    carry: readonly HeldSeat[],
+    carry: readonly CarrySeat[],
     nextPeriod: RecordOutcomeNextPeriodInput,
   ): Promise<void> {
     if (nextPeriod.lines) {
       await this.assertPerLineCarryCapacity(tx, periodId, carry, nextPeriod.lines);
     }
     const totalNextQty = nextTotalQuantityOf(nextPeriod) ?? 0;
-    if (carry.length > totalNextQty) {
-      throw new RenewalError('EXCESS_NOT_REVOKED', { seatsInUse: carry.length, quantity: totalNextQty });
+    const seatsInUse = carryPeak(carry);
+    if (seatsInUse > totalNextQty) {
+      throw new RenewalError('EXCESS_NOT_REVOKED', { seatsInUse, quantity: totalNextQty });
     }
   }
 
   private async assertPerLineCarryCapacity(
     tx: DbTx,
     periodId: string,
-    carry: readonly HeldSeat[],
+    carry: readonly CarrySeat[],
     lines: NonNullable<RecordOutcomeNextPeriodInput['lines']>,
   ): Promise<void> {
     const periodLines = await this.periods.linesOfSubscription(periodId, tx);
@@ -282,11 +307,8 @@ export class RenewalOutcomeService {
       const planId = lineToPlan.get(item.subscriptionLineId);
       if (planId) qtyByPlan.set(planId, item.quantity);
     }
-    const inUseByPlan = new Map<string, number>();
-    for (const seat of carry) {
-      if (seat.planId) inUseByPlan.set(seat.planId, (inUseByPlan.get(seat.planId) ?? 0) + 1);
-    }
-    for (const [planId, seatsInUse] of inUseByPlan) {
+    for (const planId of new Set(carry.map((seat) => seat.planId))) {
+      const seatsInUse = carryPeak(carry.filter((seat) => seat.planId === planId));
       const allowed = qtyByPlan.get(planId) ?? 0;
       if (seatsInUse > allowed) {
         throw new RenewalError('EXCESS_NOT_REVOKED', { seatsInUse, quantity: allowed, planId });
@@ -310,7 +332,12 @@ export class RenewalOutcomeService {
       nextPeriod.startDate,
     );
     const carry = endingBy === undefined ? held : carriedPast(held, endingBy);
-    await this.assertCarryCapacity(tx, period.subscriptionId, carry, nextPeriod);
+    const carrySeats = carry.map((seat) => ({
+      planId: seat.planId,
+      from: carryStartOf(seat, nextPeriod.startDate),
+      untilExclusive: seat.validUntil,
+    }));
+    await this.assertCarryCapacity(tx, period.subscriptionId, carrySeats, nextPeriod);
     const busy = carry.filter((seat) => seat.hasOpenTask).length;
     if (busy > 0) throw new RenewalError('SEATS_HAVE_OPEN_TASKS', { seats: busy });
 
@@ -324,24 +351,14 @@ export class RenewalOutcomeService {
     }));
     const periodActor: PeriodAuditActor = isSystemActor(actor) ? { systemCorrelationId: actor.correlationId } : actor;
 
-    let next: RenewalPeriodFacts;
-    try {
-      next = await this.periods.recordNextPeriod(tx, periodActor, {
-        ...restNextPeriod,
-        ...(mappedLines ? { lines: mappedLines } : {}),
-        previousSubscriptionId: period.subscriptionId,
-        // `nextPeriod` of both routes that record a result: a money error points at the field of their body.
-        unitPricePath: 'nextPeriod.unitPrice',
-      });
-    } catch (error) {
-      if (error instanceof SubscriptionPeriodRefusedError) {
-        throw new RenewalError('PERIOD_REFUSED', {
-          reason: error.reason,
-          ...(error.planId === undefined ? {} : { planId: error.planId }),
-        });
-      }
-      throw error;
-    }
+    const next = await this.recordPeriod(tx, periodActor, {
+      ...restNextPeriod,
+      ...(mappedLines ? { lines: mappedLines } : {}),
+      previousSubscriptionId: period.subscriptionId,
+      carrySeats,
+      // `nextPeriod` of both routes that record a result: a money error points at the field of their body.
+      unitPricePath: 'nextPeriod.unitPrice',
+    });
     if (next.status !== 'ACTIVE' && carry.length > 0) throw new RenewalError('PERIOD_REFUSED', { reason: 'DRAFT' });
     const carried = await this.assignments.carry(tx, {
       assignmentIds: carry.map((seat) => seat.assignmentId),
@@ -351,5 +368,27 @@ export class RenewalOutcomeService {
     });
 
     return { period: next, carried };
+  }
+
+  private async recordPeriod(tx: DbTx, actor: PeriodAuditActor, input: NextPeriodInput): Promise<RenewalPeriodFacts> {
+    try {
+      return await this.periods.recordNextPeriod(tx, actor, input);
+    } catch (error) {
+      if (error instanceof EmergencySeatCarryRefusedError) {
+        throw new RenewalError('EXCESS_NOT_REVOKED', {
+          planId: error.planId,
+          seatsInUse: error.seatsInUse,
+          quantity: error.quantity,
+          emergencySeats: error.emergencySeats,
+        });
+      }
+      if (error instanceof SubscriptionPeriodRefusedError) {
+        throw new RenewalError('PERIOD_REFUSED', {
+          reason: error.reason,
+          ...(error.planId === undefined ? {} : { planId: error.planId }),
+        });
+      }
+      throw error;
+    }
   }
 }

@@ -425,6 +425,68 @@ export class OpenGrantTaskRepo {
 
     return rows.map(toPaidSeat);
   }
+
+  /** Completed in-place plan switches of `organizationId` with `ended_on >= fromDate`, ordered by `grantTaskId` (`SPEC-S 2.0 §5.10`). */
+  async inPlaceSwitchesCompletedFrom(
+    tx: DbTx,
+    organizationId: string,
+    fromDate: BusinessDate,
+  ): Promise<
+    Array<{
+      grantTaskId: string;
+      grantRequestId: string;
+      grantFromPool: boolean;
+      sourceAssignmentId: string;
+      endedOn: BusinessDate;
+      newAssignment: {
+        id: string;
+        grantedOn: BusinessDate;
+        effectiveFrom: BusinessDate;
+        expectedEndDate: BusinessDate | null;
+      };
+    }>
+  > {
+    const rows = await tx.$queryRaw<
+      Array<{
+        grant_task_id: string;
+        grant_request_id: string;
+        purchase_kind: string | null;
+        source_assignment_id: string;
+        ended_on: string;
+        new_id: string;
+        new_granted_on: string;
+        new_valid_from: string;
+        new_expected_end_date: string | null;
+      }>
+    >`
+      SELECT s.grant_task_id, t.request_id AS grant_request_id, t.purchase_kind::text AS purchase_kind,
+             s.source_assignment_id, to_char(s.ended_on, 'YYYY-MM-DD') AS ended_on,
+             n.id AS new_id, to_char(n.granted_on, 'YYYY-MM-DD') AS new_granted_on,
+             to_char(n.valid_from, 'YYYY-MM-DD') AS new_valid_from,
+             to_char(n.expected_end_date, 'YYYY-MM-DD') AS new_expected_end_date
+        FROM license_assignment_in_place_switches s
+        JOIN provisioning_tasks t ON t.id = s.grant_task_id
+        JOIN license_assignments n ON n.id = s.new_assignment_id
+       WHERE s.organization_id = ${organizationId}::uuid
+         AND s.ended_on >= ${fromDate}::date
+         AND t.request_id IS NOT NULL
+         AND n.granted_on IS NOT NULL
+       ORDER BY s.grant_task_id ASC`;
+
+    return rows.map((row) => ({
+      grantTaskId: row.grant_task_id,
+      grantRequestId: row.grant_request_id,
+      grantFromPool: row.purchase_kind === null,
+      sourceAssignmentId: row.source_assignment_id,
+      endedOn: row.ended_on,
+      newAssignment: {
+        id: row.new_id,
+        grantedOn: row.new_granted_on,
+        effectiveFrom: row.new_valid_from,
+        expectedEndDate: row.new_expected_end_date,
+      },
+    }));
+  }
 }
 
 interface TimelineRow {

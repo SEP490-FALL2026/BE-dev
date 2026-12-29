@@ -7,12 +7,12 @@
 > không chạy test/DB, không commit. **Neo theo tên** (hàm, khóa, mục), số dòng chỉ để tham khảo và có thể lệch.
 >
 > **Lịch sử:** 1.0 (03/12 tối) — bản đầu. **1.1 (03/12 khuya)** — áp `REVIEW-SPEC-opus.md` (I-1…I-11, M-1…M-9, N-1…N-3) và câu Owner O-1…O-5 ở
-> `docs/reviews/coordinator/2026-12-03d/DECISIONS.md` mục "Rà soát ngân sách v2 — câu sau review SPEC 1.0": O-1 = A (đóng quý tính lại seat-tháng 3 tháng), O-2 = A (rà soát kho/việc kho
+> `docs/reviews/decisions/2026-12-03d/DECISIONS.md` mục "Rà soát ngân sách v2 — câu sau review SPEC 1.0": O-1 = A (đóng quý tính lại seat-tháng 3 tháng), O-2 = A (rà soát kho/việc kho
 > giữ hằng tháng), O-3 = A (giữ D-37, seed v5 không có kỳ rà soát), O-4 = A (phòng chưa có ngân sách hiện hành được gửi `ASK`), O-5 = B (bỏ D-12).
 
 | Mục      | Giá trị                                                                                                                                                                    |
 | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Phạm vi  | **Chỉ** R1–R5 của `docs/reviews/coordinator/2026-12-03c/DECISIONS.md` mục cuối "Rà soát ngân sách v2 (Owner 03/12 tối)". Không thêm gì ngoài R1–R5                         |
+| Phạm vi  | **Chỉ** R1–R5 của `docs/reviews/decisions/2026-12-03c/DECISIONS.md` mục cuối "Rà soát ngân sách v2 (Owner 03/12 tối)". Không thêm gì ngoài R1–R5                         |
 | Gốc code | `origin/feat/budget-lite` `8a768eaf1` (đã có B1, A, C + J của gói gọn). B2 `origin/feat/budget-lite-b2` `cff440a6c` bị giữ: v2 **tái dùng có chọn lọc** phần đề nghị + báo |
 | Thay B2  | B2 (báo trưởng phòng hằng tháng, đề nghị `SUPPLEMENT`/`RETURN`) **không** merge; v2 làm lại theo R1–R4 (quý; đề nghị _Chuyển_ hai chiều)                                   |
 | Nhánh    | Tích hợp `feat/budget-review-v2` (PLAN §Nhánh); 4 lane + bước ghép J                                                                                                       |
@@ -501,5 +501,5 @@ trong commit message (tên ca cũ → mới).
 | Q-7 | Đề nghị `GIVE`: Finance được chọn phòng nhận khác phòng trưởng phòng đề xuất? | Được (chỉ phòng của trưởng phòng phải khớp); `ASK` Finance chọn nguồn                             | Phải đúng phòng đề xuất                          | **A** (R2: "chỉ là đề nghị, Finance quyết")                             |
 | Q-8 | Bỏ _Giảm Trần năm_ ⟹ lãnh đạo lấy tiền sau khóa không làm được trong hệ thống | Chấp nhận; Trần sau khóa cố định; sửa `QĐ-97a`                                                    | Giữ _Giảm Trần năm_                              | **A** (đúng chữ R3)                                                     |
 
-**Đã chốt sau review 1.0** (`coordinator/2026-12-03d/DECISIONS.md`): O-1 = A (đóng quý tính lại seat-tháng 3 tháng — §3.1, AC-3), O-2 = A (rà soát kho/việc kho hằng tháng — §3.1),
+**Đã chốt sau review 1.0** (`decisions/2026-12-03d/DECISIONS.md`): O-1 = A (đóng quý tính lại seat-tháng 3 tháng — §3.1, AC-3), O-2 = A (rà soát kho/việc kho hằng tháng — §3.1),
 O-3 = A (giữ D-37; v5 không có kỳ rà soát — §9, AC-13), O-4 = A (`ASK` của phòng chưa có ngân sách — §3.2, AC-10, ST-4), O-5 = B (bỏ D-12 — §9). Không còn câu mở.

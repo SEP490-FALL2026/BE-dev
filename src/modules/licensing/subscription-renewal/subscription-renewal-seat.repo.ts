@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
 import type { HeldSeat, SeatsNeededFacts } from './subscription-renewal.types';
 
 interface RawSeat {
@@ -12,6 +13,8 @@ interface RawSeat {
   valid_from: string;
   valid_until: string | null;
   expected_end_date: string | null;
+  switch_source_assignment_id: string | null;
+  granted_on: BusinessDate | null;
   live_sources: string[] | null;
   has_open_task: boolean;
 }
@@ -40,6 +43,7 @@ export class SubscriptionRenewalSeatRepo {
              to_char(a.valid_from, 'YYYY-MM-DD') AS valid_from,
              to_char(a.valid_until, 'YYYY-MM-DD') AS valid_until,
              to_char(a.expected_end_date, 'YYYY-MM-DD') AS expected_end_date,
+             a.switch_source_assignment_id, to_char(a.granted_on, 'YYYY-MM-DD') AS granted_on,
              (SELECT array_agg(DISTINCT r.source::text ORDER BY r.source::text)
                 FROM provisioning_tasks t JOIN provisioning_task_reasons r ON r.task_id = t.id
                WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND r.withdrawn_at IS NULL
@@ -60,6 +64,8 @@ export class SubscriptionRenewalSeatRepo {
       validFrom: row.valid_from,
       validUntil: row.valid_until,
       expectedEndDate: row.expected_end_date,
+      switchSourceAssignmentId: row.switch_source_assignment_id,
+      grantedOn: row.granted_on,
       liveRevocationSources: row.live_sources ?? [],
       hasOpenTask: row.has_open_task,
     }));
@@ -73,6 +79,7 @@ export class SubscriptionRenewalSeatRepo {
         FROM license_assignments a
        WHERE a.subscription_id = ANY(${[...subscriptionIds]}::uuid[])
          AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+         AND ${SQL_NOT_PENDING_IN_PLACE}
          AND a.valid_from <= ${day}::date AND (a.valid_until IS NULL OR a.valid_until > ${day}::date)
        GROUP BY a.subscription_id`;
 
@@ -100,7 +107,8 @@ export class SubscriptionRenewalSeatRepo {
                         WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND r.withdrawn_at IS NULL
                           AND t.status::text = ANY(${LIVE_REVOCATION_STATES}::text[])) AS being_taken_back
           FROM license_assignments a
-         WHERE a.subscription_id = ${subscriptionId}::uuid AND a.failed_at IS NULL AND a.cancelled_at IS NULL)
+         WHERE a.subscription_id = ${subscriptionId}::uuid AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+           AND ${SQL_NOT_PENDING_IN_PLACE})
       SELECT count(*) FILTER (WHERE NOT being_taken_back AND (last_day IS NULL OR last_day > ${days.renewalOn}::date))::int
                AS held_past_renewal,
              COALESCE(array_agg(id::text ORDER BY valid_from, id) FILTER (
@@ -111,6 +119,7 @@ export class SubscriptionRenewalSeatRepo {
 
     return {
       heldPastRenewal: row.held_past_renewal,
+      emergencySeats: 0,
       endingAssignmentIds: row.ending_ids,
       activeSeatsToday: row.active_today,
     };
@@ -132,7 +141,8 @@ export class SubscriptionRenewalSeatRepo {
                         WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND r.withdrawn_at IS NULL
                           AND t.status::text = ANY(${LIVE_REVOCATION_STATES}::text[])) AS being_taken_back
           FROM license_assignments a
-         WHERE a.subscription_id = ${subscriptionId}::uuid AND a.failed_at IS NULL AND a.cancelled_at IS NULL)
+         WHERE a.subscription_id = ${subscriptionId}::uuid AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+           AND ${SQL_NOT_PENDING_IN_PLACE})
       SELECT plan_id,
              count(*) FILTER (WHERE NOT being_taken_back AND (last_day IS NULL OR last_day > ${days.renewalOn}::date))::int
                AS held_past_renewal,
@@ -148,6 +158,7 @@ export class SubscriptionRenewalSeatRepo {
         row.plan_id,
         {
           heldPastRenewal: row.held_past_renewal,
+          emergencySeats: 0,
           endingAssignmentIds: row.ending_ids,
           activeSeatsToday: row.active_today,
         },

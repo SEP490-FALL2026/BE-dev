@@ -1,7 +1,7 @@
 # SPEC 0.10 — Đợt 2: bỏ ân hạn điều chuyển / nghỉ việc + thu hồi đúng hạn (nhánh A `feat/d2a-bo-an-han`, nhánh B `feat/d2b-thu-hoi`)
 
 > 15/12/2026. **0.10** = 0.9 + reviewer đọc riêng §13 + D15-17: **§14 thắng mọi mục (kể cả §13)**. **0.9** = 0.8 + EGM gọn 3 reviewer + D15-13 → D15-16: **§13 thắng mọi mục khác khi khác nhau**. **0.8** = 0.7 + điều phối tự review trên code (D14-39 hệ thống hủy tác vụ cấp, D14-40 seed). **0.7** = 0.6 sau EGM đầy đủ (8 reviewer Sonnet, báo cáo `D:/FPT/FALL2026/.dev/docs/egm-2026-12-14/d2-0.6/`) và lựa chọn Owner D14-28 → D14-33.
-> Đối chiếu `origin/dev` `9b8f6abfa` + VPS chỉ đọc 14/12. Quyết định: [DECISIONS](../../coordinator/2026-12-13/DECISIONS.md) (tóm tắt §11). Ảnh hưởng:
+> Đối chiếu `origin/dev` `9b8f6abfa` + VPS chỉ đọc 14/12. Quyết định: [DECISIONS](../../decisions/2026-12-13/DECISIONS.md) (tóm tắt §11). Ảnh hưởng:
 > [`IMPACT.md`](../../audits/bo-an-han-2026-12-14/IMPACT.md) (tham khảo, **không** phải danh sách tệp — danh sách tệp ở PLAN).
 > **Đọc kèm bắt buộc:** [`SPEC-0.5.md`](SPEC-0.5.md), [`PLAN-0.5.md`](PLAN-0.5.md) (bản đóng băng) cho các mục ghi "0.5 §x". **Khi 0.7 và 0.5 khác nhau, 0.7 thắng**; mọi chỗ 0.5 nói
 > ân hạn điều chuyển, FB-21/22 "hai ngày", `TRANSFER_GRACE`, migration backfill `…5000` là **đã bỏ**. Quy trình kiểm / MUT / CI: [SPEC Đợt 1 bản 1.7 §8](../d1-so-lieu-2026-12-12/SPEC.md).

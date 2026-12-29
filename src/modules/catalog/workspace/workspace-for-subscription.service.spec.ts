@@ -39,7 +39,7 @@ describe('WorkspaceForSubscriptionService', () => {
     } as unknown as WorkspaceViewService;
 
     return {
-      service: new WorkspaceForSubscriptionService(repo, audit, views),
+      service: new WorkspaceForSubscriptionService(repo, audit, views, {} as never),
       repo: repo as unknown as Record<string, jest.Mock>,
       audit: audit as unknown as { record: jest.Mock },
       views: views as unknown as Record<string, jest.Mock>,

@@ -23,6 +23,7 @@ function setup(today = '2027-01-01') {
     businessToday: jest.fn().mockResolvedValue(today),
   };
   const audit = { record: jest.fn().mockResolvedValue(undefined) };
+  const completedListeners = { emit: jest.fn().mockResolvedValue(undefined) };
   const runner = { run: jest.fn((work: (t: unknown) => Promise<unknown>) => work(tx)) };
   const service = new YearStartCommitmentsService(
     runner as never,
@@ -30,9 +31,10 @@ function setup(today = '2027-01-01') {
     batches as never,
     organization as never,
     audit as never,
+    completedListeners as never,
   );
 
-  return { service, repo, batches, audit };
+  return { service, repo, batches, audit, completedListeners };
 }
 
 describe('YearStartCommitmentsService (BR-MF1-09e: one pass of 01/01 for a year)', () => {

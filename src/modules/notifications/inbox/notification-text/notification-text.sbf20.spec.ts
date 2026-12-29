@@ -25,8 +25,8 @@ describe('the point of adjustment of a subscription (SUBSCRIPTION_RENEWAL_ALERT)
     ['ANNUAL', 'gói năm', 'annual'],
   ])('tells the IT Admin the next period of a %s commitment needs the seats', (commitment, vi, en) => {
     expect(render('SUBSCRIPTION_RENEWAL_ALERT', { ...point, commitment }, 'vi')).toEqual({
-      title: 'Thuê bao tới điểm điều chỉnh',
-      message: `Thuê bao Figma Pro đã tới điểm điều chỉnh của kỳ ${vi}: kỳ sau cần 12 seat, bắt đầu 08/12/2026. Vui lòng làm với nhà cung cấp và ghi kết quả trước 01/12/2026.`,
+      title: 'Thuê bao đến mốc điều chỉnh số seat',
+      message: `Thuê bao Figma Pro đã đến mốc điều chỉnh của kỳ ${vi}: kỳ sau cần 12 seat, bắt đầu 08/12/2026. Vui lòng làm với nhà cung cấp và ghi kết quả trước 01/12/2026.`,
     });
     expect(render('SUBSCRIPTION_RENEWAL_ALERT', { ...point, commitment }, 'en').message).toBe(
       `Subscription Figma Pro reached the adjustment point of its ${en} period: the next period needs 12 seats from 08 Dec 2026. Please settle it with the vendor and record the outcome before 01 Dec 2026.`,
@@ -61,7 +61,7 @@ describe('the red alert and the seats a monthly plan keeps', () => {
   it('tells of a plan by the year with no outcome near its deadline', () => {
     const params = { subscriptionId: SUB, baseDate: '2026-12-01', renewalOn: '2026-12-08', seatsNeeded: 12 };
     expect(render('SUBSCRIPTION_RENEWAL_RED_ALERT', params, 'vi')).toEqual({
-      title: 'Cảnh báo đỏ: thuê bao chưa ghi kết quả điều chỉnh',
+      title: 'Cảnh báo khẩn: thuê bao chưa ghi kết quả điều chỉnh',
       message:
         'Còn ít ngày tới hạn 01/12/2026 mà thuê bao Figma Pro chưa có kết quả điều chỉnh. Kỳ sau cần 12 seat, bắt đầu 08/12/2026.',
     });

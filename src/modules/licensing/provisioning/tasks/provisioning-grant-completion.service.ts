@@ -1,11 +1,12 @@
 import { ProvisioningEvidenceFilesService } from '../evidence-files/provisioning-evidence-files.service';
 import { Injectable } from '@nestjs/common';
-import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { readSqlState, type DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
-import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { AssignmentService } from '../../assignment/assignment.service';
 import { LicenseKeyAssignmentService } from '../../license-key/license-key-assignment.service';
+import { ProvisioningSwitchSourceChangedError } from '../../public/licensing.errors';
 import { GrantRequestGateHook } from '../../public/licensing.extension-points';
+import type { InPlaceSwitchFacts } from '../../public/licensing.types';
 import { SharedPoolService } from '../../shared-pool/shared-pool.service';
 import type { K1ChecklistClaim } from '../k1-checklist/provisioning-k1-checklist.policy';
 import { ProvisioningK1Checklist } from '../k1-checklist/provisioning-k1-checklist.service';
@@ -13,6 +14,7 @@ import { ProvisioningK1ChecklistError, ProvisioningKeyError } from '../provision
 import { assertKeyFits } from '../provisioning.policy';
 import { ProvisioningTaskRepo } from '../provisioning-task.repo';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
+import { InPlaceSwitchCompletion } from './in-place-switch-completion.service';
 
 interface GrantCompletionInput {
   evidence: string | null;
@@ -34,7 +36,7 @@ interface GrantCompletionInput {
 export class ProvisioningGrantCompletion {
   constructor(
     private readonly repo: ProvisioningTaskRepo,
-    private readonly organizationReads: OrganizationReadApi,
+    private readonly inPlace: InPlaceSwitchCompletion,
     private readonly gate: GrantRequestGateHook,
     private readonly sharedPool: SharedPoolService,
     private readonly assignments: AssignmentService,
@@ -80,6 +82,9 @@ export class ProvisioningGrantCompletion {
 
       return evidenceDocumentIds;
     }
+    const source = await this.inPlace.readSource(tx, task);
+    const prepared =
+      source !== null ? await this.prepareInPlace(tx, actor, { task, now, organizationId, source }) : null;
     const provisioningType = await this.sharedPool.provisioningTypeOf(tx, task.assignment.planId);
     assertKeyFits(provisioningType, input.licenseKeyId);
     // A K1 grant keeps its checklist first; the evidence it stands on is the one of the checklist, or the one beside it.
@@ -91,26 +96,89 @@ export class ProvisioningGrantCompletion {
     if (checklist) await this.checklists.record(tx, task.id, checklist);
     await this.repo.markCompleted(tx, task.id, actor.appUserId, checklist?.evidence ?? input.evidence, now);
 
-    const completedOn = await this.organizationReads.businessToday(now, tx);
-    const keyMeta = await this.assignKeyForGrant(tx, actor, {
+    const completedOn = prepared ? prepared.completedOn : await this.inPlace.businessToday(now, tx);
+    await this.finishGrant(tx, actor, {
       task,
       organizationId,
       provisioningType,
       completedOn,
       licenseKeyId: input.licenseKeyId,
+      sourceAssignmentId: source?.assignmentId ?? null,
+      inPlaceSwitch: prepared?.inPlaceSwitch ?? null,
     });
-    if (provisioningType === 'K4' && task.purchase === null && keyMeta?.licenseLotId) {
+    return evidenceDocumentIds;
+  }
+
+  private async finishGrant(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: {
+      task: ProvisioningTaskRecord;
+      organizationId: string;
+      provisioningType: Awaited<ReturnType<SharedPoolService['provisioningTypeOf']>>;
+      completedOn: string;
+      licenseKeyId: string | undefined;
+      sourceAssignmentId: string | null;
+      inPlaceSwitch: InPlaceSwitchFacts | null;
+    },
+  ): Promise<void> {
+    const keyMeta = await this.assignKeyForGrant(tx, actor, {
+      task: input.task,
+      organizationId: input.organizationId,
+      provisioningType: input.provisioningType,
+      completedOn: input.completedOn,
+      licenseKeyId: input.licenseKeyId,
+    });
+    if (input.provisioningType === 'K4' && input.task.purchase === null && keyMeta?.licenseLotId) {
       await this.sharedPool.assertK4LotGrantable(tx, {
-        planId: task.assignment.planId,
+        planId: input.task.assignment.planId,
         lotId: keyMeta.licenseLotId,
-        requestId: task.requestId,
+        requestId: input.task.requestId,
         afterKeyAssigned: true,
       });
     }
-    const granted = await this.assignments.recordGranted(tx, task.assignmentId, completedOn);
-    await this.notifyGrantedOutcome(tx, { task, provisioningType, completedOn, granted, keyMeta });
+    const granted = await this.recordGranted(tx, input.task.assignmentId, input.completedOn, input.sourceAssignmentId);
+    await this.notifyGrantedOutcome(tx, {
+      task: input.task,
+      provisioningType: input.provisioningType,
+      completedOn: input.completedOn,
+      granted,
+      keyMeta,
+      inPlaceSwitch: input.inPlaceSwitch,
+    });
     if (keyMeta && !keyMeta.costBorne) await this.keys.markCostBorne(tx, keyMeta.licenseKeyId);
-    return evidenceDocumentIds;
+  }
+
+  private async prepareInPlace(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: {
+      task: ProvisioningTaskRecord;
+      now: Date;
+      organizationId: string;
+      source: NonNullable<Awaited<ReturnType<InPlaceSwitchCompletion['readSource']>>>;
+    },
+  ) {
+    if (input.task.requestId === null) throw new Error('In-place plan switch grant task has no requestId');
+    const requestId = input.task.requestId;
+    const lockedRequestIds = await this.gate.get().lockForInPlaceCompletion(tx, { requestId, source: input.source });
+    const prepared = await this.inPlace.prepare(tx, actor, { ...input, requestId });
+    if (prepared.inPlaceSwitch !== null) {
+      await this.gate.get().confirmInPlaceScope(tx, { requestId, source: input.source, lockedRequestIds });
+    }
+
+    return prepared;
+  }
+
+  private async recordGranted(tx: DbTx, assignmentId: string, completedOn: string, inPlaceSourceId: string | null) {
+    try {
+      return await this.assignments.recordGranted(tx, assignmentId, completedOn);
+    } catch (error) {
+      if (inPlaceSourceId !== null && readSqlState(error) === '23P01') {
+        throw new ProvisioningSwitchSourceChangedError(inPlaceSourceId, 'SUPERSEDED');
+      }
+      throw error;
+    }
   }
 
   private async notifyGrantedOutcome(
@@ -121,9 +189,10 @@ export class ProvisioningGrantCompletion {
       completedOn: string;
       granted: { effectiveFrom: string; expectedEndDate: string | null };
       keyMeta: { licenseKeyId: string; licenseLotId: string | null; costBorne: boolean } | null;
+      inPlaceSwitch: InPlaceSwitchFacts | null;
     },
   ): Promise<void> {
-    const { task, provisioningType, completedOn, granted, keyMeta } = params;
+    const { task, provisioningType, completedOn, granted, keyMeta, inPlaceSwitch } = params;
     if (task.requestId === null) return;
     // From the pool means taken from a free seat or key: a K2 or K4 grant with nothing bought for it (`BR-MF1-09c`).
     const fromPool = (provisioningType === 'K2' || provisioningType === 'K4') && task.purchase === null;
@@ -135,6 +204,7 @@ export class ProvisioningGrantCompletion {
       assignmentId: task.assignmentId,
       effectiveFrom: granted.effectiveFrom,
       expectedEndDate: granted.expectedEndDate,
+      ...(inPlaceSwitch ? { inPlaceSwitch } : {}),
       ...(keyMeta
         ? {
             licenseLotId: keyMeta.licenseLotId,

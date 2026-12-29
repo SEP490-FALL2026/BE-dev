@@ -88,3 +88,17 @@ export class InvoiceDiscrepancyReferralListeners extends Listeners<InvoiceDiscre
     super('requests.invoice-discrepancy-referral');
   }
 }
+
+/** Emitted in the final transaction of the 01/01 commitment pass after marking the year completed (`SPEC-S 2.0 §5.10`). */
+export interface YearStartPassCompleted {
+  organizationId: string;
+  year: number;
+  now: Date;
+}
+
+@Injectable()
+export class YearStartPassCompletedListeners extends Listeners<YearStartPassCompleted, DbTx> {
+  constructor() {
+    super('requests.year-start-pass-completed');
+  }
+}

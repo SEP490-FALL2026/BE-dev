@@ -2,6 +2,12 @@ import type { AuditActionEntry } from './audit-action-catalog.types';
 
 export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   {
+    action: 'ROLE_RIGHT.GRANTED',
+    label: 'Ghi quyền theo vai',
+    module: 'licensing',
+    resourceTypes: ['LicenseAssignment'],
+  },
+  {
     action: 'DEPARTMENT_SOFTWARE.ENTRY_ADDED',
     label: 'Thêm phần mềm vào danh mục phòng ban',
     module: 'licensing',
@@ -45,7 +51,7 @@ export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'DEVICE_ACTIVATION.OPENED',
-    label: 'Mở đầu việc kích hoạt trên thiết bị',
+    label: 'Tạo việc kích hoạt trên thiết bị',
     module: 'licensing',
     resourceTypes: ['DeviceActivation'],
   },
@@ -106,7 +112,7 @@ export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'LICENSE_ASSIGNMENT.RENEWAL_WINDOW_OPENED',
-    label: 'Mở cửa sổ gia hạn phân bổ bản quyền',
+    label: 'Bắt đầu thời gian được gửi yêu cầu gia hạn',
     module: 'licensing',
     resourceTypes: ['LicenseAssignment'],
   },
@@ -226,7 +232,7 @@ export const LICENSING_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'PROVISIONING_TASK.REVOCATION_OPENED',
-    label: 'Mở tác vụ thu hồi bản quyền',
+    label: 'Tạo tác vụ thu hồi bản quyền',
     module: 'licensing',
     resourceTypes: ['ProvisioningTask'],
   },

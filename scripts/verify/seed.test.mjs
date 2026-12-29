@@ -235,3 +235,29 @@ test('password refusal precedes any dump; readiness timeout stops services; appl
   assert(lines(timeout).at(-1).includes('stop api worker'));
   assert.equal(world().run(['--continue'], { FAKE_APPLY_CODE: '4' }).status, 4);
 });
+test('VD-5: empty database recreates api and worker, waits for ready, then applies without dump or DROP', () => {
+  const h = world({ allowReset: false, checkCode: 0, check: 'STATE\tEMPTY' });
+  const result = h.run([]);
+  assert.equal(result.status, 0, result.stderr);
+  const actual = lines(h);
+  let previous = -1;
+  for (const step of ['up -d --force-recreate api worker', 'exec -T api node -e', 'seed apply']) {
+    const at = actual.findIndex((line) => line.includes(step));
+    assert(at > previous, step);
+    previous = at;
+  }
+  assert(!actual.some((line) => line.includes('pg_dump') || line.includes('DROP DATABASE')));
+  const reports = readdirSync(join(h.app, 'seed-reports'));
+  assert.equal(reports.length, 1);
+  assert.match(readFileSync(join(h.app, 'seed-reports', reports[0]), 'utf8'), /phase ready\n/);
+});
+test('VD-6: empty database exits 1 without calling seed apply when API never becomes ready', () => {
+  const h = world({ allowReset: false, checkCode: 0, check: 'STATE\tEMPTY' });
+  const result = h.run(['--ready-timeout', '1'], { FAKE_READY: '0' });
+  assert.equal(result.status, 1);
+  const actual = lines(h);
+  assert(actual.some((line) => line.includes('up -d --force-recreate api worker')));
+  assert(
+    !actual.some((line) => line.includes('seed apply') || line.includes('pg_dump') || line.includes('DROP DATABASE')),
+  );
+});

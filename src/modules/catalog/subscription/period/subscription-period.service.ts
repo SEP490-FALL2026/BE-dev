@@ -255,7 +255,7 @@ export class SubscriptionPeriodService {
    */
   async recordNext(tx: DbTx, actor: PeriodAuditActor, input: NextPeriodInput): Promise<RenewalPeriodFacts> {
     const previous = await this.requireRenewablePrevious(tx, input);
-    const oldLines = await this.periodLines.linesOf(previous.id, tx);
+    const oldLines = await this.periodLines.lockLinesOf(tx, previous.id);
     const plan = await this.lockPlansOfPeriod(tx, previous, oldLines);
     const state = this.buildNextState(previous, input);
     this.assertNextPeriod(plan, state, input.billingCycle, previous);
@@ -285,7 +285,16 @@ export class SubscriptionPeriodService {
       isPrimaryForPlan: takesPrimary,
       status,
     });
-    await this.recordNextLinesAndAudit(tx, organization.id, created, previous, linePricing.resolved, input, actor);
+    await this.recordNextLinesAndAudit(
+      tx,
+      organization.id,
+      created,
+      previous,
+      linePricing.resolved,
+      input,
+      actor,
+      oldLines.map((line) => line.id),
+    );
 
     return (await this.withSuccessors([created], tx))[0];
   }
@@ -332,9 +341,10 @@ export class SubscriptionPeriodService {
     resolved: readonly { oldLine: SubscriptionLineRecord; quantity: number; monthlyUnitPriceMinor: bigint }[],
     input: NextPeriodInput,
     actor: PeriodAuditActor,
+    previousLineIds: readonly string[],
   ): Promise<void> {
     const recordedByEmployeeId = input.recordedByEmployeeId ?? ('employeeId' in actor ? actor.employeeId : null);
-    await this.periodLines.createRenewedLines(tx, {
+    const nextLines = await this.periodLines.createRenewedLines(tx, {
       organizationId,
       nextSubscriptionId: created.id,
       workspaceId: previous.workspace?.id ?? null,
@@ -344,6 +354,14 @@ export class SubscriptionPeriodService {
       recordedByEmployeeId,
       resolved,
     });
+    if (previousLineIds.length > 0)
+      await this.periodLines.carryEmergencySeats(tx, {
+        previousLineIds,
+        nextStatus: created.status,
+        nextLines,
+        startDate: input.startDate,
+        carrySeats: input.carrySeats,
+      });
     await this.audit.record(
       tx,
       catalogAuditEvent(actor, organizationId, 'SUBSCRIPTION.RENEWED', 'Subscription', created.id, null, {

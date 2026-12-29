@@ -5,7 +5,7 @@
 > Mapping CLAUDE.md: loại việc "Review trước khi Owner duyệt" ⟹ `code-review-and-quality`; không gọi agent con.
 >
 > **Đã đọc:** `v2/ERRATA-2.3.md`, `v2/PROMPT-TV-BAO.md`, `v2/PROMPT-TV-OWNER.md`, `v2/REVIEW-SPEC-2.2-opus.md` (toàn bộ), các đoạn liên quan của `SPEC-2.2.md`, `PLAN-2.2.md`,
-> `PROMPT-TV-{A-bao,B,C,S}.md`, `coordinator/2026-12-04b/DECISIONS.md` (mục "Tool-vendor lượt 2"), `packages/invoice-period-2026-12-04/{PLAN,PROMPT-CHAT-A/B/C}.md` (L5B, DB), log `NOTE MD/logs-invoice-chat-C.txt`.
+> `PROMPT-TV-{A-bao,B,C,S}.md`, `decisions/2026-12-04b/DECISIONS.md` (mục "Tool-vendor lượt 2"), `packages/invoice-period-2026-12-04/{PLAN,PROMPT-CHAT-A/B/C}.md` (L5B, DB), log `NOTE MD/logs-invoice-chat-C.txt`.
 > Code: worktree `coord-1204` (= `origin/dev`, HEAD `a27783917`). Chỉ đọc; không chạy test/seed/CI; không commit. File duy nhất ghi: file này.
 
 ---

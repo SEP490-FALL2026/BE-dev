@@ -1,0 +1,22 @@
+# Codex (gpt-6.2-sol, high, chỉ đọc) — readiness xác nhận hẹp — SPEC-S 2.0.7 trên `8e28d5dc8` — 21/12/2026 — NGUYÊN VĂN
+
+Đã dùng persona EGM Implementation Readiness, `implementation-readiness-standard` và `verification-before-completion`. Đối chiếu phần thay đổi của SPEC 2.0.7 với mã tại SHA `8e28d5dc84ff8fbadf7216946224b2b8c3cc7b8e`.
+
+| Mục | Xác nhận | Bằng chứng |
+|---|---|---|
+| **(d) Ghi kỳ kế hồi tố / carry** | **ĐÃ** | Ca (i) lưu `ended_on` trong giao dịch hoàn tất. Truy vấn nhận diện theo tổ chức và ngày đã lưu, nên việc carry đổi `L.valid_until` hoặc thêm hàng kế nhiệm không làm mất lần đổi. `SPEC-S-2.0.md:148,287`, `assignment-carry.repo.ts:29–44`. |
+| **(e) Vị trí test** | **ĐÃ** | VD-39/41 cùng ở `test/integration/requests/year-start-in-place-switch.integration-spec.ts`. VD-42 ở `src/modules/requests/grant/in-place-switch-year-start.listener.spec.ts`. Bảng VD, tiêu đề S3 và allowlist thống nhất. `SPEC-S-2.0.md:377–379,462–464`, `PROMPT-NEON-S-2.0.md:17–21`. |
+| **1. Migration và khôi phục deploy** | **CHƯA** | DDL viết được trong migration đã chỉ định, tên và thứ tự đạt DB-15. Repo có mẫu Prisma ánh xạ `date`, `timestamptz` và FK `RESTRICT` với `onUpdate: NoAction`. Khôi phục dùng chung dạng dữ liệu là đủ vì mỗi dấu vết trỏ tới `N` thuộc tập đã đếm. S1 còn vướng allowlist schema, gate ownership và quyền runtime. `SPEC-S-2.0.md:64,74,79–84,446–450`, `merged-migrations.txt:375`, `migration-order.gate-spec.ts:12–35`, `licensing.prisma:723–735`, `ci.yml:166–167`, `migration-preflight.repo.ts:78–95`, `recovery-target.policy.ts:106–117`. |
+| **2. Ghi dấu vết và thứ tự khóa** | **CHƯA** | Luồng giữ khóa tác vụ, `L` và `N` trước khi chèn. FK tới `organizations` có thể chờ nếu `CostCenterDirectionApi.activate` đang giữ `FOR UPDATE`. Đường `activate` chỉ ghi activation và audit sau khi giữ khóa, nên đối chiếu tĩnh chưa chỉ ra vòng chờ. Allowlist S2 còn thiếu tên method mới. `SPEC-S-2.0.md:126,136,148,153,454,468`, `provisioning-task-frame.service.ts:77–96`, `assignment.repo.ts:234–239`, `cost-center-direction.repo.ts:44–48`, `cost-center-direction.api.ts:32–65`. |
+| **3. Nhận diện ở §5.10** | **ĐÃ** | Ca (ii) không có dấu vết. Nếu giao dịch hoàn tất rollback, dấu vết cũng rollback. Khi đọc lại quyền nguồn, `rightChainsOf` đi ngược theo predecessor nên successor mới của `L` không đổi nguồn dùng để tính phạm vi hoàn. `SPEC-S-2.0.md:144–153,287`, `revocation-view.service.ts:150–164`, `assignment-chain.repo.ts:26–45,89–102`. |
+| **4. VD-41 và MUT-21** | **CHƯA** | VD-41(a) và MUT-21 ghim đúng assertion đầu: thêm riêng lệnh chèn ở ca (ii) làm kiểm tra vắng dấu vết thất bại. VD-41(b) dựng được nhưng còn thiếu dữ kiện để tái hiện đúng ca hồi tố và giữ cùng một kỳ vọng tiền. `SPEC-S-2.0.md:145,148,378,435`, `open-grant-task.repo.ts:199–223`, `year-start-commitments.policy.ts:211–230`. |
+
+| Lỗi mới | Việc cần chốt trước khi giao |
+|---|---|
+| **Required: S1 thiếu tệp bắt buộc** | Bổ sung `prisma/models/organization.prisma` để khai báo quan hệ ngược và `test/gates/architecture-boundaries.gate-spec.ts` để đăng ký `LicenseAssignmentInPlaceSwitch` cho `licensing`. Với bảng chỉ chèn, H7 yêu cầu thêm ngoại lệ `SELECT, INSERT` trong `src/infrastructure/database/database-role-judgement.ts`. Cả ba tệp đều nằm ngoài allowlist S1 hiện tại. `SPEC-S-2.0.md:74,446–450`, `organization.prisma:77–82`, `architecture-boundaries.gate-spec.ts:662–666`, `database-business.md:59–63`, `database-role-judgement.ts:169–176`. |
+| **Required: Ranh giới sửa `AssignmentRepo` mâu thuẫn** | §5.2 giao `recordInPlaceSwitch`, nhưng §11 giới hạn sửa `assignment.repo.ts` ở các hàm đã liệt kê và danh sách S2 thiếu method này. Ghi rõ method trong allowlist S2. `SPEC-S-2.0.md:148,454,468`, `PROMPT-NEON-S-2.0.md:17,53`. |
+| **Required: VD-41(b) thiếu mốc ngày của fixture** | Ghim đúng dữ kiện của ca hồi tố đã báo: kỳ kế bắt đầu 03/01, hàng carry kết thúc 05/01, `L.valid_until` lùi về 03/01. Hàng carry là bản lô đầu năm dùng để tính số giữ, nên ngày kết thúc của hàng này chi phối assertion tiền. Chỉ chèn successor còn bỏ lọt hồi quy nếu truy vấn tái dùng điều kiện `L.valid_until = ended_on`. `34-readiness-confirm-s2.0.6-codex-sol.md:15`, `SPEC-S-2.0.md:378`, `assignment-carry.repo.ts:29–44`, `open-grant-task.repo.ts:210–223`. |
+
+Kiểm chứng ở mức đọc mã và đối chiếu gate. Chưa chạy PostgreSQL, `prisma migrate diff`, VD/MUT hoặc lịch hai kết nối.
+
+**CHƯA SẴN SÀNG cho Neon bắt đầu.**

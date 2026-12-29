@@ -8,7 +8,7 @@
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Phiên bản        | **SPEC 2.2** — thay SPEC 2.1 (`v2/SPEC-2.1.md`, giữ làm lịch sử) và SPEC 2.0. Áp `v2/REVIEW-SPEC-2.1-opus.md` (R-1…R-26) — bảng cuối file. Kế hoạch: `v2/PLAN-2.2.md`; đổi 2.0 ⟹ 2.1: `v2/CHANGES-2.1.md` |
 | Code đã đọc      | BE `origin/main` `86d075778` (= `origin/dev` cho mọi module của gói). Tool `Tool-SEP` `main` `7a436aa`                                                                                                    |
-| Quyết định Owner | `coordinator/2026-12-04b/DECISIONS.md` toàn bộ; mục "SPEC 2.1 tool-vendor — câu Owner" (dòng 248-259) thắng mọi mục trước khi mâu thuẫn                                                                   |
+| Quyết định Owner | `decisions/2026-12-04b/DECISIONS.md` toàn bộ; mục "SPEC 2.1 tool-vendor — câu Owner" (dòng 248-259) thắng mọi mục trước khi mâu thuẫn                                                                   |
 | Báo cáo đầu vào  | `v2/VERIFY-BUSINESS.md`, `v2/AUDIT-TOOL-DATA.md`, `v2/FLOWS-WALKTHROUGH.md`, `v2/REVIEW-READINESS-opus.md`, `v2/REVIEW-SPEC-2.1-opus.md`                                                                  |
 | Gói song song    | Hóa đơn từng kỳ (`docs/reviews/packages/invoice-period-2026-12-04/SPEC.md`, `PLAN.md` 1.3a). Vùng cấm, file chung, thứ tự merge ở PLAN 2.2                                                                         |
 

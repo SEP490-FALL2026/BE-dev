@@ -63,7 +63,7 @@ export const REQUEST_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
   },
   {
     action: 'ACCESS_REQUEST.LINES_ROUTED',
-    label: 'Định tuyến các dòng chi tiết của yêu cầu nhóm',
+    label: 'Phân luồng duyệt các dòng của yêu cầu nhóm',
     module: 'requests',
     resourceTypes: ['ACCESS_REQUEST'],
   },

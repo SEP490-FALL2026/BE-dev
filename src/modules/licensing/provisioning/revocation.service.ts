@@ -17,6 +17,7 @@ import {
 import { assertRevocable, assertRevocationSource, isOpenAssignment } from './revocation.policy';
 import { assertTiming, dueOnOfSource, hasStandardDeadline, type RevocationTiming } from './revocation-open.policy';
 import { ProvisioningTaskFrame } from './provisioning-task-frame.service';
+import { isPendingInPlace } from '../assignment/assignment.policy';
 import { RevocationOpeningQuery } from './revocation-opening-query/provisioning-revocation-opening-query.service';
 import { RevocationRecorder } from './revocation-recorder.service';
 import { RevocationTaskFactory } from './revocation-open/provisioning-revocation-open.service';
@@ -77,7 +78,7 @@ export class RevocationService {
     if (!plan) throw new SeatTargetNotFoundError('PLAN');
     assertRevocable({
       kind: assignment.kind,
-      open: isOpenAssignment(assignment),
+      open: isOpenAssignment(assignment) && !isPendingInPlace(assignment),
       provisioningType: plan.provisioningType,
     });
     const selfExecuted = await this.selfExecuted(actor, assignment.employeeId);

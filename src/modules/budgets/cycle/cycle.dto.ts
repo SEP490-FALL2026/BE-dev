@@ -38,7 +38,9 @@ export const cycleYearParamSchema = z.strictObject({ year: z.coerce.number().int
 /** A cycle with its figures: what Finance entered and where it stands. */
 export const cycleSchema = z.strictObject({
   year: z.number().int(),
-  submissionDeadline: responseBusinessDate,
+  submissionDeadline: responseBusinessDate.meta({
+    description: 'Hạn chót nộp đề xuất (ngày cuối được nộp; kỳ khóa nhận từ ngày hôm sau).',
+  }),
   decisionDeadline: responseBusinessDate,
   annualCeiling: moneyView,
   sharedPoolReserve: moneyView.nullable(),
@@ -60,7 +62,7 @@ export const cycleSchema = z.strictObject({
   }),
   available: moneyView.meta({
     description:
-      'The annual ceiling less sharedPoolReserveEffective: what the budgets of the departments may add up to (checked when a version is sent); below nothing is shown as zero.',
+      'Tổng ngân sách được chia cho các phòng ban cộng lại: Trần trừ dự phòng hiệu lực, không nhỏ hơn 0; không chia sẵn cho từng phòng.',
   }),
   priorities: z.string().nullable(),
   /** `DRAFT` until Finance opens it; `OPEN` through the day of the submission deadline; `LOCKED` after it, for good. */
@@ -68,7 +70,7 @@ export const cycleSchema = z.strictObject({
   openedAt: z.iso
     .datetime()
     .nullable()
-    .meta({ description: 'When Finance opened the cycle; null while it is a draft.' }),
+    .meta({ description: 'Thời điểm Finance mở kỳ — từ đây các phòng bắt đầu nộp đề xuất.' }),
 });
 
 /** A cycle in the list: the same without the priorities, which are free text of up to 2,000 characters and are read with the cycle. */
@@ -189,25 +191,31 @@ const poolSoftwareView = z.strictObject({
   seatsIdle: z
     .number()
     .int()
-    .meta({ description: 'Bought and not held: the seats of the plan, each at the price of its own line.' }),
+    .meta({ description: 'Seats of the plan left after personal rights and emergency occupancy.' }),
+  seatsEmergency: z.number().int(),
+  emergencyAnnualCost: moneyView.nullable().meta({
+    description: 'The part of estimatedAnnualCost for emergency seats; null when the price is unknown.',
+  }),
   monthlyUnitPrice: moneyView.nullable(),
   monthsRunning: z.number().int().min(0).max(12),
   estimatedAnnualCost: moneyView.nullable().meta({
-    description: 'Seats idle × monthly price × months running; null when the price is not known.',
+    description: '(Idle seats + emergency seats) × monthly price × months running; null when the price is unknown.',
   }),
 });
 /** The idle seats of the shared pool (`QĐ-103k`): a line of the company, in no department, that Finance reads to set the pool reserve. */
 const sharedPoolLineView = z.strictObject({
   line: z.literal('SHARED_POOL_UNALLOCATED'),
   estimatedAnnualCost: moneyView,
+  emergencyAnnualCost: moneyView.meta({ description: 'The known part of estimatedAnnualCost for emergency seats.' }),
   hasUnknownCost: z.boolean(),
   seatsIdle: z.number().int(),
+  seatsEmergency: z.number().int(),
   softwareTotal: z.number().int().meta({
-    description: 'How many rows there are in all: a row for each (subscription, plan) with idle seats.',
+    description: 'How many rows there are in all: a row for each (subscription, plan) with idle or emergency seats.',
   }),
   software: z.array(poolSoftwareView).max(50).meta({
     description:
-      'One row for each (subscription, plan) of a K2/K4 period with idle seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are.',
+      'One row for each (subscription, plan) of a K2/K4 period with idle or emergency seats, by subscription id: at most 50 are listed; softwareTotal says how many rows there are.',
   }),
 });
 /** What runs today, department by department, and what it is estimated to cost over the year (`FR-5.15`, `R-I03`). */

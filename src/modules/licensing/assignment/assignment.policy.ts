@@ -35,9 +35,17 @@ export function effectiveFromLabel(basis: AssignmentDateBasis, effectiveFrom: Bu
  * granted: `grantedOn` is empty for it, and the label says what is known.
  */
 export function toAssignmentView(record: AssignmentRecord): AssignmentView {
+  const { switchSourceAssignmentId, ...rest } = record;
+  const grantedOn =
+    switchSourceAssignmentId !== null
+      ? record.grantedOn
+      : record.effectiveFromBasis === 'ACTUAL'
+        ? record.effectiveFrom
+        : null;
+
   return {
-    ...record,
-    grantedOn: record.effectiveFromBasis === 'ACTUAL' ? record.effectiveFrom : null,
+    ...rest,
+    grantedOn,
     effectiveFromLabel: effectiveFromLabel(record.effectiveFromBasis, record.effectiveFrom),
   };
 }
@@ -73,6 +81,15 @@ export interface CarriableSeat {
   validFrom: BusinessDate;
   validUntil: BusinessDate | null;
   expectedEndDate: BusinessDate | null;
+  switchSourceAssignmentId?: string | null;
+  grantedOn?: BusinessDate | null;
+}
+
+export function carryStartOf(
+  seat: Pick<CarriableSeat, 'switchSourceAssignmentId' | 'grantedOn'>,
+  startDate: BusinessDate,
+): BusinessDate {
+  return seat.switchSourceAssignmentId && seat.grantedOn && seat.grantedOn > startDate ? seat.grantedOn : startDate;
 }
 
 /**
@@ -81,12 +98,14 @@ export interface CarriableSeat {
  * seats held when a renewal is recorded and for a seat granted after it was.
  */
 export function seatsToCarry<T extends CarriableSeat>(seats: readonly T[], startDate: BusinessDate): T[] {
-  return seats.filter(
-    (seat) =>
+  return seats.filter((seat) => {
+    const carryStart = carryStartOf(seat, startDate);
+    return (
       seat.validFrom < startDate &&
-      (seat.validUntil === null || seat.validUntil > startDate) &&
-      (seat.expectedEndDate === null || seat.expectedEndDate >= startDate),
-  );
+      (seat.validUntil === null || seat.validUntil > carryStart) &&
+      (seat.expectedEndDate === null || seat.expectedEndDate >= carryStart)
+    );
+  });
 }
 
 /** The days a seat holds, as the rule of its last day reads them. */
@@ -127,4 +146,27 @@ export function nextPeriodStart(
   if (!next || next.status !== 'ACTIVE' || next.startDate === null) return null;
 
   return next.startDate > today ? next.startDate : null;
+}
+
+/**
+ * Why the grant of a seat cannot begin for the beneficiary (`QĐ-77f`, `QĐ-110d`): they have left, or a departure blocks their access
+ * today although they are not marked left yet. A task already being worked is not judged here: it is the IT Admin's to check with the
+ * vendor and close. Null when the grant may begin.
+ */
+export function beneficiaryGrantRefusal(facts: {
+  status: string;
+  accessBlocked: boolean;
+}): 'LEFT' | 'ACCESS_BLOCKED' | null {
+  if (facts.status !== 'ACTIVE') return 'LEFT';
+
+  return facts.accessBlocked ? 'ACCESS_BLOCKED' : null;
+}
+
+/** Whether an assignment record is a pending in-place plan switch row (`SPEC-S 2.0 §5.6`). */
+export function isPendingInPlace(record: {
+  switchSourceAssignmentId: string | null;
+  grantedOn: BusinessDate | null;
+  validUntil: BusinessDate | null;
+}): boolean {
+  return record.switchSourceAssignmentId !== null && record.grantedOn === null && record.validUntil === null;
 }

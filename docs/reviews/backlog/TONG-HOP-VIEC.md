@@ -10,9 +10,71 @@
 >
 > Mốc: hội đồng cho **bảo vệ lần 2 (dự kiến tuần 19–20)**; lý do chính là _số liệu lệch giữa các màn hình_. Hạn nội bộ của nhóm: trước 30/12/2026.
 
+> **Trạng thái 28/12/2026 (chat 42; thắng mọi bảng trạng thái bên dưới).** `main` `0a77c0084` = `dev` `23049291e`.
+>
+> | Đợt | Trạng thái | Còn lại |
+> | --- | --- | --- |
+> | Đ1 → Đ5 | Code xong. Máy chủ đã ở `main`; Tool đã ở `main` của repo Tool-service (`9b06623`) | Owner thử VD-40 với hai tài khoản Codex thật; màn FE của FB-08, 09, 17, 18 |
+> | **Đ6** | Bảo: `int/d6-dev` có G, F1, F2, 5B, #98; các lát khác đang làm, chưa review. Neon bắt đầu | Cả các nợ 160 → 163 (`D28-6` → `D28-9`), cần SPEC trước. **#141 hạn 01/01/2027.** FE đổi màn cùng lượt với nhánh tách API |
+> | **Đ7** | SPEC 0.4 | Seed chạy được năm 2027, CI dưới 25 phút, Test Report FB-28/29, kịch bản demo FB-30, vòng test cuối NEW-07 |
+> | Đ8 | Mô tả API cho FE viết lại 28/12 | FB-01 nộp bài; FB-02, 03 slide; hình và ERD theo `QĐ-155`; nợ 68, 69, 70, 74; cập nhật mô tả API sau Đ6 |
+> | AI | Gói 1 → 3 đã ở `main` | Gói 4 đạt 90 %, Phân tích v5, chấm bộ giữ kín, deploy AI; 111 |
+> | Sau cùng | Chưa làm | Rà soát nghiệp vụ, bảng ca đủ năm luồng, rồi Prompt 4+6 |
+
+> **Trạng thái 27/12/2026 (chat 39, đã thay bằng bảng 28/12).** `dev` `23aef03c1`, `main` `5e2282436` (đã lên VPS 25/12).
+>
+> | Đợt | Trạng thái | Còn lại |
+> | --- | --- | --- |
+> | Đ1 → Đ4, Đ1b, Đ1c, Đ3b | Xong, đã vào `main` | Màn FE của FB-08, 09, 17, 18 |
+> | **Đ5** | Review R1 27/12: **máy chủ 5B đạt**, PR #333. Tool chưa đạt, còn lượt sửa R2 (`PROMPT-DOT-5-FIX-R2.md`) | Merge #333, Bảo gộp vào `int/d6-dev`; Neon sửa R2 rồi review; Owner thử trên máy thật; chạy lại toàn bộ luồng Tool và BE (NEW-03, `D24-45`) |
+> | **Đ6** | Bảo: #141, lát G và #98 (seed) đã ở `int/d6-dev`, lát F đang làm, chưa review. #141 đang sửa lượt R1, **hạn 01/01/2027** | Bảo: F, I1 → I3, L (test, việc vặt), A, C, D, E. Neon vào sau khi xong Đ5: H, I4 → I7, J, B, T. H2 và K chờ AI Gói 4 |
+> | **Đ7** | SPEC 0.2 nháp, hướng seed và CI đã chốt (`D27-16`, `D27-17`): `../packages/d7-seed-ci-2026-12-27/` | Seed dùng được mọi năm (#83, #92, #97, #102, #107; #98 đã làm ở Đ6), CI dưới 25 phút (NEW-10), rồi vòng test cuối NEW-07, Test Report FB-28/29, kịch bản demo FB-30. PLAN chốt sau Đ6 |
+> | Đ8 | `Docs` đồng bộ tới `QĐ-155` (27/12, nhãn _chưa code_). Bốn sơ đồ hội đồng góp ý đã đối chiếu 25/12 | FB-01 nộp bài; FB-02, 03 slide; vẽ lại hình các luồng bị `QĐ-155` chạm, cập nhật ERD và tài liệu API sau khi code Đ6 xong; nợ #68, #69, #70, #74 |
+> | **Đ9** | **Đóng phía BE** (`D27-14`): nợ code đã vào Đ6 (`D24-5`), chín màn mobile giao team Mobile | — |
+> | AI | Gói 4 `f1254e6fb` chưa đạt ngưỡng 90 % (`D24-37`), chưa vào `dev` | Phân tích v5 (`D24-46`), chấm bộ giữ kín, deploy; #111 (địa chỉ dịch vụ Modal còn trong repo `AI-module-SEP`, mức cao, **chưa ai nhận**) |
+> | Sau cùng | Chưa làm | Rà soát nghiệp vụ, rồi Prompt 4+6 |
+>
+> **Mốc:** từ 01/01/2027 tới khi xong Đ7 **không nạp lại seed trên VPS** (`D27-9`).
+
+> **Trạng thái 25/12/2026 (chat 34, đã thay bằng bảng 27/12).** `dev` `6a8f04caa`, `main` `5e2282436`.
+>
+> | Đợt | Trạng thái | Còn lại |
+> | --- | --- | --- |
+> | Đ1, Đ1b, Đ1c | Xong, đã vào `main` | — |
+> | Đ2 | Xong, đã vào `main` | BL-#123 (thu hồi trong ngày làm việc cuối) ⟹ Đ6 lát G |
+> | Đ3, Đ3b | Xong (#258, #261, #265, #271, #274, #275, #282), đã vào `main` | BL-#124 → #126, #128 ⟹ Đ6 |
+> | Đ4 | Xong: làn T #281, làn S #296, đã vào `main` | Màn FE của FB-08, 09, 17, 18 |
+> | Đ5 | 5A phần BE xong (#312, mới ở `dev`); 5A phần Tool R7 `db6d883a` đã review, còn năm lỗi nhỏ | Neon làm R8 rồi T2 (`D25-1`, `D25-5`), sau đó T2, T3, rồi chạy lại toàn bộ luồng Tool + BE (NEW-03, `D24-45`); 5B mới nghiên cứu |
+> | Ngoài đợt | Seat admin xong (#286). Tài khoản khẩn cấp R2 `2b535aa8e` đã review, đạt. AI Gói 4 R4 `a4c6daeca` đạt mốc SPEC, chưa vào `dev` vì ngưỡng 90 % (`D24-37`) | Gói khẩn cấp đã vào `dev`, `main` (#321, #322); chờ gói AI Phân tích v5 (`D24-46`); chấm bộ giữ kín AI, deploy T5 |
+> | **Đ6** | Đủ SPEC và PLAN mọi lát A–L. BUG-11, BL-#50, #54 đã xong từ 13–14/12 | Chờ Owner duyệt thiết kế rồi mới chạy EGM (`D24-44`); chỉ bắt đầu code khi xong Đ5, gói khẩn cấp và AI Gói 4 (`D24-50`) — `../packages/d6-don-code-tach-api-2026-12-23/` |
+> | Đ7 | Seed VPS chạy trọn (#309, mới ở `dev`) | Seed theo luật mới, Test Report FB-28/29, vòng test cuối NEW-07 |
+> | Đ8 | Docs đồng bộ tới `QĐ-152`, ERD 4.2, tài liệu API theo `main` `d9b80449d` | FB-25, 26, 27, slide, nộp bài |
+> | Đ9 | Phần code BE gộp vào Đ6 (`D24-5`) | Mobile, tài liệu |
+> | Sau Đ9 | Chưa làm | Rà soát nghiệp vụ, rồi Prompt 4+6 |
+
+> **Trạng thái 20/12/2026 (chat 15; thắng bảng 19/12 dưới ở các dòng nêu):** Đ3 + Đ3b đã merge `dev` (#274, #275), còn hai nhánh sửa; Đ4 làn T sẵn sàng giao (`GIAO-LAN-T-2026-12-20.md`); Đ5 đang nghiên cứu (astra); Gói 3 AI chờ kết quả `tune/` theo SPEC 0.6; Đ8 đợt 6 đã commit, đợt 7 sửa theo astra. Chi tiết `../coordinator/2026-12-20/HANDOFF-CHAT-15.md`.
+
+> **Trạng thái 19/12/2026 (chat điều phối 14 — thay dòng 16/12 dưới):**
+>
+> | Đợt                                             | Trạng thái                                                                                                                                                           | Còn lại                                                                                                                                  |
+> | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+> | Đ1, Đ1b, Đ1c                                    | Đã merge `dev` (Đ1/1b/Đ2 đã lên `main` #243; 1c chưa lên `main`)                                                                                                     | —                                                                                                                                        |
+> | Đ2                                              | Đã merge                                                                                                                                                             | Thêm `OFFB-REVOKE-LASTDAY` (backlog 123, `D18-AN`) — SPEC nhỏ, giao sau 3b                                                               |
+> | Đ3                                              | A-cat, A-req, B đã merge (#258–#266)                                                                                                                                 | **Đ3b** (R8 quyền theo vai): P1 review chưa đạt ⟹ Bảo sửa theo SPEC 0.9 (`D19-1`…`D19-3`); rồi P2 (Bảo T3/T4/T6 ∥ Neon T5)               |
+> | Đ4                                              | SPEC/PLAN 1.4 + 2 prompt sẵn                                                                                                                                         | Giao làn T (Bảo) khi 3b tích hợp xong, làn S (Neon) sau T + phần code AI                                                                 |
+> | Đ5                                              | BE tool-vendor có từ trước demo; **chưa có** kênh tài khoản BE (BL-#28, route `ai-account-usage-batches` chưa có), Tool (`Tool-SEP` `8d62838`) chưa gửi dữ liệu thật | Cần SPEC riêng + chạy thử đầu–cuối (NEW-03)                                                                                              |
+> | Đ6                                              | Xong BUG-11, BL-#50, #54                                                                                                                                             | BUG-02 (Q-19), BL-#53 (Q-20), #55, NEW-04, NEW-05                                                                                        |
+> | Đ7                                              | Chưa làm                                                                                                                                                             | Seed theo luật Đ1–Đ3 (+3b, Đ4), Test Report FB-28/29, vòng test cuối NEW-07                                                              |
+> | Đ8                                              | Đang làm: sổ QĐ 138–145, BRD 4.23, Phạm vi 2.18, US v0.22 (Docs `7eee4931`); `mainflows` + Quy trình đang sửa sau phản biện                                          | Sơ đồ MF/SBF/SM, ERD, use case, FB-25/26/27, slide, nộp bài; lượt đồng bộ cuối sau Đ9 + R + Prompt 4+6                                   |
+> | Đ9                                              | Chưa làm                                                                                                                                                             | Toàn bộ bảng §3 Đ9 (`D12-42`: làm hết trước bảo vệ) + backlog 100–123 chưa gán đợt                                                       |
+> | Gói sửa AI (ngoài 9 đợt, từ kiểm định 17–18/12) | Gói 1 merged (#267, AI #10); Gói 2 xong (C7 #270); tune: Hóa đơn gần đạt, Trần 72,7 %, Phân tích recall `CONTRADICTS` 20 %                                           | Gói 3 (`D19-4`: cả ba tính năng đạt cổng ≥ 90 %): Neon đang chẩn đoán ⟹ SPEC Gói 3 ⟹ code ⟹ 3 lượt chấm giữ kín ⟹ deploy app chính 27/12 |
+> | Sau Đ9                                          | Chưa làm                                                                                                                                                             | R rà soát nghiệp vụ ⟹ Prompt 4+6 (làm cuối)                                                                                              |
+>
+> **Nguồn việc:** Đ1–Đ8 xử lý góp ý hội đồng Review 3 (`FB-xx`, 07/12), `NOTE MD/bugsBE.txt` (`BUG-xx`), các dòng sổ nợ liên quan (`BL-#n`) và nợ tìm thêm (`NEW-xx`, gồm NEW-10…14 của góp ý mentor 14/12). Đ9 = phần còn lại của sổ nợ `BACKLOG.md` lập 05/12 (trước Review 3) không nằm trong góp ý; các dòng backlog thêm sau (100–123, 13–18/12) đa số đã gắn vào gói đang làm (3b, AI-fix, Đ4), phần lẻ gom vào Đ9.
+
 > **Trạng thái 16/12/2026:** Đ1 (+ 1b) và Đ2 đã merge `dev` và `main` (#243). Đợt 1c (tài liệu ngân sách, NEW-14c) đang code: N1 đã merge (#244). Đ3 đã có gói
 > `packages/d3-luat-request-2026-12-16/` (SPEC 1.0). Gói này gồm FB-13, BUG-01, 06, 07, 08, 14, 15, BL-#96, #76, #52, #44, cùng `shared-pool-budget-gaps` và `gói.md`; NEW-12 để sau.
-> Quyết định ở D16-A → D16-W (`coordinator/2026-12-13/DECISIONS.md`).
+> Quyết định ở D16-A → D16-W (`decisions/2026-12-13/DECISIONS.md`).
 
 ## 0. Cách đọc
 
@@ -47,7 +109,7 @@ Nguyên tắc xếp: (1) cái hội đồng chấm lại trước — số liệ
 | **Đ4** | Chữ và màn hình (BE + FE)                                                                         | FB-08, FB-09, FB-17, FB-18, T13, T14, BUG-09                                                                      | Phần BE là chữ thông báo/nhãn tham số; FE đổi màn                                    | S–M     |
 | **Đ5** | MF-5 nối Tool + vendor                                                                            | BL-#27–#39, #22, #43, #57, NEW-03                                                                                 | Owner giao riêng; độc lập với Đ1–Đ4 ⟹ chạy song song được (Bảo/Owner)                | L       |
 | **Đ6** | Dọn code còn lại, tách tài liệu API, nợ kiến trúc (Prompt 4+6 **tách ra làm cuối** — Owner 14/12) | BUG-02, 11, BL-#50, #53, #54, #55, NEW-04, NEW-05                                                                 | Chạy **sau** Đ1–Đ3 để không review code sắp đổi                                      | L       |
-| **Đ7** | Seed chuẩn + test liên tục                                                                        | FB-28, FB-29, T21, BL-#79, #83, #84, #97, #98, NEW-06, NEW-07                                                     | Seed theo luật mới sau Đ1–Đ3; test chạy lại sau mỗi đợt, vòng cuối trước buổi bảo vệ | M (lặp) |
+| **Đ7** | Seed chuẩn + test liên tục                                                                        | FB-28, FB-29, T21, BL-#79, #83, #84, #97, NEW-06, NEW-07                                                     | Seed theo luật mới sau Đ1–Đ3; test chạy lại sau mỗi đợt, vòng cuối trước buổi bảo vệ | M (lặp) |
 | **Đ8** | Tài liệu, sơ đồ, slide, nộp bài                                                                   | FB-01–T18, T20, BL-#94, #18, #68–#75, #81, NEW-08, NEW-09                                                         | Điều phối làm song song từ bây giờ; chốt sau Đ7                                      | M       |
 | **Đ9** | Nợ để sau buổi bảo vệ / ghi giới hạn                                                              | hóa đơn BL-#1–#14, #19, mobile #59–#67, WS-#20–#26, #92, #93, flow phụ #45, #48–#51, #57, #77, #78, #82, #88, #95 | Không nằm trong góp ý; hệ thống đã xử lý an toàn (BRD 10.4)                          | —       |
 
@@ -94,7 +156,7 @@ Song song được: **Đ5 ∥ Đ1→Đ3**, **Đ8 ∥ mọi đợt**. Tuần tự
 | BUG-01 | Bỏ field "Thu hồi quyền làm mất dữ liệu" (`dataLossOnRemoval`) khi tạo gói                         | V   | ✔ code | BE + FE                    | Q-10  | Field có ở 27 file non-spec; gắn lưu ý trước khi thu hồi (`FR-1.9`, `SBF-18`). Bỏ hẳn hay chỉ bỏ khỏi form                                            |
 | BUG-06 | Thiếu bước nộp tài liệu trong luồng rà soát; kiểm lại luồng điều chuyển giữa phòng và kho          | V   | —      | BE                         | Q-11  | Cần Owner nói rõ "rà soát" nào (rà soát ngân sách quý, rà soát kho, MF-5)                                                                             |
 | BUG-07 | Đề xuất phần mềm mới chỉ cho trưởng phòng; trưởng phòng tách rõ "đã có trong danh mục" / "chưa có" | V   | —      | BE + FE                    | Q-12  | Đổi luật `QĐ` hiện hành (mọi vai gửi được) ⟹ cần ghi QĐ mới                                                                                           |
-| BUG-08 | Thiếu API cho trưởng phòng xem các năm tài chính (kỳ Finance đã tạo, đã chốt…)                     | V   | ✔ code | BE                         | —     | `GET /budget-cycles` chỉ `FINANCE`, `SPENDING_APPROVER` (`budget-cycles.controller.ts:103-104`)                                                       |
+| BUG-08 | Thiếu API cho trưởng phòng xem các năm tài chính (kỳ Finance đã tạo, đã chốt…)                     | V   | ✔ code | BE                         | —     | **Đã có** `GET /departments/{id}/budget-cycles` (#265, `D16-F`); đóng theo `D25-43`. FE dùng route này |
 | BUG-14 | Chức năng "Ghi suất sử dụng theo nhà cung cấp" (ghi chênh lệch sổ seat với hãng) có thừa không     | T   | —      | BE + FE                    | Q-13  | `NOTE MD/images/image3.png`; `catalog/public/seat-ledger.api.ts`                                                                                      |
 | BUG-15 | Thuê bao nhiều dòng trộn được tier khác nhau (Team + Enterprise)                                   | V   | ✔ code | BE                         | Q-14  | = BL-#76 (`subscription-lines.service.ts:120-130`). `NOTE MD/gói.md` giải thích là hiểu nhầm chữ "Gói" — Owner chọn: chặn khác tier, hay chỉ sửa nhãn |
 | BL-#96 | Hóa đơn K2 nộp theo `requestId` không bị chặn khi Request không có lần mua ghế                     | C   | ✔ code | BE                         | —     | = BUG-12 (`image4.png`); `purchase-invoice-plan.service.ts:270-280`                                                                                   |
@@ -136,6 +198,8 @@ Trạng thái hiện tại (✔ code 12/12): BE phần tool-vendor (TV-A, TV-B, 
 
 BUG-11, BL-#50, BL-#54 **đã xong** trong gói dọn code A1/A2/pha B (13–14/12); BL-#55 cần kiểm lại (`ROLE_RIGHT` còn 15 chỗ trong `src`). Review toàn hệ thống chuyển sang mục "Sau Đ9".
 
+**23/12:** có bản thiết kế `../packages/d6-don-code-tach-api-2026-12-23/` (SPEC 0.1, chưa EGM). Owner chốt `D22-65` → `D22-68`: thay luôn API cũ, làm trước demo, không mở lại lịch sử gọi AI. Cột *Ghi chú* của BUG-02 bên dưới là khuyến nghị cũ, đã bị `D22-65` thay.
+
 | Mã     | Việc                                                                                                                                              | Mức | Kiểm   | Người                     | Quyết | Nguồn / ghi chú                                                                                                                                                                                                                  |
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------ | ------------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | BUG-11 | Liệt kê, audit, review code logic và flow phụ để xóa phần thừa                                                                                    | C   | —      | Điều phối review ⟹ BE xóa | —     | **Owner 12/12: làm ngay**, kế hoạch `../audits/dead-code-2026-12-12/PLAN.md`; giữ SBF-07a và hồ sơ thuế nhà cung cấp (ẩn khỏi phạm vi)                                                                                           |
@@ -148,6 +212,8 @@ BUG-11, BL-#50, BL-#54 **đã xong** trong gói dọn code A1/A2/pha B (13–14/
 | NEW-05 | Xóa `FLOWS-V4-REPORT.md` ở gốc BE; sửa `docs/guides/quy-trinh-code-ai.md` (còn ghi Sonnet/Gemini code — nay Neon code, điều phối review)          | T   | ✔ code | Điều phối                 | —     | Memory `project_prompt46_reachability`                                                                                                                                                                                           |
 
 ### Đ7 — Seed chuẩn + test liên tục
+
+> **27/12:** phạm vi mới ở [SPEC Đợt 7](../packages/d7-seed-ci-2026-12-27/SPEC.md). Thêm #92, #102, #107 (từ Đợt 6) và NEW-10. #79 ở lại Đợt 6 lát L; #84 còn nightly theo dõi.
 
 | Mã           | Việc                                                                                                                                                                                                       | Mức | Kiểm | Người                     | Quyết | Nguồn / ghi chú                                                                                                                            |
 | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---- | ------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -176,7 +242,22 @@ BUG-11, BL-#50, BL-#54 **đã xong** trong gói dọn code A1/A2/pha B (13–14/
 | NEW-08               | `Định nghĩa phạm vi` §7.1: `ND-2`, `ND-3` (bản nháp chờ review), `ND-5` (thiết kế kỹ thuật) còn mở                                                                                      | T   | ✔ đọc | Docs         | —     |                                                                       |
 | NEW-09               | BRD 10.1: `OQ-35` hóa đơn XML chưa đối chiếu Công báo                                                                                                                                   | T   | ✔ đọc | Docs         | —     | Chỉ ghi giới hạn                                                      |
 
-### Đ9 — Nợ còn lại: **Owner 12/12 (D12-42) — làm hết trước buổi bảo vệ**, không để sau
+### Đ9 — Nợ còn lại: **đóng phía BE 27/12** (`D27-14`; trước đó `D12-42` — làm hết trước buổi bảo vệ)
+
+> Hóa đơn, kho, luồng phụ, ngân sách nhỏ và #82, #95 đã chuyển vào Đợt 6 (`D24-5`). Chín màn mobile #59 → #67 giao team Mobile, gọi cùng API với web. 43 việc cũ của Đợt 9 nay ở đâu (dò từng mã 27/12):
+>
+> | Nay ở đâu | Số việc | Mã |
+> | --- | --- | --- |
+> | Đợt 6 lát F, tiền và ngân sách | 7 | #1, #5, #10, #14, #17, #77, #78 |
+> | Đợt 6 lát H, hóa đơn | 8 | #2, #4, #8, #9, #12, #13, #19, #88 |
+> | Đợt 6 lát I, kho và workspace | 4 | #20, #21, #24, #25 |
+> | Đợt 6 lát J, luồng phụ | 5 | #45, #49, #51, #57, #95 |
+> | Đợt 6 lát K và L | 2 | #11, #82 |
+> | Đợt 7, seed | 1 | #92 |
+> | Team Mobile | 9 | #59 → #67 |
+> | Đã đóng: Owner bỏ hoặc chốt không làm | 7 | #3, #6, #7, #23, #26, #48, #93 |
+>
+> Bảng gốc dưới đây giữ để tra.
 
 | Nhóm                           | Mã                                                                                           | Lý do để sau                                                                                                                                               |
 | ------------------------------ | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -197,7 +278,7 @@ BUG-11, BL-#50, BL-#54 **đã xong** trong gói dọn code A1/A2/pha B (13–14/
 
 ### Việc thêm 14/12 (`NEW-10` → `NEW-14`, Owner 14/12)
 
-Các dòng thêm vào `NOTE MD/bugsBE.txt` sau lần quét 12/12 và góp ý mentor 14/12 (quyết định `D14-5` → `D14-13`, `coordinator/2026-12-13/DECISIONS.md`).
+Các dòng thêm vào `NOTE MD/bugsBE.txt` sau lần quét 12/12 và góp ý mentor 14/12 (quyết định `D14-5` → `D14-13`, `decisions/2026-12-13/DECISIONS.md`).
 
 | Mã     | Việc                                                                                                                                                                                                                                                                                               | Mức | Kiểm   | Người                 | Đợt                                                                                                                                                 | Nguồn / ghi chú                                                      |
 | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------ | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
@@ -206,6 +287,25 @@ Các dòng thêm vào `NOTE MD/bugsBE.txt` sau lần quét 12/12 và góp ý men
 | NEW-12 | Rà lại flow workspace, gói trước khi tách API (Owner nghi có bug nghiệp vụ)                                                                                                                                                                                                                        | C   | —      | Điều phối ⟹ BE        | Đ3                                                                                                                                                  | `bugsBE.txt`; cùng BUG-15, `NOTE MD/gói.md`                          |
 | NEW-13 | Hoàn thành 100 % phần AI (code/sửa/test) + xem làm được "ranking prompt" không                                                                                                                                                                                                                     | V   | —      | BE + AI               | Đợt AI riêng (song song, repo `AI-module-SEP`)                                                                                                      | `bugsBE.txt`                                                         |
 | NEW-14 | Góp ý mentor 14/12: (a) gỡ ân hạn MF-2/MF-3, hạn IT = ngày cuối/ngày hiệu lực, bỏ R-49; ghost seat MF-5 giữ cơ chế, mặc định 0 ngày; (b) bỏ giới hạn Request của nhân viên; (c) quy định tài liệu từng stage ngân sách (trưởng phòng, Finance, rà soát/chuyển) + đọc Excel và PDF (chữ + ảnh scan) | RC  | ✔ code | BE + Điều phối        | (a) Đ2 0.6 · (b) Đ3 (= FB-13) · (c) **Đợt 1c** sau Đ2 (D14-41; quy định đã chốt D14-34 → D14-38, `audits/tai-lieu-ngan-sach-2026-12-14/DE-XUAT.md`) | `D14-5`, `D14-7` → `D14-13`; `audits/bo-an-han-2026-12-14/IMPACT.md` |
+
+### Đối chiếu từng dòng `bugsBE.txt` (29/12/2026, chat 45)
+
+Kiểm trên `origin/dev` `c58fd1aa1` và `origin/int/d6` `92e277641`. Mười lăm mã `BUG-n` lập ngày 12/12 không phủ hết tệp: Owner thêm dòng sau đó. Sau lượt bổ sung cuối ngày 29/12 không còn dòng nào chưa có chỗ; các dòng chưa xong ghi rõ đợt hoặc bên làm.
+
+| Dòng trong tệp | Trạng thái |
+| --- | --- |
+| Bỏ ô _thu hồi làm mất dữ liệu_; nhắc lời mời; nhắc quá SLA; chỉ trưởng phòng đề xuất phần mềm, tách hai loại; API năm tài chính; dự phòng kho 30 %; bỏ giới hạn Request; bỏ _dùng lâu dài_; bỏ ân hạn; `planSwitch` bốn danh sách; hóa đơn `K2` nộp theo Request; chuyển tiền phòng và kho; chặn trộn bậc gói; tệp minh chứng ở rà soát quý | xong, đã ở `dev` |
+| Tách API cấp, thu hồi, hóa đơn, thuê bao, gia hạn | Đợt 6 lát A, B, C, đã gộp ở `int/d6`, chờ review và FE đổi màn |
+| Dọn code thừa | hai lượt ở Đợt 1 → 2 đã xong; Đợt 6 lát E: E1 đã gộp, E2 đang chạy CI |
+| Dọn CI, test | Đợt 7 phần B |
+| Hoàn thành phần AI | Hóa đơn 90 %, Phân tích v5, H2, lát K, chấm cuối rồi deploy |
+| Rà luồng workspace, gói (`NEW-12`) | một phần ở lát I, M, M6; lượt rà trọn vẹn ở _Sau Đ9_ |
+| Ẩn luồng ngoài quy trình của từng vai (`BUG-09`) | FE; chưa có danh sách màn (Q-17 chưa trả lời) |
+| Chat phiếu báo lỗi thiếu realtime | làm **phiếu có trả lời**, không chat (`D29-19`). BE: báo lời nhắn ở Đợt 6 lát M (`D29-20`). FE: màn nhân viên và màn IT chưa có phần trao đổi, trả lời, mở lại (`main` `b14d852a`) |
+| Nhiều tệp thì làm _abstract_ (góp ý mentor 14/12: MF-4 và rà soát chỉ xử lý Excel) | xong ở Đợt 1b, 1c (`D14-6`, `D14-13`, `D14-34` → `D14-38`, `D16-G`): đọc `BM-10`, `BM-12`, `BM-13` qua lớp chung `infrastructure/spreadsheet`; PDF có lớp chữ của văn bản giao Trần đọc qua `AiServiceClient`. PDF scan và ảnh: không đọc (`D14-36`) |
+| Luật API theo SOLID ghi vào `docs/rules` (`NEW-11`) | xong: `docs/rules/api-contract.md`, mục `API-ONE-JOB.1` |
+| Xem làm được _ranking prompt_ không (`NEW-13`) | bỏ, `D29-18` |
+| Mười một flow phụ và O-1 → O-3 ở cuối tệp | đã xử lý: xem dòng _flow phụ_ ở mục 4; tải dữ liệu cá nhân (#2) ở Đợt 6 lát J |
 
 ## 4. Đã đóng (phát hiện lượt này, chuyển xuống "Đã đóng" của BACKLOG khi Owner đồng ý)
 
@@ -220,7 +320,7 @@ Các dòng thêm vào `NOTE MD/bugsBE.txt` sau lần quét 12/12 và góp ý men
 
 ## 5. Câu hỏi Owner phải chốt (theo thứ tự đợt)
 
-**Đã chốt 12/12/2026:** Q-1 → Q-5 (và Q-3b) theo khuyến nghị — xem [quyết định D12-1 → D12-7](../coordinator/2026-12-12/DECISIONS.md). Thứ tự 9 đợt được Owner đồng ý.
+**Đã chốt 12/12/2026:** Q-1 → Q-5 (và Q-3b) theo khuyến nghị — xem [quyết định D12-1 → D12-7](../decisions/2026-12-12/DECISIONS.md). Thứ tự 9 đợt được Owner đồng ý.
 
 | Q    | Câu hỏi                                                                                    | Khuyến nghị điều phối                                                                                                                 |
 | ---- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------- |

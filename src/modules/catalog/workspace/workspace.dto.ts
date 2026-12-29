@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { businessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -8,10 +8,16 @@ import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
  * `WORKSPACE.*` code. A workspace has no field for a password: the objects are strict.
  */
 export const WORKSPACE_ADMINS_MAX = 20;
-export const WORKSPACE_FLAGS_MAX = 3;
+export const WORKSPACE_FLAGS_MAX = 5;
 export const WORKSPACE_ADMIN_FLAGS_MAX = 1;
 const role = z.enum(['OWNER', 'ADMIN']);
-const flag = z.enum(['ADMINS_BELOW_MINIMUM', 'NO_OWNER_EMAIL', 'NO_RESPONSIBLE']);
+const flag = z.enum([
+  'ADMINS_BELOW_MINIMUM',
+  'NO_OWNER_EMAIL',
+  'NO_RESPONSIBLE',
+  'EMERGENCY_LINE_NOT_CHOSEN',
+  'EMERGENCY_HOLDER_NOT_WORKING',
+]);
 const adminFlag = z.enum(['ADMIN_NOT_WORKING']);
 
 const email = z
@@ -26,6 +32,9 @@ const emergencyAccount = z.strictObject({
   occupiesSeat: z.boolean(),
   holderEmployeeId: z.uuid(),
   lastReviewedOn: businessDate,
+  subscriptionLineId: z.uuid().nullable().optional().meta({
+    description: 'Omit to keep the selected line, send null to unselect it, or send a line UUID to select it.',
+  }),
 });
 const version = z.iso.datetime().meta({ description: 'The updatedAt of the workspace as the caller read it.' });
 
@@ -113,6 +122,17 @@ const workspaceDetailSchema = workspaceSummarySchema.extend({
       occupiesSeat: z.boolean(),
       holder: person,
       lastReviewedOn: z.string(),
+      seatState: z.enum(['NOT_OCCUPYING', 'LINE_NOT_CHOSEN', 'OCCUPYING']),
+      subscriptionLine: z
+        .strictObject({
+          id: z.uuid(),
+          subscriptionId: z.uuid(),
+          planId: z.uuid(),
+          planName: z.string(),
+          occupiedFrom: responseBusinessDate,
+          occupiedThrough: responseBusinessDate.nullable(),
+        })
+        .nullable(),
     })
     .nullable(),
   adminNote: z.string().nullable(),

@@ -69,7 +69,7 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
         sa,
         'vi',
         'Yêu cầu chờ chỉ định IT Admin làm thay',
-        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã được duyệt đủ nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã được duyệt đủ nhưng phòng chưa có IT Admin phụ trách đang làm việc; vui lòng chỉ định IT Admin làm thay.',
       ],
       [
         sa,
@@ -178,7 +178,7 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
         selfSa,
         'vi',
         'Tác vụ cấp quyền chờ chỉ định IT Admin làm thay',
-        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị rút nhưng việc cấp quyền từng thất bại, và phòng chưa có IT Admin phụ trách dùng được để đóng tác vụ; vui lòng chỉ định IT Admin làm thay.',
+        'Yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị rút nhưng việc cấp quyền từng thất bại, và phòng chưa có IT Admin phụ trách đang làm việc để đóng tác vụ; vui lòng chỉ định IT Admin làm thay.',
       ],
       [
         selfSa,
@@ -229,7 +229,7 @@ describe('MF-1 IT notification texts (notify-clarity)', () => {
         selfSa,
         'vi',
         'Tác vụ cấp quyền đã bị hủy',
-        'Tác vụ cấp quyền của yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị hủy. Phòng chưa có IT Admin phụ trách dùng được nên bạn nhận thông báo này; không cần xử lý tác vụ.',
+        'Tác vụ cấp quyền của yêu cầu Figma – Professional của Nguyễn Văn An (NV0001), phòng Thiết kế, đã bị hủy. Phòng chưa có IT Admin phụ trách đang làm việc nên bạn nhận thông báo này; không cần xử lý tác vụ.',
       ],
       [
         selfSa,

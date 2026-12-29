@@ -18,7 +18,7 @@ Code nghiên cứu, **không phải code product**. Spike không import gì từ
 
 ## Quy ước
 
-- **Dependency:** chỉ cài trong scratch, không cài vào `node_modules` của product, với `--ignore-scripts`. Mỗi runner nhận đường dẫn qua biến môi trường mô tả trong README của nó: thư mục chứa `node_modules/@huggingface/transformers` và thư mục model.
+- **Dependency:** `@huggingface/transformers` đã được gỡ khỏi `devDependencies` của BE. Khi cần chạy lại spike, cài tạm trong một thư mục scratch ngoài repo với `--ignore-scripts` (`mkdir -p /tmp/translation-spike-deps && cd /tmp/translation-spike-deps && pnpm init && pnpm add --ignore-scripts -E @huggingface/transformers@3.8.1` — hoặc `4.3.1`), rồi truyền `SPIKE_DEPS_DIR=<thư-mục-scratch>` (chứa `node_modules/@huggingface/transformers`) và `SPIKE_MODELS_DIR` cho từng runner theo README của nó.
 - **Model:** dùng read-only từ `.models/translation` (ignore, không commit) với revision đã pin. Hash đã khớp nguồn Hugging Face công bố ([research T-6](../research.md#t-6--toàn-vẹn-offline-đóng-gói)). Spike không tải model mới. Muốn có model trên checkout sạch, chạy `node scripts/dev/download-translation-models.mjs` từ gốc BE (script của phiên khác, chưa commit), rồi đối chiếu hash với bảng ở research.
 - **Dữ liệu:** chỉ dữ liệu giả lập. Evidence không chứa đường dẫn home, secret hay lockfile lớn.
 - **Kết luận:** coordinator đã kiểm và tổng hợp vào [research](../research.md) và [spec](../spec.md). Spike không thay review của dev hay test của implementation.

@@ -79,6 +79,7 @@ it('VD-25 allows aligning a historical mixed period and renewing one, but refuse
   const actor = await principalOf(h.ctx, h.it1.accessToken);
   const renewed = await h.ctx.app.get(TransactionRunner).run((tx) =>
     h.ctx.app.get(SubscriptionPeriodApi).recordNextPeriod(tx, actor, {
+      carrySeats: [],
       previousSubscriptionId: period.id,
       lines: period.lines.map((line) => ({ previousLineId: line.id, quantity: 3 })),
       billingCycle: 'ANNUAL',

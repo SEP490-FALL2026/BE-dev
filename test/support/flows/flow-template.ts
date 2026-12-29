@@ -12,6 +12,7 @@ import { DocumentExpirySweeper } from '../../../src/modules/catalog/contract/doc
 import { YearStartCommitmentsSweeper } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.job';
 import { ExpiryReminderSweeper } from '../../../src/modules/licensing/expiry/expiry-reminder.job';
 import { ExpiryRevocationSweeper } from '../../../src/modules/licensing/expiry/expiry-revocation.job';
+import { RoleRightEndSweeper } from '../../../src/modules/licensing/role-right/role-right-end.job';
 import { StopRequestSweeper } from '../../../src/modules/devices/stop-request/stop-request.job';
 import { SaasIssueSweeper } from '../../../src/modules/licensing/saas-issue/saas-issue.job';
 import { SubscriptionRenewalSweeper } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal.job';
@@ -61,6 +62,7 @@ export const SWEEPER_OVERRIDES: { token: unknown; useValue: unknown }[] = [
   DocumentExpirySweeper,
   ExpiryReminderSweeper,
   ExpiryRevocationSweeper,
+  RoleRightEndSweeper,
   SaasIssueSweeper,
   StopRequestSweeper,
   SubscriptionRenewalSweeper,

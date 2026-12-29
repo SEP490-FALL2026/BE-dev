@@ -1,4 +1,5 @@
 import type { BusinessDate } from '../../../core/business-date';
+import { isPendingInPlace } from '../assignment/assignment.policy';
 import type { AssignmentRecord } from '../public/licensing.types';
 
 /** Why the flag of a seat cannot be changed, in the order the rules are judged. */
@@ -27,13 +28,16 @@ export type MachineAccountOutcome = 'FLAG_ON' | 'NOTE_CHANGED' | 'FLAG_OFF' | 'U
  * reason to refuse the flag to the bot that uses it until then.
  */
 export function machineAccountRefusal(
-  seat: Pick<AssignmentRecord, 'kind' | 'validUntil' | 'failedAt' | 'cancelledAt'>,
+  seat: Pick<
+    AssignmentRecord,
+    'kind' | 'validUntil' | 'failedAt' | 'cancelledAt' | 'switchSourceAssignmentId' | 'grantedOn'
+  >,
   holderIsItAdmin: boolean,
   change: MachineAccountChange,
   today: BusinessDate,
 ): MachineAccountRefusal | null {
   if (seat.kind !== 'PERSONAL') return 'NOT_PERSONAL';
-  if (seat.failedAt !== null || seat.cancelledAt !== null) return 'NOT_OPEN';
+  if (seat.failedAt !== null || seat.cancelledAt !== null || isPendingInPlace(seat)) return 'NOT_OPEN';
   if (seat.validUntil !== null && seat.validUntil <= today) return 'NOT_OPEN';
   if (change.on && !holderIsItAdmin) return 'HOLDER_NOT_IT_ADMIN';
 

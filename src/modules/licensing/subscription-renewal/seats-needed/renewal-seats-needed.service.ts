@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { SeatLedgerApi, type SubscriptionLineRecord } from '../../../catalog/public/seat-ledger.api';
 import { RenewalHoldHook } from '../../public/licensing.extension-points';
 import { SharedPoolService } from '../../shared-pool/shared-pool.service';
@@ -10,6 +11,7 @@ import {
   aggregateLineCountsToPeriod,
   seatsNeededOf,
   targetOf,
+  withEmergencySeatsToCarry,
   type SeatsNeededCounts,
 } from './renewal-seats-needed.policy';
 
@@ -37,6 +39,7 @@ export class RenewalSeatsNeededService {
     private readonly renewalHold: RenewalHoldHook,
     private readonly seatLedger: SeatLedgerApi,
     private readonly sharedPool: SharedPoolService,
+    private readonly catalog: CatalogApi,
   ) {}
 
   async countFor(input: SeatsNeededInput, tx?: DbTx): Promise<SeatsNeededCounts> {
@@ -51,7 +54,9 @@ export class RenewalSeatsNeededService {
     tx?: DbTx,
   ): Promise<SeatsNeededCounts> {
     const { today, renewalOn } = input;
-    const factsByPlan = await this.seats.seatsNeededFactsByPlan(input.subscriptionId, { today, renewalOn }, tx);
+    const assignments = await this.seats.seatsNeededFactsByPlan(input.subscriptionId, { today, renewalOn }, tx);
+    const seatsToCarry = await this.catalog.emergencySeatsToCarry([input.subscriptionId], tx);
+    const factsByPlan = withEmergencySeatsToCarry(assignments, input.subscriptionId, seatsToCarry);
     const hold = this.renewalHold.get();
     const allEndingIds = [...factsByPlan.values()].flatMap((facts) => facts.endingAssignmentIds);
     const emptyWaiting: ReadonlyMap<string, unknown> = new Map();
@@ -90,6 +95,7 @@ export class RenewalSeatsNeededService {
       const awaiting = await this.takePlanAwaiting(line.planId, pointsToLine, awaitingByPlan, hold, tx);
       perLine.push({
         heldPastRenewal: facts?.heldPastRenewal ?? 0,
+        emergencySeats: facts?.emergencySeats ?? 0,
         pendingContinuations: pending,
         approvedAwaitingGrant: awaiting,
         minimumSeats: line.minimumSeats ?? (lines.length === 1 ? input.vendorMinimumSeats : null),
@@ -128,6 +134,7 @@ export class RenewalSeatsNeededService {
     return {
       ...parts,
       seatsNeeded,
+      emergencySeats: facts.emergencySeats,
       vendorMinimumSeats: input.vendorMinimumSeats,
       target: targetOf(seatsNeeded, input.vendorMinimumSeats),
       activeSeatsToday: facts.activeSeatsToday,

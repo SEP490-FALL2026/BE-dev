@@ -10,7 +10,7 @@ export interface RunningUncommittedSeat {
   requestId: string | null;
   previousRequestId?: string | null;
   renewedEnd?: BusinessDate | null;
-  source: 'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION';
+  source: 'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION' | 'ROLE_RIGHT';
   costCenterId: string | null;
   heldFrom: BusinessDate;
   heldUntil: BusinessDate | null;

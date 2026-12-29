@@ -122,7 +122,7 @@ báo trưởng phòng hai CC khi chuyển; `APPROVED_AWAITING_ISSUE` hết năm 
 
 ## 6. Đã áp (1.1) — 03/12 khuya
 
-Nguồn: §5 của file này + O-1 = A, O-2 = A, O-3 = A, O-4 = A, O-5 = B (`docs/reviews/coordinator/2026-12-03d/DECISIONS.md`). Gốc ghi trong mọi file: `origin/feat/budget-lite`
+Nguồn: §5 của file này + O-1 = A, O-2 = A, O-3 = A, O-4 = A, O-5 = B (`docs/reviews/decisions/2026-12-03d/DECISIONS.md`). Gốc ghi trong mọi file: `origin/feat/budget-lite`
 `8a768eaf13af0fa4de96dbb7f3c78f9877084226` (đã `git fetch`, tip không đổi). SPEC/PLAN lên **1.1** có dòng lịch sử; prompt ghi "SPEC/PLAN 1.1". Chỉ sửa tài liệu; không code, không commit.
 
 | Mã   | Đã sửa ở                                                                                                                                                                                                                                                                      |

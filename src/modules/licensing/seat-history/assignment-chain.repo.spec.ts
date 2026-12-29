@@ -23,7 +23,7 @@ describe('AssignmentChainRepo.grantsOfChains', () => {
         row('handover', 'r1'),
       ]);
     const ids = ['a1', 'a2', 'a3', 'baseline-renewal', 'handover'];
-    const repo = new AssignmentChainRepo();
+    const repo = new AssignmentChainRepo({} as never);
 
     const actual = await repo.grantsOfChains({ $queryRaw: queryRaw as DbTx['$queryRaw'] }, ids);
 

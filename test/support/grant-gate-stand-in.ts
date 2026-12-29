@@ -34,6 +34,8 @@ export const GATE_THAT_KNOWS_NO_REQUEST: GrantRequestGate = {
   reservedForRequestLots: () => Promise.resolve(new Map()),
   hasLotCharges: () => Promise.resolve(false),
   switchSourceOf: () => Promise.resolve(null),
+  lockForInPlaceCompletion: (_tx, input) => Promise.resolve([input.requestId]),
+  confirmInPlaceScope: () => Promise.resolve(),
 };
 
 /** What the module of requests will answer, as the test decides: the request by id, and what it may be granted for. */
@@ -86,6 +88,14 @@ export class FakeGrantGate implements GrantRequestGate {
     return Promise.resolve(
       answer?.status === 'GRANTABLE' && answer.seat === 'PERSONAL' ? (answer.switchFromAssignmentId ?? null) : null,
     );
+  }
+
+  lockForInPlaceCompletion(_tx: DbTx, input: { requestId: string }): Promise<string[]> {
+    return Promise.resolve([input.requestId]);
+  }
+
+  confirmInPlaceScope(): Promise<void> {
+    return Promise.resolve();
   }
 
   reportCancelled(): Promise<boolean> {

@@ -4,9 +4,12 @@ import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { DATA_STATUSES, GRANULARITIES, GROUPINGS, SOURCE_KINDS } from './usage-overview.types';
 
+const RANGE_BOUND_DESCRIPTION =
+  'A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused). Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).';
+
 export const usageOverviewQuerySchema = z.strictObject({
-  from: businessDate.optional(),
-  to: businessDate.optional(),
+  from: businessDate.optional().meta({ description: RANGE_BOUND_DESCRIPTION }),
+  to: businessDate.optional().meta({ description: RANGE_BOUND_DESCRIPTION }),
   granularity: z.enum(GRANULARITIES).default('DAY'),
   groupBy: z.enum(GROUPINGS).default('APPLICATION'),
   departmentId: z.uuid().optional(),

@@ -146,7 +146,7 @@ export const MF1_SLA_TEXTS = {
   },
   STEP_BACKLOG_ALERT: {
     vi: {
-      title: 'Có người đang tồn nhiều bước',
+      title: 'Có người đang tồn đọng nhiều bước duyệt',
       message:
         '{holderEmployeeId:name} đang có {openCount} bước chờ xử lý (ngưỡng {threshold}); bước cũ nhất đã chờ {oldestAgeWorkingDays} ngày làm việc.',
     },

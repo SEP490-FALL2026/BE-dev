@@ -16,6 +16,22 @@ import {
   removeAggregateTaxLine,
 } from './invoice-money-role.policy';
 import { taxLabelOf } from './invoice-tax-label.policy';
+import {
+  currencyCodes,
+  currencyOf,
+  currencySymbols,
+  dateOf,
+  dayFirstDateOf,
+  groupedNumberOf,
+  groupSeparatorOf,
+  hasDateSpan,
+  hasDeclaredNonVndCurrency,
+  inferredCurrencyOf,
+  isVietnameseInvoice,
+  periodOf,
+  repairInvoice,
+  shouldDowngradeTaxTotal,
+} from './repair/invoice-repair.policy';
 
 type Parsed = z.output<typeof invoiceParsedV2Schema>;
 type Kind = 'text' | 'date' | 'number' | 'currency' | 'period';
@@ -41,89 +57,6 @@ type Field = z.output<typeof fieldSchema>;
 const missing: Field = { status: 'NOT_FOUND', value: null };
 const manualOf = (reason: FieldReason): Field => ({ status: 'MANUAL_ONLY', value: null, reason });
 const checkOf = (reason: FieldReason, value: string | null = null): Field => ({ status: 'NEEDS_CHECK', value, reason });
-const currencyCodes = new Set(Intl.supportedValuesOf('currency'));
-const currencySymbols = new Map([
-  ['€', 'EUR'],
-  ['$', 'USD'],
-  ['£', 'GBP'],
-  ['₫', 'VND'],
-  ['Đ', 'VND'],
-  ['VNĐ', 'VND'],
-]);
-const monthNames = 'january february march april may june july august september october november december'.split(' ');
-const monthByName = new Map(
-  monthNames.flatMap((month, index) => [
-    [month, String(index + 1)],
-    [month.slice(0, 3), String(index + 1)],
-  ]),
-);
-monthByName.set('sept', '9');
-
-function strictDate(year: string, month: string, day: string): string | null {
-  const value = [year, month.padStart(2, '0'), day.padStart(2, '0')].join('-');
-  const date = new Date(value + 'T00:00:00Z');
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value ? value : null;
-}
-
-function namedDateOf(value: string): string | null {
-  const normalized = stripMarks(fold(value, true));
-  const vietnamese = /^(?:ngay )?(\d{1,2}) thang (\d{1,2})(?: nam |, )(\d{4})$/u.exec(normalized);
-  if (vietnamese) return strictDate(vietnamese[3], vietnamese[2], vietnamese[1]);
-  const english = /^(?:(\d{1,2}) ([a-z]+) |([a-z]+) (\d{1,2}),? )(\d{4})$/u.exec(normalized);
-  if (!english) return null;
-  const month = monthByName.get(english[2] ?? english[3]);
-  return month ? strictDate(english[5], month, english[1] ?? english[4]) : null;
-}
-
-function dateOf(value: string): string | null {
-  const iso = /^(\d{4})-(\d{2})-(\d{2})$/u.exec(value);
-  if (iso) return strictDate(iso[1], iso[2], iso[3]);
-  const local = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/u.exec(value);
-  if (!local) return namedDateOf(value);
-  const left = strictDate(local[3], local[1], local[2]);
-  const right = strictDate(local[3], local[2], local[1]);
-  return left && right && left !== right ? null : (left ?? right);
-}
-
-function numericRangeMonthOf(first: RegExpExecArray, last: RegExpExecArray): string | null {
-  const starts = new Set<string>();
-  for (const [day, month] of [
-    [1, 2],
-    [2, 1],
-  ]) {
-    const from = strictDate(first[3], first[month], first[day]);
-    const through = strictDate(last[3], last[month], last[day]);
-    if (from && through && from <= through) starts.add(from);
-  }
-  const [from] = starts;
-  return starts.size === 1 && from.endsWith('-01') ? from.slice(0, 7) : null;
-}
-
-function rangeMonthOf(start: string, end: string): string | null {
-  const numericDate = /^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/u;
-  const first = numericDate.exec(start);
-  const last = numericDate.exec(end);
-  if (first && last) return numericRangeMonthOf(first, last);
-  const through = dateOf(end);
-  if (!through) return null;
-  const from = dateOf(start) ?? namedDateOf(`${start}, ${through.slice(0, 4)}`);
-  return from?.endsWith('-01') && from <= through ? from.slice(0, 7) : null;
-}
-
-const monthOnly = (year: string, month: string) => strictDate(year, month, '1')?.slice(0, 7) ?? null;
-
-function periodOf(value: string): string | null {
-  const endpoints = value.split(/\s*[–—]\s*|\s+-\s+/u);
-  if (endpoints.length === 2) return rangeMonthOf(endpoints[0], endpoints[1]);
-  const iso = /^(\d{4})-(\d{2})$/u.exec(value);
-  if (iso) return monthOnly(iso[1], iso[2]);
-  const normalized = stripMarks(fold(value, true));
-  const local = /^(?:thang |t)?(\d{1,2})(?:\/| nam )(\d{4})$/u.exec(normalized);
-  if (local) return monthOnly(local[2], local[1]);
-  const named = /^([a-z]+) (\d{4})$/u.exec(normalized);
-  const month = named ? monthByName.get(named[1]) : undefined;
-  return month && named ? monthOnly(named[2], month) : null;
-}
 
 function stripSign(raw: string): { unsigned: string; negative: boolean } {
   const trimmed = raw.trim();
@@ -160,18 +93,6 @@ function vndGroupedNumberOf(value: string, sep: '.' | ',', allowNegative: boolea
   return (negative ? decimal.negated() : decimal).toFixed();
 }
 
-function currencyOf(value: string, sourceText: string): string | null {
-  const upper = value.toUpperCase();
-  const code = currencySymbols.get(upper) ?? upper;
-  if (
-    value === '$' &&
-    (sourceText.match(/\b[A-Z]{3}\b/gu) ?? []).some((other) => other !== code && currencyCodes.has(other))
-  ) {
-    return null;
-  }
-  return currencyCodes.has(code) ? code : null;
-}
-
 const parse = (
   value: string,
   kind: Kind,
@@ -196,6 +117,12 @@ const parse = (
   }
 };
 
+function isVerbatimSpan(kind: Kind, text: string, source: string): boolean {
+  if (kind === 'number') return numberPattern(text).test(source);
+  if (kind === 'date') return hasDateSpan(source, fold(text, true));
+  return source.includes(fold(text, true));
+}
+
 export function spanToValue(
   span: { text: string } | null,
   kind: Kind,
@@ -213,11 +140,14 @@ export function spanToValue(
     allowNegative &&
     negative &&
     ['', ...currencySymbols.keys()].some((symbol) =>
-      [`-${symbol}${unsigned}`, `\u2212${symbol}${unsigned}`, `(${symbol}${unsigned})`].some((form) =>
-        numberPattern(form).test(source),
-      ),
+      [
+        `-${symbol}${unsigned}`,
+        `\u2212${symbol}${unsigned}`,
+        `(${symbol}${unsigned})`,
+        ...(symbol ? [`(${unsigned}${symbol})`, `(${unsigned} ${symbol})`] : []),
+      ].some((form) => numberPattern(form).test(source)),
     );
-  const verbatim = kind === 'number' ? numberPattern(text).test(source) : source.includes(fold(text, true));
+  const verbatim = isVerbatimSpan(kind, text, source);
   if (text === '' || (!verbatim && !equivalentNegative)) return checkOf('NOT_VERBATIM');
   const value = parse(text, kind, locale, sourceText, vndAmount, allowNegative);
   return value === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value };
@@ -268,7 +198,10 @@ export const invoiceFieldsSchema = z.strictObject({
 type Line = z.output<typeof lineSchema>;
 type TaxLine = z.output<typeof taxLineSchema>;
 type Fields = z.output<typeof invoiceFieldsSchema>;
-export type MappedInvoice = Fields & { signConflict?: true };
+export type MappedInvoice = Fields & {
+  signConflict?: true;
+  repairs?: Array<{ path: string; text: string | null }>;
+};
 type Check = z.output<typeof checkSchema>;
 type Money = { subtotal: Field; tax: Field; total: Field };
 
@@ -412,6 +345,7 @@ function mapLines(
   parsed: Parsed,
   read: (span: { text: string } | null, kind: Kind) => Field,
   money: (span: { text: string } | null, allowNegative?: boolean) => Field,
+  downgrade: (path: string, field: Field) => Field,
 ): Line[] {
   const { header } = parsed;
   const rawTaxLines = 'taxLines' in header ? header.taxLines : [];
@@ -429,8 +363,18 @@ function mapLines(
     amount: money(l.amount, true),
     period: read(l.period, 'period'),
   }));
-  for (const [i, line] of lines.entries())
+  for (const [i, line] of lines.entries()) {
     applySingleLineEvidence(line, parsed.lines[i], parsed.sourceText, moneySpans);
+    line.description = downgrade(`lines.${i}.description`, line.description);
+    line.quantity = downgrade(`lines.${i}.quantity`, line.quantity);
+    line.unitPrice = downgrade(`lines.${i}.unitPrice`, line.unitPrice);
+    line.amount = downgrade(`lines.${i}.amount`, line.amount);
+    line.period = downgrade(`lines.${i}.period`, line.period);
+    if (!lineMismatch(line)) continue;
+    line.quantity = downgradeLineMismatch(line.quantity);
+    line.unitPrice = downgradeLineMismatch(line.unitPrice);
+    line.amount = downgradeLineMismatch(line.amount);
+  }
   return lines;
 }
 
@@ -441,58 +385,122 @@ function verifyInvoiceNumber(span: { text: string } | null, locale: InvoiceLocal
   return v === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value: v };
 }
 
+const downgradeLineMismatch = (f: Field): Field => (f.status === 'VERIFIED' ? checkOf('SUM_MISMATCH', f.value) : f);
+
 function mapTaxLines(
   header: Parsed['header'],
   locale: InvoiceLocale,
   taxTotal: string | null,
   read: (span: { text: string } | null, kind: Kind) => Field,
   money: (span: { text: string } | null, allowNegative?: boolean) => Field,
+  downgrade: (path: string, field: Field) => Field,
 ): TaxLine[] {
-  const taxLines = ('taxLines' in header ? header.taxLines : []).map((t) => ({
-    label: read(t.label, 'text'),
+  const taxLines = ('taxLines' in header ? header.taxLines : []).map((t, i) => ({
+    label: downgrade(`taxLines.${i}.label`, read(t.label, 'text')),
     rate: read(t.rate, 'number'),
-    amount: money(t.amount, false),
+    amount: money(t.amount, true),
   }));
   removeAggregateTaxLine(taxLines, taxTotal);
   for (const line of taxLines) line.label = taxLabelOf(line.label, line.rate, (v) => numberOf(v, locale, false));
   return taxLines;
 }
 
-export function mapInvoice(
-  parsed: Parsed,
+function resolveCurrency(
+  span: { text: string } | null,
   locale: InvoiceLocale,
-  businessDate: BusinessDate,
-  textSource: InvoiceTextSource = 'PDF_TEXT',
-): MappedInvoice {
-  const review = (f: Field): Field =>
-    textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
-  const read = (span: { text: string } | null, kind: Kind) =>
-    review(spanToValue(span, kind, locale, parsed.sourceText));
-  const { header } = parsed;
-  const currency = read(header.currency, 'currency');
-  let signConflict = false;
-  const money = (span: { text: string } | null, allowNegative = false) => {
-    const f = spanToValue(span, 'number', locale, parsed.sourceText, currency.value === 'VND', allowNegative);
+  sourceText: string,
+): { field: Field; verifiedVnd: boolean } {
+  const raw = spanToValue(span, 'currency', locale, sourceText);
+  if (raw.status === 'VERIFIED') return { field: raw, verifiedVnd: raw.value === 'VND' };
+  if (span && raw.reason === 'NOT_VERBATIM') {
+    const inferred = inferredCurrencyOf(span.text, sourceText, currencyCodes);
+    if (inferred !== null) return { field: checkOf('NOT_VERBATIM', inferred), verifiedVnd: false };
+  }
+  return { field: raw, verifiedVnd: false };
+}
+
+function resolveDate(span: { text: string } | null, locale: InvoiceLocale, sourceText: string): Field {
+  const raw = spanToValue(span, 'date', locale, sourceText);
+  if (!span || raw.value !== null || !isVietnameseInvoice(sourceText)) return raw;
+  const text = span.text.trim();
+  if (raw.reason === 'AMBIGUOUS') {
+    const dmy = dayFirstDateOf(text);
+    return dmy !== null ? checkOf('AMBIGUOUS', dmy) : raw;
+  }
+  if (raw.reason === 'NOT_VERBATIM' && text !== '') {
+    const unique = hasDateSpan(stripMarks(fold(sourceText, true)), stripMarks(fold(text, true))) ? dateOf(text) : null;
+    return unique !== null ? checkOf('NOT_VERBATIM', unique) : raw;
+  }
+  return raw;
+}
+
+function createMoneyReader(
+  sourceText: string,
+  locale: InvoiceLocale,
+  verifiedVnd: boolean,
+  allowGrouped: boolean,
+  review: (f: Field) => Field,
+  onSignConflict: () => void,
+) {
+  const groupSep = allowGrouped ? groupSeparatorOf(sourceText) : null;
+  return (span: { text: string } | null, allowNegative = false): Field => {
+    const raw = spanToValue(span, 'number', locale, sourceText, verifiedVnd, allowNegative);
+    const grouped =
+      span && raw.value === null && raw.reason === 'AMBIGUOUS' && groupSep !== null
+        ? groupedNumberOf(span.text, groupSep, allowNegative)
+        : null;
+    const f = grouped !== null ? checkOf('AMBIGUOUS', grouped) : raw;
     if (
       span &&
       f.value !== null &&
       new Prisma.Decimal(f.value).greaterThan(0) &&
-      hasNegativeOccurrence(span.text, parsed.sourceText)
+      hasNegativeOccurrence(span.text, sourceText)
     ) {
-      signConflict = true;
+      onSignConflict();
       return checkOf('AMBIGUOUS');
     }
     return review(f);
   };
+}
+
+export function mapInvoice(
+  input: Parsed,
+  locale: InvoiceLocale,
+  businessDate: BusinessDate,
+  textSource: InvoiceTextSource = 'PDF_TEXT',
+): MappedInvoice {
+  const { parsed, repaired, doubted } = repairInvoice(input);
+  const review = (f: Field): Field =>
+    textSource === 'OCR' && f.status === 'VERIFIED' ? { ...f, status: 'NEEDS_CHECK', reason: 'OCR' } : f;
+  const downgrade = (path: string, field: Field): Field =>
+    (repaired.has(path) || doubted.has(path)) && field.value !== null ? checkOf('AMBIGUOUS', field.value) : field;
+  const read = (span: { text: string } | null, kind: Kind) =>
+    review(spanToValue(span, kind, locale, parsed.sourceText));
+  const { header } = parsed;
+  const { field: rawCurrency, verifiedVnd } = resolveCurrency(header.currency, locale, parsed.sourceText);
+  const currency = review(rawCurrency);
+  let signConflict = false;
+  const allowGrouped =
+    (currency.value === null || currency.value === 'VND') &&
+    !hasDeclaredNonVndCurrency(parsed.sourceText, currencyCodes);
+  const money = createMoneyReader(parsed.sourceText, locale, verifiedVnd, allowGrouped, review, () => {
+    signConflict = true;
+  });
   const amounts = {
     subtotal: money(header.subtotal, true),
-    tax: money(header.taxTotal, false),
+    tax: money(header.taxTotal, true),
     total: money(header.total, true),
   };
-  const lines = mapLines(parsed, read, money);
-  const taxLines = mapTaxLines(header, locale, amounts.tax.value, read, money);
-  const date = read(header.issuedOn, 'date');
+  const lines = mapLines(parsed, read, money, downgrade);
+  const taxLines = mapTaxLines(header, locale, amounts.tax.value, read, money, downgrade);
+  if (amounts.tax.status === 'VERIFIED' && amounts.tax.value !== null) {
+    if (shouldDowngradeTaxTotal(amounts.tax.value, taxLines, parsed.sourceText, header)) {
+      amounts.tax = checkOf('AMBIGUOUS', amounts.tax.value);
+    }
+  }
+  const date = review(resolveDate(header.issuedOn, locale, parsed.sourceText));
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value);
+  const repairs = [...repaired.entries()].map(([path, text]) => ({ path, text }));
   return {
     fields: {
       ...emptyInvoice().fields,
@@ -512,5 +520,6 @@ export function mapInvoice(
     taxLines,
     textTruncated: parsed.textTruncated,
     ...(signConflict ? { signConflict: true as const } : {}),
+    ...(repairs.length > 0 ? { repairs } : {}),
   };
 }

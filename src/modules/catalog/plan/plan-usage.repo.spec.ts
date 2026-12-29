@@ -63,4 +63,19 @@ describe('PlanUsageRepo (W3-22 KPI-3 & B2-R7)', () => {
     const [[groupArgs]] = prisma.subscription.groupBy.mock.calls;
     expect(groupArgs.where.lines).toEqual({ none: {} });
   });
+
+  it('VD-5 (unit): finds deduplicated declared workspace admin employeeIds for an application on serving subscriptions (open line or legacy without lines)', async () => {
+    const findMany = jest
+      .fn()
+      .mockResolvedValue([{ employeeId: 'emp-a' }, { employeeId: 'emp-c' }, { employeeId: 'emp-a' }]);
+    const repo = new PlanUsageRepo({ workspaceAdmin: { findMany } } as unknown as PrismaService);
+
+    const ids = await repo.findDeclaredAdminEmployeeIdsOfApplication('app-1', '2026-12-21');
+
+    expect(ids).toEqual(['emp-a', 'emp-c']);
+    expect(findMany).toHaveBeenCalledTimes(1);
+    const [[args]] = findMany.mock.calls as [[{ where: { workspace: { OR: unknown[] } }; distinct: string[] }]];
+    expect(args.distinct).toEqual(['employeeId']);
+    expect(args.where.workspace.OR).toHaveLength(2);
+  });
 });

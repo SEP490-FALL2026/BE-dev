@@ -1,0 +1,348 @@
+diff --git a/ai_collector/be_batch.py b/ai_collector/be_batch.py
+index 1ee905a..35a9c77 100644
+--- a/ai_collector/be_batch.py
++++ b/ai_collector/be_batch.py
+@@ -11,6 +11,7 @@ BE_TOOL_KEYS = {"claude": "CLAUDE_CODE", "codex": "CODEX", "antigravity": "ANTIG
+ MAX_DAYS = 7
+ BACKFILL_DAYS = 14
+ _RANK = {"NOT_OBSERVABLE": 0, "PARTIAL": 1, "COVERED": 2}
++_LIVE_REASONS = {"source_changed_during_a", "unread_tail_or_partial_line"}
+ _BROKEN = {"refused", "error", "deferred"}
+ 
+ 
+@@ -56,6 +57,19 @@ def _full_local_day_in_window(date_str, since, until, tz):
+     return since <= day_start and day_end <= until
+ 
+ 
++def _read_whole(section):
++    """Was everything before today read? A quiet store and a file being written right now both were; a broken file of an
++    earlier day was not (SPEC-5A §10.11(1))."""
++    if section.get("status") == "ready":
++        return True
++    reasons = set(section.get("reasons") or ())
++    if section.get("status") not in ("inconclusive", "partial-live") or not reasons <= _LIVE_REASONS | {"no_events_in_window"}:
++        return False
++    if reasons & _LIVE_REASONS and section.get("live_today_only") is not True:
++        return False
++    return bool(reasons)
++
++
+ def _source_day(section, date):
+     """(broken: bool, coverage, responses, totalTokens) of one source on one local date."""
+     if section.get("status") in _BROKEN:
+@@ -71,7 +85,9 @@ def _source_day(section, date):
+         if total is None or workflow_total is None or day.get("events") is None:
+             return True, "NOT_OBSERVABLE", 0, 0
+         responses, total = max(day["events"] - workflow_events, 0), max(total - workflow_total, 0)
+-    level = "COVERED" if section.get("status") == "ready" and coverage == "full" else "PARTIAL"
++    level = "COVERED" if _read_whole(section) and coverage == "full" else "PARTIAL"
++    if responses == 0 and date in (section.get("uncounted_days") or ()):
++        level = "PARTIAL"  # the tool was used that day, in a form this collector does not count: never "0, fully read"
+     se = section.get("source_evidence")
+     if isinstance(se, dict) and se.get("store") == "present":
+         earliest = se.get("earliest")
+diff --git a/ai_collector/be_uploader.py b/ai_collector/be_uploader.py
+index 79900d5..7867b3e 100644
+--- a/ai_collector/be_uploader.py
++++ b/ai_collector/be_uploader.py
+@@ -61,6 +61,8 @@ def _apply_be_error(error, state_dir, *, token_used=None, asked_epoch=None, ask_
+             )
+         except collection_policy.StateBusy:
+             raise UploadStop(EXIT_LATER, "state_busy") from None
++        except collection_policy.StateWriteFailed:
++            raise UploadStop(EXIT_CONTRACT, "state_write_failed") from None
+         return
+     # Legacy fallback when collection-state.json is absent: only forget revoked/expired under state_lock.
+     if status == 401 and code in ("DEVICE.CREDENTIAL_REVOKED", "DEVICE.CREDENTIAL_EXPIRED"):
+@@ -502,6 +504,7 @@ def upload(
+     sent_ok_dates = set()
+     reported_missing = set()  # pairs of days already received in this run: a rebuild does not look at them again
+     window_retries = 0
++    rebuilding = False  # between a 409 and the first batch of what was built again
+     missing_list = []
+ 
+     try:
+@@ -604,6 +607,7 @@ def upload(
+                 checkpoint["lastResult"] = "PARTIAL" if any(r["outcome"] == "REJECTED" for r in all_day_results) else "COMPLETE"
+                 _save_checkpoint(state_dir, runtime_dir, active_ticket.enrollment_id, checkpoint, owner_key=owner_key)
+ 
++            rebuilding = False
+             try:
+                 for offset in range(0, len(days), MAX_DAYS):
+                     chunk = days[offset:offset + MAX_DAYS]
+@@ -614,9 +618,13 @@ def upload(
+                     )
+                 break
+             except _AcceptWindowChanged:
++                if on_ticket is not None:
++                    on_ticket(None)  # what was collected under the old acceptFromAt is void, whatever happens next (SPEC §3.4)
++                missing_list = format_missing(reported_missing)
+                 if window_retries >= 1:
+                     raise UploadStop(EXIT_LATER, "retry_later") from None
+                 window_retries += 1
++                rebuilding = True
+                 active_ticket, credential, session, zone, keys = _verify_and_extract()
+                 if active_ticket.enrollment_id != initial_eid or not keys.issubset(initial_keys):
+                     raise UploadStop(EXIT_CONTRACT, "consent_missing") from None
+@@ -628,7 +636,7 @@ def upload(
+             result_str = "PARTIAL"
+         else:
+             result_str = "COMPLETE"
+-        if not dry_run:
++        if not dry_run and not all_day_results:  # a received batch has already written lastRunAt and lastResult
+             checkpoint_final = _load_checkpoint(
+                 state_dir,
+                 active_ticket.enrollment_id,
+@@ -640,6 +648,12 @@ def upload(
+     except UploadStop as stop:  # every ending of the run names the days already received (SPEC §3.4)
+         stop.days, stop.missing = list(all_day_results), list(missing_list)
+         raise
++    except Exception:
++        if not all_day_results and not window_retries:
++            raise
++        # A rebuild that fails still ends with a reason and the days the server holds, if any (SPEC §10.11(5)).
++        reason = "rebuild_failed" if rebuilding else "desktop_refresh_failed"
++        raise UploadStop(EXIT_CONTRACT, reason, days=all_day_results, missing=missing_list) from None
+     return {
+         "uploaded": result_str == "COMPLETE",
+         "result": result_str,
+diff --git a/ai_collector/desktop_errors.py b/ai_collector/desktop_errors.py
+index 43ea2d5..01b8595 100644
+--- a/ai_collector/desktop_errors.py
++++ b/ai_collector/desktop_errors.py
+@@ -31,7 +31,7 @@ WORKER_ERRORS=frozenset({
+     'codex_quota_missing','codex_quota_missing_signed_out','codex_logout_failed','codex_status_unavailable',
+     'codex_status_cleanup_incomplete','account_readiness_io_failed',
+     'claude_login_required','claude_login_unverified','agy_login_unverified','setup_cleanup_incomplete',
+-    'bad_receipt',
++    'bad_receipt','rebuild_failed',
+ }) | frozenset(PUBLIC_REASONS) | T1C_ERRORS
+ 
+ 
+@@ -63,6 +63,7 @@ REASON_LABELS_VI = {
+     'consent_missing': 'Bạn chưa đồng ý cấp quyền thay đổi máy cho mục này.',
+     'verification_stale': 'Phiên xác minh đã quá hạn; cần kết nối máy chủ để xác minh lại.',
+     'state_busy': 'Tệp trạng thái đang bận; vui lòng thử lại sau giây lát.',
++    'rebuild_failed': 'Mốc được phép thu vừa đổi và Tool chưa dựng lại được số liệu; lượt sau Tool sẽ gửi tiếp.',
+     'state_write_failed': 'Không ghi được tệp trạng thái (có thể đĩa đầy hoặc thiếu quyền ghi).',
+     'runtime_other_user': 'Thư mục này đang dùng cho tài khoản Windows khác.',
+     'uninstalling': 'Ứng dụng đang trong quá trình gỡ cài đặt.',
+diff --git a/ai_collector/desktop_worker.py b/ai_collector/desktop_worker.py
+index 14c5bd5..9f818b7 100644
+--- a/ai_collector/desktop_worker.py
++++ b/ai_collector/desktop_worker.py
+@@ -799,6 +799,7 @@ def upload_main(argv=None, *, account_check=None, agents=None, client=None, cloc
+         active_ticket = None
+         collected_snapshot = None
+         reserved = False
++        voided = False
+         prepared_path = None
+         expected_report = None
+         cleanup_errors = []
+@@ -851,8 +852,12 @@ def upload_main(argv=None, *, account_check=None, agents=None, client=None, cloc
+                             raise _AccountBlocked(err)
+ 
+                     def _use_ticket(ticket):
+-                        nonlocal active_ticket
+-                        active_ticket = ticket
++                        """The ticket now in force; None: a 409 voided what was collected so far (SPEC §3.4)."""
++                        nonlocal active_ticket, collected_snapshot, voided
++                        if ticket is None:
++                            collected_snapshot, voided = None, True
++                        else:
++                            active_ticket = ticket
+ 
+                     def _load_prepared_config(path, **kwargs):
+                         from . import report as report_mod
+@@ -915,7 +920,7 @@ def upload_main(argv=None, *, account_check=None, agents=None, client=None, cloc
+ 
+                     if provenance_failed:
+                         report_exit, upload_exit, report = 2, None, None
+-                    elif empty_window:
++                    elif empty_window or (voided and collected_snapshot is None and upload_exit in (0, 7)):
+                         if active_ticket is None:
+                             cached = collection_policy.check_cached(
+                                 args.state, runtime, (), clock=clock, tick=tick
+diff --git a/ai_collector/report.py b/ai_collector/report.py
+index 2af31ab..37667ca 100644
+--- a/ai_collector/report.py
++++ b/ai_collector/report.py
+@@ -440,6 +440,8 @@ def _history_section(index, item, zone="Asia/Bangkok"):
+     se = report.get("source_evidence") if isinstance(report.get("source_evidence"), dict) else {}
+     se_earliest = se.get("earliest") if isinstance(se.get("earliest"), str) and _DATE.fullmatch(se["earliest"]) else None
+     section["source_evidence"] = {"earliest": se_earliest, "store": "present"}
++    section["live_today_only"] = report.get("live_today_only") is True
++    section["uncounted_days"] = [d for d in report.get("uncounted_days") or () if isinstance(d, str) and _DATE.fullmatch(d)]
+     section["day_coverage"] = _day_coverage(window, zone)
+     if provider == "antigravity":
+         section["client_db_check"] = _client_db(report.get("client_db_check"))
+diff --git a/ai_collector/validation.py b/ai_collector/validation.py
+index bf0b098..5506ca2 100644
+--- a/ai_collector/validation.py
++++ b/ai_collector/validation.py
+@@ -5,7 +5,7 @@ no outbox upload, no network, no file written, nothing persisted after exit.
+ Output is counts and whitelisted aggregates only (no IDs, paths, content).
+ """
+ from collections import Counter
+-from datetime import date as date_type, datetime, timezone
++from datetime import date as date_type, datetime, timedelta, timezone
+ import hashlib
+ import json
+ import os
+@@ -279,11 +279,39 @@ def _agy_chunks_outside(transcript):
+     return False
+ 
+ 
+-def source_fingerprint(root, skip=()):
++# Diagnostics of usage this tool saw and deliberately did not count.
++UNCOUNTED_USAGE = ("legacy_snapshot_ignored", "inherited_thread", "sidechain_deferred", "advisor_iterations_unsupported",
++                   "workflow_agent_deferred", "fork_original_not_pinned")
++
++
++def _changed_today_only(before, after, midnight):
++    """True when every difference between two `seen` maps is a file that grew, or was created, today."""
++    for path in before.keys() | after.keys():
++        old, new = before.get(path), after.get(path)
++        if old != new and (new is None or new[1] < midnight or old is not None and new[0] < old[0]):
++            return False
++    return True
++
++
++def _tail_is_todays(path, offset, stat, midnight, max_line):
++    """The unread end of a file: lines added during the scan, or one line still being written today."""
++    if offset >= stat.st_size:
++        return True
++    if stat.st_mtime < midnight or stat.st_size - offset > max_line:
++        return False
++    try:
++        with path.open("rb") as file:
++            file.seek(offset)
++            return b"\n" not in file.read(stat.st_size - offset)
++    except OSError:
++        return False
++
++
++def source_fingerprint(root, skip=(), seen=None):
+     """Stat-only identity of every .jsonl under root (relative path, size, mtime).
+ 
+     Same value before/after A and B means both read the same frozen file set.
+-    Only a truncated digest and counts are reported, never paths.
++    Only a truncated digest and counts are reported, never paths. `seen`: filled in memory with path -> (size, mtime).
+     """
+     state, count, size = hashlib.sha256(), 0, 0
+     for path in _files(root, skip):
+@@ -291,7 +319,11 @@ def source_fingerprint(root, skip=()):
+             stat = path.stat()
+         except OSError:
+             state.update(b"unavailable")
++            if seen is not None:
++                seen[path] = (-1, 0)
+             continue
++        if seen is not None:
++            seen[path] = (stat.st_size, stat.st_mtime)
+         count, size = count + 1, size + stat.st_size
+         state.update(json.dumps([str(path.relative_to(root)), stat.st_size, stat.st_mtime_ns]).encode())
+     return {"files": count, "bytes": size, "digest": state.hexdigest()[:32]}
+@@ -415,12 +447,17 @@ class _CountingStore(Store):
+     def __init__(self, config):
+         super().__init__(":memory:", config, "validation-only-not-a-device-token")
+         self.outcomes = Counter()
++        self.diagnosed = Counter()  # like the diagnostics table, but readable per file: validation only
+         self.clients = {}  # event id -> allowlisted client label; local report only, never on the wire
+         self.models = {}  # event id -> (client, model provider, model), from the SAME record; local report only
+         self.agent_kinds = {}  # event id -> "workflow" for a Claude workflow agent (Prompt 25 B1); local report only
+         self.collect_creator_groups = True
+         self.creator_groups = {}  # event id -> creator hint; conflicting copies become unknown
+ 
++    def diagnostic(self, code, count=1):
++        super().diagnostic(code, count)
++        self.diagnosed[code] += count
++
+     def apply(self, observation, config, now):
+         outcome = super().apply(observation, config, now)
+         self.outcomes[outcome] += 1
+@@ -503,6 +540,8 @@ def validate(provider, root, since, until, zone="Asia/Bangkok", max_files=50, ma
+                                        "summary_unreadable": 0}), set()
+     skip = commandcode._SKIP if provider == "commandcode" else ()  # sidecars of a Command Code session are not transcripts
+     databases, session_versions = None, Counter()
++    seen_before, seen_after, tails_today, uncounted_days = {}, {}, True, set()
++    midnight = datetime.fromtimestamp(now, ZoneInfo(zone)).replace(hour=0, minute=0, second=0, microsecond=0).timestamp()
+     if provider == "opencode":
+         databases = opencode.databases_in(root)  # an OPENCODE_DB elsewhere is not read: only the store folder
+         if home is None and os.environ.get("OPENCODE_DB"):
+@@ -511,7 +550,7 @@ def validate(provider, root, since, until, zone="Asia/Bangkok", max_files=50, ma
+             files["database_not_found"] = 1
+         fingerprint = _opencode_fingerprint(databases)
+     else:
+-        fingerprint = source_fingerprint(root, skip)
++        fingerprint = source_fingerprint(root, skip, seen_before)
+     try:
+         paths = _files(root, skip) if databases is None else ()
+         if databases:
+@@ -530,6 +569,11 @@ def validate(provider, root, since, until, zone="Asia/Bangkok", max_files=50, ma
+         def _note_file(p, mtime=None):
+             """File name and mtime only, never content (SPEC §3.4 P14). mtime: only for a file older than the window."""
+             nonlocal older_earliest
++            for cand in _dates_of(p, mtime):
++                if older_earliest is None or cand < older_earliest:
++                    older_earliest = cand
++
++        def _dates_of(p, mtime):
+             cands = []
+             if mtime is not None:
+                 try:
+@@ -543,9 +587,7 @@ def validate(provider, root, since, until, zone="Asia/Bangkok", max_files=50, ma
+                     cands.append(date_type(int(m.group(1)), int(m.group(2)), int(m.group(3))))
+                 except ValueError:
+                     pass
+-            for cand in cands:
+-                if older_earliest is None or cand < older_earliest:
+-                    older_earliest = cand
++            return cands
+ 
+         for path in paths:
+             if provider == "antigravity" and agy_conversation(path) is None:
+@@ -564,12 +606,12 @@ def validate(provider, root, since, until, zone="Asia/Bangkok", max_files=50, ma
+                 if provider == "antigravity" and _agy_full_copy_newer(path, since - 300):
+                     store.diagnostic("agy_transcript_copy_differs")
+                 continue
+-            _note_file(path)
++            _note_file(path, stat.st_mtime if stat.st_mtime < since else None)
+             if files["scanned"] >= max_files:
+                 files["limit_reached"] += 1
+                 break
+             files["scanned"] += 1
+-            before = Counter(store.outcomes)
++            before, diagnosed = Counter(store.outcomes), Counter(store.diagnosed)
+             try:
+                 with path.open("rb") as file:
+                     _scan_file(store, config, provider, path, file, now, lambda: now, config.installed)
+@@ -581,6 +623,17 @@ def validate(provider, root, since, until, zone="Asia/Bangkok", max_files=50, ma
+             saved = json.loads(row[0])
+             if saved["offset"] < os.stat(path).st_size:
+                 files["unread_tail_partial_or_oversized"] += 1
++                tails_today = tails_today and _tail_is_todays(path, saved["offset"], stat, midnight, max_line)
++            if (stat.st_mtime >= since and store.outcomes == before
++                    and any(store.diagnosed[code] > diagnosed[code] for code in UNCOUNTED_USAGE)):
++                # Used, but nothing in this file could be counted: every day from its first to its last write is unknown.
++                # Only the days of the window matter, whatever the file name or a wrong clock says.
++                days = _dates_of(path, stat.st_mtime)
++                first_day, last_day = (datetime.fromtimestamp(edge, tz=timezone.utc).astimezone(tz).date() for edge in (since, until))
++                day, last = max(min(days, default=last_day), first_day), min(max(days, default=first_day), last_day)
++                while day <= last:
++                    uncounted_days.add(day.isoformat())
++                    day += timedelta(days=1)
+             if provider == "claude" and claude_context(path)["claude_layout"] == "workflow":
+                 _workflow_note(path, workflow, workflow_runs)
+             if provider == "antigravity" and not _agy_copy_matches(path, max_line):
+@@ -605,7 +658,9 @@ def validate(provider, root, since, until, zone="Asia/Bangkok", max_files=50, ma
+             report["claude_workflow"] = _workflow_section(workflow)
+         if provider == "opencode":
+             report["session_versions"] = dict(sorted(session_versions.items()))  # writer version of each session seen (pinned or not)
+-        after = _opencode_fingerprint(databases) if databases is not None else source_fingerprint(root, skip)
++        after = _opencode_fingerprint(databases) if databases is not None else source_fingerprint(root, skip, seen_after)
++        report["live_today_only"] = databases is None and tails_today and _changed_today_only(seen_before, seen_after, midnight)
++        report["uncounted_days"] = sorted(uncounted_days)
+         report["source"] = {"before": fingerprint, "after": after, "stable": fingerprint == after}
+         return report
+     finally:

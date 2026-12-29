@@ -1,6 +1,6 @@
 # PHASE8-FINAL-AUDIT — audit cuối lượt đồng bộ `QĐ-121` → `QĐ-135` (05/12/2026)
 
-**Skill đã đọc/dùng:** `docs-sync-check` (Docs `.claude/skills` — trình tự checker và đối chiếu số đếm; skill quy trình theo bảng của workspace cho việc *Tài liệu Docs*) · `superpowers:verification-before-completion` (mọi PASS dưới đây lấy từ lần chạy **sau** lần sửa cuối). Không tạo agent con hay fork nào. Rules đã đọc: Docs `CLAUDE.md`, `rules/README.md`, `context.md`, `audit.md`, `synchronization.md`, `domain-guardrails.md`. Đầu vào: `OWNER-ANSWERS.md`, `PHASE7A-US-FINISH-REPORT.md`, `PHASE7B-DOCS-FINISH-REPORT.md`, `coordinator/2026-12-04b/DECISIONS.md` (mục *Nợ sau demo — gói hóa đơn*), `SBF-REMAINING-v2.md` §2.
+**Skill đã đọc/dùng:** `docs-sync-check` (Docs `.claude/skills` — trình tự checker và đối chiếu số đếm; skill quy trình theo bảng của workspace cho việc *Tài liệu Docs*) · `superpowers:verification-before-completion` (mọi PASS dưới đây lấy từ lần chạy **sau** lần sửa cuối). Không tạo agent con hay fork nào. Rules đã đọc: Docs `CLAUDE.md`, `rules/README.md`, `context.md`, `audit.md`, `synchronization.md`, `domain-guardrails.md`. Đầu vào: `OWNER-ANSWERS.md`, `PHASE7A-US-FINISH-REPORT.md`, `PHASE7B-DOCS-FINISH-REPORT.md`, `decisions/2026-12-04b/DECISIONS.md` (mục *Nợ sau demo — gói hóa đơn*), `SBF-REMAINING-v2.md` §2.
 
 **Commit Docs (local, chưa push):** `8612392f` — `docs: final consistency audit after QĐ-121 → QĐ-135 sync` (18 tệp). Không add `Research-AI/archive/*` (4 tệp xóa vẫn để ngoài index như trước).
 

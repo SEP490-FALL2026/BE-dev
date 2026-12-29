@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { addDays, type BusinessDate } from '../../../../core/business-date';
-import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../../audit/public/audit.api';
 import { SeatLedgerApi } from '../../../catalog/public/seat-ledger.api';
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
@@ -8,6 +8,8 @@ import type { PeriodAdjustment, RenewalPeriodFacts } from '../../../catalog/publ
 import type { SystemActor } from '../../public/licensing.types';
 import { noticeRecipients, type EndEventKind } from '../alerts/renewal-adjustment-alerts.policy';
 import { RenewalOutcomeService } from '../outcome/renewal-outcome.service';
+import { RenewalPeopleLock } from '../people-lock/renewal-people-lock.service';
+import { RenewalError } from '../subscription-renewal.errors';
 import { noticeBasisOf } from '../record/renewal-record.policy';
 import { RenewalNotifier } from '../subscription-renewal-notifier.service';
 import type { RenewalPeople } from '../subscription-renewal-parties.service';
@@ -51,7 +53,7 @@ export class SubscriptionRenewalAutoService {
     private readonly outcomes: RenewalOutcomeService,
     private readonly notifier: RenewalNotifier,
     private readonly audit: AuditApi,
-    private readonly runner: TransactionRunner,
+    private readonly peopleLock: RenewalPeopleLock,
   ) {}
 
   /** Locks `subscription_line_targets` at cutoff (`today > deadline`) with `lockedBy = 'SYSTEM'` and `recordedQuantity = null`. */
@@ -59,7 +61,7 @@ export class SubscriptionRenewalAutoService {
     if (subject.today <= subject.adjustment.deadline) return false;
     const now = subject.now ?? new Date();
 
-    return this.runner.run(async (tx) => {
+    return this.peopleLock.plain(async (tx) => {
       const locked = await this.periods.lockPeriod(tx, subject.period.subscriptionId);
       if (!locked || locked.renewedById !== null) return false;
       const cases = (await this.repo.ofSubscriptions([locked.subscriptionId], tx)).get(locked.subscriptionId) ?? [];
@@ -72,27 +74,44 @@ export class SubscriptionRenewalAutoService {
   /** Automatically resolves a period whose renewal day has passed with no case yet; false if already handled concurrently. */
   async handlePassedRenewalDay(subject: AutoPassedRenewalSubject): Promise<boolean> {
     const now = subject.now ?? new Date();
-
-    return this.runner.run(async (tx) => {
-      const locked = await this.periods.lockPeriod(tx, subject.period.subscriptionId);
-      if (!locked || locked.renewedById !== null) return false;
-      if ((await this.repo.deadlineEventsOf([locked.subscriptionId], tx)).has(locked.subscriptionId)) return false;
-
-      const cases = (await this.repo.ofSubscriptions([locked.subscriptionId], tx)).get(locked.subscriptionId) ?? [];
-      const hasStandingCase = cases.some(
-        (item) => item.noticeBaseDate === subject.adjustment.deadline || item.state === 'DECIDED',
+    try {
+      return await this.peopleLock.run(
+        {
+          subscriptionIdOf: () => Promise.resolve(subject.period.subscriptionId),
+          nextStartOf: (period) =>
+            period.autoRenew && period.adjustment && period.adjustment.end <= subject.today
+              ? nextPeriodDatesForAutoRenewal(period, period.adjustment).startDate
+              : null,
+          recorderEmployeeId: null,
+          now,
+        },
+        async (tx, confirm) => {
+          const locked = await this.periods.lockPeriod(tx, subject.period.subscriptionId);
+          if (!locked?.adjustment || locked.renewedById !== null || locked.adjustment.end > subject.today) return false;
+          if ((await this.repo.deadlineEventsOf([locked.subscriptionId], tx)).has(locked.subscriptionId)) return false;
+          const nextSubject = { ...subject, period: locked, adjustment: locked.adjustment };
+          const cases = (await this.repo.ofSubscriptions([locked.subscriptionId], tx)).get(locked.subscriptionId) ?? [];
+          if (cases.some((item) => item.noticeBaseDate === nextSubject.adjustment.deadline || item.state === 'DECIDED'))
+            return false;
+          if (!locked.autoRenew) return this.markExpired(tx, locked, nextSubject);
+          await confirm(locked);
+          return this.autoRenewPeriod(tx, locked, nextSubject, now);
+        },
       );
-      if (hasStandingCase) return false;
-
-      if (!locked.autoRenew) return this.markExpired(tx, locked, subject);
-
-      return this.autoRenewPeriod(tx, locked, subject, now);
-    });
+    } catch (error) {
+      if (
+        error instanceof RenewalError &&
+        error.problem === 'PERIOD_REFUSED' &&
+        error.details.reason === 'PERIOD_CHANGED'
+      )
+        return false;
+      throw error;
+    }
   }
 
   /** Closes live lines `ENDED` quietly (`endDate ?? renewalDay - 1`) without events/notices (e.g. cancelled or empty period past renewal day). */
   async closeExpiredPeriod(subject: { period: RenewalPeriodFacts; adjustment: PeriodAdjustment }): Promise<boolean> {
-    return this.runner.run(async (tx) => {
+    return this.peopleLock.plain(async (tx) => {
       const locked = await this.periods.lockPeriod(tx, subject.period.subscriptionId);
       if (!locked || locked.renewedById !== null) return false;
       const closedOn = locked.endDate ?? addDays(subject.adjustment.end, -1);

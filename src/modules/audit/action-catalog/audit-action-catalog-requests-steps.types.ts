@@ -141,7 +141,7 @@ export const REQUEST_STEP_AND_BILLING_AUDIT_ACTIONS: readonly AuditActionEntry[]
   },
   {
     action: 'INVOICE_DISCREPANCY.OPENED',
-    label: 'Mở sai lệch đối soát hóa đơn mua bản quyền',
+    label: 'Ghi nhận sai lệch đối soát hóa đơn mua bản quyền',
     module: 'requests',
     resourceTypes: ['INVOICE_DISCREPANCY'],
   },

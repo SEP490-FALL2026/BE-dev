@@ -7,11 +7,19 @@ const pageQuery = {
   pageSize: z.coerce.number().int().positive().max(100).default(20),
 };
 const queryFlag = z.enum(['true', 'false']).transform((value) => value === 'true');
+const assignmentSource = z.enum([
+  'BASELINE',
+  'HANDOVER',
+  'REQUEST',
+  'RENEWAL_CARRY',
+  'MACHINE_ACCOUNT_CONVERSION',
+  'ROLE_RIGHT',
+]);
 export const listAssignmentsQuerySchema = z.strictObject({
   subscriptionId: z.uuid().optional(),
   planId: z.uuid().optional(),
   employeeId: z.uuid().optional(),
-  source: z.enum(['BASELINE', 'HANDOVER', 'REQUEST', 'RENEWAL_CARRY', 'MACHINE_ACCOUNT_CONVERSION']).optional(),
+  source: assignmentSource.optional(),
   kind: z.enum(['PERSONAL', 'SERVICE']).optional(),
   activeOnly: queryFlag.optional().meta({
     description:
@@ -24,7 +32,7 @@ export const subscriptionIdParamSchema = z.strictObject({ id: z.uuid() });
 
 export const assignmentSchema = z.strictObject({
   id: z.uuid(),
-  source: z.enum(['BASELINE', 'HANDOVER', 'REQUEST', 'RENEWAL_CARRY', 'MACHINE_ACCOUNT_CONVERSION']),
+  source: assignmentSource,
   kind: z.enum(['PERSONAL', 'SERVICE']),
   planId: z.uuid(),
   subscriptionId: z.uuid().nullable(),

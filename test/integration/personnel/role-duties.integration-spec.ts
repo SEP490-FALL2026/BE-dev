@@ -307,7 +307,7 @@ describe('the roles of a person who leaves and the duties of a workspace (integr
       expect(Object.keys(detail.warnings.workspaces)).toEqual([planId]);
       expect(detail.warnings.registered).toMatchObject({ ROLE_HOLDER_NEEDS_REPLACEMENT: 1 });
       const second = await h.recordedCase(a2);
-      expect(flagsOf(second as FlaggedCase)).toEqual(['WORKSPACE_OWNER']);
+      expect(flagsOf(second as FlaggedCase)).toEqual(['WORKSPACE_OWNER', 'EMERGENCY_ACCOUNT_HOLDER']);
 
       await h.leaveOnLastDay(wire.id).expect(200);
       await h
@@ -364,7 +364,7 @@ describe('the roles of a person who leaves and the duties of a workspace (integr
       expect(dataStatements(bigFiltered.statements)).toHaveLength(dataStatements(small.statements).length);
       const rows = h.dataOf<{ items: FlaggedCase[] }>(big.result).items;
       expect(rows.length).toBeGreaterThanOrEqual(12);
-      expect(rows.every((row) => Object.keys(row.roleFlags).length === 6)).toBe(true);
+      expect(rows.every((row) => Object.keys(row.roleFlags).length === 7)).toBe(true);
       const filtered = h.dataOf<{ items: FlaggedCase[] }>(bigFiltered.result).items;
       expect(filtered.map((row) => row.employee.id)).toContain(approver.employeeId);
       // The filter reads the snapshot taken when the case was written: fewer cases, not the ones that held no role.

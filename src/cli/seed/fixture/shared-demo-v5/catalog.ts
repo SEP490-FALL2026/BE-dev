@@ -102,7 +102,7 @@ export const RETIRED_APPLICATIONS_V5: readonly string[] = ['skype'];
 
 const SUBSCRIPTIONS: DemoSubscription[] = [
   { ...monthly('m365', 'm365-business-standard', '313000', 'NV-ITA1', 3), renewalInDays: 20 },
-  { ...monthly('google-workspace', 'gws-business-standard', '420000', 'NV-ITA3', 5), renewalInDays: 20 },
+  { ...monthly('google-workspace', 'gws-business-standard', '420000', 'NV-ITA3', 7), renewalInDays: 20 },
   {
     key: 'figma',
     lines: [

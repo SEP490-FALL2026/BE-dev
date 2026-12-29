@@ -17,9 +17,10 @@ import { CommitmentRepo, heldKey } from '../budget/commitment.repo';
 import { ProposalRepo } from '../budget/proposal.repo';
 import {
   allocateSeats,
+  estimatedCost,
   inOrderOf,
   listedDepartments,
-  poolIdleSeats,
+  poolSeats,
   SOFTWARE_LISTED_MAX,
   baselineVersionRefusal,
   type SeatAllocation,
@@ -149,6 +150,7 @@ type PoolLine = NonNullable<BaselineWire['sharedPoolUnallocated']>;
 interface PoolReading extends Pick<Reading, 'year' | 'today' | 'ending' | 'format' | 'priceOf'> {
   /** The seats held by anyone, by subscription and plan. */
   heldByPlan: ReadonlyMap<string, ReadonlyMap<string, number>>;
+  emergencyByPair: ReadonlyMap<string, number>;
   /** The seats the line serving the plan has today; null when it has no number of seats. */
   seatsOf: (subscriptionId: string, planId: string) => number | null;
   /** The plans a period serves. */
@@ -166,7 +168,9 @@ interface PoolReading extends Pick<Reading, 'year' | 'today' | 'ending' | 'forma
 export function sharedPoolLineOf(subscriptions: readonly BaselineSubscription[], reading: PoolReading): PoolLine {
   const software: PoolLine['software'] = [];
   let total = 0n;
+  let emergencyCost = 0n;
   let idleTotal = 0;
+  let emergencyTotal = 0;
   let unknown = false;
   let counted = 0;
   for (const subscription of subscriptions) {
@@ -175,8 +179,12 @@ export function sharedPoolLineOf(subscriptions: readonly BaselineSubscription[],
       if (row === null) continue;
       counted += 1;
       total += row.cost ?? 0n;
+      emergencyCost += row.emergencyCost ?? 0n;
       unknown ||= row.cost === null;
-      if (!subscription.hasSuccessor) idleTotal += row.wire.seatsIdle;
+      if (!subscription.hasSuccessor) {
+        idleTotal += row.wire.seatsIdle;
+        emergencyTotal += row.wire.seatsEmergency;
+      }
       if (software.length < SOFTWARE_LISTED_MAX) software.push(row.wire);
     }
   }
@@ -184,36 +192,41 @@ export function sharedPoolLineOf(subscriptions: readonly BaselineSubscription[],
   return {
     line: 'SHARED_POOL_UNALLOCATED',
     estimatedAnnualCost: reading.format(total),
+    emergencyAnnualCost: reading.format(emergencyCost),
     hasUnknownCost: unknown,
     seatsIdle: idleTotal,
+    seatsEmergency: emergencyTotal,
     softwareTotal: counted,
     software,
   };
 }
 
-/** The row of one plan of a period in the shared pool, with what it costs; null when the plan has no idle seat. */
+/** The row and cost of a shared-pool plan with idle seats or emergency occupancy. */
 function poolRowOf(
   subscription: BaselineSubscription,
   planId: string,
   reading: PoolReading,
-): { wire: PoolLine['software'][number]; cost: bigint | null } | null {
-  const { year, today, heldByPlan, seatsOf, priceOf, planFactsOf, ending, format } = reading;
+): { wire: PoolLine['software'][number]; cost: bigint | null; emergencyCost: bigint | null } | null {
+  const { year, today, heldByPlan, emergencyByPair, seatsOf, priceOf, planFactsOf, ending, format } = reading;
   const purchased = seatsOf(subscription.subscriptionId, planId);
   const holding = heldByPlan.get(subscription.subscriptionId)?.get(planId) ?? 0;
-  const idle = poolIdleSeats(subscription.provisioningType, purchased, holding);
-  if (idle === null) return null;
+  const reserved = emergencyByPair.get(`${subscription.subscriptionId}:${planId}`) ?? 0;
+  const seats = poolSeats(subscription.provisioningType, purchased, holding, reserved);
+  if (seats === null) return null;
   const monthly = priceOf(subscription.subscriptionId, planId);
   const { months, costMinor } = subscriptionCostByPlan(
     year,
     today,
-    new Map([[planId, idle]]),
+    new Map([[planId, seats.idle + seats.emergency]]),
     () => monthly,
     subscription,
     ending.has(subscription.subscriptionId),
   );
 
+  const emergencyCost = estimatedCost(seats.emergency, monthly, months);
   return {
     cost: costMinor,
+    emergencyCost,
     wire: {
       subscriptionId: subscription.subscriptionId,
       planId,
@@ -221,7 +234,9 @@ function poolRowOf(
       plan: planFactsOf(planId).planName,
       seatsPurchased: purchased ?? 0,
       seatsAssigned: holding,
-      seatsIdle: idle,
+      seatsIdle: seats.idle,
+      seatsEmergency: seats.emergency,
+      emergencyAnnualCost: emergencyCost === null ? null : format(emergencyCost),
       monthlyUnitPrice: monthly === null ? null : format(monthly),
       monthsRunning: months,
       estimatedAnnualCost: costMinor === null ? null : format(costMinor),
@@ -268,7 +283,10 @@ export class BaselineService {
       this.facts.formatter(cycle.currency),
     ]);
     const { subscriptions, priceOf } = pricing;
-    const { allocation, ending } = await this.seatsOf(subscriptions, today);
+    const [{ allocation, ending }, emergencyByPair] = await Promise.all([
+      this.seatsOf(subscriptions, today),
+      departmentId === undefined ? this.catalog.emergencySeatsOn(subscriptions, today) : new Map<string, number>(),
+    ]);
     const { kpi3ByPlan, planFactsOf } = await this.planFacts(subscriptions, pricing.planIdsOf, allocation);
     const spentOf = await this.spentByDepartment(history, today);
     const common = { year, today, priceOf, seatsOf: pricing.seatsOf, planFactsOf, ending, format };
@@ -301,6 +319,7 @@ export class BaselineService {
           ? sharedPoolLineOf(subscriptions, {
               ...common,
               heldByPlan: allocation.heldByPlan,
+              emergencyByPair,
               planIdsOf: pricing.planIdsOf,
             })
           : null,

@@ -11,7 +11,7 @@
 > + `git diff --exit-code -- openapi.json` và migration drift), http-contract, e2e-smoke, integration-inband, integration 1–3 đều xanh;
 > Deploy bị bỏ qua (skipped).
 > **Căn cứ:** SPEC/PLAN của gói, REVIEW-CODE-R1/R2, PROMPT-NEON-MERGE, OVERNIGHT-DECISIONS-MERGE (D-1…D-8),
-> `coordinator/2026-12-04b/DECISIONS.md` (mục 05/12 thắng mục cũ), log coder `NOTE MD/logs-invoice-merge.txt`.
+> `decisions/2026-12-04b/DECISIONS.md` (mục 05/12 thắng mục cũ), log coder `NOTE MD/logs-invoice-merge.txt`.
 > Số dòng dưới đây lấy trên `origin/feat/invoice-period-all`.
 
 ## 1. Kết luận
@@ -50,7 +50,7 @@
 | M-L2-4 (doc L2) | **Sửa một phần** | `OVERNIGHT-DECISIONS-L2.md:3` đã bỏ `subscription-paid-term.repo.ts`, nhưng lại ghi hàm chung nằm ở `catalog/public/subscription-line-price.policy.ts`. Thực tế hàm ở `src/core/subscription-line-ends.ts` (D-1). Xem N-1. |
 | M-L2-5 (test hằng số) | Đã sửa | `purchase-invoice-missing-periods-states.service.spec.ts:383` `expect.objectContaining({ maxTermMonths: K1_TERM_LIMIT_MONTHS })`. |
 | M-L3-1 (`DISTINCT ON`) | Chưa (dời) | Nằm trong "Nợ sau demo". |
-| M-L3-2 (ghi D-2/D-3 L3) | Đã sửa | `coordinator/2026-12-04b/DECISIONS.md:283-286`. |
+| M-L3-2 (ghi D-2/D-3 L3) | Đã sửa | `decisions/2026-12-04b/DECISIONS.md:283-286`. |
 | M-L5A-1 → P-14 tự gia hạn | Đã sửa | Xem §3. |
 | M-L5A-2 (integration AC-3.1) | Đã sửa | `test/integration/requests/purchase-invoice.integration-spec.ts:692`: preview và nộp lần hai cùng tháng ⟹ 422 `PURCHASE_INVOICE.LINE_ALREADY_INVOICED`, `details.lineIds = []`. |
 | T1a.7 | Đã sửa | = F-4. |

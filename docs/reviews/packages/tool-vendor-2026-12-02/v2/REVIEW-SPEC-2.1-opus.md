@@ -4,7 +4,7 @@
 > `agent-skills:spec-driven-development` (giả định, ranh giới, tiêu chí đo được, câu hỏi mở), `agent-skills:planning-and-task-breakdown` (lát dọc, phụ thuộc,
 > checkpoint, file mỗi task), `superpowers:verification-before-completion` (mọi khẳng định về code có `file:line` tôi tự mở trong lượt này; điều chưa mở ghi **chưa xác minh**).
 >
-> **Đã đọc:** `v2/SPEC-2.1.md`, `v2/PLAN-2.1.md`, `v2/CHANGES-2.1.md`; `coordinator/2026-12-04b/DECISIONS.md` (toàn bộ); `v2/VERIFY-BUSINESS.md` (toàn bộ); `v2/AUDIT-TOOL-DATA.md`,
+> **Đã đọc:** `v2/SPEC-2.1.md`, `v2/PLAN-2.1.md`, `v2/CHANGES-2.1.md`; `decisions/2026-12-04b/DECISIONS.md` (toàn bộ); `v2/VERIFY-BUSINESS.md` (toàn bộ); `v2/AUDIT-TOOL-DATA.md`,
 > `v2/FLOWS-WALKTHROUGH.md` (các mục F-16…F-26, I-1…I-5); `packages/invoice-period-2026-12-04/PLAN.md` 1.3 (lane, HĐ, file sở hữu, LUẬT CỨNG) + `SPEC.md` (mục seed S7);
 > Docs `Decisions/project-decisions.md` dòng 703 (`QĐ-116q`). Code BE: snapshot `git archive origin/main` = **`86d075778`** (đường dẫn dưới đây là của `origin/main`).
 > Tool: `Tool-SEP` `main` = `7a436aa` (`git ls-tree`, `git show`). Chỉ đọc; không sửa SPEC/PLAN/code, không chạy test/seed/CI, không commit.

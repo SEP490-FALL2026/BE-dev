@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { requireEvidenceFiles } from '../../../../core/evidence/evidence-files.policy';
-import { TransactionRunner, type DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import type { PeriodAdjustment, RenewalPeriodFacts } from '../../../catalog/public/subscription-period.types';
@@ -8,7 +8,9 @@ import type { BusinessDate } from '../../../../core/business-date';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import {
   isLateAnnualProposal,
+  validateLateAnnualProposal,
   validateProposeLines,
+  type ComputedLineTarget,
   type LineProposalDecision,
 } from '../lines/subscription-renewal-lines.policy';
 import { SubscriptionRenewalLinesService } from '../lines/subscription-renewal-lines.service';
@@ -17,6 +19,7 @@ import { RENEWAL_EVIDENCE_SPEC, requiresOutcomeEvidence } from '../outcome/renew
 import type { SeatsNeededCounts } from '../seats-needed/renewal-seats-needed.policy';
 import { RenewalSeatsNeededService } from '../seats-needed/renewal-seats-needed.service';
 import { RenewalError } from '../subscription-renewal.errors';
+import { RenewalPeopleLock } from '../people-lock/renewal-people-lock.service';
 import { SubscriptionRenewalRepo } from '../subscription-renewal.repo';
 import type { RenewalChoice, RenewalOutcomeKind, RenewalRecord } from '../subscription-renewal.types';
 import { RenewalRecordTrail, type RecordedBy } from './renewal-record-trail.service';
@@ -90,7 +93,7 @@ export class RenewalRecordService {
     private readonly outcomes: RenewalOutcomeService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly trail: RenewalRecordTrail,
-    private readonly runner: TransactionRunner,
+    private readonly peopleLock: RenewalPeopleLock,
     private readonly lines: SubscriptionRenewalLinesService,
   ) {}
 
@@ -98,45 +101,54 @@ export class RenewalRecordService {
    * Throws RenewalError; nothing is written then.
    */
   async record(actor: AuthenticatedPrincipal, input: RecordRenewalInput, now = new Date()): Promise<RenewalRecord> {
-    return this.runner.run(async (tx) => {
-      const period = await this.periods.lockPeriod(tx, input.subscriptionId);
-      if (!period) throw new RenewalError('NOT_FOUND');
-      const who = await this.trail.recordingAccessOf(actor, period, tx);
-      if (!who.allowed) throw new RenewalError('NOT_RESPONSIBLE');
-      const today = await this.organizationReads.businessToday(now, tx);
-      const checked = await this.check(tx, period, input, today);
-      if (checked.minimumEvidenceRequired || requiresOutcomeEvidence(input.outcome)) {
-        requireEvidenceFiles(input.evidenceDocumentIds, RENEWAL_EVIDENCE_SPEC);
-      }
-      const decided = await this.writeCase(tx, actor, period, input, checked, who, { today, now });
-      const result = await this.outcomes.recordIn(
-        tx,
-        actor,
-        decided,
-        {
-          outcome: input.outcome,
-          note: input.outcomeNote,
-          nextPeriod: input.nextPeriod,
-          evidenceDocumentIds: input.evidenceDocumentIds,
-        },
-        { today, now },
-        {
-          endingBy: checked.adjustment.end,
-          audit: {
-            closure: input.closure ?? null,
-            lateRenewal: today > checked.adjustment.end,
-            substitute: who.substitute,
-            responsibleItAdminEmployeeId: who.responsibleItAdminEmployeeId,
+    return this.peopleLock.run(
+      {
+        subscriptionIdOf: () => Promise.resolve(input.subscriptionId),
+        nextStartOf: () => input.nextPeriod?.startDate ?? null,
+        recorderEmployeeId: actor.employeeId,
+        now,
+      },
+      async (tx, confirm) => {
+        const period = await this.periods.lockPeriod(tx, input.subscriptionId);
+        if (!period) throw new RenewalError('NOT_FOUND');
+        await confirm(period);
+        const who = await this.trail.recordingAccessOf(actor, period, tx);
+        if (!who.allowed) throw new RenewalError('NOT_RESPONSIBLE');
+        const today = await this.organizationReads.businessToday(now, tx);
+        const checked = await this.check(tx, period, input, today);
+        if (checked.minimumEvidenceRequired || requiresOutcomeEvidence(input.outcome)) {
+          requireEvidenceFiles(input.evidenceDocumentIds, RENEWAL_EVIDENCE_SPEC);
+        }
+        const decided = await this.writeCase(tx, actor, period, input, checked, who, { today, now });
+        const result = await this.outcomes.recordIn(
+          tx,
+          actor,
+          decided,
+          {
+            outcome: input.outcome,
+            note: input.outcomeNote,
+            nextPeriod: input.nextPeriod,
+            evidenceDocumentIds: input.evidenceDocumentIds,
           },
-        },
-      );
-      await this.trail.told(tx, result.recorded, period, checked.adjustment, who, {
-        outcome: input.outcome,
-        nextQuantity: nextTotalOf(input.nextPeriod),
-      });
+          { today, now },
+          {
+            endingBy: checked.adjustment.end,
+            audit: {
+              closure: input.closure ?? null,
+              lateRenewal: today > checked.adjustment.end,
+              substitute: who.substitute,
+              responsibleItAdminEmployeeId: who.responsibleItAdminEmployeeId,
+            },
+          },
+        );
+        await this.trail.told(tx, result.recorded, period, checked.adjustment, who, {
+          outcome: input.outcome,
+          nextQuantity: nextTotalOf(input.nextPeriod),
+        });
 
-      return result.recorded;
-    });
+        return result.recorded;
+      },
+    );
   }
 
   /** The refusals of `SBF-20` §4.4 steps 2 to 7, in the order the route answers, under the lock of the period. */
@@ -192,7 +204,7 @@ export class RenewalRecordService {
     }
     const verdict = validateProposeLines({
       targets: computedLines.lines,
-      shortfall: computedLines.shortfall,
+      minimumSeatsTotal: period.minimumSeatsTotal ?? null,
       adjustment,
       today,
       proposedLines: input.lines!,
@@ -200,10 +212,13 @@ export class RenewalRecordService {
     });
     if ('refusal' in verdict) throw errorOf(verdict.refusal);
     const { accepted } = verdict;
-    if (input.choice === 'CANCEL' && accepted.totalQuantity > 0) throw new RenewalError('QUANTITY_INVALID');
+    const cancels = accepted.choice === 'CANCEL';
+    if (input.choice !== undefined && (input.choice === 'CANCEL') !== cancels) {
+      throw new RenewalError('QUANTITY_INVALID');
+    }
 
     const counts = await this.readCounts(tx, period, adjustment, today);
-    if (accepted.choice === 'CANCEL') {
+    if (cancels) {
       const cancelRefusal = countsRefusal(counts, { choice: 'CANCEL', quantity: null });
       if (cancelRefusal) throw errorOf(cancelRefusal);
     }
@@ -237,37 +252,44 @@ export class RenewalRecordService {
     const counts = await this.readCounts(tx, period, adjustment, today);
 
     const lateSingle = lineCount === 1 && isLateAnnualProposal(adjustment, today);
-    if (lateSingle) {
-      const line = computedLines.lines[0];
-      const given = quantity ?? 0;
-      if (given < line.seatsAtDeadline) {
-        throw new RenewalError('REDUCTION_AFTER_DEADLINE', {
-          lines: [{ subscriptionLineId: line.subscriptionLineId, minimum: line.seatsAtDeadline }],
-        });
-      }
-    } else {
-      const refusal = countsRefusal(counts, { choice, quantity });
-      if (refusal) throw errorOf(refusal);
-    }
+    this.assertHeaderCount(counts, choice, quantity, lateSingle ? computedLines.lines[0] : null);
 
-    const lineDecisions = this.singleLineDecisions(computedLines.servingLines, counts, quantity);
+    const lineDecisions = this.singleLineDecisions(computedLines.servingLines, counts, choice, quantity);
 
     const minimumEvidenceRequired = !lateSingle && choice !== 'CANCEL' && counts.target > counts.seatsNeeded;
     return { adjustment, counts, choice, quantity, lineDecisions, minimumEvidenceRequired };
   }
 
+  private assertHeaderCount(
+    counts: SeatsNeededCounts,
+    choice: RenewalChoice,
+    quantity: number | null,
+    annualLateLine: ComputedLineTarget | null,
+  ): void {
+    if (annualLateLine) {
+      const proposedByLine = new Map([[annualLateLine.subscriptionLineId, quantity ?? 0]]);
+      const refusal = validateLateAnnualProposal([annualLateLine], proposedByLine);
+      if (refusal) throw errorOf(refusal);
+    }
+    if (annualLateLine && choice !== 'CANCEL') return;
+    const refusal = countsRefusal(counts, { choice, quantity });
+    if (refusal) throw errorOf(refusal);
+  }
+
   private singleLineDecisions(
     servingLines: readonly { id: string }[],
     counts: SeatsNeededCounts,
+    choice: RenewalChoice,
     quantity: number | null,
   ): LineProposalDecision[] {
     if (servingLines.length !== 1) return [];
 
+    const cancelled = choice === 'CANCEL';
     return [
       {
         subscriptionLineId: servingLines[0].id,
-        seatsNeeded: counts.seatsNeeded,
-        target: counts.target,
+        seatsNeeded: cancelled ? 0 : counts.seatsNeeded,
+        target: cancelled ? 0 : counts.target,
         recordedQuantity: quantity ?? 0,
       },
     ];

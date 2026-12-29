@@ -11,3 +11,13 @@ export class SubscriptionPeriodRefusedError extends Error {
     this.name = 'SubscriptionPeriodRefusedError';
   }
 }
+export class EmergencySeatCarryRefusedError extends Error {
+  constructor(
+    readonly planId: string,
+    readonly seatsInUse: number,
+    readonly quantity: number,
+    readonly emergencySeats: number,
+  ) {
+    super('The renewed line has no seat available for the emergency account.');
+  }
+}

@@ -93,6 +93,7 @@ export class VendorImportPeopleService {
       tx,
     );
     const covered = new Set(seats.map((seat) => seat.employeeId));
+    const admins = await this.catalog.getWorkingDeclaredAdminsOfApplication(input.source.applicationId, tx);
     let opened = 0;
     for (const [employeeId, matchedBy] of people) {
       const member = memberFindingOf({
@@ -100,6 +101,7 @@ export class VendorImportPeopleService {
         matchedBy,
         windowTo: input.window.to,
         coveredFromWindowToToday: covered.has(employeeId),
+        declaredAdmin: admins.has(employeeId),
       });
       if (!member) continue;
       const inserted = await this.findings.openOrWiden(tx, {

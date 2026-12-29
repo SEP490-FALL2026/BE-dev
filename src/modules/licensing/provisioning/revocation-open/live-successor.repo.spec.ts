@@ -5,7 +5,7 @@ describe('AssignmentChainRepo.liveSuccessorOf (T5a)', () => {
   it('returns the last open personal assignment in the forward chain for the same employee', async () => {
     const $queryRaw = jest.fn().mockResolvedValue([{ id: 'asg-next-period' }]);
     const tx = { $queryRaw } as unknown as DbTx;
-    const repo = new AssignmentChainRepo();
+    const repo = new AssignmentChainRepo({} as never);
 
     await expect(repo.liveSuccessorOf(tx, 'asg-old', 'emp-1')).resolves.toBe('asg-next-period');
     expect($queryRaw).toHaveBeenCalledTimes(1);
@@ -20,7 +20,7 @@ describe('AssignmentChainRepo.liveSuccessorOf (T5a)', () => {
   it('returns null when no open successor exists in the forward chain', async () => {
     const $queryRaw = jest.fn().mockResolvedValue([]);
     const tx = { $queryRaw } as unknown as DbTx;
-    const repo = new AssignmentChainRepo();
+    const repo = new AssignmentChainRepo({} as never);
 
     await expect(repo.liveSuccessorOf(tx, 'asg-ended', 'emp-1')).resolves.toBeNull();
   });

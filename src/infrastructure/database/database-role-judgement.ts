@@ -52,6 +52,8 @@ export const RUNTIME_TABLE_EXCEPTIONS: Readonly<Record<string, readonly string[]
   purchase_invoice_exchange_records: ['INSERT', 'SELECT'],
   // Append-only single-use backstop for confirmed email OTP codes (trigger refuses UPDATE/DELETE/TRUNCATE).
   confirmation_uses: ['INSERT', 'SELECT'],
+  // Append-only durable trace of completed in-place plan switches (case (i)).
+  license_assignment_in_place_switches: ['INSERT', 'SELECT'],
 };
 
 /** Sequence privileges the runtime role holds on every sequence of `public`: drawing numbers (`nextval`) and `currval`. */

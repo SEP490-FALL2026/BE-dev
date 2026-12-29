@@ -41,7 +41,7 @@ const detailToWire = (detail: SoftwareDetail) => ({
 const RANGE_422 = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
   description:
-    'The query or an identifier is invalid (VALIDATION_ERROR), or the range ends before it starts or is longer than 366 days (USAGE_OVERVIEW.RANGE_INVALID).',
+    'The query or an identifier is invalid (VALIDATION_ERROR), or the range ends before it starts or exceeds one calendar year (USAGE_OVERVIEW.RANGE_INVALID). Khoảng tối đa 1 năm theo lịch: ngày kết thúc không quá ngày bắt đầu cộng 1 năm trừ 1 ngày (bắt đầu 29/02 thì ngày cuối là 28/02 năm sau).',
   examples: [VALIDATION_EXAMPLE, EXAMPLES.RANGE_INVALID],
 } as const;
 
@@ -64,7 +64,7 @@ export class UsageEmployeeController {
   @ApiSuccessResponse(UsageSoftwareListResponseDto, {
     message: 'USAGE_EMPLOYEE.LISTED',
     description:
-      'A page of the software the person holds a seat of in the range or used in it: whether they hold a seat, the days they were active, the days anything told what happened and the status of the data (HAS_DATA, PARTIAL, NO_DATA). The person is shown by their employee code only. No count of answers or of tokens is here: it is in the detail of one software.',
+      'A page of the software the person holds a seat of in the range or used in it: whether they hold a seat, the days they were active, the days anything told what happened and the status of the data (HAS_DATA, PARTIAL, NO_DATA). Collector metrics reflect company-machine measurements and are not split by AI account. The person is shown by their employee code only. No count of answers or of tokens is here: it is in the detail of one software.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,
@@ -101,7 +101,7 @@ export class UsageEmployeeController {
   @ApiSuccessResponse(UsageSoftwareDetailResponseDto, {
     message: 'USAGE_EMPLOYEE.FETCHED',
     description:
-      'The two kinds of source told apart: for each vendor source the days the person was active in it and the days its reports cover, and for the collector the days it saw their tool with the count of answers and of tokens of each day. Those counts are shown here and nowhere else; they never rank or threshold anyone. The person is shown by their employee code only.',
+      'The two kinds of source told apart: for each vendor source the days the person was active in it and the days its reports cover, and for the collector the days it saw their tool with the count of answers and of tokens of each day (company-machine measurements, not split by AI account). Those counts are shown here and nowhere else; they never rank or threshold anyone. The person is shown by their employee code only.',
   })
   @ApiErrorResponses(
     UNAUTHENTICATED_RESPONSE,

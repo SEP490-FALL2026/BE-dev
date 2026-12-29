@@ -25,6 +25,8 @@ import {
   ProvisioningResponsibleNotInDepartmentError,
   ProvisioningSubscriptionError,
   ProvisioningSwitchSameSubscriptionError,
+  ProvisioningSwitchSourceBusyError,
+  ProvisioningSwitchSourceChangedError,
   ProvisioningTaskAlreadyManualError,
   ProvisioningTaskNotBeforeError,
   ProvisioningTaskNotFoundError,
@@ -79,6 +81,20 @@ export function toProvisioningApiException(error: unknown): unknown {
     return refuse(CONFLICT, 'PROVISIONING.SWITCH_SAME_SUBSCRIPTION', error.message, {
       subscriptionId: error.subscriptionId,
       switchFromAssignmentId: error.switchFromAssignmentId,
+      reason: error.reason,
+    });
+  }
+  if (error instanceof ProvisioningSwitchSourceBusyError) {
+    return refuse(CONFLICT, 'PROVISIONING.SWITCH_SOURCE_BUSY', error.message, {
+      sourceAssignmentId: error.sourceAssignmentId,
+      reason: error.reason,
+      revocationTaskId: error.revocationTaskId,
+    });
+  }
+  if (error instanceof ProvisioningSwitchSourceChangedError) {
+    return refuse(CONFLICT, 'PROVISIONING.SWITCH_SOURCE_CHANGED', error.message, {
+      sourceAssignmentId: error.sourceAssignmentId,
+      reason: error.reason,
     });
   }
 
@@ -294,6 +310,10 @@ export const PROVISIONING_ERROR_EXAMPLES = {
   KEY_SUBSCRIPTION_MISMATCH: example(new LicenseKeyStateError('SUBSCRIPTION_MISMATCH')),
   PLAN_BOUND_TO_DEVICE: example(new ProvisioningPlanBoundToDeviceError()),
   EMPLOYEE_NOT_STARTED: example(new EmployeeNotStartedError()),
+  SWITCH_SOURCE_BUSY: example(
+    new ProvisioningSwitchSourceBusyError('<assignment-id>', 'REVOCATION_OPEN', '<revocation-task-id>'),
+  ),
+  SWITCH_SOURCE_CHANGED: example(new ProvisioningSwitchSourceChangedError('<assignment-id>', 'NEXT_PERIOD_RECORDED')),
 } as const;
 
 /** The refusals of the grant of a seat, by status, after the request gate of G5 (`US-07-01`). */
@@ -318,7 +338,8 @@ export const PROVISIONING_GRANT_EXAMPLES = {
     example(new PurchaseNotAllowedError(2, ['<subscription-id>'])),
     example(new ProvisioningPlanBoundToDeviceError()),
     example(new LicenseLotReservedForRequestError('<license-lot-id>')),
-    example(new ProvisioningSwitchSameSubscriptionError('<subscription-id>', '<assignment-id>')),
+    example(new ProvisioningSwitchSameSubscriptionError('<subscription-id>', '<assignment-id>', 'SOURCE_NOT_STARTED')),
+    PROVISIONING_ERROR_EXAMPLES.SWITCH_SOURCE_BUSY,
     example(new EmployeeNotStartedError()),
   ],
   UNPROCESSABLE: [

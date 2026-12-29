@@ -79,6 +79,10 @@ export class RoleGrantService {
     return this.grants.spendingApproverEmployeeId(client, options);
   }
 
+  lastSpendingApproverEndedAt(tx: DbTx, employeeId: string): Promise<Date | null> {
+    return this.grants.lastSpendingApproverEndedAt(tx, employeeId);
+  }
+
   /** True when any account in the organization holds an effective FINANCE grant, whatever its state (QĐ-67e). */
   financeIsHeld(tx: DbTx, organizationId: string): Promise<boolean> {
     return this.grants.financeIsHeld(tx, organizationId);

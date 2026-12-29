@@ -1,5 +1,9 @@
 # Thiết kế và bàn giao theo User Story
 
+> **Lịch sử, chỉ đọc (từ 17/11/2026).** Thư mục này giữ spec, plan và bàn giao của các luồng cũ đã làm xong. Nhiều luồng và nghiệp
+> vụ ở đây đã được sửa lại sau các lần review, nên không dùng làm căn cứ hiện hành và không tạo hạng mục mới. Việc mới nằm ở
+> [reviews/packages](../reviews/README.md); nghiệp vụ hiện hành nằm ở repo `Docs`. Quy trình mô tả dưới đây là quy trình của giai đoạn đó.
+
 Workspace được lưu trên Git để dev và AI cùng dùng. Chỉ local/ là nháp cá nhân bị ignore. Không bắt cài Superpowers hay dùng một AI cụ thể.
 
 ## Vai trò theo hạng mục

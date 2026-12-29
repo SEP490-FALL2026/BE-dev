@@ -4,7 +4,12 @@ import { RevocationInputError } from '../public/licensing.errors';
 import type { RevocationReasonFacts, RevocationSource } from '../public/licensing.types';
 
 export function hasStandardDeadline(source: RevocationSource): boolean {
-  return source === 'RETURN' || source === 'MANAGER_NOT_NEEDED' || source === 'TIME_LIMITED_EXPIRY';
+  return (
+    source === 'RETURN' ||
+    source === 'MANAGER_NOT_NEEDED' ||
+    source === 'TIME_LIMITED_EXPIRY' ||
+    source === 'ROLE_ENDED'
+  );
 }
 
 export function dueOnOfSource(

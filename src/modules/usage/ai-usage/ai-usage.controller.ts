@@ -53,7 +53,7 @@ export class AiUsageController {
   @ApiSuccessResponse(AiUsageBatchResponseDto, {
     message: 'AI_USAGE_BATCH.PROCESSED',
     description:
-      'The answer for each day of the batch: accepted, unchanged (the same or an older build is already kept) or rejected with the reason. Of two builds of a day the later one wins.',
+      'The answer for each day of the batch: accepted (counts or coverage improved), unchanged (kept counts and coverage already cover what was sent) or rejected with the reason. For each (registration, tool, day) the server keeps the highest counts received.',
   })
   @ApiErrorResponses(
     {
@@ -66,8 +66,18 @@ export class AiUsageController {
     {
       status: HttpStatus.FORBIDDEN,
       description:
-        'The credential is not an AI collector’s (DEVICE.WRONG_COLLECTOR_KIND), the holder has not acknowledged the notice (DEVICE.NOT_ACKNOWLEDGED) or collection was stopped (DEVICE.COLLECTION_STOPPED).',
-      examples: [EXAMPLES.WRONG_COLLECTOR_KIND, EXAMPLES.NOT_ACKNOWLEDGED, EXAMPLES.COLLECTION_STOPPED],
+        'The credential is not an AI collector’s (DEVICE.WRONG_COLLECTOR_KIND), the holder has not acknowledged the notice (DEVICE.NOT_ACKNOWLEDGED), collection was stopped (DEVICE.COLLECTION_STOPPED), or the batch includes account entries without acknowledged account-identity collection (DEVICE.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED).',
+      examples: [
+        EXAMPLES.WRONG_COLLECTOR_KIND,
+        EXAMPLES.NOT_ACKNOWLEDGED,
+        EXAMPLES.COLLECTION_STOPPED,
+        EXAMPLES.ACCOUNT_IDENTITY_NOT_ACKNOWLEDGED,
+      ],
+    },
+    {
+      status: HttpStatus.CONFLICT,
+      description: 'The machine was re-acknowledged after the batch was built (DEVICE.ACCEPT_WINDOW_CHANGED).',
+      examples: [EXAMPLES.ACCEPT_WINDOW_CHANGED],
     },
     {
       status: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -80,6 +90,7 @@ export class AiUsageController {
       return {
         results: await this.batches.process(device.credentialId, {
           generatedAt: new Date(body.generatedAt),
+          acceptFromAt: new Date(body.acceptFromAt),
           days: body.days,
         }),
       };

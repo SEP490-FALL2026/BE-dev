@@ -3,6 +3,7 @@ import { assignmentSchema } from './assignment.dto';
 import { toAssignmentWire } from './assignment.mapper';
 import {
   carriedPast,
+  carryStartOf,
   effectiveFromLabel,
   nextPeriodStart,
   revocationOf,
@@ -26,9 +27,14 @@ const bot: AssignmentRecord = {
   effectiveFromBasis: 'ACTUAL',
   validUntil: null,
   expectedEndDate: null,
+  grantedOn: null,
   predecessorId: null,
+  switchSourceAssignmentId: null,
   isMachineAccount: false,
   machineAccountNote: null,
+  roleRight: false,
+  roleRightOriginId: null,
+  roleRightLotId: null,
   failedAt: null,
   cancelledAt: null,
   createdAt: new Date('2026-10-01T00:00:00.000Z'),
@@ -60,6 +66,12 @@ describe('toAssignmentView', () => {
       grantedOn: null,
       effectiveFromLabel: 'ghi nhận từ 01/10/2026 — ngày cấp thật chưa biết',
     });
+  });
+
+  it('omits switchSourceAssignmentId at runtime so it never reaches the wire', () => {
+    const view = toAssignmentView({ ...bot, switchSourceAssignmentId: 'src-1' });
+    expect('switchSourceAssignmentId' in view).toBe(false);
+    expect('switchSourceAssignmentId' in toAssignmentWire(view)).toBe(false);
   });
 });
 
@@ -181,15 +193,55 @@ describe('an assignment as the wire carries it', () => {
     createdAt: new Date('2026-11-25T01:00:00.000Z'),
     personalCommitmentMonths: 12,
     billingAnchorOn: '2026-11-01',
+    roleRight: true,
+    roleRightOriginId: '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11',
+    roleRightLotId: '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d12',
   } as unknown as AssignmentView;
 
-  it('keeps the term and the anchor of a personal right for the rules and never sends them (the schema of the response is strict)', () => {
+  it('omits internal term and role-right fields from the strict response', () => {
     const wire = toAssignmentWire(view);
 
     expect(wire).not.toHaveProperty('personalCommitmentMonths');
     expect(wire).not.toHaveProperty('billingAnchorOn');
+    expect(wire).not.toHaveProperty('roleRight');
+    expect(wire).not.toHaveProperty('roleRightOriginId');
+    expect(wire).not.toHaveProperty('roleRightLotId');
     expect(wire.createdAt).toBe('2026-11-25T01:00:00.000Z');
     expect(view.personalCommitmentMonths).toBe(12);
     expect(Object.keys(wire).filter((key) => !(key in assignmentSchema.shape))).toEqual([]);
   });
+});
+it('keeps an in-place switch in the old period when it ends on its actual grant date', () => {
+  const inPlace = {
+    switchSourceAssignmentId: 'source',
+    grantedOn: '2027-01-08',
+    validFrom: '2027-01-05',
+    validUntil: '2027-01-08',
+    expectedEndDate: null,
+  };
+  expect(seatsToCarry([inPlace], '2027-01-06')).toEqual([]);
+});
+
+it('VD-36c carries an ordinary assignment from period start even if it was granted afterward', () => {
+  const ordinary = {
+    switchSourceAssignmentId: null,
+    grantedOn: '2027-01-08',
+    validFrom: '2027-01-05',
+    validUntil: '2027-01-07',
+    expectedEndDate: null,
+  };
+  expect(carryStartOf(ordinary, '2027-01-06')).toBe('2027-01-06');
+  expect(seatsToCarry([ordinary], '2027-01-06')).toEqual([ordinary]);
+});
+
+it('VD-36d compares the expected end with the actual carry date of an in-place switch', () => {
+  const assignment = {
+    switchSourceAssignmentId: 'source',
+    grantedOn: '2027-01-08',
+    validFrom: '2027-01-05',
+    validUntil: null,
+    expectedEndDate: '2027-01-07',
+  };
+  const endsAtCarry = { ...assignment, expectedEndDate: '2027-01-08' };
+  expect(seatsToCarry([assignment, endsAtCarry], '2027-01-06')).toEqual([endsAtCarry]);
 });

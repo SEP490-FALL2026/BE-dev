@@ -1,7 +1,7 @@
 # PLAN 1.1 — Rà soát ngân sách v2 (`budget-review-v2`) — Implementation Plan theo lane
 
 > **Lịch sử:** 1.0 (03/12 tối). **1.1 (03/12 khuya)** — áp `REVIEW-SPEC-opus.md` (I-1…I-11, M-1…M-9, N-1…N-3) và O-1…O-5 của
-> `docs/reviews/coordinator/2026-12-03d/DECISIONS.md`; gốc `origin/feat/budget-lite` `8a768eaf13af0fa4de96dbb7f3c78f9877084226` (đã có B1, A, C). Neo **theo tên**, số dòng chỉ tham khảo.
+> `docs/reviews/decisions/2026-12-03d/DECISIONS.md`; gốc `origin/feat/budget-lite` `8a768eaf13af0fa4de96dbb7f3c78f9877084226` (đã có B1, A, C). Neo **theo tên**, số dòng chỉ tham khảo.
 > **1.1 (bổ sung 03/12 đêm, Owner):** giao bằng **một** prompt `PROMPT-orchestrator.md` cho **một chat điều phối** — chat đó chia subagent song song theo lane, tự review và merge lane vào nhánh
 > tích hợp, tự làm J; thay 4 prompt lane cũ (đã xóa). Thêm L4-T4 (chữ `POL-MF4`). Nội dung task không đổi.
 
@@ -408,5 +408,5 @@ nếu cần), `test/flows/mf4-budget.flow-spec.ts`, `test/http/budgets/budget-bm
 ## Open Questions
 
 SPEC §15 Q-1…Q-8 — code theo **A**. Owner đổi: Q-1 B ⟹ bỏ L2-T2; Q-2 B ⟹ L3-T1 gỡ route + manifest; Q-4 B ⟹ L4-T2 không chặn Request (đổi lớn, hỏi lại); Q-5 B ⟹ L4-T3 thêm 2 phòng
-năm sau; Q-7 B ⟹ `requestMismatchOf` kiểm cả bên kia. O-1…O-5 đã chốt (`coordinator/2026-12-03d/DECISIONS.md`): O-1 A ⟹ L2-T1; O-2 A ⟹ không đổi C; O-3 A ⟹ L2-T4 chỉ hàm; O-4 A ⟹ L3-T2;
+năm sau; Q-7 B ⟹ `requestMismatchOf` kiểm cả bên kia. O-1…O-5 đã chốt (`decisions/2026-12-03d/DECISIONS.md`): O-1 A ⟹ L2-T1; O-2 A ⟹ không đổi C; O-3 A ⟹ L2-T4 chỉ hàm; O-4 A ⟹ L3-T2;
 O-5 B ⟹ không cổng seed thông báo quý. Luật SPEC tự chế: SPEC §3.6 (ST-1…ST-8).

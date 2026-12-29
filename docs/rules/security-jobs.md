@@ -110,6 +110,11 @@
   instances, a pass run again and the IT Admin who starts the task from the queue never make a second task or reason (the gate locks the seat and adds none), and a task
   the IT Admin closed as failed is not opened again by the pass. Each right has a transaction of its own; one that fails is logged and tried again at the next pass without
   stopping the others. It takes nothing away (`SoD-6`): the right stays in force until the IT Admin completes the task. Run one by hand with `ExpiryRevocationService.openDue(now)`.
+  The API also runs `RoleRightEndSweeper` once an hour (the first pass five minutes after startup, timer `unref`). It asks
+  `RevocationService.open` for a `ROLE_ENDED` revocation for each open role right whose holder no longer holds the spending approver role.
+  Under [SPEC §17](../reviews/packages/d3b-quyen-theo-vai-2026-12-16/SPEC.md#17-sửa-10-sau-review-p2--thôi-vai-lần-nữa-20122026-d20-2-thắng-35-115-ở-các-điểm-dưới),
+  a live task takes precedence and the gate can open a new task when the latest stored role end is at or after the prior failed task's closing time.
+  Run one pass by hand with `RoleRightEndService.sweep(now)`.
   The API also runs `NoticeOverdueSweeper` once an hour (the first pass five minutes after start, unreferenced timer): for each notice of a
   department head that still waits for the IT Admin past its day (`personnel_notices.due_on`, fixed when it was sent from
   `PERSONNEL_NOTICE_REVIEW_WORKING_DAYS`) it sets `overdue_noticed_at` and writes the audit event `PERSONNEL_NOTICE.OVERDUE` in one

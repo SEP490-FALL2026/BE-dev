@@ -220,4 +220,41 @@ describe('PlanSwitchRevocationService.afterGrantCompleted (T5b)', () => {
 
     await expect(f.service.afterGrantCompleted(tx, REQ, '2026-12-03', NOW)).rejects.toThrow(err);
   });
+
+  it('records mode IN_PLACE without opening revocation or notifying when inPlaceSwitch facts are provided', async () => {
+    const f = buildSut();
+    const inPlaceSwitch = {
+      grantTaskId: 'grant-1',
+      endedOn: '2026-12-20',
+      source: {
+        assignmentId: 'asg-old',
+        grantRequestId: 'req-a',
+        chainAssignmentIds: ['asg-old'],
+        grantedStartDate: '2026-12-01',
+        grantedEndDate: null,
+        personalCommitmentMonths: null,
+      },
+    };
+
+    const result = await f.service.afterGrantCompleted(tx, REQ, '2026-12-20', NOW, inPlaceSwitch);
+
+    expect(result).toEqual({ mode: 'IN_PLACE', revocationTaskId: null, reason: null });
+    expect(f.licensing.liveSuccessorOf).not.toHaveBeenCalled();
+    expect(f.licensing.openRevocation).not.toHaveBeenCalled();
+    expect(f.notifications.notifyInApp).not.toHaveBeenCalled();
+    expect(f.audit.record).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        action: 'ACCESS_REQUEST.PLAN_SWITCH_APPLIED',
+        after: expect.objectContaining({
+          mode: 'IN_PLACE',
+          switchFromAssignmentId: 'asg-old',
+          revokedAssignmentId: 'asg-old',
+          revocationTaskId: null,
+          addedToExisting: null,
+          reason: null,
+        }) as unknown,
+      }),
+    );
+  });
 });

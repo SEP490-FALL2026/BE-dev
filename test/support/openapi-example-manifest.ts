@@ -170,6 +170,8 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   departmentSuccessorDesignate: 'DEPARTMENT.SUCCESSOR_DESIGNATED',
   departmentTechnicalMemberList: 'DEPARTMENT.TECHNICAL_MEMBERS_LISTED',
   departmentToolsInUse: 'DEPARTMENT_TOOLS.LISTED',
+  roleRightGrant: 'ROLE_RIGHT.GRANTED',
+  roleRightList: 'ROLE_RIGHT.LISTED',
   departmentTransferCancel: 'DEPARTMENT_TRANSFER.CANCELLED',
   departmentTransferItAdminHandover: 'DEPARTMENT_TRANSFER.IT_ADMIN_HANDED_OVER',
   departmentTransferChangeList: 'DEPARTMENT_TRANSFER.CHANGES_LISTED',

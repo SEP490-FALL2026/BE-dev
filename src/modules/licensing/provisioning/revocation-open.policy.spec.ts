@@ -108,6 +108,9 @@ describe('holderNoticeDay — M5-20 (BR-MF5-04, US-10-06 AC-2): the holder is to
 });
 
 describe('dueOnOfSource', () => {
+  it('VD-19 gives ROLE_ENDED its standard working-day deadline', () => {
+    expect(dueOnOfSource('ROLE_ENDED', '2026-12-11', 2, new Set())).toBe('2026-12-14');
+  });
   it('leaves the transfer deadline to the caller', () => {
     expect(dueOnOfSource('TRANSFER', '2026-12-11', 5, new Set())).toBeNull();
   });

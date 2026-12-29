@@ -29,12 +29,53 @@ describe('resolveRange', () => {
     });
   });
 
-  it('allows a range of 366 days and refuses 367', () => {
-    expect(resolveRange({ today, from: '2025-11-15', to: '2026-11-15' })).toMatchObject({ ok: true });
+  it('allows a range of one calendar year and refuses one day past it', () => {
+    expect(resolveRange({ today, from: '2025-11-15', to: '2026-11-14' })).toMatchObject({ ok: true });
     expect(resolveRange({ today, from: '2025-11-14', to: '2026-11-15' })).toEqual({
       ok: false,
       problem: 'RANGE_TOO_LONG',
     });
+  });
+
+  it('VD-18(a): accepts 2026-01-01 to 2026-12-31 (one calendar year)', () => {
+    expect(resolveRange({ today: '2026-12-17', from: '2026-01-01', to: '2026-12-31' })).toMatchObject({ ok: true });
+  });
+
+  it('VD-18(b): rejects 2026-01-01 to 2027-01-01 with RANGE_TOO_LONG', () => {
+    expect(resolveRange({ today: '2026-12-17', from: '2026-01-01', to: '2027-01-01' })).toEqual({
+      ok: false,
+      problem: 'RANGE_TOO_LONG',
+    });
+  });
+
+  it('VD-18(c): accepts 2027-03-01 to 2028-02-29 (366 days across leap day)', () => {
+    expect(resolveRange({ today: '2026-12-17', from: '2027-03-01', to: '2028-02-29' })).toMatchObject({ ok: true });
+  });
+
+  it('VD-18(d): accepts 2028-02-29 to 2029-02-28 (leap day start)', () => {
+    expect(resolveRange({ today: '2026-12-17', from: '2028-02-29', to: '2029-02-28' })).toMatchObject({ ok: true });
+  });
+
+  it('VD-18(e): rejects 2028-02-29 to 2029-03-01 with RANGE_TOO_LONG', () => {
+    expect(resolveRange({ today: '2026-12-17', from: '2028-02-29', to: '2029-03-01' })).toEqual({
+      ok: false,
+      problem: 'RANGE_TOO_LONG',
+    });
+  });
+
+  it('VD-18(f): accepts 2025-11-15 to 2026-11-14', () => {
+    expect(resolveRange({ today: '2026-12-17', from: '2025-11-15', to: '2026-11-14' })).toMatchObject({ ok: true });
+  });
+
+  it('VD-18(g): rejects 2025-11-15 to 2026-11-15 with RANGE_TOO_LONG', () => {
+    expect(resolveRange({ today: '2026-12-17', from: '2025-11-15', to: '2026-11-15' })).toEqual({
+      ok: false,
+      problem: 'RANGE_TOO_LONG',
+    });
+  });
+
+  it('VD-18(h): accepts 9999-06-01 to 9999-06-01 at the 4-digit year cap', () => {
+    expect(resolveRange({ today: '2026-12-17', from: '9999-06-01', to: '9999-06-01' })).toMatchObject({ ok: true });
   });
 });
 

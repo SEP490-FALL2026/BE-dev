@@ -133,6 +133,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'UsageModule: UsageSetupApi',
   // qd103-ghost-seat-g3-g4: the extension point the rules of wasted seats bind to deny a recommendation when a report is confirmed.
   'UsageModule: UsageImportListeners',
+  'UsageModule: CollectorUsageListeners',
   'UsageLocalSeedFacadeModule: LocalDemoAllowlistApi',
   'DevicesLocalSeedFacadeModule: LocalDemoCollectorApi',
   'LicensingModule: LicensingOpenGrantsApi',

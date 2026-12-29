@@ -12,6 +12,9 @@ import { OperatingParametersModule } from '../operating-parameters/operating-par
 import { OrganizationModule } from '../organization/organization.module';
 import { RequestsModule } from '../requests/requests.module';
 import { AiUsageController } from './ai-usage/ai-usage.controller';
+import { AiUsageAccountRepo } from './ai-usage/ai-usage-account.repo';
+import { AiUsageAccountService } from './ai-usage/ai-usage-account.service';
+import { AccountOwnershipService } from './account-usage/account-ownership.service';
 import { AiUsageBatchService } from './ai-usage/ai-usage-batch.service';
 import { AiUsageQueryService } from './ai-usage/ai-usage-query.service';
 import { AiUsageRepo } from './ai-usage/ai-usage.repo';
@@ -33,7 +36,7 @@ import { IdentityRepo } from './identity/identity.repo';
 import { NoAssignmentFindingRepo } from './identity/no-assignment-finding.repo';
 import { UsageEvidenceApi } from './public/usage-evidence.api';
 import { UsageOutOfProcessApi } from './public/usage-out-of-process.api';
-import { UsageImportListeners } from './public/usage.extension-points';
+import { CollectorUsageListeners, UsageImportListeners } from './public/usage.extension-points';
 import { VendorImportConfirmationService } from './vendor-import/confirmation/vendor-import-confirmation.service';
 import { VendorImportWriteService } from './vendor-import/confirmation/vendor-import-write.service';
 import { VendorImportPeopleService } from './vendor-import/confirmation/vendor-import-people.service';
@@ -137,6 +140,9 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     IntakeRejectionRepo,
     IntakeRejectionQueryService,
     AiUsageRepo,
+    AiUsageAccountRepo,
+    AiUsageAccountService,
+    AccountOwnershipService,
     AiUsageBatchService,
     AiUsageQueryService,
     ToolStatusRepo,
@@ -159,6 +165,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     VendorImportPeopleService,
     VendorImportTrackingNoticeService,
     UsageImportListeners,
+    CollectorUsageListeners,
     UsageEvidenceRepo,
     UsageEvidenceService,
     UsageEvidenceApi,
@@ -176,7 +183,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     UsageSetupApi,
     UsageSetupRepo,
   ],
-  // The door to the usage for the rules of wasted seats, and the point they bind to hear a confirmed report.
-  exports: [UsageEvidenceApi, UsageOutOfProcessApi, UsageImportListeners, UsageSetupApi],
+  // The door to the usage for the rules of wasted seats, and the points they bind to hear a confirmed report or collector batch.
+  exports: [UsageEvidenceApi, UsageOutOfProcessApi, UsageImportListeners, CollectorUsageListeners, UsageSetupApi],
 })
 export class UsageModule {}

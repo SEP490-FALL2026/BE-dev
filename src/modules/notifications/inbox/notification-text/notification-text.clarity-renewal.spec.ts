@@ -39,7 +39,7 @@ describe('notify-clarity T12: LICENSE_EXPIRY_REMINDER and RENEWAL_WINDOW_OPENED'
     const windowVi = renderNotificationText('RENEWAL_WINDOW_OPENED', windowParams, 'vi', NAMES);
     const windowEn = renderNotificationText('RENEWAL_WINDOW_OPENED', windowParams, 'en', NAMES);
     expect(windowVi.message).toBe(
-      'Quyền Figma Pro của Nguyễn Văn An sẽ kết thúc vào 31/12/2026; cửa sổ gửi yêu cầu gia hạn mở từ 01/12/2026. Nếu nhân viên vẫn cần dùng, hãy nhắc nhân viên gửi Request tiếp tục sử dụng.',
+      'Quyền Figma Pro của Nguyễn Văn An sẽ kết thúc vào 31/12/2026; có thể gửi yêu cầu gia hạn từ ngày 01/12/2026. Nếu nhân viên vẫn cần dùng, hãy nhắc nhân viên gửi Request tiếp tục sử dụng.',
     );
     expect(windowEn.message).toBe(
       "Nguyễn Văn An's access to Figma Pro ends on 31 Dec 2026; the window to send a renewal request opens on 01 Dec 2026. If they still need it, remind them to send a request to continue using it.",
@@ -99,7 +99,7 @@ describe('notify-clarity T13: SUBSCRIPTION_RENEWAL_ALERT, RED_ALERT and KEPT', (
     expect(
       renderNotificationText('SUBSCRIPTION_RENEWAL_ALERT', { ...base, audience: 'IT_ADMIN' }, 'vi', NAMES).message,
     ).toBe(
-      'Thuê bao Figma Annual (workspace Acme Design) đã tới điểm điều chỉnh của kỳ gói năm: kỳ sau cần 8 seat (đang mua 10), bắt đầu 15/12/2026. Vui lòng làm với nhà cung cấp và ghi kết quả trước 01/12/2026.',
+      'Thuê bao Figma Annual (workspace Acme Design) đã đến mốc điều chỉnh của kỳ gói năm: kỳ sau cần 8 seat (đang mua 10), bắt đầu 15/12/2026. Vui lòng làm với nhà cung cấp và ghi kết quả trước 01/12/2026.',
     );
     expect(
       renderNotificationText('SUBSCRIPTION_RENEWAL_ALERT', { ...base, audience: 'IT_ADMIN' }, 'en', NAMES).message,
@@ -114,7 +114,7 @@ describe('notify-clarity T13: SUBSCRIPTION_RENEWAL_ALERT, RED_ALERT and KEPT', (
         NAMES,
       ).message,
     ).toBe(
-      'Thuê bao Figma Annual (workspace Acme Design) đã tới điểm điều chỉnh của kỳ gói tháng nhưng chưa có IT Admin phụ trách dùng được (người phụ trách: Trần Bình); vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả trước 01/12/2026. Kỳ sau cần 8 seat (đang mua 10), bắt đầu 15/12/2026.',
+      'Thuê bao Figma Annual (workspace Acme Design) đã đến mốc điều chỉnh của kỳ gói tháng nhưng chưa có IT Admin phụ trách đang làm việc (người phụ trách: Trần Bình); vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả trước 01/12/2026. Kỳ sau cần 8 seat (đang mua 10), bắt đầu 15/12/2026.',
     );
     expect(
       renderNotificationText(
@@ -142,7 +142,7 @@ describe('notify-clarity T13: SUBSCRIPTION_RENEWAL_ALERT, RED_ALERT and KEPT', (
       commitment: 'ANNUAL',
     };
     expect(renderNotificationText('SUBSCRIPTION_RENEWAL_ALERT', legacyP5, 'vi', NAMES).message).toBe(
-      'Thuê bao Figma Annual đã tới điểm điều chỉnh của kỳ gói năm: kỳ sau cần 8 seat, bắt đầu 15/12/2026. Vui lòng làm với nhà cung cấp và ghi kết quả trước 01/12/2026.',
+      'Thuê bao Figma Annual đã đến mốc điều chỉnh của kỳ gói năm: kỳ sau cần 8 seat, bắt đầu 15/12/2026. Vui lòng làm với nhà cung cấp và ghi kết quả trước 01/12/2026.',
     );
     // R-OLD format 2 (old milestone): no commitment, has milestoneDays and old audience.
     const legacyMilestone = { subscriptionId: SUB, baseDate: '2026-12-01', milestoneDays: 30, audience: 'SUPER_ADMIN' };
@@ -167,7 +167,7 @@ describe('notify-clarity T13: SUBSCRIPTION_RENEWAL_ALERT, RED_ALERT and KEPT', (
     expect(
       renderNotificationText('SUBSCRIPTION_RENEWAL_RED_ALERT', { ...base, audience: 'FINANCE' }, 'vi', NAMES).message,
     ).toBe(
-      'Cảnh báo đỏ (để biết): thuê bao Figma Annual (workspace Acme Design) chưa có kết quả điều chỉnh, hạn 01/12/2026. IT Admin phụ trách Trần Bình cần ghi kết quả. Kỳ sau bắt đầu 15/12/2026 cần 8 seat (đang mua 10). Bạn không cần thao tác.',
+      'Cảnh báo khẩn (để theo dõi): thuê bao Figma Annual (workspace Acme Design) chưa có kết quả điều chỉnh, hạn 01/12/2026. IT Admin phụ trách Trần Bình cần ghi kết quả. Kỳ sau bắt đầu 15/12/2026 cần 8 seat (đang mua 10). Bạn không cần thao tác.',
     );
     expect(
       renderNotificationText('SUBSCRIPTION_RENEWAL_RED_ALERT', { ...base, audience: 'FINANCE' }, 'en', NAMES).message,
@@ -178,7 +178,7 @@ describe('notify-clarity T13: SUBSCRIPTION_RENEWAL_ALERT, RED_ALERT and KEPT', (
       renderNotificationText('SUBSCRIPTION_RENEWAL_RED_ALERT', { ...base, audience: 'SUPER_ADMIN' }, 'vi', NAMES)
         .message,
     ).toBe(
-      'Còn ít ngày tới hạn 01/12/2026 mà thuê bao Figma Annual (workspace Acme Design) chưa có kết quả điều chỉnh và chưa có IT Admin phụ trách dùng được (người phụ trách: Trần Bình). Vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả. Kỳ sau cần 8 seat (đang mua 10), bắt đầu 15/12/2026.',
+      'Còn ít ngày tới hạn 01/12/2026 mà thuê bao Figma Annual (workspace Acme Design) chưa có kết quả điều chỉnh và chưa có IT Admin phụ trách đang làm việc (người phụ trách: Trần Bình). Vui lòng đổi hoặc gán IT Admin phụ trách thuê bao để người đó ghi kết quả. Kỳ sau cần 8 seat (đang mua 10), bắt đầu 15/12/2026.',
     );
     expect(
       renderNotificationText('SUBSCRIPTION_RENEWAL_RED_ALERT', { ...base, audience: 'SUPER_ADMIN' }, 'en', NAMES)

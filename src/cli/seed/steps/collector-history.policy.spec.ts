@@ -1,5 +1,13 @@
 import type { DemoDevice } from '../fixture/demo-fixture.types';
-import { dayValue, historySnapshotsBody, historyUsageBody, runsOf } from './collector-history.policy';
+import {
+  DEMO_FIN1_PERSONAL_EMAIL,
+  DEMO_FIN1_PERSONAL_REF,
+  dayValue,
+  historySnapshotsBody,
+  historyUsageBody,
+  recentWeekdaysBefore,
+  runsOf,
+} from './collector-history.policy';
 
 const machine = (
   assetCode: string,
@@ -55,7 +63,14 @@ describe('historical collector policy', () => {
   it('marks only the current business day partial and preserves unobservable zero counts', () => {
     const fin = machine('SV-LT-009', ['ANTIGRAVITY_CLI', 'CODEX']);
     const run = runsOf(fin, '2026-12-03')[4];
-    const body = historyUsageBody(fin, run, new Date('2026-12-03T06:00:00Z'), 'Asia/Ho_Chi_Minh');
+    const body = historyUsageBody(
+      fin,
+      run,
+      new Date('2026-12-03T06:00:00Z'),
+      'Asia/Ho_Chi_Minh',
+      '2026-11-01T00:00:00.000Z',
+    );
+    expect(body.acceptFromAt).toBe('2026-11-01T00:00:00.000Z');
     expect(body.days.map(({ date }) => date)).toEqual(['2026-12-01', '2026-12-02', '2026-12-03']);
     expect(body.days[0].tools[0].coverage).toBe('COVERED');
     expect(body.days[2].tools[0].coverage).toBe('PARTIAL');
@@ -64,6 +79,53 @@ describe('historical collector policy', () => {
         ({ tools }) => tools[1].coverage === 'NOT_OBSERVABLE' && tools[1].responses === 0 && tools[1].totalTokens === 0,
       ),
     ).toBe(true);
+  });
+
+  it('B14: emits 5 recent Mon-Fri weekdays of personal-account Codex usage on SV-LT-009 when seedToday is supplied', () => {
+    const fin = machine('SV-LT-009', ['ANTIGRAVITY_CLI', 'CODEX']);
+    const seedToday = '2026-12-22'; // Tue -> 5 weekdays before: Dec 15, 16, 17, 18, 21
+    expect([...recentWeekdaysBefore(seedToday, 5)].sort()).toEqual([
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-21',
+    ]);
+    const allDays = runsOf(fin, seedToday).flatMap(
+      (run) =>
+        historyUsageBody(
+          fin,
+          run,
+          new Date(`${run.generatedOn ?? seedToday}T01:00:00Z`),
+          'Asia/Ho_Chi_Minh',
+          '2026-11-01T00:00:00.000Z',
+          seedToday,
+        ).days,
+    );
+    const positiveCodex = allDays.filter((d) => {
+      const codex = d.tools.find((t) => t.tool === 'CODEX')!;
+      return codex.responses > 0;
+    });
+    expect(positiveCodex.map((d) => d.date).sort()).toEqual([
+      '2026-12-15',
+      '2026-12-16',
+      '2026-12-17',
+      '2026-12-18',
+      '2026-12-21',
+    ]);
+    for (const d of positiveCodex) {
+      const codex = d.tools.find((t) => t.tool === 'CODEX')!;
+      expect(codex.accounts).toEqual([
+        {
+          ref: DEMO_FIN1_PERSONAL_REF,
+          email: DEMO_FIN1_PERSONAL_EMAIL,
+          responses: codex.responses,
+          totalTokens: codex.totalTokens,
+        },
+      ]);
+      expect(DEMO_FIN1_PERSONAL_EMAIL).toMatch(/\.example$/);
+      expect(DEMO_FIN1_PERSONAL_EMAIL).not.toContain('saoviet.example');
+    }
   });
 
   it.each([

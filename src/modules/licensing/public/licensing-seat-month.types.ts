@@ -22,9 +22,12 @@ export interface SeatOfMonth {
   previousRequestId: string | null;
   /** The preceding seat's expected last day when the latest task was an extension. */
   renewedEnd: BusinessDate | null;
+  /** Set when the seat is a spending-approver role right (`D16-AL`); absent for ordinary seats. */
+  roleRight?: true;
 }
 
-export type SeatInForceSource = 'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION';
+export type SeatInForceSource =
+  'BASELINE' | 'HANDOVER' | 'REQUEST' | 'RENEWAL_CARRY' | 'MACHINE_ACCOUNT_CONVERSION' | 'ROLE_RIGHT';
 
 /**
  * A seat of a pool of K2 seats on a subscription that is in force on a given business day, with its assignment source
@@ -45,6 +48,8 @@ export interface SeatInForce {
   heldUntil: BusinessDate | null;
   /** The last day the right was given for (`expected_end_date`); null when it has none. The seat stays in force until it is taken back, so this does not end `heldUntil`. */
   expectedEndOn: BusinessDate | null;
+  /** Set when the seat is a spending-approver role right (`D16-AL`); absent for ordinary seats. */
+  roleRight?: true;
 }
 
 /** Active K1 seat without a linked Request (`K-A2`), used to compute running uncommitted cost and `NO_PRICE` flags. */

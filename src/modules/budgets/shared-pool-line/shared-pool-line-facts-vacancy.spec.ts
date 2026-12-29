@@ -72,6 +72,7 @@ const build = (seats: SeatOfMonth[]) => {
       nextLineQuantities: jest.fn(),
     } as unknown as SeatLedgerApi,
     {} as unknown as LicenseLotCostService,
+    { emergencySeatIntervals: jest.fn().mockResolvedValue([]) } as never,
   );
 
   return service;

@@ -1,5 +1,50 @@
 import type { Client } from 'pg';
 
+interface LockWait {
+  pid: number;
+  blockedBy: number[];
+  waitsTestAdvisory: boolean;
+}
+
+export async function readLockWaits(
+  observer: Client,
+  excludePids: number[],
+  testKey: number | null,
+): Promise<LockWait[]> {
+  const { rows } = await observer.query<LockWait>(
+    `SELECT a.pid, pg_blocking_pids(a.pid) AS "blockedBy",
+            EXISTS (SELECT 1 FROM pg_locks l
+                     WHERE l.pid = a.pid AND NOT l.granted AND l.locktype = 'advisory'
+                       AND $2::bigint IS NOT NULL AND l.classid = 0 AND l.objid = $2 AND l.objsubid = 1)
+              AS "waitsTestAdvisory"
+       FROM pg_stat_activity a
+      WHERE a.datname = current_database() AND a.pid <> ALL($1::int[]) AND a.wait_event_type = 'Lock'
+      ORDER BY a.pid`,
+    [excludePids, testKey],
+  );
+
+  return rows;
+}
+
+export async function waitForLockShape(
+  observer: Client,
+  excludePids: number[],
+  testKey: number | null,
+  accept: (wait: LockWait) => boolean,
+  deadline: number,
+  step: string,
+): Promise<LockWait> {
+  let waits: LockWait[] = [];
+  while (Date.now() < deadline) {
+    waits = await readLockWaits(observer, excludePids, testKey);
+    const matched = waits.find(accept);
+    if (matched) return matched;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
+
+  throw new Error(`${step}: expected lock wait was not reached. Last seen: ${JSON.stringify(waits)}`);
+}
+
 /**
  * Resolves once at least `count` backends of the observer's database are waiting for a lock, so a test that holds a lock
  * in another connection knows the request under test has reached it before the lock is released (a deterministic order,

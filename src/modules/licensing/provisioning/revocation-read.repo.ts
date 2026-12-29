@@ -3,6 +3,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
 import type {
   HeldSoftware,
   ProvisioningKind,
@@ -58,6 +59,7 @@ export class RevocationReadRepo {
         failedAt: null,
         cancelledAt: null,
         OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
+        ...NOT_PENDING_IN_PLACE,
       },
       select: {
         id: true,
@@ -118,6 +120,7 @@ export class RevocationReadRepo {
       cancelledAt: null,
       validFrom: { lte: toDateColumn(day) },
       OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
+      ...NOT_PENDING_IN_PLACE,
     };
     const read = async (db: DbTx) => {
       const rows = await db.licenseAssignment.findMany({
@@ -183,6 +186,7 @@ export class RevocationReadRepo {
         failedAt: null,
         cancelledAt: null,
         OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
+        ...NOT_PENDING_IN_PLACE,
       },
       _count: { _all: true },
     });
@@ -209,6 +213,7 @@ export class RevocationReadRepo {
         failedAt: null,
         cancelledAt: null,
         OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
+        ...NOT_PENDING_IN_PLACE,
         provisioningTasks: { none: { kind: 'REVOKE', status: 'COMPLETED' } },
       },
       _count: { _all: true },
@@ -235,6 +240,7 @@ export class RevocationReadRepo {
         failedAt: null,
         cancelledAt: null,
         OR: [{ validUntil: null }, { validUntil: { gt: toDateColumn(day) } }],
+        ...NOT_PENDING_IN_PLACE,
         plan: { provisioningType: kind },
         provisioningTasks: { none: { kind: 'REVOKE', status: 'COMPLETED' } },
       },
@@ -302,24 +308,22 @@ export class RevocationReadRepo {
    * Finds the latest closed-failed revocation task of an assignment that carries an active reason
    * matching the given source and reference, or null when none exists.
    */
-  async findClosedFailedRevocationFor(
+  findClosedFailedRevocationFor(
     tx: DbTx,
     assignmentId: string,
     source: RevocationSource,
     referenceId: string | null,
-  ): Promise<{ id: string } | null> {
-    const row = await tx.provisioningTask.findFirst({
+  ): Promise<{ id: string; closedAt: Date | null } | null> {
+    return tx.provisioningTask.findFirst({
       where: {
         assignmentId,
         kind: 'REVOKE',
         status: 'CLOSED_FAILED',
         reasons: { some: { source, referenceId, withdrawnAt: null } },
       },
-      select: { id: true },
+      select: { id: true, closedAt: true },
       orderBy: [{ closedAt: 'desc' }, { id: 'desc' }],
     });
-
-    return row ? { id: row.id } : null;
   }
 
   /**

@@ -5,7 +5,7 @@
 > `superpowers:verification-before-completion` (mọi khẳng định về code có `file:line` đã đọc trong lượt này; điều chưa chạy ghi **chưa xác minh**).
 >
 > **Đã đọc:** BE `origin/main` = `86d075778` (qua `git show`/`git grep`, đường dẫn dưới đây là của `origin/main`); Tool `Tool-SEP` `main` = `7a436aa`;
-> `coordinator/2026-12-04b/DECISIONS.md` (toàn bộ), `coordinator/2026-12-03d/DECISIONS.md`; `v2/FLOWS-WALKTHROUGH.md`, `v2/SPEC.md`; BRD FR-4.8…FR-4.16, KPI-3, KPI-5,
+> `decisions/2026-12-04b/DECISIONS.md` (toàn bộ), `decisions/2026-12-03d/DECISIONS.md`; `v2/FLOWS-WALKTHROUGH.md`, `v2/SPEC.md`; BRD FR-4.8…FR-4.16, KPI-3, KPI-5,
 > TC-1…TC-4; research `nguon-usage-theo-vendor-2026-12-02.md` §2.10, §3; `SBF-05` dòng 37, 103; `project-decisions.md` QĐ-58f, QĐ-59b.
 > **Không** sửa code/tài liệu, **không** chạy test/seed/CI, không commit. Kết quả seed lấy từ README v5 §8 (đo **01/12**, trước #158/#160/#162…#165 — **chưa đo lại** trên `86d075778`).
 > **Web:** một lần tải trang OpenAI bị từ chối trong phiên; sau đó điều phối đổi trọng tâm sang hiện trạng code ⟹ phần pháp lý VN và thực hành SaaS (Zylo…) **chưa tìm được nguồn

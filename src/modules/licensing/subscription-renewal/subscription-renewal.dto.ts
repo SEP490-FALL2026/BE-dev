@@ -193,6 +193,7 @@ export const renewalLineSchema = z.strictObject({
   plan: z.strictObject({ id: z.uuid(), name: z.string() }),
   seatsToday: z.number().int().nonnegative(),
   need: z.number().int().nonnegative(),
+  emergencySeats: z.number().int().nonnegative().describe('Emergency seats included in the line need.'),
   target: z.number().int().nonnegative(),
   label: z.enum(['REDUCIBLE', 'LOCKED_UNTIL']).nullable(),
 });
@@ -350,6 +351,7 @@ export const renewalAdjustmentSchema = z.strictObject({
   seatsNeeded: z.strictObject({
     total: z.number().int().nonnegative(),
     heldPastRenewal: z.number().int().nonnegative(),
+    emergencySeats: z.number().int().nonnegative().describe('Emergency seats included in heldPastRenewal.'),
     pendingContinuations: z.number().int().nonnegative(),
     approvedAwaitingGrant: z.number().int().nonnegative(),
   }),

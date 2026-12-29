@@ -1,5 +1,8 @@
 # Hạng mục dùng chung
 
+> **Lịch sử, chỉ đọc (từ 17/11/2026).** Các hạng mục dưới đây đã làm xong hoặc đã được thay bằng thiết kế mới; xem
+> [giải thích](../README.md). Không thêm hạng mục mới.
+
 Tạo theo [quy trình](../README.md), dùng [mẫu](../_template/README.md) và đăng ký ở [roadmap](../../roadmap.md). Tiến độ
 triển khai ghi ở roadmap; bảng phủ G1/G2 dưới đây ghi trạng thái **thiết kế**.
 

@@ -18,12 +18,12 @@ const CHATGPT_WINDOWS = [
   [45, 16],
   [15, 1],
 ] as const;
-const CHATGPT_MEMBERS = ['NV-ITA1', 'NV-FIN1', 'NV-ENG1', 'NV-ITA2'].map((code) => row(code, null));
+const CHATGPT_MEMBERS = ['NV-ITA1', 'NV-FIN1', 'NV-ENG1', 'NV-ITA2', 'NV-ENG3'].map((code) => row(code, null));
 const CHATGPT_TOKENS: DemoUsageSource['rows'][] = [
-  [amount('NV-ITA1', 1000), amount('NV-FIN1', 1000), amount('NV-ITA2', 0)],
-  [amount('NV-ITA1', 1000), amount('NV-FIN1', 0), amount('NV-ITA2', 0)],
-  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0)],
-  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-FIN1', 1000), amount('NV-ITA2', 0), amount('NV-ENG3', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-FIN1', 0), amount('NV-ITA2', 0), amount('NV-ENG3', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0), amount('NV-ENG3', 0)],
+  [amount('NV-ITA1', 1000), amount('NV-ENG1', 1000), amount('NV-ITA2', 0), amount('NV-ENG3', 0)],
 ];
 
 /*
@@ -67,7 +67,7 @@ const SOURCES: DemoUsageSource[] = [
       [
         row('NV-FINH', 93),
         row('NV-ENG4', 4),
-        row('NV-ITA2', 93),
+        row('NV-HCN2', 93),
         row('NV-FIN1', null),
         row('NV-ITA1', 3),
         // The identity of the Spending Approver in the report is one nobody could tie to the company: he has no row of his own.
@@ -85,7 +85,7 @@ const SOURCES: DemoUsageSource[] = [
       'Có hoạt động Exchange (thư) trong ngày; ngày hoạt động cuối đọc từ cột Exchange Last Activity Date.',
       [
         row('NV-ITA1', 1),
-        row('NV-ITA2', null),
+        row('NV-HCN1', null),
         // Idle 46 days (Watch): with ENGH·Jira, the IT Admin of Engineering (ITA1) and its head (ENGH) can show the push early twice alone.
         row('NV-ENGH', 47),
         row('NV-FINH', 4),

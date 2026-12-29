@@ -52,6 +52,7 @@ describe('the payment schedules of the subscriptions that run a period (PI-2, PI
     const next = (
       await h.ctx.app.get(TransactionRunner).run(async (tx) =>
         h.ctx.app.get(SubscriptionPeriodApi).recordNextPeriod(tx, await principalOf(h.ctx, h.it1.accessToken), {
+          carrySeats: [],
           previousSubscriptionId: continued,
           purchasedQuantity: 10,
           unitPrice: { amount: '1000000', currency: 'VND' },

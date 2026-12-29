@@ -21,8 +21,8 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
   // trả `NO_PROFILE` với số thuế ước tính bằng 0 (Owner 03/12/2026, thay một phần `QĐ-60b`); kiểm tra ngân sách và khoản cam kết vẫn theo giá chưa thuế (`QĐ-97d`); Finance ghi dòng thuế theo chứng từ khi xác nhận hóa đơn.
   taxProfiles: [],
   cycle: {
-    annualCeiling: '192000000',
-    sharedPoolReserve: '32000000',
+    annualCeiling: '150000000',
+    sharedPoolReserve: '34000000',
     submissionOffsetDays: 0,
     decisionOffsetDays: 10,
     open: true,
@@ -48,16 +48,23 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
       base: '25000000',
       light: 'GREEN',
       reserve: { percent: 0, reason: 'Phòng vận hành IT không để dự phòng.' },
-      note: '[W8] từ baseline (không có trưởng phòng); phiên bản không có dự phòng',
+      note: '[W8] phiên bản không có dự phòng',
+    },
+    {
+      department: 'HCN',
+      base: '12000000',
+      reserve: { percent: 0, reason: 'Phòng Hành chính - Nhân sự không để dự phòng.' },
+      note: '[W8] từ baseline (không có trưởng phòng)',
     },
   ],
   // Kỳ Y+1: mọi phòng tính từ ghế đang giữ (`fromBaselineSeats`) + dự phòng 10% (VD-2);
-  // 4 Cost Centers phủ đủ 3 trạng thái phiên bản Y+1: SENT (2), DRAFT (1), CHANGES_REQUESTED (1).
+  // 5 Cost Centers phủ đủ 3 trạng thái phiên bản Y+1: SENT (3), DRAFT (1), CHANGES_REQUESTED (1).
   nextYear: [
     { department: 'ENG', requestedAmount: '0', base: '0', stage: 'SENT', fromBaselineSeats: true },
     { department: 'DES', requestedAmount: '0', base: '0', stage: 'SENT', fromBaselineSeats: true },
     { department: 'FIN', requestedAmount: '0', base: '0', stage: 'DRAFT', fromBaselineSeats: true },
-    { department: 'ITO', requestedAmount: '0', base: '0', stage: 'CHANGES_REQUESTED', fromBaselineSeats: true },
+    { department: 'ITO', requestedAmount: '0', base: '0', stage: 'SENT', fromBaselineSeats: true },
+    { department: 'HCN', requestedAmount: '0', base: '0', stage: 'CHANGES_REQUESTED', fromBaselineSeats: true },
   ],
   // SBF-11 (budget-review-v2): three transfers Finance made with the code of the mail. ENG has the room; FIN is tight and gives only what its room covers. No department
   // changed its Cost Center, so none is for that reason. The two transfers made from the requests of the heads are in `budget-adjustment-requests.steps.ts`.
@@ -91,6 +98,7 @@ export const SHARED_DEMO_V5_FINANCE: Pick<
     ENG: [line('Microsoft 365', 'Business Standard', 9, 313000, 12, '[W8] nhu cầu phòng')],
     DES: [line('Figma', 'Professional (Full seat)', 6, 500000, 12, '[W8] thiết kế')],
     FIN: [line('Microsoft 365', 'Business Standard', 2, 313000, 12, '[W8] kế toán')],
+    HCN: [line('Microsoft 365', 'Business Standard', 1, 313000, 12, '[W8] hồ sơ nhân sự')],
     ITO: [line('Jira', 'Standard', 5, 212000, 12, '[W8] vận hành IT')],
   },
 };

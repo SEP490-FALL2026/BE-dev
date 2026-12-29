@@ -40,6 +40,7 @@ export interface GhostSeatPatch {
   confidence?: GhostSeatConfidence;
   inactiveDays?: number | null;
   lastActiveDate?: BusinessDate | null;
+  otherAccountDays?: number | null;
   activityAfterDecisionOn?: BusinessDate | null;
 }
 
@@ -99,6 +100,7 @@ const toRecord = (row: Row): GhostSeatRecord => ({
           activityStatus: row.activityStatus,
           inactiveDays: row.inactiveDays,
           lastActiveDate: row.lastActiveDate ? fromDateColumn(row.lastActiveDate) : null,
+          otherAccountDays: row.otherAccountDays,
           previousRecommendationId: row.previousRecommendationId,
         }
       : null,
@@ -175,6 +177,7 @@ export class GhostSeatRepo {
               activityStatus: input.usage.activityStatus,
               inactiveDays: input.usage.inactiveDays,
               lastActiveDate: input.usage.lastActiveDate ? toDateColumn(input.usage.lastActiveDate) : null,
+              otherAccountDays: input.usage.otherAccountDays,
               previousRecommendationId: input.usage.previousRecommendationId,
             }
           : {}),
@@ -322,6 +325,28 @@ export class GhostSeatRepo {
     });
 
     return rows.map(toRecord);
+  }
+
+  /** Ids of unclosed `G3`/`G4` recommendations matching these exact `(applicationId, employeeId)` pairs, unlocked, in id order. */
+  async unclosedUsageIdsOfPairs(
+    organizationId: string,
+    pairs: readonly { applicationId: string; employeeId: string }[],
+    tx: DbTx,
+  ): Promise<string[]> {
+    if (pairs.length === 0) return [];
+    const applicationIds = pairs.map((pair) => pair.applicationId);
+    const employeeIds = pairs.map((pair) => pair.employeeId);
+    const rows = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT DISTINCT g.id
+        FROM ghost_seat_recommendations g
+        JOIN unnest(${applicationIds}::uuid[], ${employeeIds}::uuid[]) AS p(application_id, employee_id)
+          ON g.application_id = p.application_id AND g.employee_id = p.employee_id
+       WHERE g.organization_id = ${organizationId}::uuid
+         AND g."group" IN ('G3', 'G4')
+         AND g.state <> 'CLOSED'
+       ORDER BY g.id ASC`;
+
+    return rows.map((row) => row.id);
   }
 
   /** The `G3`/`G4` recommendations in these states, oldest first: what the follow-up job walks. */

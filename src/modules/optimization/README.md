@@ -14,7 +14,7 @@ operating-parameters, notifications, audit. Được dùng bởi: `dashboards` (
 
 ## Bảng sở hữu
 
-- `ghost_seat_recommendations` (bằng chứng `evidence` bất biến — trigger; partial UNIQUE cổng 8: một khuyến nghị chưa đóng cho mỗi thuê bao
+- `ghost_seat_recommendations` (bằng chứng `evidence` bất biến — trigger; cột `other_account_days` ghi số ngày chỉ dùng tài khoản ngoài công ty trên máy công ty cho `G3`/`G4` mà không đổi khuôn JSON `evidence`; nhãn `OTHER_ACCOUNT` thêm vào `evidence.labels` khi `> 0`; API trả `otherAccountDays` trong `evidence` của chi tiết và hàng đợi cho cả IT và trưởng phòng; partial UNIQUE cổng 8: một khuyến nghị chưa đóng cho mỗi thuê bao
   `G1` và cho mỗi chuỗi seat), `ghost_seat_rule_runs` (UNIQUE `(tổ chức, bộ luật, kỳ)`), `ghost_seat_rule_skips` (chỉ ghi thêm — trigger)
   (`prisma/models/optimization.prisma`), `ghost_seat_escalations` (mỗi `Idempotency-Key` của một người một dòng: dấu vân tay yêu cầu, ghi chú, kết quả đã trả). Mọi `*_id` sang module khác là giá trị, không FK (Prisma buộc model của module kia nhắc tới module này).
 
@@ -61,8 +61,9 @@ operating-parameters, notifications, audit. Được dùng bởi: `dashboards` (
   `usage-rules-seat.service.ts` (một seat một transaction), `usage-gates.policy.ts` (cổng 2–4, thời hạn ≤ 1 tháng, miễn trừ, thu hồi, ba trạng thái
   `NO_DATA`/`UNMATCHED_IDENTITY`/`INSUFFICIENT_EVIDENCE`, năng lực nguồn, cổng 5 bao phủ), `usage-assessment.policy.ts` (đếm ngày theo **ngày bao phủ**: hợp các cửa
   sổ báo cáo tươi từ ngày dùng được, trừ nghỉ dài; ngưỡng ứng dụng > tham số tổ chức > 30/60/90), `confidence.policy.ts` (CF-1…CF-7, `HIGH/MEDIUM/LOW`, không %),
-  `usage-evidence-snapshot.policy.ts` (bằng chứng chụp lại, không khối lượng), `potential-saving.policy.ts` (`amountAtPoint = seats × monthly × T`, `K2` tính `realisableOn = earliestReducibleOn` và `RENEWAL` 12 tháng / `NEXT_BILLING` 1 tháng, `K1` tính theo `commitmentTermMonths` `1 | 12` và `billingAnchorOn` cho `NEXT_BILLING`, `K4` giữ `realisableAt = 'NEVER'`), `usage-negation.service.ts` + `usage-import.listener.ts`
-  (hoạt động mới ⟹ `NEGATED` ngay khi xác nhận báo cáo; đã quyết thu hồi thì chỉ đặt `activity_after_decision_on`), `usage-stale-notice.service.ts`
+  `usage-evidence-snapshot.policy.ts` (bằng chứng chụp lại, không khối lượng), `potential-saving.policy.ts` (`amountAtPoint = seats × monthly × T`, `K2` tính `realisableOn = earliestReducibleOn` và `RENEWAL` 12 tháng / `NEXT_BILLING` 1 tháng, `K1` tính theo `commitmentTermMonths` `1 | 12` và `billingAnchorOn` cho `NEXT_BILLING`, `K4` giữ `realisableAt = 'NEVER'`), `usage-negation.service.ts` + `usage-import.listener.ts` + `collector/usage-collector.listener.ts`
+  (hoạt động mới ⟹ `NEGATED` ngay khi xác nhận báo cáo hoặc khi collector gửi lô có `responses > 0` đổi; đã quyết thu hồi thì chỉ đặt
+  `activity_after_decision_on`), `usage-stale-notice.service.ts`
   (`USAGE_SOURCE_STALE`), `threshold/` (`ghostSeatThresholdList` SUPER_ADMIN/IT_ADMIN, `Set`/`Delete` SUPER_ADMIN). `board/` thêm `ghostSeatSeatStateList` và khối
   `usage` của tóm tắt; bảng trạng thái seat (`ghost_seat_seat_states`) ở `ghost-seat/ghost-seat-seat-state.repo.ts` (L0).
 
@@ -90,11 +91,14 @@ một lần cho trưởng phòng + IT Admin phụ trách) → nhắc miễn tr�
 
 Service của module khóa khuyến nghị (`FOR UPDATE`; hàng loạt thì `lockMany` theo `id` tăng dần, khử trùng) **trước** rồi mới gọi licensing; job dùng `FOR UPDATE SKIP LOCKED`. Listener kết cục chạy trong transaction của licensing (đã
 khóa tác vụ) nên chọn khuyến nghị `FOR UPDATE SKIP LOCKED`; khuyến nghị bị khóa thì bỏ qua và lượt ngày đối soát từ trạng thái tác vụ.
+Khóa `usage-evidence:<applicationId>:<employeeId>` (`pg_advisory_xact_lock`, sắp tăng dần) đồng bộ giữa nhận lô collector (`UsageCollectorListener`, lấy **ngoài** savepoint trước `rules.fenced` → `lockMany`) và lượt tuần `G3`/`G4` (`UsageRulesSeatService`, lấy đầu giao dịch seat **trước** `judge` và đọc lại `evidenceFor` → khuyến nghị → trạng thái seat).
 
 ## Extension point
 
 - Đăng ký vào `licensing.revocation` (`RevocationListeners`) — `ghost-seat/ghost-seat-revocation.listener.ts`: chỉ xử lý `AFTER_WORK` có tác vụ
   `COMPLETED` và `CLOSED_FAILED`.
+- Đăng ký vào `usage.import-confirmed` (`UsageImportListeners`) — `usage-rules/usage-import.listener.ts`: phủ định / gắn cờ `G3`/`G4` khi xác nhận báo cáo nhà cung cấp.
+- Đăng ký vào `usage.collector-accepted` (`CollectorUsageListeners`) — `usage-rules/collector/usage-collector.listener.ts`: lấy khóa `usage-evidence` ngoài savepoint rồi phủ định / gắn cờ `G3`/`G4` ngay trong giao dịch nhận lô collector.
 
 ## TẠM CHỌN của module (chờ Owner / hạng mục sau)
 

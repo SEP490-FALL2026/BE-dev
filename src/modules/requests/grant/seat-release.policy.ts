@@ -2,8 +2,21 @@ import { addDays, type BusinessDate } from '../../../core/business-date';
 import { fiscalYearOf } from '../../../core/fiscal-year';
 import { k1PaidThroughOn, lastMonthBeginsOn } from '../../../core/term-limit';
 import type { MonthReleaseInput, SeatCommitment } from '../../budgets/public/budgets.types';
-import type { ProvisioningKind, RevocationCompletedFacts } from '../../licensing/public/licensing.types';
+import type { ProvisioningKind, RevocationCompletedFacts, RightChain } from '../../licensing/public/licensing.types';
 import { monthCostBefore, releaseOnLateGrant, releaseOnRevocation } from '../../../core/seat-month-cost';
+
+/** Shared `SeatReleaseRepo.coverageOf` input for an in-place switch source chain (`SPEC-S 2.0 §5.4`). */
+export function inPlaceCoverageInput(source: RightChain) {
+  return {
+    requestIds: source.grantRequestId === null ? [] : [source.grantRequestId],
+    assignmentIds: source.chainAssignmentIds,
+    grant: {
+      requestId: source.grantRequestId,
+      startDate: source.grantedStartDate,
+      endDate: source.grantedEndDate,
+    },
+  };
+}
 
 /**
  * How much of the money a request holds for a seat goes back by the day (`RV-07`, `M-06`, `M-10`), as pure decisions. In the month the right

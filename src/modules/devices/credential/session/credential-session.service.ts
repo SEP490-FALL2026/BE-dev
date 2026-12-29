@@ -38,9 +38,11 @@ export class CredentialSessionService {
     if (!credential || !organization) throw new DeviceCredentialRevokedError();
 
     const allowlist = await this.allowlist.get().currentAllowlist(facts.organizationId);
+    const window = sessionWindowOf(facts, now);
 
     return {
-      ...sessionWindowOf(facts, now),
+      ...window,
+      accountIdentityAcknowledged: window.state === 'ACTIVE' && facts.noticeIncludesAccountIdentity,
       expiresAt: credential.expiresAt,
       timezone: organization.timeZone,
       allowlist,
@@ -109,15 +111,17 @@ export class CredentialSessionService {
     const organization = await this.organizationReads.getOrganization(tx);
     if (!organization) throw new DeviceCredentialRevokedError();
     const window = sessionWindowOf(facts, now);
-    const names = window.state === 'ACTIVE' ? await this.repo.noticeIncludesToolStatus(facts.organizationId, tx) : null;
+    const flags = window.state === 'ACTIVE' ? await this.repo.noticeFlags(facts.organizationId, tx) : null;
 
     return {
       organizationId: facts.organizationId,
       deviceId: facts.deviceId,
       registrationId: facts.registrationId,
       credentialId,
+      acknowledgedFrom: facts.acknowledgedFrom,
       ...window,
-      toolStatusAcknowledged: names === true,
+      toolStatusAcknowledged: flags?.includesToolStatus === true,
+      accountIdentityAcknowledged: flags?.includesAccountIdentity === true,
       timeZone: organization.timeZone,
     };
   }

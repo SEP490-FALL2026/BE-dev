@@ -7,7 +7,7 @@ import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDevice } from '../fixture/demo-fixture.types';
 import { INSTALLATION } from '../fixture/shared-demo-v5/installation';
 import { historySnapshotsBody, historyUsageBody, runsOf } from './collector-history.policy';
-import { deviceAdmin, findDevice, type DeviceWire } from './devices.steps';
+import { deviceAdmin, EARLY_COLLECTOR_DEVICES, findDevice, type DeviceWire } from './devices.steps';
 
 export function installKey(): string {
   return randomBytes(32).toString('base64url');
@@ -26,7 +26,13 @@ function valueFor(assetCode: string, day: string): number {
  * The usage of one day as the collector sends it. `day` is the business day of `now` on the machine (the session's time zone), not the day the
  * seed started: a first run that passes midnight acknowledges on the new day, and the server takes no day before the acknowledgement.
  */
-export function usageBatchBody(ctx: DemoRunContext, machine: DemoDevice, now: Date, day: string = ctx.today) {
+export function usageBatchBody(
+  ctx: DemoRunContext,
+  machine: DemoDevice,
+  now: Date,
+  acceptFromAt: string,
+  day: string = ctx.today,
+) {
   const value = valueFor(machine.assetCode, day);
   const tools = [...(machine.tools ?? []), ...(machine.unlistedTools ?? [])].map((tool, index) => {
     const unobservable = machine.assetCode === 'SV-LT-003' && tool === 'CODEX';
@@ -37,7 +43,7 @@ export function usageBatchBody(ctx: DemoRunContext, machine: DemoDevice, now: Da
       totalTokens: unobservable ? 0 : (value + index * 7) * 1200,
     };
   });
-  return { generatedAt: now.toISOString(), days: [{ date: day, tools }] };
+  return { generatedAt: now.toISOString(), acceptFromAt, days: [{ date: day, tools }] };
 }
 
 export function statusSnapshotsBody(ctx: DemoRunContext, machine: DemoDevice, now: Date) {
@@ -65,13 +71,18 @@ function accepted(results: { outcome: string }[]): boolean {
 }
 
 async function sendBatch(ctx: DemoRunContext, spec: DemoDevice, token: string, now: Date): Promise<StepOutcome> {
-  const session = await ctx.api.callAsDevice<{ state: string; timezone: string }>(token, 'GET', '/device-session');
-  if (session.state !== 'ACTIVE') return { status: 'conflict', detail: 'Device session is not ACTIVE' };
+  const session = await ctx.api.callAsDevice<{ state: string; timezone: string; acceptFromAt: string | null }>(
+    token,
+    'GET',
+    '/device-session',
+  );
+  if (session.state !== 'ACTIVE' || !session.acceptFromAt)
+    return { status: 'conflict', detail: 'Device session is not ACTIVE' };
   const usage = await ctx.api.callAsDevice<{ results: { outcome: string }[] }>(
     token,
     'POST',
     '/ai-usage-batches',
-    usageBatchBody(ctx, spec, now, businessDateAt(now, session.timezone)),
+    usageBatchBody(ctx, spec, now, session.acceptFromAt, businessDateAt(now, session.timezone)),
   );
   if (!accepted(usage.results)) return { status: 'conflict', detail: 'Usage batch was not fully accepted' };
   const status = await ctx.api.callAsDevice<{ results: { outcome: string }[] }>(
@@ -136,6 +147,14 @@ async function enroll(ctx: DemoRunContext, email: string, registrationId: string
   return token;
 }
 
+function activeHistoryAcceptFromAt(session: {
+  state: string;
+  timezone: string;
+  acceptFromAt: string | null;
+}): string | null {
+  return session.state === 'ACTIVE' && session.timezone === INSTALLATION.timeZone ? session.acceptFromAt : null;
+}
+
 async function sendHistory(ctx: DemoRunContext, spec: DemoDevice, token: string, now: Date): Promise<StepOutcome> {
   const credential = parseDeviceToken(token);
   if (!credential) return { status: 'conflict', detail: 'Historical credential token is invalid' };
@@ -144,8 +163,13 @@ async function sendHistory(ctx: DemoRunContext, spec: DemoDevice, token: string,
   const today = businessDateAt(now, INSTALLATION.timeZone);
   let lastBuilt = now;
   for (const run of runsOf(spec, today)) {
-    const session = await ctx.api.callAsDevice<{ state: string; timezone: string }>(token, 'GET', '/device-session');
-    if (session.state !== 'ACTIVE' || session.timezone !== INSTALLATION.timeZone)
+    const session = await ctx.api.callAsDevice<{ state: string; timezone: string; acceptFromAt: string | null }>(
+      token,
+      'GET',
+      '/device-session',
+    );
+    const acceptFromAt = activeHistoryAcceptFromAt(session);
+    if (!acceptFromAt)
       return { status: 'conflict', detail: 'Historical device session is not ACTIVE in the seed timezone' };
     lastBuilt = run.generatedOn
       ? instantAtWallClock({ date: run.generatedOn, msOfDay: 8 * 60 * 60 * 1000 }, session.timezone)
@@ -154,7 +178,7 @@ async function sendHistory(ctx: DemoRunContext, spec: DemoDevice, token: string,
       token,
       'POST',
       '/ai-usage-batches',
-      historyUsageBody(spec, run, lastBuilt, session.timezone),
+      historyUsageBody(spec, run, lastBuilt, session.timezone, acceptFromAt, ctx.today),
     );
     if (!accepted(usage.results))
       return { status: 'conflict', detail: 'Historical usage batch was not fully accepted' };
@@ -233,17 +257,41 @@ async function collectOne(ctx: DemoRunContext, spec: DemoDevice, now: Date) {
   return { status: outcome.status, label: `${spec.assetCode}${outcome.detail ? `: ${outcome.detail}` : ''}` };
 }
 
-export async function collector(ctx: DemoRunContext, now: Date = new Date()): Promise<StepOutcome> {
+async function collectorFor(ctx: DemoRunContext, devices: readonly DemoDevice[], now: Date): Promise<StepOutcome> {
   const results = [];
-  for (const spec of ctx.fixture.devices.filter((row) => row.tools?.length))
-    results.push(await collectOne(ctx, spec, now));
+  for (const spec of devices.filter((row) => row.tools?.length)) results.push(await collectOne(ctx, spec, now));
   return summarize(results);
 }
+
+export async function collector(ctx: DemoRunContext, now: Date = new Date()): Promise<StepOutcome> {
+  return collectorFor(
+    ctx,
+    ctx.fixture.devices.filter((row) => !EARLY_COLLECTOR_DEVICES.has(row.assetCode)),
+    now,
+  );
+}
+
+export async function demoAccountCollector(ctx: DemoRunContext, now: Date = new Date()): Promise<StepOutcome> {
+  return collectorFor(
+    ctx,
+    ctx.fixture.devices.filter((row) => EARLY_COLLECTOR_DEVICES.has(row.assetCode)),
+    now,
+  );
+}
+
+export const DEMO_ACCOUNT_COLLECTOR_STEPS: readonly DemoStep[] = [
+  {
+    key: 'collector.demo-account-history',
+    title: 'Nạp lịch sử collector cho máy demo tài khoản cá nhân (SV-LT-009)',
+    needs: ['devices.demo-account-acknowledgement'],
+    run: demoAccountCollector,
+  },
+];
 
 export const COLLECTOR_STEPS: readonly DemoStep[] = [
   {
     key: 'devices.collector',
-    title: 'Sáu máy gửi lịch sử usage AI và trạng thái công cụ mô phỏng',
+    title: 'Các máy còn lại gửi lịch sử usage AI và trạng thái công cụ mô phỏng',
     needs: ['devices.registry', 'devices.allowlist', 'devices.acknowledgements'],
     run: collector,
   },

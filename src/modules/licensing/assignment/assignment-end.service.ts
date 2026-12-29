@@ -3,6 +3,7 @@ import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
+import type { AuditValue } from '../../audit/public/audit.types';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { AssignmentNotFoundError, AssignmentNotOpenError } from '../public/licensing.errors';
 import type { AssignmentRecord } from '../public/licensing.types';
@@ -15,6 +16,18 @@ interface EndInput {
   until: BusinessDate;
   /** The revocation task that ends the seat: the audit event names it, so the end can be read back to its cause. */
   taskId: string;
+}
+
+export interface InPlaceSwitchEndInput {
+  organizationId: string;
+  assignment: AssignmentRecord;
+  until: BusinessDate;
+  cause: {
+    kind: 'IN_PLACE_SWITCH';
+    grantTaskId: string;
+    requestId: string;
+    newAssignmentId: string;
+  };
 }
 
 /**
@@ -45,7 +58,7 @@ export class AssignmentEndService {
   }
 
   /** Ends the open assignment the day `until` (that day no longer counts). Throws AssignmentNotOpenError. */
-  async end(tx: DbTx, actor: AuthenticatedPrincipal, input: EndInput): Promise<void> {
+  async end(tx: DbTx, actor: AuthenticatedPrincipal, input: EndInput | InPlaceSwitchEndInput): Promise<void> {
     const { assignment } = input;
     if (assignment.validUntil !== null || assignment.failedAt !== null || assignment.cancelledAt !== null) {
       throw new AssignmentNotOpenError();
@@ -64,7 +77,24 @@ export class AssignmentEndService {
     await this.record(actor, tx, input, assignment.validUntil);
   }
 
-  private record(actor: AuthenticatedPrincipal, tx: DbTx, input: EndInput, before: BusinessDate | null) {
+  private record(
+    actor: AuthenticatedPrincipal,
+    tx: DbTx,
+    input: EndInput | InPlaceSwitchEndInput,
+    before: BusinessDate | null,
+  ) {
+    const after: Record<string, AuditValue> =
+      'cause' in input
+        ? {
+            validUntil: input.until,
+            inPlaceSwitch: {
+              grantTaskId: input.cause.grantTaskId,
+              requestId: input.cause.requestId,
+              newAssignmentId: input.cause.newAssignmentId,
+            },
+          }
+        : { validUntil: input.until, revocationTaskId: input.taskId };
+
     return this.audit.record(
       tx,
       licensingAuditEvent(
@@ -74,7 +104,7 @@ export class AssignmentEndService {
         'LicenseAssignment',
         input.assignment.id,
         { validUntil: before },
-        { validUntil: input.until, revocationTaskId: input.taskId },
+        after,
       ),
     );
   }

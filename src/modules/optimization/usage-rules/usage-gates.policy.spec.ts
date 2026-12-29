@@ -1,4 +1,5 @@
 import type { EvidenceSource } from '../../usage/public/usage-evidence.types';
+import { chainEvidenceOf } from './usage-assessment.policy';
 import { coverageGateOf, endsWithinMonth, seatGateOf, unmatchedGateOf, verdictOfSources } from './usage-gates.policy';
 
 const base = {
@@ -136,6 +137,26 @@ describe('INV-12, TC-2: an identity that cannot be told', () => {
       })?.gate,
     ).toBe('UNMATCHED_IDENTITY');
     expect(unmatchedGateOf({ employeeId: 'e6', appeared: true, unmatched: [open] })).toBeNull();
+  });
+
+  it('VD-21: a person with only 0-response collector days is blocked by an OPEN unmatched identity with empty candidates', () => {
+    const collector = source({
+      kind: 'COLLECTOR',
+      rowMeaning: null,
+      sourceId: null,
+      name: 'collector',
+      coverage: { from: '2026-12-01', to: '2026-12-10' },
+      windows: [{ from: '2026-12-01', to: '2026-12-10' }],
+      canConcludeAbsence: false,
+      employees: [],
+    });
+    const person = chainEvidenceOf([collector], 'e1', '2026-09-01');
+
+    expect(person.appeared).toBe(false);
+    expect(unmatchedGateOf({ employeeId: 'e1', appeared: person.appeared, unmatched: [open] })).toMatchObject({
+      gate: 'UNMATCHED_IDENTITY',
+      status: 'UNMATCHED_IDENTITY',
+    });
   });
 });
 

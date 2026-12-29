@@ -1,7 +1,7 @@
 # SPEC 1.4 — Đợt 1b: đọc tệp BM-10 (FB-04, FB-05) và sàn đệm khi gửi phiên bản ngân sách (FB-07)
 
 > 13/12/2026. **1.3** sau EGM đầy đủ 5 stage (`D:/FPT/FALL2026/.dev/docs/egm-2026-12-13/d1b-1.2/consolidated_review_report.md`) và lựa chọn Owner D13-68 → D13-71.
-> Quyết định: [DECISIONS 13/12](../../coordinator/2026-12-13/DECISIONS.md) — D12-4, D12-19, D13-20, D13-30 → D13-32, D13-40 → D13-43, D13-60, D13-68 → D13-71.
+> Quyết định: [DECISIONS 13/12](../../decisions/2026-12-13/DECISIONS.md) — D12-4, D12-19, D13-20, D13-30 → D13-32, D13-40 → D13-43, D13-60, D13-68 → D13-71.
 > **Hai nấc (D14-1, 14/12):** §3.1 (đọc BM-10, `form-check` — U1 → U5) code ngay song song Đợt 1; §3.2 (sàn FB-07 — U6) chỉ sau khi Đợt 1 (SPEC 1.7, `../d1-so-lieu-2026-12-12/SPEC.md`)
 > merge `dev` — cần `carriedOverRowsOf` (Đợt 1 §4.2.1). Điều phối đã kiểm: §3.1 không dùng hàm/tệp nào Đợt 1 tạo.
 > Đường dẫn `budgets/…` = `src/modules/budgets/…`. Dẫn **tên hàm**; số dòng chỉ để tìm nhanh (A1, A2, Đợt 1 làm lệch dòng).

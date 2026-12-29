@@ -23,13 +23,15 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
     khớp yếu nhất, `mappingChangedOn`; kèm định danh `OPEN|DISMISSED` của ứng dụng và `candidateEmployeeIds`. Hoạt động của nguồn quá hạn
     vẫn trả (bằng chứng dương không hết hạn). **Chỉ ngày và siêu dữ liệu nguồn**: không khối lượng, token, sự kiện thô (`QĐ-101i`).
   - `openFindingCount` — số phát hiện sai lệch đang mở (dashboard IT Admin).
-- `public/usage.extension-points.ts` — `UsageImportListeners` (moment `CONFIRMED { importId, sourceId, applicationId, coverageTo }`), phát
-  trong transaction xác nhận; `qd103-ghost-seat-g3-g4` sẽ bind để đóng khuyến nghị bị phủ định. Chưa có người bind trong repo này.
+- `public/usage.extension-points.ts`:
+  - `UsageImportListeners` (moment `CONFIRMED { importId, sourceId, applicationId, coverageTo }`), phát trong transaction xác nhận;
+    `optimization` (`UsageImportListener`) và `usage` (`VendorAccountReviewImportListener`) bind.
+  - `CollectorUsageListeners` (`{ pairs: readonly { applicationId, employeeId }[] }`), phát một lần trong transaction nhận lô collector sau `recordAccepted` cho từng `(công cụ, ngày)` có đổi và có lượt dương (gồm người giữ máy và mọi người được tính từ dữ liệu tài khoản sau gộp); `optimization` (`UsageCollectorListener`) bind để khóa đúng các cặp rồi phủ định / gắn cờ khuyến nghị `G3`/`G4` ngay lập tức.
 
 ## Bảng sở hữu
 
 - Collector: `collector_allowlist_versions`, `collector_allowlist_entries` (chỉ ghi thêm: trigger từ chối UPDATE/DELETE/TRUNCATE, quyền runtime
-  `INSERT, SELECT`), `ai_usage_days`, `tool_status_snapshots`, `tool_status_windows`, `intake_rejections`.
+  `INSERT, SELECT`), `ai_usage_days` (gồm `attributed_responses`), `ai_usage_account_days` (chi tiết theo tài khoản `account_ref`, `email`, `email_conflicted`, FK `ON DELETE CASCADE` tới `ai_usage_days`, chỉ mục `(email, usage_date)`), `tool_status_snapshots`, `tool_status_windows`, `intake_rejections`.
 - Nhà cung cấp: `usage_sources` (nguồn: loại định danh, múi giờ, dạng báo cáo, mẫu cột, **định nghĩa hoạt động bắt buộc** — `INV-11`, ma trận
   năng lực), `usage_imports` (cửa sổ bao phủ bắt buộc ≤ 366 ngày — `INV-10`; xem trước → xác nhận; `notice_at`), `usage_import_rows` (dòng xem
   trước), `usage_activity_days` (ngày hoạt động theo **định danh**, không có `employee_id`; trigger chỉ cho đặt `superseded_by_import_id` một
@@ -42,7 +44,8 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 
 ## Capability (không vòng; `usage-evidence` là L0)
 
-- `collector-retention/` — xóa collector quá 6 tháng theo múi giờ tổ chức, tối đa 5.000 dòng/lệnh; cửa sổ xóa cascade, audit `SYSTEM COLLECTOR_DATA.PURGED` khi có xóa; job mỗi giờ, lượt đầu sau 5 phút. Ngưỡng phát hiện trên khoảng 180 ngày có thể mất ngày dùng cuối từ collector; nên dùng ngưỡng ≤ 180.
+- `collector-retention/` — xóa collector quá 6 tháng theo múi giờ tổ chức **và** nhánh xóa theo người nghỉ việc (`TERMINATED` có thông báo `EMPLOYEE_LEFT` với `effective_on <= today - 30`, qua `OrganizationReadApi.employeesLeftBy` và `DevicesApi.registrationIdsOfHolders`), tối đa 5.000 dòng/lệnh; `ai_usage_account_days` và cửa sổ xóa cascade, audit `SYSTEM COLLECTOR_DATA.PURGED` (`reason: 'HOLDER_LEFT'` cho nhánh nghỉ việc, không ghi PII); job mỗi giờ, lượt đầu sau 5 phút. Ngưỡng phát hiện trên khoảng 180 ngày có thể mất ngày dùng cuối từ collector; nên dùng ngưỡng ≤ 180.
+- `account-usage/` — phân loại nhóm tài khoản (`OWN`/`COLLEAGUE`/`OTHER`/`UNKNOWN`) và người được tính (`account-group.policy.ts`, `AccountOwnershipService.factsOf`/`emailsOf`), dùng chung cho GET số liệu máy, `usage-evidence` và sự kiện `CollectorUsageListeners`. Chỉ gọi `identity`, `licensing/public`, `organization/public` (không vòng).
 
 - `allowlist/`, `intake-gate/`, `ai-usage/`, `tool-status/` — phía collector (xem bên dưới).
 - `vendor-source/` — khai nguồn (`usageSource*`): kiểm mẫu ↔ dạng báo cáo ↔ năng lực (`TEMPLATE_CAPABILITY_MISMATCH`), chặn ứng dụng nội bộ và
@@ -56,7 +59,7 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 - `vendor-import/` — lịch sử `GET /usage-imports` (lọc nguồn, ứng dụng, trạng thái; `duplicateOfImportId`) và cảnh báo `DUPLICATE_FILE` khi xem trước đúng tệp (`content_hash`) mà một lần import đã xác nhận của cùng nguồn đang giữ (cảnh báo, không chặn); `parse/` (CSV theo mẫu / JSON `saas-sentry.vendor-usage-report/0.1-proposal`, cửa sổ bao phủ, phân loại sự kiện),
   `match/` (khớp danh tính lúc đọc: ánh xạ → email/tài khoản chính xác → quy tắc bí danh; mơ hồ không đoán), `preview/` (xem trước, không ghi
   ngày), `confirmation/` (khóa nguồn → khóa import, tính lại preview, **báo người giữ trước khi ghi**, ghi theo chunk ≤ 5 000, chồng lấn,
-  ánh xạ, hàng đợi, sai lệch, phát `UsageImportListeners`).
+  ánh xạ, hàng đợi, sai lệch — miễn mở evidence `MEMBER` cho admin workspace đã khai còn làm việc của ứng dụng qua `CatalogApi.getWorkingDeclaredAdminsOfApplication`, `QĐ-147a`/`D21-11`; vẫn mở `ACTIVITY` nếu có hoạt động, phát `UsageImportListeners`).
 - `usage-overview/` — màn usage tổng hợp của IT Admin (`GET /usage-overview`, `QĐ-111aw`, `QĐ-111ax`): chuỗi theo kỳ (ngày, tuần ISO, tháng) × phòng,
   ứng dụng hoặc nguồn; đơn vị duy nhất là **ngày** — `activeDays` (ngày có người hoạt động) và `coveredDays` (ngày có nguồn nào nói được), mỗi ngày đếm một
   lần dù mấy nguồn kể, hợp ngày chứ không cộng — kèm `status` (`HAS_DATA`, `PARTIAL`, `NO_DATA`) và `updatedAt`. Chỉ đọc người thuộc phòng trong
@@ -86,8 +89,12 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 
 ## Luồng và khóa
 
-Collector: một lô = một transaction: `DevicesApi.getIntakeContext` khóa đăng ký `FOR SHARE` → cổng → allowlist theo ngày → upsert → từ chối →
-`recordAccepted`; từ chối ở cổng được ghi và commit trước khi ném 403; token không vào log hay audit.
+Collector: một lô = một transaction: `DevicesApi.getIntakeContext` khóa đăng ký `FOR SHARE` → cổng trạng thái → kiểm mốc thu
+(`acknowledged_from > acceptFromAt` ⟹ 409 `DEVICE.ACCEPT_WINDOW_CHANGED`, rollback không ghi gì) → allowlist theo ngày → upsert giữ mức lớn
+nhất từng nhận theo `(registration, tool, day)` (tăng một hoặc hai trường lấy mức bao phủ bản gửi; bằng nhau lấy mức mạnh hơn
+`COVERED > PARTIAL > NOT_OBSERVABLE`; một trường lớn hơn một trường nhỏ hơn lấy lớn nhất từng trường với `PARTIAL`; thấp hơn giữ nguyên;
+`generated_at` luôn lấy giờ lớn hơn) → từ chối → `recordAccepted`; từ chối ở cổng trạng thái được ghi và commit trước khi ném 403; token
+không vào log hay audit.
 
 Nhà cung cấp: tải lên chỉ ghi `PREVIEW` (24 giờ) và dòng tạm. Xác nhận (`Idempotency-Key`): khóa **nguồn** `FOR UPDATE` rồi import `FOR
 UPDATE` (hai lần nhập của một nguồn xếp hàng), tính lại phán đoán từng dòng — lệch ⟹ 409 `PREVIEW_STALE`; cùng key ⟹ kết quả cũ, khác key ⟹ 409
@@ -114,7 +121,7 @@ qua ánh xạ còn hiệu lực lúc đọc, nên sửa ánh xạ sai là đủ 
 
 - Đăng ký vào `devices.collector-allowlist` (`CollectorAllowlistHook`) — `allowlist/allowlist-session.listener.ts`: `GET /device-session` có
   `allowlist: { version, entries }`.
-- Mở `UsageImportListeners` (xem Public API).
+- Mở `UsageImportListeners` và `CollectorUsageListeners` (xem Public API).
 - Đăng ký vào (thêm): `vendor-import/vendor-import-template.listener.ts` góp định nghĩa cột của báo cáo usage vào `ImportTemplateContributions` của `policies` (file mẫu `usage-csv`).
 
 ## Chưa làm

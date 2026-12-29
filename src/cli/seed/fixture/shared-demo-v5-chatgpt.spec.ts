@@ -24,7 +24,7 @@ describe('ChatGPT Business roster and Tokens fixture', () => {
     expect(board.imports?.map((entry) => [entry.fromDaysAgo, entry.toDaysAgo])).toEqual(windows);
     for (const entry of members.imports ?? []) {
       expect(entry.rows.map((row) => row.identifier)).toEqual(
-        ['NV-ITA1', 'NV-FIN1', 'NV-ENG1', 'NV-ITA2'].map(emailOf),
+        ['NV-ITA1', 'NV-FIN1', 'NV-ENG1', 'NV-ITA2', 'NV-ENG3'].map(emailOf),
       );
     }
     const tokensOf = (code: string) =>
@@ -33,6 +33,7 @@ describe('ChatGPT Business roster and Tokens fixture', () => {
     expect(tokensOf('NV-FIN1')).toEqual([1000, 0, undefined, undefined]);
     expect(tokensOf('NV-ENG1')).toEqual([undefined, undefined, 1000, 1000]);
     expect(tokensOf('NV-ITA2')).toEqual([0, 0, 0, 0]);
+    expect(tokensOf('NV-ENG3')).toEqual([0, 0, 0, 0]);
     expect(board.activityDefinition).toContain('chưa xác minh Tokens gồm Chat');
   });
 

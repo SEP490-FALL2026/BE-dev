@@ -1,11 +1,11 @@
 # Câu hỏi Owner — gói it-evidence-file 2.2
 
-## Đã chốt (Owner 03/12, `coordinator/2026-12-03/DECISIONS.md:26-31`)
+## Đã chốt (Owner 03/12, `decisions/2026-12-03/DECISIONS.md:26-31`)
 
 Mọi chỗ IT Admin ghi bằng chứng bắt buộc tệp, không chia pha; Q-1 `ALREADY_GONE`, Q-3 khóa tài khoản/hộp thư, Q-4 gia hạn, Q-5 nhận máy, Q-6 đóng phiếu SaaS: bắt buộc tệp;
 ô chữ không bắt buộc ở mọi chỗ.
 
-## Owner chốt 03/12 lần 2 (`coordinator/2026-12-03/DECISIONS.md:41`) — **không còn câu mở**
+## Owner chốt 03/12 lần 2 (`decisions/2026-12-03/DECISIONS.md:41`) — **không còn câu mở**
 
 D-1, D-2 (hẹp), D-5, D-6 (hẹp): **Owner đồng ý** mặc định điều phối. **D-3: Owner đổi** — sửa dữ liệu nhập sai cũng bắt buộc tệp. D-4 giữ (Owner không đổi). Cột "Cách đảo ngược" giữ để tham khảo nếu sau này đổi.
 

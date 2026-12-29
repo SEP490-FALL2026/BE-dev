@@ -263,9 +263,12 @@ function requestSeatsOf(seats: readonly SeatInForce[]): KeptSeat[] {
   );
 }
 
-/** The seats of a reading: all that are in force, or only those no request asked for when the caller counts the seats of requests by another reading. */
+/** The seats of a reading: all non-role-right seats in force, or only those no request asked for when the caller counts the seats of requests by another reading. */
 function seatsAskedFor(seats: readonly SeatInForce[], options?: RunningUncommittedOptions): readonly SeatInForce[] {
-  return options?.withoutRequestOnly ? seats.filter((seat) => seat.requestId === null) : seats;
+  // Role-right seats belong to the shared-pool line, never a department's running uncommitted forecast (`D16-AL`).
+  const nonRoleRight = seats.filter((seat) => !seat.roleRight);
+
+  return options?.withoutRequestOnly ? nonRoleRight.filter((seat) => seat.requestId === null) : nonRoleRight;
 }
 
 function toExceptSet(options?: RunningUncommittedOptions): Set<string> | undefined {

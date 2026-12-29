@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { WorkspaceDuty } from '../../catalog/public/catalog.types';
+import type { EmergencyAccountDuty, WorkspaceDuty } from '../../catalog/public/catalog.types';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationHistoryApi } from '../../organization/public/organization-history.api';
@@ -20,6 +20,7 @@ export interface RoleView {
   map: RoleFlagMap;
   itAdminDepartmentCodes: string[];
   workspaces: WorkspaceDuty[];
+  emergencyAccounts: EmergencyAccountDuty[];
 }
 
 /**
@@ -42,6 +43,7 @@ export class RoleDutiesService {
     const spendingApprover = await this.identity.getSpendingApproverEmployeeId(tx);
     const departments = await this.organization.getDepartmentsInChargeOf(ids, tx);
     const duties = await this.catalog.getWorkspaceDutiesOf(ids, tx);
+    const accounts = await this.catalog.getEmergencyAccountsHeldBy(ids, tx);
     const heads = new Set(people.filter((person) => person.headsDepartment).map((person) => person.employeeId));
 
     return new Map(
@@ -49,6 +51,7 @@ export class RoleDutiesService {
         const held = grants.get(employeeId) ?? [];
         const inCharge = departments.get(employeeId) ?? [];
         const workspaces = duties.filter((duty) => duty.employeeId === employeeId);
+        const emergencyAccounts = accounts.filter((account) => account.employeeId === employeeId);
         const flags = flagsOf({
           superAdmin: held.includes('SUPER_ADMIN'),
           finance: held.includes('FINANCE'),
@@ -56,6 +59,7 @@ export class RoleDutiesService {
           itAdminDepartments: inCharge.length,
           headsDepartment: heads.has(employeeId),
           workspaces: workspaces.length,
+          emergencyAccounts: emergencyAccounts.length,
         });
 
         return [
@@ -65,6 +69,7 @@ export class RoleDutiesService {
             map: flagMap(flags),
             itAdminDepartmentCodes: inCharge.map((department) => department.code),
             workspaces,
+            emergencyAccounts,
           },
         ];
       }),

@@ -14,6 +14,7 @@ import type {
   RevocationReasonFacts,
   GrantOutcomeFacts,
   RevocationTaskFacts,
+  RightChain,
 } from './licensing.types';
 
 /**
@@ -79,6 +80,19 @@ export interface GrantRequestGate {
   hasLotCharges(lotId: string, tx?: DbTx): Promise<boolean>;
   /** Unlocked read of `switch_from_assignment_id` on a request (used in `beforeLock` of `ProvisioningService.complete`, R2-2). */
   switchSourceOf(tx: DbTx, requestId: string): Promise<string | null>;
+  /**
+   * In-place plan switch completion: locks every request in the money scope of `source` together with `requestId`
+   * in one ordered `FOR UPDATE` statement. Returns the sorted list of locked request ids.
+   */
+  lockForInPlaceCompletion(tx: DbTx, input: { requestId: string; source: RightChain }): Promise<string[]>;
+  /**
+   * After Licensing locks the source assignment (tier 8): re-reads the money scope of `source` together with `requestId`
+   * and throws `TransientDatabaseError` if the set differs from `lockedRequestIds`.
+   */
+  confirmInPlaceScope(
+    tx: DbTx,
+    input: { requestId: string; source: RightChain; lockedRequestIds: readonly string[] },
+  ): Promise<void>;
 }
 
 /** The one gate of requests the provisioning asks (bound by requests; every graph that loads licensing loads it). */

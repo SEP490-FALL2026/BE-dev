@@ -111,6 +111,14 @@ export class PlanFactsService implements ApplicationPlans {
     return this.usage.findEmergencyIdentitiesOfApplication(applicationId, tx);
   }
 
+  /** Working declared workspace admins of an application (`QĐ-147a`, `D21-11`). */
+  async workingDeclaredAdminsOfApplication(applicationId: string, tx?: DbTx): Promise<Set<string>> {
+    const today = await this.organizationReads.businessToday(new Date(), tx);
+    const employeeIds = await this.usage.findDeclaredAdminEmployeeIdsOfApplication(applicationId, today, tx);
+
+    return this.workingAdminsAmong(employeeIds, tx);
+  }
+
   /** The plans with these ids as `LockedPlan`s without a lock, in one read. */
   lookups(ids: readonly string[], tx?: DbTx): Promise<LockedPlan[]> {
     return this.plans.findLookups(ids, tx);

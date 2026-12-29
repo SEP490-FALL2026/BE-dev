@@ -111,6 +111,7 @@ export function countsRefusal(
       problem,
       details: {
         seatsNeeded: counts.seatsNeeded,
+        emergencySeats: counts.emergencySeats,
         heldPastRenewal: counts.heldPastRenewal,
         pendingContinuations: counts.pendingContinuations,
         approvedAwaitingGrant: counts.approvedAwaitingGrant,

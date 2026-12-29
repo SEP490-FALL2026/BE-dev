@@ -16,7 +16,7 @@ export const MF1_IT_TEXTS = {
         by: 'audience',
         cases: {
           SUPER_ADMIN:
-            'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã được duyệt đủ nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+            'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã được duyệt đủ nhưng phòng chưa có IT Admin phụ trách đang làm việc; vui lòng chỉ định IT Admin làm thay.',
         },
         otherwise:
           'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã được duyệt đủ và đang chờ bạn cấp quyền.',
@@ -74,7 +74,7 @@ export const MF1_IT_TEXTS = {
         by: 'audience',
         cases: {
           SUPER_ADMIN:
-            'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị rút nhưng việc cấp quyền từng thất bại, và phòng chưa có IT Admin phụ trách dùng được để đóng tác vụ; vui lòng chỉ định IT Admin làm thay.',
+            'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị rút nhưng việc cấp quyền từng thất bại, và phòng chưa có IT Admin phụ trách đang làm việc để đóng tác vụ; vui lòng chỉ định IT Admin làm thay.',
         },
         otherwise:
           'Yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị rút nhưng việc cấp quyền từng thất bại. Vui lòng kiểm tra và đóng tác vụ để kết thúc yêu cầu.',
@@ -104,7 +104,7 @@ export const MF1_IT_TEXTS = {
         by: 'audience',
         cases: {
           SUPER_ADMIN:
-            'Tác vụ cấp quyền của yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị hủy. Phòng chưa có IT Admin phụ trách dùng được nên bạn nhận thông báo này; không cần xử lý tác vụ.',
+            'Tác vụ cấp quyền của yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị hủy. Phòng chưa có IT Admin phụ trách đang làm việc nên bạn nhận thông báo này; không cần xử lý tác vụ.',
         },
         otherwise:
           'Tác vụ cấp quyền của yêu cầu {requestId:name}[ của {requesterEmployeeId:person}][ cho {beneficiaryEmployeeId:person}][ và {moreBeneficiaries} người khác][, phòng {departmentId:name},] đã bị hủy; bạn không cần xử lý tác vụ này nữa.',
@@ -198,7 +198,7 @@ export const MF1_IT_TEXTS = {
         by: 'audience',
         cases: {
           SUPER_ADMIN:
-            'Có tác vụ thu hồi quyền {planId:name} của {employeeId:person}[, phòng {departmentId:name},] vì {source:enum}, nhưng phòng chưa có IT Admin phụ trách dùng được; vui lòng chỉ định IT Admin làm thay.',
+            'Có tác vụ thu hồi quyền {planId:name} của {employeeId:person}[, phòng {departmentId:name},] vì {source:enum}, nhưng phòng chưa có IT Admin phụ trách đang làm việc; vui lòng chỉ định IT Admin làm thay.',
         },
         otherwise:
           'Có tác vụ thu hồi quyền {planId:name} của {employeeId:person}[, phòng {departmentId:name},] vì {source:enum}.[ Không thu hồi trước ngày {notBefore:date}.] Vui lòng thu hồi ở nhà cung cấp và ghi nhận khi xong.',

@@ -10,7 +10,7 @@ import type {
   StockPlanFilter,
   StockPlanPage,
 } from '../public/catalog.types';
-import { isLineServingOn } from '../subscription-line/subscription-line.policy';
+import { isLineServingOn } from '../line-serving/line-serving.policy';
 import { SubscriptionLineSeatsService } from '../subscription-line/subscription-line-seats.service';
 import { orderBySourcePreference, withoutPeriodsAhead } from './pool/subscription-pool.policy';
 import { withPriceSource } from './subscription-priced.repo';

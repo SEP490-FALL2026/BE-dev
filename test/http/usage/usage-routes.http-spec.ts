@@ -3,6 +3,9 @@ import type { OpenAPIObject } from '@nestjs/swagger';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { createOpenApiDocument } from '../../../src/app/configure-application';
+import { DEVICE_CREDENTIAL_VERIFIER } from '../../../src/infrastructure/security/tokens/device-credential-verifier.port';
+import { AiUsageBatchService } from '../../../src/modules/usage/ai-usage/ai-usage-batch.service';
+import { DeviceAcceptWindowChangedError } from '../../../src/modules/usage/intake-gate/intake-gate.errors';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 import { OPENAPI_DOCUMENT_BUDGET_MS } from '../../support/openapi-document-budget';
@@ -12,6 +15,7 @@ const DEVICE_TOKEN = `Bearer sstd_${ID}_${'a'.repeat(43)}`;
 
 const BATCH = {
   generatedAt: '2026-11-05T10:00:00+07:00',
+  acceptFromAt: '2026-11-05T00:00:00+07:00',
   days: [{ date: '2026-11-05', tools: [{ tool: 'CODEX', coverage: 'PARTIAL', responses: 1, totalTokens: 10 }] }],
 };
 const SNAPSHOT = {
@@ -143,7 +147,7 @@ describe('usage routes (http contract, no database)', () => {
     };
 
     it.each([
-      ['AiUsageBatchBodyDto', ['generatedAt', 'days']],
+      ['AiUsageBatchBodyDto', ['generatedAt', 'acceptFromAt', 'days']],
       ['ToolStatusBatchBodyDto', ['snapshots']],
       ['AllowlistVersionBodyDto', ['reason', 'aiTools']],
     ])('takes exactly the fields of %s', (name, properties) => {
@@ -166,6 +170,59 @@ describe('usage routes (http contract, no database)', () => {
 
       expect(mine).not.toContain('registrationId');
       expect(its).toContain('registrationId');
+    });
+  });
+
+  describe('VD-27e: AI usage batch acceptFromAt HTTP contract', () => {
+    let deviceApp: INestApplication<App>;
+    const processMock = jest.fn();
+
+    beforeAll(async () => {
+      deviceApp = await createHttpContractApp({
+        overrides: [
+          {
+            token: DEVICE_CREDENTIAL_VERIFIER,
+            useValue: {
+              verify: () => Promise.resolve({ status: 'OK', credentialId: ID, collectorKind: 'AI_COLLECTOR' }),
+            },
+          },
+          { token: AiUsageBatchService, useValue: { process: processMock } },
+        ],
+      });
+    }, OPENAPI_DOCUMENT_BUDGET_MS);
+
+    afterAll(async () => {
+      await deviceApp?.close();
+    });
+
+    it('VD-27e(e): refuses missing or offset-less acceptFromAt with 422 VALIDATION_ERROR', async () => {
+      const withoutAcceptFrom = { generatedAt: BATCH.generatedAt, days: BATCH.days };
+      const missing = await request(deviceApp.getHttpServer())
+        .post('/api/v1/ai-usage-batches')
+        .set('Authorization', DEVICE_TOKEN)
+        .send(withoutAcceptFrom)
+        .expect(422);
+      const noOffset = await request(deviceApp.getHttpServer())
+        .post('/api/v1/ai-usage-batches')
+        .set('Authorization', DEVICE_TOKEN)
+        .send({ ...BATCH, acceptFromAt: '2026-11-05T00:00:00' })
+        .expect(422);
+
+      expect(bodyOf(missing).error.code).toBe('VALIDATION_ERROR');
+      expect(bodyOf(noOffset).error.code).toBe('VALIDATION_ERROR');
+      expect(processMock).not.toHaveBeenCalled();
+    });
+
+    it('VD-27e(b): maps DeviceAcceptWindowChangedError to 409 DEVICE.ACCEPT_WINDOW_CHANGED', async () => {
+      processMock.mockRejectedValueOnce(new DeviceAcceptWindowChangedError());
+
+      const response = await request(deviceApp.getHttpServer())
+        .post('/api/v1/ai-usage-batches')
+        .set('Authorization', DEVICE_TOKEN)
+        .send(BATCH)
+        .expect(409);
+
+      expect(bodyOf(response).error.code).toBe('DEVICE.ACCEPT_WINDOW_CHANGED');
     });
   });
 });

@@ -12,12 +12,12 @@ const seat = (subscription: string, holders: string[], extra: Partial<DemoSeat> 
  */
 export const SEATS_V5: DemoSeat[] = [
   // Microsoft 365 Business Standard: bought 12, 9 baseline; DES2 is on long leave before the rules run (T2).
-  ...seat('m365', ['NV-CEO', 'NV-FINH', 'NV-FIN1', 'NV-ENGH', 'NV-DESH', 'NV-ITA1', 'NV-ITA2', 'NV-ITA3']),
+  ...seat('m365', ['NV-CEO', 'NV-FINH', 'NV-FIN1', 'NV-ENGH', 'NV-DESH', 'NV-ITA1', 'NV-HCN1', 'NV-ITA3']),
   ...seat('m365', ['NV-DES2']),
   // Google Workspace: bought 10, 5 baseline; ITA3 owns the workspace; ENG6 (leaves suddenly) holds one.
-  ...seat('google-workspace', ['NV-ITA3', 'NV-ITA1', 'NV-ITA2', 'NV-CEO', 'NV-ENG6']),
+  ...seat('google-workspace', ['NV-ITA3', 'NV-CEO', 'NV-ENG6']),
   // Figma: bought 8, 6 baseline; ITA1 has only 40 days of coverage (T3).
-  ...seat('figma', ['NV-FINH', 'NV-ENG4', 'NV-ITA2', 'NV-CEO']),
+  ...seat('figma', ['NV-FINH', 'NV-ENG4', 'NV-HCN2', 'NV-CEO']),
   ...seat('figma', ['NV-FIN1'], { grantedDaysAgo: 5 }),
   ...seat('figma', ['NV-ITA1'], { grantedDaysAgo: 40 }),
   // Canva: bought 6, 3 baseline (ITO1 holds one outside the software list of ENG).

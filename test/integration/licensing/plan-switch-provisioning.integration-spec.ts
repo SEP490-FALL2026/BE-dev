@@ -166,7 +166,7 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
     expect(revTasks.rows[0]?.sources).toEqual(expect.arrayContaining(['RETURN', 'PLAN_SWITCH']));
   });
 
-  it('AC-11: refuses granting a plan switch onto a two-line subscription that also holds the source right (409)', async () => {
+  it('AC-11: opens an in-place plan switch onto a two-line subscription that also holds the source right (201)', async () => {
     const appMulti = await declareApplication(h.ctx, h.it1.accessToken, {
       name: h.unique('SwitchMultiApp'),
       kind: 'SAAS',
@@ -234,14 +234,19 @@ describe('plan-switch provisioning & lock order (integration, PostgreSQL)', () =
       .post('/api/v1/provisioning-tasks')
       .set(h.as(h.it1))
       .send({ requestId: switchReqId, subscriptionId: subMultiId });
-    expect(response.status).toBe(409);
-    expect(h.codeOf(response)).toBe('PROVISIONING.SWITCH_SAME_SUBSCRIPTION');
+    expect(response.status).toBe(201);
 
-    const { rows: newSeats } = await h.ctx.sql.query<{ id: string }>(
-      `SELECT id FROM license_assignments WHERE employee_id = $1 AND plan_id = $2`,
+    const { rows: newSeats } = await h.ctx.sql.query<{
+      id: string;
+      switch_source_assignment_id: string | null;
+      granted_on: string | null;
+    }>(
+      `SELECT id, switch_source_assignment_id, granted_on::text FROM license_assignments WHERE employee_id = $1 AND plan_id = $2`,
       [emp.employeeId, planA2],
     );
-    expect(newSeats).toHaveLength(0);
+    expect(newSeats).toHaveLength(1);
+    expect(newSeats[0]?.switch_source_assignment_id).toBe(oldA1Id);
+    expect(newSeats[0]?.granted_on).toBeNull();
   });
 
   it('AC-17: 10x concurrent switch grant completion and real MF-2 departure recording never deadlock (0 40P01)', async () => {

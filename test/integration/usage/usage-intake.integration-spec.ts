@@ -126,11 +126,15 @@ describe('the allowlist, the days of usage and the status of tools a collector s
     const person = await holder();
     const machine = await h.signedMachine(person, notice);
     const { token } = await h.enrolled(machine.registrationId as string);
-    const batch = h.usageBatch(today(), new Date());
+    const fixedInstant = '2026-11-01T00:00:00.000Z';
 
-    expect(h.codeOf(await h.sendUsage(token, batch).expect(403))).toBe('DEVICE.NOT_ACKNOWLEDGED');
+    expect(h.codeOf(await h.sendUsage(token, h.usageBatch(today(), new Date(), fixedInstant)).expect(403))).toBe(
+      'DEVICE.NOT_ACKNOWLEDGED',
+    );
     expect(h.codeOf(await h.sendStatus(token, { snapshots: [] }).expect(422))).toBe('VALIDATION_ERROR');
     await h.acknowledge(person, machine.registrationId as string, notice.id).expect(201);
+    const acceptFromAt = await h.sessionAcceptFromAt(token);
+    const batch = h.usageBatch(today(), new Date(), acceptFromAt);
     expect(resultsOf(await h.sendUsage(token, batch).expect(200))).toEqual([
       { date: today(), outcome: 'ACCEPTED', reasonCode: null },
     ]);
@@ -147,13 +151,14 @@ describe('the allowlist, the days of usage and the status of tools a collector s
     ]);
   });
 
-  it('US-09-05 AC-10, AC-12: the build made last wins; a batch sent twice and an older one that arrives late change nothing; credentials merge into one row', async () => {
+  it('US-09-05 AC-10, AC-12: the highest counts received win; a batch sent twice and lower counts change nothing; credentials merge into one row', async () => {
     const person = await holder();
     const { device, token } = await h.collected(person, notice);
     const registrationId = device.registrationId as string;
+    const acceptFromAt = await h.sessionAcceptFromAt(token);
     const now = Date.now();
     const build = (offsetMs: number, counts: { responses: number; totalTokens: number }) =>
-      h.usageBatch(today(), new Date(now + offsetMs), ['CODEX'], counts);
+      h.usageBatch(today(), new Date(now + offsetMs), acceptFromAt, ['CODEX'], counts);
 
     expect(
       resultsOf(await h.sendUsage(token, build(-5_000, { responses: 3, totalTokens: 900 })).expect(200))[0].outcome,
@@ -197,6 +202,7 @@ describe('the allowlist, the days of usage and the status of tools a collector s
 
   it('US-09-05 AC-3, AC-14: judges each day on its own — a day before the acknowledgement, a tool off the allowlist, a clock ahead, a coverage the window cannot hold', async () => {
     const { device, token } = await h.collected(await holder(), notice);
+    const acceptFromAt = await h.sessionAcceptFromAt(token);
     const generatedAt = new Date();
     const send = (body: object) => h.sendUsage(token, body).expect(200);
     const day = (date: string, tools: object[]) => ({ date, tools });
@@ -210,6 +216,7 @@ describe('the allowlist, the days of usage and the status of tools a collector s
     const mixed = resultsOf(
       await send({
         generatedAt: generatedAt.toISOString(),
+        acceptFromAt,
         days: [day(yesterday(), [tool('CODEX')]), day(today(), [tool('CODEX')])],
       }),
     );
@@ -220,15 +227,17 @@ describe('the allowlist, the days of usage and the status of tools a collector s
     const other = resultsOf(
       await send({
         generatedAt: generatedAt.toISOString(),
+        acceptFromAt,
         days: [day(today(), [tool('CODEX'), tool('CLAUDE_CODE', 'COVERED')])],
       }),
     );
     expect(other[0].reasonCode).toBe('INVALID_COVERAGE');
-    const ahead = resultsOf(await send(h.usageBatch(today(), new Date(Date.now() + 10 * 60_000))));
+    const ahead = resultsOf(await send(h.usageBatch(today(), new Date(Date.now() + 10 * 60_000), acceptFromAt)));
     expect(ahead).toEqual([{ date: today(), outcome: 'REJECTED', reasonCode: 'FUTURE_GENERATED_AT' }]);
     const nothingCounted = resultsOf(
       await send({
         generatedAt: generatedAt.toISOString(),
+        acceptFromAt,
         days: [day(today(), [tool('CLAUDE_CODE', 'NOT_OBSERVABLE', 2, 5)])],
       }),
     );
@@ -240,6 +249,7 @@ describe('the allowlist, the days of usage and the status of tools a collector s
 
   it('a tool left out of a day does not touch the count kept for it, and a tool the allowlist did not name that day is dropped alone', async () => {
     const { device, token } = await h.collected(await holder(), notice);
+    const acceptFromAt = await h.sessionAcceptFromAt(token);
     await h
       .allowlistPublish({
         reason: 'Back to two tools.',
@@ -249,10 +259,10 @@ describe('the allowlist, the days of usage and the status of tools a collector s
         ],
       })
       .expect(201);
-    const both = h.usageBatch(today(), new Date(Date.now() - 2_000), ['CODEX', 'CLAUDE_CODE']);
+    const both = h.usageBatch(today(), new Date(Date.now() - 2_000), acceptFromAt, ['CODEX', 'CLAUDE_CODE']);
     await h.sendUsage(token, both).expect(200);
 
-    const onlyOne = h.usageBatch(today(), new Date(), ['CODEX'], { responses: 9, totalTokens: 9 });
+    const onlyOne = h.usageBatch(today(), new Date(), acceptFromAt, ['CODEX'], { responses: 9, totalTokens: 9 });
     expect(resultsOf(await h.sendUsage(token, onlyOne).expect(200))[0].outcome).toBe('ACCEPTED');
     const kept = await rowsOf(device.registrationId as string);
     expect(kept.map((row) => [row.tool, row.responses])).toEqual([
@@ -261,8 +271,9 @@ describe('the allowlist, the days of usage and the status of tools a collector s
     ]);
     // The day the tool was removed from the list is still reportable on that day; ANTIGRAVITY_CLI was removed just now, in the same day.
     expect(
-      resultsOf(await h.sendUsage(token, h.usageBatch(today(), new Date(), ['ANTIGRAVITY_CLI'])).expect(200))[0]
-        .outcome,
+      resultsOf(
+        await h.sendUsage(token, h.usageBatch(today(), new Date(), acceptFromAt, ['ANTIGRAVITY_CLI'])).expect(200),
+      )[0].outcome,
     ).toBe('ACCEPTED');
     expect(await sql().query(`SELECT 1 FROM ai_usage_days WHERE device_id = $1`, [device.id])).toHaveProperty(
       'rowCount',
@@ -274,10 +285,11 @@ describe('the allowlist, the days of usage and the status of tools a collector s
     const person = await holder();
     const machine = await h.active(person, notice);
     const extension = await h.enrolled(machine.registrationId as string, { collectorKind: 'BROWSER_EXTENSION' });
+    const acceptFromAt = await h.sessionAcceptFromAt(extension.token);
 
-    expect(h.codeOf(await h.sendUsage(extension.token, h.usageBatch(today(), new Date())).expect(403))).toBe(
-      'DEVICE.WRONG_COLLECTOR_KIND',
-    );
+    expect(
+      h.codeOf(await h.sendUsage(extension.token, h.usageBatch(today(), new Date(), acceptFromAt)).expect(403)),
+    ).toBe('DEVICE.WRONG_COLLECTOR_KIND');
     expect(h.codeOf(await h.sendStatus(extension.token, { snapshots: [] }).expect(403))).toBe(
       'DEVICE.WRONG_COLLECTOR_KIND',
     );
@@ -351,8 +363,9 @@ describe('the allowlist, the days of usage and the status of tools a collector s
     const second = await holder();
     const stranger = await holder();
     const { device, token } = await h.collected(first, notice);
-    await h.sendUsage(token, h.usageBatch(today(), new Date())).expect(200);
-    await h.sendUsage(token, h.usageBatch(yesterday(), new Date())).expect(200);
+    const acceptFromAt = await h.sessionAcceptFromAt(token);
+    await h.sendUsage(token, h.usageBatch(today(), new Date(), acceptFromAt)).expect(200);
+    await h.sendUsage(token, h.usageBatch(yesterday(), new Date(), acceptFromAt)).expect(200);
 
     const asIt = h.dataOf<{
       items: { date: string; tool: string; active: boolean; registrationId: string; experimental: boolean }[];
@@ -444,7 +457,10 @@ describe('the allowlist, the days of usage and the status of tools a collector s
       ).rowCount;
 
     const oldDay = daysAgo(3);
-    const sent = await h.sendUsage(token, h.usageBatch(oldDay, new Date(), ['CODEX', 'CLAUDE_CODE'])).expect(200);
+    const acceptFromAt = await h.sessionAcceptFromAt(token);
+    const sent = await h
+      .sendUsage(token, h.usageBatch(oldDay, new Date(), acceptFromAt, ['CODEX', 'CLAUDE_CODE']))
+      .expect(200);
 
     expect(resultsOf(sent)).toEqual([{ date: oldDay, outcome: 'ACCEPTED', reasonCode: null }]);
     expect((await rowsOf(registrationId)).map((row) => row.tool)).toEqual(['CODEX']);

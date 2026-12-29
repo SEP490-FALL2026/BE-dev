@@ -35,6 +35,11 @@ export const DATA_REPRESENTATIONS = {
   // as `SPENDING_APPROVER_IS_PARTY`; the response schema of a release before it lists neither, so a read of the step fails (500).
   'access-request-step-qd93-waiting-reason':
     'a step, or an alert of a wait, that waits as NO_DEPARTMENT_HEAD or SPENDING_APPROVER_IS_PARTY',
+  // `QĐ-127e`: an assignment linked to a source seat on the same subscription for an in-place plan switch;
+  // an older runtime does not know the column or the pending-switch semantics.
+  'license-assignment-in-place-switch': 'a license assignment of an in-place plan switch within the same subscription',
+  'workspace-emergency-seat': 'an interval that reserves a subscription line seat for a workspace emergency account',
+  'offboarding-role-flag-emergency-account-holder': 'an offboarding case recorded for an emergency account holder',
 } as const;
 
 export type DataRepresentation = keyof typeof DATA_REPRESENTATIONS;

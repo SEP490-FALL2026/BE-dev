@@ -13,7 +13,7 @@ import { WorkspaceViewService } from './workspace-view.service';
  * The Super Admin names the IT Admin who answers for a workspace (`QĐ-118f`, `QĐ-118l`): the only way it changes hands, apart from the hand-over of
  * an IT Admin who leaves (`SBF-16`). There is no stand-in for a workspace.
  *
- * Lock order: ONE lock, the workspace `FOR UPDATE` (tier 5b of `docs/rules/database-business.md`); the person named is judged on the account as it is
+ * Lock order: ONE lock, the workspace `FOR NO KEY UPDATE` (tier 5b of `docs/rules/database-business.md`); the person named is judged on the account as it is
  * in this transaction. One audit event says who changed it, from whom to whom and why.
  */
 @Injectable()

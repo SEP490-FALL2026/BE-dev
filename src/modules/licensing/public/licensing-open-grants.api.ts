@@ -1,7 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { OpenGrantTaskService } from '../provisioning/open-grants/open-grant-task.service';
+import { RevocationViewService } from '../provisioning/revocation-view.service';
 import type { BusinessDate } from '../../../core/business-date';
+import { AssignmentNotFoundError } from './licensing.errors';
+import type { CompletedInPlaceSwitch } from './licensing.types';
 import type {
   GrantCompletion,
   GrantExecution,
@@ -19,7 +22,10 @@ import type {
  */
 @Injectable()
 export class LicensingOpenGrantsApi {
-  constructor(private readonly openGrants: OpenGrantTaskService) {}
+  constructor(
+    private readonly openGrants: OpenGrantTaskService,
+    private readonly revocationView: RevocationViewService,
+  ) {}
 
   /**
    * The grant tasks of a person that are not finished (queued, waiting for a retry, being worked or failed), oldest first, with the
@@ -92,5 +98,31 @@ export class LicensingOpenGrantsApi {
   /** Closed (non-replaced) 12-month K1 seats whose `validUntil <= onDate` (`F9(c)`). */
   listK1AnnualPaidSeatsOn(roots: SeatRootsOfRequests, onDate: BusinessDate, tx?: DbTx): Promise<K1AnnualPaidSeat[]> {
     return this.openGrants.listK1AnnualPaidSeatsOn(roots, onDate, tx);
+  }
+
+  /** Completed in-place plan switches of `organizationId` with `endedOn >= fromDate`, ordered by `grantTaskId` (`SPEC-S 2.0 §5.10`). */
+  async listInPlaceSwitchesCompletedFrom(
+    tx: DbTx,
+    organizationId: string,
+    fromDate: BusinessDate,
+  ): Promise<CompletedInPlaceSwitch[]> {
+    const rows = await this.openGrants.inPlaceSwitchesCompletedFrom(tx, organizationId, fromDate);
+    if (rows.length === 0) return [];
+    const chains = await this.revocationView.rightChainsOf(tx, [...new Set(rows.map((row) => row.sourceAssignmentId))]);
+    const chainById = new Map(chains.map((chain) => [chain.assignmentId, chain]));
+
+    return rows.map((row) => {
+      const source = chainById.get(row.sourceAssignmentId);
+      if (!source) throw new AssignmentNotFoundError();
+
+      return {
+        grantTaskId: row.grantTaskId,
+        grantRequestId: row.grantRequestId,
+        grantFromPool: row.grantFromPool,
+        source,
+        endedOn: row.endedOn,
+        newAssignment: row.newAssignment,
+      };
+    });
   }
 }

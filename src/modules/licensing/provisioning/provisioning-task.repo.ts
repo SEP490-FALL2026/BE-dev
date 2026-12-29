@@ -461,11 +461,18 @@ export class ProvisioningTaskRepo {
 
   /** Whether a task of revocation is working the assignment (not closed as failed, not cancelled), read without a lock. */
   async hasLiveRevocation(tx: DbTx, assignmentId: string): Promise<boolean> {
-    const live = await tx.provisioningTask.count({
+    return (await this.findLiveRevocationId(tx, assignmentId)) !== null;
+  }
+
+  /** Lowest id of a live revocation task (including COMPLETED, excluding CLOSED_FAILED/CANCELLED), read without a lock. */
+  async findLiveRevocationId(tx: DbTx, assignmentId: string): Promise<string | null> {
+    const row = await tx.provisioningTask.findFirst({
       where: { assignmentId, kind: 'REVOKE', status: { notIn: ['CLOSED_FAILED', 'CANCELLED'] } },
+      select: { id: true },
+      orderBy: { id: 'asc' },
     });
 
-    return live > 0;
+    return row?.id ?? null;
   }
 
   /** What the reasons that stand ask of a revocation now: the day not before and the due day, as the policy reads them from the reasons. */
@@ -614,11 +621,7 @@ export class ProvisioningTaskRepo {
   /** Counts all open (`QUEUED`/`IN_PROGRESS`) `GRANT` tasks for `planId`. */
   countPendingGrantTasksOfPlan(tx: DbTx, planId: string): Promise<number> {
     return tx.provisioningTask.count({
-      where: {
-        kind: 'GRANT',
-        status: { in: ['QUEUED', 'IN_PROGRESS'] },
-        assignment: { planId },
-      },
+      where: { kind: 'GRANT', status: { in: ['QUEUED', 'IN_PROGRESS'] }, assignment: { planId } },
     });
   }
 }

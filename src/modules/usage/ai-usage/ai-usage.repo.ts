@@ -17,8 +17,10 @@ export interface UpsertContext {
 export interface UsageDayRow {
   usageDate: Date;
   tool: AiToolKey;
+  applicationId: string;
   coverage: 'COVERED' | 'PARTIAL' | 'NOT_OBSERVABLE';
   responses: number;
+  attributedResponses: number;
   totalTokens: number;
   generatedAt: Date;
   registrationId: string;
@@ -48,10 +50,11 @@ export class AiUsageRepo {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Writes the accepted days in one statement: a row is made, or replaced only by a build with different counts that was made at the same
-   * instant or later, so a late-arriving older build, a build sent twice, and the same counts sent again by a later build (the tool sends
-   * its whole window each week) all answer UNCHANGED; the last of them moves only the instant the counts were last confirmed. Rows are taken in a fixed order so two batches
-   * of one machine never wait on each other in a circle. Returns the (tool, day) pairs that changed.
+   * Merges the accepted days in one statement, keeping the highest counts ever received for each (registration, tool, day) regardless of
+   * `generated_at`: strictly higher counts take the incoming coverage; equal counts take the stronger coverage (`COVERED` < `PARTIAL` <
+   * `NOT_OBSERVABLE`, so SQL `LEAST`); mixed higher/lower counts take per-field maxima with `PARTIAL`; lower counts leave the row intact.
+   * Only rows whose counts or coverage changed are returned (`ACCEPTED`). The second statement advances `generated_at` to the greater
+   * instant for every pair in the batch (rows are already locked in fixed order by the first statement, so no deadlock).
    */
   async upsertDays(
     tx: DbTx,
@@ -64,53 +67,133 @@ export class AiUsageRepo {
     );
     const changed = await tx.$queryRaw<{ tool: string; usage_date: Date }[]>`
       INSERT INTO ai_usage_days (id, organization_id, device_id, registration_id, credential_id, tool, application_id, usage_date,
-                                 coverage, responses, total_tokens, generated_at, content_hash)
+                                 coverage, responses, attributed_responses, total_tokens, generated_at, content_hash)
       SELECT gen_random_uuid(), ${context.organizationId}::uuid, ${context.deviceId}::uuid, ${context.registrationId}::uuid,
              ${context.credentialId}::uuid, v.tool::"AiToolKey", v.application_id::uuid, v.usage_date::date,
-             v.coverage::"UsageCoverage", v.responses, v.total_tokens::bigint, ${context.generatedAt}, v.content_hash
+             v.coverage::"UsageCoverage", v.responses, v.attributed_responses, v.total_tokens::bigint, ${context.generatedAt}, v.content_hash
         FROM unnest(
           ${ordered.map((row) => row.tool)}::text[], ${ordered.map((row) => row.applicationId)}::text[],
           ${ordered.map((row) => row.date)}::text[], ${ordered.map((row) => row.coverage)}::text[],
-          ${ordered.map((row) => row.responses)}::int[], ${ordered.map((row) => String(row.totalTokens))}::text[],
-          ${ordered.map((row) => row.contentHash)}::text[]
-        ) AS v(tool, application_id, usage_date, coverage, responses, total_tokens, content_hash)
+          ${ordered.map((row) => row.responses)}::int[], ${ordered.map((row) => row.attributedResponses)}::int[],
+          ${ordered.map((row) => String(row.totalTokens))}::text[], ${ordered.map((row) => row.contentHash)}::text[]
+        ) AS v(tool, application_id, usage_date, coverage, responses, attributed_responses, total_tokens, content_hash)
       ON CONFLICT (registration_id, tool, usage_date) DO UPDATE SET
-        credential_id = EXCLUDED.credential_id, application_id = EXCLUDED.application_id, coverage = EXCLUDED.coverage,
-        responses = EXCLUDED.responses, total_tokens = EXCLUDED.total_tokens, generated_at = EXCLUDED.generated_at,
-        content_hash = EXCLUDED.content_hash, received_at = now()
-      WHERE ai_usage_days.content_hash <> EXCLUDED.content_hash AND ai_usage_days.generated_at <= EXCLUDED.generated_at
+        credential_id = EXCLUDED.credential_id, application_id = EXCLUDED.application_id,
+        coverage = CASE
+          WHEN (EXCLUDED.responses > ai_usage_days.responses AND EXCLUDED.total_tokens < ai_usage_days.total_tokens)
+            OR (EXCLUDED.responses < ai_usage_days.responses AND EXCLUDED.total_tokens > ai_usage_days.total_tokens)
+            THEN 'PARTIAL'::"UsageCoverage"
+          WHEN EXCLUDED.responses > ai_usage_days.responses OR EXCLUDED.total_tokens > ai_usage_days.total_tokens
+            THEN EXCLUDED.coverage
+          ELSE LEAST(ai_usage_days.coverage, EXCLUDED.coverage)
+        END,
+        responses = GREATEST(ai_usage_days.responses, EXCLUDED.responses),
+        attributed_responses = GREATEST(ai_usage_days.responses, EXCLUDED.responses) -
+          GREATEST(ai_usage_days.responses - ai_usage_days.attributed_responses, EXCLUDED.responses - EXCLUDED.attributed_responses),
+        total_tokens = GREATEST(ai_usage_days.total_tokens, EXCLUDED.total_tokens),
+        generated_at = GREATEST(ai_usage_days.generated_at, EXCLUDED.generated_at),
+        content_hash = encode(sha256(convert_to(
+          (CASE
+            WHEN (EXCLUDED.responses > ai_usage_days.responses AND EXCLUDED.total_tokens < ai_usage_days.total_tokens)
+              OR (EXCLUDED.responses < ai_usage_days.responses AND EXCLUDED.total_tokens > ai_usage_days.total_tokens)
+              THEN 'PARTIAL'
+            WHEN EXCLUDED.responses > ai_usage_days.responses OR EXCLUDED.total_tokens > ai_usage_days.total_tokens
+              THEN EXCLUDED.coverage::text
+            ELSE LEAST(ai_usage_days.coverage, EXCLUDED.coverage)::text
+          END) || '|' || GREATEST(ai_usage_days.responses, EXCLUDED.responses)::text
+               || '|' || GREATEST(ai_usage_days.total_tokens, EXCLUDED.total_tokens)::text,
+          'UTF8')), 'hex'),
+        received_at = now()
+      WHERE EXCLUDED.responses > ai_usage_days.responses OR EXCLUDED.total_tokens > ai_usage_days.total_tokens
+         OR (EXCLUDED.responses = ai_usage_days.responses AND EXCLUDED.total_tokens = ai_usage_days.total_tokens
+             AND EXCLUDED.coverage < ai_usage_days.coverage)
       RETURNING tool, usage_date`;
 
-    // The same counts in a later build change nothing but the instant the counts were last confirmed: a different count from a build
-    // in between, arriving late, must not win over a build that saw the same counts after it.
+    const unattributedChanged = await this.widenUnattributedAndGeneratedAt(tx, context, ordered);
+
+    return new Set(
+      [...changed, ...unattributedChanged].map((row) => `${row.tool}|${row.usage_date.toISOString().slice(0, 10)}`),
+    );
+  }
+
+  /** Returns `tool|YYYY-MM-DD` keys whose stored post-merge `responses > 0` inside the caller's transaction. */
+  async findPositiveDays(
+    tx: DbTx,
+    registrationId: string,
+    keys: readonly { tool: AiToolKey; date: BusinessDate }[],
+  ): Promise<Set<string>> {
+    if (keys.length === 0) return new Set();
+    const rows = await tx.$queryRaw<{ tool: string; usage_date: string }[]>`
+      SELECT d.tool::text AS tool, to_char(d.usage_date, 'YYYY-MM-DD') AS usage_date
+        FROM ai_usage_days d
+        JOIN unnest(
+          ${keys.map((key) => key.tool)}::text[],
+          ${keys.map((key) => key.date)}::date[]
+        ) AS k(tool, usage_date)
+          ON d.tool = k.tool::"AiToolKey" AND d.usage_date = k.usage_date
+       WHERE d.registration_id = ${registrationId}::uuid
+         AND d.responses > 0`;
+
+    return new Set(rows.map((row) => `${row.tool}|${row.usage_date}`));
+  }
+
+  private async widenUnattributedAndGeneratedAt(
+    tx: DbTx,
+    context: UpsertContext,
+    ordered: readonly (AcceptedUsageRow & { date: BusinessDate })[],
+  ): Promise<{ tool: string; usage_date: Date }[]> {
+    // When lower or equal counts raise the unattributed part, widen unattributed without touching coverage.
+    const unattributedChanged = await tx.$queryRaw<{ tool: string; usage_date: Date }[]>`
+      UPDATE ai_usage_days d
+         SET attributed_responses = d.responses - v.unattributed,
+             received_at = now()
+        FROM unnest(
+          ${ordered.map((row) => row.tool)}::text[],
+          ${ordered.map((row) => row.date)}::text[],
+          ${ordered.map((row) => row.responses - row.attributedResponses)}::int[]
+        ) AS v(tool, usage_date, unattributed)
+       WHERE d.registration_id = ${context.registrationId}::uuid
+         AND d.tool = v.tool::"AiToolKey"
+         AND d.usage_date = v.usage_date::date
+         AND d.responses - d.attributed_responses < v.unattributed
+      RETURNING d.tool, d.usage_date`;
+
+    // Advance generated_at to the latest build instant seen for every pair in the batch (the rows are already locked above).
     await tx.$executeRaw`
       UPDATE ai_usage_days d SET generated_at = ${context.generatedAt}
-        FROM unnest(
-          ${ordered.map((row) => row.tool)}::text[], ${ordered.map((row) => row.date)}::text[],
-          ${ordered.map((row) => row.contentHash)}::text[]
-        ) AS v(tool, usage_date, content_hash)
-       WHERE d.registration_id = ${context.registrationId}::uuid AND d.tool = v.tool::"AiToolKey" AND d.usage_date = v.usage_date::date
-         AND d.content_hash = v.content_hash AND d.generated_at < ${context.generatedAt}`;
+        FROM unnest(${ordered.map((row) => row.tool)}::text[], ${ordered.map((row) => row.date)}::text[]) AS v(tool, usage_date)
+       WHERE d.registration_id = ${context.registrationId}::uuid AND d.tool = v.tool::"AiToolKey"
+         AND d.usage_date = v.usage_date::date AND d.generated_at < ${context.generatedAt}`;
 
-    return new Set(changed.map((row) => `${row.tool}|${row.usage_date.toISOString().slice(0, 10)}`));
+    return unattributedChanged;
+  }
+
+  /** Runs read statements inside a single RepeatableRead snapshot. */
+  inRepeatableRead<T>(work: (tx: DbTx) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction((tx) => work(tx), { isolationLevel: 'RepeatableRead' });
   }
 
   /** A page of the days counted on a machine, newest day first, with the total of the same snapshot. */
-  async page(filter: UsageFilter, skip: number, take: number): Promise<{ rows: UsageDayRow[]; total: number }> {
-    return this.prisma.$transaction(
-      async (tx) => {
-        const rows = await tx.$queryRaw<UsageDayRow[]>`
-          SELECT usage_date AS "usageDate", tool, coverage, responses, total_tokens::double precision AS "totalTokens",
-                 generated_at AS "generatedAt", registration_id AS "registrationId"
-            FROM ai_usage_days WHERE ${whereOf(filter)}
-           ORDER BY usage_date DESC, tool, id LIMIT ${take} OFFSET ${skip}`;
-        const counted = await tx.$queryRaw<
-          { total: bigint }[]
-        >`SELECT count(*) AS total FROM ai_usage_days WHERE ${whereOf(filter)}`;
+  async page(
+    filter: UsageFilter,
+    skip: number,
+    take: number,
+    tx?: DbTx,
+  ): Promise<{ rows: UsageDayRow[]; total: number }> {
+    const read = async (client: DbTx) => {
+      const rows = await client.$queryRaw<UsageDayRow[]>`
+        SELECT usage_date AS "usageDate", tool, application_id AS "applicationId", coverage, responses,
+               attributed_responses AS "attributedResponses", total_tokens::double precision AS "totalTokens",
+               generated_at AS "generatedAt", registration_id AS "registrationId"
+          FROM ai_usage_days WHERE ${whereOf(filter)}
+         ORDER BY usage_date DESC, tool, id LIMIT ${take} OFFSET ${skip}`;
+      const counted = await client.$queryRaw<
+        { total: bigint }[]
+      >`SELECT count(*) AS total FROM ai_usage_days WHERE ${whereOf(filter)}`;
 
-        return { rows, total: Number(counted[0]?.total ?? 0n) };
-      },
-      { isolationLevel: 'RepeatableRead' },
-    );
+      return { rows, total: Number(counted[0]?.total ?? 0n) };
+    };
+
+    return tx ? read(tx) : this.inRepeatableRead(read);
   }
 }

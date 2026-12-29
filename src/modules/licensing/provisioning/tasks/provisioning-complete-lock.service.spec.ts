@@ -33,7 +33,7 @@ describe('ProvisioningService.complete beforeLock ordering (T5a, R2-2)', () => {
     const probe = {
       kind: 'GRANT',
       requestId: 'req-normal',
-      assignment: { employeeId: 'emp-1' },
+      assignment: { employeeId: 'emp-1', switchSourceAssignmentId: null },
     } as unknown as ProvisioningTaskRecord;
 
     await holders.lockPlanSwitchSource(tx, probe);
@@ -72,7 +72,7 @@ describe('ProvisioningService.complete beforeLock ordering (T5a, R2-2)', () => {
       status: 'IN_PROGRESS',
       channel: 'MANUAL',
       requestId: 'req-switch',
-      assignment: { employeeId: 'emp-1' },
+      assignment: { employeeId: 'emp-1', switchSourceAssignmentId: null },
     } as unknown as ProvisioningTaskRecord;
 
     const frame = {
@@ -120,5 +120,32 @@ describe('ProvisioningService.complete beforeLock ordering (T5a, R2-2)', () => {
     expect(liveSuccessorOf).toHaveBeenCalledWith(tx, 'asg-old', 'emp-1');
     expect(lockLiveRevocation).toHaveBeenCalledWith(tx, 'asg-live');
     expect(order).toEqual(['holdBeneficiaryOfTask', 'lockLiveRevocation', 'repo.lock', 'reportOutcome']);
+  });
+
+  it('for in-place switch tasks locks only beneficiary employee and never locks REVOKE (tier 3b)', async () => {
+    const lockEmployeeForShare = jest.fn().mockResolvedValue(undefined);
+    const lockLiveRevocation = jest.fn();
+    const switchSourceOf = jest.fn();
+    const holders = new ProvisioningHolderService(
+      { lockEmployeeForShare } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      { get: () => ({ switchSourceOf }) } as never,
+      {} as never,
+      { lockLiveRevocation } as never,
+    );
+
+    const probe = {
+      kind: 'GRANT',
+      requestId: 'req-in-place',
+      assignment: { employeeId: 'emp-1', switchSourceAssignmentId: 'asg-old' },
+    } as unknown as ProvisioningTaskRecord;
+
+    await holders.lockPlanSwitchSource(tx, probe);
+
+    expect(lockEmployeeForShare).toHaveBeenCalledWith(tx, 'emp-1');
+    expect(lockLiveRevocation).not.toHaveBeenCalled();
+    expect(switchSourceOf).not.toHaveBeenCalled();
   });
 });

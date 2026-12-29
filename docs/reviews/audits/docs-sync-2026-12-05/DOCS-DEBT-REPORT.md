@@ -2,7 +2,7 @@
 
 **Skill đã đọc/dùng:** `docs-sync-check` (Docs `.claude/skills/docs-sync-check/SKILL.md` — skill quy trình theo bảng workspace cho *Tài liệu Docs*: trình tự checker, đối chiếu số đếm) · `agent-skills:documentation-and-adrs` (ghi quyết định có lý do và giữ lịch sử khi thêm `QĐ-129m`, sửa chữ sổ) · `superpowers:verification-before-completion` (mọi PASS ở mục 4 lấy từ lần chạy **sau** lần sửa cuối). Rules đã đọc: Docs `AGENTS.md`, `rules/README.md`, `context.md`, `authoring.md`, `synchronization.md`. **Không tạo agent con, fork hay subagent nào.** Không sửa code BE, không sửa `Figma UI-UX/API-Integration`, không commit/push, không đụng 4 tệp `Research-AI/archive/*` đang xóa của Owner.
 
-Đầu vào: `audits/docs-sync-2026-12-04/PHASE8-FINAL-AUDIT.md` §3, `PHASE7A-US-FINISH-REPORT.md` §2/§4, `PHASE7B-DOCS-FINISH-REPORT.md` §5–§6, `OWNER-ANSWERS.md`, `coordinator/2026-12-04b/DECISIONS.md` (mục sau thắng — dùng *D-7* cho `SD-09`), audit gốc `Docs/Reviews/us-audit-2026-11-25/REPORT.md`. Căn cứ: sổ QĐ → BRD → Phạm vi → US → sơ đồ; code BE `dev` @ `858671796` chỉ đọc để mô tả lệch.
+Đầu vào: `audits/docs-sync-2026-12-04/PHASE8-FINAL-AUDIT.md` §3, `PHASE7A-US-FINISH-REPORT.md` §2/§4, `PHASE7B-DOCS-FINISH-REPORT.md` §5–§6, `OWNER-ANSWERS.md`, `decisions/2026-12-04b/DECISIONS.md` (mục sau thắng — dùng *D-7* cho `SD-09`), audit gốc `Docs/Reviews/us-audit-2026-11-25/REPORT.md`. Căn cứ: sổ QĐ → BRD → Phạm vi → US → sơ đồ; code BE `dev` @ `858671796` chỉ đọc để mô tả lệch.
 
 Câu hỏi Owner: [`OWNER-QUESTIONS.md`](OWNER-QUESTIONS.md) — **19 câu**.
 

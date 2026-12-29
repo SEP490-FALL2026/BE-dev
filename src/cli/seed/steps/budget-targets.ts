@@ -27,15 +27,13 @@ export type ReviewLight = 'RED' | 'YELLOW' | 'UNDER' | 'GREEN';
 
 /** The share of the base the seed types as the reserve of a department when the fixture names none (the system has no default share, budget-lite H1). */
 export const DEFAULT_RESERVE_PERCENT = 10;
-/** The latest month the dataset closes (`demo.budget-reviews`). */
-const LAST_MONTH = 10;
 /** The smallest base worth asking for (a year-end day leaves a request only a month of cost). */
 const MIN_BASE = 10_000;
 const STEPS = [1_000_000, 100_000, 10_000, 1_000, 1];
 
-/** The month the latest review closes on `today`: the month before it, never past October; 0 in January (no month of the year has ended). */
+/** The month the latest review closes on `today`: the month before it; 0 in January (no month of the year has ended). */
 export function lastClosedMonth(today: Day): number {
-  return Math.min(LAST_MONTH, Number(today.slice(5, 7)) - 1);
+  return Number(today.slice(5, 7)) - 1;
 }
 
 export interface Expected {

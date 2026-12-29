@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
 
 /** A right whose renewal window is due to open: personal, open, ending within the window, with nothing following it yet. */
 export interface WindowCandidate {
@@ -38,6 +39,7 @@ export class ExpiryRenewalWindowRepo {
              to_char(a.expected_end_date, 'YYYY-MM-DD') AS expected_end_date
         FROM license_assignments a
        WHERE a.kind = 'PERSONAL' AND a.valid_until IS NULL AND a.failed_at IS NULL AND a.cancelled_at IS NULL
+         AND ${SQL_NOT_PENDING_IN_PLACE}
          AND a.expected_end_date BETWEEN ${today}::date AND (${today}::date + ${windowDays}::int)
          AND NOT EXISTS (SELECT 1 FROM license_assignments s WHERE s.predecessor_id = a.id)
          AND NOT EXISTS (SELECT 1 FROM assignment_renewal_windows w

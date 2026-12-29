@@ -10,7 +10,7 @@
 >
 > Rules Docs đã đọc: `CLAUDE.md`, `AGENTS.md`, `rules/README.md`, `rules/context.md`, `rules/authoring.md`, `rules/synchronization.md`, `rules/change-workflow.md`; `rules/domain-guardrails.md` chỉ đọc phần chạm tới (file 59 KB).
 >
-> **Đầu vào:** `OWNER-ANSWERS.md` (thắng mọi thứ ở M-1…M-16), `DECISION-INVENTORY.md`, `DOCS-SYNC-PLAN.md` §3.1. Nguồn gốc đã mở lại để kiểm: BE `coordinator/2026-12-03b/03c/03d/04b/DECISIONS.md`, `coordinator/2026-12-04b/SBF-REMAINING-v2.md`, `coordinator/2026-12-03/DECISIONS.md` (hóa đơn một chạm), `packages/plan-switch-2026-12-03/OPEN-QUESTIONS.md`, `packages/invoice-period-2026-12-04/SPEC.md` §8, `audits/budget-audit-2026-12-02/SPEC.md` (S3, S4, Q4/Q5), `packages/budget-review-v2-2026-12-03/DOCS-CHANGES.md`; code `REQUEST_PARTY.INELIGIBLE` (`git grep` trên worktree `coord-1204`).
+> **Đầu vào:** `OWNER-ANSWERS.md` (thắng mọi thứ ở M-1…M-16), `DECISION-INVENTORY.md`, `DOCS-SYNC-PLAN.md` §3.1. Nguồn gốc đã mở lại để kiểm: BE `coordinator/2026-12-03b/03c/03d/04b/DECISIONS.md`, `coordinator/2026-12-04b/SBF-REMAINING-v2.md`, `decisions/2026-12-03/DECISIONS.md` (hóa đơn một chạm), `packages/plan-switch-2026-12-03/OPEN-QUESTIONS.md`, `packages/invoice-period-2026-12-04/SPEC.md` §8, `audits/budget-audit-2026-12-02/SPEC.md` (S3, S4, Q4/Q5), `packages/budget-review-v2-2026-12-03/DOCS-CHANGES.md`; code `REQUEST_PARTY.INELIGIBLE` (`git grep` trên worktree `coord-1204`).
 >
 > **Phạm vi:** chỉ sửa 2 file Docs `Decisions/project-decisions.md` và `Decisions/Bộ chính sách khởi tạo.md`. Không commit, không push. Không đụng `Research-AI/archive/*` (4 file đang xóa chưa commit vẫn nguyên trạng thái `D`).
 

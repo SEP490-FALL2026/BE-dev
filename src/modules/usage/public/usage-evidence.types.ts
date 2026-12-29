@@ -19,8 +19,10 @@ export type EvidenceMatchMethod = 'EXACT_EMAIL' | 'ACCOUNT_IDENTIFIER' | 'ALIAS_
  */
 export interface EmployeeEvidence {
   employeeId: string;
-  /** The days of `VALUE` or `PASSIVE` activity (a vendor) or of responses (a collector), oldest first, at most `asOf`. */
+  /** The days of `VALUE` or `PASSIVE` activity (a vendor) or of credited use (a collector), oldest first, at most `asOf`. */
   activeDates: BusinessDate[];
+  /** Days the person used an `OTHER` account on a machine they held with no credited use on any machine (`<= asOf`); empty for vendors. */
+  otherAccountDates: BusinessDate[];
   /** The person is in the source at all, whether or not they were active. */
   appeared: boolean;
   /** The last day the person only logged in; null when never, or for a collector. */
