@@ -1,6 +1,6 @@
 # SPEC Đợt 6 lát J, K, L — luồng phụ, AI, seed và test
 
-- **Bản:** 0.8 (27/12/2026): J1 bổ sung ba trường theo luật có sẵn (`D27-15`), phần seed chuyển sang Đợt 7 trừ #98 đã làm (`D27-13`); lượt sửa này chưa soát độc lập. Bản 0.7 (25/12/2026), theo EGM hai lượt và readiness ([tổng hợp](egm/00-TONG-HOP.md)). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 9, 10; `D25-38`, `D25-43` → `D25-45`). PLAN: [H, J](PLAN-D6-HIJKL.md), [K, L](PLAN-D6-KL.md). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh; lát K đọc `origin/feat/ai-g4-fix`.
+- **Bản:** 0.9 (29/12/2026): J1 thêm nhãn nhóm tài khoản, che email đồng nghiệp, trạng thái riêng ở Request nhóm (`D29-1`, `D29-2`); đã code ở lượt R1 của Neon. Bản 0.8 (27/12/2026): J1 bổ sung ba trường theo luật có sẵn (`D27-15`), phần seed chuyển sang Đợt 7 trừ #98 đã làm (`D27-13`); lượt sửa này chưa soát độc lập. Bản 0.7 (25/12/2026), theo EGM hai lượt và readiness ([tổng hợp](egm/00-TONG-HOP.md)). **Chưa giao code.** Owner đã duyệt thiết kế (`D25-37` điểm 9, 10; `D25-38`, `D25-43` → `D25-45`). PLAN: [H, J](PLAN-D6-HIJKL.md), [K, L](PLAN-D6-KL.md). Mã đối chiếu: `origin/dev` `f40d30661`, đọc tĩnh; lát K đọc `origin/feat/ai-g4-fix`.
 - **Quyết định:** `D24-5`, `D24-16`, `D24-17`. Đã đóng hoặc dời: #93, #118, #151.
 - **Bắt đầu khi:** theo [PLAN-D6](PLAN-D6.md) mục 1a; #141 làm ngay; K làm cuối, khi AI Gói 4 đã vào `dev` (`D26-3`).
 
@@ -18,9 +18,11 @@
 | Quyền gắn máy | phần mềm, gói, tên máy, kiểu gắn (`DEVICE_KEY` hay `DEVICE_BUNDLED`), từ ngày; của máy tôi **đang giữ** (`QĐ-116p`) |
 | Request | mã, loại, phần mềm, gói, trạng thái, ngày gửi, vai của tôi (gửi hoặc thụ hưởng); lý do xin **chỉ khi tôi là người gửi** |
 | Máy | tên máy, hệ điều hành, từ ngày, tới ngày |
-| Số liệu dùng | ngày, công cụ, tài khoản, lượt, token |
+| Số liệu dùng | ngày, công cụ, lượt, token; theo từng tài khoản: nhãn nhóm (`OWN`, `COLLEAGUE`, `OTHER`, `UNKNOWN`), email, lượt, token |
 
 - **Không** có: tên hay mã của bất kỳ người nào khác, nhận xét và lý do của người duyệt, đánh giá của AI, kết luận ghost seat, khóa bản quyền, bí mật, đường dẫn tệp.
+- **Email tài khoản đồng nghiệp** (`D29-1`): dòng nhóm `COLLEAGUE` có `email = null`, giữ nhãn nhóm, lượt, token. Ba nhóm kia giữ email như màn số liệu máy. `GET /me/devices/{id}/usage` không đổi.
+- **Request nhóm** (`D29-2`): trạng thái là của **riêng người tải**, như `myLine.state` ở màn _Request của tôi_. Người gửi không có dòng của mình trong nhóm thì ghi trạng thái của Request.
 - **Ảnh đại diện** nằm ngay trong tệp: `avatar = { contentType, base64 }`, không phải liên kết, vì liên kết hết hạn. Chưa có ảnh, chưa có số điện thoại ⟹ `null`. Kho tệp lỗi khi đọc ảnh ⟹ vẫn trả tệp, `avatar = null`, `avatarUnavailable = true`; bình thường là `false`.
 - Chỉ chính chủ. Mọi tài khoản đang hoạt động gọi được. Ghi audit `PERSONAL_DATA.EXPORTED`, chỉ có số dòng mỗi phần. Tối đa 5 lần trong 24 giờ kể từ lần đầu. Lần thứ sáu ⟹ 429 `PERSONAL_DATA.RATE_LIMITED` và chặn 24 giờ kể từ lần đó (cách chạy sẵn có của `AccountRateLimiter`); `details.retryAfterSeconds` là số giây còn lại của lần chặn.
 - **Phiếu yêu cầu sửa — sau demo (`D24-31`), không giao trong Đợt 6:** nhân viên gửi `POST /me/personal-data/correction-requests` (nội dung ≤ 1.000 ký tự). Super Admin xem danh sách, sửa bằng màn có sẵn, đóng phiếu kèm kết quả. Mỗi người một phiếu đang mở. Người gửi nhận thông báo khi đóng.
@@ -115,6 +117,8 @@ Làm sau Gói 4. Coder chạy lại `tune/`, `tune-2/` bằng bản ghi cũ sau 
 | VD-J1d | Lan có ảnh PNG, số điện thoại `0901 234 567`; đang giữ máy có Office kèm máy và một khóa Visio gắn máy. Minh chưa có ảnh, chưa có số, không giữ máy | Từng người tải dữ liệu; rồi Lan tải khi kho tệp lỗi | Lan: ảnh đúng nội dung đã tải lên, đúng số, hai quyền gắn máy, không có mã khóa Visio. Minh: hai trường `null`, danh sách quyền gắn máy rỗng. Kho lỗi: tệp vẫn có, `avatarUnavailable = true` | integration |
 | VD-J1b | Tài khoản khác | Đoán đường dẫn của Lan | Không có route nào nhận mã người khác | http |
 | VD-J1c | An gọi tải dữ liệu lần thứ sáu trong 24 giờ | — | 429 `PERSONAL_DATA.RATE_LIMITED`; lần thứ năm vẫn được | http |
+| VD-J1e | Máy Lan đang giữ có một ngày dùng bằng tài khoản của Lan (10 lượt, 500 token) và của Minh (5 lượt, 250 token) | Lan tải dữ liệu | Dòng `OWN` có email của Lan; dòng `COLLEAGUE` có `email = null`, 5 lượt, 250 token; tệp không chứa email hay mã của Minh | integration |
+| VD-J1f | Request nhóm do Minh gửi, Minh không thụ hưởng, Request còn `PENDING`; dòng của Lan đã bị từ chối nhu cầu | Lan tải; rồi Minh tải | Lan: `NEED_REJECTED`, không có lý do từ chối. Minh: `PENDING` | integration |
 | VD-J2 | 3 Request chờ người gọi: A 1.200.000 đ năm nay và 300.000 đ năm sau, đã quá hạn; B 800.000 đ năm nay; C chưa có giá. 1 Request chờ người duyệt chi khác. 2 phiên bản ngân sách `SENT` | Người duyệt chi mở tổng quan | Chờ 3, quá hạn 1, tổng năm nay 2.000.000 đ (C không cộng, vẫn đếm); phiên bản 2; ba mục dẫn `AT_SOURCE`, `count` null | integration |
 | VD-J3 | Phiếu đóng 01/09 có 2 tệp; phiếu khác đóng 03/09 có 1 tệp | Quét 01/12 | Hai tệp của phiếu đầu mất ở kho và ở danh sách; phiếu và lịch sử còn; tệp của phiếu sau còn | integration |
 | VD-J3b | Phiếu _Đã giải quyết_ từ 01/09, người báo mở lại, giải quyết lại, hệ thống đóng 25/11 | Quét 01/12 | Tệp còn | integration |

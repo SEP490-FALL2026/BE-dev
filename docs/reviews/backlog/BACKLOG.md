@@ -193,6 +193,8 @@ Theo gói gợi ý (18/12): hóa đơn 15 (+1 hóa đơn / seed), ngân sách 9,
 | 162 | `SAAS-MSG-SCOPE (28/12)` | `saasIssueAddMessage` nhận mọi `IT_ADMIN`; đọc phiếu thì theo phòng. Cùng chỗ với nợ 95 (lát J). | `quyền` | `vừa` | D28-8 | Đợt 6 | mở |
 | 163 | `NOTICE-PUBLISH-SILENT (28/12)` | `NoticeService.publish` không gửi thông báo cho người giữ máy. | `code` | `vừa` | D28-9 | Đợt 6 | mở |
 | 164 | `BM06-HOLDER-READ (28/12)` | Người giữ máy chưa có API mở lại bản `BM-06` mình đã ký (`US-09-03` AC-7). | `quyền` | `thấp` | D28-5 | sau bảo vệ | mở |
+| 165 | `ISSUE-TEXT-12M (29/12)` | Nội dung chữ của phiếu báo lỗi SaaS chưa được xóa sau 12 tháng như `QĐ-108g`. Lát J của Đợt 6 chỉ xóa **tệp minh chứng** sau 90 ngày. | `code`, `dữ liệu cá nhân` | `thấp` | `../packages/d6-don-code-tach-api-2026-12-23/SPEC-D6-JKL.md` mục J3 | sau bảo vệ | mở |
+| 166 | `INVOICE-LINE-MATCH (29/12)` | Hóa đơn của một dòng trong thuê bao `K2` nhiều dòng luôn ra `PRICE_QUANTITY_EXCEPTION`: `purchase-invoice-subscription-link.service.ts` lấy `expectedQuantity = period.purchasedQuantity`, tức tổng ghế cả thuê bao. Chạy thật: thuê bao 5 Standard và 5 Premium, nộp đúng 5 Premium ⟹ số kỳ vọng 10, Finance ký xong mở phiếu lệch `QUANTITY` và không ghi tiết kiệm thực. Có sẵn trên `dev`, `main`. | `tiền` | `cao` | D29-3 | Đợt 6 | mở |
 
 ## Đã đóng, không đưa vào
 
