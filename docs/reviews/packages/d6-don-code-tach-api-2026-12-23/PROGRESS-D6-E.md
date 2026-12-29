@@ -8,6 +8,8 @@ Commit cổng `31a00f883` giữ nguyên mã chạy của sản phẩm. Đã kh�
 
 Nhóm 1 có 47 khai báo đã xác định đúng tệp và vị trí. Hai tham chiếu cùng tên `ofRequests` ở lớp truy vấn thời hạn quyền và facade seat-tháng thuộc luồng licensing. Cần giữ chúng khi xử lý phương thức cùng tên của `SeatLedgerRepo`.
 
+GAP-E1-1 · [CI 52410797508](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52410797508) qua cổng E1. Kiểm tra tìm tệp test từ chối helper `dead-code.exemptions.ts` trong `test/gates/`. Đã chuyển helper sang `test/support/`, chỗ dành cho tệp hỗ trợ theo quy tắc hiện hành của repo.
+
 ## Kiểm thử cần giữ khi chuyển các điểm gọi
 
 | Tên | Luật đang kiểm | Luồng sẽ kiểm |

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import ts from 'typescript';
-import { DEAD_CODE_EXEMPTIONS } from './dead-code.exemptions';
+import { DEAD_CODE_EXEMPTIONS } from '../support/dead-code.exemptions';
 
 interface DeclaredName {
   file: string;
