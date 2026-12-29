@@ -359,6 +359,11 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
           linesOfIds: jest.fn().mockResolvedValue([{ id: 'line-1', subscriptionId: 'sub-1' }]),
           subscriptionSource: jest.fn().mockResolvedValue(null),
           ceilingPartsOf: jest.fn().mockResolvedValue([]),
+          readSubscriptionBilling: jest.fn().mockResolvedValue({
+            billing: { expectedQuantity: 10, unitPriceOptional: false, comparesOriginalPrice: true },
+            source: null,
+            ceilingParts: [],
+          }),
           isPoolExpectedMissing: jest.fn().mockResolvedValue(false),
         } as never,
         {} as never,

@@ -64,7 +64,9 @@ const summarySchema = z.strictObject({
     expected: z.number().int().nullable().meta({ description: 'The seats approved or bought; null when nobody knew.' }),
   }),
   unitPrice: z.strictObject({
-    invoice: moneyView.meta({ description: 'The price of one the invoice states, in the currency it states.' }),
+    invoice: moneyView.nullable().meta({
+      description: 'The price of one the invoice states, in the currency it states; null when omitted on a mixed-price period invoice.',
+    }),
     expected: moneyView.nullable().meta({
       description: 'The price of one of the plan or subscription, in its original currency; null when nobody knew.',
     }),

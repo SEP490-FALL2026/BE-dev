@@ -13,8 +13,8 @@ export interface OriginalPrice {
 export interface PurchaseInvoiceMatchInput {
   /** The seats or keys on the invoice. */
   quantity: number;
-  /** The price of one on the invoice, in the currency it states. */
-  unitPriceOriginal: OriginalPrice;
+  /** The price of one on the invoice, in the currency it states; null when omitted on a mixed-price period invoice. */
+  unitPriceOriginal: OriginalPrice | null;
   /** The seats of the request, or what the subscription bought; null when it is not known. */
   expectedQuantity: number | null;
   /** The price of one in the original currency of the subscription (for a plan in VND, the VND price); null when it is not known. */
@@ -35,6 +35,7 @@ export function matchPurchaseInvoice(input: PurchaseInvoiceMatchInput): Purchase
   const expected = input.expectedUnitPrice;
   if (
     expected !== null &&
+    input.unitPriceOriginal !== null &&
     (input.unitPriceOriginal.amountMinor !== expected.amountMinor ||
       input.unitPriceOriginal.currency !== expected.currency)
   ) {
@@ -47,7 +48,7 @@ export function matchPurchaseInvoice(input: PurchaseInvoiceMatchInput): Purchase
 /** The columns of a purchase invoice that was kept which the match reads: what it says, and what it was read against (null for a side nobody knew). */
 export interface KeptPurchaseInvoiceFigures {
   quantity: number;
-  unitPriceOriginalMinor: bigint;
+  unitPriceOriginalMinor: bigint | null;
   unitPriceOriginalCurrency: string;
   expectedQuantity: number | null;
   expectedUnitPriceOriginalMinor: bigint | null;
@@ -58,7 +59,10 @@ export interface KeptPurchaseInvoiceFigures {
 export function mismatchesOfRow(row: KeptPurchaseInvoiceFigures): PurchaseInvoiceMismatch[] {
   return matchPurchaseInvoice({
     quantity: row.quantity,
-    unitPriceOriginal: { amountMinor: row.unitPriceOriginalMinor, currency: row.unitPriceOriginalCurrency },
+    unitPriceOriginal:
+      row.unitPriceOriginalMinor !== null
+        ? { amountMinor: row.unitPriceOriginalMinor, currency: row.unitPriceOriginalCurrency }
+        : null,
     expectedQuantity: row.expectedQuantity,
     expectedUnitPrice:
       row.expectedUnitPriceOriginalMinor !== null && row.expectedUnitPriceOriginalCurrency !== null

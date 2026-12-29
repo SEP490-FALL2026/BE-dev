@@ -38,6 +38,7 @@ export interface LinkFacts {
   termMonths: number | null;
   expectedQuantity: number | null;
   expectedUnitPrice: OriginalPrice | null;
+  unitPriceOptional?: boolean;
   requestCostCenterId: string | null;
   requestId: string | null;
   holderBound: boolean;
@@ -77,7 +78,8 @@ export interface PurchaseInvoiceMoney {
   netMinor: bigint;
   deductibleTaxMinor: bigint;
   nonDeductibleTaxMinor: bigint;
-  unitPriceOriginal: OriginalPrice;
+  unitPriceOriginal: OriginalPrice | null;
+  invoiceCurrency: string;
 }
 
 /** What a preview tells and what a submission keeps: the invoice read against its request or subscription, its invoices before, and the budget. */

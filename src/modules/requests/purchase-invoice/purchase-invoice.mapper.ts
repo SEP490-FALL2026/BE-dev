@@ -71,10 +71,13 @@ export function toDetail(
     provisioningTaskId: row.provisioningTaskId,
     seatPurchaseId: row.seatPurchaseId,
     licenseLotId: row.licenseLotId,
-    unitPriceOriginal: {
-      amount: formatAmount(row.unitPriceOriginalMinor, extra.originalMinorUnits),
-      currency: row.unitPriceOriginalCurrency,
-    },
+    unitPriceOriginal:
+      row.unitPriceOriginalMinor !== null
+        ? {
+            amount: formatAmount(row.unitPriceOriginalMinor, extra.originalMinorUnits),
+            currency: row.unitPriceOriginalCurrency,
+          }
+        : null,
     deductibleTax: dongView(row.deductibleTaxMinor),
     nonDeductibleTax: dongView(row.nonDeductibleTaxMinor),
     chargedCostCenterId: row.chargedCostCenterId,

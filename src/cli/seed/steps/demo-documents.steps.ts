@@ -218,6 +218,8 @@ function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: strin
   }
   const sub = spec.subscription ? subscriptionOf(ctx, spec.subscription) : undefined;
   const multi = sub ? multiLineBreakdown(ctx, sub, period, spec.quantity) : null;
+  const mixedPrices =
+    multi !== null && new Set(sub!.lines!.map((line) => line.monthlyUnitPrice.amount)).size >= 2;
   const price = multi ? multi.unitPrice : unitPriceOfInvoice(ctx, spec);
   const net = multi ? multi.netAmount : price * BigInt(spec.quantity);
 
@@ -226,7 +228,7 @@ function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: strin
     issuedOn: ctx.today,
     servicePeriodMonth: period,
     quantity: multi ? multi.quantity : spec.quantity,
-    unitPriceOriginal: { amount: price.toString(), currency: 'VND' },
+    ...(mixedPrices ? {} : { unitPriceOriginal: { amount: price.toString(), currency: 'VND' } }),
     netAmount: money(net.toString()),
     ...(spec.nonDeductibleTaxAmount ? { nonDeductibleTax: money(spec.nonDeductibleTaxAmount) } : {}),
     paymentSource: 'COMPANY_CARD',
@@ -274,7 +276,7 @@ async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInv
     issuedOn: fields.issuedOn,
     servicePeriodMonth: fields.servicePeriodMonth,
     quantity: fields.quantity,
-    unitPrice: fields.unitPriceOriginal.amount,
+    unitPrice: fields.unitPriceOriginal?.amount ?? multi?.unitPrice.toString() ?? '0',
     netAmount: fields.netAmount.amount,
     ...(multi ? { items: multi.items } : {}),
     ...(page ? { marker: page.marker, pageRows: page.rows } : {}),

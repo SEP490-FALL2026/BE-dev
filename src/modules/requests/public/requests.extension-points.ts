@@ -68,9 +68,9 @@ export interface InvoiceDiscrepancyReferral {
   mismatches: Array<'QUANTITY' | 'UNIT_PRICE' | 'EXPECTED_AMOUNT'>;
   /** The count the invoice states and the count that was approved or bought; null for a side nobody knew. */
   quantity: { invoice: number; expected: number | null };
-  /** The price of one the invoice states and the one of the plan or subscription, in the currency each is stated in, in minor units. */
+  /** The price of one the invoice states (null when omitted on a mixed-price period invoice) and the one of the plan or subscription, in minor units. */
   unitPrice: {
-    invoice: { amountMinor: bigint; currency: string };
+    invoice: { amountMinor: bigint; currency: string } | null;
     expected: { amountMinor: bigint; currency: string } | null;
   };
   /** What Finance could not account for, in dong. */

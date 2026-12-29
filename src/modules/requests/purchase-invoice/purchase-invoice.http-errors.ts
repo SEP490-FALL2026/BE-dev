@@ -40,6 +40,7 @@ const STATUS: Record<PurchaseInvoiceRefusal, HttpStatus> = {
   EXCHANGE_CURRENCY_MISMATCH: HttpStatus.UNPROCESSABLE_ENTITY,
   EXCHANGE_RATE_AFTER_ISSUE: HttpStatus.UNPROCESSABLE_ENTITY,
   EXCHANGE_RATE_NOT_IN_TABLE: HttpStatus.UNPROCESSABLE_ENTITY,
+  UNIT_PRICE_REQUIRED: HttpStatus.UNPROCESSABLE_ENTITY,
 };
 
 function detailsOfRefusal(error: PurchaseInvoiceRefusedError): Record<string, unknown> {
@@ -152,4 +153,5 @@ export const PURCHASE_INVOICE_ERROR_EXAMPLES = {
   MONEY_SCALE_EXCEEDED: example(new MoneyScaleExceededError(0, 'netAmount')),
   MONEY_OUT_OF_RANGE: example(new MoneyOutOfRangeError('netAmount')),
   CURRENCY_NOT_SUPPORTED: example(new CurrencyNotSupportedError('ZZZ', 'unitPriceOriginal')),
+  UNIT_PRICE_REQUIRED: example(new PurchaseInvoiceRefusedError('UNIT_PRICE_REQUIRED')),
 } as const;

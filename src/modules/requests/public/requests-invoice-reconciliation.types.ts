@@ -13,7 +13,7 @@ export const RECONCILIATION_FIELDS = [
 const value = z.union([z.int(), z.string(), z.strictObject({ amount: z.string(), currency: z.string() })]);
 const row = z.strictObject({
   field: z.enum(RECONCILIATION_FIELDS),
-  entered: value,
+  entered: value.nullable(),
   approved: value.nullable(),
   file: value.nullable(),
   mismatch: z.boolean(),

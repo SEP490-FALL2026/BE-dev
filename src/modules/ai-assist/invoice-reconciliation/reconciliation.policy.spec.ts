@@ -55,6 +55,22 @@ describe('reconciliationOf', () => {
     });
   });
 
+  it('VD-M1l does not fail or flag fileMismatch when unitPriceOriginal is null', () => {
+    const column = {
+      unitPriceOriginal: { status: 'VERIFIED', value: '500000' },
+      currency: { status: 'VERIFIED', value: 'VND' },
+    } as const;
+    const rows = reconciliationOf({ ...source, unitPriceOriginal: null, unitPriceMismatch: false }, column);
+    expect(rows.find((row) => row.field === 'unitPriceOriginal')).toEqual({
+      field: 'unitPriceOriginal',
+      entered: null,
+      approved: source.expectedUnitPriceOriginal,
+      mismatch: false,
+      file: { amount: '500000', currency: 'VND' },
+      fileMismatch: false,
+    });
+  });
+
   it('flags exact file differences and ignores unverified values', () => {
     const column = {
       quantity: { status: 'VERIFIED', value: '2' },
