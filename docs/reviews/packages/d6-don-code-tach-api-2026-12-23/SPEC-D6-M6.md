@@ -2,7 +2,7 @@
 
 - **Bản:** 1.0 (29/12/2026), qua ba lượt soát ([egm/35](egm/35-M6-main-0.1-opus-2026-12-29.md), [36](egm/36-M6-light-0.2-opus-2026-12-29.md), [37](egm/37-M6-ready-0.3-opus-2026-12-29.md)), readiness **Đạt**. Mã đối chiếu: `origin/int/d6` `da12508d5`, đọc mã, chưa chạy thật.
 - **Quyết định:** `D29-9` (làm, xếp cuối, bỏ riêng được), `D29-12` (ghi một lần là xong), `D29-13` (nộp tệp một lần), `D29-14` (ghi trễ vẫn tính đúng). Luật: `QĐ-115j`, `QĐ-152`. Nợ: 167. PLAN: [PLAN-D6-M6](PLAN-D6-M6.md).
-- **Bắt đầu khi:** [lát M](SPEC-D6-M.md) đã vào `int/d6`, vì gói này dùng lớp mua gộp của M2 và cách tính số kỳ vọng của M1. Lát M chưa vào `int/d6` ngày 03/01/2027 ⟹ hỏi Owner có bỏ gói này không.
+- **Bắt đầu khi:** [lát M](SPEC-D6-M.md) đã vào `int/d6` (CI xanh; không chờ điều phối review, `D29-21`), vì gói này dùng lớp mua gộp của M2 và cách tính số kỳ vọng của M1. **Không** tự gộp gói này vào `int/d6`: để ở nhánh riêng tới khi điều phối review, để bỏ được mà không ảnh hưởng lát M. Lát M chưa xong ngày 03/01/2027 ⟹ dừng, hỏi Owner.
 
 ## Chuyện hôm nay
 

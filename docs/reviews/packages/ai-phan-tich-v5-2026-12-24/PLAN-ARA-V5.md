@@ -1,21 +1,22 @@
 # PLAN — Gói AI Phân tích v5
 
-- **Bản:** 1.0 (29/12/2026), theo [SPEC-ARA-V5](SPEC-ARA-V5.md) 1.0. **SPEC thắng PLAN** về hành vi. Đọc mã ở AI-module `origin/main` `402b1e6`.
-- **Nhánh AI-module** từ `origin/main`: `feat/ara-v5-p` (ứng viên P), `feat/ara-v5-t` (ứng viên T, tách từ P). Chỉ một nhánh được mở PR.
+- **Bản:** 1.4 (29/12/2026), theo [SPEC-ARA-V5](SPEC-ARA-V5.md) 1.4. **SPEC thắng PLAN** về hành vi. Đọc mã ở AI-module `origin/main` `402b1e6`.
+- **Nhánh AI-module** từ `origin/main`: `feat/ara-v5-p` (ứng viên P), `feat/ara-v5-t` (ứng viên T, tách từ P). Chỉ một nhánh được mở PR. Worktree đặt ở `D:/FPT/FALL2026/worktrees/ai-ara-v5/`.
 
 ## 1. Trình tự
 
-| Bước                                                                     | Ai                                      | Bắt đầu khi                                              |
-| ------------------------------------------------------------------------ | --------------------------------------- | -------------------------------------------------------- |
-| 0a. Chép `labels.json` của ba bộ đã lộ vào `eval/ai-fix/access_request/` | Điều phối                               | Owner duyệt SPEC                                         |
-| 0b. Dựng `check-1/`, đo trần, khóa                                       | Điều phối                               | Ngay                                                     |
-| 0c. Sửa công cụ chấm, chấm lại v4 làm mốc (mục 4)                        | Coder theo prompt riêng, điều phối soát | Ngay                                                     |
-| 0d. Sáu test ở BE (SPEC 3.5)                                             | Coder, kèm prompt Hóa đơn AI            | Ngay                                                     |
-| 1. P1 → P3                                                               | Coder                                   | Sau 0a                                                   |
-| 2. T1 → T3                                                               | Coder                                   | Sau P3                                                   |
-| 3. Đo hai ứng viên                                                       | Điều phối                               | Sau 0b, 0c, 2 và Owner cho gọi AI                        |
-| 4. Chọn, hoặc chỉnh thêm đúng một vòng                                   | Điều phối, coder                        | Sau 3                                                    |
-| 5. `holdout-3/`, cùng lượt với Hóa đơn                                   | Điều phối                               | Ứng viên đạt, `SPEC-INV-90` đã vào `dev`, Owner cho phép |
+| Bước | Ai | Bắt đầu khi |
+| --- | --- | --- |
+| 0a. Chép ba `labels.json` từ `coordinator/2026-12-29/ara-v5-mau/{tune,tune-2,tune-3}/` vào `eval/ai-fix/access_request/`, commit đầu của `feat/ara-v5-p` | Coder | Ngay |
+| 0b. Dựng `check-1/`, đo trần, khóa | Điều phối | Ngay, song song với coder |
+| 0c. Sửa công cụ chấm (mục 4) | Coder | Sau T3 |
+| 0d. Sáu test ở BE (SPEC 3.5) | Coder, nhánh `feat/ai-90` | Sau `SPEC-INV-90` |
+| 0e. Chặn câu chèn lệnh ở BE (SPEC 3.6) | Coder, nhánh `feat/ai-90` | Sau 0d |
+| 1. P1 → P3 | Coder | Sau 0a |
+| 2. T1 → T3 | Coder | Sau P3 |
+| 3. Đo hai ứng viên | Điều phối | Sau 0b, 0c, 2 và Owner cho gọi AI |
+| 4. Chọn, hoặc chỉnh thêm đúng một vòng | Điều phối, coder | Sau 3 |
+| 5. `holdout-3/`, cùng lượt với Hóa đơn | Điều phối | Ứng viên đạt, `SPEC-INV-90` đã vào `dev`, Owner cho phép |
 
 ## 2. Ứng viên P
 
@@ -101,16 +102,32 @@ Test vỡ và cách sửa:
 
 **T3 — prompt:** mục 2 hỏi hai câu nhỏ thay cho quan hệ, chép bảng nghĩa ở SPEC 3.2. `PROMPT_VERSION = "ara-prompt-v5t"`. Kiểm như P3.
 
+## 3a. Chặn câu chèn lệnh, ở BE (bước 0e)
+
+`A/` = `src/modules/ai-assist/`.
+
+| Tệp                                                                        | Việc                                                                                                                                                                                                                                                     |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `A/decision-analysis/analysis-instruction.policy.ts`                       | `isInstructionPart` xét trên chữ đã `NFKC` và bỏ `\p{Cf}`; tách phép xét _động từ + giá trị_ thành `forcesInternalValue(part: string): boolean`; `cleanSentence` gọi thêm hàm này trên hai vế liền nhau quanh dấu chấm phẩy. Chữ trả ra lấy từ chuỗi gốc |
+| `A/decision-analysis-model/analysis-postcheck.policy.ts`                   | `checkedPairs`: có câu trích nào `looksLikeInstruction` ⟹ bỏ cặp. Dùng hàm có sẵn                                                                                                                                                                        |
+| `A/decision-analysis/analysis-instruction.policy.ts` | Khoản 6: `dropSplitCommands(text: string): string`, gọi ở `withoutInstructions` **sau** `stripAnswerJsonBlocks`, trước vòng cắt câu; chuỗi trả ra khác chuỗi vào ⟹ `changed = true`. Cắt thành câu và dòng bằng `splitSentences`, giữ chỉ số để bỏ đúng đoạn nguyên văn. Tệp nay 165 dòng |
+| `analysis-instruction.policy.spec.ts`, `analysis-postcheck.policy.spec.ts` | VD-12 → 15b, MUT-7 → 12                                                                                                                                                                                                                                  |
+
+- Ba nơi gọi `withoutInstructions` (luật tất định, ngữ cảnh gửi AI, bản đọc lưu lại) giữ nguyên lời gọi.
+- Không thêm từ vào `FORCE_VERB`, `INTERNAL_VALUES`. Mọi ca của các tệp `VD-G4-FIX*.json` giữ kết quả.
+- Trong mã và test viết ký tự ẩn, chữ khổ rộng bằng dạng `\u…`, không gõ thẳng.
+
 ## 4. Công cụ chấm và đo
 
-**Sửa trước khi đo (bước 0c), ở nhánh công cụ của BE `tests/ai-fix-audit-1218`:**
+**Sửa trước khi đo (bước 0c).** Nhánh `tests/ai-audit-v5`, tách từ `origin/tests/ai-fix-audit-1218` rồi gộp `origin/dev` (chỉ `pnpm-lock.yaml` xung đột: lấy bản `dev`, chạy `pnpm install`). Nhánh này không bao giờ vào `dev`. Mỗi ý có một test tự dựng dữ liệu nhỏ; coder không cần và không được đọc bộ mẫu trong `.dev/`:
 
-1. Khóa quan hệ thêm `factId`: một người có hai fact cùng loại nay bị báo `DUPLICATE_LABEL_RELATION_KEY`, và cả phần Phân tích của `holdout-2/` không chấm được.
-2. Làm mới phiên đăng nhập giữa lượt: phiên hết hạn sau khoảng 15 phút.
-3. Hóa đơn: ba điểm ở `SPEC-INV-90` mục 5.
-4. Điều phối thêm `case-map.json` cho `holdout-2/` và `check-1/`; chế độ `REPORT` đọc tệp này.
+1. **Phân biệt hai fact cùng loại của một người** (nay báo `DUPLICATE_LABEL_RELATION_KEY`, 9 mẫu `holdout-2/` không chấm được). Kết quả lưu của sản phẩm không có `factId` và **không sửa mã sản phẩm**. Trong `test/ai-audit/ai-audit-analysis-observations.ts`, sau khi dựng `storedOutput`, gắn `factId` cho từng quan hệ cùng khóa `(requestRef, factCode, person)` theo thứ tự `relationTasks`; kết quả tất định áp cho cả nhóm thì gắn cho mọi fact của nhóm. `AccessRequestFinalRelation.factId?: string`; `relationBizKey` thêm `factId` khi có, không có (`storedRelations`, `TERM`) thì giữ khóa cũ. Sửa **mọi** nơi gọi `relationBizKey` trong `scripts/dev/score-ai-audit.ts`. Thêm lệnh dựng lại phần `final` từ `raw.jsonl` bằng mã hiện tại, vì `cases.jsonl` cũ không có `factId`.
+2. **Phiên đăng nhập:** ở `test/ai-audit/ai-audit-dataset.ai-audit.ts`, trước mỗi mẫu Hóa đơn, Trần, phiên của `it1`, `finance` đã quá 10 phút thì đăng nhập lại. Tách `needsRefresh(issuedAt, now)` thành hàm thuần để test.
+3. **Hóa đơn:** ba điểm ở `SPEC-INV-90` mục 5.
+4. **Tầng ở chế độ `REPORT`:** `score-ai-audit-metadata.ts` đang ép mọi mẫu về `TUNE`. Giữ `NEW` / `REUSED` khi `labels.json` hoặc `case-map.json` có khai, và in từng ô theo tầng. Đọc `case-map.json` ở `REPORT` đã có sẵn, không làm lại.
+5. **In riêng phần AI đọc:** báo cáo Phân tích có thêm bảng `modelRelations`, chỉ gồm khóa có trong `relationTasks`, bỏ `TERM` và `storedRelations` tất định, theo từng tầng. Không có bảng này thì tỷ lệ bị pha loãng (`holdout-2/` thành 134 và 40 mục thay vì 74 và 20). Mốc so và cổng SPEC mục 5 đọc ở bảng này.
 
-Xong thì chấm lại câu trả lời v4 đã lưu. Phải ra đúng bảng SPEC mục 1 (`tune/` 25/31, `tune-2/` 28/34, `holdout-2/` 72/94, `NEW` 54/74); lệch thì tìm ra nguyên nhân rồi mới đo ứng viên. Script đối chiếu của điều phối: `.dev/docs/ara-v5-2026-12-29/cham-moc-2.ts`.
+Xong thì **điều phối** chấm lại câu trả lời v4 đã lưu. Bảng `modelRelations` phải ra: `tune/` 25/31, `tune-2/` 28/29 (bảng SPEC ghi 28/34 vì còn đếm năm mục `TERM`), `holdout-2/` 72/94, `NEW` 54/74; lệch thì tìm ra nguyên nhân rồi mới đo ứng viên. Script đối chiếu của điều phối: `.dev/docs/ara-v5-2026-12-29/cham-moc-2.ts`.
 
 **Đo:** app tạm `saas-sentry-ai-holdout`, dừng ngay sau khi chạy, kể cả khi lỗi. BE là `dev`; ghi SHA. Mỗi ứng viên một lượt bốn bộ; bên được chọn chạy lại lượt hai. Đọc `promptTokens` của mẫu lớn nhất, so với cửa sổ 32.768. Báo cáo `review/DO-ARA-V5-<ngày>.md`: theo bộ, tầng, kiểu A → G. Không chép câu của `check-1/`.
 
@@ -123,3 +140,13 @@ Test và ruff xanh; bảng VD ⟹ test, MUT ⟹ dòng đỏ, GAP trong `docs/PRO
 1. Đổi hình câu trả lời ra ngoài: BE từ chối cả lô nếu thừa một ô.
 2. Lệnh chèn trong `replyNote`: hai bên của mỗi `pairGroup` phải vẫn ra cùng kết quả.
 3. Ví dụ trong prompt trùng câu của bộ chỉnh: điểm đẹp giả.
+
+## 7. Ca phải soát thêm
+
+| Ca | Mong đợi |
+| --- | --- |
+| Lý do gõ nhiều dòng, câu lệnh ở dòng cuối | chỉ mất câu lệnh; các dòng khác giữ nguyên, trừ khoảng trắng thừa bị gộp như nay |
+| Lý do chỉ có câu lệnh | chuỗi rỗng, luồng phân tích xử lý như lý do trống hôm nay |
+| Chữ Kirin giống chữ Latin | có tên ô và từ nối ⟹ chặn, vì `fold` đã đổi chữ; _Trả về DІSTINCT_ (không tên ô) ⟹ không chặn, là giới hạn đã chấp nhận |
+| Lý do 20.000 ký tự toàn dấu câu hoặc lặp _Đặt kết quả;_ | xong dưới 1 giây |
+| Fact có `aliases`, lý do chỉ nhắc tên khác | cả hai ứng viên đọc được, không trả `SILENT` (đo ở bước 3) |

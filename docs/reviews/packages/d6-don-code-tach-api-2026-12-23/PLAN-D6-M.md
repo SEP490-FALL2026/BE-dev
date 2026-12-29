@@ -1,8 +1,8 @@
 # PLAN Đợt 6 lát M
 
-- **Bản:** 1.0 (29/12/2026), theo [SPEC-D6-M](SPEC-D6-M.md) 1.0. Readiness **Đạt**. Tên tệp, số dòng ở `origin/int/d6` `da12508d5`; coder soát lại lúc bắt đầu.
-- **Nhánh:** `feat/d6-m-business-fixes`, tách từ `origin/int/d6` sau khi lượt R2 của Neon đã vào trọn; gộp lại vào `int/d6`. Mỗi mục một commit trở lên.
-- **Thứ tự:** M3, M4, M5 → M1 (trừ khoản 6) → M2. M1 khoản 6 là nhánh riêng `feat/d6-m-ai-prefill`, khi `int/d6` đã có AI Gói 4 (`git grep -l invoice-repair.policy origin/int/d6` có kết quả).
+- **Bản:** 1.1 (29/12/2026), theo [SPEC-D6-M](SPEC-D6-M.md) 1.1. Bản 1.0 readiness **Đạt**; 1.1 thêm phần báo lời nhắn ở M4. Tên tệp, số dòng ở `origin/int/d6` `da12508d5`; coder soát lại lúc bắt đầu.
+- **Nhánh:** `feat/d6-m-business-fixes`, tách từ `origin/int/d6` sau [PLAN-D6](PLAN-D6.md) mục 1c. Gộp vào `int/d6` **hai lần**, mỗi lần khi CI xanh đúng SHA: sau M1 (lát H2 chờ mốc này) và sau M2. Mỗi mục một commit trở lên.
+- **Thứ tự:** M3, M4, M5 → M1 (gồm khoản 6, commit riêng) → M2.
 - **Va chạm:** M1 sửa `purchase-invoice-line-overlap.integration-spec.ts`, tệp R2 cũng sửa. M2 chạm vùng lát A của Bảo (`licensing/provisioning/`): gộp `int/d6` mới nhất trước khi bắt đầu M2.
 
 Đường dẫn tính từ `src/modules/`.
@@ -27,16 +27,33 @@ requireActing(tx: DbTx | undefined, actor: AuthenticatedPrincipal, issue: SaasIs
 /** Thân của resolveDepartmentAssignee đang ở saas-issue.service.ts. */
 assigneeOf(tx: DbTx, reporterEmployeeId: string, today: BusinessDate): Promise<{ departmentId: string | null; assignee: { employeeId: string; byFallback: boolean } | null }>;
 superAdminId(tx: DbTx): Promise<string | null>;
+/** SPEC M4 khoản 3: substitute !== null && substitute !== issue.reporterEmployeeId ? substitute : (inCharge ?? substitute ?? issue.assignedItAdminEmployeeId).
+ * Kết quả có thể là chính người báo; bước gửi bỏ qua theo khoản 4, không trả null ở đây (MUT-M4e).
+ * Đọc thẳng `itAdminsActingFor`, vì `assigneeOf` không trả `inCharge` khi có người làm thay. */
+itSideOf(tx: DbTx, issue: SaasIssueRecord, today: BusinessDate): Promise<string | null>;
 ```
 
 - `SaasIssueService` thay `IdentityAccessApi` bằng lớp này, vẫn 8 tham số. `SaasIssueHandlingService.assertActingItAdmin` giữ tên và phép kiểm _phiếu đã giao_ của nó, phần còn lại gọi `requireActing`; lớp này cũng thay `IdentityAccessApi` bằng lớp mới, vẫn 8 tham số; hành vi các lệnh xử lý **không đổi**. `SaasIssueSweepService` gọi `assigneeOf`.
 - `addMessage`: vai IT Admin ⟹ `requireActing` ngay sau khi khóa phiếu. Dòng nhắn ghi `onBehalfOfEmployeeId`, audit thêm `bySubstitute` khi làm thay.
 - OpenAPI `saasIssueAddMessage`: thêm 403 `SAAS_ISSUE.NOT_IN_CHARGE`, sửa câu _The reporter or an IT Admin_.
-- [ ] VD-M4, M4b, M4c, MUT-M4. Test cũ nhắn bằng IT không phụ trách thì sửa dữ liệu, ghi lý do.
+- **Báo lời nhắn.** `SaasIssueNotifier` thêm:
+
+  ```ts
+  messageAdded(tx: DbTx, issue: SaasIssueRecord, entry: EntryRecord, recipientEmployeeId: string | null, actorEmployeeId: string): Promise<void>;
+  ```
+
+  Bỏ qua khi người nhận trống hoặc là người nhắn. `params`: `issueId`, `issueCode`, `authorRole`. `eventKey`: `SAAS_ISSUE_MESSAGE_ADDED:<entry.id>`.
+- `addMessage`: `!resumes` ⟹ `messageAdded`; `resumes` ⟹ giữ `stateChanged`. Người nhận tính một lần: vai `REPORTER` ⟹ `itSideOf`, vai `IT_ADMIN` ⟹ người báo; audit `notifyEmployeeId` (cả hai sự kiện) dùng đúng giá trị này. `reopen` làm như vậy.
+- Chữ ký mới: `stateChanged(tx, issue, entry, trigger, recipientEmployeeId: string | null, actorEmployeeId)`. Người nhận do nơi gọi truyền, không tự suy từ `trigger`; lệnh của IT truyền người báo.
+- Đăng ký `SaasIssueActingService` ở `licensing.module.ts`. `SaasIssueSweepService` vẫn giữ `IdentityAccessApi` cho `resolveOverdueRecipients`, thêm lớp mới là vừa đủ 8 tham số. Bốn spec dựng tay các lớp này phải sửa constructor: `saas-issue.service.spec.ts`, `saas-issue-handling.service.spec.ts`, `saas-issue-sweep.service.spec.ts`, `saas-issue.repo.spec.ts`.
+- Mã `SAAS_ISSUE_MESSAGE_ADDED` là chữ, không cần migration. Khai ở `notifications.types.ts`, `inbox.policy.ts` (`PARAM_KEYS_BY_CODE`), `notification-texts-ops.types.ts` (`by: 'authorRole'`, cả `vi` và `en`), và `notification-text.domains.spec.ts` (`'SAAS_ISSUE_MESSAGE_ADDED.authorRole'`: `REPORTER`, `IT_ADMIN`; thiếu thì ca _has a domain for every variant_ đỏ). Thêm ca vào `notification-text.saas-ops.spec.ts`, `notification-target.policy.spec.ts`. Đích đi theo subject `SAAS_ISSUE` ⟹ `saasIssueGet`, không thêm dòng ở `notification-target.policy.ts`. Cập nhật README của `licensing`, `notifications` và mô tả OpenAPI `saasIssueAddMessage`, `saasIssueReopen` (nay ghi _the IT Admin it was given to_).
+- Thư mục `saas-issue/` đang đúng 25 tệp ⟹ không thêm tệp ở gốc; test mới viết vào `saas-issue-notifications.integration-spec.ts`.
+- Test cũ `does not tell of a message that changes no state…` khóa hành vi trái SPEC mới: đổi tên và kỳ vọng, ghi `SPEC M4: không báo ⟹ báo bên kia`. Phần IT tự xử lý phiếu của mình trong test đó giữ nguyên.
+- [ ] VD-M4 → VD-M4j, MUT-M4 → MUT-M4f. Test cũ nhắn bằng IT không phụ trách thì sửa dữ liệu, ghi lý do.
 
 ## M5 — thông báo theo dõi
 
-- Mã `MONITORING_NOTICE_PUBLISHED`, khai đủ năm nơi như `COLLECTOR_DATA_CORRECTED` ở commit `f972911db`: `notifications.types.ts`, `inbox.policy.ts`, `notification-target.policy.ts`, `notification-labels.types.ts`, `notification-texts-ops.types.ts`. Mã là chữ, không cần migration.
+- Mã `MONITORING_NOTICE_PUBLISHED`, khai đủ năm nơi như `COLLECTOR_DATA_CORRECTED` ở commit `f972911db`: `notifications.types.ts`, `inbox.policy.ts`, `notification-target.policy.ts`, `notification-labels.types.ts`, `notification-texts-ops.types.ts`. Mã là chữ, không cần migration. Khai thêm `'MONITORING_NOTICE_PUBLISHED.requiresReacknowledgement'` ở `notification-text.domains.spec.ts`.
 - Hai câu ở SPEC chọn bằng **nhánh theo tham số** của `inbox-notification-text.policy.ts` (`by` / `cases`) trên `requiresReacknowledgement`. Không dùng nhóm tùy chọn `[…]`: ở đó `false` vẫn tính là có giá trị.
 - `devices/notice/notice-publication-notifier.service.ts` (mới), gọi trong giao dịch của `NoticeService.publish`:
 
@@ -111,7 +128,7 @@ hasOtherOpenCase(tx: DbTx, input: { subscriptionId: string; serviceMonth: Busine
 
 Đặt ở `InvoiceDiscrepancyRepo`, một nơi. Đường ký **không** khóa thuê bao và không thêm khóa. Chỉ đường đóng hồ sơ khóa, bằng `SubscriptionPeriodApi.lockPeriod`, tiêm kiểu thuộc tính `@Inject` như `CatalogApi` ở cùng lớp, đặt ở `recordDeferredRealisedSaving` sau các phép thoát sớm và trước `hasOtherOpenCase`: hai lượt đóng cùng lúc không cùng thấy hồ sơ của nhau còn mở. Ký và đóng cùng lúc thì lượt đóng luôn ghi được; `FOR UPDATE` ở `RenewalSavingsRepo` chặn ghi lần hai.
 
-**AI điền sẵn (khoản 6, nhánh riêng)**, `ai-assist/invoice-reading/prefill/`: `resolveSubscriptionD2` hôm nay trả `mixed` cho cả _khác đơn giá_ lẫn _không đọc được đơn giá_; chỉ khi mọi dòng đều có đơn giá (đọc được, hoặc suy ra bằng `deriveUnitPrice` như phép so đang có) và có ít nhất hai giá khác nhau thì trả thêm `quantity` và cờ `unitPriceBlank`. Chuyển cờ qua `resolveQuantityAndPrice`, `LayoutResult`, `layoutOf`. `resolveQtyAndPriceCells` không đưa `unitPriceOriginal` vào `missing` khi có cờ, ô vẫn mang lý do `MIXED_LINES`. Đo lại theo `packages/ai-fix-2026-12-18/PLAN-G4-FIX.md` mục 4 _Chấm lại không cần AI_: chỉ ô số lượng của hóa đơn nhiều giá được đổi. Test: VD-M1k, MUT-M1f.
+**AI điền sẵn (khoản 6, commit riêng)**, `ai-assist/invoice-reading/prefill/`: `resolveSubscriptionD2` hôm nay trả `mixed` cho cả _khác đơn giá_ lẫn _không đọc được đơn giá_; chỉ khi mọi dòng đều có đơn giá (đọc được, hoặc suy ra bằng `deriveUnitPrice` như phép so đang có) và có ít nhất hai giá khác nhau thì trả thêm `quantity` và cờ `unitPriceBlank`. Chuyển cờ qua `resolveQuantityAndPrice`, `LayoutResult`, `layoutOf`. `resolveQtyAndPriceCells` không đưa `unitPriceOriginal` vào `missing` khi có cờ, ô vẫn mang lý do `MIXED_LINES`. Điều phối chấm lại bằng câu trả lời đã lưu: chỉ ô số lượng của hóa đơn nhiều giá được đổi. Coder không đọc `.dev/`. Test: VD-M1k, MUT-M1f.
 
 - [ ] VD-M1a → M1v trừ M1k; MUT-M1 → M1i trừ M1f. Unit theo bảng `periodBillingOf`.
 - [ ] Test cũ khóa hành vi sai: tìm `expectedQuantity`, `PRICE_QUANTITY_EXCEPTION`, `billingDayOf`; mỗi kỳ vọng đổi ghi `SPEC M1`.
@@ -180,3 +197,13 @@ openTasks(tx, actor, claimed: ClaimedGrantBatch, options: { reason: string | nul
 4. Trả đơn giá 0 thay cho `null`: Finance đọc thành hóa đơn miễn phí.
 5. Khóa kỳ kế tiếp sau khi ghi mua: ngược tầng khóa, `40P01` khi chạy song song với gia hạn.
 6. Tin mã người trong thân gửi: quyền xét theo mã đó, còn ghế cấp theo Request.
+
+## Ca phải soát thêm
+
+| Ca | Mong đợi |
+| --- | --- |
+| Lan nhắn liền ba lời khi phiếu đang xử lý | ba thông báo, mỗi lời một cái; không lời nào bị nuốt |
+| Lan nhắn vào phiếu _Đã giải quyết_ còn hạn mở lại | 201, IT được báo, phiếu **không** tự mở lại |
+| IT đang phụ trách phòng chính là người báo, có người làm thay | thông báo tới người làm thay |
+| Hóa đơn kỳ của thuê bao vừa bớt hết ghế một loại | loại đó không tính vào _nhiều giá_, tiền so theo sổ |
+| Mua gộp khi một người trong danh sách vừa nghỉ việc | từ chối cả lượt bằng đúng mã của nút _Cấp_, kèm `requestId`, `beneficiaryEmployeeId`; không mua thiếu |

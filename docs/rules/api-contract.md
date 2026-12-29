@@ -69,6 +69,29 @@ giữ và thêm nghĩa của parser đúng một lần — không chép mô tả
 Một mã lỗi chỉ đi với **một** HTTP status. Kẻ thua đua (ví dụ `DB-03`) dùng 409 với mã riêng bảo client làm mới rồi gửi lại —
 `APPLICATION.DICTIONARY_GROUP_CHANGED` — không mượn mã 422 của lỗi nghiệp vụ cùng chủ đề (P29-N3).
 
+## Một route một việc (`API-ONE-JOB.1`)
+
+Nguyên tắc SOLID áp cho API (`D12-18`):
+
+- Route mới làm **một** việc nghiệp vụ. Người gọi, dữ liệu vào, quyền và lỗi của nó giải thích được bằng một câu.
+- Luồng mới có dữ liệu vào, quyền hoặc hậu quả khác thì mở route mới. Không thêm trường `type`, `mode` hay nhánh `if` vào
+  route đang phục vụ luồng khác.
+- Route cũ đang gánh nhiều luồng: sửa lỗi nghiệp vụ trước, tách sau, theo SPEC riêng. Không nhân lúc sửa lỗi mà nhét thêm luồng.
+- Dùng chung logic ở service hoặc policy, không dùng chung route.
+
+**Good** — mỗi việc một route, chung service bên trong:
+
+```ts
+@Post('renewal-invoices') // hóa đơn gia hạn
+@Post('seat-purchase-invoices') // hóa đơn mua thêm ghế
+```
+
+**Bad** — một route, luồng chọn bằng trường trong body:
+
+```ts
+@Post('invoices') // body.kind = 'RENEWAL' | 'SEAT_PURCHASE' | 'NEW': mỗi loại một bộ trường, một bộ lỗi
+```
+
 ## Collection và detail (`API-LIST-DETAIL.1`)
 
 Áp cho mọi `GET` trả nhiều dòng (collection, search, page) và detail tương ứng. Gate
