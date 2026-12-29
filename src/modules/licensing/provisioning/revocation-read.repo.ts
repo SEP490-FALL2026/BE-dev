@@ -250,6 +250,20 @@ export class RevocationReadRepo {
     return new Map(rows.map((row) => [row.group_id, row.total]));
   }
 
+  /** Returns the plan and subscription of a live assignment for in-place upgrade scope checks (`SPEC M6 §3`). */
+  async findSwitchSource(
+    tx: DbTx,
+    assignmentId: string,
+  ): Promise<{ assignmentId: string; planId: string; subscriptionId: string | null } | null> {
+    const row = await tx.licenseAssignment.findUnique({
+      where: { id: assignmentId },
+      select: { id: true, planId: true, subscriptionId: true },
+    });
+    if (!row) return null;
+
+    return { assignmentId: row.id, planId: row.planId, subscriptionId: row.subscriptionId };
+  }
+
   /**
    * Which of these seats have a revocation under way or done (a task of the kind that is not cancelled and not closed as failed)
    * that was asked for with one of these sources and this reference, whatever else asked for it too. One statement.

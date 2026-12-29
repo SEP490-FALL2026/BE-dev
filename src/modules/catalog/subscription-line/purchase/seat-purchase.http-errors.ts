@@ -10,6 +10,7 @@ import {
   SeatPurchaseLineNotFoundError,
   SeatPurchaseLineNotPurchasableError,
   SeatPurchaseNotInChargeError,
+  SeatPurchaseReplacementNotMatchingError,
   SeatPurchaseReplacementOneItemError,
   SeatPurchaseReplacementSameLineError,
   SeatPurchaseStockAvailableError,
@@ -65,6 +66,9 @@ export function toSeatPurchaseApiException(error: unknown): unknown {
       issues: [{ code: 'custom', path: 'replacesFromLineId' }],
     });
   }
+  if (error instanceof SeatPurchaseReplacementNotMatchingError) {
+    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'SEAT_PURCHASE.REPLACEMENT_NOT_MATCHING', error.message);
+  }
 
   return error;
 }
@@ -81,5 +85,6 @@ export const SEAT_PURCHASE_ONLY_ERROR_EXAMPLES = {
   STOCK_AVAILABLE: example(new SeatPurchaseStockAvailableError(1)),
   ITEM_NOT_PENDING: example(new SeatPurchaseItemNotPendingError([PLACEHOLDER_ITEM])),
   TIER_STEP_ONE_ITEM: example(new SeatPurchaseTierStepOneItemError()),
+  REPLACEMENT_NOT_MATCHING: example(new SeatPurchaseReplacementNotMatchingError()),
   DATE_IN_FUTURE: example(new SeatPurchaseInFutureError('2026-01-01')),
 } as const;

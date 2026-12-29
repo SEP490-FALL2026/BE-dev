@@ -204,6 +204,13 @@ export class RevocationViewService {
     return this.chains.liveSuccessorOf(tx, assignmentId, employeeId);
   }
 
+  findSwitchSource(
+    tx: DbTx,
+    assignmentId: string,
+  ): Promise<{ assignmentId: string; planId: string; subscriptionId: string | null } | null> {
+    return this.reads.findSwitchSource(tx, assignmentId);
+  }
+
   renewalCarryChainsOf(
     tx: DbTx | undefined,
     assignmentIds: readonly string[],

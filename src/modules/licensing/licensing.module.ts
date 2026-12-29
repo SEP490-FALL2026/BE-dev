@@ -206,6 +206,7 @@ import { SubscriptionRenewalAutoRepo } from './subscription-renewal/subscription
 import { SubscriptionRenewalsController } from './subscription-renewal/subscription-renewals.controller';
 import { SeatPurchaseInvoiceDueService } from './shared-pool/seat-purchase-invoice-due.service';
 import { SeatPurchaseRouteService } from './seat-purchase/seat-purchase-route.service';
+import { SeatUpgradeService } from './seat-purchase/upgrade/seat-upgrade.service';
 import { SeatPurchasesController } from './seat-purchase/seat-purchases.controller';
 import { PoliciesTemplateFacadeModule } from '../policies/policies-template-facade.module';
 import { LicenseKeyTemplateListener } from './license-key/license-key-template.listener';
@@ -296,6 +297,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SharedPoolAvoidedCostRepo,
     SharedPoolService,
     SeatPurchaseRouteService,
+    SeatUpgradeService,
     SeatPurchaseInvoiceDueService,
     StockSummaryQueryService,
     ProvisioningTaskRepo,

@@ -95,3 +95,13 @@ export class SeatPurchaseReplacementSameLineError extends Error {
     this.name = 'SeatPurchaseReplacementSameLineError';
   }
 }
+
+/** Upgrade purchase source line does not match a lower-priced line currently held by the beneficiary on the same subscription (`SEAT_PURCHASE.REPLACEMENT_NOT_MATCHING`). */
+export class SeatPurchaseReplacementNotMatchingError extends Error {
+  constructor() {
+    super(
+      'The replaced line does not match a lower-priced seat currently held by the beneficiary on this subscription.',
+    );
+    this.name = 'SeatPurchaseReplacementNotMatchingError';
+  }
+}
