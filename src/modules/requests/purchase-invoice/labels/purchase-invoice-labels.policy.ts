@@ -1,4 +1,5 @@
 import type { BusinessDate } from '../../../../core/business-date';
+import { PURCHASE_INVOICE_FLAGS } from '../../public/requests-invoice-reconciliation.types';
 
 /**
  * What a purchase invoice is called and which period of the right it pays for (`QĐ-111w`, `R-50`), as pure rules. The label follows the invoices
@@ -9,7 +10,7 @@ import type { BusinessDate } from '../../../../core/business-date';
 export type PurchaseInvoiceLabel = 'NEW_PURCHASE' | 'PERIOD' | 'RENEWAL' | 'SEAT_PURCHASE';
 
 /** Marks that are laid on an invoice and never refuse it. */
-export type PurchaseInvoiceFlag = 'OVER_APPROVED' | 'OUTSIDE_TERM' | 'NO_EXPECTED_AMOUNT';
+export type PurchaseInvoiceFlag = (typeof PURCHASE_INVOICE_FLAGS)[number];
 
 export interface PurchaseInvoiceLabelInput {
   link: 'REQUEST' | 'SUBSCRIPTION' | 'LICENSE_LOT';

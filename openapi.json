@@ -108992,7 +108992,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a K2 request must submit via seat-purchase (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a K2 request must submit via seat-purchase (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED), or an optional preview file is not a finished purchase document of the caller (PURCHASE_INVOICE.DOCUMENT_INVALID).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -109124,6 +109124,18 @@
                         "code": "PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED",
                         "message": "The purchase invoice was refused: SEAT_PURCHASE_REQUIRED.",
                         "details": { "seatPurchaseIds": ["<seat-purchase-id>"] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.DOCUMENT_INVALID": {
+                    "summary": "The purchase invoice was refused: DOCUMENT_INVALID (NOT_FOUND).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.DOCUMENT_INVALID",
+                        "message": "The purchase invoice was refused: DOCUMENT_INVALID (NOT_FOUND).",
+                        "details": { "reason": "NOT_FOUND" },
                         "requestId": "req_example"
                       }
                     }
@@ -109783,7 +109795,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or selected lines are invalid or already invoiced, or unit price is required (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED, UNIT_PRICE_REQUIRED).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or selected lines are invalid or already invoiced, or unit price is required (INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED, UNIT_PRICE_REQUIRED), or an optional preview file is not a finished purchase document of the caller (PURCHASE_INVOICE.DOCUMENT_INVALID).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -109937,6 +109949,18 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.UNIT_PRICE_REQUIRED",
                         "message": "The purchase invoice was refused: UNIT_PRICE_REQUIRED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.DOCUMENT_INVALID": {
+                    "summary": "The purchase invoice was refused: DOCUMENT_INVALID (NOT_FOUND).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.DOCUMENT_INVALID",
+                        "message": "The purchase invoice was refused: DOCUMENT_INVALID (NOT_FOUND).",
+                        "details": { "reason": "NOT_FOUND" },
                         "requestId": "req_example"
                       }
                     }
@@ -110629,7 +110653,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or the seat purchase does not belong to the named subscription (INVALID_LINE_SELECTION).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or the seat purchase does not belong to the named subscription (INVALID_LINE_SELECTION), or an optional preview file is not a finished purchase document of the caller (PURCHASE_INVOICE.DOCUMENT_INVALID).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -110760,6 +110784,18 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.INVALID_LINE_SELECTION",
                         "message": "The purchase invoice was refused: INVALID_LINE_SELECTION.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.DOCUMENT_INVALID": {
+                    "summary": "The purchase invoice was refused: DOCUMENT_INVALID (NOT_FOUND).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.DOCUMENT_INVALID",
+                        "message": "The purchase invoice was refused: DOCUMENT_INVALID (NOT_FOUND).",
+                        "details": { "reason": "NOT_FOUND" },
                         "requestId": "req_example"
                       }
                     }
@@ -111440,7 +111476,7 @@
             }
           },
           "422": {
-            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).",
+            "description": "The form is invalid (VALIDATION_ERROR), an amount or currency cannot be read, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), exchange validation failed, or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or an optional preview file is not a finished purchase document of the caller (PURCHASE_INVOICE.DOCUMENT_INVALID).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -111560,6 +111596,18 @@
                       "error": {
                         "code": "PURCHASE_INVOICE.NO_VENDOR",
                         "message": "The purchase invoice was refused: NO_VENDOR.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.DOCUMENT_INVALID": {
+                    "summary": "The purchase invoice was refused: DOCUMENT_INVALID (NOT_FOUND).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.DOCUMENT_INVALID",
+                        "message": "The purchase invoice was refused: DOCUMENT_INVALID (NOT_FOUND).",
+                        "details": { "reason": "NOT_FOUND" },
                         "requestId": "req_example"
                       }
                     }
@@ -162923,9 +162971,12 @@
                     }
                   },
                   "flags": {
-                    "maxItems": 3,
+                    "maxItems": 4,
                     "type": "array",
-                    "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] }
+                    "items": {
+                      "type": "string",
+                      "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT", "SELLER_NAME_DIFFERS"]
+                    }
                   },
                   "fileSource": {
                     "type": "string",
@@ -163483,6 +163534,31 @@
                         "type": "object",
                         "properties": {
                           "vendorInvoiceNumber": {
+                            "type": "object",
+                            "properties": {
+                              "status": {
+                                "type": "string",
+                                "enum": ["VERIFIED", "NEEDS_CHECK", "NOT_FOUND", "MANUAL_ONLY"]
+                              },
+                              "value": { "type": "string", "nullable": true },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "NOT_VERBATIM",
+                                  "AMBIGUOUS",
+                                  "FUTURE_DATE",
+                                  "SUM_MISMATCH",
+                                  "OCR",
+                                  "MULTI_LINE",
+                                  "FOREIGN_CURRENCY",
+                                  "ALWAYS_MANUAL"
+                                ]
+                              }
+                            },
+                            "required": ["status", "value"],
+                            "additionalProperties": false
+                          },
+                          "sellerName": {
                             "type": "object",
                             "properties": {
                               "status": {
@@ -171154,7 +171230,8 @@
             },
             "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
             "additionalProperties": false
-          }
+          },
+          "documentIds": { "maxItems": 20, "type": "array", "items": { "type": "string", "format": "uuid" } }
         },
         "required": [
           "requestId",
@@ -171195,10 +171272,13 @@
               },
               "matchResult": { "type": "string", "enum": ["MATCHED", "PRICE_QUANTITY_EXCEPTION"] },
               "flags": {
-                "maxItems": 3,
+                "maxItems": 4,
                 "type": "array",
-                "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] },
-                "description": "Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT."
+                "items": {
+                  "type": "string",
+                  "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT", "SELLER_NAME_DIFFERS"]
+                },
+                "description": "Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT, SELLER_NAME_DIFFERS."
               },
               "chargedCostCenter": {
                 "type": "object",
@@ -171221,6 +171301,11 @@
                 "required": ["id", "remaining"],
                 "additionalProperties": false,
                 "nullable": true
+              },
+              "sellerName": {
+                "description": "Verified seller name read from the selected invoice file during preview; null when unavailable.",
+                "type": "string",
+                "nullable": true
               }
             },
             "required": [
@@ -171231,7 +171316,8 @@
               "matchResult",
               "flags",
               "chargedCostCenter",
-              "commitment"
+              "commitment",
+              "sellerName"
             ],
             "additionalProperties": false,
             "nullable": true
@@ -171375,10 +171461,13 @@
               },
               "matchResult": { "type": "string", "enum": ["MATCHED", "PRICE_QUANTITY_EXCEPTION"] },
               "flags": {
-                "maxItems": 3,
+                "maxItems": 4,
                 "type": "array",
-                "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] },
-                "description": "Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT."
+                "items": {
+                  "type": "string",
+                  "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT", "SELLER_NAME_DIFFERS"]
+                },
+                "description": "Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT, SELLER_NAME_DIFFERS."
               },
               "id": { "type": "string", "format": "uuid" },
               "state": { "type": "string", "enum": ["SUBMITTED", "CONFIRMED", "RETURNED"] },
@@ -171414,6 +171503,11 @@
               "provisioningTaskId": { "type": "string", "format": "uuid", "nullable": true },
               "seatPurchaseId": { "type": "string", "format": "uuid", "nullable": true },
               "licenseLotId": { "type": "string", "format": "uuid", "nullable": true },
+              "sellerName": {
+                "description": "Verified seller name read from the selected invoice file at submission time; null when unavailable.",
+                "type": "string",
+                "nullable": true
+              },
               "unitPriceOriginal": {
                 "type": "object",
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
@@ -171578,6 +171672,7 @@
               "provisioningTaskId",
               "seatPurchaseId",
               "licenseLotId",
+              "sellerName",
               "unitPriceOriginal",
               "deductibleTax",
               "nonDeductibleTax",
@@ -171691,7 +171786,8 @@
             },
             "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
             "additionalProperties": false
-          }
+          },
+          "documentIds": { "maxItems": 20, "type": "array", "items": { "type": "string", "format": "uuid" } }
         },
         "required": [
           "subscriptionId",
@@ -171901,7 +171997,8 @@
             },
             "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
             "additionalProperties": false
-          }
+          },
+          "documentIds": { "maxItems": 20, "type": "array", "items": { "type": "string", "format": "uuid" } }
         },
         "required": [
           "subscriptionId",
@@ -172107,7 +172204,8 @@
             },
             "required": ["currency", "rate", "rateDate", "source", "netOriginal"],
             "additionalProperties": false
-          }
+          },
+          "documentIds": { "maxItems": 20, "type": "array", "items": { "type": "string", "format": "uuid" } }
         },
         "required": [
           "licenseLotId",
@@ -172352,10 +172450,13 @@
                     },
                     "matchResult": { "type": "string", "enum": ["MATCHED", "PRICE_QUANTITY_EXCEPTION"] },
                     "flags": {
-                      "maxItems": 3,
+                      "maxItems": 4,
                       "type": "array",
-                      "items": { "type": "string", "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT"] },
-                      "description": "Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT."
+                      "items": {
+                        "type": "string",
+                        "enum": ["OVER_APPROVED", "OUTSIDE_TERM", "NO_EXPECTED_AMOUNT", "SELLER_NAME_DIFFERS"]
+                      },
+                      "description": "Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT, SELLER_NAME_DIFFERS."
                     },
                     "id": { "type": "string", "format": "uuid" },
                     "state": { "type": "string", "enum": ["SUBMITTED", "CONFIRMED", "RETURNED"] },

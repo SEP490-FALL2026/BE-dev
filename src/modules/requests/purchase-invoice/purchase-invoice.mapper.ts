@@ -71,6 +71,7 @@ export function toDetail(
     provisioningTaskId: row.provisioningTaskId,
     seatPurchaseId: row.seatPurchaseId,
     licenseLotId: row.licenseLotId,
+    sellerName: row.sellerName,
     unitPriceOriginal:
       row.unitPriceOriginalMinor !== null
         ? {
@@ -194,7 +195,7 @@ function mapExchangeBlock(
   };
 }
 
-export function toPreview(plan: PurchaseInvoicePlan): PurchaseInvoicePreviewWire {
+export function toPreview(plan: PurchaseInvoicePlan & { sellerName: string | null }): PurchaseInvoicePreviewWire {
   return {
     label: plan.period.label,
     servicePeriodMonth: monthOf(plan.serviceMonth),
@@ -206,6 +207,7 @@ export function toPreview(plan: PurchaseInvoicePlan): PurchaseInvoicePreviewWire
     commitment: plan.commitment
       ? { id: plan.commitment.id, remaining: dongView(plan.commitment.remainingMinor) }
       : null,
+    sellerName: plan.sellerName,
   };
 }
 

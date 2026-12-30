@@ -39,9 +39,19 @@ export class InvoiceReconciliationService {
     return this.evaluate(source, tx);
   }
 
+  async sellerNameOf(
+    documents: readonly { documentId: string; position: number }[],
+    tx?: DbTx,
+  ): Promise<string | null> {
+    if (!documents.length) return null;
+    const selected = await this.selectReading(documents, tx);
+    const seller = selected?.fields.fields.sellerName;
+    return seller?.status === 'VERIFIED' ? seller.value : null;
+  }
+
   private async evaluate(source: PurchaseInvoiceReconciliationSource, tx?: DbTx) {
-    const file = source.documents.length ? await this.readFile(source.documents, tx) : null;
-    const rows = reconciliationOf(source, file?.fields ?? null);
+    const file = source.documents.length ? await this.selectReading(source.documents, tx) : null;
+    const rows = reconciliationOf(source, file?.fields.fields ?? null);
     const fileSource = file && rows.some((row) => row.file !== null) ? file.providerMode : null;
     return purchaseInvoiceReconciliationSnapshotSchema.parse({
       rows,
@@ -50,7 +60,7 @@ export class InvoiceReconciliationService {
     });
   }
 
-  private async readFile(documents: { documentId: string; position: number }[], tx?: DbTx) {
+  private async selectReading(documents: readonly { documentId: string; position: number }[], tx?: DbTx) {
     const master = await this.parameters.getValue('AI_ENABLED', tx);
     const feature = await this.parameters.getValue('AI_FINANCE_RECONCILIATION_ENABLED', tx);
     if (master !== 'ON' || feature !== 'ON') return null;
@@ -67,7 +77,7 @@ export class InvoiceReconciliationService {
     const candidates = rows.filter((row) => row.documentId === selected.documentId);
     const reading = candidates.find((row) => row.providerMode === 'MODEL') ?? candidates[0];
     if (!reading) return null;
-    const fields = fieldsOf(reading)?.fields ?? null;
+    const fields = fieldsOf(reading) ?? null;
     return fields ? { fields, providerMode: reading.providerMode ?? null } : null;
   }
 }

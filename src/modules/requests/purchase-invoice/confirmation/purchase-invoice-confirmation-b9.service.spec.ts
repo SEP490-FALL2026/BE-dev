@@ -92,6 +92,7 @@ function makeRow(over: Partial<PurchaseInvoiceRow> = {}): PurchaseInvoiceRow {
     seatPurchaseId: null,
     subscriptionLineIds: [],
     licenseLotId: null,
+    sellerName: null,
     reconciliationSnapshot: null,
     reconciliationSnapshotAt: null,
     ...over,

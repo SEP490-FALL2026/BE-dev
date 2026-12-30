@@ -249,7 +249,7 @@ it('VD-64 reminds usable recorder and responsible IT once each, and skips a lock
   expect(await recipients(locked.link.seatPurchaseId)).toEqual([h.it1.employeeId]);
 });
 
-it('VD-65 returns the same eight preview fields for the recorder and the responsible IT Admin', async () => {
+it('VD-65 returns the same nine preview fields for the recorder and the responsible IT Admin', async () => {
   const { link, lineId } = await purchase();
   await h.ctx.sql.query('UPDATE subscription_lines SET monthly_unit_price_minor = 800000 WHERE id = $1', [lineId]);
   const input = { ...form(), ...link };
@@ -264,6 +264,7 @@ it('VD-65 returns the same eight preview fields for the recorder and the respons
     'matchResult',
     'periodCount',
     'periodIndex',
+    'sellerName',
     'servicePeriodMonth',
   ]);
 });

@@ -6,14 +6,17 @@ import { CatalogApi } from '../../catalog/public/catalog.api';
 import { DocumentAttachRefusedError } from '../../catalog/public/catalog.errors';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
+import type { InvoiceSellerNameHook } from '../public/requests.extension-points';
 import { PurchaseInvoiceRefusedError } from './purchase-invoice.errors';
 import { uniqueRefusalOf } from './submission/purchase-invoice-submission.policy';
 import type { PurchaseInvoiceFormInput, PurchaseInvoiceSubmitInput } from './purchase-invoice.dto';
 import { PurchaseInvoicePlanService } from './purchase-invoice-plan.service';
-import { PurchaseInvoiceRepo, type PurchaseInvoiceRow } from './purchase-invoice.repo';
-import type { PurchaseInvoicePlan, ResubmissionGrant } from './purchase-invoice.types';
+import { PurchaseInvoiceRepo, type NewPurchaseInvoice, type PurchaseInvoiceRow } from './purchase-invoice.repo';
+import type { PurchaseInvoiceMoney, PurchaseInvoicePlan, ResubmissionGrant } from './purchase-invoice.types';
 import { PurchaseInvoiceSubscriptionLinkService } from './subscription-link/purchase-invoice-subscription-link.service';
 import { InvoiceTaskReconcileService } from '../invoice-task/invoice-task-reconcile.service';
+import { sellerNameMatches } from './seller-name/purchase-invoice-seller-name.policy';
+import type { PurchaseInvoiceFlag } from './labels/purchase-invoice-labels.policy';
 
 /**
  * The IT Admin submits the invoice of a purchase and Finance is told (`PI-1`, `QĐ-111u`). The form is read against its request or subscription
@@ -46,16 +49,30 @@ export class PurchaseInvoiceSubmissionService {
     private readonly audit: AuditApi,
   ) {}
 
-  /** What the invoice would be, with nothing kept (the form without files). Throws PurchaseInvoiceRefusedError. */
-  async preview(actor: AuthenticatedPrincipal, form: PurchaseInvoiceFormInput): Promise<PurchaseInvoicePlan> {
+  /** What the invoice would be, with nothing kept. Throws PurchaseInvoiceRefusedError. */
+  async preview(
+    actor: AuthenticatedPrincipal,
+    form: PurchaseInvoiceFormInput,
+    sellerNames: InvoiceSellerNameHook,
+  ): Promise<PurchaseInvoicePlan & { sellerName: string | null }> {
+    const documentIds = form.documentIds ?? [];
+    if (documentIds.length > 0) {
+      this.assertUniqueDocumentIds(documentIds);
+      await this.assertPreviewDocuments(actor, documentIds);
+    }
     const plan = await this.plans.plan(actor, form);
     await this.plans.validateExchange(form);
-    return plan;
+    const { flags, sellerName } = await this.withSellerName(plan, documentIds, sellerNames);
+    return { ...plan, flags, sellerName };
   }
 
   /** Throws PurchaseInvoiceRefusedError (LINK_NOT_FOUND, REQUEST_NOT_PURCHASABLE, NO_VENDOR, NUMBER_TAKEN, DOCUMENT_INVALID) and the money errors. */
-  async submit(actor: AuthenticatedPrincipal, input: PurchaseInvoiceSubmitInput): Promise<PurchaseInvoiceRow> {
-    return this.runner.run((tx) => this.keep(tx, actor, input, null));
+  async submit(
+    actor: AuthenticatedPrincipal,
+    input: PurchaseInvoiceSubmitInput,
+    sellerNames: InvoiceSellerNameHook,
+  ): Promise<PurchaseInvoiceRow> {
+    return this.runner.run((tx) => this.keep(tx, actor, input, null, sellerNames));
   }
 
   /** A new submission of a returned invoice, for the same request or subscription. Throws PurchaseInvoiceRefusedError (NOT_FOUND, NOT_RETURNED, ALREADY_RESUBMITTED, …). */
@@ -63,6 +80,7 @@ export class PurchaseInvoiceSubmissionService {
     actor: AuthenticatedPrincipal,
     id: string,
     body: Omit<PurchaseInvoiceSubmitInput, 'link'>,
+    sellerNames: InvoiceSellerNameHook,
   ): Promise<PurchaseInvoiceRow> {
     return this.runner.run(async (tx) => {
       const old = await this.invoices.lock(tx, id);
@@ -88,13 +106,13 @@ export class PurchaseInvoiceSubmissionService {
 
       if (old.linkKind === 'SUBSCRIPTION' && old.seatPurchaseId !== null) {
         if (capacity === undefined) throw new Error('resubmission capacity missing');
-        return this.keep(tx, actor, { ...body, link }, old.id, {
+        return this.keep(tx, actor, { ...body, link }, old.id, sellerNames, {
           returnedInvoiceId: old.id,
           seatPurchaseId: old.seatPurchaseId,
           capacity,
         });
       }
-      return this.keep(tx, actor, { ...body, link }, old.id);
+      return this.keep(tx, actor, { ...body, link }, old.id, sellerNames);
     });
   }
 
@@ -103,11 +121,10 @@ export class PurchaseInvoiceSubmissionService {
     actor: AuthenticatedPrincipal,
     input: PurchaseInvoiceSubmitInput,
     resubmissionOfId: string | null,
+    sellerNames: InvoiceSellerNameHook,
     grant?: ResubmissionGrant,
   ): Promise<PurchaseInvoiceRow> {
-    if (new Set(input.documentIds).size !== input.documentIds.length) {
-      throw new PurchaseInvoiceRefusedError('DOCUMENT_INVALID', 'DUPLICATE');
-    }
+    this.assertUniqueDocumentIds(input.documentIds);
     this.assertResubmissionGrant(input.link.seatPurchaseId, resubmissionOfId, grant);
     const plan = await this.plans.plan(actor, input, tx, grant);
     const exchange = await this.plans.validateExchange(input, tx);
@@ -115,9 +132,76 @@ export class PurchaseInvoiceSubmissionService {
     if (await this.invoices.numberIsOpen(tx, plan.organizationId, plan.vendorId, input.vendorInvoiceNumber)) {
       throw new PurchaseInvoiceRefusedError('NUMBER_TAKEN');
     }
-    const row = await this.insert(tx, {
+    const seller = await this.withSellerName(plan, input.documentIds, sellerNames, tx);
+    const enrichedPlan: PurchaseInvoicePlan = { ...plan, flags: seller.flags };
+    const row = await this.insert(
+      tx,
+      this.newInvoiceData({ actor, input, plan: enrichedPlan, money, sellerName: seller.sellerName, resubmissionOfId }),
+    );
+    // The files are judged first: a file already attached to another invoice is refused here, not by the unique index of the link.
+    await this.attach(tx, actor, input.documentIds, row.id);
+    await this.invoices.linkDocuments(tx, row.id, input.documentIds);
+    if (exchange) {
+      await this.invoices.createExchangeRecord(tx, {
+        organizationId: plan.organizationId,
+        purchaseInvoiceId: row.id,
+        ...exchange,
+      });
+    }
+    await this.record(tx, actor, row, enrichedPlan);
+    await this.tellFinance(tx, row);
+    await this.invoiceTasks.afterInvoiceChanged(tx, row, actor);
+
+    return row;
+  }
+
+  private assertUniqueDocumentIds(documentIds: readonly string[]): void {
+    if (new Set(documentIds).size !== documentIds.length) {
+      throw new PurchaseInvoiceRefusedError('DOCUMENT_INVALID', 'DUPLICATE');
+    }
+  }
+
+  private async assertPreviewDocuments(actor: AuthenticatedPrincipal, documentIds: readonly string[]): Promise<void> {
+    try {
+      await this.catalog.assertPurchaseDocumentsAttachable(actor, documentIds);
+    } catch (error) {
+      if (error instanceof DocumentAttachRefusedError) {
+        throw new PurchaseInvoiceRefusedError('DOCUMENT_INVALID', error.problem);
+      }
+      throw error;
+    }
+  }
+
+  private async withSellerName(
+    plan: PurchaseInvoicePlan,
+    documentIds: readonly string[],
+    sellerNames: InvoiceSellerNameHook,
+    tx?: DbTx,
+  ): Promise<{ flags: PurchaseInvoiceFlag[]; sellerName: string | null }> {
+    if (documentIds.length === 0) return { flags: plan.flags, sellerName: null };
+    const documents = documentIds.map((documentId, index) => ({ documentId, position: index + 1 }));
+    const sellerName = await sellerNames.get().sellerNameOf(documents, tx);
+    if (sellerName === null) return { flags: plan.flags, sellerName: null };
+    const vendorName = await this.catalog.getVendorName(plan.vendorId, tx);
+    if (vendorName === null || sellerNameMatches(sellerName, vendorName)) {
+      return { flags: plan.flags, sellerName };
+    }
+    return { flags: [...plan.flags, 'SELLER_NAME_DIFFERS'], sellerName };
+  }
+
+  private newInvoiceData(args: {
+    actor: AuthenticatedPrincipal;
+    input: PurchaseInvoiceSubmitInput;
+    plan: PurchaseInvoicePlan;
+    money: PurchaseInvoiceMoney;
+    sellerName: string | null;
+    resubmissionOfId: string | null;
+  }): NewPurchaseInvoice {
+    const { actor, input, plan, money, sellerName, resubmissionOfId } = args;
+    return {
       organizationId: plan.organizationId,
       ...linkPersistenceFields(plan.link),
+      sellerName,
       vendorId: plan.vendorId,
       number: input.vendorInvoiceNumber,
       issuedOn: input.issuedOn,
@@ -142,22 +226,7 @@ export class PurchaseInvoiceSubmissionService {
       submittedByEmployeeId: actor.employeeId,
       submittedAt: new Date(),
       resubmissionOfId,
-    });
-    // The files are judged first: a file already attached to another invoice is refused here, not by the unique index of the link.
-    await this.attach(tx, actor, input.documentIds, row.id);
-    await this.invoices.linkDocuments(tx, row.id, input.documentIds);
-    if (exchange) {
-      await this.invoices.createExchangeRecord(tx, {
-        organizationId: plan.organizationId,
-        purchaseInvoiceId: row.id,
-        ...exchange,
-      });
-    }
-    await this.record(tx, actor, row, plan);
-    await this.tellFinance(tx, row);
-    await this.invoiceTasks.afterInvoiceChanged(tx, row, actor);
-
-    return row;
+    };
   }
 
   private assertResubmissionGrant(

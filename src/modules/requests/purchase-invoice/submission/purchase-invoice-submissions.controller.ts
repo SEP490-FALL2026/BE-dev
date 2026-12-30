@@ -5,6 +5,7 @@ import { ApiSuccessResponse } from '../../../../infrastructure/http/decorators/a
 import { RequireRoles } from '../../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
+import { InvoiceSellerNameHook } from '../../public/requests.extension-points';
 import {
   PurchaseInvoicePreviewResponseDto,
   PurchaseInvoiceResponseDto,
@@ -42,6 +43,7 @@ export class PurchaseInvoiceSubmissionsController {
   constructor(
     private readonly submissions: PurchaseInvoiceSubmissionService,
     private readonly queries: PurchaseInvoiceQueryService,
+    private readonly sellerNames: InvoiceSellerNameHook,
   ) {}
 
   private async runPreview(
@@ -50,7 +52,7 @@ export class PurchaseInvoiceSubmissionsController {
     link: PurchaseInvoiceLinkInput,
   ) {
     try {
-      return toPreview(await this.submissions.preview(actor, { ...fields, link }));
+      return toPreview(await this.submissions.preview(actor, { ...fields, link }, this.sellerNames));
     } catch (error) {
       throw toPurchaseInvoiceApiException(error);
     }
@@ -62,7 +64,7 @@ export class PurchaseInvoiceSubmissionsController {
     link: PurchaseInvoiceLinkInput,
   ) {
     try {
-      return await this.queries.detailOf(await this.submissions.submit(actor, { ...fields, link }));
+      return await this.queries.detailOf(await this.submissions.submit(actor, { ...fields, link }, this.sellerNames));
     } catch (error) {
       throw toPurchaseInvoiceApiException(error);
     }

@@ -7,6 +7,17 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { PurchaseInvoiceReconciliationSnapshot } from './requests-invoice-reconciliation.types';
 import type { TransferReleaseInput } from './requests.types';
 
+export interface InvoiceSellerNameProvider {
+  sellerNameOf(documents: readonly { documentId: string; position: number }[], tx?: DbTx): Promise<string | null>;
+}
+
+@Injectable()
+export class InvoiceSellerNameHook extends Hook<InvoiceSellerNameProvider> {
+  constructor() {
+    super('requests.purchase-invoice-seller-name');
+  }
+}
+
 export interface PurchaseInvoiceReconciliationSnapshotProvider {
   snapshotOf(tx: DbTx, invoiceId: string): Promise<PurchaseInvoiceReconciliationSnapshot>;
 }

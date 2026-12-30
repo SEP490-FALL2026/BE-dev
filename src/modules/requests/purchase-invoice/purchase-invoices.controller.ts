@@ -11,6 +11,7 @@ import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { InvoiceSellerNameHook } from '../public/requests.extension-points';
 import {
   PurchaseInvoiceIdParamDto,
   PurchaseInvoiceListQueryDto,
@@ -110,6 +111,7 @@ export class PurchaseInvoicesController {
     private readonly submissions: PurchaseInvoiceSubmissionService,
     private readonly queries: PurchaseInvoiceQueryService,
     private readonly missingPeriods: PurchaseInvoiceMissingPeriodsQueryService,
+    private readonly sellerNames: InvoiceSellerNameHook,
   ) {}
 
   @Post(':id/resubmission')
@@ -128,7 +130,7 @@ export class PurchaseInvoicesController {
     @Body() body: PurchaseInvoiceResubmitBodyDto,
   ) {
     try {
-      return await this.queries.detailOf(await this.submissions.resubmit(actor, params.id, body));
+      return await this.queries.detailOf(await this.submissions.resubmit(actor, params.id, body, this.sellerNames));
     } catch (error) {
       throw toPurchaseInvoiceApiException(error);
     }
