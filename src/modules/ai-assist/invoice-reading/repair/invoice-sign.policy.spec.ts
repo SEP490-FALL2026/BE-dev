@@ -232,4 +232,177 @@ describe('invoice INV-90 rule 5 parenthesized amounts (VD-5a..5z)', () => {
     expect(mapped.fields.total).toEqual({ value: null, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' });
     expect(mapped.signConflict).toBe(true);
   });
+
+  const makeRefundInvoice = (
+    wrap: (n: string) => string,
+    currency: string | null,
+    extraLines: string[] = [],
+  ): InvoiceParsedV2 => ({
+    sourceText: [
+      ...extraLines,
+      ...(currency ? [`Currency: ${currency}`] : []),
+      `Seat 2 ${wrap('30.00')} ${wrap('60.00')}`,
+      `Subtotal ${wrap('60.00')}`,
+      `Tax ${wrap('6.00')}`,
+      `Total ${wrap('66.00')}`,
+    ].join('\n'),
+    pageCount: 1,
+    textTruncated: false,
+    header: {
+      vendorInvoiceNumber: null,
+      issuedOn: null,
+      sellerName: null,
+      currency: toSpan(currency),
+      subtotal: toSpan('60.00'),
+      taxTotal: toSpan('6.00'),
+      total: toSpan('66.00'),
+    },
+    lines: [
+      {
+        description: toSpan('Seat'),
+        quantity: toSpan('2'),
+        unitPrice: toSpan('30.00'),
+        amount: toSpan('60.00'),
+        period: null,
+      },
+    ],
+  });
+
+  it.each<[string, (n: string) => string, string]>([
+    ['($60.00 USD)', (n) => `($${n} USD)`, 'USD'],
+    ['( 60.00 USD )', (n) => `( ${n} USD )`, 'USD'],
+    ['(US$60.00)', (n) => `(US$${n})`, 'USD'],
+    ['(¥60.00)', (n) => `(¥${n})`, 'JPY'],
+  ])('VD-S2a flags refund with currency symbol/ISO in parens as signConflict: %s', (_label, wrap, currency) => {
+    const mapped = mapInvoice(makeRefundInvoice(wrap, currency), 'en', '2026-12-15', 'PDF_TEXT');
+    const expected = { value: null, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' };
+    expect(mapped.lines[0].unitPrice).toEqual(expected);
+    expect(mapped.lines[0].amount).toEqual(expected);
+    expect(mapped.fields.subtotal).toEqual(expected);
+    expect(mapped.fields.taxTotal).toEqual(expected);
+    expect(mapped.fields.total).toEqual(expected);
+    expect(mapped.signConflict).toBe(true);
+  });
+
+  it.each<[string, (n: string) => string]>([
+    ['( 60.00 )', (n) => `( ${n} )`],
+    ['($ 60.00)', (n) => `($ ${n})`],
+  ])('VD-S2b applies rule 5 verbatim-safely when parens have spaces: %s', (_label, wrap) => {
+    const mapped = mapInvoice(makeRefundInvoice(wrap, 'USD'), 'en', '2026-12-15', 'PDF_TEXT');
+    expect(mapped.lines[0].unitPrice).toEqual({ value: '-30', status: 'VERIFIED' });
+    expect(mapped.lines[0].amount).toEqual({ value: '-60', status: 'VERIFIED' });
+    expect(mapped.fields.subtotal).toEqual({ value: '-60', status: 'VERIFIED' });
+    expect(mapped.fields.taxTotal).toEqual({ value: '-6', status: 'VERIFIED' });
+    expect(mapped.fields.total).toEqual({ value: '-66', status: 'VERIFIED' });
+    expect(mapped.signConflict).toBeUndefined();
+  });
+
+  it.each<string>([
+    'Địa chỉ: 12 Đường Láng, Hà Nội',
+    'Điều chỉnh giảm cho hóa đơn 00000123 ngày 01/12/2026',
+    'Mã số thuế: 0101243150 Điện thoại 02438123456',
+  ])('VD-S2c ignores Vietnamese letter đ inside words when checking positive money outside parens: %s', (line) => {
+    const mapped = mapInvoice(
+      makeRefundInvoice((n) => `(${n})`, 'USD', [line]),
+      'en',
+      '2026-12-15',
+      'PDF_TEXT',
+    );
+    expect(mapped.fields.subtotal).toEqual({ value: '-60', status: 'VERIFIED' });
+    expect(mapped.fields.taxTotal).toEqual({ value: '-6', status: 'VERIFIED' });
+    expect(mapped.fields.total).toEqual({ value: '-66', status: 'VERIFIED' });
+    expect(mapped.signConflict).toBeUndefined();
+  });
+
+  it('VD-S2d blocks all-negative rule 5 when integer foreign amounts have converted twins outside parens', () => {
+    const mapped = mapInvoice(
+      {
+        sourceText: [
+          'Mô tả SL Đơn giá (USD) Thành tiền (USD)',
+          'Zentrix Pro 2 50 100',
+          'Quy đổi (1.250.000) (2.500.000)',
+          'Cộng tiền hàng 100',
+          'Quy đổi (2.500.000)',
+          'Thuế GTGT 10% 10',
+          'Quy đổi (250.000)',
+          'Tổng cộng 110',
+          'Quy đổi (2.750.000)',
+        ].join('\n'),
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: toSpan('VND'),
+          subtotal: toSpan('2.500.000'),
+          taxTotal: toSpan('250.000'),
+          total: toSpan('2.750.000'),
+        },
+        lines: [
+          {
+            description: toSpan('Zentrix Pro'),
+            quantity: toSpan('2'),
+            unitPrice: toSpan('1.250.000'),
+            amount: toSpan('2.500.000'),
+            period: null,
+          },
+        ],
+      },
+      'vi',
+      '2026-12-15',
+      'PDF_TEXT',
+    );
+    const expected = { value: null, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' };
+    expect(mapped.fields.subtotal).toEqual(expected);
+    expect(mapped.fields.taxTotal).toEqual(expected);
+    expect(mapped.fields.total).toEqual(expected);
+    expect(mapped.signConflict).toBe(true);
+  });
+
+  it('VD-S2e blocks all-negative rule 5 when space-grouped JPY amounts have converted twins outside parens', () => {
+    const mapped = mapInvoice(
+      {
+        sourceText: [
+          'Mô tả SL Đơn giá (JPY) Thành tiền (JPY)',
+          'Zentrix Pro 2 5 000 10 000',
+          'Quy đổi (850.000) (1.700.000)',
+          'Cộng tiền hàng 10 000',
+          'Quy đổi (1.700.000)',
+          'Thuế GTGT 10% 1 000',
+          'Quy đổi (170.000)',
+          'Tổng cộng 11 000',
+          'Quy đổi (1.870.000)',
+        ].join('\n'),
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: toSpan('VND'),
+          subtotal: toSpan('1.700.000'),
+          taxTotal: toSpan('170.000'),
+          total: toSpan('1.870.000'),
+        },
+        lines: [
+          {
+            description: toSpan('Zentrix Pro'),
+            quantity: toSpan('2'),
+            unitPrice: toSpan('850.000'),
+            amount: toSpan('1.700.000'),
+            period: null,
+          },
+        ],
+      },
+      'vi',
+      '2026-12-15',
+      'PDF_TEXT',
+    );
+    const expected = { value: null, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' };
+    expect(mapped.fields.subtotal).toEqual(expected);
+    expect(mapped.fields.taxTotal).toEqual(expected);
+    expect(mapped.fields.total).toEqual(expected);
+    expect(mapped.signConflict).toBe(true);
+  });
 });

@@ -43,6 +43,31 @@ export function stripSign(raw: string): { unsigned: string; negative: boolean } 
   return { unsigned: trimmed, negative: false };
 }
 
+export function hasEquivalentNegative(
+  source: string,
+  unsigned: string,
+  symbols: Iterable<string>,
+  numberIndex?: NumberIndex,
+): boolean {
+  const tight = source
+    .replace(/\(\s+/gu, '(')
+    .replace(/\s+\)/gu, ')')
+    .replace(/\(([$€£₫đ]|vnđ)\s+(?=\d)/gu, '($1');
+  const hasTight = tight !== source;
+  return ['', ...symbols].some((symbol) =>
+    [
+      `-${symbol}${unsigned}`,
+      `\u2212${symbol}${unsigned}`,
+      `(${symbol}${unsigned})`,
+      ...(symbol ? [`(${unsigned}${symbol})`, `(${unsigned} ${symbol})`] : []),
+    ].some(
+      (form) =>
+        (numberIndex ? numberIndex.matchesOf(form).length > 0 : numberPattern(form).test(source)) ||
+        (hasTight && numberPattern(form).test(tight)),
+    ),
+  );
+}
+
 export function numberOf(value: string, locale: InvoiceLocale, allowNegative: boolean): string | null {
   const { unsigned, negative } = stripSign(value);
   if (negative && !allowNegative) return null;

@@ -12,7 +12,10 @@ const PCT_RE = /\d+(?:[.,]\d+)?\s*%/gu;
 const DATE_RE = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/gu;
 const MONEY_NUM_SHAPE_RE = /\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{2}(?!\d)/u;
 const RAW_MONEY_NUM_RE = /\d+(?:[.,]\d+)*/gu;
-const SYMBOL_AROUND_NUM = /[$€£₫đ]|vnđ|vnd/iu;
+const LEFT_CURRENCY_SYMBOL_RE = /(?:[$€£₫¥]|(?<!\p{L})(?:vnđ|vnd|đ))\s*$/iu;
+const RIGHT_CURRENCY_SYMBOL_RE = /^\s*(?:[$€£₫¥]|(?:vnđ|vnd|đ)(?!\p{L}))/iu;
+const SPACE_GROUP_SEP_RE = /^[\u0020\u00a0\u202f]$/u;
+const TARGET_AMOUNT_PATH_RE = /^(?:subtotal|total|lines\.\d+\.amount)$/u;
 const ISO_LOWER = new Set([...currencyCodes].map((c) => c.toLowerCase()));
 const LOWER_WORDS_RE = /\p{L}{2,}/gu;
 
@@ -130,13 +133,62 @@ function hasPositiveMoneyOutsideBrackets(sourceText: string): boolean {
       const start = match.index;
       const end = start + value.length;
       if (MONEY_NUM_SHAPE_RE.test(value)) return true;
-      const windowLeft = cleaned.slice(Math.max(0, start - 4), start);
-      const windowRight = cleaned.slice(end, Math.min(cleaned.length, end + 4));
-      if (SYMBOL_AROUND_NUM.test(windowLeft) || SYMBOL_AROUND_NUM.test(windowRight)) return true;
+      if (LEFT_CURRENCY_SYMBOL_RE.test(cleaned.slice(0, start)) || RIGHT_CURRENCY_SYMBOL_RE.test(cleaned.slice(end))) {
+        return true;
+      }
       if (hasStandaloneIsoNearby(cleaned, start, end)) return true;
     }
   }
   return false;
+}
+
+function addPositiveCount(counts: Map<string, number>, digits: string): void {
+  const key = new Prisma.Decimal(digits).toString();
+  if (key !== '0') counts.set(key, (counts.get(key) ?? 0) + 1);
+}
+
+function extractOutsidePositiveCounts(sourceText: string): Map<string, number> {
+  const counts = new Map<string, number>();
+  const outside = sourceText.replace(PAREN_GROUP_RE, ' ').replace(DATE_RE, ' ').replace(PCT_RE, ' ');
+  for (const line of outside.split(/\r?\n/u)) {
+    const tokens = [...line.matchAll(/\d+/gu)].map((m) => ({
+      raw: m[0],
+      start: m.index,
+      end: m.index + m[0].length,
+    }));
+    for (let i = 0; i < tokens.length; i += 1) {
+      addPositiveCount(counts, tokens[i].raw);
+      if (tokens[i].raw.length > 3) continue;
+      let grouped = tokens[i].raw;
+      for (let j = i + 1; j < tokens.length; j += 1) {
+        if (tokens[j].raw.length !== 3 || !SPACE_GROUP_SEP_RE.test(line.slice(tokens[j - 1].end, tokens[j].start))) {
+          break;
+        }
+        grouped += tokens[j].raw;
+        addPositiveCount(counts, grouped);
+      }
+    }
+  }
+  return counts;
+}
+
+function hasConvertedTwin(sourceText: string, amounts: readonly Prisma.Decimal[]): boolean {
+  if (amounts.length === 0) return false;
+  const counts = extractOutsidePositiveCounts(sourceText);
+  if (counts.size === 0) return false;
+  const need = new Map<string, number>();
+  for (const amount of amounts) {
+    const key = amount.abs().toString();
+    need.set(key, (need.get(key) ?? 0) + 1);
+  }
+  const values = [...need.keys()].map((v) => new Prisma.Decimal(v));
+  const first = values[0];
+  return [...counts.keys()].some((n) =>
+    values.every((v) => {
+      const twin = v.times(n).div(first).toDecimalPlaces(6);
+      return (counts.get(twin.toString()) ?? 0) >= (need.get(v.toString()) ?? 0);
+    }),
+  );
 }
 
 function linesMatchSubtotal(
@@ -232,10 +284,13 @@ export function repairParenthesizedAmounts(
   if (!isClosedSystem(parsed, collected.trialValues, readMoney)) return false;
 
   const nonZero = [...collected.trialValues.values()].filter((v) => !v.isZero());
+  const targetAmounts = [...collected.trialValues.entries()]
+    .filter(([path, value]) => !value.isZero() && TARGET_AMOUNT_PATH_RE.test(path))
+    .map(([, value]) => value);
   if (
     nonZero.length > 0 &&
     nonZero.every((v) => v.isNegative()) &&
-    hasPositiveMoneyOutsideBrackets(parsed.sourceText)
+    (hasPositiveMoneyOutsideBrackets(parsed.sourceText) || hasConvertedTwin(parsed.sourceText, targetAmounts))
   ) {
     return false;
   }

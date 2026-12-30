@@ -20,6 +20,7 @@ import {
   totalMismatch,
 } from './invoice-money-role.policy';
 import {
+  hasEquivalentNegative,
   numberIndexOf,
   numberOf,
   numberPattern,
@@ -119,14 +120,7 @@ export function spanToValue(
     kind === 'number' &&
     allowNegative &&
     negative &&
-    ['', ...currencySymbols.keys()].some((symbol) =>
-      [
-        `-${symbol}${unsigned}`,
-        `\u2212${symbol}${unsigned}`,
-        `(${symbol}${unsigned})`,
-        ...(symbol ? [`(${unsigned}${symbol})`, `(${unsigned} ${symbol})`] : []),
-      ].some((form) => (numberIndex ? numberIndex.matchesOf(form).length > 0 : numberPattern(form).test(source))),
-    );
+    hasEquivalentNegative(source, unsigned, currencySymbols.keys(), numberIndex);
   const verbatim = isVerbatimSpan(kind, text, source, numberIndex);
   if (text === '' || (!verbatim && !equivalentNegative)) return checkOf('NOT_VERBATIM');
   const value = parse(text, kind, locale, sourceText, vndAmount, allowNegative);

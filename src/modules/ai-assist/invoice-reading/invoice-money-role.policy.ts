@@ -7,23 +7,30 @@ const SIGN_STRIP_TAIL = /(?:\s|đ|₫|vnđ|vnd|\$|€)+$/gu;
 const PAREN_OPEN_TAIL = /\((?:\s|đ|₫|vnđ|vnd|\$|€)*$/u;
 const PAREN_CLOSE_HEAD = /^(?:\s|đ|₫|vnđ|vnd|\$|€)*\)/u;
 const ISO_CODES = new Set(Intl.supportedValuesOf('currency'));
-const PAREN_ISO_OPEN = /\((?:\s*([A-Z]{3})\s+)?$/u;
-const PAREN_ISO_CLOSE = /^(?:\s*([A-Z]{3}))?\s*\)/u;
+const PAREN_DECORATOR_OPEN = /\(([^()\d]*)$/u;
+const PAREN_DECORATOR_CLOSE = /^([^()\d]*)\)/u;
+const PAREN_CURRENCY_SYMBOL_RE = /US\$|[$€£₫¥]/gu;
 const SIGN_WINDOW = 64;
 
 function isAllInIsoParens(text: string, sourceText: string, numberIndex?: NumberIndex): boolean {
-  const raw = sourceText.normalize('NFKC');
+  const raw = sourceText
+    .normalize('NFKC')
+    .replace(/[\uFE00-\uFE0F]/gu, '')
+    .replace(/\p{Cf}/gu, ' ')
+    .replace(/\s+/gu, ' ');
   const folded = fold(raw, true);
   if (raw.length !== folded.length) return false;
   const matches = (numberIndex ?? numberIndexOf(sourceText)).matchesOf(text);
   if (matches.length === 0) return false;
   return matches.every((match) => {
     const end = match.index + match.length;
-    const open = PAREN_ISO_OPEN.exec(raw.slice(Math.max(0, match.index - SIGN_WINDOW), match.index));
-    const close = PAREN_ISO_CLOSE.exec(raw.slice(end, Math.min(raw.length, end + SIGN_WINDOW)));
+    const open = PAREN_DECORATOR_OPEN.exec(raw.slice(Math.max(0, match.index - SIGN_WINDOW), match.index));
+    const close = PAREN_DECORATOR_CLOSE.exec(raw.slice(end, Math.min(raw.length, end + SIGN_WINDOW)));
     if (!open || !close) return false;
-    const code = open[1] ?? close[1];
-    return code !== undefined && ISO_CODES.has(code) && !(open[1] && close[1]);
+    const around = `${open[1]} ${close[1]}`;
+    if (around.trim() === '') return false;
+    const tokens = around.replace(PAREN_CURRENCY_SYMBOL_RE, ' ').trim().split(/\s+/u).filter(Boolean);
+    return tokens.length === 0 || (tokens.length === 1 && ISO_CODES.has(tokens[0]));
   });
 }
 
