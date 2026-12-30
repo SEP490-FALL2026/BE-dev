@@ -13,12 +13,17 @@ on:
         required: false
         default: dev
         type: string
+      rollover_probes_only:
+        description: Run only the #141 monetary regression probes
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   integration:
+    if: ${{ !inputs.rollover_probes_only }}
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     strategy:
@@ -65,12 +70,22 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2027-01-02 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run every integration suite (parallel files)
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
           TEST_CLI_RUNTIME: dist
         run: pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
 
       - name: Keep test timings
         if: always()
@@ -81,6 +96,7 @@ jobs:
           if-no-files-found: ignore
 
   integration-inband:
+    if: ${{ !inputs.rollover_probes_only }}
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
@@ -106,6 +122,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2027-01-02 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run integration tests that bound wall-clock time (in band)
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
@@ -125,6 +147,10 @@ jobs:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:e2e
 
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
+
       - name: Keep test timings
         if: always()
         uses: actions/upload-artifact@v4
@@ -134,6 +160,7 @@ jobs:
           if-no-files-found: ignore
 
   integration-release-clock:
+    if: ${{ !inputs.rollover_probes_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 50
     services:
@@ -183,6 +210,7 @@ jobs:
           if-no-files-found: ignore
 
   flows:
+    if: ${{ !inputs.rollover_probes_only }}
     runs-on: ubuntu-latest
     # The five main flows through the real API on the demo dataset (`pnpm test:flows`): about 1 min 40 s on a development machine, with
     # the migration of one template and the seed through the routes inside it. A 2 vCPU runner is slower; 20 minutes until real runs give
@@ -247,7 +275,24 @@ jobs:
           container: ${{ job.services.postgres.id }}
 
       # Some probes of a mutant are integration suites.
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2027-01-02 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run targeted mutation tests
+        if: ${{ !inputs.rollover_probes_only }}
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:mutation
+
+      - name: Prove the #141 monetary regressions are detected
+        if: inputs.rollover_probes_only
+        env:
+          TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
+        run: node test/config/run-january-mutations.mjs
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock

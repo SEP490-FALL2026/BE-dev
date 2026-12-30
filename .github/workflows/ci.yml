@@ -1,4 +1,5 @@
 name: Backend CI
+run-name: Backend CI at ${{ inputs.clock_date }} 05:00 UTC
 
 # Test tiers (docs/workspace/items/be-test-architecture-redesign/spec.md, OD-T2, OD-T5):
 # - quality: rules, format, lint, typecheck, unit, static gates, architecture, build, schema drift, OpenAPI, audit.
@@ -52,6 +53,12 @@ on:
     branches: [main, dev]
     paths: *watched
   workflow_dispatch:
+    inputs:
+      clock_date:
+        description: UTC date for the full rollover verification
+        type: choice
+        required: true
+        options: ['2027-01-02', '2027-01-29']
 
 permissions:
   contents: read
@@ -141,10 +148,20 @@ jobs:
       - name: Set up the backend
         uses: ./.github/actions/setup
 
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '${{ inputs.clock_date }} 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run local quality gate
         env:
           NODE_OPTIONS: --max-old-space-size=6144
         run: pnpm check
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
 
       - name: Verify targeted mutation anchors
         run: node --test scripts/verify/targeted-mutation.test.mjs
@@ -215,8 +232,17 @@ jobs:
       - name: Set up the backend
         uses: ./.github/actions/setup
 
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '${{ inputs.clock_date }} 05:00:00'
+
       - name: Run HTTP contract tests
         run: pnpm test:http --maxWorkers=2
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
 
       - name: Keep test timings
         if: always()
@@ -263,6 +289,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '${{ inputs.clock_date }} 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run integration tests (parallel files)
         env:
           PATHS: ${{ needs.select.outputs.paths }}
@@ -271,6 +303,10 @@ jobs:
           TEST_CLI_RUNTIME: dist
         run: |
           if [ "$PATHS" = "ALL" ]; then pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests; else pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests $PATHS; fi
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
 
       - name: Keep test timings
         if: always()
@@ -307,6 +343,12 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '${{ inputs.clock_date }} 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       # The same modules' *.timing-spec.ts: their wall-clock bounds hold only with no other file running.
       - name: Run integration tests that bound wall-clock time (in band)
         if: needs.select.outputs.timing == 'TIMING'
@@ -326,6 +368,10 @@ jobs:
           # H7: the role-separation suites play the cluster administrator of the disposable service container only.
           TEST_DATABASE_BOOTSTRAP_URL: postgresql://ci_bootstrap:ci-bootstrap-only@127.0.0.1:5432/postgres
         run: pnpm test:integration:serial
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
 
       - name: Keep test timings
         if: always()
@@ -403,10 +449,20 @@ jobs:
         with:
           container: ${{ job.services.postgres.id }}
 
+      - name: Set the 2027 verification clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '${{ inputs.clock_date }} 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
       - name: Run end-to-end smoke journeys
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:e2e
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
 
   deploy:
     name: Deploy to VPS
