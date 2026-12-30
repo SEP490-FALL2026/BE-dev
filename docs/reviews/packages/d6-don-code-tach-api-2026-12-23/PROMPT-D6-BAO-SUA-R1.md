@@ -10,7 +10,7 @@
 
 | Đợt | Việc | Nhánh, tách từ | Gộp vào |
 | --- | --- | --- | --- |
-| 1 | 1 → 5 | `fix/d6-bao-r1`, `origin/int/d6-dev` | `int/d6-dev`, rồi đưa `int/d6-dev` sang `int/d6` |
+| 1 | 1 → 5e | `fix/d6-bao-r1`, `origin/int/d6-dev` | `int/d6-dev`, rồi đưa `int/d6-dev` sang `int/d6` |
 | 2 | 6, 7 | `fix/d6-bao-r1-api`, `origin/int/d6` sau đợt 1 | `int/d6` |
 
 - Mỗi việc một commit, test đỏ đúng lý do trước khi sửa. CI đủ xanh đúng SHA cuối ⟹ tự gộp bằng `git merge --no-ff`, push, rồi chạy nightly trên nhánh gộp.
@@ -87,6 +87,14 @@ Năm đột biến sau đang **sống**, xong phải đỏ:
 
 **5d. Ghi GAP bù.** Lượt quét nay tự gia hạn cả thuê bao trả tháng có ngày kết thúc **đã qua** (`sweepAdjustmentOf`), SPEC không nhắc. Giữ hành vi. Thêm test: thuê bao trễ ba tháng ⟹ nêu rõ sau mấy lượt quét thì tới kỳ hiện tại, không kỳ nào trùng hay hở. Khác kỳ vọng đó ⟹ GAP, dừng.
 
+**5e. Đủ ví dụ và đột biến của SPEC.** Điều phối đã so mọi mã trong bảng VD, MUT của mười SPEC Đợt 6 với test và PROGRESS. Phần của bạn còn:
+
+- **Thiếu test thật:** `VD-G5g` (chuỗi cách quãng: `A` hết 30/11, `S` từ 01/01 nối `A`, hoàn tất thu hồi 05/12 ⟹ `S` hủy, `A` không đổi, `endedOn` 05/12). Mức integration như SPEC; `revocation-ending.policy.spec.ts` chỉ có ca không có quyền cũ.
+- **Có test nhưng tên thiếu mã, chỉ thêm mã:** `VD-F4b` (`budget-commitments.http-spec.ts`), `VD-F10`, `VD-G8c` (nằm trong ca VD-G8). Ở đợt 2: `VD-9b`, `VD-12c`, `VD-14c`, `VD-21` (`subscription-renewals.http-spec.ts`, hai ca gửi số 0), `VD-23`, `VD-28`. Không tìm thấy ca nào khớp đúng dòng SPEC thì viết mới.
+- **Đột biến chưa có kết quả trong PROGRESS**, chạy đủ mọi vế rồi ghi dòng đỏ thật: `MUT-F2b`, `F4`, `F6`, `F6b`, `F8`, `F9`, `F9b`, `F10`, `F10b`, `F14` → `F14g`; đợt 2: `MUT-1b`, `2b`, `6c` → `6e`, `7b` → `7e`. Đột biến còn sống ⟹ thêm test tới khi đỏ.
+- **`VD-25`:** ghi run nightly `seed-rerun` của SHA cuối `int/d6`.
+- **FE-HANDOFF:** thêm lý do `ROLE_RIGHT_ENDED` của `D30-1`; sửa dòng `lateGrantCarries` theo `D30-4`.
+
 ### 6. Hủy thuê bao nhiều gói: thêm test (C3)
 
 `PROGRESS-D6-C` ghi VD-20b → 20f đã có, thực tế chỉ có 20e, 20f. Điều phối bỏ hẳn phép kiểm quá hạn trong `checkLineCancellation` mà test vẫn xanh. Viết VD-20b, 20c (cả hai vế), 20d qua route `cancellations`, sửa lại PROGRESS. Bỏ phép kiểm đó ⟹ VD-20d phải đỏ.
@@ -105,7 +113,7 @@ Không mở PR, không gộp vào `dev`, `main`, không deploy, không vào VPS,
 
 ## Báo xong
 
-Một tin cho Owner: SHA cuối của `int/d6-dev`, `int/d6`; run ID CI và nightly **đúng từng SHA, đã xong**, không báo khi còn đang chạy; bảng việc 1 → 7 kèm test; đột biến kèm dòng đỏ thật; kỳ vọng cũ đã đổi; bảng GAP; phần chưa kiểm. Ghi vào `PROGRESS-D6-SUA-BAO.md`.
+Một tin cho Owner: SHA cuối của `int/d6-dev`, `int/d6`; run ID CI và nightly **đúng từng SHA, đã xong**, không báo khi còn đang chạy; bảng việc 1 → 7 kèm test; bảng 5e đủ từng mã; đột biến kèm dòng đỏ thật; kỳ vọng cũ đã đổi; bảng GAP; phần chưa kiểm. Ghi vào `PROGRESS-D6-SUA-BAO.md`.
 
 ## Luật cứng
 
