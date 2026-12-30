@@ -1,10 +1,10 @@
 # PROMPT BẢO — Đợt 6, sửa sau review (30/12/2026)
 
-**Kết quả review:** G1, F3, A, D1, D5, E1, I1, I3, L, #141 và phần gộp 5B **đạt**, không sửa. Còn một lỗi tiền phải sửa, ba lỗi nhỏ hơn, các test còn thiếu, và E2 phải đưa lên trên mã mới nhất.
+**Kết quả review:** G1, F3, A, D1, D5, E1, I1, I3, L, #141 và phần gộp 5B **đạt**, không sửa. Còn một lỗi tiền phải sửa, ba lỗi nhỏ hơn và các test còn thiếu.
 
-**Đọc trước**, trong `docs/reviews/packages/d6-don-code-tach-api-2026-12-23/`: `SPEC-D6-F.md` mục F7, F9, F14 và bảng VD; `SPEC-D6-G.md` mục 2, G3; `SPEC-D6.md` mục C3, D2; `PLAN-D6-E.md` mục 6. Báo cáo review và test tái hiện nằm ở `review/` cùng thư mục khi PR tài liệu ngày 30/12 đã vào `dev`; chưa có thì bảng dưới đã đủ để làm.
+**Đọc trước**, trong `docs/reviews/packages/d6-don-code-tach-api-2026-12-23/`: `SPEC-D6-F.md` mục F7, F9, F14 và bảng VD; `SPEC-D6-G.md` mục 2, G3; `SPEC-D6.md` mục C3, D2. Báo cáo review và test tái hiện nằm ở `review/` cùng thư mục khi PR tài liệu ngày 30/12 đã vào `dev`; chưa có thì bảng dưới đã đủ để làm.
 
-**Skill (đọc `SKILL.md` trước):** `systematic-debugging`, `test-driven-development`, `security-and-hardening`, `doubt-driven-development`, `create-migration` (việc 8), `verification-before-completion`. Không có đúng tên thì dùng skill tương đương.
+**Skill (đọc `SKILL.md` trước):** `systematic-debugging`, `test-driven-development`, `security-and-hardening`, `doubt-driven-development`, `verification-before-completion`. Không có đúng tên thì dùng skill tương đương.
 
 ## Nhánh và thứ tự
 
@@ -12,11 +12,10 @@
 | --- | --- | --- | --- |
 | 1 | 1 → 5 | `fix/d6-bao-r1`, `origin/int/d6-dev` | `int/d6-dev`, rồi đưa `int/d6-dev` sang `int/d6` |
 | 2 | 6, 7 | `fix/d6-bao-r1-api`, `origin/int/d6` sau đợt 1 | `int/d6` |
-| 3 | 8 | `chore/d6-e2-retired-values` có sẵn | **không gộp vào đâu** |
 
 - Mỗi việc một commit, test đỏ đúng lý do trước khi sửa. CI đủ xanh đúng SHA cuối ⟹ tự gộp bằng `git merge --no-ff`, push, rồi chạy nightly trên nhánh gộp.
 - Neon cũng gộp vào `int/d6` (nâng loại ghế, tên hãng trên hóa đơn): `git fetch` ngay trước mỗi lần gộp. SHA đổi thì gộp lại và chạy lại CI.
-- Đợt 3 chỉ bắt đầu khi `int/d6` đã có migration `20261231040000_seat_purchase_replaces_line` của Neon.
+- **E2 không nằm trong lượt này.** Điều phối giao riêng sau khi cả Đợt 6 đã review đạt và gộp xong; giữ nguyên nhánh `chore/d6-e2-retired-values`, không sửa.
 
 ## Việc
 
@@ -98,18 +97,6 @@ Năm đột biến sau đang **sống**, xong phải đỏ:
 - **NEW-05 chưa làm:** xóa `FLOWS-V4-REPORT.md`; `docs/guides/quy-trinh-code-ai.md` ghi đúng vai hiện nay.
 - Sửa chú thích còn nói _case B_: `git grep -n "case B" -- src`.
 
-### 8. Đưa E2 lên mã mới nhất
-
-Git báo không xung đột, nhưng có hai chỗ hỏng mà git không thấy:
-
-1. Gộp `origin/int/d6` mới nhất vào nhánh E2.
-2. **Đổi mốc migration** `20261231021000_d6_drop_retired_enum_values` sang sau migration lớn nhất đang có ở `int/d6`; giữ hậu tố, không đổi SQL. Đang để trước hai migration của Neon nên khi phát hành sẽ chạy sai thứ tự.
-3. **VD-M1m** (`purchase-invoice-m1.integration-spec.ts`) ghi thẳng `billing_cycle = 'QUARTERLY'`, giá trị E2 bỏ ⟹ lỗi `22P02`. Trên nhánh E2: bỏ ca này và kiểu `QUARTERLY` trong tệp, ghi lý do _E2 bỏ chu kỳ quý, VPS có 0 dòng_. Trên `int/d6` giữ nguyên.
-4. Đối chiếu lại bảng đối tượng ở PLAN-D6-E mục 6 với DB đã chạy hết `int/d6`.
-5. VD-E2d thêm hai lệnh ghi chạm `workspace_emergency_seats_before_insert` và `plan_terms_fit_plan`; bỏ phần tạo lại từng hàm thì test phải đỏ.
-6. `docs/` của gói: ghi cách gỡ khi migration bị khóa chờ (chạy lại báo `P3009` ⟹ `prisma migrate resolve --rolled-back`, rồi deploy lại).
-7. CI đủ và nightly đúng SHA cuối.
-
 **Việc nhỏ, làm kèm đợt 2:** thêm ca _sai route thu hồi và thiếu tệp ⟹ mã lỗi của route_; `usage-rules-seat.service.ts` đọc lại mọi seat của ứng dụng cho từng seat ⟹ tính một lần cho mỗi ứng dụng, kết quả không đổi.
 
 ## An toàn
@@ -118,7 +105,7 @@ Không mở PR, không gộp vào `dev`, `main`, không deploy, không vào VPS,
 
 ## Báo xong
 
-Một tin cho Owner: SHA cuối của `int/d6-dev`, `int/d6`, `chore/d6-e2-retired-values`; run ID CI và nightly **đúng từng SHA, đã xong**, không báo khi còn đang chạy; bảng việc 1 → 8 kèm test; đột biến kèm dòng đỏ thật; kỳ vọng cũ đã đổi; bảng GAP; phần chưa kiểm. Ghi vào `PROGRESS-D6-SUA-BAO.md`.
+Một tin cho Owner: SHA cuối của `int/d6-dev`, `int/d6`; run ID CI và nightly **đúng từng SHA, đã xong**, không báo khi còn đang chạy; bảng việc 1 → 7 kèm test; đột biến kèm dòng đỏ thật; kỳ vọng cũ đã đổi; bảng GAP; phần chưa kiểm. Ghi vào `PROGRESS-D6-SUA-BAO.md`.
 
 ## Luật cứng
 
