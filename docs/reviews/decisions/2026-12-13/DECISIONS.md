@@ -685,5 +685,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D30-9 | Đợt 7, thứ tự làm (sửa `D27-12`) | **Soạn PLAN phần seed ngay** trong lúc chờ ba chat Đợt 6; phần B (CI nhanh hơn) làm sau buổi bảo vệ |
 | D30-10 | Luật review có áp cho subagent không | **Áp như nhau** cho chat chính và mọi subagent: đủ bước và checklist, kèm sổ tệp đã đọc; chat chính vẫn tự đọc trọn mã tiền, quyền, thu hồi, khóa DB, migration (`AGENTS.md` bước 6f). Lượt review sửa Đợt 6 ngày 30/12 được dùng tối đa **ba** subagent Opus |
 | D30-11 | Tài liệu tách nhiều PR khó theo dõi | **Gom một PR** cho mỗi chat điều phối: SPEC, PLAN, prompt, báo cáo review, quyết định. PR mã vẫn tách riêng |
+| D30-12 | GAP-B1: thuê bao trả tháng, tự gia hạn, trễ quá 60 ngày thì đứng yên | **Bỏ giới hạn 60 ngày** cho thuê bao trả tháng tự gia hạn; mỗi lượt quét bắt kịp một kỳ. Thuê bao năm và thuê bao không tự gia hạn giữ 60 ngày |
+| D30-13 | GAP-B2: Request tiếp tục cho quyền theo vai | **Giữ `QĐ-126h`**: người còn vai nhận 422 `REQUEST_PARTY.INELIGIBLE`, người thôi vai nhận 409 (`D30-1`). Sửa VD-S5c từ 201 thành 422. IT cấp quyền theo vai thì để trống ngày hết |
+| D30-14 | Chặn câu chèn lệnh có dấu `;` (siết `D30-3`) | Chỉ xóa khi vế sau **chỉ** gồm một giá trị nội bộ, như khoản 6 mục 3.6 |
+| D30-15 | H2: đuôi pháp nhân khi so tên hãng | **Thêm** `corporation`, `incorporated`, `limited`, `company`, `joint stock company`, `jsc`, `pty`, `pbc`, `plc`, `trách nhiệm hữu hạn`, `một thành viên`, `mtv` |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

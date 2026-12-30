@@ -1,6 +1,6 @@
 # SPEC — Hóa đơn AI đạt 90 %: bảy luật ở máy chủ
 
-- **Bản:** 1.3 (29/12/2026): luật 5 chỉ đổi dấu khi không còn dấu hiệu nào của số tiền dương, theo ba lượt soát [ARA egm/03](../ai-phan-tich-v5-2026-12-24/egm/03-AI-ready-29-12-opus-2026-12-29.md), [egm/04](../ai-phan-tich-v5-2026-12-24/egm/04-AI-ready-confirm-opus-2026-12-29.md), [egm/05](../ai-phan-tich-v5-2026-12-24/egm/05-AI-ready-confirm-3-opus-2026-12-29.md). Bản 1.0 biến hóa đơn ngoại tệ có số quy đổi thành số âm `VERIFIED`; bản 1.1 đoán số quy đổi nên có ca đọc khoản giảm thành số dương. Chấm lại: điểm ở mục 1 không đổi. Bản 1.0 qua ba lượt soát, readiness **đạt** ([egm/03](egm/03-readiness-0.4-opus-2026-12-29.md); điểm còn lại đã sửa và chạy lại). Mã đối chiếu: `origin/dev` `80d0bea44`. Đi cùng [PLAN-INV-90](PLAN-INV-90.md) và dữ liệu test [VD-INV-90.json](VD-INV-90.json).
+- **Bản:** 1.4 (30/12/2026): luật 5 thêm _chỗ in sạch_, bản quy đổi so có sai số. Bản 1.3 (29/12/2026): luật 5 chỉ đổi dấu khi không còn dấu hiệu nào của số tiền dương, theo ba lượt soát [ARA egm/03](../ai-phan-tich-v5-2026-12-24/egm/03-AI-ready-29-12-opus-2026-12-29.md), [egm/04](../ai-phan-tich-v5-2026-12-24/egm/04-AI-ready-confirm-opus-2026-12-29.md), [egm/05](../ai-phan-tich-v5-2026-12-24/egm/05-AI-ready-confirm-3-opus-2026-12-29.md). Bản 1.0 biến hóa đơn ngoại tệ có số quy đổi thành số âm `VERIFIED`; bản 1.1 đoán số quy đổi nên có ca đọc khoản giảm thành số dương. Chấm lại: điểm ở mục 1 không đổi. Bản 1.0 qua ba lượt soát, readiness **đạt** ([egm/03](egm/03-readiness-0.4-opus-2026-12-29.md); điểm còn lại đã sửa và chạy lại). Mã đối chiếu: `origin/dev` `80d0bea44`. Đi cùng [PLAN-INV-90](PLAN-INV-90.md) và dữ liệu test [VD-INV-90.json](VD-INV-90.json).
 - **Khác 0.2:** siết cả sáu luật theo hai lượt soát [egm/01](egm/01-egm-7-vai-0.2-opus-2026-12-29.md), [egm/02](egm/02-readiness-0.3-opus-2026-12-29.md). Điểm giảm từ 94,4 xuống 93,7 %, đổi lại các hóa đơn thường gặp ngoài bộ mẫu không bị sửa sai. Thêm luật 7: một nhánh của Gói 4 chưa từng chạy.
 - **Quyết định:** `D29-15`, `D21-5`, `D22-1` (sửa giá trị khi có bằng chứng cấu trúc, để `NEEDS_CHECK`; không chắc thì chỉ hạ), `D22-2` (đạt riêng từng tầng), `D24-36` (không vá thêm danh sách từ). Cổng và tên các bộ: [SPEC-G4](../ai-fix-2026-12-18/SPEC-G4.md) §0, §1.1.
 - **Phạm vi:** `src/modules/ai-assist/invoice-reading/`. **Không** đổi prompt, model, hợp đồng API, DB. **Không** gọi AI để làm và để chấm hai bộ đã lộ.
@@ -64,6 +64,8 @@ Luật 1 → 5 chạy trong `repairInvoice`, **sau** các bước sửa của G�
    - Áp rồi thì các ô vừa sửa không còn làm bật `signConflict`; số khác in cả trong lẫn ngoài ngoặc vẫn bật như nay. Tổng không dương ⟹ không điền tiền: lý do `CREDIT_NOTE`, hoặc `EXCHANGE_RATE_MISSING` khi ngoại tệ chưa có tỷ giá.
    - **Mức tin: `VERIFIED`** (`D29-17`), vẫn ghi `repairs`.
    - Đọc số theo đúng cách đọc tiền của lượt đang chạy, kể cả VND có dấu chấm hàng nghìn.
+   - **Không bao giờ báo dương khi chưa có chỗ in nào sạch (30/12/2026).** Một chỗ in là _sạch_ khi số không nằm một mình trong ngoặc (trong ngoặc không có số nào khác, bất kể chữ hay ký hiệu đi kèm là gì) và ngay trước nó, bỏ qua khoảng trắng và tối đa một ký hiệu hoặc mã tiền, không có dấu gạch nào (`\p{Pd}` hoặc `−`). Gạch hoặc chữ `CR` in liền ngay sau số (_60.00-_, _60.00 CR_) và số một mình trong ngoặc vuông cũng là không sạch. Mọi chỗ in đều không sạch và luật 5 không đổi được dấu ⟹ ô trống, `signConflict`, không điền tiền. Luật này xét **hình dạng**, không dùng danh sách ký hiệu tiền. Ô gạch của bảng (VD-K6) như nay.
+   - **Bản quy đổi (30/12/2026):** so có sai số, vì số quy đổi luôn được làm tròn: lệch không quá một đơn vị nhỏ nhất của ô hoặc 0,05 %, lấy số lớn hơn. Tổng và thành tiền của mọi dòng phải có bản quy đổi ngoài ngoặc; **không** đếm số lần in, và tổng trước thuế được phép thiếu. Ghép số có khoảng trắng hàng nghìn tối đa sáu nhóm.
    - **Kèm theo:** số có **mọi** chỗ in nằm trong ngoặc cùng mã tiền ISO thì tính là số âm. Nay _(264.00 USD)_ được báo `VERIFIED` là **dương** 264. Sửa xong: ô trống, `signConflict`. Có một chỗ in ngoài ngoặc ⟹ như nay.
 
 6. **Phép nhân chứng minh đơn giá.** Nay cột _Thành tiền_ in trước cột _Đơn giá_ thì đơn giá đọc đúng vẫn bị hạ `NEEDS_CHECK` (82 ô ở `holdout-2/`). `applyMoneyRoleEvidence` giữ nguyên mức tin khi đủ: số lượng, đơn giá, thành tiền đều `VERIFIED`; số lượng × đơn giá = thành tiền; cả ba cùng in trên một dòng chứa mô tả; chữ số lượng là số nguyên trơn từ 1 đến 5 chữ số; chữ đơn giá **không** phải số nguyên trơn từ 1 đến 5 chữ số. Vế cuối chặn ca AI đổi chỗ số lượng với đơn giá: phép nhân vẫn khớp nhưng vai sai.
@@ -77,44 +79,44 @@ Luật 1 → 5 chạy trong `repairInvoice`, **sau** các bước sửa của G�
 
 Đầu vào và kỳ vọng đầy đủ của 63 ca ở `VD-INV-90.json` (cùng khuôn `test/fixtures/ai-g4-fix/vd-r4.json`, thêm `note`, `signConflict`). Mức unit, qua `mapInvoice`. Bảng này chỉ để đọc.
 
-| Mã                | Ca                                                                                                                                        | Kết quả                                                      |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| VD-1k             | _…vùng cụm_, _…API cụm_, _…danh mục gói_                                                                                                  | bỏ _cụm_ ở hai dòng đầu                                      |
-| VD-1a, 1b         | thiếu đơn vị quen; đơn vị không lặp                                                                                                       | giữ nguyên, `NEEDS_CHECK`                                    |
-| VD-1c, 1o         | bảng không có cột đơn vị, thiếu và có đơn vị quen                                                                                         | giữ nguyên                                                   |
-| VD-1d, 1n         | _…500 GB_, _…64 GB_; chữ thường, có đơn vị quen                                                                                           | giữ nguyên                                                   |
-| VD-1e, 1f, 1g, 1m | ô đơn vị trống: _Giám sát nhật ký_; _Sao lưu gói_ cạnh _Phí thiết lập_; _Phí thiết lập_ cạnh _Chi phí thiết lập_, thiếu và có đơn vị quen | giữ nguyên                                                   |
-| VD-1p             | _01 …vùng cụm_, _02 …API cụm_, _03 …danh mục gói_                                                                                         | bỏ cả số lẫn đơn vị, `AMBIGUOUS`                             |
-| VD-1i, 1j         | _Sao lưu dữ liệu_ cạnh _Quản lý tài liệu_; _Slack Pro_ cạnh _Zoom Pro_                                                                    | giữ nguyên                                                   |
-| VD-1h             | dòng một AI đã trả đúng, dòng hai và ba dính _cụm_                                                                                        | dòng một giữ nguyên, hai dòng kia bỏ _cụm_                   |
-| VD-1l             | _Team reporting seat USD 60.00…_ (luật 7)                                                                                                 | _Team reporting_                                             |
-| VD-2a, 2b         | _01 Alpha / 02 Beta / 03 Gamma_; một dòng _01 Access provisioning_                                                                        | bỏ số, `NEEDS_CHECK` không lý do                             |
-| VD-2c, 2d, 2e     | _01 Alpha / 12 Months plan_; _01 năm sử dụng Zentrix_; _01 giấy phép Zentrix Pro_                                                         | giữ nguyên                                                   |
-| VD-3a             | _(Tháng 11/2026)_, kỳ _11/2026_                                                                                                           | bỏ ngoặc                                                     |
-| VD-3b             | như 3a, kỳ trống                                                                                                                          | giữ chữ, hạ `NEEDS_CHECK` không lý do, kỳ vẫn trống          |
-| VD-3c, 3d, 3e, 3f | khác tháng; _(11/2026)_; khoảng ngày, kỳ trống; khoảng ngày, kỳ có sẵn                                                                    | giữ nguyên                                                   |
-| VD-4a             | nhãn kỳ dưới dòng một, còn hai dòng sau                                                                                                   | hai dòng sau trống                                           |
-| VD-4b, 4c, 4d, 4e | nhãn ở đầu; nhãn in hai lần; nhãn dưới dòng cuối; nhãn dưới _Gói: Alpha_ ở phần đầu                                                       | như nay                                                      |
-| VD-4f             | nhãn dưới dòng cuối, sau đó chỉ có _For support call us_                                                                                  | như nay                                                      |
-| VD-4g             | dòng hai tự in kỳ                                                                                                                         | dòng hai giữ kỳ, dòng ba trống                               |
-| VD-5a             | hóa đơn điều chỉnh giảm khép kín                                                                                                          | mọi ô tiền âm, `VERIFIED`, 8 `repairs`, không `signConflict` |
-| VD-5g             | như 5a, bằng VND                                                                                                                          | mọi ô tiền âm, `VERIFIED`                                    |
-| VD-5i             | hóa đơn thường có dòng giảm giá _(500.000)_, khép kín                                                                                     | chỉ dòng đó âm                                               |
-| VD-5b, 5c, 5h     | có chỗ in ngoài ngoặc; thiếu tổng; hai dòng thuế in trong ngoặc cạnh tổng thuế dương                                                      | như nay                                                      |
-| VD-5d, 5e         | thuế tham khảo _(800.000)_; tổng dương _(8.800.000 đ)_                                                                                    | như nay                                                      |
-| VD-5f             | _(264.00 USD)_                                                                                                                            | ô trống, `signConflict`                                      |
-| VD-5l             | đơn giá niêm yết _(300.00)_, dòng thiếu số lượng                                                                                          | như nay                                                      |
-| VD-5k             | _Total 264.00_ và _(264.00 USD)_                                                                                                          | 264, `VERIFIED`                                              |
-| VD-5m, 5n, 5o, 5v | cả hóa đơn in số ngoại tệ kèm số quy đổi trong ngoặc: có loại tiền; loại tiền chỉ ghi ở tiêu đề cột; có dấu `/` ngăn; số quy đổi nằm dòng riêng | không đổi dấu ô nào; ô trống, `signConflict` |
-| VD-5p | hóa đơn điều chỉnh giảm của _Docker Desktop_ (_TOP_ là một mã tiền) | mọi ô tiền âm, `VERIFIED` |
-| VD-5q | _Giảm giá 1 500.000 (500.000)_ | hai ô tiền của dòng đó trống, `signConflict` |
-| VD-5r | _50.00 USD (45.00 EUR)_ | ô trống, `signConflict` |
-| VD-5s, 5t | thuế suất in _VAT 10_ không có dấu phần trăm; bảng có cột số thứ tự | mọi ô tiền âm, `VERIFIED` |
-| VD-5u | như 5m, thêm dòng _Giảm giá 1 (10.00 USD) (250.000 đ)_ | không đổi dấu dòng nào |
-| VD-5w, 5x | số quy đổi ở dòng riêng có nhãn _Quy đổi_; nhãn đi với số quy đổi, số USD rơi xuống dòng dưới | không đổi dấu ô nào; ô trống, `signConflict` |
-| VD-5y, 5z | số ngoại tệ là số nguyên trơn, không ghi loại tiền cạnh số; như vậy và số quy đổi ở dòng riêng không nhãn | như trên |
-| VD-6a             | _Thành tiền_ trước _Đơn giá_, phép nhân khớp                                                                                              | đơn giá `VERIFIED`                                           |
-| VD-6b, 6c, 6d     | nhân không khớp; đơn giá ở dòng khác; AI đổi chỗ số lượng với đơn giá                                                                     | đơn giá `NEEDS_CHECK`, `AMBIGUOUS`                           |
+| Mã                | Ca                                                                                                                                              | Kết quả                                                      |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| VD-1k             | _…vùng cụm_, _…API cụm_, _…danh mục gói_                                                                                                        | bỏ _cụm_ ở hai dòng đầu                                      |
+| VD-1a, 1b         | thiếu đơn vị quen; đơn vị không lặp                                                                                                             | giữ nguyên, `NEEDS_CHECK`                                    |
+| VD-1c, 1o         | bảng không có cột đơn vị, thiếu và có đơn vị quen                                                                                               | giữ nguyên                                                   |
+| VD-1d, 1n         | _…500 GB_, _…64 GB_; chữ thường, có đơn vị quen                                                                                                 | giữ nguyên                                                   |
+| VD-1e, 1f, 1g, 1m | ô đơn vị trống: _Giám sát nhật ký_; _Sao lưu gói_ cạnh _Phí thiết lập_; _Phí thiết lập_ cạnh _Chi phí thiết lập_, thiếu và có đơn vị quen       | giữ nguyên                                                   |
+| VD-1p             | _01 …vùng cụm_, _02 …API cụm_, _03 …danh mục gói_                                                                                               | bỏ cả số lẫn đơn vị, `AMBIGUOUS`                             |
+| VD-1i, 1j         | _Sao lưu dữ liệu_ cạnh _Quản lý tài liệu_; _Slack Pro_ cạnh _Zoom Pro_                                                                          | giữ nguyên                                                   |
+| VD-1h             | dòng một AI đã trả đúng, dòng hai và ba dính _cụm_                                                                                              | dòng một giữ nguyên, hai dòng kia bỏ _cụm_                   |
+| VD-1l             | _Team reporting seat USD 60.00…_ (luật 7)                                                                                                       | _Team reporting_                                             |
+| VD-2a, 2b         | _01 Alpha / 02 Beta / 03 Gamma_; một dòng _01 Access provisioning_                                                                              | bỏ số, `NEEDS_CHECK` không lý do                             |
+| VD-2c, 2d, 2e     | _01 Alpha / 12 Months plan_; _01 năm sử dụng Zentrix_; _01 giấy phép Zentrix Pro_                                                               | giữ nguyên                                                   |
+| VD-3a             | _(Tháng 11/2026)_, kỳ _11/2026_                                                                                                                 | bỏ ngoặc                                                     |
+| VD-3b             | như 3a, kỳ trống                                                                                                                                | giữ chữ, hạ `NEEDS_CHECK` không lý do, kỳ vẫn trống          |
+| VD-3c, 3d, 3e, 3f | khác tháng; _(11/2026)_; khoảng ngày, kỳ trống; khoảng ngày, kỳ có sẵn                                                                          | giữ nguyên                                                   |
+| VD-4a             | nhãn kỳ dưới dòng một, còn hai dòng sau                                                                                                         | hai dòng sau trống                                           |
+| VD-4b, 4c, 4d, 4e | nhãn ở đầu; nhãn in hai lần; nhãn dưới dòng cuối; nhãn dưới _Gói: Alpha_ ở phần đầu                                                             | như nay                                                      |
+| VD-4f             | nhãn dưới dòng cuối, sau đó chỉ có _For support call us_                                                                                        | như nay                                                      |
+| VD-4g             | dòng hai tự in kỳ                                                                                                                               | dòng hai giữ kỳ, dòng ba trống                               |
+| VD-5a             | hóa đơn điều chỉnh giảm khép kín                                                                                                                | mọi ô tiền âm, `VERIFIED`, 8 `repairs`, không `signConflict` |
+| VD-5g             | như 5a, bằng VND                                                                                                                                | mọi ô tiền âm, `VERIFIED`                                    |
+| VD-5i             | hóa đơn thường có dòng giảm giá _(500.000)_, khép kín                                                                                           | chỉ dòng đó âm                                               |
+| VD-5b, 5c, 5h     | có chỗ in ngoài ngoặc; thiếu tổng; hai dòng thuế in trong ngoặc cạnh tổng thuế dương                                                            | như nay                                                      |
+| VD-5d, 5e         | thuế tham khảo _(800.000)_; tổng dương _(8.800.000 đ)_                                                                                          | như nay                                                      |
+| VD-5f             | _(264.00 USD)_                                                                                                                                  | ô trống, `signConflict`                                      |
+| VD-5l             | đơn giá niêm yết _(300.00)_, dòng thiếu số lượng                                                                                                | như nay                                                      |
+| VD-5k             | _Total 264.00_ và _(264.00 USD)_                                                                                                                | 264, `VERIFIED`                                              |
+| VD-5m, 5n, 5o, 5v | cả hóa đơn in số ngoại tệ kèm số quy đổi trong ngoặc: có loại tiền; loại tiền chỉ ghi ở tiêu đề cột; có dấu `/` ngăn; số quy đổi nằm dòng riêng | không đổi dấu ô nào; ô trống, `signConflict`                 |
+| VD-5p             | hóa đơn điều chỉnh giảm của _Docker Desktop_ (_TOP_ là một mã tiền)                                                                             | mọi ô tiền âm, `VERIFIED`                                    |
+| VD-5q             | _Giảm giá 1 500.000 (500.000)_                                                                                                                  | hai ô tiền của dòng đó trống, `signConflict`                 |
+| VD-5r             | _50.00 USD (45.00 EUR)_                                                                                                                         | ô trống, `signConflict`                                      |
+| VD-5s, 5t         | thuế suất in _VAT 10_ không có dấu phần trăm; bảng có cột số thứ tự                                                                             | mọi ô tiền âm, `VERIFIED`                                    |
+| VD-5u             | như 5m, thêm dòng _Giảm giá 1 (10.00 USD) (250.000 đ)_                                                                                          | không đổi dấu dòng nào                                       |
+| VD-5w, 5x         | số quy đổi ở dòng riêng có nhãn _Quy đổi_; nhãn đi với số quy đổi, số USD rơi xuống dòng dưới                                                   | không đổi dấu ô nào; ô trống, `signConflict`                 |
+| VD-5y, 5z         | số ngoại tệ là số nguyên trơn, không ghi loại tiền cạnh số; như vậy và số quy đổi ở dòng riêng không nhãn                                       | như trên                                                     |
+| VD-6a             | _Thành tiền_ trước _Đơn giá_, phép nhân khớp                                                                                                    | đơn giá `VERIFIED`                                           |
+| VD-6b, 6c, 6d     | nhân không khớp; đơn giá ở dòng khác; AI đổi chỗ số lượng với đơn giá                                                                           | đơn giá `NEEDS_CHECK`, `AMBIGUOUS`                           |
 
 Ba ca ngoài tệp dữ liệu:
 
@@ -126,40 +128,40 @@ Ba ca ngoài tệp dữ liệu:
 
 ### Đột biến
 
-| Mã      | Đột biến                                               | Phải đỏ                                |
-| ------- | ------------------------------------------------------ | -------------------------------------- |
-| MUT-1a  | luật 2 chặn luật 1 trên cùng mô tả                     | VD-1p                                  |
-| MUT-1   | luật 1 bỏ điều kiện từ cuối lặp                        | VD-1f                                  |
-| MUT-1b  | luật 1 bỏ điều kiện có đơn vị quen                     | VD-1i                                  |
-| MUT-1c  | luật 1 bỏ điều kiện d (viết hoa)                       | VD-1j                                  |
-| MUT-2   | luật 1 bỏ vế khác từ đứng trước                        | VD-1m                                  |
-| MUT-3   | luật 1 bỏ vế _từ trước là số_                          | VD-1n                                  |
-| MUT-4   | luật 1 bỏ yêu cầu cột đơn vị                           | VD-1o                                  |
-| MUT-5   | luật 2 không đòi chạy đúng thứ tự                      | VD-2c                                  |
-| MUT-6   | luật 2 bỏ chặn đơn vị ở hóa đơn một dòng               | VD-2d, 2e                              |
-| MUT-7   | luật 3 bỏ so tháng                                     | VD-3c                                  |
-| MUT-7b  | luật 3 bỏ chặn khoảng ngày                             | VD-3f                                  |
-| MUT-8   | luật 2, 3 gắn lý do `AMBIGUOUS`                        | VD-2a, 3b, 7a                          |
-| MUT-9   | luật 4 bỏ điều kiện d                                  | VD-4d                                  |
-| MUT-10  | luật 4 bỏ vế thành tiền ở điều kiện c                  | VD-4e                                  |
-| MUT-10b | luật 4 bỏ vế thành tiền ở điều kiện d                  | VD-4f                                  |
-| MUT-10c | luật 4 xóa cả kỳ in riêng ở dòng                       | VD-4g                                  |
-| MUT-11  | luật 5 bỏ kiểm khép kín                                | VD-5d                                  |
-| MUT-11b | luật 5 bỏ phép cộng dòng thuế                          | VD-5h                                  |
-| MUT-11c | luật 5 bỏ phép số lượng × đơn giá                      | VD-5l                                  |
-| MUT-12  | luật 5 đòi **một** chỗ trong ngoặc thay vì **mọi** chỗ | VD-5b                                  |
-| MUT-13  | luật 5 bỏ dòng thuế                                    | VD-5a                                  |
-| MUT-14  | bỏ mã ISO khi xét số âm                                | VD-5f                                  |
-| MUT-14b | mã ISO: một chỗ trong ngoặc là đủ                      | VD-5k                                  |
-| MUT-14c | luật 5 bỏ điều kiện dòng in sạch | VD-5y, 5z |
-| MUT-14d | luật 5 bỏ điều kiện có nhãn | VD-5z |
-| MUT-14e | một ô nghi ngờ chỉ bỏ ô đó, không bỏ cả hóa đơn | VD-5u |
-| MUT-14f | không chấp nhận số thứ tự đầu dòng / không chấp nhận thuế suất trần | VD-5t / VD-5s |
-| MUT-14g | bỏ điều kiện không còn số tiền dương nào trong văn bản | VD-5w, 5x |
-| MUT-15  | luật 6 bỏ phép nhân                                    | VD-6b (lý do đổi thành `SUM_MISMATCH`) |
-| MUT-16  | luật 6 bỏ vế cùng dòng                                 | VD-6c                                  |
-| MUT-17  | luật 6 bỏ **cả hai** vế hình dạng số                   | VD-6d                                  |
-| MUT-18  | luật 7 trả về `iso[1].toLowerCase()`                   | VD-1l                                  |
+| Mã      | Đột biến                                                            | Phải đỏ                                |
+| ------- | ------------------------------------------------------------------- | -------------------------------------- |
+| MUT-1a  | luật 2 chặn luật 1 trên cùng mô tả                                  | VD-1p                                  |
+| MUT-1   | luật 1 bỏ điều kiện từ cuối lặp                                     | VD-1f                                  |
+| MUT-1b  | luật 1 bỏ điều kiện có đơn vị quen                                  | VD-1i                                  |
+| MUT-1c  | luật 1 bỏ điều kiện d (viết hoa)                                    | VD-1j                                  |
+| MUT-2   | luật 1 bỏ vế khác từ đứng trước                                     | VD-1m                                  |
+| MUT-3   | luật 1 bỏ vế _từ trước là số_                                       | VD-1n                                  |
+| MUT-4   | luật 1 bỏ yêu cầu cột đơn vị                                        | VD-1o                                  |
+| MUT-5   | luật 2 không đòi chạy đúng thứ tự                                   | VD-2c                                  |
+| MUT-6   | luật 2 bỏ chặn đơn vị ở hóa đơn một dòng                            | VD-2d, 2e                              |
+| MUT-7   | luật 3 bỏ so tháng                                                  | VD-3c                                  |
+| MUT-7b  | luật 3 bỏ chặn khoảng ngày                                          | VD-3f                                  |
+| MUT-8   | luật 2, 3 gắn lý do `AMBIGUOUS`                                     | VD-2a, 3b, 7a                          |
+| MUT-9   | luật 4 bỏ điều kiện d                                               | VD-4d                                  |
+| MUT-10  | luật 4 bỏ vế thành tiền ở điều kiện c                               | VD-4e                                  |
+| MUT-10b | luật 4 bỏ vế thành tiền ở điều kiện d                               | VD-4f                                  |
+| MUT-10c | luật 4 xóa cả kỳ in riêng ở dòng                                    | VD-4g                                  |
+| MUT-11  | luật 5 bỏ kiểm khép kín                                             | VD-5d                                  |
+| MUT-11b | luật 5 bỏ phép cộng dòng thuế                                       | VD-5h                                  |
+| MUT-11c | luật 5 bỏ phép số lượng × đơn giá                                   | VD-5l                                  |
+| MUT-12  | luật 5 đòi **một** chỗ trong ngoặc thay vì **mọi** chỗ              | VD-5b                                  |
+| MUT-13  | luật 5 bỏ dòng thuế                                                 | VD-5a                                  |
+| MUT-14  | bỏ mã ISO khi xét số âm                                             | VD-5f                                  |
+| MUT-14b | mã ISO: một chỗ trong ngoặc là đủ                                   | VD-5k                                  |
+| MUT-14c | luật 5 bỏ điều kiện dòng in sạch                                    | VD-5y, 5z                              |
+| MUT-14d | luật 5 bỏ điều kiện có nhãn                                         | VD-5z                                  |
+| MUT-14e | một ô nghi ngờ chỉ bỏ ô đó, không bỏ cả hóa đơn                     | VD-5u                                  |
+| MUT-14f | không chấp nhận số thứ tự đầu dòng / không chấp nhận thuế suất trần | VD-5t / VD-5s                          |
+| MUT-14g | bỏ điều kiện không còn số tiền dương nào trong văn bản              | VD-5w, 5x                              |
+| MUT-15  | luật 6 bỏ phép nhân                                                 | VD-6b (lý do đổi thành `SUM_MISMATCH`) |
+| MUT-16  | luật 6 bỏ vế cùng dòng                                              | VD-6c                                  |
+| MUT-17  | luật 6 bỏ **cả hai** vế hình dạng số                                | VD-6d                                  |
+| MUT-18  | luật 7 trả về `iso[1].toLowerCase()`                                | VD-1l                                  |
 
 ## 4. Cổng
 

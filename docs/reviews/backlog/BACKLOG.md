@@ -196,6 +196,8 @@ Theo gói gợi ý (18/12): hóa đơn 15 (+1 hóa đơn / seed), ngân sách 9,
 | 165 | `ISSUE-TEXT-12M (29/12)` | Nội dung chữ của phiếu báo lỗi SaaS chưa được xóa sau 12 tháng như `QĐ-108g`. Lát J của Đợt 6 chỉ xóa **tệp minh chứng** sau 90 ngày. | `code`, `dữ liệu cá nhân` | `thấp` | `../packages/d6-don-code-tach-api-2026-12-23/SPEC-D6-JKL.md` mục J3 | sau bảo vệ | mở |
 | 166 | `INVOICE-SEAT-COUNT (29/12)` | Hóa đơn kỳ của thuê bao `K2` so với cột số ghế lúc khai hoặc gia hạn, không phải sổ ghế: mua thêm ghế giữa kỳ thì hóa đơn đúng các kỳ sau mở phiếu lệch `QUANTITY`, hóa đơn thiếu ghế lại `MATCHED`; tờ riêng một loại ghế cũng lệch. Chạy thật 29/12. Có sẵn trên `dev`, `main`. | `tiền` | `cao` | D29-3, D29-5, `SPEC-D6-M` M1 | Đợt 6 lát M | mở |
 | 167 | `SEAT-UPGRADE-DIFF (29/12)` | Nâng loại ghế giữa kỳ: mua với `replacesFromLineId` đòi dòng cũ còn ghế trống nên gần như luôn 409; hóa đơn lần mua so với giá đầy đủ của ghế mới thay vì phần chênh (`KHO-17`), tờ đúng của hãng sẽ mở phiếu lệch. Đọc mã, chưa chạy thật. | `tiền` | `vừa` | D29-9, D29-12, `SPEC-D6-M6` | Đợt 6 lát M | mở |
+| 168 | `RENEWAL-APPLY-LOCK (30/12)` | Áp kết quả Request tiếp tục cho quyền theo vai khóa nhân viên và tài khoản **sau** tác vụ và Request, ngược bảng tầng khóa. Chỉ gặp ở Request cũ đã duyệt; theo `D30-13` không tạo được Request mới kiểu này. | `code`, `khóa` | `thấp` | D30-13, `REVIEW-D6-SUA-R1` | — | mở |
+| 169 | `WEEKLY-SWEEP-TIME (30/12)` | Lượt quét seat không dùng đọc lại dữ liệu sử dụng cho từng người dưới khóa (đúng nghiệp vụ, GAP-B3). Đo thời gian lượt quét tuần khi có dữ liệu thật. | `code` | `thấp` | `REVIEW-D6-SUA-R1` | — | mở |
 
 ## Đã đóng, không đưa vào
 
