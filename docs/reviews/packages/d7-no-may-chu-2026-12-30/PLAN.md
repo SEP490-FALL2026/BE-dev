@@ -1,8 +1,8 @@
 # PLAN Đợt 7, gói 7C — vá nợ máy chủ và báo cáo tiết kiệm
 
-> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.1 cùng lúc: luật, bảng VD và MUT nằm ở đó.
+> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.2 cùng lúc: luật, bảng VD và MUT nằm ở đó.
 
-- **Bản:** 0.1 (30/12/2026), bản nháp. Chưa EGM, chưa giao code.
+- **Bản:** 0.2 (30/12/2026), bản nháp, theo SPEC 0.2. Chưa EGM, chưa giao code.
 - **Mục tiêu:** đóng 12 việc nợ và có báo cáo tiết kiệm trước buổi bảo vệ 08/01/2027.
 - **Cách làm:** hai nhánh. Nhánh nợ (Task 1 → 9) sửa nhỏ, từng việc độc lập. Nhánh báo cáo (Task 10) chỉ thêm route đọc.
 - **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`. Khi bắt đầu, dò lại số dòng vì Bảo và Neon còn sửa.
@@ -18,7 +18,7 @@
 
 ## Thứ tự
 
-Task 1, 2, 3, 8 trước (sai dữ liệu hoặc sai quyền). Sau đó 4 → 7, 9. Task 10 chạy song song được, vì không chạm tệp nào của các task kia. Hết giờ trước 05/01/2027 thì bỏ Task 6 rồi Task 7, báo điều phối; không bỏ Task 1.
+Task 1, 2, 3, 8 trước (sai dữ liệu hoặc sai quyền). Sau đó 4 → 7, 9. Task 10 chạy song song được, vì không chạm tệp nào của các task kia. Hết giờ trước 05/01/2027 thì bỏ Task 6 rồi Task 7, báo điều phối; không bỏ Task 1 và Task 10.
 
 ### Task 1: xóa số liệu dùng quá hạn (N1)
 
@@ -128,7 +128,7 @@ Các bước:
 - [ ] **Bước 1.** Unit của `summarizeSavings`: `VD-R1f`, khác đồng tiền, khuyến nghị chưa có giá, ứng dụng chỉ có một trong ba con số. Test khẳng định đối tượng trả lời không có trường nào bằng tổng hai hay ba số.
 - [ ] **Bước 2.** `savings-facts.repo.ts`: _tránh_ từ `pool_grant_avoided_costs`; _thực_ phần giảm từ `subscription_renewals` có `realised_savings_recorded_at` thuộc năm theo **ngày của tổ chức**; phần hủy hẳn: `OUTCOME_RECORDED`, `AS_DECIDED`, `next_subscription_id IS NULL`, kỳ đã kết thúc trước hôm nay. Số ghế cuối kỳ lấy qua `SeatLedgerApi.seatsOnDays`, độ dài kỳ là `commitmentTermMonths`; thiếu giá, thiếu độ dài kỳ thì không tính tiền và đếm vào `unpricedCount`.
 - [ ] **Bước 3.** _Có thể tiết kiệm_ đọc `evidence.potentialSaving` của khuyến nghị chưa đóng, dùng `GhostSeatRepo.countUnclosed` làm mẫu điều kiện _chưa đóng_, không viết định nghĩa thứ hai.
-- [ ] **Bước 4.** Route, quyền, mô tả API. `VD-R1b` ở http; `VD-R1a`, `c`, `d`, `e`, `g` ở integration, dữ liệu tạo qua luồng thật khi có sẵn bộ dựng. MUT-R1.
+- [ ] **Bước 4.** Route, quyền, mô tả API. `VD-R1b` ở http; `VD-R1a`, `c`, `d`, `e`, `g`, `h` ở integration, dữ liệu tạo qua luồng thật khi có sẵn bộ dựng. MUT-R1.
 - [ ] **Bước 5.** Chạy trên dữ liệu demo, ghi ba con số vào PROGRESS kèm nguồn từng dòng, để nhóm biết trước khi diễn. Số nào bằng 0 thì ghi vì sao. Commit.
 
 ## Kiểm trước khi báo xong

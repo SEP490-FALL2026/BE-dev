@@ -1,11 +1,15 @@
 # PLAN Đợt 7, phần A — dữ liệu demo chạy được năm 2027
 
-> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans` (hoặc `subagent-driven-development`), đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.9 cùng lúc: bảng VD và MUT nằm ở đó.
+> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans` (hoặc `subagent-driven-development`), đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 1.0 cùng lúc: bảng VD và MUT nằm ở đó.
 
-- **Bản:** 0.5 (30/12/2026), theo SPEC 0.9. **Chặng 1 đạt readiness** ([egm/03](egm/03-readiness-0.8-opus-2026-12-30.md)); chặng 2 sửa theo lượt đó, phải kiểm lại một lượt trước khi giao. Bản 0.4 sửa theo [egm/02](egm/02-light-0.7-opus-2026-12-30.md): thêm Task 0, bỏ chênh hóa đơn khỏi Dự phòng kho, đường ký không gửi thư, test cảnh diễn trên dữ liệu có lịch sử. Bản 0.3 sửa theo [egm/01](egm/01-main-0.6-opus-2026-12-30.md): đổi thứ tự Task 5 và 6, thêm Dự phòng kho theo ngày nạp, viết lại chặng 2. Chưa giao code.
+- **Bản:** 0.6 (30/12/2026), theo SPEC 1.0: bỏ ba ngày nạp thử ngoài tháng 1 (`D30-25`), đưa Task 1 xuống cuối chặng 1. **Chặng 1 đạt readiness** ([egm/03](egm/03-readiness-0.8-opus-2026-12-30.md)); chặng 2 sửa theo lượt đó, phải kiểm lại một lượt trước khi giao. Bản 0.4 sửa theo [egm/02](egm/02-light-0.7-opus-2026-12-30.md): thêm Task 0, bỏ chênh hóa đơn khỏi Dự phòng kho, đường ký không gửi thư, test cảnh diễn trên dữ liệu có lịch sử. Bản 0.3 sửa theo [egm/01](egm/01-main-0.6-opus-2026-12-30.md): đổi thứ tự Task 5 và 6, thêm Dự phòng kho theo ngày nạp, viết lại chặng 2. Chưa giao code.
 - **Mục tiêu:** nạp seed ở bất kỳ ngày nào của năm 2027 ra mã 0, nạp lại ra mã 2, và dữ liệu đủ để diễn năm luồng cùng ba tính năng AI.
 - **Cách làm:** hai chặng. Chặng 1 (Task 0 → 6): sửa hai công thức ngân sách, còn lại là test, bảng dữ liệu demo và CI; gộp được ngay. Chặng 2 (Task 7 → 9): dữ liệu hai năm trước. Không đổi API, không migration, không đổi luật nghiệp vụ.
 - **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`. Khi bắt đầu, dò lại số dòng vì Bảo và Neon còn sửa.
+
+## Thứ tự
+
+Chặng 1: Task 0 → 2 → 3 → 4 → 5 → 6, rồi Task 1. Task 1 chỉ đổi số khi nạp **từ tháng 2**, nên không chặn buổi bảo vệ; hết giờ thì bỏ Task 1. Chặng 2 dùng `idleCostOf` của Task 1 bước 6, nên làm chặng 2 thì phải làm xong Task 1.
 
 ## Ràng buộc chung
 
@@ -72,7 +76,7 @@ Việc rủi ro nhất làm trước: chưa ai nạp thật ở ngày bảo vệ
 - [ ] **Bước 3.** Trong `seed-rerun`: `endDatesBeforeTheFloor` thêm điều kiện trên; `VD-12` dùng `expectedPoolRatio`; `VD-3` khi chưa khép tháng nào thì đòi `companySpent` và `spendTimingDifference` đúng bằng 0, còn lại giữ `> 0` và 5 %. Thêm mã `VD-7A8` vào tên hai ca.
 - [ ] **Bước 4.** Chạy `seed-rerun` ở giờ thật. Rồi chạy job `seed-dates` của Task 0: cả tệp xanh ở ba ngày. Commit.
 
-Tỷ lệ kho từ tháng 2 mới tính bằng công thức, chưa đo trên DB. Task 6 ra số ngoài 85 tới 95 % ⟹ so từng khoản của `GET /budgets/summary` với `idleCostOf`, sửa phần thiếu trong `poolReserveFor`; **không** nới ngưỡng. Khoản lệch do sản phẩm ⟹ GAP.
+Tỷ lệ kho từ tháng 2 mới tính bằng công thức, chưa đo trên DB. Có người nạp từ tháng 2 mà ra số ngoài 85 tới 95 % ⟹ so từng khoản của `GET /budgets/summary` với `idleCostOf`, sửa phần thiếu trong `poolReserveFor`; **không** nới ngưỡng. Khoản lệch do sản phẩm ⟹ GAP.
 
 ### Task 3: bốn hộp thư thật (A6)
 
@@ -106,13 +110,13 @@ Tỷ lệ kho từ tháng 2 mới tính bằng công thức, chưa đo trên DB.
 
 ### Task 6: chạy ở nhiều ngày và bỏ đồng hồ 2026 (A1, B6)
 
-- [ ] **Bước 1.** Thêm `2027-02-28 05:00:00`, `2027-06-30 05:00:00`, `2027-12-31 05:00:00` vào `matrix.utc` của job `seed-dates`. Lượt nào quá 30 phút thì nâng `timeout-minutes` lên 60.
+- [ ] **Bước 1.** Giữ ba ngày của Task 0. Lượt nào quá 30 phút thì nâng `timeout-minutes` lên 60.
 - [ ] **Bước 1b.** Thêm `VD-7A3` vào `seed-rerun`, tự chọn vế theo tháng của ngày chạy: đã khép ít nhất một tháng thì dùng `historicalSpendOf` và đòi hai phòng khác 0 ở tháng vừa khép; tháng 1 thì đòi thực chi năm nay bằng 0.
 - [ ] **Bước 2.** Chạy job này trên nhánh **trước khi** làm bước 3. Mỗi ngày đỏ: tìm nguyên nhân. Lỗi của seed thì sửa trong task này, thêm VD vào PROGRESS; lỗi do sản phẩm thì GAP, dừng.
 - [ ] **Bước 2b.** Chạy MUT-7A4 trên nhánh tạm `mut/d7-start` với ngày `2027-01-02`; ghi dòng đỏ.
 - [ ] **Bước 3.** Bỏ bốn suite seed khỏi `parallel` và `seed-check-runtime` khỏi `serial` trong `release-clock-suites.cjs`, sửa chú thích đầu tệp; `run-release-clock.cjs` phải bỏ qua nhóm rỗng (`if (suites.length === 0) continue;`), vì Jest không có đường dẫn nào thì thoát mã 1. Bỏ hai bước đổi giờ của job `flows` ở `nightly.yml`.
-- [ ] **Bước 4.** `docs/guides/seed.md`: bỏ đoạn _Tạm dừng reset từ 01/01/2027_, ghi sáu ngày đã kiểm và câu _nạp trong ngày demo_. `test/README.md`: cập nhật bảng job.
-- [ ] **Bước 5.** CI đủ và nightly xanh đúng SHA cuối, ba ngày tháng 1 của `seed-dates` xanh ⟹ gộp chặng 1 (`D30-20`). Ba ngày còn lại phải xanh trước khi đóng Đợt 7; ngày nào còn đỏ thì ghi nguyên nhân vào PROGRESS và sửa tiếp trên nhánh `fix/d7-seed-dates`. Commit.
+- [ ] **Bước 4.** `docs/guides/seed.md`: bỏ đoạn _Tạm dừng reset từ 01/01/2027_, ghi ba ngày đã kiểm và câu _nạp trong ngày demo_. `test/README.md`: cập nhật bảng job.
+- [ ] **Bước 5.** CI đủ và nightly xanh đúng SHA cuối, ba ngày tháng 1 của `seed-dates` xanh ⟹ gộp chặng 1 (`D30-20`). Commit.
 
 ## Chặng 2 — dữ liệu hai năm trước (A3)
 

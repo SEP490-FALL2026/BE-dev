@@ -1,9 +1,9 @@
 # SPEC Đợt 7, gói 7C — vá nợ máy chủ và báo cáo tiết kiệm
 
-- **Bản:** 0.1 (30/12/2026), bản nháp. Chưa EGM, chưa giao code. Đi cùng [PLAN.md](PLAN.md).
+- **Bản:** 0.2 (30/12/2026), bản nháp: Owner đã chốt Q1, Q2 (`D30-23`, `D30-24`). Phiên chính đã đối chiếu tên tệp, hàm, trigger, CHECK với mã. **Chưa EGM, chưa giao code.** Đi cùng [PLAN.md](PLAN.md).
 - **Quyết định:** `D30-21` (báo cáo tiết kiệm bản gọn), `D30-22` (danh sách việc vá). Luật gốc: `QĐ-01`, `QĐ-114x`, `QĐ-114ac`, `QĐ-94h`, `QĐ-117f`, `QĐ-117g`, `FR-10.3`, `FR-10.6`, `FR-4.15`, `FR-5.9`, `US-12-04`, `US-14-03`, `US-14-04`, `US-11-03` AC-9.
 - **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`. Đọc tĩnh, chưa chạy.
-- **Không có migration.** Thêm một route đọc và một trường ở ba route đọc; không đổi route cũ.
+- **Không có migration.** Đã kiểm: `usage_activity_days_guard` chỉ chặn `UPDATE`, ba bảng còn lại không có trigger, nên xóa được. Thêm một route đọc và một trường ở ba route đọc; không đổi route cũ.
 
 > **Sửa một nhận định sai.** `D30-22` có mục _nhật ký đổi, đặt lại mật khẩu_. Đọc trọn mã thì việc này **đã có**: `CredentialChangeService.replace` ghi `APP_USER.PASSWORD_CHANGED` và `APP_USER.PASSWORD_RESET` cùng giao dịch, có test ở `password-change-http.integration-spec.ts`. Lượt rà trước chỉ tìm theo chữ nên không thấy, vì tên sự kiện được ghép lúc chạy. **Bỏ khỏi gói.**
 
@@ -36,7 +36,7 @@
 | `usage_activity_days`                   | `activity_date` trước mốc 6 tháng; kể cả dòng đã bị báo cáo sau thay (`superseded_by_import_id`)                                                                                                                                               |
 | `usage_activity_days` của người đã nghỉ | Ngày làm việc cuối trước hoặc bằng mốc 30 ngày. _Của người nghỉ_ là định danh có ánh xạ **đang hiệu lực** tới người đó; định danh không còn ánh xạ nào hiệu lực thì lấy ánh xạ kết thúc sau cùng. Định danh đã giao cho người đang làm thì giữ |
 | `usage_import_rows`                     | Lượt nhập có `coverage_to` trước mốc 6 tháng: xóa mọi dòng. Của người nghỉ: xóa dòng có định danh của họ                                                                                                                                       |
-| `employee_import_rows`                  | Lượt nhập nhân viên đã xác nhận, đã hủy hoặc hết hạn xem trước quá 30 ngày (Q2)                                                                                                                                                                |
+| `employee_import_rows`                  | Lượt nhập nhân viên đã xác nhận, đã hủy hoặc hết hạn xem trước quá 30 ngày (`D30-24`)                                                                                                                                                          |
 
 - Xóa thật, từng lô 5.000 dòng, `FOR UPDATE SKIP LOCKED`, mỗi lô một giao dịch kèm một dòng nhật ký có số bản ghi và mốc, không ghi nội dung: `VENDOR_USAGE.PURGED`, `EMPLOYEE_IMPORT_ROWS.PURGED`. Không xóa được gì thì không ghi nhật ký.
 - **Giữ:** `usage_imports`, `employee_imports` (chỉ còn số tổng), ánh xạ định danh, nhật ký, mọi số tiền.
@@ -119,7 +119,7 @@ Ghi kỳ kế, kỳ cũ đang gắn hợp đồng ⟹ gắn kỳ mới vào **c�
 - `byApplication`: mỗi ứng dụng một dòng với đúng các con số trên, xếp theo tên, tối đa 200. Tổng các dòng bằng số ở đầu, từng cột riêng (trừ `KPI-3` là tỷ lệ). Đây là phần _căn cứ_ của bản gọn (`US-12-04` AC-2); danh sách chi tiết đã có ở màn khuyến nghị và màn gia hạn.
 - Chưa có lần nào ⟹ 0 và số lần 0; FE hiện _chưa có điều chỉnh nào được ghi_, không kết luận hiệu quả thấp.
 - Khoản khác đồng tiền báo cáo: bỏ khỏi tổng, đếm vào `unpricedCount`.
-- **`K1` hủy gia hạn:** xem Q1.
+- **Số gói cá nhân đã hủy** (`D30-23`): đếm tác vụ thu hồi `K1` hoàn tất trong năm. **Không** quy ra tiền và không cộng vào _thực giảm_; mô tả API và màn ghi rõ _chưa tính tiền_. Quyền `K1` tự hết hạn không đếm.
 - `Docs`: `FR-5.5`, `FR-5.7`, `US-12-03` ghi rõ phần dự báo là số _dự kiến cuối năm_ ở rà soát quý. Chi phí theo ứng dụng từng tháng ghi là hướng phát triển.
 
 ## 3. Ví dụ
@@ -162,12 +162,13 @@ Ghi kỳ kế, kỳ cũ đang gắn hợp đồng ⟹ gắn kỳ mới vào **c�
 | VD-N11d | Như trên                                                                              | Sửa thuê bao nhưng không sửa giá                                                             | Giá gốc còn 4 USD                                                                                                            | integration           |
 | VD-N12a | GitHub gắn hợp đồng hiệu lực 2026 → 2028                                              | Tự ghi ba kỳ liền                                                                            | Ba kỳ đều thuộc hợp đồng, nhật ký ba dòng `SYSTEM`                                                                           | integration           |
 | VD-N12b | Hợp đồng hết 31/12/2026                                                               | Ghi kỳ từ 01/01/2027                                                                         | Kỳ mới không gắn; kỳ cũ vẫn gắn                                                                                              | integration           |
-| VD-R1a  | Có thể 22.500.000, tránh 4.500.000, thực 61.500.000 đ                                 | Người duyệt chi đọc                                                                          | Ba số riêng; không trường nào bằng 88.500.000, 66.000.000 hay 27.000.000                                                     | integration           |
+| VD-R1a  | Có thể 22.500.000, tránh 4.500.000, thực 61.500.000 đ                                 | Người duyệt chi đọc                                                                          | Ba số riêng; không trường nào bằng 88.500.000, 84.000.000, 66.000.000 hay 27.000.000                                         | integration           |
 | VD-R1b  | Trưởng phòng; Super Admin; Finance; IT Admin                                          | Đọc                                                                                          | 403; 403; 200; 200                                                                                                           | http                  |
 | VD-R1c  | Thu hồi 5 ghế Figma, hóa đơn chưa giảm                                                | Đọc trước và sau                                                                             | Số ghế thu hồi tăng 5; _thực_ không đổi (`US-12-04` AC-6)                                                                    | integration           |
 | VD-R1d  | Notion gói năm 10 ghế × 250.000 đ một tháng, ghi hủy, kỳ hết 31/07/2026               | Đọc ngày 31/07; ngày 01/08/2026                                                              | _Thực_ 0; 30.000.000 đ                                                                                                       | integration           |
 | VD-R1e  | Năm chưa có gì; không gói nào có số liệu dùng                                         | Đọc                                                                                          | 0 đ, số lần 0; `kpi3` là `null`                                                                                              | integration           |
 | VD-R1f  | Hai ứng dụng, 6/8 và 2/12 ghế có người dùng                                           | Đọc                                                                                          | `KPI-3` 40 %; từng ứng dụng 75 % và 16,67 %                                                                                  | unit                  |
+| VD-R1h  | Trong năm: thu hồi xong hai gói ChatGPT Plus, một gói khác tự hết hạn                 | Đọc                                                                                          | `cancelledPersonalPlans` 2; _thực giảm_ không đổi                                                                            | integration           |
 | VD-R1g  | Khuyến nghị 375.000 đ                                                                 | Hoàn tất thu hồi                                                                             | Rời _có thể tiết kiệm_; _thực_ không tự tăng (`US-12-04` AC-10)                                                              | integration           |
 
 ### Đột biến phải bị bắt
@@ -185,12 +186,12 @@ Ghi kỳ kế, kỳ cũ đang gắn hợp đồng ⟹ gắn kỳ mới vào **c�
 | MUT-N12 | Không xét hiệu lực hợp đồng                                                        | VD-N12b                        |
 | MUT-R1  | Bỏ phần hủy hẳn; tính hủy khi kỳ chưa hết; `kpi3` rỗng trả 0; cho trưởng phòng đọc | VD-R1d; VD-R1d; VD-R1e; VD-R1b |
 
-## 4. Câu cần Owner chọn
+## 4. Câu Owner đã chọn
 
-| #   | Câu hỏi                                                                                                                                              | Phương án                                                                                                                                   | Đề xuất                                                     |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Q1  | Gói cá nhân `K1` đã hủy gia hạn có tính vào _thực giảm_ không? Luật nói có, sau khi qua ngày trả mà không có hóa đơn. Hiện hệ thống không lưu số này | (a) Bản gọn không tính tiền, chỉ hiện **số gói cá nhân đã hủy**, ghi rõ chưa tính. (b) Tính đủ: thêm bảng, thêm lượt chạy đối chiếu hóa đơn | **(a)**: (b) cần migration và một job mới ngay trước bảo vệ |
-| Q2  | Giữ dòng tệp nhập nhân viên bao lâu sau khi xong? Chưa luật nào ghi số                                                                               | (a) 30 ngày, như thư đã gửi và phiên hết hạn (`QĐ-135h`). (b) Xóa ngay khi xác nhận                                                         | **(a)**: còn thời gian mở lại kết quả nhập để đối chiếu     |
+| #                        | Câu hỏi                                                                                                                                              | Phương án                                                                                                                                   | Đề xuất                                                     |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Q1, đã chốt (a) `D30-23` | Gói cá nhân `K1` đã hủy gia hạn có tính vào _thực giảm_ không? Luật nói có, sau khi qua ngày trả mà không có hóa đơn. Hiện hệ thống không lưu số này | (a) Bản gọn không tính tiền, chỉ hiện **số gói cá nhân đã hủy**, ghi rõ chưa tính. (b) Tính đủ: thêm bảng, thêm lượt chạy đối chiếu hóa đơn | **(a)**: (b) cần migration và một job mới ngay trước bảo vệ |
+| Q2, đã chốt (a) `D30-24` | Giữ dòng tệp nhập nhân viên bao lâu sau khi xong? Chưa luật nào ghi số                                                                               | (a) 30 ngày, như thư đã gửi và phiên hết hạn (`QĐ-135h`). (b) Xóa ngay khi xác nhận                                                         | **(a)**: còn thời gian mở lại kết quả nhập để đối chiếu     |
 
 ## 5. Ngoài phạm vi
 

@@ -2,7 +2,7 @@
 
 > **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) mục 3 (B1 → B5) cùng lúc.
 
-- **Bản:** 0.1 (30/12/2026), bản nháp. Chưa EGM, chưa giao code.
+- **Bản:** 0.1 (30/12/2026), bản nháp. Chưa EGM, **chưa giao code: chờ Owner quyết có làm không** (đề xuất không làm, `D30-25`).
 - **Mục tiêu:** một lượt CI đầy đủ dưới 25 phút, không bỏ và không gộp mất test nào.
 - **Hiện nay** (ba lượt đầy đủ ngày 30/12 trên `int/d6` `e0a3368d0`): ba nhóm tích hợp 25 đến 42 phút, lệch nhau tới 16 phút; `integration-release-clock` 15 đến 19; `quality` 14 đến 17; `http-contract` 6 đến 8.
 - **Cách làm:** chia tệp test theo thời gian đã đo thay cho mã băm tên tệp; bốn nhóm, mỗi nhóm bốn luồng (máy CI có bốn nhân, nay dùng hai).
