@@ -5,10 +5,11 @@ const span = (text: string) => ({ text });
 const fill = (unit: string, length: number) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
 
 /** Hóa đơn hoàn tiền khép kín, thêm một dòng nhiễu dài. */
-function refundWith(noise: string): InvoiceParsedV2 {
+function refundWith(noise: string, title = 'CREDIT NOTE'): InvoiceParsedV2 {
   return {
     sourceText: [
       noise,
+      title,
       'Currency: USD',
       'Gói Figma 1 (60.00) (60.00)',
       'Subtotal (60.00)',
@@ -57,7 +58,8 @@ describe('invoice INV-90 rule 5 R3 long documents (VD-U1)', () => {
     ['one number of 11800 digits', '7'.repeat(11800), REFUND],
     ['VD-T3 3-digit groups (tỷ lệ tổng trên hàng có trong nhiễu)', `Ref ${groups}`, CONFLICT],
   ])('VD-U1 maps under 1000ms: %s', (_label, noise, expected) => {
-    const raw = refundWith(noise);
+    // VD-T3 chỉ chặn nhờ phép bản quy đổi đã bỏ: giữ đầu vào cũ, không chữ hoàn tiền (GAP R5).
+    const raw = refundWith(noise, _label.startsWith('VD-T3') ? '' : 'CREDIT NOTE');
     expect(raw.sourceText.length).toBeGreaterThan(11400);
     const startedAt = Date.now();
     const mapped = mapInvoice(raw, 'en', '2026-12-15', 'PDF_TEXT');

@@ -55,7 +55,7 @@ const BRACKET_CLOSE_RE = /^[^()[\]\d]*\]/u;
 const WORD_CHAR_RE = /[\p{L}\p{N}]/u;
 const DASH_END_RE = /[\p{Pd}\u2212]$/u;
 const AI_DASH_END_RE = /[-\u2212]$/u;
-const TRAILING_DASH_RE = /^[\p{Pd}\u2212](?=$| )/u;
+const TRAILING_DASH_RE = /^[\p{Pd}\u2212]/u;
 const TRAILING_CR_RE = /^ ?\(?CR\)?(?![\p{L}\p{N}_-])/iu;
 /** Cụm tiền: ký hiệu (kèm tối đa ba chữ hoa dính liền hoặc `US ` đứng trước), `đ`/`vnđ`/`đồng`, mã ISO đứng riêng. */
 const SYMBOL_END_RE = /(?:(?<![\p{L}\p{N}])(?:[A-Z]{1,3}|US )\p{Sc}|\p{Sc})$/u;
@@ -64,7 +64,7 @@ const WORD_END_RE = /(?<![\p{L}\p{N}])(?:vnđ|đồng|đ|[a-z]{3})$/iu;
 const WORD_START_RE = /^ ?(?:vnđ|đồng|đ|[a-z]{3})(?![\p{L}\p{N}])/iu;
 const VIETNAMESE_MONEY_WORD_RE = /^(?:vnđ|đồng|đ)$/iu;
 /** Đuôi của một số ghi cách khoảng trắng (`300 000`) và các nhóm đứng trước nó trong số đầy đủ (`3 `). */
-const SPACE_GROUPED_TAIL_RE = /^\d{3}(?: \d{3})*(?:[.,]\d+)?$/u;
+const SPACE_GROUPED_TAIL_RE = /^\d{3}(?:\s\d{3})*(?:[.,]\d+)?$/u;
 const GROUP_HEAD_RE = /(?<![\d.,])\d{1,3}(?: \d{3}){0,5} $/u;
 const ISO_CODES = new Set(Intl.supportedValuesOf('currency').map((code) => code.toLowerCase()));
 
@@ -147,6 +147,15 @@ function isInNumberlessBrackets(before: string, after: string): boolean {
   );
 }
 
+/** Gạch dính sau số là dấu âm khi hết chữ, tới khoảng trắng, hoặc tới một cụm tiền không có số theo sau (`30.00-€60.00` là khoảng giá). */
+function isTrailingSignDash(tail: string): boolean {
+  if (!TRAILING_DASH_RE.test(tail)) return false;
+  const rest = tail.slice(1);
+  if (rest === '' || rest.startsWith(' ')) return true;
+  const next = afterMoneyToken(rest);
+  return next !== rest && !/^\d/u.test(next);
+}
+
 /** Chỗ in không sạch theo SPEC-INV-90 luật 5: ngoặc không số khác, gạch đứng trước, gạch hoặc `CR` đứng sau. */
 function isUncleanOccurrence(before: string, after: string): boolean {
   if (isInNumberlessBrackets(before, after)) return true;
@@ -155,7 +164,7 @@ function isUncleanOccurrence(before: string, after: string): boolean {
   if (isSignDash(head, DASH_END_RE)) return true;
   const afterOne = afterMoneyToken(after);
   return [after, afterOne, afterMoneyToken(afterOne)].some(
-    (tail) => TRAILING_DASH_RE.test(tail) || TRAILING_CR_RE.test(tail),
+    (tail) => isTrailingSignDash(tail) || TRAILING_CR_RE.test(tail),
   );
 }
 

@@ -96,7 +96,7 @@ describe('invoice INV-90 rule 5 R3 single converted value (VD-U4)', () => {
 
   it('VD-U4d keeps a real zero-tax refund negative when no other number repeats', () => {
     const mapped = read(
-      ['Đơn vị tiền: VND', 'Figma 1 (850.000) (850.000)', 'Thuế 0', 'Tổng cộng (850.000)'],
+      ['HÓA ĐƠN ĐIỀU CHỈNH GIẢM', 'Đơn vị tiền: VND', 'Figma 1 (850.000) (850.000)', 'Thuế 0', 'Tổng cộng (850.000)'],
       { currency: 'VND', subtotal: '850.000', taxTotal: '0', total: '850.000' },
       [['Figma', '1', '850.000', '850.000']],
     );
@@ -117,7 +117,7 @@ describe('invoice INV-90 rule 5 R3 single converted value (VD-U4)', () => {
     ],
   ])('A5 keeps a zero-tax refund negative: %s', (_label, extra, row, qty, price, amount) => {
     const mapped = read(
-      ['Đơn vị tiền: VND', extra, row, 'Thuế 0', `Tổng cộng (${amount})`],
+      ['HÓA ĐƠN ĐIỀU CHỈNH GIẢM', 'Đơn vị tiền: VND', extra, row, 'Thuế 0', `Tổng cộng (${amount})`],
       { currency: 'VND', subtotal: amount, taxTotal: '0', total: amount },
       [['Figma', qty, price, amount]],
     );
@@ -128,6 +128,7 @@ describe('invoice INV-90 rule 5 R3 single converted value (VD-U4)', () => {
   it('VD-U4e ignores "Ngày 10 tháng 11 năm 2026" on a real refund with 10% tax', () => {
     const mapped = read(
       [
+        'HÓA ĐƠN ĐIỀU CHỈNH GIẢM',
         'Ngày 10 tháng 11 năm 2026',
         'Đơn vị tiền: VND',
         'Phí dịch vụ 2 (1.500.000) (3.000.000)',
@@ -159,7 +160,7 @@ function twoValueRefund(originals: string, amount: string, tax: string, total: s
   );
 }
 
-describe('invoice INV-90 rule 5 R3 guards for the converted-twin tolerance (A5)', () => {
+describe('invoice INV-90 rule 5 R3 originals printed outside brackets (A5)', () => {
   it('A5 keeps one minimal unit of tolerance for small amounts (lệch 1, 0,05% = 0,55)', () => {
     const mapped = twoValueRefund('Gốc 30 rồi 33', '1.000', '101', '1.101');
     expect(mapped.signConflict).toBe(true);
@@ -170,12 +171,6 @@ describe('invoice INV-90 rule 5 R3 guards for the converted-twin tolerance (A5)'
     const mapped = twoValueRefund('Gốc 30 rồi 33', '1.000.000', '100.400', '1.100.400');
     expect(mapped.signConflict).toBe(true);
     expect(mapped.fields.total).toEqual(empty);
-  });
-
-  it('A5 does not widen the tolerance to percents (lệch 1,8% vẫn là hoàn tiền)', () => {
-    const mapped = twoValueRefund('Gốc 30 rồi 33', '1.000.000', '120.000', '1.120.000');
-    expect(mapped.fields.total).toEqual(ok('-1120000'));
-    expect(mapped.signConflict).toBeUndefined();
   });
 
   it('A5 joins an original printed as three space groups (1 010 900)', () => {

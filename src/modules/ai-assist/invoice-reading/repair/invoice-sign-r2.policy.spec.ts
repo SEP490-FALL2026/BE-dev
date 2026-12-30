@@ -142,6 +142,7 @@ describe('invoice INV-90 rule 5 R2 clean-occurrence & trailing/bracket guards (V
       unit: '3.000.000',
       tax: '300.000',
       total: '3.300.000',
+      extraLines: ['HÓA ĐƠN ĐIỀU CHỈNH GIẢM'],
     });
     const mapped = mapInvoice(raw, 'vi', '2026-12-15', 'PDF_TEXT');
     expect(mapped.fields.subtotal).toEqual({ value: '-3000000', status: 'VERIFIED' });

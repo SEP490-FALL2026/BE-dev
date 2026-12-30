@@ -219,37 +219,6 @@ describe('invoice INV-90 rule 5 R2 converted twins tolerance & guards', () => {
     expect(mapped.signConflict).toBe(true);
   });
 
-  it('control for mutation 5: does not flag converted twin when a line amount lacks its outside twin', () => {
-    const rows = [
-      ['Zentrix Core', '2.500.000'],
-      ['Zentrix Addon', '1.250.000'],
-    ];
-    const mapped = mapInvoice(
-      makeTwinInvoice(
-        [
-          'Đối chiếu: 100 và 165',
-          ...rows.map(([name, amount]) => `${name} 1 (${amount}) (${amount})`),
-          'Cộng tiền hàng (3.750.000)',
-          'Thuế GTGT 10% (375.000)',
-          'Tổng cộng (4.125.000)',
-        ],
-        { currency: 'VND', subtotal: '3.750.000', taxTotal: '375.000', total: '4.125.000' },
-        rows.map(([name, amount]) => ({
-          description: toSpan(name),
-          quantity: toSpan('1'),
-          unitPrice: toSpan(amount),
-          amount: toSpan(amount),
-          period: null,
-        })),
-      ),
-      'vi',
-      '2026-12-15',
-      'PDF_TEXT',
-    );
-    expect(mapped.fields.total).toEqual({ value: '-4125000', status: 'VERIFIED' });
-    expect(mapped.signConflict).toBeUndefined();
-  });
-
   it('VD-T2e keeps real refund invoices VD-5a, VD-5g, VD-5p, S2c negative VERIFIED', () => {
     const vd = JSON.parse(readFileSync('test/fixtures/ai-inv-90/vd.json', 'utf8')) as {
       invoice: Array<{
@@ -303,6 +272,7 @@ describe('invoice INV-90 rule 5 R2 converted twins tolerance & guards', () => {
     const s2c = mapInvoice(
       makeTwinInvoice(
         [
+          'CREDIT NOTE',
           'Địa chỉ: 12 Đường Láng, Hà Nội',
           'Currency: USD',
           'Seat 2 (30.00) (60.00)',

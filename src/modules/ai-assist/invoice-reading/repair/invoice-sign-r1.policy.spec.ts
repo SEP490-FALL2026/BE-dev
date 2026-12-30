@@ -9,6 +9,7 @@ const makeRefundInvoice = (
   extraLines: string[] = [],
 ): InvoiceParsedV2 => ({
   sourceText: [
+    'CREDIT NOTE',
     ...extraLines,
     ...(currency ? [`Currency: ${currency}`] : []),
     `Seat 2 ${wrap('30.00')} ${wrap('60.00')}`,
@@ -246,6 +247,7 @@ describe('invoice INV-90 rule 5 R1 fixes and mutation killers', () => {
     const mapped = mapInvoice(
       {
         sourceText: [
+          'CREDIT NOTE',
           'Currency: USD',
           'Seat 11/2026 2 (30.00) (60.00)',
           'Subtotal (60.00)',

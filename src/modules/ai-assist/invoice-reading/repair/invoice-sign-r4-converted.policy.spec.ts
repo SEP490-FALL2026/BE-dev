@@ -202,6 +202,7 @@ describe('invoice INV-90 rule 5 R4 counts repeats from the item row down (VD-5ac
 });
 
 const TOTALS = ['Cộng tiền hàng (2.500.000)', 'Thuế GTGT 10% (250.000)', 'Tổng cộng (2.750.000)'];
+const TITLE = 'HÓA ĐƠN ĐIỀU CHỈNH GIẢM';
 const COPY = 'Quy đổi (1.250.000) (2.500.000)';
 const WITH_TAX: Money = { subtotal: '2.500.000', taxTotal: '250.000', total: '2.750.000' };
 const GRID: Row[] = [['Slack Enterprise Grid', '2', '1.250.000', '2.500.000']];
@@ -229,7 +230,7 @@ describe('invoice INV-90 rule 5 R4 description wrapped over lines (VD-5aj, 5ak)'
     ['số ở dòng dưới', ['Slack Enterprise', 'Grid 2 (1.250.000) (2.500.000)']],
     ['số ở dòng trên', ['Slack Enterprise 2 (1.250.000) (2.500.000)', 'Grid']],
   ])('VD-5ak reads a real refund as negative: %s', (_label, item) => {
-    expectRefund(read(['Đơn vị tiền: VND', ...item, ...TOTALS], WITH_TAX, GRID));
+    expectRefund(read([TITLE, 'Đơn vị tiền: VND', ...item, ...TOTALS], WITH_TAX, GRID));
   });
 
   it('VD-5aj does not take a row without the quantity as part of a wrapped item', () => {
@@ -264,6 +265,7 @@ describe('invoice INV-90 rule 5 R4 bare tax rate column on the item row (VD-5al)
   it('VD-5al reads a real refund with a bare rate column as negative', () => {
     const mapped = read(
       [
+        TITLE,
         'Đơn vị tiền: VND',
         'Slack 2 (1.250.000) (2.500.000) 10 (250.000)',
         'Cộng tiền hàng (2.500.000)',

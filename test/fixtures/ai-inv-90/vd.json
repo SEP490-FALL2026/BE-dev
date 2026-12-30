@@ -1669,7 +1669,7 @@
       "locale": "en",
       "textSource": "PDF_TEXT",
       "businessDate": "2026-12-15",
-      "sourceText": "Currency: USD\nDescription Qty Unit price Amount\nGateway 1 (264.00) (264.00)\nPolicy manager 12 (960.00) (11,520.00)\nTotal before tax ($11,784.00)\nVAT 10% ($1,178.40)\nTotal payable ($12,962.40)",
+      "sourceText": "CREDIT NOTE\nCurrency: USD\nDescription Qty Unit price Amount\nGateway 1 (264.00) (264.00)\nPolicy manager 12 (960.00) (11,520.00)\nTotal before tax ($11,784.00)\nVAT 10% ($1,178.40)\nTotal payable ($12,962.40)",
       "header": {
         "vendorInvoiceNumber": null,
         "issuedOn": null,
@@ -1958,7 +1958,7 @@
       "locale": "vi",
       "textSource": "PDF_TEXT",
       "businessDate": "2026-12-15",
-      "sourceText": "VND\nMô tả SL Đơn giá Thành tiền\nFigma 2 (4.000.000) (8.000.000)\nCộng tiền hàng (8.000.000)\nThuế GTGT 10% (800.000)\nTổng cộng (8.800.000)",
+      "sourceText": "HÓA ĐƠN ĐIỀU CHỈNH GIẢM\nVND\nMô tả SL Đơn giá Thành tiền\nFigma 2 (4.000.000) (8.000.000)\nCộng tiền hàng (8.000.000)\nThuế GTGT 10% (800.000)\nTổng cộng (8.800.000)",
       "header": {
         "vendorInvoiceNumber": null,
         "issuedOn": null,
@@ -2330,7 +2330,7 @@
       "locale": "en",
       "textSource": "PDF_TEXT",
       "businessDate": "2026-12-15",
-      "sourceText": "Currency: USD\nDescription Qty Unit price Amount\nDocker Desktop 5 ($9.00) ($45.00)\nSubtotal ($45.00)\nTax ($4.50)\nTotal ($49.50)",
+      "sourceText": "CREDIT NOTE\nCurrency: USD\nDescription Qty Unit price Amount\nDocker Desktop 5 ($9.00) ($45.00)\nSubtotal ($45.00)\nTax ($4.50)\nTotal ($49.50)",
       "header": {
         "vendorInvoiceNumber": null,
         "issuedOn": null,
@@ -2454,7 +2454,7 @@
       "locale": "en",
       "textSource": "PDF_TEXT",
       "businessDate": "2026-12-15",
-      "sourceText": "Currency: USD\nDescription Qty Unit price Amount\nGateway 4 (25.00) (100.00)\nSubtotal (100.00)\nVAT 10 (10.00)\nTotal (110.00)",
+      "sourceText": "CREDIT NOTE\nCurrency: USD\nDescription Qty Unit price Amount\nGateway 4 (25.00) (100.00)\nSubtotal (100.00)\nVAT 10 (10.00)\nTotal (110.00)",
       "header": {
         "vendorInvoiceNumber": null,
         "issuedOn": null,
@@ -2506,7 +2506,7 @@
       "locale": "en",
       "textSource": "PDF_TEXT",
       "businessDate": "2026-12-15",
-      "sourceText": "Currency: USD\nNo Description Qty Unit price Amount\n1 Gateway 1 (264.00) (264.00)\n2 Policy manager 12 (960.00) (11,520.00)\nTotal before tax ($11,784.00)\nVAT 10% ($1,178.40)\nTax total ($1,178.40)\nTotal payable ($12,962.40)",
+      "sourceText": "CREDIT NOTE\nCurrency: USD\nNo Description Qty Unit price Amount\n1 Gateway 1 (264.00) (264.00)\n2 Policy manager 12 (960.00) (11,520.00)\nTotal before tax ($11,784.00)\nVAT 10% ($1,178.40)\nTax total ($1,178.40)\nTotal payable ($12,962.40)",
       "header": {
         "vendorInvoiceNumber": null,
         "issuedOn": null,

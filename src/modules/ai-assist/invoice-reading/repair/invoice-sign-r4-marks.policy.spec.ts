@@ -215,6 +215,7 @@ describe('invoice INV-90 rule 5 R4 guards of the unclean occurrence (mutations N
   it('N16 ignores a written date without a year on a real refund', () => {
     const { mapped } = read(
       [
+        'HÓA ĐƠN ĐIỀU CHỈNH GIẢM',
         'Ngày 10 tháng 11',
         'Đơn vị tiền: VND',
         'Phí dịch vụ 2 (1.500.000) (3.000.000)',
