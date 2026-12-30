@@ -25,7 +25,7 @@ Trên nền A, bộ kiểm tra tại máy qua 95 ca HTTP và 18 ca PostgreSQL v�
 | 7e    | Ca có ghế khẩn cấp và mức tối thiểu trả 409. Kỳ vọng là 201.                                      |
 | 8     | Tắt hai phép kiểm trùng khi chuyển workspace làm nháp chuyển thành công (200). VD-17 yêu cầu 409. |
 
-VD-20d trả 409 khi tắt kiểm tra số ghế tối thiểu sau hạn ở `validateProposeLines`. Ca đúng trả 422 `INVALID_QUANTITY`.
+VD-20d trả 409 khi tắt kiểm tra số ghế tối thiểu sau hạn ở `validateProposeLines`. Ca đúng trả 422 `SUBSCRIPTION_RENEWAL.REDUCTION_AFTER_DEADLINE`.
 
 GAP-C-1 · Khi thử MUT-8 với kỳ đã có dòng, chỉ mục DB vẫn chặn trùng. Bằng chứng chính dùng đúng ca nháp ở VD-17, trước lúc tạo dòng và sổ ghế.
 
