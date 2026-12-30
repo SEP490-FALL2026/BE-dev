@@ -197,12 +197,12 @@ describe('invoice INV-90 rule 5 R5 dash after the number (VD-5am)', () => {
 
   it('VD-5am reads 30.00-€60.00 as a price range', () => {
     const result = read(
-      ['Currency: USD', 'Plan range 30.00-€60.00', 'Subtotal 30.00', 'Tax 0', 'Total 30.00'],
-      { currency: 'USD', subtotal: '30.00', taxTotal: '0', total: '30.00' },
-      [['Plan', '1', '30.00', '30.00']],
+      ['Currency: USD', 'Plan 30.00-€60.00', 'Total 66.00'],
+      { currency: 'USD', subtotal: '66.00', taxTotal: '0', total: '66.00' },
+      [['Plan', '1', '30.00', '66.00']],
       'en',
     );
-    expect(result.fields.total).toEqual(ok('30'));
+    expect(result.lines[0].unitPrice.value).toBe('30');
     expect(result.signConflict).toBeUndefined();
   });
 });
@@ -293,5 +293,43 @@ describe('invoice INV-90 rule 5 R5 clean row of a discount line (VD-5an)', () =>
     const result = discounted(row);
     expect(result.lines[1].amount).toEqual(empty);
     expect(result.signConflict).toBe(true);
+  });
+});
+
+describe('invoice INV-90 rule 5 R5 one doubtful cell (mutations MUT-12, MUT-14e, MUT-14f)', () => {
+  it('VD-5ak keeps a refund empty when a unit price is also printed outside brackets', () => {
+    const result = read(
+      ['CREDIT NOTE', 'Seat list 50', 'Seat 2 (50) (100)', 'Subtotal (100)', 'Tax 0', 'Total (100)'],
+      { currency: 'USD', subtotal: '100', taxTotal: '0', total: '100' },
+      [['Seat', '2', '50', '100']],
+      'en',
+    );
+    expectBlocked(result);
+  });
+
+  it('VD-5an flips no line when the total is also printed outside brackets', () => {
+    const result = discounted(DISCOUNT, ['Tương đương (880.000)']);
+    expect(result.lines[1].amount).toEqual(empty);
+    expect(result.signConflict).toBe(true);
+  });
+
+  it('VD-5an accepts a bare tax rate on the discount row', () => {
+    const result = read(
+      [
+        UNIT,
+        'Phí dịch vụ 1 1.000.000 1.000.000',
+        `${DISCOUNT} 10`,
+        'Cộng tiền hàng 800.000',
+        'Thuế 80.000',
+        'Tổng cộng 880.000',
+      ],
+      { subtotal: '800.000', taxTotal: '80.000', total: '880.000', rate: '10' },
+      [
+        ['Phí dịch vụ', '1', '1.000.000', '1.000.000'],
+        ['Giảm giá', '1', '200.000', '200.000'],
+      ],
+    );
+    expect(result.lines[1].amount).toEqual(ok('-200000'));
+    expect(result.signConflict).toBeUndefined();
   });
 });

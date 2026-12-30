@@ -8,7 +8,6 @@ import { currencyCodes, currencySymbols } from './invoice-source-format.policy';
 const PAREN_GROUP_RE = /\([^()]*\)/gu;
 const PCT_RE = /\d+(?:[.,]\d+)?\s*%/gu;
 const DATE_RE = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/gu;
-const VI_DATE_RE = /ngày\s+\d{1,2}\s+tháng\s+\d{1,2}(?:\s+năm\s+\d{4})?/giu;
 /** Chữ hoàn tiền (SPEC-INV-90 luật 5, `D31-3`), trừ khi đứng sau _không, no, non-, chính sách_ hoặc trước _policy_. */
 const REFUND_WORD_RE =
   /(?<!\p{L})(?<!(?<!\p{L})(?:không|chính sách|no|non\p{Pd}) ?)(?:credit (?:note|memo)|refund(?:ed)?|hoàn (?:tiền|trả|phí)|điều chỉnh giảm)(?!\p{L}| policy(?!\p{L}))/iu;
@@ -136,7 +135,7 @@ function hasStandaloneIsoNearby(raw: string, start: number, end: number): boolea
 
 /** Ngày và phần trăm không phải số tiền. */
 function withoutDatesAndRates(text: string): string {
-  return text.replace(VI_DATE_RE, ' ').replace(DATE_RE, ' ').replace(PCT_RE, ' ');
+  return text.replace(DATE_RE, ' ').replace(PCT_RE, ' ');
 }
 
 function hasPositiveMoneyOutsideBrackets(normalizedSource: string): boolean {
