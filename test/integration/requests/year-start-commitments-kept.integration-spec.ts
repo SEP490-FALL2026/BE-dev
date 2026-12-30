@@ -1,26 +1,36 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
-import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
-import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
 import { SettledNextYearService } from '../../../src/modules/requests/late-grant/settled-next-year.service';
 import { YearStartCommitmentsRepo } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.repo';
-import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { insertPendingEvidence } from '../../support/evidence-file';
-import { GroupHarness, type Colleague } from '../../support/group-harness';
 import { k1Checklist } from '../../support/k1-checklist';
 import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import type { Unit } from '../../support/spend-harness';
 
-const h = new GroupHarness();
+import { yearStartSettlementHarness } from '../../support/year-start-settlement-harness';
 
-interface CommitmentRow {
-  year: number;
-  amount_minor: string;
-  origin: string;
-  seat_monthly_minor: string | null;
-}
+const {
+  h,
+  resetRuns,
+  unit,
+  setPrice,
+  planAt,
+  people,
+  approvedOn,
+  kept,
+  passOn,
+  rows,
+  groupApprovedOn,
+  granted,
+  grantMonthlyK1,
+  monthHolds,
+  openGrant,
+  finishGrant,
+  finishRevocation,
+  carries,
+  contract,
+} = yearStartSettlementHarness();
 
 /**
  * The commitment of 01/01 is what the approval kept of the year after (`QĐ-111ak`, `QĐ-111k`, R-46, M-13), over the real approval: the
@@ -28,156 +38,14 @@ interface CommitmentRow {
  * and then for the pass (01/01 of the next year); the plans are priced by changing the subscription, as a price changes in the catalog.
  */
 describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-XY1, QĐ-111ak) over PostgreSQL', () => {
-  let counter = 0;
-
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
   }, 240000);
 
-  afterAll(async () => {
-    await h.stop();
-  });
-
-  beforeEach(async () => {
-    // The year of the suite is done (as it is once its pass ran), and nothing is for the year that begins: the pass of a test is the first of it.
-    await h.ctx.sql.query(
-      `INSERT INTO year_start_commitment_runs (organization_id, year, started_at, completed_at)
-       SELECT id, $1, now(), now() FROM organizations ON CONFLICT DO NOTHING`,
-      [h.year],
-    );
-    await h.ctx.sql.query(`DELETE FROM year_start_commitment_runs WHERE year = $1`, [h.next]);
-  });
-
+  beforeEach(resetRuns);
   afterEach(() => jest.restoreAllMocks());
-
-  /** A department with room in the budget of this year and the next, whose people are in it since 01/01 (the fixed days come before the real one). */
-  const unit = async (): Promise<Unit> => {
-    counter += 1;
-    const made = await h.departmentWithHead(`P-KEPT${counter}`);
-    await h.roomFor(made);
-    const first = `${h.year}-01-01`;
-    await h.ctx.sql.query(
-      `UPDATE employees SET hire_date = $2 WHERE id IN (SELECT employee_id FROM employee_placements WHERE department_id = $1)`,
-      [made.department.id, first],
-    );
-    await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = $2 WHERE department_id = $1`, [
-      made.department.id,
-      first,
-    ]);
-    await h.ctx.sql.query(`UPDATE department_head_periods SET valid_from = $2 WHERE department_id = $1`, [
-      made.department.id,
-      first,
-    ]);
-    await h.setItAdminInCharge(made.department, { employeeId: h.it1.employeeId, account: h.it1 });
-
-    return made;
-  };
-  const setPrice = async (subscriptionId: string, monthly: number) => {
-    await h.ctx.sql.query(
-      `UPDATE subscriptions SET unit_price_minor = $2, monthly_unit_price_minor = $2, price_reporting_minor = $2 WHERE id = $1`,
-      [subscriptionId, monthly],
-    );
-    await h.ctx.sql.query(`UPDATE subscription_lines SET monthly_unit_price_minor = $2 WHERE subscription_id = $1`, [
-      subscriptionId,
-      monthly,
-    ]);
-  };
-  /** A plan of that kind at that price a month, and the subscription that sets the price. */
-  const planAt = async (kind: 'K1' | 'K2', monthly: number) => {
-    const subscription = await h.subscription(100, kind);
-    await setPrice(subscription, monthly);
-
-    return { subscription, plan: await h.planOf(subscription) };
-  };
-  /**
-   * The people of a department for a group: they are made on the real day, and the fixed days come after their start, so the hire date and
-   * the day they belong to the department (`valid_from` of the placement, the real day of today) go back to 01/01 as `unit()` does for the
-   * first ones. Left at the real day, the people belong to the department only from today and the days after 15/11 count them out.
-   */
-  const people = async (u: Unit, count: number): Promise<Colleague[]> => {
-    const made = await h.colleagues(u, count);
-    const ids = made.map((person) => person.employeeId);
-    await h.ctx.sql.query(`UPDATE employees SET hire_date = $2 WHERE id = ANY($1::uuid[])`, [ids, `${h.year}-01-01`]);
-    await h.ctx.sql.query(`UPDATE employee_placements SET valid_from = $2 WHERE employee_id = ANY($1::uuid[])`, [
-      ids,
-      `${h.year}-01-01`,
-    ]);
-
-    return made;
-  };
-  /** A request of the member for months of use (null: no end), sent on by the head and approved as spend by the approver on `day`. */
-  const approvedOn = async (
-    u: Unit,
-    plan: string,
-    termMonths: number | null | undefined,
-    day: string,
-  ): Promise<string> => {
-    pretendBusinessToday(h.ctx.app, day);
-    const sent = await h.sent(u.member, plan, { termMonths });
-    await h.decide(sent.id, { decision: 'APPROVE' }, u.head.account).expect(200);
-    await h.sendOn([sent.id], u.head.account).expect(201);
-    await h.decideSpend(sent.id, { decision: 'APPROVE' }, h.boss.account).expect(200);
-
-    return sent.id;
-  };
-  const kept = async (requestId: string) =>
-    (
-      await h.ctx.sql.query<{ amount_minor: string; next_year_amount_minor: string | null }>(
-        `SELECT amount_minor::text, next_year_amount_minor::text FROM access_requests WHERE id = $1`,
-        [requestId],
-      )
-    ).rows[0];
-  const passOn = (day = `${h.next}-01-01`) => {
-    pretendBusinessToday(h.ctx.app, day);
-
-    return h.ctx.app.get(YearStartCommitmentsService, { strict: false }).run(new Date());
-  };
-  const rows = async (requestId: string): Promise<CommitmentRow[]> =>
-    (
-      await h.ctx.sql.query<CommitmentRow>(
-        `SELECT year, amount_minor::text, origin::text, seat_monthly_minor::text
-           FROM budget_commitments WHERE request_id = $1 AND year = $2`,
-        [requestId, h.next],
-      )
-    ).rows;
-  /** The group of these people for months of use, sent on and approved as spend on `day`, every person approved. */
-  const groupApprovedOn = async (
-    u: Unit,
-    plan: string,
-    group: readonly Colleague[],
-    day: string,
-    months = 9,
-  ): Promise<string> => {
-    pretendBusinessToday(h.ctx.app, day);
-    const id = await h.groupWaiting(u, plan, group, { termMonths: months });
-    await h
-      .decideSpendLines(
-        id,
-        { lines: group.map((person) => ({ employeeId: person.employeeId, decision: 'APPROVE' })) },
-        h.boss.account,
-      )
-      .expect(200);
-
-    return id;
-  };
-  /** A seat of the group granted to the person by the IT Admin and carried out. */
-  const granted = async (requestId: string, subscriptionId: string, person: Colleague): Promise<void> => {
-    const task = h.dataOf<{ task: { id: string } }>(
-      await h.grantLine({ requestId, subscriptionId, beneficiaryEmployeeId: person.employeeId }, h.it1).expect(201),
-    ).task;
-    await h.claim(task.id).expect(200);
-    await h.complete(task.id, { evidence: 'Invited by work email' }).expect(200);
-  };
-
-  const grantMonthlyK1 = async (requestId: string, subscriptionId: string, day: string) => {
-    pretendBusinessToday(h.ctx.app, day);
-    const task = h.dataOf<{ task: { id: string } }>(
-      await h.grantLine({ requestId, subscriptionId }, h.it1).expect(201),
-    ).task;
-    await h.claim(task.id).expect(200);
-    await h.complete(task.id, { k1Checklist: k1Checklist('GRANT', 'Confirmed with the vendor') }).expect(200);
-  };
+  afterAll(() => h.stop());
 
   it('T-RQ2 (K1): ungranted on 01/01, holds nine months in the new year at the approved price', async () => {
     const u = await unit();
@@ -225,95 +93,6 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
 
     expect((await rows(id)).map((row) => row.amount_minor)).toEqual(['18000000']);
   });
-
-  async function monthHolds(id: string) {
-    return (
-      await h.ctx.sql.query<{ month: string; share: string; released: string }>(
-        `SELECT m.month::text, m.share_minor::text AS share, m.released_minor::text AS released
-         FROM budget_commitment_months m JOIN budget_commitments c ON c.id = m.commitment_id
-        WHERE c.request_id = $1 AND c.year = $2 ORDER BY m.month`,
-        [id, h.next],
-      )
-    ).rows;
-  }
-
-  async function openGrant(requestId: string, subscriptionId: string, day: string, employeeId?: string) {
-    pretendBusinessToday(h.ctx.app, day);
-    const task = h.dataOf<{ task: { id: string } }>(
-      await h
-        .grantLine({ requestId, subscriptionId, ...(employeeId ? { beneficiaryEmployeeId: employeeId } : {}) }, h.it1)
-        .expect(201),
-    ).task;
-    await h.claim(task.id).expect(200);
-    return task.id;
-  }
-
-  async function finishGrant(task: string, day: string) {
-    pretendBusinessToday(h.ctx.app, day);
-    await h.complete(task, { evidence: 'Invited by work email' }).expect(200);
-  }
-
-  async function finishRevocation(
-    requestId: string,
-    employeeId: string,
-    day: string,
-    body: object = {
-      completion: 'ACCOUNT_REMOVED',
-      evidence: 'Access removed',
-    },
-  ) {
-    const taskId = randomUUID();
-    await h.ctx.sql.query(
-      `INSERT INTO provisioning_tasks (
-         id, organization_id, assignment_id, kind, channel, max_attempts, created_by_system,
-         default_responsible_employee_id, revocation_source
-       )
-       SELECT $1, a.organization_id, a.id, 'REVOKE', 'MANUAL', 3, true, $4, 'RETURN'
-         FROM provisioning_tasks t JOIN license_assignments a ON a.id = t.assignment_id
-        WHERE t.kind = 'GRANT' AND t.request_id = $2 AND a.employee_id = $3`,
-      [taskId, requestId, employeeId, h.it1.employeeId],
-    );
-    await h.ctx.sql.query(
-      "INSERT INTO provisioning_task_reasons (id, task_id, source, decided_role) VALUES (gen_random_uuid(), $1, 'RETURN', 'SYSTEM')",
-      [taskId],
-    );
-    pretendBusinessToday(h.ctx.app, day);
-    await h.claim(taskId).expect(200);
-    const evidence = await insertPendingEvidence(h.ctx.sql, {
-      organizationId: h.seed.organizationId,
-      appUserId: h.it1.appUserId,
-      purpose: 'PROVISIONING_EVIDENCE',
-    });
-    await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
-      .set(h.as(h.it1))
-      .send({ ...body, evidenceDocumentIds: [evidence] })
-      .expect(200);
-  }
-
-  async function carries(u: Unit, requestId: string) {
-    const response = await request(h.server())
-      .get(`/api/v1/budget-cycles/${h.next}/carried-over?costCenterId=${u.department.unitId}`)
-      .set(h.as(h.finance))
-      .expect(200);
-    const data = h.dataOf<{
-      lateGrantCarries: { requestId: string; employeeId: string }[];
-      items: { requestId: string; amount: unknown }[];
-    }>(response);
-    return {
-      extra: data.lateGrantCarries.filter((row) => row.requestId === requestId),
-      items: data.items.filter((row) => row.requestId === requestId),
-    };
-  }
-
-  function contract(employeeId: string, endOn: string | null) {
-    return h.ctx.sql.query(
-      `UPDATE employees SET employment_type = CASE WHEN $2::date IS NULL THEN 'STAFF'::"EmploymentType"
-                                                  ELSE 'INTERN'::"EmploymentType" END, contract_end_date = $2
-        WHERE id = $1`,
-      [employeeId, endOn],
-    );
-  }
 
   it.each([
     ['VD-F14e', 2, '11-01', '12-10', 1],
@@ -502,80 +281,6 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     ]);
   });
 
-  it('VD-F14v reads the beneficiary hold after acquiring the commitment lock', async () => {
-    const u = await unit();
-    const { subscription, plan } = await planAt('K2', 300_000);
-    const [capped, remaining] = await people(u, 2);
-    await contract(capped.employeeId, `${h.year}-12-31`);
-    const id = await groupApprovedOn(u, plan, [capped, remaining], `${h.year}-11-01`, 3);
-    await contract(capped.employeeId, null);
-    const grantedOn = `${h.year}-12-10`;
-    await finishGrant(await openGrant(id, subscription, grantedOn, capped.employeeId), grantedOn);
-    const budgets = h.ctx.app.get(BudgetsApi, { strict: false });
-    const repo = h.ctx.app.get(YearStartCommitmentsRepo, { strict: false });
-    const locked = budgets.lockSeatCommitments.bind(budgets);
-    const progress = repo.advance.bind(repo);
-    let enter!: (pid: number) => void;
-    let resume!: () => void;
-    const entered = new Promise<number>((resolve) => {
-      enter = resolve;
-    });
-    const hold = new Promise<void>((resolve) => {
-      resume = resolve;
-    });
-    let passPid: number | undefined;
-    const revocationLock = jest.spyOn(budgets, 'lockSeatCommitments').mockImplementationOnce(async (...args) => {
-      const [tx, requestIds] = args;
-      expect(requestIds).toEqual([id]);
-      const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
-      enter(pid);
-      await hold;
-      return locked(...args);
-    });
-    const passConnection = jest.spyOn(repo, 'advance').mockImplementation(async (...args) => {
-      const [{ pid }] = await args[0].$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
-      passPid = pid;
-      return progress(...args);
-    });
-
-    const revoking = finishRevocation(id, capped.employeeId, `${h.next}-01-15`);
-    void revoking.catch(() => undefined);
-    try {
-      const revokingPid = await Promise.race([
-        entered,
-        revoking.then(() => {
-          throw new Error('Revocation completed before it asked for the commitment lock');
-        }),
-      ]);
-      await passOn(`${h.next}-01-15`);
-      expect(passPid).toEqual(expect.any(Number));
-      expect(passPid).not.toBe(revokingPid);
-      const holds = await h.ctx.sql.query(
-        'SELECT employee_id, months FROM year_start_seat_holds WHERE request_id = $1 AND budget_year = $2',
-        [id, h.next],
-      );
-      expect(holds.rows).toEqual(
-        expect.arrayContaining([
-          { employee_id: capped.employeeId, months: 1 },
-          { employee_id: remaining.employeeId, months: 3 },
-        ]),
-      );
-      resume();
-      await revoking;
-    } finally {
-      resume();
-      passConnection.mockRestore();
-      revocationLock.mockRestore();
-      await revoking.catch(() => undefined);
-    }
-
-    expect(await monthHolds(id)).toEqual([
-      { month: `${h.next}-01-01`, share: '600000', released: '164516' },
-      { month: `${h.next}-02-01`, share: '300000', released: '0' },
-      { month: `${h.next}-03-01`, share: '300000', released: '0' },
-    ]);
-  });
-
   it.each(['before', 'after'] as const)(
     'VD-F9c keeps the same one-day release when the January grant finishes %s the pass',
     async (order) => {
@@ -704,66 +409,6 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
         [id, h.next, u.department.unitId],
       );
       expect(old.rows).toEqual([{ held: '0' }]);
-    },
-  );
-
-  it.each([
-    ['VD-S3', 'transfer', true, '1500000'],
-    ['VD-S3', 'transfer', false, '900000'],
-    ['VD-F14p / VD-S3', 'departure', true, '1500000'],
-    ['VD-F14p / VD-S3', 'departure', false, '900000'],
-  ] as const)(
-    '%s %s shows the actual cancellation refund (old commitment held = %s)',
-    async (_code, kind, held, amountMinor) => {
-      const u = await unit();
-      const destination = kind === 'transfer' ? await unit() : null;
-      const { plan } = await planAt('K2', 300_000);
-      const group = await people(u, 2);
-      const id = await groupApprovedOn(u, plan, group, `${h.year}-11-01`, 3);
-      const employeeId = group[0].employeeId;
-      await passOn();
-
-      const day = `${h.next}-01-05`;
-      pretendBusinessToday(h.ctx.app, day);
-      if (!held) {
-        const budgets = h.ctx.app.get(BudgetsApi, { strict: false });
-        const runner = h.ctx.app.get(TransactionRunner, { strict: false });
-        await runner.run((tx) =>
-          budgets.releaseForRequest(tx, {
-            requestId: id,
-            reason: 'REQUEST_CANCELLED',
-            now: new Date(),
-            amounts: [{ year: h.year, amountMinor: 1_200_000n }],
-          }),
-        );
-      }
-      const releaseRows = () =>
-        h.ctx.sql.query<{ year: number; released: string }>(
-          'SELECT year, released_minor::text AS released FROM budget_commitments WHERE request_id = $1 ORDER BY year',
-          [id],
-        );
-      const before = (await releaseRows()).rows;
-      const groundsNote = 'Change recorded by Human Resources';
-      const body = destination
-        ? { employeeId, toDepartmentId: destination.department.id, effectiveOn: day, groundsNote }
-        : { employeeId, lastWorkingDay: day, accessBlockMode: 'BLOCK_NOW', groundsNote };
-      const path = destination ? '/api/v1/department-transfers' : '/api/v1/offboarding-cases';
-      const submit = (route: string) =>
-        request(h.server()).post(route).set('Authorization', `Bearer ${h.admin}`).send(body);
-      const preview = h.dataOf<{ commitmentToRelease: unknown[] }>(await submit(`${path}/preview`).expect(200));
-
-      expect((await releaseRows()).rows).toEqual(before);
-      await submit(path).expect(201);
-      if (kind === 'departure') await h.ctx.app.get(BlockAnnouncementService, { strict: false }).announce();
-      const after = (await releaseRows()).rows;
-      expect(after.map((row, index) => (BigInt(row.released) - BigInt(before[index].released)).toString())).toEqual([
-        held ? '600000' : '0',
-        '900000',
-      ]);
-      expect(await monthHolds(id)).toEqual(
-        ['01', '02', '03'].map((month) => ({ month: `${h.next}-${month}-01`, share: '600000', released: '300000' })),
-      );
-      expect(preview.commitmentToRelease).toEqual([{ currency: 'VND', amountMinor }]);
     },
   );
 

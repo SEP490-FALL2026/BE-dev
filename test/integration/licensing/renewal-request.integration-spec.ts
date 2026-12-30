@@ -122,23 +122,30 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
     const unit = await h.departmentWithHead('P-RN-S5A');
     const former = unit.member;
     const subscription = await h.subscription(3, 'K2');
-    const { rows: [line] } = await h.ctx.sql.query<{ id: string }>(
-      'SELECT id FROM subscription_lines WHERE subscription_id = $1',
-      [subscription],
-    );
+    const {
+      rows: [line],
+    } = await h.ctx.sql.query<{ id: string }>('SELECT id FROM subscription_lines WHERE subscription_id = $1', [
+      subscription,
+    ]);
     const fileId = await insertPendingEvidence(h.ctx.sql, {
-      organizationId: h.seed.organizationId, appUserId: h.it1.appUserId, purpose: 'ROLE_RIGHT_EVIDENCE',
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'ROLE_RIGHT_EVIDENCE',
     });
     await h.setRole('SPENDING_APPROVER', former);
     let assignmentId: string;
     try {
-      const granted = await request(h.server()).post('/api/v1/role-rights').set(h.as(h.it1)).send({
-        beneficiaryEmployeeId: former.employeeId,
-        source: { kind: 'SUBSCRIPTION_LINE', subscriptionLineId: line.id },
-        accountIdentifier: former.account.email,
-        expectedEndDate: h.inDays(5),
-        evidenceDocumentIds: [fileId],
-      }).expect(201);
+      const granted = await request(h.server())
+        .post('/api/v1/role-rights')
+        .set(h.as(h.it1))
+        .send({
+          beneficiaryEmployeeId: former.employeeId,
+          source: { kind: 'SUBSCRIPTION_LINE', subscriptionLineId: line.id },
+          accountIdentifier: former.account.email,
+          expectedEndDate: h.inDays(5),
+          evidenceDocumentIds: [fileId],
+        })
+        .expect(201);
       assignmentId = h.dataOf<{ assignmentId: string }>(granted).assignmentId;
     } finally {
       await h.setRole('SPENDING_APPROVER', h.boss);
@@ -150,7 +157,9 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
     expect(refused.status).toBe(409);
     expect(h.codeOf(refused)).toBe('RENEWAL_REQUEST.ASSIGNMENT_NOT_RENEWABLE');
     expect(h.detailsOf(refused)).toEqual({ reason: 'ROLE_RIGHT_ENDED' });
-    expect([await h.requestRows(), await h.count('provisioning_tasks'), await h.count('budget_commitments')]).toEqual(before);
+    expect([await h.requestRows(), await h.count('provisioning_tasks'), await h.count('budget_commitments')]).toEqual(
+      before,
+    );
   });
 
   it('VD-S5b fails an approved legacy renewal of a former approver role right and returns the hold', async () => {
@@ -179,9 +188,13 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
     await extend(renewal.id);
 
     expect(await h.state(renewal.id)).toBe('FAILED');
-    expect(await commitmentOf(renewal.id)).toEqual(before.map((commitment) => ({
-      ...commitment, state: 'RELEASED', released_minor: commitment.amount_minor,
-    })));
+    expect(await commitmentOf(renewal.id)).toEqual(
+      before.map((commitment) => ({
+        ...commitment,
+        state: 'RELEASED',
+        released_minor: commitment.amount_minor,
+      })),
+    );
     const assigned = await h.ctx.sql.query(
       `SELECT id, valid_until::text, expected_end_date::text
          FROM license_assignments WHERE id = $1 OR predecessor_id = $1`,

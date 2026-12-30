@@ -9,7 +9,7 @@ import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
 import type { LineRecord, LineState } from '../access-request/group-request.types';
 import { holdsMoney } from '../group-request/group-withdrawal.policy';
-import { GroupSeatReleaseService } from '../group-request/seat-release/group-seat-release.service';
+import { GroupWithdrawalAftermath } from '../group-request/group-withdrawal-aftermath.service';
 import { grantStageOf } from '../grant-stage/grant-stage.policy';
 import { RequestLineRepo } from '../group-request/request-line.repo';
 import type {
@@ -62,7 +62,7 @@ export class BeneficiaryGoneCancellation {
   constructor(
     private readonly requests: AccessRequestRepo,
     private readonly lines: RequestLineRepo,
-    private readonly groupRelease: GroupSeatReleaseService,
+    private readonly groupWithdrawal: GroupWithdrawalAftermath,
     private readonly licensing: LicensingApi,
     private readonly closing: BeneficiaryGoneClosing,
     private readonly itNotice: BeneficiaryGoneItNotice,
@@ -300,7 +300,7 @@ export class BeneficiaryGoneCancellation {
       ]),
     );
     for (const requestId of groupIds) {
-      const amounts = await this.groupRelease.previewAmountsOf(tx, requestId, employeeId);
+      const amounts = await this.groupWithdrawal.previewAmountsOf(tx, requestId, employeeId);
       lineAmountsByRequest.set(
         requestId,
         amounts.flatMap(({ year, amountMinor }) => {

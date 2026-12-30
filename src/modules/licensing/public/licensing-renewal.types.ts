@@ -9,7 +9,7 @@ export interface AssignmentFacts {
   subscriptionId: string | null;
   kind: AssignmentKind;
   source: AssignmentSource;
-  roleRight?: true;
+  roleRight?: boolean;
   effectiveFrom: BusinessDate;
   validUntil: BusinessDate | null;
   expectedEndDate: BusinessDate | null;

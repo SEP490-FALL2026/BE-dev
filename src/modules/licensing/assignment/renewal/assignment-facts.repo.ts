@@ -59,7 +59,7 @@ export class AssignmentFactsRepo {
       subscriptionId: row.subscriptionId,
       kind: row.kind,
       source: row.source,
-      ...(row.roleRight ? { roleRight: true as const } : {}),
+      roleRight: row.roleRight,
       effectiveFrom: fromDateColumn(row.validFrom),
       validUntil: row.validUntil ? fromDateColumn(row.validUntil) : null,
       expectedEndDate: row.expectedEndDate ? fromDateColumn(row.expectedEndDate) : null,
