@@ -627,8 +627,9 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       expect(h.codeOf(resG)).toBe('SEAT_PURCHASE.REPLACEMENT_NOT_MATCHING');
     });
 
-    // VD-M6h & VD-M6m: Premium has 1 free seat -> valid switch hits 409 STOCK_AVAILABLE; non-switch hits 422 REPLACEMENT_NOT_MATCHING first (MUT-M6i).
+    // VD-M6h & VD-M6m: Premium has 1 free seat -> valid switch hits 409 STOCK_AVAILABLE; non-switch on an isolated subscription hits 422 REPLACEMENT_NOT_MATCHING first (MUT-M6i).
     const subHM = await createSub({ standardQty: 5, premiumQty: 1 });
+    const subM = await createSub({ standardQty: 5, premiumQty: 1 });
     const { lan: lanH, lanStdAsgId: lanHStdAsg } = await seedFiveStandardHolders(subHM, 'M6H');
     await onDay(NOV_16, async () => {
       const reqH = await approvedRequest(lanH, subHM.premiumPlanId, {
@@ -645,10 +646,10 @@ describe('Mid-term seat upgrade (SPEC M6, real PostgreSQL)', () => {
       expect(h.codeOf(resH)).toBe('SEAT_PURCHASE.STOCK_AVAILABLE');
 
       const newcomer = await makePerson('M6M');
-      const newReq = await approvedRequest(newcomer, subHM.premiumPlanId, { termMonths: 2, amount: 1_600_000 });
+      const newReq = await approvedRequest(newcomer, subM.premiumPlanId, { termMonths: 2, amount: 1_600_000 });
       const resM = await recordUpgrade(
-        subHM.premiumLineId,
-        subHM.standardLineId,
+        subM.premiumLineId,
+        subM.standardLineId,
         { requestId: newReq, beneficiaryEmployeeId: newcomer.employeeId },
         { expectStatus: 422 },
       );
