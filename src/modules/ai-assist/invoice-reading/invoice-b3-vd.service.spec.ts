@@ -267,4 +267,117 @@ describe('invoice B3 VD-8..VD-12 (SPEC 0.4 §4.4)', () => {
     const enDiff = { ...en, lines: [{ ...en.lines[0], unitPrice: { status: 'VERIFIED' as const, value: '5.6' } }] };
     expect(canPreferSecondPass(vi, enDiff)).toBe(false);
   });
+
+  it.each([
+    ['01 Zentrix Pro', 'Mô tả SL Đơn giá Thành tiền\n01 Zentrix Pro 2 100,000 200,000', null],
+    [
+      'Zentrix Pro (Tháng 11/2026)',
+      'Mô tả SL Đơn giá Thành tiền\nZentrix Pro (Tháng 11/2026) 2 100,000 200,000\n11/2026',
+      '11/2026',
+    ],
+    ['Zentrix Pro (Tháng 11/2026)', 'Mô tả SL Đơn giá Thành tiền\nZentrix Pro (Tháng 11/2026) 2 100,000 200,000', null],
+  ])(
+    'VD-7a keeps subscription suggestion for rule 2/3 cleaned description: %s (%s)',
+    async (desc, sourceText, period) => {
+      const service = new InvoiceReadingRunService(
+        {
+          getPlanSummaries: () => Promise.resolve([{ planId: 'plan-z', planName: 'Zentrix Pro' }]),
+        } as unknown as CatalogApi,
+        {} as IdentityAccessApi,
+        {} as OperatingParametersApi,
+        {} as ProviderModeService,
+        {} as InvoiceReadingRepo,
+        {} as AiServiceClients,
+        {} as InvoiceReadingInvocationService,
+        {
+          linesOfSubscription: () =>
+            Promise.resolve([{ id: 'line-z', planId: 'plan-z', organizationId: 'org', closedOn: null }]),
+        } as unknown as SubscriptionPeriodApi,
+      );
+      const mapped = mapInvoice(
+        {
+          sourceText,
+          pageCount: 1,
+          textTruncated: false,
+          header: {
+            vendorInvoiceNumber: null,
+            issuedOn: null,
+            sellerName: null,
+            currency: null,
+            subtotal: null,
+            taxTotal: null,
+            total: null,
+          },
+          lines: [
+            {
+              description: { text: desc },
+              quantity: { text: '2' },
+              unitPrice: { text: '100,000' },
+              amount: { text: '200,000' },
+              period: period ? { text: period } : null,
+            },
+          ],
+        },
+        'en',
+        '2026-12-15',
+      );
+      await service.addSubscriptionSuggestions('org', 'sub-z', mapped);
+      expect(mapped.lines[0].subscriptionLineId).toBe('line-z');
+      expect(mapped.lines[0].description.status).toBe('NEEDS_CHECK');
+      expect(mapped.lines[0].description.reason).toBeUndefined();
+    },
+  );
+
+  it('D6-K #120 keeps pass 1 result if re-reading AI_ENABLED fails before pass 2', async () => {
+    const usdEnFixture = {
+      ...fixture,
+      parsed: {
+        ...fixture.parsed!,
+        sourceText: 'USD 1,234.56',
+        header: { ...fixture.parsed!.header, currency: { text: 'USD' }, total: { text: '1,234.56' } },
+        lines: [],
+      },
+    };
+    const updateMany = jest.fn().mockResolvedValue({ count: 1 });
+    const readings = new InvoiceReadingRepo({ purchaseInvoiceReading: { updateMany } } as unknown as PrismaService);
+    jest.spyOn(readings, 'claimNext').mockResolvedValue(row as InvoiceReadingRecord);
+    const readInvoice = jest.fn().mockResolvedValue(usdEnFixture);
+    const getValue = jest
+      .fn()
+      .mockResolvedValueOnce('ON')
+      .mockResolvedValueOnce('ON')
+      .mockRejectedValueOnce(new Error('db-blip'));
+    const finish = jest.fn<void, Parameters<InvoiceReadingInvocationService['finish']>>();
+    const service = new InvoiceReadingRunService(
+      {
+        readPurchaseDocument: () =>
+          Promise.resolve({
+            organizationId: 'org',
+            mediaType: 'application/pdf',
+            sizeBytes: 5,
+            readBytes: () => Promise.resolve(Buffer.from('%PDF-')),
+          }),
+      } as unknown as CatalogApi,
+      {
+        employeeIdsOfAccounts: () => Promise.resolve(new Map([['account', 'employee']])),
+      } as unknown as IdentityAccessApi,
+      { getValue, today: () => Promise.resolve('2026-12-18') } as unknown as OperatingParametersApi,
+      { current: () => Promise.resolve('MODEL') } as unknown as ProviderModeService,
+      readings,
+      {
+        forMode: () => ({ warmup: () => Promise.resolve(), readInvoice }),
+        timeoutMs: () => 120_000,
+      } as unknown as AiServiceClients,
+      {
+        expire: jest.fn(),
+        admit: () => Promise.resolve('invocation'),
+        finish,
+      } as unknown as InvoiceReadingInvocationService,
+      {} as SubscriptionPeriodApi,
+    );
+
+    await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+    expect(readInvoice).toHaveBeenCalledTimes(1);
+    expect(finish.mock.calls[0][3]).toMatchObject({ state: 'COMPLETED' });
+  });
 });
