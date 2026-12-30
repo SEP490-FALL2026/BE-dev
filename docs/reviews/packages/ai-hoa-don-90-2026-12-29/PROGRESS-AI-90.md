@@ -424,8 +424,8 @@ TDD: các test mới và đổi chạy trên mã `9850469ee` đỏ 28/232; ca gi
 | ---- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | R4-1 | (d)                          | Bản thử (và prompt A5) truyền lại `source` đã hạ thường ở `invoice-span.policy.ts:124`. Khi đó AI trả `-500.000` cho `-US$500.000` mất số, vì cụm `US$` chỉ nhận khi viết hoa (SPEC _cụm tiền_)                                                                     | Không đổi `invoice-span.policy.ts`; `hasEquivalentNegative` tự `fold` cho riêng vế ngoặc. Test `VD-5ag still accepts AI -500.000 printed as -US$500.000` |
 | R4-2 | (d), vùng tiền               | Bản thử bỏ ngày và phần trăm **trước** khi tìm mô tả: mô tả chứa ngày hay `%` thì không nhận ra dòng hàng, hóa đơn dương bị đổi dấu                                                                                                                                 | Tìm mô tả trước, bỏ sau. Test `VD-5ab finds the item row…`                                                                                               |
-| R4-3 | (a), vùng tiền, **cần chọn** | Mô tả ngắt hai dòng (_Slack Enterprise_ / _Grid 2 50 100_), thuế 10 %, phần cộng chỉ có số quy đổi ⟹ không dòng nào đủ _mô tả và số lượng_, hóa đơn **dương** ra âm `VERIFIED`. Đã dò; `9850469ee` cho cùng kết quả (có từ trước, không điền tiền vì `CREDIT_NOTE`) | Giữ hành vi theo SPEC. Đề xuất: ghép các dòng liên tiếp khi mô tả nằm vắt qua chỗ xuống dòng                                                             |
-| R4-4 | (b), vùng tiền               | SPEC liệt kê _ngày, phần trăm_, không nêu thuế suất trần. Hoàn tiền thật có cột thuế suất `10` ngay trên dòng hàng nay ra trống (trước: âm `VERIFIED`)                                                                                                              | Theo đúng chữ SPEC, hướng để trống. Đề xuất: bỏ một chỗ in thuế suất trên dòng hàng nếu Owner muốn lấy lại                                               |
+| R4-3 | (a), vùng tiền, **cần chọn** | Mô tả ngắt hai dòng (_Slack Enterprise_ / _Grid 2 50 100_), thuế 10 %, phần cộng chỉ có số quy đổi ⟹ không dòng nào đủ _mô tả và số lượng_, hóa đơn **dương** ra âm `VERIFIED`. Đã dò; `9850469ee` cho cùng kết quả (có từ trước, không điền tiền vì `CREDIT_NOTE`) | **Đã sửa theo SPEC 1.7, xem §11.6.** Giữ hành vi theo SPEC. Đề xuất: ghép các dòng liên tiếp khi mô tả nằm vắt qua chỗ xuống dòng |
+| R4-4 | (b), vùng tiền               | SPEC liệt kê _ngày, phần trăm_, không nêu thuế suất trần. Hoàn tiền thật có cột thuế suất `10` ngay trên dòng hàng nay ra trống (trước: âm `VERIFIED`)                                                                                                              | **Đã sửa theo SPEC 1.7, xem §11.6.** Theo đúng chữ SPEC, hướng để trống. Đề xuất: bỏ một chỗ in thuế suất trên dòng hàng nếu Owner muốn lấy lại |
 | R4-5 | (a)                          | Hệ quả A4: AI trả `-60.00` cho `CHF-60.00` nay được coi là có nguyên văn (−60 `VERIFIED`; trước: trống)                                                                                                                                                             | Đúng câu _gạch dính liền số_ của SPEC. Đã dò, chưa có test riêng                                                                                         |
 | R4-6 | (c)                          | Kỳ vọng ngoài bảng VD/MUT: `VD-5ah` thuế suất, `VD-5ab` mô tả có ngày và `%`, `VD-5ag` `-US$`, `VD-5af` `USD $ CR` và đối chứng `A-60.00`, các ca `N*`, đầu vào mới của `VD-U2h`, ca đối chứng đột biến 5                                                           | Điều phối duyệt                                                                                                                                          |
 | R4-7 | (a)                          | `VD-5ae` dạng `(VND3 000 000)`: tiền hàng, tổng ra `NOT_VERBATIM` (số dính mã tiền), không phải `AMBIGUOUS`; thuế `AMBIGUOUS`                                                                                                                                       | Test chỉ đòi không ra số, `signConflict`, không điền                                                                                                     |
@@ -433,3 +433,27 @@ TDD: các test mới và đổi chạy trên mã `9850469ee` đỏ 28/232; ca gi
 ### 11.5. Chưa làm
 
 CI, nightly; `pnpm lint` và `pnpm check` trọn repo; test HTTP/integration (không đổi route, DB); PDF thật qua API; gọi AI thật; chưa dựng lại các phép so với mã R2.
+
+### 11.6. SPEC 1.7 (R4-3, R4-4), cùng ngày
+
+Commit `60a0d76fe` (mã, test), `60d283f25` (test). Số liệu ở mục này thay số của §11.2.
+
+| Việc | Cách sửa | Test |
+| --- | --- | --- |
+| Mô tả bị ngắt dòng | `repair/invoice-item-row.policy.ts`: `itemTermsOf` xét _có dòng nào chứa trọn mô tả_ một lần cho mỗi dòng hàng; bị ngắt thì dòng hàng là dòng có số lượng và một từ của mô tả từ hai chữ cái, bỏ mỗi từ một lần. Dùng chung cho `amountRowOf` và `isCleanCreditRow` | `VD-5aj` (3 dạng), `VD-5ak` (2 dạng) |
+| Thuế suất trần trên dòng hàng | `withoutRowTerms` bỏ một chỗ in mỗi thuế suất, dùng chung cho hai phép | `VD-5al` và hai đối chứng dương |
+| R4-5 | Không đổi mã | `VD-5af accepts AI -60.00 printed as CHF-60.00` |
+| Tốc độ | Biểu thức của mô tả nhiều từ dựng một lần cho cả văn bản | `VD-U1` 10 dòng hàng ngắt mô tả, trên 12.000 ký tự: 303 ms (chạy trọn `ai-assist`) |
+
+TDD: chạy trên `b92c7320e`, 7 ca đỏ (`5aj` 3 và ca mô tả có ngoặc, `5ak` 2, `5al` hoàn tiền); đối chứng dương, R4-5 và ca tốc độ xanh sẵn. Không đổi kỳ vọng test cũ nào, không ca cũ nào đỏ.
+
+Chạy trên mã cuối: `jest src/modules/ai-assist` 74/74 bộ, 1788/1788; `tsc --noEmit`, ESLint, Prettier (`ai-assist`), `arch:check` sạch; gate `module-layout` 43/43. Chấm không gọi AI: `holdout-2` 93,7 %, `VERIFIED` sai 0; `tune-2` 94,2 %, sai 2 như trước. Lưới `c3` 6.444: ra âm 0. Lưới `gen` 9.462: chỉ còn 36 ca dương mất tiền có từ trước. `x4.ts`: ba dạng dương trống, hoàn tiền âm, đối chứng trống.
+
+Đột biến chạy lại trên mã của `60a0d76fe` (đối chứng 805 xanh): MUT-11 → 14l, N1 → N16, X1 → X6, 14m (5 đỏ, `VD-5aj`, `5ak`), 14n (1 đỏ, `VD-5al`) đều đỏ. X7 (dòng hàng ngắt không đòi số lượng) khi đó sống; thêm test ở `60d283f25` rồi chạy lại X7 (1 đỏ) và 14m (5 đỏ).
+
+| GAP | Loại | Việc thấy | Cách xử lý / đề xuất |
+| --- | --- | --- | --- |
+| R4-8 | (a), vùng tiền, **cần chọn** | Mô tả in trọn ở một dòng khác (_Dịch vụ: Slack Enterprise Grid_) và ngắt ở dòng hàng ⟹ theo chữ SPEC là _không ngắt_, không dòng nào là dòng hàng, hóa đơn **dương** ra âm `VERIFIED` (đã dò, `x4.log`) | Giữ theo SPEC. Đề xuất: coi là ngắt khi không dòng nào có trọn mô tả **cùng số lượng** |
+| R4-9 | (b), vùng tiền | _Phần trăm_ và _một chỗ in thuế suất_ cùng khớp khi dòng in `10%`: bỏ cả hai sẽ bỏ luôn số gốc `10` | Chọn hướng để trống: đã in dạng phần trăm thì không bỏ thêm số trần. Test `VD-5al … Slack 1 10 10%` |
+| R4-10 | (d) | Mô tả có ngoặc (_Phí hỗ trợ (gói năm)_) trước đây không bao giờ khớp dòng chữ đã bỏ ngoặc, hóa đơn dương bị đổi dấu | Tìm trên cả dòng, bỏ phần ngoài ngoặc. Test `VD-5aj … the description itself has brackets` |
+| R4-11 | (c) | Ngoài bảng VD: ca mô tả có ngoặc, `Slack 1 10 10%`, `Backup 500 GB` (dòng không có số lượng), ca tốc độ | Điều phối duyệt |
