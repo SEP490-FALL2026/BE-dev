@@ -179,13 +179,17 @@ describe('invoice INV-90 rule 5 R3 unclean occurrence on joined text (VD-U2)', (
     expect(mapped.signConflict).toBeUndefined();
   });
 
-  it.each(['Ref 66.00 CR-2026-014', 'Range 30.00–60.00', 'Code A-60.00', 'CR 60.00'])(
-    'VD-U2h reads a positive invoice as if the note line were absent: %s',
-    (note) => {
-      expect(usd(plain, { note }).mapped).toEqual(usd(plain).mapped);
-      expectPositive(usd(plain, { note }), USD);
-    },
-  );
+  it.each<[string, Parameters<typeof usd>[0], Parameters<typeof usd>[1]]>([
+    ['Total 66.00 CR-2026-014', plain, { total: '66.00 CR-2026-014' }],
+    ['Total 30.00–66.00', plain, { total: '30.00–66.00' }],
+    ['Code A-60.00', (n) => (n === '60.00' ? `A-${n}` : n), {}],
+    ['CR 60.00', (n) => (n === '60.00' ? `CR ${n}` : n === '30.00' ? `${n} each` : n), {}],
+  ])('VD-U2h reads the only printed copy as positive: %s', (_note, w, over) => {
+    const result = usd(w, over);
+    expect(result.mapped.lines[0].amount).toEqual(ok('60'));
+    expect(result.mapped.fields.subtotal).toEqual(ok('60'));
+    expectPositive(result, USD);
+  });
 });
 
 interface Vd {

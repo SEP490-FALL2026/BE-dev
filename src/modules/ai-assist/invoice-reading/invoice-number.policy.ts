@@ -63,6 +63,9 @@ const SYMBOL_START_RE = /^ ?(?:[A-Z]{1,3}|US )?\p{Sc}/u;
 const WORD_END_RE = /(?<![\p{L}\p{N}])(?:vnđ|đồng|đ|[a-z]{3})$/iu;
 const WORD_START_RE = /^ ?(?:vnđ|đồng|đ|[a-z]{3})(?![\p{L}\p{N}])/iu;
 const VIETNAMESE_MONEY_WORD_RE = /^(?:vnđ|đồng|đ)$/iu;
+/** Đuôi của một số ghi cách khoảng trắng (`300 000`) và các nhóm đứng trước nó trong số đầy đủ (`3 `). */
+const SPACE_GROUPED_TAIL_RE = /^\d{3}(?: \d{3})*(?:[.,]\d+)?$/u;
+const GROUP_HEAD_RE = /(?<![\d.,])\d{1,3}(?: \d{3}){0,5} $/u;
 const ISO_CODES = new Set(Intl.supportedValuesOf('currency').map((code) => code.toLowerCase()));
 
 /** Thay bằng khoảng trắng: chuỗi từ ba gạch trở lên; gạch đứng một mình giữa hai dấu `|`, hoặc giữa `|` và đầu, cuối dòng. Tab và khoảng trắng KHÔNG phải mốc ô. */
@@ -133,7 +136,9 @@ function afterMoneyToken(after: string): string {
   return match ? after.slice(match[0].length) : after;
 }
 
-const isSignDash = (text: string, dash: RegExp): boolean => dash.test(text) && !WORD_CHAR_RE.test(text.at(-2) ?? '');
+/** Gạch ở cuối `text` là dấu âm khi trước nó không phải chữ hay số, hoặc là một cụm tiền (`CHF-60.00`). */
+const isSignDash = (text: string, dash: RegExp): boolean =>
+  dash.test(text) && (!WORD_CHAR_RE.test(text.at(-2) ?? '') || beforeMoneyToken(text.slice(0, -1)) !== null);
 
 function isInNumberlessBrackets(before: string, after: string): boolean {
   return (
@@ -148,7 +153,17 @@ function isUncleanOccurrence(before: string, after: string): boolean {
   let head = before.trimEnd();
   for (let tokens = 0; tokens < 2; tokens += 1) head = beforeMoneyToken(head)?.trimEnd() ?? head;
   if (isSignDash(head, DASH_END_RE)) return true;
-  return [after, afterMoneyToken(after)].some((tail) => TRAILING_DASH_RE.test(tail) || TRAILING_CR_RE.test(tail));
+  const afterOne = afterMoneyToken(after);
+  return [after, afterOne, afterMoneyToken(afterOne)].some(
+    (tail) => TRAILING_DASH_RE.test(tail) || TRAILING_CR_RE.test(tail),
+  );
+}
+
+/** `300 000` khớp cả vào đuôi của `–3 300 000`: xét dấu của số đầy đủ. */
+function isTailOfUncleanNumber(before: string, after: string, spanText: string): boolean {
+  if (!SPACE_GROUPED_TAIL_RE.test(spanText.trim())) return false;
+  const beforeNumber = before.replace(GROUP_HEAD_RE, '');
+  return beforeNumber !== before && isUncleanOccurrence(beforeNumber, after);
 }
 
 /** Cửa sổ hai bên mọi chỗ in, trên văn bản đã bỏ ô gạch theo dòng rồi gộp khoảng trắng và xuống dòng. */
@@ -165,7 +180,12 @@ function joinedOccurrences(sourceText: string, spanText: string): Array<{ before
 
 export function everyOccurrenceUnclean(sourceText: string, spanText: string): boolean {
   const occurrences = joinedOccurrences(sourceText, spanText);
-  return occurrences.length > 0 && occurrences.every(({ before, after }) => isUncleanOccurrence(before, after));
+  return (
+    occurrences.length > 0 &&
+    occurrences.every(
+      ({ before, after }) => isUncleanOccurrence(before, after) || isTailOfUncleanNumber(before, after, spanText),
+    )
+  );
 }
 
 /** AI trả số có dấu trừ: gạch dính liền số, hoặc dính liền một cụm tiền rồi tới số. */
@@ -194,7 +214,9 @@ export function hasEquivalentNegative(
 ): boolean {
   if (numberIndex && numberIndex.matchesOf(unsigned).length === 0) return false;
   const allowed = new Set([...symbols].map((s) => fold(s, true)).filter(Boolean));
-  const occurrences = classifyOccurrencesInNormalized(normalizePreservingCase(source), unsigned);
+  // Số một mình trong ngoặc được tính cả khi ngoặc ngắt dòng, nên xét trên văn bản đã gộp (`fold`). Vế gạch giữ
+  // chữ gốc: `US$` là cụm tiền chỉ khi còn viết hoa.
+  const occurrences = classifyOccurrencesInNormalized(normalizePreservingCase(fold(source, true)), unsigned);
   return (
     occurrences.some((occ) => matchesEquivalentParen(occ, allowed)) ||
     joinedOccurrences(source, unsigned).some(({ before }) => hasAttachedDash(before))

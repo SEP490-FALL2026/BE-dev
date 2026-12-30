@@ -177,7 +177,7 @@ describe('invoice INV-90 rule 5 R2 converted twins tolerance & guards', () => {
     expect(mapped.signConflict).toBe(true);
   });
 
-  it('control for mutation 5: does not flag converted twin when a line amount lacks its outside twin', () => {
+  it('VD-T2f blocks a positive invoice whose original amount is printed on the item row', () => {
     const mapped = mapInvoice(
       makeTwinInvoice(
         [
@@ -210,6 +210,37 @@ describe('invoice INV-90 rule 5 R2 converted twins tolerance & guards', () => {
             period: null,
           },
         ],
+      ),
+      'vi',
+      '2026-12-15',
+      'PDF_TEXT',
+    );
+    expect(mapped.fields.total).toEqual(emptyAmbiguous);
+    expect(mapped.signConflict).toBe(true);
+  });
+
+  it('control for mutation 5: does not flag converted twin when a line amount lacks its outside twin', () => {
+    const rows = [
+      ['Zentrix Core', '2.500.000'],
+      ['Zentrix Addon', '1.250.000'],
+    ];
+    const mapped = mapInvoice(
+      makeTwinInvoice(
+        [
+          'Đối chiếu: 100 và 165',
+          ...rows.map(([name, amount]) => `${name} 1 (${amount}) (${amount})`),
+          'Cộng tiền hàng (3.750.000)',
+          'Thuế GTGT 10% (375.000)',
+          'Tổng cộng (4.125.000)',
+        ],
+        { currency: 'VND', subtotal: '3.750.000', taxTotal: '375.000', total: '4.125.000' },
+        rows.map(([name, amount]) => ({
+          description: toSpan(name),
+          quantity: toSpan('1'),
+          unitPrice: toSpan(amount),
+          amount: toSpan(amount),
+          period: null,
+        })),
       ),
       'vi',
       '2026-12-15',

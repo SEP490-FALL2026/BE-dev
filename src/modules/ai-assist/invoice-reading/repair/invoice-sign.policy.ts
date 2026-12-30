@@ -58,11 +58,38 @@ function collectSlots(parsed: InvoiceParsedV2): MoneySlot[] {
   ];
 }
 
-function stripTerm(text: string, term: string | undefined): string {
+/** `flags` mặc định bỏ mọi chỗ in; `'u'` chỉ bỏ một chỗ (số lượng, thuế suất). */
+function stripTerm(text: string, term: string | undefined, flags: 'u' | 'gu' = 'gu'): string {
   const trimmed = term?.trim() ?? '';
   if (!trimmed) return text;
   const escaped = escapeRegExp(fold(trimmed, true));
-  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'gu'), ' ');
+  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, flags), ' ');
+}
+
+/** Các dòng hàng có mô tả in trên dòng chữ này (`outside` đã bỏ ngoặc). */
+function itemsPrintedOn(outside: string, rawLines: InvoiceParsedV2['lines']): InvoiceParsedV2['lines'] {
+  return rawLines.filter((line) => {
+    const desc = line.description?.text.trim();
+    if (!desc) return false;
+    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(fold(desc, true))}(?![\\p{L}\\p{N}])`, 'u');
+    return re.test(outside);
+  });
+}
+
+/** Bỏ phần trăm, mô tả, kỳ, số thứ tự và MỘT chỗ in số lượng của các dòng hàng in ở đây. */
+function withoutItemTerms(outside: string, items: InvoiceParsedV2['lines']): string {
+  let cleaned = outside.replace(PCT_RE, ' ');
+  for (const line of items) {
+    const desc = line.description?.text.trim();
+    if (desc) {
+      const seqRe = new RegExp(`^\\s*\\d{1,3}(?=\\s+${escapeRegExp(fold(desc, true))})`, 'u');
+      cleaned = cleaned.replace(seqRe, ' ');
+    }
+    cleaned = stripTerm(cleaned, desc);
+    cleaned = stripTerm(cleaned, line.period?.text);
+    cleaned = stripTerm(cleaned, line.quantity?.text, 'u');
+  }
+  return cleaned;
 }
 
 function isCleanCreditRow(
@@ -71,29 +98,14 @@ function isCleanCreditRow(
   taxRates: ReadonlySet<string>,
 ): boolean {
   const outside = foldedRow.replace(PAREN_GROUP_RE, ' ');
-  const descMatches = rawLines.filter((line) => {
-    const desc = line.description?.text.trim();
-    if (!desc) return false;
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(fold(desc, true))}(?![\\p{L}\\p{N}])`, 'u');
-    return re.test(outside);
-  });
+  const descMatches = itemsPrintedOn(outside, rawLines);
   const hasWordLabel = (outside.match(LOWER_WORDS_RE) ?? []).some(
     (word) => !ISO_LOWER.has(word) && word !== 'vnd' && word !== 'vnđ' && word !== 'dong',
   );
   if (descMatches.length === 0 && !hasWordLabel) return false;
 
-  let cleaned = outside.replace(PCT_RE, ' ');
-  for (const line of descMatches) {
-    const desc = line.description?.text.trim();
-    if (desc) {
-      const seqRe = new RegExp(`^\\s*\\d{1,3}(?=\\s+${escapeRegExp(fold(desc, true))})`, 'u');
-      cleaned = cleaned.replace(seqRe, ' ');
-    }
-    cleaned = stripTerm(cleaned, desc);
-    cleaned = stripTerm(cleaned, line.period?.text);
-    cleaned = stripTerm(cleaned, line.quantity?.text);
-  }
-  for (const rate of taxRates) cleaned = stripTerm(cleaned, rate);
+  let cleaned = withoutItemTerms(outside, descMatches);
+  for (const rate of taxRates) cleaned = stripTerm(cleaned, rate, 'u');
   return !/\d/u.test(cleaned);
 }
 
@@ -244,14 +256,46 @@ function extractOutsidePositiveValues(sourceText: string, readMoney: MoneyText):
   return out;
 }
 
-/** Chỉ có một giá trị thì không có tỷ lệ để so: một số khác, không phải số lượng, in ngoài ngoặc ở hai dòng. */
-function hasRepeatedOutsideNumber(sourceText: string, quantities: readonly string[], readMoney: MoneyText): boolean {
-  const excluded = new Set(quantities.map((q) => parseOutsideToken(q.trim(), readMoney)));
+/** Một dòng chữ ngoài ngoặc, sau khi bỏ những số không thể là tiền gốc. */
+interface AmountRow {
+  rest: string;
+  hasItem: boolean;
+  /** Dòng hàng: có cả mô tả và số lượng của một dòng hàng. */
+  isItemRow: boolean;
+}
+
+function amountRowOf(rawRow: string, rawLines: InvoiceParsedV2['lines']): AmountRow {
+  const outside = fold(rawRow, true).replace(PAREN_GROUP_RE, ' ');
+  // Tìm mô tả TRƯỚC khi bỏ ngày và phần trăm: mô tả có thể chứa chúng.
+  const items = itemsPrintedOn(outside, rawLines);
+  if (items.length === 0) {
+    const rest = withoutDatesAndRates(outside).replace(LINE_SEQUENCE_RE, ' ');
+    return { rest, hasItem: false, isItemRow: false };
+  }
+  const undated = withoutDatesAndRates(outside);
+  const isItemRow = items.some(({ quantity }) => stripTerm(undated, quantity?.text) !== undated);
+  return { rest: withoutDatesAndRates(withoutItemTerms(outside, items)), hasItem: true, isItemRow };
+}
+
+/** Các dòng từ dòng hàng đầu tiên (không có thì từ dòng đầu có mô tả, rồi cả văn bản) tới hết. */
+function amountBlockOf(normalizedSource: string, rawLines: InvoiceParsedV2['lines']): AmountRow[] {
+  const rows = normalizedSource.split(/\r?\n/u).map((row) => amountRowOf(row, rawLines));
+  const firstItemRow = rows.findIndex((row) => row.isItemRow);
+  const start = firstItemRow >= 0 ? firstItemRow : rows.findIndex((row) => row.hasItem);
+  return rows.slice(Math.max(0, start));
+}
+
+/** Số tiền gốc in cạnh bản quy đổi: một dòng hàng còn số khác 0 ngoài mô tả, kỳ, số lượng, số thứ tự. */
+const hasAmountOnItemRow = (block: readonly AmountRow[]): boolean =>
+  block.some((row) => row.isItemRow && /[1-9]/u.test(row.rest));
+
+/** Chỉ có một giá trị thì không có tỷ lệ để so: một số khác in ngoài ngoặc ở hai dòng của khối số tiền. */
+function hasRepeatedOutsideNumber(block: readonly AmountRow[], readMoney: MoneyText): boolean {
   const earlier = new Set<string>();
-  for (const line of outsideLines(sourceText)) {
+  for (const { rest } of block) {
     const values: OutsideNumber[] = [];
-    addLineValues(line.replace(LINE_SEQUENCE_RE, ' '), readMoney, new Set(), values);
-    if (values.some(({ canonical }) => earlier.has(canonical) && !excluded.has(canonical))) return true;
+    addLineValues(rest, readMoney, new Set(), values);
+    if (values.some(({ canonical }) => earlier.has(canonical))) return true;
     for (const { canonical } of values) earlier.add(canonical);
   }
   return false;
@@ -280,7 +324,7 @@ function hasConvertedTwin(
   sourceText: string,
   rawTargets: readonly TwinTarget[],
   readMoney: MoneyText,
-  quantities: readonly string[],
+  block: readonly AmountRow[],
 ): boolean {
   const unique = new Map<string, TwinTarget>();
   for (const target of rawTargets) {
@@ -289,7 +333,7 @@ function hasConvertedTwin(
     if (!prev || target.unitStep.lessThan(prev.unitStep)) unique.set(key, target);
   }
   if (unique.size === 0) return false;
-  if (unique.size === 1) return hasRepeatedOutsideNumber(sourceText, quantities, readMoney);
+  if (unique.size === 1) return hasRepeatedOutsideNumber(block, readMoney);
   const outside = extractOutsidePositiveValues(sourceText, readMoney);
   if (outside.length === 0) return false;
 
@@ -426,18 +470,15 @@ export function repairParenthesizedAmounts(
       const abs = value.abs();
       return { abs, unitStep: unitStepOf(collected.targetRawTexts.get(path) ?? '', abs) };
     });
-  if (
-    nonZero.length > 0 &&
-    nonZero.every((v) => v.isNegative()) &&
-    (hasPositiveMoneyOutsideBrackets(parsed.sourceText) ||
-      hasConvertedTwin(
-        parsed.sourceText,
-        targetAmounts,
-        readMoney,
-        rawLines.map((l) => l.quantity?.text ?? ''),
-      ))
-  ) {
-    return false;
+  if (nonZero.length > 0 && nonZero.every((v) => v.isNegative())) {
+    const block = amountBlockOf(normalizedSource, rawLines);
+    if (
+      hasAmountOnItemRow(block) ||
+      hasPositiveMoneyOutsideBrackets(parsed.sourceText) ||
+      hasConvertedTwin(parsed.sourceText, targetAmounts, readMoney, block)
+    ) {
+      return false;
+    }
   }
 
   for (const { slot, origText } of collected.toNegate) {
