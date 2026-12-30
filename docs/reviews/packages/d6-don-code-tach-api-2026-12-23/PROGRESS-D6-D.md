@@ -37,4 +37,4 @@ Bản nguồn `Decisions/Bộ chính sách khởi tạo.md` lấy từ `Docs/ori
 
 NEW-05 xóa `FLOWS-V4-REPORT.md` và ghi lại vai Neon, Bảo và điều phối trong hướng dẫn. Các chú thích cũ dùng `case B` được đổi sang tên luồng hiện hành. Test sai route thu hồi kiểm mã `PROVISIONING.COMPLETION_ROUTE_MISMATCH` khi body hợp lệ và thiếu tệp.
 
-GAP-D-3 · Đọc dữ liệu sử dụng tươi dưới khóa theo người là hành vi đồng thời đã có test. Một bản đọc duy nhất cho cả ứng dụng cần quyết định về snapshot hoặc phạm vi khóa rộng hơn để giữ đúng kết quả khi tệp báo cáo vừa được xác nhận.
+GAP-D-3 · Người giao việc chốt giữ phép đọc dữ liệu mới sau khi khóa từng người, để xét được báo cáo vừa xác nhận trong cùng lượt. `usage-rules-seat.service.spec.ts` kiểm thứ tự lấy khóa, đọc lại dữ liệu và lưu trạng thái ghế theo dữ liệu mới.
