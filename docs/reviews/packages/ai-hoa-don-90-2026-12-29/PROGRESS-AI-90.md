@@ -283,3 +283,81 @@ Toàn bộ unit `src/modules/ai-assist` sau T3: **64/64 suites, 1430/1430 tests 
 
 - Bộ chấm điểm `cham-neon.ts` trên `holdout-2/` và `tune-2/` (không nằm trong repo BE; thuộc điều phối). Repo chỉ có `scripts/dev/score-invoice-eval.ts` (đã chạy `--self-score`).
 - Đánh giá lại trên AI thật / GPU Modal (không thuộc phạm vi Phần A).
+
+## 10. Sửa sau review R2, lượt R3 — Phần A (31/12/2026, Sonnet 5.6)
+
+Nguồn: `coordinator/2026-12-31/PROMPT-SONNET-AI-SUA-R3.md`, SPEC-INV-90 1.5 luật 5. Từ `7b6b3f631`; commit mã: `911a2cd09`, `afc7a08ab`, `7a592e07a` (commit trên máy, chưa push).
+
+### 10.1. Việc và test
+
+| Việc | Cách sửa | Test (tệp `repair/invoice-sign-r3-*`) |
+| --- | --- | --- |
+| A1 | Mọi biểu thức xét dấu chạy trên cửa sổ 64 ký tự, cắt cuối bằng `trimEnd()`, bỏ `[ …]+$` | `speed`: `VD-U1` (11 dòng) |
+| A2 | `everyOccurrenceUnclean`: bỏ ô gạch theo dòng, gộp khoảng trắng và xuống dòng, một định nghĩa cụm tiền | `unclean`: `VD-U2a` → `VD-U2i` |
+| A3 | Gạch dính liền số hoặc dính liền cụm tiền rồi tới số; nhận chữ gốc thay vì chữ đã hạ thường | `amounts`: `VD-U3a`, `VD-U3b` |
+| A4 | Một giá trị: số khác (không phải số lượng, số thứ tự) ở hai dòng ⟹ bản quy đổi; bỏ ngày viết chữ | `amounts`: `VD-U4a` → `VD-U4e` |
+| A5 | Thêm test giữ điều kiện | `amounts`: các ca tên `A5 …` |
+| A6 | Bỏ `start`, `end`, `lineOffset`, các loại `BRACKET`/`LEADING_DASH`/`TRAILING_SIGN` ở phép xét theo dòng, `export { withoutDashCells }` | `invoice-money-role.policy.spec.ts` chỉ đổi dòng import |
+
+TDD: trước khi sửa mã, hai tệp `unclean` + `amounts` đỏ 29/107; `VD-U1` chạy trọn bảng quá 9 phút 50 giây (bị cắt), chạy riêng dòng `5900 spaces + x + 60.00` ra `133175ms`. Các ca đã xanh sẵn ở `7b6b3f631` (giữ để chặn đột biến): `VD-U2g` _Tax - VAT $6.00_ và _– gói 60.000_, `VD-U2h`, `VD-U2i`, `VD-U3a` _-₫_, `VD-U4d`, ba ca sai số `A5`.
+
+Không kỳ vọng test cũ nào bị đổi.
+
+### 10.2. Thời gian `VD-U1` (lần chạy cuối, trọn `ai-assist`)
+
+| Dòng | ms |
+| --- | --- |
+| 5900 khoảng trắng + `x` + `60.00` lặp | 9 |
+| 9000 khoảng trắng + `60.00` | 3 |
+| 5900 gạch + `60.00` | 17 |
+| 5900 NBSP + `60.00` | 7 |
+| tab lặp | 6 |
+| `60.00` lặp | 9 |
+| `(60.00` lặp | 8 |
+| `(` lặp | 7 |
+| `12/12/2026` lặp | 3 |
+| một số 11.800 chữ số | 197 |
+| mẫu `VD-T3` | 22 |
+
+### 10.3. Đột biến (đã kiểm `git diff --numstat` trước khi chạy, hoàn nguyên sau; chạy `invoice-reading/`)
+
+| # | Đột biến | Dòng đỏ |
+| --- | --- | --- |
+| M01 | ngoặc có số khác vẫn là một mình | `A5 reads the only printed tax as positive: Tax (10% VAT: $6.00)` |
+| M02 | bỏ _trước gạch không phải chữ hay số_ | `A5 … Tax GST-6.00` và `R6 accepts equivalent negative notation …` |
+| M03 | bỏ _gạch dính liền rồi hết chữ_ | `A5 … Tax 6.00-2027` |
+| M04 | bỏ vế một đơn vị nhỏ nhất | `A5 keeps one minimal unit of tolerance for small amounts (lệch 1, 0,05% = 0,55)` |
+| M05 | bỏ vế 0,05 % | `A5 keeps the 0,05% tolerance for large amounts (lệch 400 trên 1.100.400)` |
+| M06 | 0,05 % ⟹ 5 % | `A5 does not widen the tolerance to percents (lệch 1,8% vẫn là hoàn tiền)` |
+| M07 | sáu nhóm ⟹ hai nhóm | `A5 joins an original printed as three space groups (1 010 900)` |
+| M08 | chữ hoa bất kỳ là cụm tiền | `VD-U2g keeps "Tax - VAT $6.00" positive …` (và hai ca `VD-U2g` khác) |
+| M09 | bỏ gộp xuống dòng | `VD-U2f … n⏎CR` (3 ca) |
+| M10 | bỏ xét một giá trị | `VD-U4a`, `VD-U4b`, `VD-U4c` |
+| M11 | bỏ cắt 64 ký tự | `A5 … Tax (ghi chú … 6.00)` (2 ca) |
+| M12 | không bỏ ngày viết chữ | `VD-U4e …` |
+| M13 | chỉ bỏ một cụm tiền trước số | `VD-U2e … -USD $n` |
+| M14 | bỏ `CR` | `VD-U2f … n Cr` |
+| M15 | AI: gạch cách khoảng trắng cũng được | `VD-U3b …` |
+| M17 | không loại số lượng | `A5 keeps a zero-tax refund negative: số lượng in ở hai dòng` |
+| M18 | không loại số thứ tự đầu dòng | `A5 … số thứ tự đầu dòng in lại nơi khác` |
+| M19 | bỏ cắt 64 ở ký hiệu bên trái | `A5 … ký hiệu tiền cách số quá 64 ký tự` |
+| M20 | bỏ ngoặc vuông | `VD-T1g … [60.00]` |
+
+M16 (bỏ một `(?<!\d)` tôi thêm cho phần trăm) sống: không cần cho tốc độ hay hành vi, đã gỡ.
+
+### 10.4. GAP
+
+| GAP | Loại | Việc thấy | Cách xử lý |
+| --- | --- | --- | --- |
+| R3-1 | (b), vùng tiền | `hasLegacyNegativeOccurrence` (`invoice-money-role.policy.ts`) vẫn còn: hỏi _có MỘT chỗ in âm không_ khi đã có chỗ sạch, khác câu hỏi _MỌI chỗ đều không sạch_ của `everyOccurrenceUnclean`. SPEC ghi _Có một chỗ in ngoài ngoặc ⟹ như nay_. Phương án: (1) giữ nguyên; (2) xóa: ca trộn thành dương; (3) đổi thành `some` trên phép xét mới: chặn thêm hóa đơn dương | Chọn (1), không đổi hành vi. Điều phối duyệt |
+| R3-2 | (a) | AI trả `-x`: chỉ nhận `-` và `−` như trước, không nhận `–`, `—` | Giữ hành vi cũ (ô trống, an toàn) |
+| R3-3 | (a) | _Một số khác_: so theo giá trị (`5.000` = `5000`), `0` không tính, số ghép khoảng trắng có tính | Như đã làm |
+| R3-4 | (c) | Các ca `A5 …` và kỳ vọng từng dòng `VD-U1` do tôi dựng. Dòng `VD-T3` ra `signConflict`, không phải −66: trong 2.900 số nhiễu có cặp đúng tỷ lệ tổng/hàng. Test `VD-T3` cũ chỉ kiểm `toBeDefined`, không đổi | Điều phối duyệt |
+| R3-5 | (a) | Cửa sổ 64 áp cả cho phép xét ngoặc theo dòng của luật đổi dấu: ngoặc có chữ dài hơn 64 ký tự nay là _không trong ngoặc_ (trước là _bẩn_, chặn cả hóa đơn) | Theo SPEC _Tốc độ_ |
+| R3-6 | (d) | Cột _Nay_ của `VD-U2g` ghi _trống_, nhưng theo cách dựng của tôi _Tax - VAT $6.00_ (chỉ dòng thuế có `$`) và _– gói 60.000_ đã đúng ở `7b6b3f631` | Kỳ vọng _Phải ra_ giữ nguyên, đạt |
+| R3-7 | (a) | Văn bản đã gộp nên số AI trả có khoảng trắng (`5 500`) có thể khớp qua chỗ xuống dòng | Giữ, theo SPEC _gộp mọi khoảng trắng và xuống dòng_ |
+
+### 10.5. Đã chạy và chưa kiểm
+
+- Đã chạy ở SHA mã cuối: `jest src/modules/ai-assist` 72/72 bộ, 1733/1733; `pnpm typecheck`; ESLint và Prettier trên tệp đã đổi; `pnpm arch:check`; gate `module-layout` 43/43. Dò thêm khoảng 30 dạng văn bản dài (tệp tạm, đã xóa): không dạng nào quá 150 ms.
+- Chưa: chấm lại `holdout-2/`, `tune-2/` (việc của điều phối, nên chưa biết còn ≥ 93,7 % và 0 ô sai); CI, nightly; `pnpm lint` và `pnpm check` trọn repo; test HTTP/integration (không đổi route, DB); thử PDF thật qua API; chạy lại 62 kiểu in của reviewer so với mã cũ.
