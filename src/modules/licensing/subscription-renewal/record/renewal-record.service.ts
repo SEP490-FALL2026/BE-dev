@@ -208,7 +208,10 @@ export class RenewalRecordService {
     const implicitCancellation = input.choice === 'CANCEL' && input.lines === undefined;
     const proposedLines =
       input.lines ?? computedLines.lines.map(({ subscriptionLineId }) => ({ subscriptionLineId, quantity: 0 }));
-    const cancellationCounts = implicitCancellation
+    // Before the deadline, unmet cancellation conditions take precedence over line quantities.
+    // After the deadline, validateProposeLines checks the floor before we judge cancellation.
+    const earlyCancellation = implicitCancellation && !isLateAnnualProposal(adjustment, today);
+    const cancellationCounts = earlyCancellation
       ? await this.checkLineCancellation(tx, period, today, adjustment, computedLines.lines)
       : null;
     const verdict = validateProposeLines({
@@ -221,7 +224,11 @@ export class RenewalRecordService {
     });
     if ('refusal' in verdict) throw errorOf(verdict.refusal);
     const { accepted } = verdict;
-    const counts = cancellationCounts ?? (await this.readCounts(tx, period, adjustment, today));
+    const counts =
+      cancellationCounts ??
+      (implicitCancellation
+        ? await this.checkLineCancellation(tx, period, today, adjustment, computedLines.lines)
+        : await this.readCounts(tx, period, adjustment, today));
     if (!implicitCancellation) this.assertLineChoice(counts, input.choice, accepted.choice);
 
     return {
@@ -253,11 +260,6 @@ export class RenewalRecordService {
     adjustment: PeriodAdjustment,
     targets: readonly ComputedLineTarget[],
   ): Promise<SeatsNeededCounts> {
-    if (isLateAnnualProposal(adjustment, today)) {
-      const zeroByLine = new Map(targets.map(({ subscriptionLineId }) => [subscriptionLineId, 0]));
-      const refusal = validateLateAnnualProposal(targets, zeroByLine);
-      if (refusal) throw errorOf(refusal);
-    }
     const counts = await this.readCounts(tx, period, adjustment, today);
     const lines = targets
       .filter(({ otherNeed }) => otherNeed > 0)
