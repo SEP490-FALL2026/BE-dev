@@ -692,5 +692,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D30-16 | Dữ liệu demo: số ghế năm cũ đủ như hiện nay từ lúc nào | **Từ ngày 1 của tháng liền trước ngày nạp**, trước đó tăng dần theo số người giữ. Để diễn được việc rà kho khi nạp trong tháng 1 |
 | D30-17 | Dữ liệu demo: Dự phòng kho năm hiện hành viết cứng 34 triệu | **Tính theo ngày nạp** để kho luôn dùng khoảng 90 % từ tháng 2; tháng 1 giữ 34 triệu, đã dùng 0 đ (`D30-5`) |
 | D30-18 | Dữ liệu demo: Claude có dữ liệu cũ không | **Không**, bắt đầu từ tháng nạp: chưa ai giữ ghế Claude trước đó |
+| D30-19 | Dữ liệu demo: ký 117 hóa đơn cũ khi mỗi người chỉ xin được 20 mã một giờ | **Lệnh nạp tự lấy mã, không gửi thư**, không tính vào hạn 20 mã; ký vẫn qua API thật; API sản phẩm giữ nguyên hạn. Chấp nhận hồ sơ ký ghi _xác thực qua email_ |
+| D30-20 | Dữ liệu demo: gộp phần cần cho bảo vệ khi nào | **Khi 02/01, 08/01, 31/01/2027 xanh**; 28/02, 30/06, 31/12 phải xanh trước khi đóng Đợt 7 |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
