@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
-import { withoutDashCells } from './invoice-money-role.policy';
+import { withoutDashCells } from './invoice-number.policy';
 import { mapInvoice, type InvoiceLocale } from './invoice-span.policy';
 
 const span = (text: string) => ({ text });

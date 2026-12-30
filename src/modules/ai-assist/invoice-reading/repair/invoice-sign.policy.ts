@@ -6,15 +6,16 @@ import type { MoneyText, RepairMarks } from './invoice-repair.types';
 import { currencyCodes, currencySymbols } from './invoice-source-format.policy';
 
 const PAREN_GROUP_RE = /\([^()]*\)/gu;
-const PCT_RE = /\d+(?:[.,]\d+)?\s*%/gu;
+const PCT_RE = /(?<!\d)\d+(?:[.,]\d+)?\s*%/gu;
 const DATE_RE = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/gu;
-const MONEY_NUM_SHAPE_RE = /\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{2}(?!\d)/u;
+const MONEY_NUM_SHAPE_RE = /\d{1,3}(?:[.,]\d{3})+|(?<!\d)\d+[.,]\d{2}(?!\d)/u;
 const RAW_MONEY_NUM_RE = /\d+(?:[.,]\d+)*/gu;
 const LEFT_CURRENCY_SYMBOL_RE = /(?:[$€£₫¥]|(?<!\p{L})(?:vnđ|vnd|đ))\s*$/iu;
 const RIGHT_CURRENCY_SYMBOL_RE = /^\s*(?:[$€£₫¥]|(?:vnđ|vnd|đ)(?!\p{L}))/iu;
 const SPACE_GROUP_SEP_RE = /^[\u0020\u00a0\u202f]$/u;
 const TARGET_AMOUNT_PATH_RE = /^(?:total|lines\.\d+\.amount)$/u;
 const MAX_NUMBER_GROUPS = 6;
+const SYMBOL_WINDOW = 64;
 const PURE_DIGITS_RE = /^\d+$/u;
 const THREE_DIGITS_RE = /^\d{3}$/u;
 const THREE_DIGITS_DEC_RE = /^\d{3}[.,]\d{1,2}$/u;
@@ -113,15 +114,16 @@ function checkParenSlot(
   if (!text || stripSign(text).negative) return 'SKIP';
   let parenHits = 0;
   let hasBad = false;
-  for (const occ of classifyOccurrencesInNormalized(normalizedSource, text)) {
-    if (occ.kind === 'PAREN') {
+  const cleanRows = new Map<string, boolean>();
+  const isClean = (line: string): boolean => {
+    const known = cleanRows.get(line) ?? isCleanCreditRow(fold(line, true), rawLines, taxRates);
+    cleanRows.set(line, known);
+    return known;
+  };
+  for (const { paren, line } of classifyOccurrencesInNormalized(normalizedSource, text)) {
+    if (paren) {
       parenHits += 1;
-      if (
-        !isAllowedParenDecorator(occ.innerLeft, occ.innerRight) ||
-        !isCleanCreditRow(fold(occ.line, true), rawLines, taxRates)
-      ) {
-        hasBad = true;
-      }
+      hasBad ||= !isAllowedParenDecorator(paren.innerLeft, paren.innerRight) || !isClean(line);
     } else {
       hasBad = true;
     }
@@ -140,16 +142,22 @@ function hasStandaloneIsoNearby(raw: string, start: number, end: number): boolea
   );
 }
 
+/** Ngày và phần trăm không phải số tiền. */
+function withoutDatesAndRates(text: string): string {
+  return text.replace(DATE_RE, ' ').replace(PCT_RE, ' ');
+}
+
 function hasPositiveMoneyOutsideBrackets(sourceText: string): boolean {
   for (const rawLine of sourceText.split(/\r?\n/u)) {
-    const cleaned = rawLine.replace(PAREN_GROUP_RE, ' ').replace(DATE_RE, ' ').replace(PCT_RE, ' ');
+    const cleaned = withoutDatesAndRates(rawLine.replace(PAREN_GROUP_RE, ' '));
     for (const match of cleaned.matchAll(RAW_MONEY_NUM_RE)) {
       const value = match[0];
       if (!/[1-9]/u.test(value)) continue;
       const start = match.index;
       const end = start + value.length;
       if (MONEY_NUM_SHAPE_RE.test(value)) return true;
-      if (LEFT_CURRENCY_SYMBOL_RE.test(cleaned.slice(0, start)) || RIGHT_CURRENCY_SYMBOL_RE.test(cleaned.slice(end))) {
+      const left = cleaned.slice(Math.max(0, start - SYMBOL_WINDOW), start);
+      if (LEFT_CURRENCY_SYMBOL_RE.test(left) || RIGHT_CURRENCY_SYMBOL_RE.test(cleaned.slice(end))) {
         return true;
       }
       if (hasStandaloneIsoNearby(cleaned, start, end)) return true;
@@ -196,35 +204,40 @@ function addOutsideValue(seen: Set<string>, out: OutsideNumber[], canonical: str
   out.push({ num, canonical });
 }
 
+/** Mọi giá trị dương đọc được trên một dòng, kể cả số ghép từ các nhóm cách nhau bằng khoảng trắng. */
+function addLineValues(line: string, readMoney: MoneyText, seen: Set<string>, out: OutsideNumber[]): void {
+  const tokens = [...line.matchAll(RAW_MONEY_NUM_RE)].map((m) => ({
+    raw: m[0],
+    start: m.index,
+    end: m.index + m[0].length,
+  }));
+  for (let i = 0; i < tokens.length; i += 1) {
+    addOutsideValue(seen, out, parseOutsideToken(tokens[i].raw, readMoney));
+    if (!/^\d{1,3}$/u.test(tokens[i].raw)) continue;
+    let grouped = tokens[i].raw;
+    for (let j = i + 1; j < tokens.length && j - i < MAX_NUMBER_GROUPS; j += 1) {
+      if (!SPACE_GROUP_SEP_RE.test(line.slice(tokens[j - 1].end, tokens[j].start))) break;
+      const nextRaw = tokens[j].raw;
+      if (THREE_DIGITS_RE.test(nextRaw)) {
+        grouped += nextRaw;
+        addOutsideValue(seen, out, normalizePositiveCanonical(grouped));
+        continue;
+      }
+      if (THREE_DIGITS_DEC_RE.test(nextRaw)) {
+        addOutsideValue(seen, out, parseOutsideToken(`${grouped}${nextRaw}`, readMoney));
+      }
+      break;
+    }
+  }
+}
+
+const outsideLines = (sourceText: string): string[] =>
+  withoutDatesAndRates(sourceText.replace(PAREN_GROUP_RE, ' ')).split(/\r?\n/u);
+
 function extractOutsidePositiveValues(sourceText: string, readMoney: MoneyText): OutsideNumber[] {
   const seen = new Set<string>();
   const out: OutsideNumber[] = [];
-  const outside = sourceText.replace(PAREN_GROUP_RE, ' ').replace(DATE_RE, ' ').replace(PCT_RE, ' ');
-  for (const line of outside.split(/\r?\n/u)) {
-    const tokens = [...line.matchAll(RAW_MONEY_NUM_RE)].map((m) => ({
-      raw: m[0],
-      start: m.index,
-      end: m.index + m[0].length,
-    }));
-    for (let i = 0; i < tokens.length; i += 1) {
-      addOutsideValue(seen, out, parseOutsideToken(tokens[i].raw, readMoney));
-      if (!/^\d{1,3}$/u.test(tokens[i].raw)) continue;
-      let grouped = tokens[i].raw;
-      for (let j = i + 1; j < tokens.length && j - i < MAX_NUMBER_GROUPS; j += 1) {
-        if (!SPACE_GROUP_SEP_RE.test(line.slice(tokens[j - 1].end, tokens[j].start))) break;
-        const nextRaw = tokens[j].raw;
-        if (THREE_DIGITS_RE.test(nextRaw)) {
-          grouped += nextRaw;
-          addOutsideValue(seen, out, normalizePositiveCanonical(grouped));
-          continue;
-        }
-        if (THREE_DIGITS_DEC_RE.test(nextRaw)) {
-          addOutsideValue(seen, out, parseOutsideToken(`${grouped}${nextRaw}`, readMoney));
-        }
-        break;
-      }
-    }
-  }
+  for (const line of outsideLines(sourceText)) addLineValues(line, readMoney, seen, out);
   out.sort((a, b) => a.num - b.num);
   return out;
 }

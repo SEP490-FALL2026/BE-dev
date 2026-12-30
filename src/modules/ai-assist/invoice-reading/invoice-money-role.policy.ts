@@ -2,14 +2,12 @@ import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
 import { Prisma } from '../../../generated/prisma/client';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 import {
-  classifyNumberOccurrences,
+  everyOccurrenceUnclean,
   numberIndexOf,
   numberPattern,
   withoutDashCells,
   type NumberIndex,
 } from './invoice-number.policy';
-
-export { withoutDashCells };
 
 const SIGN_STRIP_TAIL = /(?:\s|đ|₫|vnđ|vnd|\$|€)+$/gu;
 const PAREN_OPEN_TAIL = /\((?:\s|đ|₫|vnđ|vnd|\$|€)*$/u;
@@ -36,9 +34,7 @@ function hasLegacyNegativeOccurrence(text: string, sourceText: string, numberInd
 export function hasNegativeOccurrence(spanText: string, sourceText: string, numberIndex?: NumberIndex): boolean {
   const text = spanText.trim();
   if (!text) return false;
-  const occurrences = classifyNumberOccurrences(sourceText, text);
-  if (occurrences.length === 0) return false;
-  if (occurrences.every((occ) => occ.kind !== 'CLEAN')) return true;
+  if (everyOccurrenceUnclean(sourceText, text)) return true;
   return hasLegacyNegativeOccurrence(text, sourceText, numberIndex);
 }
 

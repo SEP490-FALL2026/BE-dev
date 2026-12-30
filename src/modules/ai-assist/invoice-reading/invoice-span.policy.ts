@@ -121,7 +121,7 @@ export function spanToValue(
     kind === 'number' &&
     allowNegative &&
     negative &&
-    hasEquivalentNegative(source, unsigned, currencySymbols.keys(), numberIndex);
+    hasEquivalentNegative(sourceText, unsigned, currencySymbols.keys(), numberIndex);
   const verbatim = isVerbatimSpan(kind, text, source, numberIndex);
   if (text === '' || (!verbatim && !equivalentNegative)) return checkOf('NOT_VERBATIM');
   const value = parse(text, kind, locale, sourceText, vndAmount, allowNegative);
