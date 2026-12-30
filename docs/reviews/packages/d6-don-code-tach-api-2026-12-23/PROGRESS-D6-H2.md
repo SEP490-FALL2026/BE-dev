@@ -98,7 +98,7 @@ Không đổi mã sản phẩm.
 
 | Việc | Test | Kết quả |
 | --- | --- | --- |
-| Ca D-87 đỏ khi chạy ngày 31/12: quyền hết ngày 01/01 năm sau nên không còn gì để hoàn | `transfer-grace-sweep-ledger.integration-spec.ts`, ca `D-87 end to end` | Kỳ vọng cũ: luôn một dòng `REVOKED` ⟹ mới: rỗng khi ngày hết quyền sang năm sau |
+| Ca D-87 đỏ khi chạy ngày 31/12: test cấp và thu quyền cùng ngày 31/12 nên quyền (dài ít nhất một ngày, `endFloor`) hết ngày 01/01, không còn gì để hoàn | `transfer-grace-sweep-ledger.integration-spec.ts`, ca `D-87 end to end` | Kỳ vọng cũ: luôn một dòng `REVOKED` ⟹ mới: rỗng khi ngày hết quyền sang năm sau |
 | Giữ nhánh 31/12 sau khi qua năm mới | cùng tệp, ca `D-87 pinned to 31 December` | Ghim `h.today` và `businessToday` ở `<năm>-12-31`; kiểm ngày hết 01/01, sổ rỗng, `released_minor = 0` |
 | Mỗi đuôi pháp nhân của SPEC H2 có test giữ | `purchase-invoice-seller-name.policy.spec.ts`, `VD-H2m` (`it.each` 24 đuôi và 1 ca ví dụ) | 28/28 |
 
@@ -119,3 +119,17 @@ gate 379/379; `tsc --noEmit`, eslint và prettier của hai tệp sửa đều s
 | --- | --- | --- | --- |
 | GAP-9 | H2 / `VD-H2m` | Hai tên chỉ khác đuôi ở cuối (`Acme Cloud Limited` / `Acme Cloud Plc`) không bắt được việc bỏ đuôi: vế kia rút còn `Acme Cloud` và vẫn nằm trong tên dài. `VD-H2m` cũng chưa có trong bảng VD của SPEC. | `it.each` so `<đuôi> Acme Cloud` với `Acme Cloud <đuôi>` (khớp, theo "đầu hoặc cuối") và `Acme Cloud <đuôi>` với `Beta Soft <đuôi>` (không khớp). Vẫn giữ hai cặp ví dụ được giao trong một ca riêng. |
 | GAP-10 | D-87 / kỳ vọng ngoài bảng VD/MUT | Ca ghim 31/12 chờ sổ rỗng và `released_minor = 0`; SPEC không có VD cho ngày cuối năm. | Theo mô tả việc R3; điều phối duyệt. |
+
+## Vòng R4 — chỉ sửa test (31/12/2026, `fix/d6-h2-r2` từ `99ff88aba`, Sonnet 5.6)
+
+Theo `REVIEW-SONNET-R3-OPUS-2026-12-31.md` phần B. Không đổi mã sản phẩm. Commit `41de8bf1d`.
+
+| Việc                                                                                                                                                                   | Test                                                                                           | Đột biến làm đỏ (chạy thật, hoàn nguyên)                                       |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| B1: sửa lời giải thích (quyền hết 01/01 vì cấp và thu cùng ngày 31/12, không phải vì quét ngày 31/12); thêm ca quyền cấp từ 01/03, thu 31/12 ⟹ hết 31/12, trả 32.258 đ | `D-87 granted and revoked on 31 December`, `D-87 granted before 31 December and revoked on it` | ngày hết quyền thành hôm sau: ca mới đỏ; bỏ mức sàn một ngày: ba ca còn lại đỏ |
+| B2: ghim `BLK-3` vào 15/06                                                                                                                                             | `QĐ-111bg, BLK-3 end to end`                                                                   | bỏ `givenAtTransfer`: đỏ                                                       |
+| B3: sửa chú thích _removed from both_; đuôi nhiều từ phải bỏ được ở cuối tên                                                                                           | `VD-H2m removes the multi-word term … from the end of a name` (5 ca)                           | cụm nhiều từ chỉ bỏ ở đầu: 5 đỏ / 33                                           |
+
+Chạy: unit so tên 33/33; tệp ledger 4/4 trên Postgres cục bộ cổng 55432 (ngày thật 31/12/2026).
+
+GAP: các ca trên là kỳ vọng ngoài bảng VD/MUT (mở rộng GAP-9, GAP-10); điều phối duyệt. Đã chạy thêm: gate 379/379, `tsc --noEmit`, ESLint, Prettier. Chưa chạy: CI, nightly, đồng hồ giả 2027.
