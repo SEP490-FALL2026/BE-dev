@@ -2,16 +2,17 @@
 
 > **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) mục 3 (B1 → B5) cùng lúc.
 
-- **Bản:** 0.1 (30/12/2026), bản nháp. Chưa EGM, **chưa giao code: chờ Owner quyết có làm không** (đề xuất không làm, `D30-25`).
+- **Bản:** 0.2 (31/12/2026), bản nháp. Owner chốt làm (`D31-1`): nhanh hơn, vẫn chạy đủ mọi test. Làm **sớm**, không chờ dữ liệu demo; bỏ Task 4 vì task đó sửa test. Chưa EGM, chưa giao code.
 - **Mục tiêu:** một lượt CI đầy đủ dưới 25 phút, không bỏ và không gộp mất test nào.
 - **Hiện nay** (ba lượt đầy đủ ngày 30/12 trên `int/d6` `e0a3368d0`): ba nhóm tích hợp 25 đến 42 phút, lệch nhau tới 16 phút; `integration-release-clock` 15 đến 19; `quality` 14 đến 17; `http-contract` 6 đến 8.
 - **Cách làm:** chia tệp test theo thời gian đã đo thay cho mã băm tên tệp; bốn nhóm, mỗi nhóm bốn luồng (máy CI có bốn nhân, nay dùng hai).
+- **Ước tính** từ số đo của lượt `52713959741` (792 tệp, 6.975 test, 12.678 giây): bốn nhóm bốn luồng còn khoảng 18 phút test mỗi nhóm, cộng 2 đến 3 phút cài đặt; nay nhóm lâu nhất 41 phút. Đã tính việc mỗi test chậm đi 1,37 lần khi chạy bốn luồng (đo ngày 27/12 trên một phần năm bộ test). Sau đó `quality` 14 đến 17 phút không còn là chỗ chờ lâu nhất.
 - **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`.
 
 ## Ràng buộc chung
 
-- Nhánh `ci/d7-speed` tách từ `origin/int/d6-dev` **sau khi** chặng 1 của [PLAN-SEED](PLAN-SEED.md) đã gộp: chặng đó sửa cùng `release-clock-suites.cjs`, `nightly.yml`, và đưa năm suite seed về lại nhóm thường. Chỉ gộp sau buổi bảo vệ, trừ khi Owner bảo sớm hơn.
-- Chỉ sửa `.github/`, `test/config/`, `scripts/`, `test/README.md`, và hai suite seed ở Task 4. Không sửa `src/`.
+- Nhánh `ci/d7-speed` tách từ `origin/int/d6-dev`, bắt đầu được ngay, song song với lượt R2: hai bên không chung tệp. Điều phối review rồi mới gộp vào `int/d6-dev`, và đưa sang `int/d6`. [PLAN-SEED](PLAN-SEED.md) tách nhánh sau thì có sẵn cách chia mới.
+- Chỉ sửa `.github/`, `test/config/`, `scripts/`, `test/README.md`. Không sửa `src/`, không sửa tệp test nào trong `test/integration`, `test/http`, `test/flows`.
 - Không đổi thời gian chờ của từng test, không thêm thử lại, không `continue-on-error`. Test chập chờn thì tìm nguyên nhân (B5).
 - Giữ nguyên `permissions`, `concurrency`, mọi cổng và danh sách `needs` của `deploy`.
 - Suite `_serial` và `*.timing-spec.ts` vẫn chạy một luồng.
@@ -19,15 +20,14 @@
 
 ## Tệp
 
-| Tệp                                                                                                           | Việc        |
-| ------------------------------------------------------------------------------------------------------------- | ----------- |
-| `test/config/suite-shards.cjs`, `timed-sequencer.cjs`, `suite-seconds.json` (mới)                             | Task 1      |
-| `scripts/ci/update-suite-seconds.mjs`, `scripts/verify/suite-shards.test.mjs` (mới)                           | Task 1      |
-| `test/config/jest.integration.cjs`, `package.json`                                                            | Task 1      |
-| `.github/workflows/ci.yml`, `nightly.yml`, `scripts/verify/check-script-order.test.mjs`                       | Task 2, 3   |
-| `scripts/ci/affected-modules.mjs`, `scripts/verify/affected-modules.test.mjs`                                 | Task 3: xóa |
-| `test/integration/installation/seed-bootstrap.integration-spec.ts`, `seed-emergency-seat.integration-spec.ts` | Task 4      |
-| `test/README.md`                                                                                              | Task 3, 5   |
+| Tệp                                                                                     | Việc        |
+| --------------------------------------------------------------------------------------- | ----------- |
+| `test/config/suite-shards.cjs`, `timed-sequencer.cjs`, `suite-seconds.json` (mới)       | Task 1      |
+| `scripts/ci/update-suite-seconds.mjs`, `scripts/verify/suite-shards.test.mjs` (mới)     | Task 1      |
+| `test/config/jest.integration.cjs`, `package.json`                                      | Task 1      |
+| `.github/workflows/ci.yml`, `nightly.yml`, `scripts/verify/check-script-order.test.mjs` | Task 2, 3   |
+| `scripts/ci/affected-modules.mjs`, `scripts/verify/affected-modules.test.mjs`           | Task 3: xóa |
+| `test/README.md`                                                                        | Task 3, 4   |
 
 ### Task 1: chia nhóm theo thời gian
 
@@ -45,7 +45,7 @@ Các bước:
   - `{ a: 10, b: 9, c: 2, d: 1 }`, hai nhóm ⟹ `[a, d]` và `[b, c]`, mỗi nhóm 11.
   - Cùng danh sách nhưng đảo thứ tự vào ⟹ cùng kết quả: bốn máy CI phải tự tính ra cùng một cách chia.
 - [ ] **Bước 2.** Chạy, đỏ vì chưa có tệp. Viết `assignShards`. Xanh.
-- [ ] **Bước 3.** Viết `timed-sequencer.cjs`; khai `testSequencer` trong `jest.integration.cjs`. `suite-seconds.json` lấy từ artifact `test-timings-integration-*` của một lượt CI xanh sau khi chặng 1 đã gộp, tải bằng `gh run download`, ghi run ID vào PROGRESS.
+- [ ] **Bước 3.** Viết `timed-sequencer.cjs`; khai `testSequencer` trong `jest.integration.cjs`. `suite-seconds.json` lấy từ artifact `test-timings-integration-*` của lượt CI xanh mới nhất, tải bằng `gh run download`, ghi run ID vào PROGRESS.
 - [ ] **Bước 4.** Kiểm đủ bằng Jest thật: `--listTests` không bỏ qua bước chia, nên viết ca so `--listTests` với hợp của bốn lượt gọi `shard()` của lớp trên cùng danh sách. Không sót, không trùng.
 - [ ] **Bước 5.** Đột biến phải đỏ: bỏ tệp chưa có số đo; chia theo thứ tự vào thay vì theo thời gian (ca đảo thứ tự); luôn cho vào nhóm đầu. Commit.
 
@@ -61,16 +61,10 @@ Các bước:
 - [ ] **Bước 2.** `ci.yml`, job `select`: bỏ phần tính module, `fetch-depth: 0`, `setup-node`, biến `BASE`. Các job tích hợp bỏ nhánh `$PATHS`. Giữ tên job `select` và điều kiện `run == 'true'`.
 - [ ] **Bước 3.** Xóa `affected-modules.mjs` và test của nó sau khi `git grep affected-modules` chỉ còn tài liệu lịch sử; `scripts/arch/module-edges.mjs` còn dùng ở nơi khác thì giữ, sửa chú thích đầu tệp. Cập nhật chú thích đầu `ci.yml` và bảng CI của `test/README.md`. Commit.
 
-### Task 4: bớt một lần nạp seed
-
-- [ ] **Bước 1.** Chuyển trọn phép kiểm của `seed-emergency-seat` (VD-26) vào `seed-bootstrap`, sau lượt nạp đầu và sau lượt nạp lại: hai suite cùng bật `AI_ANALYSIS_LOOP_ENABLED=1`, cùng nạp vào DB trống rồi nạp lại. Giữ từng `expect`; phép kiểm `seedRows` trước và sau lượt nạp lại vẫn phải có.
-- [ ] **Bước 2.** Bảng trong PROGRESS: từng `expect` cũ ⟹ chỗ mới (`VD-7B1`). Chạy đột biến cũ của VD-26 (bỏ giữ chỗ ghế khẩn cấp; tự chọn dòng cho Canva): vẫn đỏ ở chỗ mới. Hai suite khác cấu hình tới mức phải đổi một `expect` ⟹ **không gộp**, ghi lý do.
-- [ ] **Bước 3.** Xóa `seed-emergency-seat.integration-spec.ts`, bỏ khỏi `suite-seconds.json`. Commit.
-
-### Task 5: nghiệm thu
+### Task 4: nghiệm thu
 
 - [ ] **Bước 1.** `VD-7B2`: ba lượt CI đầy đủ liền nhau trên cùng SHA, đều xanh, mỗi lượt dưới 25 phút tính từ job đầu tới job cuối. Test nào đỏ rồi tự xanh là chập chờn: tìm nguyên nhân, làm lại từ lượt đầu.
-- [ ] **Bước 2.** So tổng số suite và số test trước, sau: chỉ được bớt đúng một suite của Task 4, số `expect` không giảm. Tổng phút máy không tăng.
+- [ ] **Bước 2.** So tổng số suite và số test trước, sau: phải **bằng nhau** (nay 792 tệp, 6.975 test ở ba nhóm tích hợp). Tổng phút máy không tăng.
 - [ ] **Bước 3.** `timeout-minutes` của mỗi job đổi thành số đo lớn nhất cộng 50 %. `test/README.md`: bảng số đo mới, cách chạy `ci:suite-seconds`, khi nào cần chạy lại (các nhóm lệch nhau quá năm phút).
 - [ ] **Bước 4.** Một lượt nightly xanh đúng SHA. Commit.
 
@@ -78,4 +72,4 @@ Các bước:
 
 ## Xong khi
 
-`VD-7B1`, `VD-7B2`, `VD-7B3` có bằng chứng; ba run ID của Task 5; bảng GAP đã được trả lời; điều phối review đủ 16 dòng.
+`VD-7B1`, `VD-7B2`, `VD-7B3` có bằng chứng; ba run ID của Task 4; bảng GAP đã được trả lời; điều phối review đủ 16 dòng.

@@ -1,6 +1,6 @@
 # SPEC Đợt 7 — seed dùng được mọi năm, CI nhanh hơn
 
-- **Bản:** 1.0 (30/12/2026): theo `D30-25`, chỉ nạp thử ở ba ngày tháng 1; phần B (CI) chờ Owner, đề xuất không làm. **Chặng 1 đạt readiness, giao code được** ([egm/03](egm/03-readiness-0.8-opus-2026-12-30.md)); chặng 2 sửa theo lượt đó. Bản 0.8 sửa theo lượt soát bốn vai nhẹ ([egm/02](egm/02-light-0.7-opus-2026-12-30.md), 2 Critical) và `D30-19`, `D30-20`. Bản 0.7 sửa theo lượt soát ba vai chính ([egm/01](egm/01-main-0.6-opus-2026-12-30.md), 6 Critical ở thiết kế và mã, 2 ở khả năng làm) và `D30-16` → `D30-18`. Bản 0.6 thêm dữ liệu hai năm trước (`D30-8`, mục A3); bản 0.5 đối chiếu lại với `TONG-HOP-VIEC.md`, sổ nợ và mã, bỏ việc Đợt 6 đã làm, thêm việc còn sót (mục 2a). Phần A (seed) làm trước buổi bảo vệ theo [PLAN-SEED.md](PLAN-SEED.md); phần B (CI) làm sau, theo [PLAN-CI.md](PLAN-CI.md). Chưa giao code. Mã đối chiếu của phần A: `origin/int/d6` `e0a3368d0`.
+- **Bản:** 1.0 (30/12/2026): theo `D30-25`, chỉ nạp thử ở ba ngày tháng 1; phần B (CI) làm sớm, chạy đủ mọi test (`D31-1`), trừ việc 3 của B3 (gộp suite seed) và việc 4 (bộ nhớ đệm). **Chặng 1 đạt readiness, giao code được** ([egm/03](egm/03-readiness-0.8-opus-2026-12-30.md)); chặng 2 sửa theo lượt đó. Bản 0.8 sửa theo lượt soát bốn vai nhẹ ([egm/02](egm/02-light-0.7-opus-2026-12-30.md), 2 Critical) và `D30-19`, `D30-20`. Bản 0.7 sửa theo lượt soát ba vai chính ([egm/01](egm/01-main-0.6-opus-2026-12-30.md), 6 Critical ở thiết kế và mã, 2 ở khả năng làm) và `D30-16` → `D30-18`. Bản 0.6 thêm dữ liệu hai năm trước (`D30-8`, mục A3); bản 0.5 đối chiếu lại với `TONG-HOP-VIEC.md`, sổ nợ và mã, bỏ việc Đợt 6 đã làm, thêm việc còn sót (mục 2a). Phần A (seed) làm trước buổi bảo vệ theo [PLAN-SEED.md](PLAN-SEED.md); phần B (CI) làm sau, theo [PLAN-CI.md](PLAN-CI.md). Chưa giao code. Mã đối chiếu của phần A: `origin/int/d6` `e0a3368d0`.
 - **Quyết định:** `D27-9`, `D27-12`, `D27-13`, `D27-16`, `D27-17`, `D27-26`, `D30-5` → `D30-9` (`D30-8` thay `D27-16`), `D30-16` → `D30-20`. Nợ: #97, NEW-06, NEW-07, NEW-10, FB-14 (phần dữ liệu), FB-28 → FB-30, GAP-L-01, GAP-L-02, `D28-5` (tệp mô tả seed). #83 đã code ở Đợt 6, #84 chỉ theo dõi.
 - **Mã đối chiếu của mục 1 và phần B:** `origin/int/d6-dev` `fa267af21` (có #141 bản đầu, G1, G2, #98; chưa có F, I, L). Số đo CI: lượt `52038610638` trên chính SHA này và `52058824938` trên `dev` `ca56ee0dc`; lượt thử tốc độ `52069171913`, chạy hai lần. Đo seed: nạp thật qua API và PostgreSQL 17, đồng hồ ứng dụng giả.
 
@@ -106,7 +106,7 @@ Ba điều tìm thấy khi đo: máy CI có **4 nhân** mà test chỉ dùng 2 l
 
 **#84, nightly bị hủy:** không có việc code. 20 lượt gần nhất tới 30/12 có 16 xanh, 2 đỏ, 1 hủy. Đóng khi `dev` có ba đêm liền xanh.
 
-## 3. Phần B — CI, làm sau buổi bảo vệ
+## 3. Phần B — CI
 
 **B1. Giữ cái gì.** Không bỏ test duy nhất bắt một luật tiền, quyền, thu hồi, khóa DB, hợp đồng API, hay một ca trong bảng VD của mọi SPEC. Năm luồng chính và mọi ngoại lệ quan trọng phải còn test đi từ API tới DB.
 
