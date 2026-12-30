@@ -232,6 +232,23 @@ describe('invoice INV-90 rule 5 R4 description wrapped over lines (VD-5aj, 5ak)'
     expectRefund(read(['Đơn vị tiền: VND', ...item, ...TOTALS], WITH_TAX, GRID));
   });
 
+  it('VD-5aj does not take a row without the quantity as part of a wrapped item', () => {
+    const description = 'Backup 500 GB';
+    const mapped = read(
+      [
+        'Đơn vị tiền: VND',
+        'Backup 2',
+        'GB 500 (1.250.000) (2.500.000)',
+        'Cộng tiền hàng (2.500.000)',
+        'Thuế GTGT 10% (250.000)',
+        'Tổng cộng (2.750.000)',
+      ],
+      WITH_TAX,
+      [[description, '2', '1.250.000', '2.500.000']],
+    );
+    expectBlocked(mapped);
+  });
+
   it('VD-5aj finds the item row when the description itself has brackets', () => {
     const description = 'Phí hỗ trợ (gói năm)';
     const mapped = read(['Đơn vị tiền: VND', `${description} 2 50 100`, COPY, ...TOTALS], WITH_TAX, [
