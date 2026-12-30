@@ -689,5 +689,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D30-13 | GAP-B2: Request tiếp tục cho quyền theo vai | **Giữ `QĐ-126h`**: người còn vai nhận 422 `REQUEST_PARTY.INELIGIBLE`, người thôi vai nhận 409 (`D30-1`). Sửa VD-S5c từ 201 thành 422. IT cấp quyền theo vai thì để trống ngày hết |
 | D30-14 | Chặn câu chèn lệnh có dấu `;` (siết `D30-3`) | Chỉ xóa khi vế sau **chỉ** gồm một giá trị nội bộ, như khoản 6 mục 3.6 |
 | D30-15 | H2: đuôi pháp nhân khi so tên hãng | **Thêm** `corporation`, `incorporated`, `limited`, `company`, `joint stock company`, `jsc`, `pty`, `pbc`, `plc`, `trách nhiệm hữu hạn`, `một thành viên`, `mtv` |
+| D30-16 | Dữ liệu demo: số ghế năm cũ đủ như hiện nay từ lúc nào | **Từ ngày 1 của tháng liền trước ngày nạp**, trước đó tăng dần theo số người giữ. Để diễn được việc rà kho khi nạp trong tháng 1 |
+| D30-17 | Dữ liệu demo: Dự phòng kho năm hiện hành viết cứng 34 triệu | **Tính theo ngày nạp** để kho luôn dùng khoảng 90 % từ tháng 2; tháng 1 giữ 34 triệu, đã dùng 0 đ (`D30-5`) |
+| D30-18 | Dữ liệu demo: Claude có dữ liệu cũ không | **Không**, bắt đầu từ tháng nạp: chưa ai giữ ghế Claude trước đó |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

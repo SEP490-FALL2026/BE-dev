@@ -1,0 +1,18 @@
+# EGM Đợt 7 — tổng hợp
+
+## Phần A (seed), SPEC 0.6, PLAN 0.2 — 30/12/2026: CHƯA ĐẠT ⟹ SPEC 0.7, PLAN 0.3
+
+Ba vai chính, Opus `medium` thay Codex theo `D25-24` ([01](01-main-0.6-opus-2026-12-30.md)). Phiên chính kiểm trên mã `e0a3368d0`: D-1, D-2, D-3, C-1, C-4; tính lại độc lập số ghế, tiền ghế trống, Dự phòng kho và số hóa đơn: khớp báo cáo.
+
+| Điểm                                                                    | Xử lý                                                                                                                                            |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| D-1, D-2, D-5 (số ghế từ 01/01/Y làm hỏng bước việc rà kho, phiếu lệch) | Owner chọn tháng liền trước ngày nạp, `D30-16`                                                                                                   |
+| D-3 (kho 85 tới 95 % không đạt ở phần lớn ngày)                         | Owner chọn tính theo ngày nạp, `D30-17`, mục A11. Thử thêm mọi ngày 2027, 2028: trần năm không vượt 1,2 lần                                      |
+| D-4 (Claude có 30 triệu ghế trống)                                      | Owner chọn không có dữ liệu cũ, `D30-18`                                                                                                         |
+| D-6 (chênh hóa đơn thiếu trong Dự phòng kho 2026)                       | Nhận: 21 triệu; thêm VD-7H9                                                                                                                      |
+| C-1                                                                     | Nhận: cho sửa `demo-accounts.api.ts`, giữ một chỗ mở giao dịch và ghi audit                                                                      |
+| C-2, C-3, C-4, C-5, C-7, C-8, D-7                                       | Nhận theo đề xuất                                                                                                                                |
+| I-1, C-6                                                                | Làm khác: `withHistory(fixture)` thay cho cờ trong ngữ cảnh. Không có lịch sử thì chạy đúng như chặng 1, nên không phải đổi kỳ vọng các suite cũ |
+| I-2 → I-10                                                              | Nhận theo đề xuất; thêm 08/01/2027 vào `seed-dates`                                                                                              |
+
+Còn: bốn vai nhẹ và readiness trên SPEC 0.7, PLAN 0.3.

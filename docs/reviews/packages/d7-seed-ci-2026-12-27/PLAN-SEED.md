@@ -1,43 +1,43 @@
 # PLAN Đợt 7, phần A — dữ liệu demo chạy được năm 2027
 
-> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans` (hoặc `subagent-driven-development`), đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.5 cùng lúc: bảng VD và MUT nằm ở đó.
+> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans` (hoặc `subagent-driven-development`), đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.7 cùng lúc: bảng VD và MUT nằm ở đó.
 
-- **Bản:** 0.2 (30/12/2026), bản nháp. Chưa EGM, chưa giao code. Theo SPEC 0.6; Owner đã chốt `D30-5` → `D30-9`.
+- **Bản:** 0.3 (30/12/2026), bản nháp, theo SPEC 0.7. Sửa theo [egm/01](egm/01-main-0.6-opus-2026-12-30.md): đổi thứ tự Task 5 và 6, thêm Dự phòng kho theo ngày nạp, viết lại chặng 2. Chưa giao code.
 - **Mục tiêu:** nạp seed ở bất kỳ ngày nào của năm 2027 ra mã 0, nạp lại ra mã 2, và dữ liệu đủ để diễn năm luồng cùng ba tính năng AI.
-- **Cách làm:** hai chặng. Chặng 1 (Task 1 → 6): sửa một công thức ngân sách, còn lại là test, bảng dữ liệu demo và CI; gộp được ngay. Chặng 2 (Task 7 → 9): dữ liệu hai năm trước. Không đổi API, không migration, không đổi luật nghiệp vụ.
-- **Mã đối chiếu:** `origin/int/d6` `8a47609b4`. Khi bắt đầu, dò lại số dòng vì Bảo và Neon còn sửa.
+- **Cách làm:** hai chặng. Chặng 1 (Task 1 → 6): sửa hai công thức ngân sách, còn lại là test, bảng dữ liệu demo và CI; gộp được ngay. Chặng 2 (Task 7 → 9): dữ liệu hai năm trước. Không đổi API, không migration, không đổi luật nghiệp vụ.
+- **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`. Khi bắt đầu, dò lại số dòng vì Bảo và Neon còn sửa.
 
 ## Ràng buộc chung
 
-- Nhánh `fix/d7-seed` tách từ `origin/int/d6-dev` **sau khi** đợt 1 của Bảo (`fix/d6-bao-r1`) đã gộp; gộp lại vào `int/d6-dev`. Chặng 2 ở nhánh `feat/d7-seed-history`, tách từ `int/d6-dev` sau khi chặng 1 đã gộp, để bản sửa lên `dev` cùng Đợt 6. Điều phối đưa sang `int/d6`.
-- Chỉ sửa `src/cli/seed/`, `test/`, `.github/workflows/`, `docs/guides/seed.md`, README của seed. Chặng 2 được thêm lớp `LocalDemo…Api` và khai trong module `…LocalSeedFacadeModule`; ngoài chỗ đó, cần sửa `src/modules/` ⟹ GAP, dừng.
+- Nhánh `fix/d7-seed` tách từ `origin/int/d6-dev` **sau khi** lượt sửa R2 của Bảo (`fix/d6-bao-r2`) đã gộp; gộp lại vào `int/d6-dev`. Chặng 2 ở nhánh `feat/d7-seed-history`, tách từ `int/d6-dev` sau khi chặng 1 đã gộp, để bản sửa lên `dev` cùng Đợt 6. Điều phối đưa sang `int/d6`.
+- Chỉ sửa `src/cli/seed/`, `test/`, `.github/workflows/`, `docs/guides/seed.md`, README của seed. Chặng 2 được thêm hai lớp `LocalDemo…Api`, khai trong module `…LocalSeedFacadeModule`, và hai hàm gọi chúng ở `src/modules/installation/public/demo-accounts.api.ts` (chỗ duy nhất mở giao dịch và ghi audit cho lệnh seed); ngoài chỗ đó, cần sửa `src/modules/` ⟹ GAP, dừng.
 - Không ghi ngày cứng của năm vào bộ dữ liệu; chỉ dùng số ngày so với D0.
-- Tệp tối đa 500 dòng, hàm tối đa 60 dòng (`eslint.config.mjs`).
+- Tệp tối đa 500 dòng, hàm tối đa 60 dòng, không tính dòng trống và chú thích (`eslint.config.mjs`).
 - Mỗi VD có test mang tên mã đó. Mỗi task một commit; test đỏ đúng lý do trước khi sửa.
 - Không nạp seed vào VPS. Không gọi AI thật: seed đòi `AI_PROVIDER_MODE=SIMULATED`.
 
 ## Điểm dễ sai, đã gán vào task
 
-1. Nạp vào ngày 28, 29, 30, 31 của tháng: phép cộng tháng có thể lệch (Task 5).
+1. Nạp vào ngày 28, 29, 30, 31 của tháng: phép cộng tháng có thể lệch (Task 6).
 2. Người chạy đặt cả bốn hộp thư thật, trong đó Finance đang giữ ghế (Task 3).
 3. Demo sau ngày nạp một ngày: màn số liệu dùng báo thiếu (Task 4).
 4. Bảng dữ liệu demo ghi một đằng, DB một nẻo mà test vẫn xanh (Task 4).
-5. Đồng hồ ứng dụng giả còn DB giờ thật: thẻ AI chạy lại mãi (Task 5 đổi giờ cả hai).
+5. Đồng hồ ứng dụng giả còn DB giờ thật: thẻ AI chạy lại mãi (Task 6 đổi giờ cả hai).
 
 ## Tệp
 
 | Tệp                                                                                                              | Việc                          |
 | ---------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `src/cli/seed/steps/budget-targets.ts`, `.spec.ts`                                                               | Task 1                        |
+| `src/cli/seed/steps/budget-targets.ts`, `finance.steps.ts`, `pool-reserve.policy.ts` (mới) và spec               | Task 1                        |
 | `test/support/seed-year-start.ts` (mới), `.spec.ts`                                                              | Task 2: hai phép đo tùy tháng |
 | `test/integration/installation/seed-rerun.integration-spec.ts`                                                   | Task 2                        |
 | `test/integration/installation/seed-real-mailboxes.integration-spec.ts` (mới)                                    | Task 3                        |
 | `src/cli/seed/fixture/shared-demo-v5/DEMO-DATA-MAP.md`, `README.md`                                              | Task 4                        |
 | `test/support/demo-data-map.ts` (mới), `.spec.ts`; `test/support/seed-v6-queries.ts`                             | Task 4                        |
-| `test/integration/installation/seed-demo-people.integration-spec.ts` (mới)                                       | Task 4                        |
-| `test/config/release-clock-suites.cjs`, `.github/workflows/nightly.yml`, `test/README.md`, `docs/guides/seed.md` | Task 5                        |
+| `test/integration/installation/seed-demo-people.integration-spec.ts` (mới)                                       | Task 4, 5                     |
+| `test/config/release-clock-suites.cjs`, `.github/workflows/nightly.yml`, `test/README.md`, `docs/guides/seed.md` | Task 6                        |
 
-### Task 1: ngân sách phòng đèn xanh (A2)
+### Task 1: ngân sách phòng đèn xanh và Dự phòng kho (A2, A11)
 
 **Dùng cho task sau:** `baseFor(fixture, department, today): BaseChoice | null` giữ nguyên chữ ký.
 
@@ -49,6 +49,8 @@
 - [ ] **Bước 3.** Đổi `targetOf` thành `targetOf(light: 'UNDER' | 'GREEN' | 'YELLOW', figures: { forecast: number; spent: number; month: number }): number`. Nhánh `GREEN` trả `max(forecast × 1,2; spent × 12 ÷ (1,1 × month) × 1,1)`; `month < 1` chỉ dùng số đầu. `UNDER`, `YELLOW` giữ nguyên. `chooseBase` truyền `expected.spentThrough`, `expected.month`. Sửa chú thích của hàm.
 - [ ] **Bước 4.** Chạy lại: xanh. Ca cũ nào đổi số thì giải thích từng số trong thân commit theo `SPEC A2: <cũ> ⟹ <mới>`. Ngày `2026-12-26` ITO vẫn 25_000_000.
 - [ ] **Bước 5.** Chạy MUT-7A1, MUT-7A2, MUT-7A3; ghi dòng đỏ vào `PROGRESS-D7-SEED.md`. Commit `fix(seed): size green budgets from spent and forecast separately`.
+- [ ] **Bước 6.** Tệp mới `pool-reserve.policy.ts`: `idlePoolCostOf(fixture, today): number` (tiền mua trừ tiền tính cho phòng của các tháng đã khép trong năm; chỉ thuê bao có người giữ, nên bỏ Claude; dùng lại `purchasedQuantityOf`, `subscriptionStartDate`, `expectedOf().spentThrough`) và `poolReserveFor(fixture, today): number` theo A11. Unit `VD-7A12` đỏ trước, vì chưa có hàm.
+- [ ] **Bước 7.** `finance.steps.ts` `oneCycle`: kỳ của năm nay gửi `poolReserveFor`, kỳ năm sau giữ số của bộ dữ liệu. `currentYearCeilingFor` thêm tham số thứ ba `poolReserve: number`, nơi gọi truyền `poolReserveFor`; không import ngược, vì `pool-reserve.policy` đã import `budget-targets`. Sửa ca `VD-12` của `shared-demo-v5-finance.spec.ts` và `budget-targets.spec.ts:279` theo hàm mới, ghi `SPEC A11: <cũ> ⟹ <mới>`. MUT-7A7 đỏ. Commit.
 
 ### Task 2: phép đo đầu năm (A8)
 
@@ -58,9 +60,9 @@
 - [ ] **Bước 1.** Unit: `expectedPoolRatio('2027-01-02')` và `('2027-01-31')` ra `{ min: 0, max: 0 }`; `('2027-02-01')` và `('2026-12-26')` ra `{ min: 0.85, max: 0.95 }`. Chạy, đỏ vì chưa có hàm.
 - [ ] **Bước 2.** Viết hàm, dùng lại `lastClosedMonth` của `budget-targets.ts`. `K1_REQUEST_GRANTS_EXCLUDED_SQL` là điều kiện bỏ `license_assignments` có gói `K1` và được cấp từ một Request; đọc cột nối thật trong `prisma/schema` trước khi viết.
 - [ ] **Bước 3.** Trong `seed-rerun`: `endDatesBeforeTheFloor` thêm điều kiện trên; `VD-12` dùng `expectedPoolRatio`; `VD-3` khi chưa khép tháng nào thì đòi `companySpent` và `spendTimingDifference` đúng bằng 0, còn lại giữ `> 0` và 5 %. Thêm mã `VD-7A8` vào tên hai ca.
-- [ ] **Bước 4.** Chạy `seed-rerun` ở giờ thật. Rồi đẩy nhánh tạm `mut/d7-jan` chạy ở `2027-01-02 05:00:00` UTC (Task 5 có sẵn cách đặt giờ): cả tệp xanh. Commit.
+- [ ] **Bước 4.** Chạy `seed-rerun` ở giờ thật. Rồi đẩy nhánh tạm `mut/d7-jan` chạy ở `2027-01-02 05:00:00` UTC (Task 6 có sẵn cách đặt giờ): cả tệp xanh. Commit.
 
-Tỷ lệ kho ở tháng 2 tới tháng 12 chưa từng đo. Task 5 ra số ngoài 85 tới 95 % ⟹ ghi GAP kèm số từng ngày, **không** nới ngưỡng.
+Tỷ lệ kho từ tháng 2 mới tính bằng công thức, chưa đo trên DB. Task 6 ra số ngoài 85 tới 95 % ⟹ so từng khoản của `GET /budgets/summary` với `idlePoolCostOf`, sửa phần thiếu trong `poolReserveFor`; **không** nới ngưỡng. Khoản lệch do sản phẩm ⟹ GAP.
 
 ### Task 3: bốn hộp thư thật (A6)
 
@@ -74,72 +76,79 @@ Tỷ lệ kho ở tháng 2 tới tháng 12 chưa từng đo. Task 5 ra số ngo�
 `parseDemoMapRequests(markdown: string): DemoMapRequest[]`,
 `demoMapRequestMismatches(rows: DemoMapRequest[], actual: DemoMapRequest[]): string[]`.
 
-- [ ] **Bước 1.** Unit `VD-7A5b`: hàm đọc một dòng Request của bảng ra đủ bốn trường; đổi gói của `R21` thành ChatGPT Business thì `demoMapRequestMismatches` trả đúng một dòng có chữ `R21`.
-- [ ] **Bước 2.** Sửa `DEMO-DATA-MAP.md`: mọi dòng Request ghi `` `[W8-Rnn]` (`NV-xxx · <Ứng dụng> <Gói>`) `` đúng tên trong danh mục, một trạng thái. Sửa `R21`, `R25`, số phiên bản năm Y thành 5. Thêm mục _Người để thao tác trực tiếp_ (`MF-2` `NV-DES1`; `MF-3` `NV-ENG2`; câu cảnh báo về `NV-ITO2`) và ba dòng AI: `NV-ENGH` mở thẻ `R06`, `NV-CEO` mở thẻ `R22`, `NV-ITA1` mở hóa đơn đầu tiên của `documents.ts` có `reading.outcome = 'OK'`. README: bảng ngân sách bỏ số cứng, ghi cách tính và lệnh xem số.
+- [ ] **Bước 1.** Mỗi Request của bảng một dòng riêng, ô trạng thái chỉ có một mã trong dấu nháy ngược; hôm nay `R24` với `R25`, `R56` với `R57` nằm chung dòng và trạng thái viết ghép, nên tách trước. Unit `VD-7A5b`: hàm đọc một dòng Request của bảng ra đủ bốn trường; đổi gói của `R21` thành ChatGPT Business thì `demoMapRequestMismatches` trả đúng một dòng có chữ `R21`.
+- [ ] **Bước 2.** Sửa `DEMO-DATA-MAP.md`: mọi dòng Request ghi `` `[W8-Rnn]` (`NV-xxx · <Ứng dụng> <Gói>`) `` đúng tên trong danh mục, một trạng thái. Sửa `R21`, `R25`, số phiên bản năm Y thành 5. Dòng `MF4-H-013`: _tháng 1 kho đã dùng bằng 0, không diễn cảnh kho sắp hết; từ tháng 2 mới có 85 tới 95 %_ (`D30-5`). Thêm mục _Người để thao tác trực tiếp_ (`MF-2` `NV-DES1`; `MF-3` `NV-ENG2`; câu cảnh báo về `NV-ITO2`) và ba dòng AI: `NV-ENGH` mở thẻ `R06`, `NV-CEO` mở thẻ `R22`, `NV-ITA1` mở hóa đơn đầu tiên của `documents.ts` có `reading.outcome = 'OK'`. README: bảng ngân sách bỏ số cứng, ghi cách tính và lệnh xem số.
 - [ ] **Bước 3.** `queryVd16DemoMapMismatches` bỏ mảng `reqs` viết tay, đọc bảng bằng `parseDemoMapRequests` rồi so với DB (người thụ hưởng, ứng dụng và gói, trạng thái). Chạy `VD-7A5` trong `seed-rerun`: xanh.
 - [ ] **Bước 4.** `seed-demo-people.integration-spec.ts`, một lần nạp cho cả ba ca:
-  - `VD-7A9`: `GET /employees/:id/usage-software/:applicationId` của `NV-ENG2` với Claude Code, `from` D0 − 29, `to` D0 ⟹ `HAS_DATA`; dời đồng hồ sang D0 + 1, `to` D0 + 1 ⟹ `PARTIAL`.
-  - `VD-7A10`: `NV-DES1`, `NV-ENG2` mỗi người có quyền đang dùng ở ít nhất hai ứng dụng; không có `offboarding_cases` hay `department_transfers` chưa đóng.
+  - `VD-7A9`: `GET /employees/:id/usage-software/:applicationId` của `NV-ENG2` với Claude Code, `from` D0 − 29, `to` D0 ⟹ `HAS_DATA`; dời ngày bằng `pretendBusinessToday` (`test/support/pretend-today.ts`) sang D0 + 1, `to` D0 + 1 ⟹ `PARTIAL`.
+  - `VD-7A10`: `NV-DES1`, `NV-ENG2` mỗi người có quyền đang dùng ở ít nhất hai ứng dụng và ít nhất một Request ở `AWAITING_EXECUTION` hoặc `EXECUTING`; không có `offboarding_cases` hay `department_transfers` chưa đóng.
   - `VD-7A11`: thẻ của `R06` (đăng nhập `NV-ENGH`), `R22` (`NV-CEO`) có `provisional = false`; lượt đọc của hóa đơn trong bảng demo đã xong và có trường điền sẵn.
 - [ ] **Bước 5.** Chạy MUT-7A6. Commit.
 
-### Task 5: chạy ở nhiều ngày và bỏ đồng hồ 2026 (A1, B6)
+### Task 5: số khớp giữa các màn (A7)
 
-- [ ] **Bước 1.** `nightly.yml`: job `seed-dates`, `strategy.matrix.utc` gồm `2027-01-02 05:00:00`, `2027-01-31 05:00:00`, `2027-02-28 05:00:00`, `2027-06-30 05:00:00`, `2027-12-31 05:00:00`, `fail-fast: false`, 40 phút. Chép các bước của `integration-release-clock`, đổi giờ bằng `./.github/actions/test-clock` với `utc: ${{ matrix.utc }}`. Chạy `installation/seed.integration-spec.ts` và `installation/seed-rerun.integration-spec.ts`: hai tệp này đã kiểm mã 0, mã 2, `partial`, trạng thái từng Request (`VD-7A1`).
+Đây là lý do chính nhóm phải bảo vệ lại (FB-19, FB-20). Đợt 1 đã sửa luật và có test trên dữ liệu dựng riêng; task này kiểm trên **đúng dữ liệu demo**.
+
+- [ ] **Bước 1.** Thêm vào `seed-demo-people.integration-spec.ts`:
+  - `VD-7A6`: chuyển `NV-ENG2` từ ENG sang DES, hiệu lực D0. Super Admin gọi `POST /department-transfers/preview`; `NV-ITA1` đọc hàng việc; `NV-ENGH` đọc hồ sơ thành viên phòng. Ghi route thật vào PROGRESS trước khi viết. `grantSummary.waitingGrant + granting` bằng số dòng trả phí của người đó ở hàng việc của IT, chỉ đếm việc `GRANT` ở `QUEUED` hoặc `IN_PROGRESS` (người này còn việc thu hồi Jira, không tính). `openRequestsToCancel.length + provisioningInFlight.length` bằng `openRequestCount` của `GET /departments/:id/employees/:employeeId`.
+  - `VD-7A6b`: chạy **cuối tệp** vì có ghi. `POST /department-transfers` cùng dữ liệu, gọi lượt có hiệu lực bằng `app.get(TransferRevocationService, { strict: false }).sweep()` (bộ dựng seed thay `TransferEffectSweeper` bằng đối tượng rỗng), đọc `GET /department-transfers/:id`: `moneyBack` bằng bản xem trước ở cả ba dòng, `total` lớn hơn 0.
+- [ ] **Bước 2.** Chạy. Xanh ⟹ commit `test(seed): compare the demo figures across screens`. Đỏ ⟹ **lỗi sản phẩm**, không sửa kỳ vọng và không sửa dữ liệu cho khớp: ghi GAP kèm hai số và route, báo điều phối ngay.
+
+### Task 6: chạy ở nhiều ngày và bỏ đồng hồ 2026 (A1, B6)
+
+- [ ] **Bước 1.** `nightly.yml`: job `seed-dates`, `strategy.matrix.utc` gồm `2027-01-02 05:00:00`, `2027-01-08 05:00:00` (ngày bảo vệ), `2027-01-31 05:00:00`, `2027-02-28 05:00:00`, `2027-06-30 05:00:00`, `2027-12-31 05:00:00`, `fail-fast: false`, 40 phút. Chép các bước của `integration-release-clock`, đổi giờ bằng `./.github/actions/test-clock` với `utc: ${{ matrix.utc }}`. Chạy `installation/seed.integration-spec.ts` và `installation/seed-rerun.integration-spec.ts`: hai tệp này đã kiểm mã 0, mã 2, `partial`, trạng thái từng Request (`VD-7A1`).
 - [ ] **Bước 1b.** Thêm `VD-7A3` vào `seed-rerun`, tự chọn vế theo tháng của ngày chạy: đã khép ít nhất một tháng thì dùng `historicalSpendOf` và đòi hai phòng khác 0 ở tháng vừa khép; tháng 1 thì đòi thực chi năm nay bằng 0.
 - [ ] **Bước 2.** Chạy job này trên nhánh **trước khi** làm bước 3. Mỗi ngày đỏ: tìm nguyên nhân. Lỗi của seed thì sửa trong task này, thêm VD vào PROGRESS; lỗi do sản phẩm thì GAP, dừng.
 - [ ] **Bước 2b.** Chạy MUT-7A4 trên nhánh tạm `mut/d7-start` với ngày `2027-01-02`; ghi dòng đỏ.
 - [ ] **Bước 3.** Bỏ bốn suite seed khỏi `parallel` và `seed-check-runtime` khỏi `serial` trong `release-clock-suites.cjs`, sửa chú thích đầu tệp; `run-release-clock.cjs` phải bỏ qua nhóm rỗng (`if (suites.length === 0) continue;`), vì Jest không có đường dẫn nào thì thoát mã 1. Bỏ hai bước đổi giờ của job `flows` ở `nightly.yml`.
-- [ ] **Bước 4.** `docs/guides/seed.md`: bỏ đoạn _Tạm dừng reset từ 01/01/2027_, ghi năm ngày đã kiểm và câu _nạp trong ngày demo_. `test/README.md`: cập nhật bảng job.
-- [ ] **Bước 5.** CI đủ và nightly xanh đúng SHA cuối, kèm một lượt CI ở đồng hồ `2027-01-08` (ngày bảo vệ). Commit.
-
-### Task 6: số khớp giữa các màn (A7)
-
-Đây là lý do chính nhóm phải bảo vệ lại (FB-19, FB-20). Đợt 1 đã sửa luật và có test trên dữ liệu dựng riêng; task này kiểm trên **đúng dữ liệu demo**. Làm trước Task 5 bước 5.
-
-- [ ] **Bước 1.** Thêm vào `seed-demo-people.integration-spec.ts`:
-  - `VD-7A6`: Super Admin gọi `POST /department-transfers/preview` cho `NV-ENG2`, ngày hiệu lực D0. `grantSummary.waitingGrant + granting` bằng số dòng trả phí của người đó ở hàng việc cấp quyền của IT có trạng thái chờ hoặc đang làm. `openRequestsToCancel.length + provisioningInFlight.length` bằng `openRequestCount` của `GET /departments/:id/employees/:employeeId`.
-  - `VD-7A6b`: chạy **cuối tệp** vì có ghi. `POST /department-transfers` cùng dữ liệu, gọi lượt có hiệu lực (`TransferEffectSweeper`), đọc `GET /department-transfers/:id`: `moneyBack` bằng bản xem trước ở cả ba dòng, `total` lớn hơn 0.
-- [ ] **Bước 2.** Chạy. Xanh ⟹ commit `test(seed): compare the demo figures across screens`. Đỏ ⟹ **lỗi sản phẩm**, không sửa kỳ vọng và không sửa dữ liệu cho khớp: ghi GAP kèm hai số và route, báo điều phối ngay.
+- [ ] **Bước 4.** `docs/guides/seed.md`: bỏ đoạn _Tạm dừng reset từ 01/01/2027_, ghi sáu ngày đã kiểm và câu _nạp trong ngày demo_. `test/README.md`: cập nhật bảng job.
+- [ ] **Bước 5.** CI đủ và nightly xanh đúng SHA cuối, đủ sáu ngày của `seed-dates`. Commit.
 
 ## Chặng 2 — dữ liệu hai năm trước (A3)
 
-### Task 7: ngày bắt đầu, ghế và ngân sách tháng 12
+**Cách tách hai chặng:** dữ liệu lịch sử nằm ở hàm thuần `withHistory(fixture): DemoFixture`, thêm trường `history` vào từng thuê bao. Mọi hàm tính ngày, số ghế, ngân sách chỉ rẽ nhánh theo `subscription.history`; không có trường đó thì chạy **đúng như chặng 1**. `DemoRunInput` có `history: boolean` **bắt buộc**: lệnh `ops:seed` gửi `true`; mọi suite đang có gửi `false`, nên kỳ vọng cũ không đổi; chỉ suite mới gửi `true`.
 
-**Tệp:** `demo-fixture.types.ts`, `shared-demo-v5/catalog.ts`, `steps/catalog.steps.ts`, `steps/baseline.steps.ts`, `steps/budget-targets.ts` và spec của chúng; tệp mới `steps/seat-history.policy.ts`.
+### Task 7: ngày bắt đầu, số ghế, ngân sách có lịch sử
 
-**Tạo ra:** trong `seat-history.policy.ts`
-`historyYears(today: string): [number, number]` (Y−2, Y−1);
+**Tệp:** `demo-fixture.types.ts`; mới: `shared-demo-v5/history.ts`, `steps/subscription-dates.policy.ts`, `steps/seat-history.policy.ts`; sửa `steps/catalog.steps.ts`, `baseline.steps.ts`, `budget-targets.ts`, `seed-run.ts` và spec.
+
+**Tạo ra:**
+`withHistory(fixture: DemoFixture): DemoFixture`;
+`history?: { yearsAgo: 1 | 2; month: number } | 'SEED_MONTH'` ở `DemoSubscription`;
 `seatHistoryOf(ctx: Pick<DemoRunContext, 'fixture' | 'today'>, subscriptionKey: string, planKey: string): { opening: number; steps: { effectiveOn: string; delta: number }[] }`;
-`departmentSpendOf(ctx: Pick<DemoRunContext, 'fixture' | 'today'>, year: number): Map<string, number>`.
+`departmentSpendOf(ctx: Pick<DemoRunContext, 'fixture' | 'today'>, year: number): Map<string, number>`;
+`idleCostOf(ctx: Pick<DemoRunContext, 'fixture' | 'today'>, year: number): number`.
 
-- [ ] **Bước 1.** Unit: `VD-7H1` (đúng mười số của SPEC, ngày 08/01/2027); `VD-7H6`; `seatHistoryOf` của `m365` cộng lại bằng 12, mỗi bước là ngày 1 của tháng, không bước nào âm.
-- [ ] **Bước 2.** `DemoSubscription` thêm `history?: { yearsAgo: 1 | 2; month: number }`; khai theo bảng A3. `monthlyDates` có `history` thì `startDate` là ngày 1 của tháng đó. Bỏ `startMonthsAgo` của `github`, `jira`. `grantedOnOf` bỏ `DEFAULT_GRANTED_DAYS_AGO`.
-- [ ] **Bước 3.** `seatHistoryOf`: số ghế tháng m bằng số lớn nhất của tháng trước và số người giữ tới hết tháng m, ít nhất 1, nhiều nhất số hiện nay; ngày 01/01/Y đưa về số hiện nay. Thuê bao nhiều dòng thì tính từng dòng.
-- [ ] **Bước 4.** `RESERVE_PERCENTS` thêm `1.75, 1.5, 1.25, 1, 0.75, 0.5` vào **cuối** danh sách, để những ngày đang có kết quả không đổi.
-- [ ] **Bước 5.** `VD-7A2b` đổi hai mốc cuối thành `2027-06-30` 80_000_000 và `2027-12-31` 70_000_000, `2026-12-26` thành 70_000_000; các mốc khác giữ nguyên. Sửa ca `VD-L1` về GitHub: ngày bắt đầu lùi về 2025 làm danh sách kỳ thiếu khác đi ở 305 ngày của năm 2027. Các kỳ cũ hơn tháng −3 do hóa đơn lịch sử của Task 9 phủ, nên ca này kiểm hai kỳ −3, −2 sau khi trừ các tháng đã có hóa đơn. Commit.
+- [ ] **Bước 1.** Chuyển `subscriptionStartDate`, `monthlyDates`, `annualDates`, `grantedOnOf` sang `subscription-dates.policy.ts`; ba tệp kia import từ đó. Không làm bước này thì `seat-history.policy` và `catalog.steps` import vòng, `arch:check` đỏ. Commit riêng, không đổi hành vi.
+- [ ] **Bước 2.** Unit với `withHistory(F)`, ngày 08/01/2027: `VD-7H1` đúng mười số; `idleCostOf` 2025 là 3_397_606, 2026 là 14_951_763; `seatHistoryOf` của `m365` có `opening` 6, cộng các bước bằng 12, bước cuối `{ effectiveOn: '2026-12-01', delta: 3 }`; `VD-7H6`; `VD-7A2b` có lịch sử: `2027-06-30` 80_000_000, `2027-12-31` 70_000_000, `2026-12-26` 70_000_000, ba mốc đầu như chặng 1.
+- [ ] **Bước 3.** `history.ts` theo bảng A3; Claude là `'SEED_MONTH'`; `canva-annual` không có `history`. Thuê bao có `history`: `startDate` là ngày 1 của tháng đó, bỏ qua `startMonthsAgo`; ghế không ghi `grantedDaysAgo` thì không dùng mặc định 130 ngày.
+- [ ] **Bước 4.** `seatHistoryOf`: số ghế tháng m là số lớn nhất của tháng trước, số người giữ tới hết tháng m, và 1; không quá số hiện nay; từ tháng liền trước ngày nạp là số hiện nay. Thuê bao nhiều dòng tính từng dòng. `opening` là số của tháng bắt đầu. Claude và thuê bao không có `history`: `opening` là số hiện nay, không có bước.
+- [ ] **Bước 5.** `subscriptionTerms` gửi `quantity` là `opening` của từng dòng, vì API ghi ngay dòng `INITIAL` bằng số đó tại ngày bắt đầu và sổ ghế chỉ thêm, không sửa. `purchasedQuantityOf` giữ nghĩa _số hiện nay_.
+- [ ] **Bước 6.** `idlePoolCostOf` của Task 1 lấy số ghế từng tháng theo `seatHistoryOf` khi có lịch sử. `RESERVE_PERCENTS` thêm `1.75, 1.5, 1.25, 1, 0.75, 0.5` vào **cuối** danh sách. MUT-7H1, MUT-7H3, MUT-7H4 đỏ ở unit. Commit.
 
 ### Task 8: đường ghi số ghế và ngân sách năm cũ
 
 **Tạo ra:**
 
-- `LocalDemoSeatHistoryApi.record(tx: DbTx, input: { subscriptionLineId: string; steps: { effectiveOn: BusinessDate; delta: number }[]; operatorReference: string }): Promise<number>` ở `src/modules/catalog/public/local-demo/`, khai trong `CatalogLocalSeedFacadeModule`.
-- `LocalDemoPastBudgetApi.recordClosedYear(tx: DbTx, input: { organizationId: string; year: number; ceilingMinor: bigint; poolReserveMinor: bigint; versions: { costCenterId: string; baseMinor: bigint; reserveMinor: bigint }[]; financeEmployeeId: string; approverEmployeeId: string; operatorReference: string }): Promise<'RECORDED' | 'PRESENT'>` ở `src/modules/budgets/public/`, khai trong `BudgetsLocalSeedFacadeModule`.
+- `LocalDemoSeatHistoryApi.record(tx: DbTx, input: { subscriptionLineId: string; steps: { effectiveOn: BusinessDate; delta: number }[]; recordedByAppUserId: string }): Promise<number>` ở `src/modules/catalog/public/local-demo/`, khai trong `CatalogLocalSeedFacadeModule`.
+- `LocalDemoPastBudgetApi.recordClosedYear(tx: DbTx, input: { organizationId: string; year: number; ceilingMinor: bigint; poolReserveMinor: bigint; versions: { costCenterId: string; baseMinor: bigint; reserveMinor: bigint }[]; people: { preparer: { employeeId: string; hiredOn: BusinessDate }; approver: { employeeId: string; hiredOn: BusinessDate } } }): Promise<'RECORDED' | 'PRESENT'>` ở `src/modules/budgets/public/`, khai trong `BudgetsLocalSeedFacadeModule`.
+- `DemoAccountsApi.recordSeatHistory`, `recordClosedBudgetYear`: mở giao dịch bằng `runner.run`, ghi audit `OPERATOR` `DEMO_DATASET.SEAT_HISTORY_RECORDED`, `DEMO_DATASET.PAST_BUDGET_RECORDED`, theo mẫu `lockBudgetCycle`. Thêm hai hàm cùng tên vào `DemoAccountsPort`.
 
 Các bước:
 
-- [ ] **Bước 1.** Đọc trước: `seat-ledger.service.ts` (`openLines`, `insertLedgerRow`), ba trigger `seat_changes_*`, `year-end.service.ts`, `VersionRepo.insert`, `expire`, `CycleRepo.insert`, các CHECK `budget_versions_*`. Trigger hay CHECK nào chặn ⟹ GAP, dừng; **không** tắt trigger.
-- [ ] **Bước 2.** Test integration: ghi lùi hai bước cho một dòng rồi đọc số ghế theo tháng; ghi năm 2025 rồi đọc ngân sách ra đúng số, gọi lần hai ra `PRESENT`; từ chối năm chưa kết thúc, ngày không trước hôm nay, `delta` không dương. `VD-7H4` chạy cùng tệp.
-- [ ] **Bước 3.** Viết. Phiên bản: `kind` `INITIAL`, `origin` `BASELINE_NO_PROPOSAL`, cuối cùng `EXPIRED` với `neverCurrent = false`; ngày tạo, gửi, duyệt, ban hành trong tháng 12 của năm trước đó, `expiredAt` là 01/01 năm sau. Có dòng quyết định của Người duyệt chi để màn chi tiết hiện ai duyệt. Dùng chung khóa năm (`BudgetYearLockRepo`) như lượt đóng năm. Audit: `DEMO_DATASET.SEAT_HISTORY_RECORDED`, `DEMO_DATASET.PAST_BUDGET_RECORDED`.
-- [ ] **Bước 4.** Kiểm không module nào của API hay worker nạp hai lớp này (`pnpm arch:check`, test đồ thị module). Commit.
+- [ ] **Bước 1.** Đọc trước: `seat-ledger.service.ts` (`openLines`, `insertLedgerRow`), `seat-ledger.policy.ts`, các CHECK và trigger `seat_changes_*`, `year-end.service.ts`, `VersionRepo.insert`, `expire`, `CycleRepo.insert`, các CHECK `budget_versions_*`, `budget_version_decisions`. CHECK hay trigger nào chặn cách ghi dưới đây ⟹ GAP, dừng; **không** tắt trigger.
+- [ ] **Bước 2.** Test integration: ghi hai bước cho một dòng rồi đọc số ghế theo tháng; gọi lần hai trả 0 và không thêm dòng; ghi năm 2025 rồi đọc ngân sách ra đúng số, gọi lần hai ra `PRESENT`; từ chối năm chưa kết thúc, ngày không trước hôm nay, `delta` không dương. `VD-7H4` chạy cùng tệp.
+- [ ] **Bước 3.** Sổ ghế: mỗi bước là `source` `VENDOR_RECORD`, `reason` `TOP_UP`, `basis` `NONE`, `out_of_process` `false`, `note` `[W8] số ghế nhập từ hồ sơ cũ`. Đã có dòng cùng dòng thuê bao, cùng ngày và cùng `note` thì bỏ qua.
+- [ ] **Bước 4.** Ngân sách: `kind` `INITIAL`, `origin` `BASELINE_NO_PROPOSAL`, cuối cùng `EXPIRED` với `neverCurrent = false`, `expiredAt` là 01/01 năm sau. Tạo, gửi, duyệt lần lượt 15, 18, 22/12 của năm trước đó; người chưa vào làm ở ngày ấy thì lấy ngày vào làm. Người lập là `NV-FIN1` nếu đã vào làm, không thì `NV-FINH`; người duyệt là Người duyệt chi của bộ dữ liệu. Có dòng quyết định để màn chi tiết hiện ai duyệt. Dùng khóa năm `BudgetYearLockRepo` như lượt đóng năm.
+- [ ] **Bước 5.** Kiểm không module nào của API hay worker nạp hai lớp này (`pnpm arch:check`, `test/gates/module-graph.gate-spec.ts`). Commit.
 
 ### Task 9: bước seed lịch sử
 
-- [ ] **Bước 1.** `steps/history.steps.ts`, ba bước theo thứ tự: `history.seats` (sau `catalog.subscriptions`, trước nhập ghế), `history.budgets` (sau khi tính seat-tháng), `history.invoices` (sau `demo.purchase-invoices`). `chargeClosedSeatMonths` gọi cho mọi tháng đã khép từ 01/(Y−2).
-- [ ] **Bước 2.** Mở rộng `historicalInvoiceSpecs` cho mọi tháng từ ngày bắt đầu, số lượng lấy từ `seatHistoryOf`, `issuedOn` trong tháng dịch vụ (luật: tháng dịch vụ cách ngày hóa đơn không quá 12 tháng). Giữ nguyên các kỳ để trống dành cho `demo.invoice-period-tasks`. Đi qua API thật: nộp rồi ký.
-- [ ] **Bước 3.** `DemoRunInput` thêm `history?: boolean`, mặc định bật. Chỉ `seed-rerun` tắt, vì bộ này nạp qua đường truyền chậm 100 ms với giới hạn 600 giây. Suite mới `seed-history.integration-spec.ts` bật và kiểm `VD-7H1`, `VD-7H2`, `VD-7H3`, `VD-7H5`, `VD-7H7`, nạp lại mã 2.
-- [ ] **Bước 4.** Đo thời gian nạp trước và sau, ghi vào PROGRESS. Lâu hơn gấp đôi ⟹ GAP kèm số đo và chỗ tốn nhất. Số đếm cũ nào đổi (`seed-calendar` chờ đúng hai năm ngân sách, nay thành bốn) thì giải thích từng số.
-- [ ] **Bước 5.** Thêm suite mới vào job `seed-dates`. Chạy MUT-7H1, MUT-7H2, MUT-7H3. README, `DEMO-DATA-MAP.md` thêm mục _Dữ liệu năm cũ_ gồm câu trả lời khi hội đồng hỏi. Commit.
+- [ ] **Bước 1.** `steps/history.steps.ts`, chỉ thêm vào danh sách bước khi bộ dữ liệu có `history`: `history.seats` (sau `catalog.subscriptions`, trước nhập ghế), `history.budgets` (sau khi tính seat-tháng), `history.invoices` (sau `demo.purchase-invoices`). `chargeClosedSeatMonths` gọi cho mọi tháng đã khép từ 01/(Y−2).
+- [ ] **Bước 2.** Hóa đơn. Các hóa đơn `W10-HIST`, `L98-HIST` ở lại `demo.purchase-invoices`, số ghế lấy theo tháng dịch vụ. `history.invoices` lo mọi tháng còn thiếu từ ngày bắt đầu, mã `HIST-<APP>-<YYYYMM>`, đề ngày cuối tháng dịch vụ, đi qua API thật: nộp rồi ký. `DemoInvoice` thêm `issuedOn?: string` và `lineQuantities?: number[]`; `invoiceFields`, `multiLineBreakdown` dùng khi có. Giữ trống các kỳ dành cho `demo.invoice-period-tasks`: danh sách kỳ của GitHub đổi khi ngày bắt đầu lùi về 2025, nên lấy danh sách này từ chính `INVOICE_PERIOD_SEEDS`, không viết tay.
+- [ ] **Bước 3.** Suite mới `seed-history.integration-spec.ts`, bật lịch sử. Đồng hồ 08/01/2027: `VD-7H1`, `VD-7H2`, `VD-7H3`, `VD-7H5`, `VD-7H7`, `VD-7H8`, `VD-7H9`, nạp lại mã 2. Ở các ngày khác của `seed-dates` chỉ kiểm: mã 0 rồi mã 2; thực chi từng phòng trong DB bằng `departmentSpendOf` của chính ngày đó; phòng **có thực chi** thì có ngân sách và còn lại không âm (nạp 31/12/2027 thì năm 2025 chỉ có bốn phòng, tiền ghế trống tới 33,7 %).
+- [ ] **Bước 4.** Đo thời gian nạp trước và sau, ghi vào PROGRESS. Lâu hơn gấp đôi ⟹ GAP kèm số đo và chỗ tốn nhất.
+- [ ] **Bước 5.** Thêm suite mới vào job `seed-dates`. Chạy MUT-7H1 → MUT-7H4. README, `DEMO-DATA-MAP.md` thêm mục _Dữ liệu năm cũ_: năm 2025, 2026 có gì, không có gì, vì sao tháng 12/2026 dư ghế (_mua thêm chuẩn bị năm mới_), vì sao Claude không có dữ liệu cũ. Commit.
 
 ## Xong khi
 
@@ -153,4 +162,4 @@ Phần B1 → B5 (chia nhóm test, bốn luồng); Test Report FB-28, FB-29; sli
 
 ## Còn mở trước khi giao
 
-EGM và readiness bằng subagent Opus thay Codex (`D25-24`). Sau đó điều phối soạn prompt giao code kèm khối luật cứng.
+Bốn vai nhẹ và readiness bằng subagent Opus thay Codex (`D25-24`). Sau đó điều phối soạn prompt giao code kèm khối luật cứng.
