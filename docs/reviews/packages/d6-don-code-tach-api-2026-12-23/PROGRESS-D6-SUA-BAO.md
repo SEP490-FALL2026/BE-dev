@@ -109,4 +109,4 @@ Nền đợt 1 là `origin/int/d6-dev` tại `af4d96d4d`. Nền đợt 2 là `or
 | MUT-7e | VD-20f | Ghế khẩn cấp bị tính thành nhu cầu nên trả 409 thay cho 201. |
 | Kiểm hạn chót của mục 6 | VD-20d | Khi tắt kiểm tra mức tối thiểu sau hạn, route trả 409 thay cho 422 `SUBSCRIPTION_RENEWAL.REDUCTION_AFTER_DEADLINE`. |
 
-Mỗi đột biến được áp riêng và mã sản phẩm được khôi phục sau khi chạy. Các trường hợp đổi test dùng dữ kiện đúng với SPEC, gồm ngân sách năm tiếp theo ở VD-F14k và mức dự phòng độc lập với thứ tự chạy ở VD-F10.
+Mỗi đột biến được áp riêng và mã sản phẩm được khôi phục sau khi chạy. VD-F14k dùng ngân sách năm tiếp theo và VD-F10 dùng mức dự phòng độc lập với thứ tự chạy. D30-1 đổi kỳ vọng cũ của #128(c) từ 201 sang 409 `RENEWAL_REQUEST.ASSIGNMENT_NOT_RENEWABLE` với lý do `ROLE_RIGHT_ENDED` cho người đã thôi vai trước lượt quét.
