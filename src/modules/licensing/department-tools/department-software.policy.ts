@@ -37,7 +37,7 @@ export function repeatedItem<T extends DepartmentSoftwareItem>(items: readonly T
 
 /**
  * Only what the catalog offers goes in the list or is proposed for it (`QĐ-110t`): an application that exists and is not retired, and,
- * when a plan is named, a plan of that application. What the catalog does not have is asked for as new software (case B), never listed.
+ * when a plan is named, a plan of that application. What the catalog does not have goes through the new-application proposal flow.
  */
 export function catalogRefusal(item: DepartmentSoftwareItem, facts: CatalogFacts): CatalogRefusal | null {
   const application = facts.applications.get(item.applicationId);

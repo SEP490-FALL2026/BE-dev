@@ -49,7 +49,7 @@ Nền đợt 1 là `origin/int/d6-dev` tại `af4d96d4d`. Nền đợt 2 là `or
 | VD-21 | Hai ca số ghế 0 trong `subscription-renewals.http-spec.ts` |
 | VD-23 | Hai ca trong `redis-client.factory.spec.ts` |
 | VD-28 | `department-software-proposals.http-spec.ts` kiểm đúng hai ví dụ và parse ví dụ NEW_APPLICATION bằng schema của route. |
-| VD-25 | Cần `seed-rerun` trên SHA cuối của nhánh tích hợp `int/d6`. Nhánh tích hợp chưa được cập nhật trong lượt sửa này. |
+| VD-25 | Đối chiếu tệp `test/integration/installation/seed-rerun.integration-spec.ts` trong lượt Backend nightly trùng SHA của bản gộp đợt 1 và 2 vào `int/d6`. [Lịch sử Backend nightly của int/d6](https://github.com/SEP490-FALL2026/BE-dev/actions/workflows/nightly.yml?query=branch%3Aint%2Fd6). |
 
 ## GAP
 

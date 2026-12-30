@@ -81,7 +81,7 @@ describe('Redis client connections', () => {
     }
   });
 
-  it('logs once per lost and restored connection and omits the raw error', () => {
+  it('VD-23 logs once per lost and restored connection and omits the raw error', () => {
     const client = new Redis({ lazyConnect: true });
     const logger = loggerForTest();
     factory.watchConnection(client, logger, 'relay');
@@ -115,7 +115,7 @@ describe('Redis client connections', () => {
     client.disconnect();
   });
 
-  it('suppresses transport warnings during intentional close and closes once for concurrent callers', async () => {
+  it('VD-23 suppresses transport warnings during intentional close and closes once for concurrent callers', async () => {
     const client = new Redis({ lazyConnect: true });
     const logger = loggerForTest();
     factory.watchConnection(client, logger, 'closed-on-purpose');

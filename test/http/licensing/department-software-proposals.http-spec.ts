@@ -1,3 +1,4 @@
+import { newApplicationAcceptanceBodySchema } from '../../../src/modules/licensing/department-tools/department-software.dto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
@@ -350,7 +351,7 @@ describe('proposal acceptance body contract (X1)', () => {
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('X1-d: publishes optional NEW_APPLICATION requestBody schema on acceptance in OpenAPI and openapi.json', () => {
+  it('VD-28/X1-d: publishes optional NEW_APPLICATION requestBody schema on acceptance in OpenAPI and openapi.json', () => {
     const assertOperationBody = (doc: {
       paths?: Record<string, { post?: { requestBody?: Record<string, unknown> } }>;
       components?: { schemas?: Record<string, Record<string, unknown>> };
@@ -373,9 +374,11 @@ describe('proposal acceptance body contract (X1)', () => {
       expect(schema?.anyOf).toBeUndefined();
       expect(schema?.oneOf).toBeUndefined();
       expect(schema?.required).toEqual(expect.arrayContaining(['applicationId', 'planId', 'review']));
+      expect(Object.keys(content?.examples ?? {}).sort()).toEqual(['CATALOG', 'NEW_APPLICATION']);
       expect(content?.examples?.CATALOG?.value).toEqual({});
       const example = content?.examples?.NEW_APPLICATION?.value as
         { applicationId?: unknown; planId?: unknown } | undefined;
+      expect(newApplicationAcceptanceBodySchema.safeParse(example).success).toBe(true);
       expect(typeof example?.applicationId).toBe('string');
       expect(typeof example?.planId).toBe('string');
       expect(example).toMatchObject({

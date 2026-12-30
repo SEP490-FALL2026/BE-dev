@@ -5,6 +5,7 @@ import { insertPendingEvidence } from './evidence-file';
 import { GroupHarness, type Colleague } from './group-harness';
 import { k1Checklist } from './k1-checklist';
 import { pretendBusinessToday } from './pretend-today';
+import { revocationRequest } from './provisioning-completion';
 import type { Unit } from './spend-harness';
 
 export interface CommitmentRow {
@@ -214,11 +215,8 @@ export function yearStartSettlementHarness() {
       appUserId: h.it1.appUserId,
       purpose: 'PROVISIONING_EVIDENCE',
     });
-    await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
-      .set(h.as(h.it1))
-      .send({ ...body, evidenceDocumentIds: [evidence] })
-      .expect(200);
+    const completion = revocationRequest(taskId, { ...body, evidenceDocumentIds: [evidence] });
+    await request(h.server()).post(completion.path).set(h.as(h.it1)).send(completion.body).expect(200);
   }
 
   async function carries(u: Unit, requestId: string) {

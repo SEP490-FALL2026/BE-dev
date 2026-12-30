@@ -193,9 +193,9 @@ describe('year-start commitments catch-up for completed in-place plan switches (
     );
     await request(h.server()).post(`/api/v1/provisioning-tasks/${revocation}/claim`).set(h.as(h.it1)).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${revocation}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${revocation}/seat-revocation`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [await evidenceFor()] })
+      .send({ outcome: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [await evidenceFor()] })
       .expect(200);
 
     await q('BEGIN');
