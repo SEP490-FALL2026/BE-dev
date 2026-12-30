@@ -8,7 +8,7 @@ Nền đợt 1 là `origin/int/d6-dev` tại `af4d96d4d`. Nền đợt 2 là `or
 | 2 | Trả bù theo ngày kết thúc đã ghi trong sự kiện hoàn tất thu hồi. VD-S2 và VD-F9 giữ 3.226 đ ở cả hai thứ tự. Dữ liệu cũ thiếu sự kiện dùng ngày đã ghi trên quyền như trước. |
 | 3 | Xem trước dùng phép tính của `GroupSeatReleaseService` với cổng đọc cam kết không khóa. VD-S3 đối chiếu bốn lượt với lệnh thật, gồm 900.000 đ của năm sau. |
 | 4 | Dùng ngày cuối của quyền nối tiếp liền kỳ cho dự báo quyền theo vai. VD-S4 đọc 3.500.000 đ ngày 10/06. |
-| 5a | VD-S5a kiểm `409` và không ghi dữ liệu khi đã thôi vai. VD-S5b kiểm Request lịch sử đã duyệt thất bại và trả cam kết nếu người giữ quyền thôi vai trước lúc áp. VD-S5c cần quyết định ở GAP-B2. |
+| 5a | VD-S5a kiểm `409` và không ghi dữ liệu khi đã thôi vai. VD-S5b kiểm Request lịch sử đã duyệt thất bại và trả cam kết nếu người giữ quyền thôi vai trước lúc áp. VD-S5c kiểm `422 REQUEST_PARTY.INELIGIBLE` khi người giữ quyền vẫn là Spending Approver. |
 | 5b | Bỏ người có thu hồi hoàn tất hoặc dòng đã hủy khỏi `lateGrantCarries` đã lưu. VD-S5d giữ dòng của người còn lại và hai bản ghi bất biến. |
 | 5c | Ca F9 và F14 nằm trong các tệp test bên dưới. Hai bài test khóa dùng các phiên PostgreSQL thực. |
 | 5d | GAP-B1 ghi nhận giới hạn 60 ngày của lượt quét. |
@@ -56,8 +56,8 @@ Nền đợt 1 là `origin/int/d6-dev` tại `af4d96d4d`. Nền đợt 2 là `or
 | Mã | Mục và tệp | Quan sát và quyết định |
 | --- | --- | --- |
 | GAP-B1 | 5d · `sweepAdjustmentOf`, `candidateNotices` | Phép tính cho phép xét kỳ tháng đã qua, nhưng chỉ trong 60 ngày. Kỳ hết 31/05 không tạo kỳ nối tiếp qua bốn lượt ngày 01/09. Giữ hành vi hiện có và ghi nhận giới hạn bằng test. |
-| GAP-B2 | 5a · `renewal-seat-facts.service.ts` | D30-1 yêu cầu chặn người thôi vai. Kỳ vọng 201 của VD-S5c đối với người còn vai trái quy tắc D-S21 đang trả 422. Chờ Owner chốt ngoại lệ hoặc cập nhật kỳ vọng. |
-| GAP-B3 | 7 · `usage-rules-seat.service.ts` | Lệnh đọc trong mỗi lượt ghế đã truyền `employeeIds: [seat.employeeId]`. Việc đọc diễn ra sau khóa advisory của người đó. Dùng lại bản đọc đầu ứng dụng có thể bỏ qua báo cáo mới mà lượt quét hiện tại sẽ thấy. Đọc một lần cần chốt thời điểm snapshot hoặc phạm vi khóa bao trùm ứng dụng. |
+| GAP-B2 | 5a · `renewal-seat-facts.service.ts` | Người giao việc chốt giữ D-S21. Cập nhật kỳ vọng VD-S5c từ 201 sang 422 và kiểm qua API với quyền theo vai đang mở. |
+| GAP-B3 | 7 · `usage-rules-seat.service.ts` | Người giao việc chốt giữ phép đọc dữ liệu mới sau khi khóa từng người. Lệnh đọc truyền `employeeIds: [seat.employeeId]`. `usage-rules-seat.service.spec.ts` kiểm thứ tự lấy khóa, đọc dữ liệu mới rồi ghi kết quả. |
 
 ## Kiểm tra đột biến
 
