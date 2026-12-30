@@ -10,7 +10,7 @@ import { declareApplication, declarePlan, declareSubscription } from '../../supp
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { InvoiceHarness } from '../../support/invoice-harness';
 import { putOperatingParameter } from '../../support/operating-parameter-http';
-import { dayOfTestYear } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 
 const h = new InvoiceHarness();
@@ -21,6 +21,7 @@ describe('purchase invoice seller name warning (integration; SPEC H2)', () => {
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
+    pretendBusinessToday(h.ctx.app, dayOfTestYear('12-15'));
     await putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, 'AI_ENABLED', 'ON').expect(200);
     await putOperatingParameter(
       h.server(),
@@ -46,6 +47,7 @@ describe('purchase invoice seller name warning (integration; SPEC H2)', () => {
   });
 
   afterAll(async () => {
+    jest.restoreAllMocks();
     await h.stop();
   });
 
