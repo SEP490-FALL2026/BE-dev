@@ -361,3 +361,75 @@ M16 (bỏ một `(?<!\d)` tôi thêm cho phần trăm) sống: không cần cho 
 
 - Đã chạy ở SHA mã cuối: `jest src/modules/ai-assist` 72/72 bộ, 1733/1733; `pnpm typecheck`; ESLint và Prettier trên tệp đã đổi; `pnpm arch:check`; gate `module-layout` 43/43. Dò thêm khoảng 30 dạng văn bản dài (tệp tạm, đã xóa): không dạng nào quá 150 ms.
 - Chưa: chấm lại `holdout-2/`, `tune-2/` (việc của điều phối, nên chưa biết còn ≥ 93,7 % và 0 ô sai); CI, nightly; `pnpm lint` và `pnpm check` trọn repo; test HTTP/integration (không đổi route, DB); thử PDF thật qua API; chạy lại 62 kiểu in của reviewer so với mã cũ.
+
+## 11. Sửa sau review R3, lượt R4 (31/12/2026, Sonnet 5.6)
+
+Nguồn: `coordinator/2026-12-31/PROMPT-SONNET-AI-SUA-R4.md` phần A, SPEC-INV-90 1.6 luật 5. Từ `9850469ee`; commit mã và test: `7ed6c8665`, `8d3b083dd` (chỉ commit trên máy, chưa push).
+
+### 11.1. Việc và test
+
+| Việc | Cách sửa                                                                                                                              | Test                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| A1   | `amountRowOf` / `amountBlockOf`: dòng hàng (mô tả và số lượng) còn số khác 0 thì không đổi dấu; số lượng, thuế suất chỉ bỏ một chỗ in | `r4-converted`: `VD-5aa`, `5ab` (3 ca), `5ah` (2 ca)                                             |
+| A2   | Đếm số lặp từ dòng hàng trở xuống, bỏ loại theo giá trị số lượng                                                                      | `r4-converted`: `VD-5ac` (12 loại)                                                               |
+| A3   | `isTailOfUncleanNumber`                                                                                                               | `r4-marks`: `VD-5ae` (3 dạng)                                                                    |
+| A4   | Gạch sau cụm tiền là dấu âm; bỏ được hai cụm tiền sau số                                                                              | `r4-marks`: `VD-5af`                                                                             |
+| A5   | Vế ngoặc xét trên văn bản đã `fold`; vế gạch giữ chữ gốc (xem GAP R4-1)                                                               | `r4-marks`: `VD-5ag`                                                                             |
+| A6   | Test giữ điều kiện; `VD-U2h` dùng số ghi chú làm chỗ in duy nhất                                                                      | `r4-converted`: `VD-5ad`, `5ai`; `r4-marks`: N1, N2, N4 (2), N7, N9, N16; `r3-unclean`: `VD-U2h` |
+
+Một kỳ vọng cũ đổi: `r2-twins`, ca cũ tên _control for mutation 5_ (_Zentrix Core 1 100_, hóa đơn dương): `-4125000 VERIFIED` ⟹ trống kèm `signConflict`, đổi tên `VD-T2f`. Ca đối chứng đột biến 5 viết lại bằng hoàn tiền thật (chỉ tổng tình cờ có bản quy đổi). `VD-U2h` đổi đầu vào, kỳ vọng vẫn là dương (assert thêm tiền hàng và thành tiền).
+
+TDD: các test mới và đổi chạy trên mã `9850469ee` đỏ 28/232; ca giữ điều kiện (`5ad`, `5ai`, N*, `U2h`, `-US$`, đối chứng dương) xanh sẵn, đã chứng minh bằng đột biến.
+
+### 11.2. Chạy trên đúng mã cuối
+
+- `jest src/modules/ai-assist`: 74/74 bộ, 1776/1776. `VD-U1` chậm nhất 416 ms.
+- `tsc --noEmit`, ESLint và Prettier `src/modules/ai-assist`, `arch:check`: sạch. Gate `module-layout`: 43/43.
+- Chấm không gọi AI (bản chép `cham-neon.ts`, trỏ vào worktree này): `holdout-2` 990/1057 (93,7 %), `VERIFIED` sai 0; `tune-2` 894/949 (94,2 %), sai 2 (hai ô SPEC cho phép); ca lỗi 37/38. Bằng số trước.
+- Lưới `c3.ts` 6.444 hóa đơn dương có bản quy đổi: ra âm 0. Lưới `gen.ts` 9.462 kiểu dấu: không còn ca hoàn tiền ra dương hay dương ra âm; còn 36 ca dương mất tiền (`US$` dính sau số), có từ trước.
+- Văn bản 11.700 ký tự nhiều dòng, hóa đơn 1 và 10 dòng hàng: chậm nhất 471 ms (tệp dò tạm, đã xóa).
+
+### 11.3. Đột biến (bản cuối; chạy `invoice-reading/`, đối chứng 794 xanh, hoàn nguyên sau mỗi lượt)
+
+| Đột biến                              | Test đỏ (số ca; ví dụ)                |
+| ------------------------------------- | ------------------------------------- |
+| MUT-11                                | 13; `VD-5c`, `5d`, `5e`, `5h`         |
+| MUT-11b                               | 2; `VD-5h`                            |
+| MUT-11c                               | 1; `MUT-11c killer`                   |
+| MUT-12                                | 1; `MUT-12 killer`                    |
+| MUT-13                                | 13; `VD-5a`, `5g`, `5i`, `T2e`        |
+| MUT-14                                | 20; `VD-5f`, `5r`, `S2a`              |
+| MUT-14b                               | 2; `VD-5k`                            |
+| MUT-14c                               | 3; `VD-5ad`, `5ai`, `5ah` (thuế suất) |
+| MUT-14d                               | 1; `VD-5ai`                           |
+| MUT-14e                               | 2; `VD-5u`                            |
+| MUT-14f (số thứ tự / thuế suất)       | 3; `VD-5t` / 2; `VD-5s`               |
+| MUT-14g                               | 2; `M2 killer`, `M3 killer`           |
+| MUT-14h                               | 4; `VD-5ab`, `T2f`                    |
+| MUT-14i                               | 10; `VD-5ac`                          |
+| MUT-14j                               | 1; `VD-5ah`                           |
+| MUT-14k                               | 3; `VD-5ae`                           |
+| MUT-14l                               | 4; `VD-5af`                           |
+| N1 / N2                               | 1; ca `N1` / 1; ca `N2`               |
+| N4 (trước số / sau số)                | 1 / 1; hai ca `N4`                    |
+| N7 / N9 / N16                         | 3; `N7`, `U2h` / 1; `N9` / 1; `N16`   |
+| Thêm: xét ngoặc trên văn bản chưa gộp | 2; `VD-5ag`                           |
+| Thêm: bỏ ngày, % trước khi tìm mô tả  | 2; `VD-5ab` mô tả có ngày, %          |
+| Thêm: bỏ mọi chỗ in thuế suất         | 1; `VD-5ah` thuế suất                 |
+| Thêm: sau số chỉ bỏ một cụm tiền      | 1; `VD-5af` `USD $ CR`                |
+
+### 11.4. GAP
+
+| GAP  | Loại                         | Việc thấy                                                                                                                                                                                                                                                           | Cách xử lý / đề xuất                                                                                                                                     |
+| ---- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R4-1 | (d)                          | Bản thử (và prompt A5) truyền lại `source` đã hạ thường ở `invoice-span.policy.ts:124`. Khi đó AI trả `-500.000` cho `-US$500.000` mất số, vì cụm `US$` chỉ nhận khi viết hoa (SPEC _cụm tiền_)                                                                     | Không đổi `invoice-span.policy.ts`; `hasEquivalentNegative` tự `fold` cho riêng vế ngoặc. Test `VD-5ag still accepts AI -500.000 printed as -US$500.000` |
+| R4-2 | (d), vùng tiền               | Bản thử bỏ ngày và phần trăm **trước** khi tìm mô tả: mô tả chứa ngày hay `%` thì không nhận ra dòng hàng, hóa đơn dương bị đổi dấu                                                                                                                                 | Tìm mô tả trước, bỏ sau. Test `VD-5ab finds the item row…`                                                                                               |
+| R4-3 | (a), vùng tiền, **cần chọn** | Mô tả ngắt hai dòng (_Slack Enterprise_ / _Grid 2 50 100_), thuế 10 %, phần cộng chỉ có số quy đổi ⟹ không dòng nào đủ _mô tả và số lượng_, hóa đơn **dương** ra âm `VERIFIED`. Đã dò; `9850469ee` cho cùng kết quả (có từ trước, không điền tiền vì `CREDIT_NOTE`) | Giữ hành vi theo SPEC. Đề xuất: ghép các dòng liên tiếp khi mô tả nằm vắt qua chỗ xuống dòng                                                             |
+| R4-4 | (b), vùng tiền               | SPEC liệt kê _ngày, phần trăm_, không nêu thuế suất trần. Hoàn tiền thật có cột thuế suất `10` ngay trên dòng hàng nay ra trống (trước: âm `VERIFIED`)                                                                                                              | Theo đúng chữ SPEC, hướng để trống. Đề xuất: bỏ một chỗ in thuế suất trên dòng hàng nếu Owner muốn lấy lại                                               |
+| R4-5 | (a)                          | Hệ quả A4: AI trả `-60.00` cho `CHF-60.00` nay được coi là có nguyên văn (−60 `VERIFIED`; trước: trống)                                                                                                                                                             | Đúng câu _gạch dính liền số_ của SPEC. Đã dò, chưa có test riêng                                                                                         |
+| R4-6 | (c)                          | Kỳ vọng ngoài bảng VD/MUT: `VD-5ah` thuế suất, `VD-5ab` mô tả có ngày và `%`, `VD-5ag` `-US$`, `VD-5af` `USD $ CR` và đối chứng `A-60.00`, các ca `N*`, đầu vào mới của `VD-U2h`, ca đối chứng đột biến 5                                                           | Điều phối duyệt                                                                                                                                          |
+| R4-7 | (a)                          | `VD-5ae` dạng `(VND3 000 000)`: tiền hàng, tổng ra `NOT_VERBATIM` (số dính mã tiền), không phải `AMBIGUOUS`; thuế `AMBIGUOUS`                                                                                                                                       | Test chỉ đòi không ra số, `signConflict`, không điền                                                                                                     |
+
+### 11.5. Chưa làm
+
+CI, nightly; `pnpm lint` và `pnpm check` trọn repo; test HTTP/integration (không đổi route, DB); PDF thật qua API; gọi AI thật; chưa dựng lại các phép so với mã R2.
