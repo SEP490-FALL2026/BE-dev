@@ -701,5 +701,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D30-25 | Việc để _sau bảo vệ_ | **Bỏ hết, sau bảo vệ không làm gì nữa** vì môn học kết thúc. Gồm nợ 30, 58, 151, 165, 168 → 174 và nạp thử seed ở 28/02, 30/06, 31/12 (thay vế sau của `D30-20`). Gói CI nhanh hơn: chưa chốt, điều phối đề xuất không làm |
 | D30-26 | E2 và cách đưa Đợt 6 lên máy chủ | Owner dự định **drop database rồi deploy và nạp lại**. Khi đó E2 không phải chờ E1 chạy ổn trên máy chủ và không cần đếm dữ liệu cũ: đi cùng một lượt phát hành với Đợt 6. `seed.sh` tự sao lưu trước khi DROP |
 | D31-1 | Gói 7B, CI nhanh hơn (chốt vế còn mở của `D30-25`) | **Làm, làm sớm:** chia nhóm theo thời gian và dùng đủ bốn nhân; vẫn chạy đủ mọi test và luồng, không bỏ, không gộp test nào |
+| D31-2 | Cập nhật thư mục mô tả API cho FE (`Docs/Figma UI-UX/API-Integration/`) khi nào | **Ngay khi Đợt 6 đạt review**, không đợi Đợt 7; phần API của Đợt 7 bổ sung sau |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
