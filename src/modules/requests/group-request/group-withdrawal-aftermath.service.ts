@@ -35,6 +35,11 @@ export class GroupWithdrawalAftermath {
     private readonly seatRelease: GroupSeatReleaseService,
   ) {}
 
+  /** The budget release for one withdrawn line, read without locking the commitment. */
+  previewAmountsOf(tx: DbTx, requestId: string, employeeId: string) {
+    return this.seatRelease.previewAmountsOf(tx, requestId, employeeId);
+  }
+
   /** Gives back what the people hold, once for all of them, says what happened to each and lets the request follow its lines. */
   async after(
     tx: DbTx,

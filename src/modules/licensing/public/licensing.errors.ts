@@ -452,7 +452,8 @@ export type AssignmentRenewalProblem =
   /** The end it was expected to have is not the end the renewal was asked against: it changed, or it has none. */
   | 'END_CHANGED'
   /** The seat is being revoked: renewing it would end the record the revocation has to end. */
-  | 'REVOCATION_PENDING';
+  | 'REVOCATION_PENDING'
+  | 'ROLE_RIGHT_ENDED';
 
 /** The seat cannot be renewed as the request asks: the record it would follow is not the one the request was made against. */
 export class AssignmentRenewalRefusedError extends Error {

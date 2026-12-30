@@ -30,11 +30,11 @@ function on(date: string): void {
   clock.mockResolvedValue(date);
 }
 
-async function newPool(previousTarget?: number): Promise<Pool> {
+async function newPool(previousTarget?: number, monthlyPrice = COST): Promise<Pool> {
   const firstPeriod = await h.subscription(20, 'K2', {
     startDate: previousTarget === undefined ? '2026-09-01' : '2026-08-01',
     ...(previousTarget === undefined ? {} : { endDate: '2026-08-31' }),
-    monthlyPrice: COST,
+    monthlyPrice,
   });
   const subscriptionId = previousTarget === undefined ? firstPeriod : await continuePool(firstPeriod, previousTarget);
   const planId = await h.planOf(subscriptionId);
@@ -253,6 +253,31 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     jest.restoreAllMocks();
     await h.stop();
   });
+
+  it.each([
+    ['2026-11-01', '2026-12-10', 2, '2027-02-01'],
+    ['2026-11-10', '2026-11-10', 3, '2027-03-01'],
+  ] as const)(
+    'VD-F14k prices the continuation using the actual held boundary month (%s)',
+    async (approvedOn, grantedOn, months, firstMonth) => {
+      on('2026-11-01');
+      const unit = await unitOf(`P-F14K-${months}`);
+      const target = await newPool(undefined, '300000');
+      const right = await grant(unit, target, months, approvedOn, grantedOn);
+      await h.ctx.sql.query('DELETE FROM year_start_commitment_runs WHERE year = 2027');
+      on('2027-01-01');
+      await annual.run(new Date('2027-01-01T04:00:00Z'));
+      const oldMonths = (await slicesOf(right.requestId, 2027)).map(({ month }) => month);
+      expect(oldMonths).toEqual(months === 2 ? ['2027-01-01'] : ['2027-01-01', '2027-02-01']);
+
+      on('2027-02-05');
+      const renewal = await submitRenewal(unit, right.assignmentId, 2);
+      await h.budgetFor(unit, { total: 100_000_000, year: 2027 });
+      await approveRequest(unit, renewal.id);
+
+      expect((await slicesOf(renewal.id, 2027)).map(({ month }) => month)[0]).toBe(firstMonth);
+    },
+  );
 
   it('keeps the old January even for a late grant, and leaves the zero-cost renewal without a commitment', async () => {
     for (const [original, renewed] of [

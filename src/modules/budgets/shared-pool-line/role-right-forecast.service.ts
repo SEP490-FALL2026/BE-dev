@@ -19,7 +19,10 @@ export class RoleRightForecastService {
     if (fiscalYearOf(today) !== year) return 0n;
     const seats = (await this.licensing.getSeatsInForceOn(today)).filter((seat) => seat.roleRight);
     if (seats.length === 0) return 0n;
-    const lines = await this.periods.linesOfSubscriptions([...new Set(seats.map((seat) => seat.subscriptionId))]);
+    const [lines, tailDates] = await Promise.all([
+      this.periods.linesOfSubscriptions([...new Set(seats.map((seat) => seat.subscriptionId))]),
+      this.licensing.renewalCarryTailDatesOf(seats.map((seat) => seat.assignmentId)),
+    ]);
 
     return seats.reduce((total, seat) => {
       const line = lines
@@ -34,7 +37,7 @@ export class RoleRightForecastService {
         total +
         roleRightForecastMinor({
           monthlyMinor: line?.monthlyUnitPriceMinor ?? null,
-          lastDay: seatLastDay(seat),
+          lastDay: seatLastDay(tailDates.get(seat.assignmentId) ?? seat),
           today,
           year,
         })

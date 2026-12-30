@@ -758,7 +758,19 @@ describe('role rights (integration, PostgreSQL)', () => {
       }
     });
 
-    it('#128(c) sends a renewal for an open, time-limited role right before the end sweep', async () => {
+    it('VD-S5c refuses a renewal of an open role right while its holder is the spending approver', async () => {
+      const original = await post(await k2(1), await evidence(), { expectedEndDate: '2026-12-22' }).expect(201);
+      const { assignmentId } = h.dataOf<RoleRightItem>(original);
+      const token = await signIn(h.ctx, approver.email, ACCOUNT_PASSWORD);
+      const result = await request(h.server())
+        .post('/api/v1/access-requests/renewals')
+        .set({ Authorization: `Bearer ${token}` })
+        .send({ assignmentId, extensionMonths: 1, businessReason: 'Still needed for work' })
+        .expect(422);
+      refuse(result, 'REQUEST_PARTY.INELIGIBLE');
+    });
+
+    it('D30-1 refuses a former approver with an open role right before the end sweep (#128(c))', async () => {
       const original = await post(await k2(1), await evidence(), { expectedEndDate: '2026-12-22' }).expect(201);
       const { assignmentId } = h.dataOf<RoleRightItem>(original);
       await roleOf(approver, 'EMPLOYEE');
@@ -774,7 +786,8 @@ describe('role rights (integration, PostgreSQL)', () => {
         .post('/api/v1/access-requests/renewals')
         .set({ Authorization: `Bearer ${token}` })
         .send({ assignmentId, extensionMonths: 1, businessReason: 'Still needed for work' });
-      expect(result.status).toBe(201);
+      expect(result.status).toBe(409);
+      refuse(result, 'RENEWAL_REQUEST.ASSIGNMENT_NOT_RENEWABLE', { reason: 'ROLE_RIGHT_ENDED' });
     });
   });
 });

@@ -4,6 +4,7 @@ import { addDays, type BusinessDate } from '../../../../core/business-date';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../../audit/public/audit.api';
+import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { AssignmentNotFoundError, AssignmentRenewalRefusedError } from '../../public/licensing.errors';
 import type { AssignmentFacts, RenewAssignmentInput, RenewedAssignment } from '../../public/licensing-renewal.types';
@@ -30,6 +31,7 @@ export class AssignmentRenewalService {
     private readonly ending: AssignmentEndService,
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
+    private readonly identity: IdentityAccessApi,
   ) {}
 
   /** The facts of a seat, optionally under its lock (the subscription first, then the assignment). Throws AssignmentNotFoundError. */
@@ -46,6 +48,13 @@ export class AssignmentRenewalService {
    * AssignmentConflictError (the database refused the new record: the data changed since it was asked).
    */
   async renew(tx: DbTx, actor: AuthenticatedPrincipal, input: RenewAssignmentInput): Promise<RenewedAssignment> {
+    const seen = await this.read(tx, input.assignmentId, false);
+    let roleEnded = false;
+    if (seen.roleRight) {
+      // Match the role sweep's lock order. The seat's role flag and employee cannot change.
+      await this.organizationReads.lockEmployeeForShare(tx, seen.employeeId);
+      roleEnded = (await this.identity.lockSpendingApproverAmong(tx, [seen.employeeId])) === null;
+    }
     const current = await this.ending.lock(tx, input.assignmentId);
     const facts = await this.read(tx, input.assignmentId, false);
     if (current.kind === 'SERVICE') throw new AssignmentRenewalRefusedError('SERVICE_ACCOUNT');
@@ -53,6 +62,7 @@ export class AssignmentRenewalService {
     if (current.expectedEndDate !== input.previousExpectedEndDate)
       throw new AssignmentRenewalRefusedError('END_CHANGED');
     if (facts.revocationLive) throw new AssignmentRenewalRefusedError('REVOCATION_PENDING');
+    if (roleEnded) throw new AssignmentRenewalRefusedError('ROLE_RIGHT_ENDED');
 
     const organization = await this.organizationReads.getOrganization(tx);
     if (!organization) throw new Error('A seat was renewed before installation');

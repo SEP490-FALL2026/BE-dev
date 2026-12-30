@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { CarriedOverRow, LateGrantCarry } from '../../budgets/public/budgets.extension-points';
+import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { CarriedOverRowsService, type ApprovedCarriedItem } from '../carried-over-rows/carried-over-rows.service';
 import { SettledNextYearRepo } from '../late-grant/settled-next-year.repo';
@@ -40,6 +41,7 @@ export class YearStartCarriedOverService {
     private readonly organization: OrganizationReadApi,
     private readonly rowsService: CarriedOverRowsService,
     private readonly settledRepo: SettledNextYearRepo,
+    private readonly licensing: LicensingSeatMonthApi,
   ) {}
 
   /** Each Cost Center that carries something into `year`, with the amount; one that carries nothing is not in the answer. Reads in `tx`, or in a transaction of its own. */
@@ -125,9 +127,15 @@ export class YearStartCarriedOverService {
       await this.judgeApproved(own, organization.id, year, now, today, undefined, preview);
       const held = await this.settledRepo.holdsForYear(own, organization.id, year);
       const persisted = new Set(held.map(({ requestId }) => requestId));
+      const candidates = held.filter(({ extraMonths, cancelledLine }) => extraMonths > 0 && !cancelledLine);
+      const grantRequestIds = [...new Set(candidates.map(({ requestId }) => requestId))];
+      const revoked = await this.licensing.revokedGrantBeneficiaries(grantRequestIds, own);
+      const revokedPeople = new Set(revoked.map(({ requestId, employeeId }) => `${requestId}:${employeeId}`));
       return [
         ...preview.filter(({ requestId }) => !persisted.has(requestId)),
-        ...held.filter(({ extraMonths }) => extraMonths > 0).map((seat) => carryOf(seat, null)),
+        ...candidates
+          .filter(({ requestId, employeeId }) => !revokedPeople.has(`${requestId}:${employeeId}`))
+          .map((seat) => carryOf(seat, null)),
       ];
     };
     return tx ? read(tx) : this.runner.run(read);

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { fromDateColumn, type BusinessDate } from '../../../../core/business-date';
+import { contiguousRenewalCarry, MAX_ASSIGNMENT_CHAIN_DEPTH } from '../../seat-history/renewal-carry-chain.repo';
 import type { CompletedInPlaceSwitch } from '../../public/licensing.types';
 import {
   OPEN_GRANT_TASK_STATUSES,
@@ -15,9 +16,6 @@ import {
   type PoolTopUpPurchase,
   type SeatRootsOfRequests,
 } from '../../public/licensing-open-grants.types';
-
-/** A chain is never this long; the bound only keeps a walk finite if the data were ever wrong. */
-const MAX_CHAIN_DEPTH = 64;
 
 type CompletedSwitch = Omit<CompletedInPlaceSwitch, 'source'> & { sourceAssignmentId: string };
 
@@ -33,6 +31,22 @@ interface HeldSeatRow {
   owning_department_id: string | null;
   expected_end_date: Date | null;
   valid_until: Date | null;
+}
+
+function toGrantedSeat(row: HeldSeatRow): GrantedSeatOfRequest {
+  return {
+    requestId: row.request_id,
+    rootAssignmentId: row.root_id,
+    rootEmployeeId: row.root_employee_id,
+    rootValidFrom: fromDateColumn(row.root_valid_from),
+    laterAssignmentIds: row.later,
+    assignmentId: row.assignment_id,
+    employeeId: row.employee_id,
+    planId: row.plan_id,
+    owningDepartmentId: row.owning_department_id,
+    expectedEndDate: row.expected_end_date ? fromDateColumn(row.expected_end_date) : null,
+    validUntil: row.valid_until ? fromDateColumn(row.valid_until) : null,
+  };
 }
 
 export interface OpenGrantTaskRow {
@@ -175,8 +189,8 @@ export class OpenGrantTaskRepo {
 
   /**
    * The seats of these requests that are still held on `onDate`, each read along its chain. The roots are the records of the grants of
-   * `grantRequestIds` (not failed, not cancelled) and the records `namedRoots` names; from each, the records that follow it (`predecessor_id`,
-   * neither failed nor cancelled) are walked to the last one, which is the record that runs now. The seat counts when that record is not
+   * `grantRequestIds` and the records `namedRoots` names. Cancelled placeholders only lead to contiguous renewal carries.
+   * The last non-void record is the record that runs now. The seat counts when that record is not
    * closed by the day (a period that closes after it, or none) and not expected to end before it. A request for a group has one for each
    * person granted. Read with the request rows locked by the caller; nothing here changes a seat. One statement.
    */
@@ -204,12 +218,14 @@ export class OpenGrantTaskRepo {
         SELECT r."request_id", r."assignment_id" AS "root_id", a."id", 0 AS "depth", ARRAY[]::uuid[] AS "later"
           FROM "roots" r
           JOIN "license_assignments" a ON a."id" = r."assignment_id"
-         WHERE a."failed_at" IS NULL AND a."cancelled_at" IS NULL
+         WHERE a."failed_at" IS NULL
         UNION ALL
         SELECT c."request_id", c."root_id", n."id", c."depth" + 1, c."later" || n."id"
           FROM "chain" c
+          JOIN "license_assignments" a ON a."id" = c."id"
           JOIN "license_assignments" n ON n."predecessor_id" = c."id"
-         WHERE n."failed_at" IS NULL AND n."cancelled_at" IS NULL AND c."depth" < ${MAX_CHAIN_DEPTH}
+         WHERE n."failed_at" IS NULL AND c."depth" < ${MAX_ASSIGNMENT_CHAIN_DEPTH}
+           AND ((a."cancelled_at" IS NULL AND n."cancelled_at" IS NULL) OR (${contiguousRenewalCarry}))
       ),
       "tails" AS (
         SELECT DISTINCT ON (c."request_id", c."root_id")
@@ -217,6 +233,7 @@ export class OpenGrantTaskRepo {
                a."owning_department_id", a."expected_end_date", a."valid_until"
           FROM "chain" c
           JOIN "license_assignments" a ON a."id" = c."id"
+         WHERE a."cancelled_at" IS NULL
          ORDER BY c."request_id", c."root_id", c."depth" DESC, a."valid_from" DESC, a."id" DESC
       )
       SELECT t.*, root."valid_from" AS "root_valid_from", root."employee_id" AS "root_employee_id"
@@ -226,19 +243,7 @@ export class OpenGrantTaskRepo {
          AND (t."expected_end_date" IS NULL OR t."expected_end_date" >= ${onDate}::date)
        ORDER BY t."request_id", t."root_id"`;
 
-    return rows.map((row) => ({
-      requestId: row.request_id,
-      rootAssignmentId: row.root_id,
-      rootEmployeeId: row.root_employee_id,
-      rootValidFrom: fromDateColumn(row.root_valid_from),
-      laterAssignmentIds: row.later,
-      assignmentId: row.assignment_id,
-      employeeId: row.employee_id,
-      planId: row.plan_id,
-      owningDepartmentId: row.owning_department_id,
-      expectedEndDate: row.expected_end_date ? fromDateColumn(row.expected_end_date) : null,
-      validUntil: row.valid_until ? fromDateColumn(row.valid_until) : null,
-    }));
+    return rows.map(toGrantedSeat);
   }
 
   /** Resolves root assignment and downstream handover segments for a K1 annual request. */
@@ -266,7 +271,7 @@ export class OpenGrantTaskRepo {
         SELECT p."id", p."predecessor_id", anc."depth" + 1
           FROM "license_assignments" p
           JOIN "anc" ON p."id" = anc."predecessor_id"
-         WHERE anc."depth" < ${MAX_CHAIN_DEPTH}
+         WHERE anc."depth" < ${MAX_ASSIGNMENT_CHAIN_DEPTH}
       ),
       "true_root" AS (
         SELECT "id" FROM "anc" ORDER BY "depth" DESC, "id" ASC LIMIT 1
@@ -280,7 +285,7 @@ export class OpenGrantTaskRepo {
                n."billing_anchor_on", n."valid_until", n."valid_from", c."depth" + 1
           FROM "license_assignments" n
           JOIN "chain" c ON n."predecessor_id" = c."id"
-         WHERE n."failed_at" IS NULL AND n."cancelled_at" IS NULL AND c."depth" < ${MAX_CHAIN_DEPTH}
+         WHERE n."failed_at" IS NULL AND n."cancelled_at" IS NULL AND c."depth" < ${MAX_ASSIGNMENT_CHAIN_DEPTH}
       )
       SELECT DISTINCT ON (c."depth", c."id")
              tr."id"::text AS "true_root_id",
@@ -345,7 +350,7 @@ export class OpenGrantTaskRepo {
         SELECT c."request_id", p."id", p."predecessor_id", p."valid_from", c."depth" + 1
           FROM "anc" c
           JOIN "license_assignments" p ON p."id" = c."predecessor_id"
-         WHERE c."depth" < ${MAX_CHAIN_DEPTH}
+         WHERE c."depth" < ${MAX_ASSIGNMENT_CHAIN_DEPTH}
       ),
       "roots" AS (
         SELECT DISTINCT ON ("request_id") "request_id", "id" AS "root_id"
@@ -359,7 +364,7 @@ export class OpenGrantTaskRepo {
         SELECT d."request_id", d."root_id", n."id", d."depth" + 1
           FROM "down" d
           JOIN "license_assignments" n ON n."predecessor_id" = d."id"
-         WHERE n."failed_at" IS NULL AND n."cancelled_at" IS NULL AND d."depth" < ${MAX_CHAIN_DEPTH}
+         WHERE n."failed_at" IS NULL AND n."cancelled_at" IS NULL AND d."depth" < ${MAX_ASSIGNMENT_CHAIN_DEPTH}
       )
       SELECT d."request_id"::text AS "request_id",
              d."root_id"::text AS "root_id",
@@ -401,7 +406,7 @@ export class OpenGrantTaskRepo {
         UNION ALL
         SELECT c."request_id", c."root_id", n."id", c."depth" + 1, c."later" || n."id"
           FROM "chain" c JOIN "license_assignments" n ON n."predecessor_id" = c."id"
-         WHERE n."failed_at" IS NULL AND n."cancelled_at" IS NULL AND c."depth" < ${MAX_CHAIN_DEPTH}
+         WHERE n."failed_at" IS NULL AND n."cancelled_at" IS NULL AND c."depth" < ${MAX_ASSIGNMENT_CHAIN_DEPTH}
       ),
       "tails" AS (
         SELECT DISTINCT ON (c."request_id", c."root_id")

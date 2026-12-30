@@ -236,6 +236,7 @@ export function build(input: {
     organizationReads,
     rowsService,
     { holdsForYear: jest.fn().mockResolvedValue([]) } as never,
+    { revokedGrantBeneficiaries: jest.fn().mockResolvedValue([]) } as never,
   );
 
   // The seats in force: the ones the grants completed, and the ones nobody asked for.

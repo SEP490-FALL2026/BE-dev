@@ -3,6 +3,7 @@ import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
 import { SharedPoolLineFactsService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-facts.service';
+import { AssignmentCarryRepo } from '../../../src/modules/licensing/assignment/assignment-carry.repo';
 import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
 import { insertEmployeeWithoutPlacement } from '../../support/builders/account.builder';
 import { InvoiceHarness } from '../../support/invoice-harness';
@@ -60,7 +61,7 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
       roleRight = false,
       expectedEndOn = null,
     }: { until?: string | null; roleRight?: boolean; expectedEndOn?: string | null } = {},
-  ): Promise<void> => {
+  ): Promise<string> => {
     const id = randomUUID();
     await h.ctx.sql.query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
@@ -82,6 +83,7 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
         expectedEndOn,
       ],
     );
+    return id;
   };
 
   it.each([
@@ -161,6 +163,66 @@ describe('shared-pool-line warehouse identity (integration; W3-04)', () => {
       expect(after.sharedPoolUnallocated).toEqual(before.sharedPoolUnallocated);
       expect(after.sharedPoolLines).toMatchObject({
         total: (before.sharedPoolLines as { total: unknown }).total,
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it('VD-S4 forecasts through the last record of a role right carried to an early renewal', async () => {
+    const clock = pretendBusinessToday(h.ctx.app, '2026-06-05');
+    try {
+      const world = await lineWorld(h.ctx.sql);
+      const { vendorId, workspaceId } = await world.vendor('Figma June renewal');
+      const plan = await world.plan(vendorId, 'Figma June renewal');
+      const current = await world.period(plan, workspaceId, {
+        quantity: 1,
+        startDate: '2026-01-01',
+        endDate: '2026-06-30',
+      });
+      const next = await world.period(plan, workspaceId, {
+        quantity: 1,
+        startDate: '2026-07-01',
+        endDate: '2026-12-31',
+        renewedFromId: current,
+      });
+      const line = await world.line(current, workspaceId, plan, {
+        ledgerOpenedOn: '2026-01-01',
+        closedOn: '2026-06-30',
+        closedReason: 'RENEWED',
+      });
+      const nextLine = await world.line(next, workspaceId, plan, {
+        ledgerOpenedOn: '2026-07-01',
+        renewedFromLineId: line,
+      });
+      await world.adjust(line, '2026-01-01', 1);
+      await world.adjust(nextLine, '2026-07-01', 1, 'RENEWAL');
+      await h.ctx.sql.query('UPDATE subscription_lines SET monthly_unit_price_minor = 500000 WHERE id = $1', [line]);
+      const employeeId = await insertEmployeeWithoutPlacement(h.ctx, h.seed, {
+        code: 'S4-ROLE',
+        hireDate: '2026-01-01',
+      });
+      const root = await insertSeat(current, plan, employeeId, '2026-01-01', {
+        roleRight: true,
+        expectedEndOn: '2026-12-31',
+      });
+      const carry = h.ctx.app.get(AssignmentCarryRepo, { strict: false });
+      await runner().run((tx) =>
+        carry.carry(tx, {
+          assignmentIds: [root],
+          nextSubscriptionId: next,
+          startDate: '2026-07-01',
+          actorAppUserId: h.it1.appUserId,
+        }),
+      );
+
+      clock.mockResolvedValue('2026-06-10');
+      const response = await request(h.server())
+        .get('/api/v1/budgets/summary?year=2026')
+        .set(h.as(h.finance))
+        .expect(200);
+      expect(h.dataOf<{ sharedPoolLines: unknown }>(response).sharedPoolLines).toMatchObject({
+        roleRightForecast: { amount: '3500000', currency: 'VND' },
       });
     } finally {
       clock.mockRestore();

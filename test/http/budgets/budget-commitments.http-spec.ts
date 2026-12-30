@@ -75,7 +75,7 @@ describe('GET /budget-commitments (HTTP contract, no database)', () => {
   it.each([
     ['true', 422],
     ['false', 200],
-  ] as const)('validates releasable=%s with state RELEASED', async (releasable, status) => {
+  ] as const)('VD-F4b validates releasable=%s with state RELEASED', async (releasable, status) => {
     await request(app.getHttpServer())
       .get('/api/v1/budget-commitments')
       .query({ releasable, state: 'RELEASED' })
