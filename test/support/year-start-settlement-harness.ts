@@ -7,7 +7,7 @@ import { k1Checklist } from './k1-checklist';
 import { pretendBusinessToday } from './pretend-today';
 import type { Unit } from './spend-harness';
 
-interface CommitmentRow {
+export interface CommitmentRow {
   year: number;
   amount_minor: string;
   origin: string;

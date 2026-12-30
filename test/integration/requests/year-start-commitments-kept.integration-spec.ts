@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { settledNextYearOf } from '../../../src/modules/requests/late-grant/settled-next-year.policy';
 import { SettledNextYearService } from '../../../src/modules/requests/late-grant/settled-next-year.service';
 import { YearStartCommitmentsRepo } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.repo';
 import { insertPendingEvidence } from '../../support/evidence-file';
@@ -8,7 +9,7 @@ import { k1Checklist } from '../../support/k1-checklist';
 import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 import { pretendBusinessToday } from '../../support/pretend-today';
 
-import { yearStartSettlementHarness } from '../../support/year-start-settlement-harness';
+import { yearStartSettlementHarness, type CommitmentRow } from '../../support/year-start-settlement-harness';
 
 const {
   h,
@@ -326,6 +327,26 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
         [id, h.next],
       );
       expect(result.rows).toEqual(release ? [{ amount: '1500000', released: release, held: '806452' }] : []);
+      if (beforePass) {
+        const term = await h.ctx.sql.query<{ grantedOn: string; lastDay: string }>(
+          `SELECT a.granted_on::text AS "grantedOn", a.valid_until::text AS "lastDay"
+             FROM license_assignments a JOIN provisioning_tasks t ON t.assignment_id = a.id
+            WHERE t.request_id = $1 AND t.kind = 'GRANT' AND t.status = 'COMPLETED'`,
+          [id],
+        );
+        expect(term.rows).toEqual([{ grantedOn: `${h.year}-${grantDate}`, lastDay: `${h.next}-${paidDate}` }]);
+        expect(
+          settledNextYearOf({
+            ...term.rows[0],
+            kind: 'K1',
+            year: h.next,
+            approvedMonths: 3,
+            savedMonths: 1,
+            invoicedMonthsBeforeGrant: 0,
+            monthlyMinor: 500_000n,
+          }).months,
+        ).toBe(0);
+      }
     },
   );
 
