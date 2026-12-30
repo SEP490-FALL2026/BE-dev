@@ -200,3 +200,84 @@ describe('invoice INV-90 rule 5 R4 counts repeats from the item row down (VD-5ac
     expect(mapped.signConflict).toBeUndefined();
   });
 });
+
+const TOTALS = ['Cộng tiền hàng (2.500.000)', 'Thuế GTGT 10% (250.000)', 'Tổng cộng (2.750.000)'];
+const COPY = 'Quy đổi (1.250.000) (2.500.000)';
+const WITH_TAX: Money = { subtotal: '2.500.000', taxTotal: '250.000', total: '2.750.000' };
+const GRID: Row[] = [['Slack Enterprise Grid', '2', '1.250.000', '2.500.000']];
+
+/** Hoàn tiền thật khép kín: mọi ô tiền âm và đã xác minh. */
+function expectRefund(mapped: ReturnType<typeof read>) {
+  expect(mapped.fields.subtotal).toEqual(ok('-2500000'));
+  expect(mapped.fields.taxTotal).toEqual(ok('-250000'));
+  expect(mapped.fields.total).toEqual(ok('-2750000'));
+  expect(mapped.lines[0].unitPrice).toEqual(ok('-1250000'));
+  expect(mapped.lines[0].amount).toEqual(ok('-2500000'));
+  expect(mapped.signConflict).toBeUndefined();
+}
+
+describe('invoice INV-90 rule 5 R4 description wrapped over lines (VD-5aj, 5ak)', () => {
+  it.each<[string, string[]]>([
+    ['số ở dòng dưới', ['Slack Enterprise', 'Grid 2 50 100']],
+    ['số ở dòng trên', ['Slack Enterprise 2 50 100', 'Grid']],
+    ['số ở dòng giữa', ['Slack', 'Enterprise 2 50 100', 'Grid']],
+  ])('VD-5aj keeps a positive invoice empty: %s', (_label, item) => {
+    expectBlocked(read(['Đơn vị tiền: VND', ...item, COPY, ...TOTALS], WITH_TAX, GRID));
+  });
+
+  it.each<[string, string[]]>([
+    ['số ở dòng dưới', ['Slack Enterprise', 'Grid 2 (1.250.000) (2.500.000)']],
+    ['số ở dòng trên', ['Slack Enterprise 2 (1.250.000) (2.500.000)', 'Grid']],
+  ])('VD-5ak reads a real refund as negative: %s', (_label, item) => {
+    expectRefund(read(['Đơn vị tiền: VND', ...item, ...TOTALS], WITH_TAX, GRID));
+  });
+
+  it('VD-5aj finds the item row when the description itself has brackets', () => {
+    const description = 'Phí hỗ trợ (gói năm)';
+    const mapped = read(['Đơn vị tiền: VND', `${description} 2 50 100`, COPY, ...TOTALS], WITH_TAX, [
+      [description, '2', '1.250.000', '2.500.000'],
+    ]);
+    expectBlocked(mapped);
+  });
+});
+
+describe('invoice INV-90 rule 5 R4 bare tax rate column on the item row (VD-5al)', () => {
+  const rated: Money = { ...WITH_TAX, rate: '10' };
+
+  it('VD-5al reads a real refund with a bare rate column as negative', () => {
+    const mapped = read(
+      [
+        'Đơn vị tiền: VND',
+        'Slack 2 (1.250.000) (2.500.000) 10 (250.000)',
+        'Cộng tiền hàng (2.500.000)',
+        'Thuế (250.000)',
+        'Tổng cộng (2.750.000)',
+      ],
+      rated,
+      slack('2', '1.250.000', '2.500.000'),
+    );
+    expectRefund(mapped);
+  });
+
+  const oneSeat = slack('1', '250.000', '250.000');
+  const small: Money = { subtotal: '250.000', taxTotal: '25.000', total: '275.000', rate: '10' };
+
+  it.each(['Slack 1 10 10 10', 'Slack 1 10 10%'])(
+    'VD-5al keeps a positive invoice whose original equals the rate empty: %s',
+    (row) => {
+      const mapped = read(
+        [
+          'Đơn vị tiền: VND',
+          row,
+          'Quy đổi (250.000) (250.000)',
+          'Cộng tiền hàng (250.000)',
+          'Thuế (25.000)',
+          'Tổng cộng (275.000)',
+        ],
+        small,
+        oneSeat,
+      );
+      expectBlocked(mapped);
+    },
+  );
+});

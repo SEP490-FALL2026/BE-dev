@@ -1,12 +1,19 @@
 import { Prisma } from '../../../../generated/prisma/client';
 import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
-import { escapeRegExp, fold } from '../../invocation/text-fold.policy';
+import { fold } from '../../invocation/text-fold.policy';
 import { classifyOccurrencesInNormalized, normalizePreservingCase, stripSign } from '../invoice-number.policy';
+import {
+  itemsPrintedOn,
+  itemTermsOf,
+  PAREN_GROUP_RE,
+  PCT_RE,
+  stripTerm,
+  withoutRowTerms,
+  type ItemTerms,
+} from './invoice-item-row.policy';
 import type { MoneyText, RepairMarks } from './invoice-repair.types';
 import { currencyCodes, currencySymbols } from './invoice-source-format.policy';
 
-const PAREN_GROUP_RE = /\([^()]*\)/gu;
-const PCT_RE = /\d+(?:[.,]\d+)?\s*%/gu;
 const DATE_RE = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/gu;
 const VI_DATE_RE = /ngày\s+\d{1,2}\s+tháng\s+\d{1,2}(?:\s+năm\s+\d{4})?/giu;
 const LINE_SEQUENCE_RE = /^\s*\d{1,3}(?=\s+\p{L})/u;
@@ -58,55 +65,15 @@ function collectSlots(parsed: InvoiceParsedV2): MoneySlot[] {
   ];
 }
 
-/** `flags` mặc định bỏ mọi chỗ in; `'u'` chỉ bỏ một chỗ (số lượng, thuế suất). */
-function stripTerm(text: string, term: string | undefined, flags: 'u' | 'gu' = 'gu'): string {
-  const trimmed = term?.trim() ?? '';
-  if (!trimmed) return text;
-  const escaped = escapeRegExp(fold(trimmed, true));
-  return text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, flags), ' ');
-}
-
-/** Các dòng hàng có mô tả in trên dòng chữ này (`outside` đã bỏ ngoặc). */
-function itemsPrintedOn(outside: string, rawLines: InvoiceParsedV2['lines']): InvoiceParsedV2['lines'] {
-  return rawLines.filter((line) => {
-    const desc = line.description?.text.trim();
-    if (!desc) return false;
-    const re = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(fold(desc, true))}(?![\\p{L}\\p{N}])`, 'u');
-    return re.test(outside);
-  });
-}
-
-/** Bỏ phần trăm, mô tả, kỳ, số thứ tự và MỘT chỗ in số lượng của các dòng hàng in ở đây. */
-function withoutItemTerms(outside: string, items: InvoiceParsedV2['lines']): string {
-  let cleaned = outside.replace(PCT_RE, ' ');
-  for (const line of items) {
-    const desc = line.description?.text.trim();
-    if (desc) {
-      const seqRe = new RegExp(`^\\s*\\d{1,3}(?=\\s+${escapeRegExp(fold(desc, true))})`, 'u');
-      cleaned = cleaned.replace(seqRe, ' ');
-    }
-    cleaned = stripTerm(cleaned, desc);
-    cleaned = stripTerm(cleaned, line.period?.text);
-    cleaned = stripTerm(cleaned, line.quantity?.text, 'u');
-  }
-  return cleaned;
-}
-
-function isCleanCreditRow(
-  foldedRow: string,
-  rawLines: InvoiceParsedV2['lines'],
-  taxRates: ReadonlySet<string>,
-): boolean {
+function isCleanCreditRow(foldedRow: string, items: readonly ItemTerms[], taxRates: ReadonlySet<string>): boolean {
   const outside = foldedRow.replace(PAREN_GROUP_RE, ' ');
-  const descMatches = itemsPrintedOn(outside, rawLines);
+  const descMatches = itemsPrintedOn(foldedRow, outside, items);
   const hasWordLabel = (outside.match(LOWER_WORDS_RE) ?? []).some(
     (word) => !ISO_LOWER.has(word) && word !== 'vnd' && word !== 'vnđ' && word !== 'dong',
   );
   if (descMatches.length === 0 && !hasWordLabel) return false;
 
-  let cleaned = withoutItemTerms(outside, descMatches);
-  for (const rate of taxRates) cleaned = stripTerm(cleaned, rate, 'u');
-  return !/\d/u.test(cleaned);
+  return !/\d/u.test(withoutRowTerms(outside, descMatches, taxRates));
 }
 
 function isAllowedParenDecorator(innerLeft: string, innerRight: string): boolean {
@@ -121,7 +88,7 @@ function isAllowedParenDecorator(innerLeft: string, innerRight: string): boolean
 function checkParenSlot(
   rawText: string,
   normalizedSource: string,
-  rawLines: InvoiceParsedV2['lines'],
+  items: readonly ItemTerms[],
   taxRates: ReadonlySet<string>,
 ): 'PAREN' | 'SKIP' | 'DIRTY' {
   const text = rawText.trim();
@@ -130,7 +97,7 @@ function checkParenSlot(
   let hasBad = false;
   const cleanRows = new Map<string, boolean>();
   const isClean = (line: string): boolean => {
-    const known = cleanRows.get(line) ?? isCleanCreditRow(fold(line, true), rawLines, taxRates);
+    const known = cleanRows.get(line) ?? isCleanCreditRow(fold(line, true), items, taxRates);
     cleanRows.set(line, known);
     return known;
   };
@@ -264,22 +231,27 @@ interface AmountRow {
   isItemRow: boolean;
 }
 
-function amountRowOf(rawRow: string, rawLines: InvoiceParsedV2['lines']): AmountRow {
-  const outside = fold(rawRow, true).replace(PAREN_GROUP_RE, ' ');
+function amountRowOf(rawRow: string, terms: readonly ItemTerms[], taxRates: ReadonlySet<string>): AmountRow {
+  const row = fold(rawRow, true);
+  const outside = row.replace(PAREN_GROUP_RE, ' ');
   // Tìm mô tả TRƯỚC khi bỏ ngày và phần trăm: mô tả có thể chứa chúng.
-  const items = itemsPrintedOn(outside, rawLines);
+  const items = itemsPrintedOn(row, outside, terms);
   if (items.length === 0) {
     const rest = withoutDatesAndRates(outside).replace(LINE_SEQUENCE_RE, ' ');
     return { rest, hasItem: false, isItemRow: false };
   }
   const undated = withoutDatesAndRates(outside);
-  const isItemRow = items.some(({ quantity }) => stripTerm(undated, quantity?.text) !== undated);
-  return { rest: withoutDatesAndRates(withoutItemTerms(outside, items)), hasItem: true, isItemRow };
+  const isItemRow = items.some(({ line }) => stripTerm(undated, line.quantity?.text) !== undated);
+  return { rest: withoutDatesAndRates(withoutRowTerms(outside, items, taxRates)), hasItem: true, isItemRow };
 }
 
 /** Các dòng từ dòng hàng đầu tiên (không có thì từ dòng đầu có mô tả, rồi cả văn bản) tới hết. */
-function amountBlockOf(normalizedSource: string, rawLines: InvoiceParsedV2['lines']): AmountRow[] {
-  const rows = normalizedSource.split(/\r?\n/u).map((row) => amountRowOf(row, rawLines));
+function amountBlockOf(
+  normalizedSource: string,
+  items: readonly ItemTerms[],
+  taxRates: ReadonlySet<string>,
+): AmountRow[] {
+  const rows = normalizedSource.split(/\r?\n/u).map((row) => amountRowOf(row, items, taxRates));
   const firstItemRow = rows.findIndex((row) => row.isItemRow);
   const start = firstItemRow >= 0 ? firstItemRow : rows.findIndex((row) => row.hasItem);
   return rows.slice(Math.max(0, start));
@@ -417,7 +389,7 @@ function isClosedSystem(
 function collectTrialValues(
   slots: readonly MoneySlot[],
   normalizedSource: string,
-  rawLines: InvoiceParsedV2['lines'],
+  items: readonly ItemTerms[],
   taxRates: ReadonlySet<string>,
   readMoney: MoneyText,
 ): {
@@ -431,7 +403,7 @@ function collectTrialValues(
   for (const slot of slots) {
     const span = slot.get();
     if (!span) continue;
-    const status = checkParenSlot(span.text, normalizedSource, rawLines, taxRates);
+    const status = checkParenSlot(span.text, normalizedSource, items, taxRates);
     if (status === 'DIRTY') return null;
     const parsedNum = readMoney(span.text);
     if (parsedNum === null) return null;
@@ -459,7 +431,8 @@ export function repairParenthesizedAmounts(
       .map((t) => t.rate?.text.trim() ?? '')
       .filter(Boolean),
   );
-  const collected = collectTrialValues(collectSlots(parsed), normalizedSource, rawLines, taxRates, readMoney);
+  const items = itemTermsOf(normalizedSource, rawLines);
+  const collected = collectTrialValues(collectSlots(parsed), normalizedSource, items, taxRates, readMoney);
   if (!collected || collected.toNegate.length === 0) return false;
   if (!isClosedSystem(parsed, collected.trialValues, readMoney)) return false;
 
@@ -471,7 +444,7 @@ export function repairParenthesizedAmounts(
       return { abs, unitStep: unitStepOf(collected.targetRawTexts.get(path) ?? '', abs) };
     });
   if (nonZero.length > 0 && nonZero.every((v) => v.isNegative())) {
-    const block = amountBlockOf(normalizedSource, rawLines);
+    const block = amountBlockOf(normalizedSource, items, taxRates);
     if (
       hasAmountOnItemRow(block) ||
       hasPositiveMoneyOutsideBrackets(parsed.sourceText) ||

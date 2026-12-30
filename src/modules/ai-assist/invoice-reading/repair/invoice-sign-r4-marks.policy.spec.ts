@@ -158,6 +158,18 @@ const discounted = (printed: string, negative: string) =>
     'vi',
   );
 
+describe('invoice INV-90 rule 5 R4 AI amount signed by a dash after a money token (VD-5af)', () => {
+  it('VD-5af accepts AI -60.00 printed as CHF-60.00', () => {
+    const { mapped } = read(
+      ['Currency: USD', 'Seat 2 CHF-30.00 CHF-60.00', 'Subtotal CHF-60.00', 'Tax CHF-6.00', 'Total CHF-66.00'],
+      { currency: 'USD', subtotal: '-60.00', taxTotal: '-6.00', total: '-66.00' },
+      [['Seat', '2', '-30.00', '-60.00']],
+    );
+    expect(mapped.lines[0].amount).toEqual(ok('-60'));
+    expect(mapped.fields.total).toEqual(ok('-66'));
+  });
+});
+
 describe('invoice INV-90 rule 5 R4 negative amount returned by the AI (VD-5ag)', () => {
   it.each(['-500.000', '(500.000)'])('VD-5ag accepts AI %s printed as (500.000⏎đ)', (negative) => {
     expect(discounted('(500.000\nđ)', negative).mapped.lines[1].amount).toEqual(ok('-500000'));

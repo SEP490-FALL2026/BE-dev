@@ -66,4 +66,22 @@ describe('invoice INV-90 rule 5 R3 long documents (VD-U1)', () => {
     expect(elapsed).toBeLessThan(1000);
     expect({ total: mapped.fields.total, signConflict: mapped.signConflict }).toEqual(expected);
   });
+
+  it('VD-U1 maps under 1000ms: many short lines and ten items with wrapped descriptions', () => {
+    const names = Array.from({ length: 10 }, (_, i) => `Seat Tier${i} Cloud Backup`);
+    const raw = refundWith(fill('Cloud 1\nBackup 2\n', 11800));
+    raw.lines = names.map((name) => ({ ...raw.lines[0], description: span(name) }));
+    raw.header = { ...raw.header, subtotal: span('600.00'), total: span('606.00') };
+    const items = names.map((_, i) => `Seat Tier${i}\nCloud Backup 1 (60.00) (60.00)`);
+    raw.sourceText = [raw.sourceText.split('\nCurrency')[0], 'Currency: USD', ...items]
+      .concat(['Subtotal (600.00)', 'Tax (6.00)', 'Total (606.00)'])
+      .join('\n');
+    expect(raw.sourceText.length).toBeGreaterThan(12000);
+    const startedAt = Date.now();
+    const mapped = mapInvoice(raw, 'en', '2026-12-15', 'PDF_TEXT');
+    const elapsed = Date.now() - startedAt;
+    process.stdout.write(`VD-U1 ten wrapped items: ${elapsed}ms\n`);
+    expect(elapsed).toBeLessThan(1000);
+    expect(mapped.fields.total).toBeDefined();
+  });
 });
