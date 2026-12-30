@@ -175,7 +175,7 @@ describe('invoice INV-90 rule 5 R4 guards of the unclean occurrence (mutations N
   };
 
   it('N1 drops a lone dash cell line by line before joining the lines', () => {
-    expectTotal(usd((n) => n, { total: 'Total\n|\n-\n|\n66.00' }));
+    expectTotal(usd((n) => n, { total: 'Total\n-\n66.00' }));
   });
 
   it('N2 does not read five capitals before a symbol as a money token', () => {
