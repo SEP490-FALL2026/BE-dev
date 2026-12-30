@@ -91,3 +91,31 @@
 | GAP-6 | B2 / vị trí test | `purchase-invoice-h2.integration-spec.ts` đã dài 389 dòng, sát mốc 400 dòng. | Tách 5 ca R2 sang `test/integration/requests/purchase-invoice-h2-r2.integration-spec.ts` (giữ `pretendBusinessToday` cho đồng hồ 2027) để dễ đọc và không đụng file cũ. |
 | GAP-7 | B2 / ca `VD-H2k` (`attachedSubmit`) | Lần chạy đầu `attachedSubmit` gửi cùng `servicePeriodMonth` (`06-01`) với hóa đơn đã nộp nên bị chặn sớm bởi trùng kỳ hóa đơn (`details.reason` là `undefined`) trước khi tới bước kiểm tệp. | Gửi `attachedPreview` và `attachedSubmit` ở tháng `07-01` (chưa có hóa đơn) và khóa cứng cả `error.code === 'PURCHASE_INVOICE.DOCUMENT_INVALID'` lẫn `details.reason` (`DUPLICATE`, `PURPOSE_MISMATCH`, `ALREADY_ATTACHED`). |
 | GAP-8 | B2 / `VD-H2d` & `VD-H2i` | Trong `VD-H2d`, dựng hóa đơn mang đủ 4 cờ bằng `UPDATE` tắt trigger như `rvtmp-h2.integration-spec.ts.txt` vì nghiệp vụ thực tế `OVER_APPROVED`/`OUTSIDE_TERM`/`NO_EXPECTED_AMOUNT` không cùng bật ở một fixture đơn lẻ. Ngoài ra `VD-H2i` đặt `netAmount = 1.500.000` > trần `1.000.000` của thuê bao để bật `OVER_APPROVED` tự nhiên qua API. | Test phụ bổ sung theo đúng hợp đồng SPEC H2 (kiểm 4 cờ đi qua detail, reconciliation, chữ ký thật và snapshot); không nới kỳ vọng nào. |
+
+## Vòng R3 — chỉ sửa test (31/12/2026, `fix/d6-h2-r2` từ `9ebd1a0d4`)
+
+Không đổi mã sản phẩm.
+
+| Việc | Test | Kết quả |
+| --- | --- | --- |
+| Ca D-87 đỏ khi chạy ngày 31/12: quyền hết ngày 01/01 năm sau nên không còn gì để hoàn | `transfer-grace-sweep-ledger.integration-spec.ts`, ca `D-87 end to end` | Kỳ vọng cũ: luôn một dòng `REVOKED` ⟹ mới: rỗng khi ngày hết quyền sang năm sau |
+| Giữ nhánh 31/12 sau khi qua năm mới | cùng tệp, ca `D-87 pinned to 31 December` | Ghim `h.today` và `businessToday` ở `<năm>-12-31`; kiểm ngày hết 01/01, sổ rỗng, `released_minor = 0` |
+| Mỗi đuôi pháp nhân của SPEC H2 có test giữ | `purchase-invoice-seller-name.policy.spec.ts`, `VD-H2m` (`it.each` 24 đuôi và 1 ca ví dụ) | 28/28 |
+
+Chạy thật ngày 31/12/2026: hai tệp integration H2 và tệp ledger 14/14 (Postgres cục bộ cổng 55432); unit so tên 28/28;
+gate 379/379; `tsc --noEmit`, eslint và prettier của hai tệp sửa đều sạch. Tệp ledger chạy thêm với đồng hồ Node giả
+`2027-03-15` (sửa tạm, đã hoàn nguyên; đồng hồ PostgreSQL vẫn là ngày thật) 3/3.
+
+### Đột biến vòng R3 (chạy thật, hoàn nguyên sau mỗi lần)
+
+| Đột biến | Test đỏ |
+| --- | --- |
+| Trả lại công thức cũ của D-87 (luôn chờ một dòng `REVOKED`) | `D-87 end to end` và `D-87 pinned to 31 December` (2 đỏ / 3) |
+| Bỏ từng dòng của `LEGAL_TERMS`, lần lượt 24 đuôi | ca `VD-H2m` của đúng đuôi đó đỏ ở cả 24 lần; không đuôi nào tương đương |
+
+### Bảng GAP vòng R3
+
+| Mã | Mục | Tình huống | Quyết định & lý do |
+| --- | --- | --- | --- |
+| GAP-9 | H2 / `VD-H2m` | Hai tên chỉ khác đuôi ở cuối (`Acme Cloud Limited` / `Acme Cloud Plc`) không bắt được việc bỏ đuôi: vế kia rút còn `Acme Cloud` và vẫn nằm trong tên dài. `VD-H2m` cũng chưa có trong bảng VD của SPEC. | `it.each` so `<đuôi> Acme Cloud` với `Acme Cloud <đuôi>` (khớp, theo "đầu hoặc cuối") và `Acme Cloud <đuôi>` với `Beta Soft <đuôi>` (không khớp). Vẫn giữ hai cặp ví dụ được giao trong một ca riêng. |
+| GAP-10 | D-87 / kỳ vọng ngoài bảng VD/MUT | Ca ghim 31/12 chờ sổ rỗng và `released_minor = 0`; SPEC không có VD cho ngày cuối năm. | Theo mô tả việc R3; điều phối duyệt. |

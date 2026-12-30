@@ -23,4 +23,41 @@ describe('sellerNameMatches (VD-H2b)', () => {
     expect(sellerNameMatches('FPT Software', 'Figma')).toBe(false);
     expect(sellerNameMatches('Zoom Communications', 'Zoom Video Communications')).toBe(false);
   });
+
+  // Every legal term of SPEC H2 rule 3, written here apart from the code. Where one name keeps the term at the front and the other at the
+  // end, neither contains the other unless the term is removed from both; two different suffixes alone would still match by containment.
+  it.each([
+    'inc',
+    'incorporated',
+    'llc',
+    'ltd',
+    'limited',
+    'co',
+    'company',
+    'joint stock company',
+    'corp',
+    'corporation',
+    'jsc',
+    'pte',
+    'pty',
+    'pbc',
+    'plc',
+    'gmbh',
+    'công ty',
+    'trách nhiệm hữu hạn',
+    'tnhh',
+    'một thành viên',
+    'mtv',
+    'cổ phần',
+    'cp',
+    'opco',
+  ])('VD-H2m ignores the legal term "%s" at either end of a name', (term) => {
+    expect(sellerNameMatches(`${term} Acme Cloud`, `Acme Cloud ${term}`)).toBe(true);
+    expect(sellerNameMatches(`Acme Cloud ${term}`, `Beta Soft ${term}`)).toBe(false);
+  });
+
+  it('VD-H2m matches names that differ only by their legal-entity suffixes', () => {
+    expect(sellerNameMatches('Acme Cloud Limited', 'Acme Cloud Plc')).toBe(true);
+    expect(sellerNameMatches('Công ty TNHH Một thành viên Sao Mai', 'Công ty Cổ phần Sao Mai')).toBe(true);
+  });
 });
