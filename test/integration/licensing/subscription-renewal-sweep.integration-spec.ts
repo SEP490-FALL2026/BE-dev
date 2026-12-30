@@ -312,6 +312,21 @@ describe('the pass over the points of adjustment (integration, real PostgreSQL)'
       return day;
     };
 
+    it('GAP-B1 leaves a monthly subscription three months overdue outside the 60-day sweep window', async () => {
+      const subscriptionId = await h.term({
+        quantity: 2,
+        billingCycle: 'MONTHLY',
+        startDate: '2026-05-01',
+        endDate: '2026-05-31',
+        autoRenew: true,
+      });
+      for (let count = 0; count < 4; count++) await h.sweepOn('2026-09-01');
+
+      const next = await h.ctx.sql.query('SELECT id FROM subscriptions WHERE renewed_from_id = $1', [subscriptionId]);
+      expect(next.rows).toEqual([]);
+      expect(await deadlineEventOf(subscriptionId)).toEqual([]);
+    });
+
     it('counts its payment day from the end date back to the nearest one that is not before today, so its point opens every month and not only before the end', async () => {
       const endDate = h.inDays(70);
       const due = paymentDayFrom(endDate, h.today());

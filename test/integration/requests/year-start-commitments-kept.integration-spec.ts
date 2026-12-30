@@ -1,7 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
+import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
+import { SettledNextYearService } from '../../../src/modules/requests/late-grant/settled-next-year.service';
+import { YearStartCommitmentsRepo } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.repo';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { GroupHarness, type Colleague } from '../../support/group-harness';
 import { k1Checklist } from '../../support/k1-checklist';
+import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
 
@@ -99,7 +107,12 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     return made;
   };
   /** A request of the member for months of use (null: no end), sent on by the head and approved as spend by the approver on `day`. */
-  const approvedOn = async (u: Unit, plan: string, termMonths: number | null, day: string): Promise<string> => {
+  const approvedOn = async (
+    u: Unit,
+    plan: string,
+    termMonths: number | null | undefined,
+    day: string,
+  ): Promise<string> => {
     pretendBusinessToday(h.ctx.app, day);
     const sent = await h.sent(u.member, plan, { termMonths });
     await h.decide(sent.id, { decision: 'APPROVE' }, u.head.account).expect(200);
@@ -129,9 +142,15 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
       )
     ).rows;
   /** The group of these people for months of use, sent on and approved as spend on `day`, every person approved. */
-  const groupApprovedOn = async (u: Unit, plan: string, group: readonly Colleague[], day: string): Promise<string> => {
+  const groupApprovedOn = async (
+    u: Unit,
+    plan: string,
+    group: readonly Colleague[],
+    day: string,
+    months = 9,
+  ): Promise<string> => {
     pretendBusinessToday(h.ctx.app, day);
-    const id = await h.groupWaiting(u, plan, group, { termMonths: 9 });
+    const id = await h.groupWaiting(u, plan, group, { termMonths: months });
     await h
       .decideSpendLines(
         id,
@@ -207,6 +226,547 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     expect((await rows(id)).map((row) => row.amount_minor)).toEqual(['18000000']);
   });
 
+  async function monthHolds(id: string) {
+    return (
+      await h.ctx.sql.query<{ month: string; share: string; released: string }>(
+        `SELECT m.month::text, m.share_minor::text AS share, m.released_minor::text AS released
+         FROM budget_commitment_months m JOIN budget_commitments c ON c.id = m.commitment_id
+        WHERE c.request_id = $1 AND c.year = $2 ORDER BY m.month`,
+        [id, h.next],
+      )
+    ).rows;
+  }
+
+  async function openGrant(requestId: string, subscriptionId: string, day: string, employeeId?: string) {
+    pretendBusinessToday(h.ctx.app, day);
+    const task = h.dataOf<{ task: { id: string } }>(
+      await h
+        .grantLine({ requestId, subscriptionId, ...(employeeId ? { beneficiaryEmployeeId: employeeId } : {}) }, h.it1)
+        .expect(201),
+    ).task;
+    await h.claim(task.id).expect(200);
+    return task.id;
+  }
+
+  async function finishGrant(task: string, day: string) {
+    pretendBusinessToday(h.ctx.app, day);
+    await h.complete(task, { evidence: 'Invited by work email' }).expect(200);
+  }
+
+  async function finishRevocation(
+    requestId: string,
+    employeeId: string,
+    day: string,
+    body: object = {
+      completion: 'ACCOUNT_REMOVED',
+      evidence: 'Access removed',
+    },
+  ) {
+    const taskId = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO provisioning_tasks (
+         id, organization_id, assignment_id, kind, channel, max_attempts, created_by_system,
+         default_responsible_employee_id, revocation_source
+       )
+       SELECT $1, a.organization_id, a.id, 'REVOKE', 'MANUAL', 3, true, $4, 'RETURN'
+         FROM provisioning_tasks t JOIN license_assignments a ON a.id = t.assignment_id
+        WHERE t.kind = 'GRANT' AND t.request_id = $2 AND a.employee_id = $3`,
+      [taskId, requestId, employeeId, h.it1.employeeId],
+    );
+    await h.ctx.sql.query(
+      "INSERT INTO provisioning_task_reasons (id, task_id, source, decided_role) VALUES (gen_random_uuid(), $1, 'RETURN', 'SYSTEM')",
+      [taskId],
+    );
+    pretendBusinessToday(h.ctx.app, day);
+    await h.claim(taskId).expect(200);
+    const evidence = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'PROVISIONING_EVIDENCE',
+    });
+    await request(h.server())
+      .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
+      .set(h.as(h.it1))
+      .send({ ...body, evidenceDocumentIds: [evidence] })
+      .expect(200);
+  }
+
+  async function carries(u: Unit, requestId: string) {
+    const response = await request(h.server())
+      .get(`/api/v1/budget-cycles/${h.next}/carried-over?costCenterId=${u.department.unitId}`)
+      .set(h.as(h.finance))
+      .expect(200);
+    const data = h.dataOf<{
+      lateGrantCarries: { requestId: string; employeeId: string }[];
+      items: { requestId: string; amount: unknown }[];
+    }>(response);
+    return {
+      extra: data.lateGrantCarries.filter((row) => row.requestId === requestId),
+      items: data.items.filter((row) => row.requestId === requestId),
+    };
+  }
+
+  function contract(employeeId: string, endOn: string | null) {
+    return h.ctx.sql.query(
+      `UPDATE employees SET employment_type = CASE WHEN $2::date IS NULL THEN 'STAFF'::"EmploymentType"
+                                                  ELSE 'INTERN'::"EmploymentType" END, contract_end_date = $2
+        WHERE id = $1`,
+      [employeeId, endOn],
+    );
+  }
+
+  it.each([
+    ['VD-F14e', 2, '11-01', '12-10', 1],
+    ['VD-F14l', 2, '11-01', '11-05', 0],
+    ['VD-F14m', 3, '11-15', '12-10', 3],
+    ['VD-F14u', 2, '10-15', null, 3],
+  ] as const)(
+    '%s keeps the approved number of eligible months at the approved price',
+    async (_code, months, approved, grantedOn, count) => {
+      const u = await unit();
+      const { subscription, plan } = await planAt('K2', 300_000);
+      const id = await approvedOn(u, plan, months, `${h.year}-${approved}`);
+      if (grantedOn) {
+        const day = `${h.year}-${grantedOn}`;
+        await finishGrant(await openGrant(id, subscription, day), day);
+      }
+      await setPrice(subscription, 350_000);
+      await passOn();
+
+      expect((await rows(id)).map(({ amount_minor }) => amount_minor)).toEqual(count ? [String(300_000 * count)] : []);
+      expect(await monthHolds(id)).toEqual(
+        Array.from({ length: count }, (_, index) => ({
+          month: `${h.next}-0${index + 1}-01`,
+          share: '300000',
+          released: '0',
+        })),
+      );
+    },
+  );
+
+  it('VD-F14g excludes a request to the end of the year from next-year settlement', async () => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K2', 300_000);
+    const id = await approvedOn(u, plan, undefined, `${h.year}-11-01`);
+    const grantedOn = `${h.year}-12-10`;
+    await finishGrant(await openGrant(id, subscription, grantedOn), grantedOn);
+    const today = `${h.next}-01-01`;
+    await passOn(today);
+
+    expect(await rows(id)).toEqual([]);
+    expect((await carries(u, id)).extra).toEqual([]);
+
+    // The December end date independently limits the amount to zero. Check that the request also stayed out of settlement.
+    const repo = h.ctx.app.get(YearStartCommitmentsRepo, { strict: false });
+    const settlement = h.ctx.app.get(SettledNextYearService, { strict: false });
+    const runner = h.ctx.app.get(TransactionRunner, { strict: false });
+    const projected = await runner.run(async (tx) => {
+      const candidates = await repo.candidatesOfRequests(tx, [id]);
+      expect(candidates.map(({ termUntilYearEnd }) => termUntilYearEnd)).toEqual([true]);
+      return settlement.settledOf(candidates, { year: h.next, today }, tx);
+    });
+    expect(projected.of(id, u.member.employeeId)).toBeNull();
+  });
+
+  it.each([
+    ['VD-F14f', false, '600000', '561290'],
+    ['VD-F14n', true, '300000', '261290'],
+  ] as const)(
+    '%s gives back four January days for a grant completed on 05/01',
+    async (_code, openInDecember, amount, held) => {
+      const u = await unit();
+      const { subscription, plan } = await planAt('K2', 300_000);
+      const id = await approvedOn(u, plan, 2, `${h.year}-11-01`);
+      const task = openInDecember ? await openGrant(id, subscription, `${h.year}-12-01`) : null;
+      await passOn();
+      const day = `${h.next}-01-05`;
+      await finishGrant(task ?? (await openGrant(id, subscription, day)), day);
+
+      expect((await rows(id)).map(({ amount_minor }) => amount_minor)).toEqual([amount]);
+      const months = await monthHolds(id);
+      expect(months[0]).toMatchObject({ month: `${h.next}-01-01`, released: '38710' });
+      expect((BigInt(amount) - months.reduce((total, month) => total + BigInt(month.released), 0n)).toString()).toBe(
+        held,
+      );
+    },
+  );
+
+  it.each([
+    ['VD-F14i', false, '11-01'],
+    ['VD-F14s', true, '11-15'],
+  ] as const)(
+    '%s uses the shortened contract when holding a seat in January',
+    async (_code, grantedInDecember, approval) => {
+      const u = await unit();
+      const { subscription, plan } = await planAt('K2', 300_000);
+      const id = await approvedOn(u, plan, 3, `${h.year}-${approval}`);
+      if (!grantedInDecember) {
+        pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+        expect((await carries(u, id)).items).toContainEqual(
+          expect.objectContaining({ amount: { amount: '300000', currency: 'VND' } }),
+        );
+      }
+      await contract(u.member.employeeId, `${h.next}-01-31`);
+      if (grantedInDecember) {
+        const day = `${h.year}-12-10`;
+        await finishGrant(await openGrant(id, subscription, day), day);
+      }
+      await passOn();
+
+      expect((await rows(id)).map(({ amount_minor }) => amount_minor)).toEqual(['300000']);
+      expect(await monthHolds(id)).toEqual([{ month: `${h.next}-01-01`, share: '300000', released: '0' }]);
+      const holds = await h.ctx.sql.query(
+        'SELECT months, extra_months FROM year_start_seat_holds WHERE request_id = $1 AND budget_year = $2',
+        [id, h.next],
+      );
+      expect(holds.rows).toEqual([{ months: 1, extra_months: 0 }]);
+    },
+  );
+
+  it.each([
+    ['VD-F14d/VD-F14o', false],
+    ['VD-F14t', true],
+  ] as const)('%s accounts for each December group seat separately', async (_code, revokeInDecember) => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K2', 300_000);
+    const [late, early] = await people(u, 2);
+    const id = await groupApprovedOn(u, plan, [late, early], `${h.year}-11-01`, 3);
+    for (const [person, day] of [
+      [early, `${h.year}-11-05`],
+      [late, `${h.year}-12-10`],
+    ] as const) {
+      await finishGrant(await openGrant(id, subscription, day, person.employeeId), day);
+    }
+    if (revokeInDecember) await finishRevocation(id, late.employeeId, `${h.year}-12-20`);
+    pretendBusinessToday(h.ctx.app, `${h.year}-12-25`);
+    const extraPeople = revokeInDecember ? [] : [late.employeeId];
+    expect((await carries(u, id)).extra.map(({ employeeId }) => employeeId)).toEqual(extraPeople);
+    await passOn();
+    expect((await carries(u, id)).extra.map(({ employeeId }) => employeeId)).toEqual(extraPeople);
+    expect((await rows(id)).map(({ amount_minor }) => amount_minor)).toEqual([revokeInDecember ? '300000' : '900000']);
+    if (revokeInDecember) return;
+
+    const holds = await h.ctx.sql.query<{ employee_id: string; months: number }>(
+      'SELECT employee_id, months FROM year_start_seat_holds WHERE request_id = $1 AND budget_year = $2',
+      [id, h.next],
+    );
+    expect(holds.rows).toEqual(
+      expect.arrayContaining([
+        { employee_id: late.employeeId, months: 2 },
+        { employee_id: early.employeeId, months: 1 },
+      ]),
+    );
+    await finishRevocation(id, early.employeeId, `${h.next}-01-15`);
+    expect(await monthHolds(id)).toEqual([
+      { month: `${h.next}-01-01`, share: '600000', released: '164516' },
+      { month: `${h.next}-02-01`, share: '300000', released: '0' },
+    ]);
+  });
+
+  it('VD-S5d hides a revoked late grant and still shows the other late grant for the group', async () => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K2', 300_000);
+    const group = await people(u, 2);
+    const id = await groupApprovedOn(u, plan, group, `${h.year}-11-01`, 3);
+    const grantedOn = `${h.year}-12-10`;
+    for (const person of group) {
+      await finishGrant(await openGrant(id, subscription, grantedOn, person.employeeId), grantedOn);
+    }
+    await passOn();
+    expect((await carries(u, id)).extra).toHaveLength(2);
+
+    await finishRevocation(id, group[0].employeeId, `${h.next}-01-15`);
+    pretendBusinessToday(h.ctx.app, `${h.next}-01-16`);
+
+    expect((await carries(u, id)).extra.map(({ employeeId }) => employeeId)).toEqual([group[1].employeeId]);
+    const holds = await h.ctx.sql.query('SELECT employee_id FROM year_start_seat_holds WHERE request_id = $1', [id]);
+    expect(holds.rows).toHaveLength(2);
+  });
+
+  it('VD-F14r releases only the January slice held for a beneficiary whose contract was later extended', async () => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K2', 300_000);
+    const [capped, remaining] = await people(u, 2);
+    const id = await groupApprovedOn(u, plan, [capped, remaining], `${h.year}-11-01`, 3);
+    await contract(capped.employeeId, `${h.next}-01-31`);
+    await passOn();
+    expect((await rows(id)).map(({ amount_minor }) => amount_minor)).toEqual(['1200000']);
+    await contract(capped.employeeId, null);
+    const day = `${h.next}-01-05`;
+    await finishGrant(await openGrant(id, subscription, day, capped.employeeId), day);
+    await finishRevocation(id, capped.employeeId, `${h.next}-01-15`);
+    expect(await monthHolds(id)).toEqual([
+      { month: `${h.next}-01-01`, share: '600000', released: '203226' },
+      { month: `${h.next}-02-01`, share: '300000', released: '0' },
+      { month: `${h.next}-03-01`, share: '300000', released: '0' },
+    ]);
+  });
+
+  it('VD-F14v reads the beneficiary hold after acquiring the commitment lock', async () => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K2', 300_000);
+    const [capped, remaining] = await people(u, 2);
+    await contract(capped.employeeId, `${h.year}-12-31`);
+    const id = await groupApprovedOn(u, plan, [capped, remaining], `${h.year}-11-01`, 3);
+    await contract(capped.employeeId, null);
+    const grantedOn = `${h.year}-12-10`;
+    await finishGrant(await openGrant(id, subscription, grantedOn, capped.employeeId), grantedOn);
+    const budgets = h.ctx.app.get(BudgetsApi, { strict: false });
+    const repo = h.ctx.app.get(YearStartCommitmentsRepo, { strict: false });
+    const locked = budgets.lockSeatCommitments.bind(budgets);
+    const progress = repo.advance.bind(repo);
+    let enter!: (pid: number) => void;
+    let resume!: () => void;
+    const entered = new Promise<number>((resolve) => {
+      enter = resolve;
+    });
+    const hold = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    let passPid: number | undefined;
+    const revocationLock = jest.spyOn(budgets, 'lockSeatCommitments').mockImplementationOnce(async (...args) => {
+      const [tx, requestIds] = args;
+      expect(requestIds).toEqual([id]);
+      const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      enter(pid);
+      await hold;
+      return locked(...args);
+    });
+    const passConnection = jest.spyOn(repo, 'advance').mockImplementation(async (...args) => {
+      const [{ pid }] = await args[0].$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+      passPid = pid;
+      return progress(...args);
+    });
+
+    const revoking = finishRevocation(id, capped.employeeId, `${h.next}-01-15`);
+    void revoking.catch(() => undefined);
+    try {
+      const revokingPid = await Promise.race([
+        entered,
+        revoking.then(() => {
+          throw new Error('Revocation completed before it asked for the commitment lock');
+        }),
+      ]);
+      await passOn(`${h.next}-01-15`);
+      expect(passPid).toEqual(expect.any(Number));
+      expect(passPid).not.toBe(revokingPid);
+      const holds = await h.ctx.sql.query(
+        'SELECT employee_id, months FROM year_start_seat_holds WHERE request_id = $1 AND budget_year = $2',
+        [id, h.next],
+      );
+      expect(holds.rows).toEqual(
+        expect.arrayContaining([
+          { employee_id: capped.employeeId, months: 1 },
+          { employee_id: remaining.employeeId, months: 3 },
+        ]),
+      );
+      resume();
+      await revoking;
+    } finally {
+      resume();
+      passConnection.mockRestore();
+      revocationLock.mockRestore();
+      await revoking.catch(() => undefined);
+    }
+
+    expect(await monthHolds(id)).toEqual([
+      { month: `${h.next}-01-01`, share: '600000', released: '164516' },
+      { month: `${h.next}-02-01`, share: '300000', released: '0' },
+      { month: `${h.next}-03-01`, share: '300000', released: '0' },
+    ]);
+  });
+
+  it.each(['before', 'after'] as const)(
+    'VD-F9c keeps the same one-day release when the January grant finishes %s the pass',
+    async (order) => {
+      const u = await unit();
+      const { subscription, plan } = await planAt('K2', 100_000);
+      const id = await approvedOn(u, plan, 12, `${h.year}-12-01`);
+      const day = `${h.next}-01-02`;
+      if (order === 'after') await passOn();
+      await finishGrant(await openGrant(id, subscription, day), day);
+      if (order === 'before') await passOn(day);
+
+      expect((await rows(id)).map(({ origin, amount_minor }) => [origin, amount_minor])).toEqual([
+        ['YEAR_START', '1200000'],
+      ]);
+      const months = await monthHolds(id);
+      expect(months.reduce((held, month) => held + BigInt(month.share) - BigInt(month.released), 0n)).toBe(1_196_774n);
+    },
+  );
+
+  it.each([
+    ['VD-F14z', null, '02-20', '02-25', '03-19', '693548'],
+    ['VD-F14z2', '12-10', '12-10', '12-15', '01-09', null],
+  ] as const)(
+    '%s limits a monthly K1 refund to unused days covered by the commitment',
+    async (_code, beforePass, grantDate, revokeDate, paidDate, release) => {
+      const u = await unit();
+      const { subscription, plan } = await planAt('K1', 500_000);
+      const id = await approvedOn(u, plan, 3, `${h.year}-11-01`);
+      if (!beforePass) await passOn();
+      await grantMonthlyK1(id, subscription, `${beforePass ? h.year : h.next}-${grantDate}`);
+      await finishRevocation(id, u.member.employeeId, `${beforePass ? h.year : h.next}-${revokeDate}`, {
+        completion: 'RENEWAL_CANCELLED',
+        accessState: 'UNTIL_PAID_END',
+        paidThroughOn: `${h.next}-${paidDate}`,
+        k1Checklist: k1Checklist('STILL_EMPLOYED', 'Confirmed with vendor'),
+      });
+      if (beforePass) await passOn();
+
+      const result = await h.ctx.sql.query(
+        `SELECT amount_minor::text AS amount, released_minor::text AS released,
+              (amount_minor - released_minor)::text AS held
+         FROM budget_commitments WHERE request_id = $1 AND year = $2`,
+        [id, h.next],
+      );
+      expect(result.rows).toEqual(release ? [{ amount: '1500000', released: release, held: '806452' }] : []);
+    },
+  );
+
+  it('VD-F14z3 counts a signed December K1 invoice as a used month when the grant completes in January', async () => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K1', 500_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-01`);
+    const task = await openGrant(id, subscription, `${h.year}-12-28`);
+    const signedOn = `${h.year}-12-30`;
+    pretendBusinessToday(h.ctx.app, signedOn);
+    const document = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'PURCHASE_DOCUMENT',
+    });
+    const invoice = h.dataOf<{ id: string }>(
+      await request(h.server())
+        .post('/api/v1/purchase-invoices')
+        .set(h.as(h.it1))
+        .send({
+          link: { requestId: id },
+          vendorInvoiceNumber: `F14Z3-${randomUUID()}`,
+          issuedOn: signedOn,
+          servicePeriodMonth: `${h.year}-12`,
+          quantity: 1,
+          unitPriceOriginal: { amount: '500000', currency: 'VND' },
+          netAmount: { amount: '500000' },
+          paymentSource: 'COMPANY_CARD',
+          documentIds: [document],
+        })
+        .expect(201),
+    );
+    await signPurchaseInvoice(h, invoice.id, h.finance).then((response) => expect(response.status).toBe(201));
+    await passOn();
+    pretendBusinessToday(h.ctx.app, `${h.next}-01-05`);
+    await h.complete(task, { k1Checklist: k1Checklist('GRANT', 'Confirmed with the vendor') }).expect(200);
+
+    const commitments = await h.ctx.sql.query(
+      `SELECT year, amount_minor::text AS amount, applied_minor::text AS applied,
+              released_minor::text AS released, (amount_minor - applied_minor - released_minor)::text AS held
+         FROM budget_commitments WHERE request_id = $1 ORDER BY year`,
+      [id],
+    );
+    expect(commitments.rows).toEqual([
+      { year: h.year, amount: '1000000', applied: '500000', released: '500000', held: '0' },
+      { year: h.next, amount: '1000000', applied: '0', released: '0', held: '1000000' },
+    ]);
+  });
+
+  it.each(['before', 'after'] as const)(
+    'VD-F9d releases the old department commitment when a transfer takes effect %s the pass',
+    async (order) => {
+      const u = await unit();
+      const destination = await unit();
+      const { subscription, plan } = await planAt('K2', 300_000);
+      const id = await approvedOn(u, plan, 3, `${h.year}-11-01`);
+      const grantedOn = `${h.year}-12-10`;
+      await finishGrant(await openGrant(id, subscription, grantedOn), grantedOn);
+      const day = `${h.next}-01-01`;
+      const transfer = async () => {
+        pretendBusinessToday(h.ctx.app, day);
+        await request(h.server())
+          .post('/api/v1/department-transfers')
+          .set('Authorization', `Bearer ${h.admin}`)
+          .send({
+            employeeId: u.member.employeeId,
+            toDepartmentId: destination.department.id,
+            effectiveOn: day,
+            groundsNote: 'Employee transferred to a different department',
+          })
+          .expect(201);
+      };
+
+      if (order === 'before') await transfer();
+      await passOn(day);
+      if (order === 'after') await transfer();
+
+      const old = await h.ctx.sql.query(
+        `SELECT COALESCE(sum(amount_minor - released_minor - applied_minor), 0)::text AS held
+         FROM budget_commitments WHERE request_id = $1 AND year = $2 AND cost_center_id = $3`,
+        [id, h.next, u.department.unitId],
+      );
+      expect(old.rows).toEqual([{ held: '0' }]);
+    },
+  );
+
+  it.each([
+    ['VD-S3', 'transfer', true, '1500000'],
+    ['VD-S3', 'transfer', false, '900000'],
+    ['VD-F14p / VD-S3', 'departure', true, '1500000'],
+    ['VD-F14p / VD-S3', 'departure', false, '900000'],
+  ] as const)(
+    '%s %s shows the actual cancellation refund (old commitment held = %s)',
+    async (_code, kind, held, amountMinor) => {
+      const u = await unit();
+      const destination = kind === 'transfer' ? await unit() : null;
+      const { plan } = await planAt('K2', 300_000);
+      const group = await people(u, 2);
+      const id = await groupApprovedOn(u, plan, group, `${h.year}-11-01`, 3);
+      const employeeId = group[0].employeeId;
+      await passOn();
+
+      const day = `${h.next}-01-05`;
+      pretendBusinessToday(h.ctx.app, day);
+      if (!held) {
+        const budgets = h.ctx.app.get(BudgetsApi, { strict: false });
+        const runner = h.ctx.app.get(TransactionRunner, { strict: false });
+        await runner.run((tx) =>
+          budgets.releaseForRequest(tx, {
+            requestId: id,
+            reason: 'REQUEST_CANCELLED',
+            now: new Date(),
+            amounts: [{ year: h.year, amountMinor: 1_200_000n }],
+          }),
+        );
+      }
+      const releaseRows = () =>
+        h.ctx.sql.query<{ year: number; released: string }>(
+          'SELECT year, released_minor::text AS released FROM budget_commitments WHERE request_id = $1 ORDER BY year',
+          [id],
+        );
+      const before = (await releaseRows()).rows;
+      const groundsNote = 'Change recorded by Human Resources';
+      const body = destination
+        ? { employeeId, toDepartmentId: destination.department.id, effectiveOn: day, groundsNote }
+        : { employeeId, lastWorkingDay: day, accessBlockMode: 'BLOCK_NOW', groundsNote };
+      const path = destination ? '/api/v1/department-transfers' : '/api/v1/offboarding-cases';
+      const submit = (route: string) =>
+        request(h.server()).post(route).set('Authorization', `Bearer ${h.admin}`).send(body);
+      const preview = h.dataOf<{ commitmentToRelease: unknown[] }>(await submit(`${path}/preview`).expect(200));
+
+      expect((await releaseRows()).rows).toEqual(before);
+      await submit(path).expect(201);
+      if (kind === 'departure') await h.ctx.app.get(BlockAnnouncementService, { strict: false }).announce();
+      const after = (await releaseRows()).rows;
+      expect(after.map((row, index) => (BigInt(row.released) - BigInt(before[index].released)).toString())).toEqual([
+        held ? '600000' : '0',
+        '900000',
+      ]);
+      expect(await monthHolds(id)).toEqual(
+        ['01', '02', '03'].map((month) => ({ month: `${h.next}-${month}-01`, share: '600000', released: '300000' })),
+      );
+      expect(preview.commitmentToRelease).toEqual([{ currency: 'VND', amountMinor }]);
+    },
+  );
+
   it('VD-F14 carries the delayed December grant into January at its approved price', async () => {
     const u = await unit();
     const { subscription, plan } = await planAt('K2', 300_000);
@@ -235,7 +795,14 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
       amount: { amount: '300000', currency: 'VND' },
       grantedOn: dayGranted,
     };
-    expect(h.dataOf<{ lateGrantCarries: unknown[] }>(await carried()).lateGrantCarries).toContainEqual(extra);
+    const projected = h.dataOf<{
+      lateGrantCarries: unknown[];
+      items: { requestId: string; amount: { amount: string } }[];
+      totals: { approved: { amount: string } };
+    }>(await carried());
+    expect(projected.lateGrantCarries).toContainEqual(extra);
+    expect(projected.items.map(({ requestId }) => requestId)).toEqual([id]);
+    expect(projected.totals.approved.amount).toBe(projected.items[0].amount.amount);
     const detail = await request(h.server())
       .get(`/api/v1/access-requests/${id}`)
       .set(h.as(u.member.account))
