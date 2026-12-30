@@ -163,7 +163,8 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
   });
 
   it('VD-S5b fails an approved legacy renewal of a former approver role right and returns the hold', async () => {
-    const { unit, assignmentId, end } = await holder(paid, 5);
+    const subscriptionId = await h.subscription(3, 'K2');
+    const { unit, assignmentId, end } = await holder({ subscriptionId, planId: await h.planOf(subscriptionId) }, 5);
     const { request: renewal } = await h.renewed(unit.member.account, body(assignmentId, 3));
     await h.setPayments(renewal.id, { amount: 5_000_000 });
     await approvePaid(renewal.id, unit);
