@@ -1,17 +1,16 @@
-# Quy trình code theo spec với AI (nhóm 2 người)
+# Quy trình code theo spec với AI
 
 Áp dụng cho mọi đợt code theo spec/plan, từ đợt thiết kế lại 22/11/2026 trở đi. Bổ sung cho
 [CONTRIBUTING](../../CONTRIBUTING.md); không thay quy ước kỹ thuật ở [docs/rules](../rules/README.md).
 
 ## Vai trò
 
-| Ai / model      | Việc                                                                                                                        |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| Owner           | Duyệt spec/plan và câu hỏi nghiệp vụ; code phần **nghiệp vụ** (tiền, quyền, luồng, trạng thái); merge `dev`/`main`, deploy  |
-| Bảo             | Code phần **kỹ thuật, ít nghiệp vụ** (transaction, hạ tầng, tách route, cấu hình, seed, việc cỡ S); hỏi Owner khi chạm luật |
-| Opus            | Mặc định cho mọi việc không phải code: viết spec/plan/prompt, phản biện spec, review/audit/verify code                      |
-| Fable           | Chỉ khi logic/nghiệp vụ **cực nặng và thật quan trọng** (tiền, ngân sách, luật mới); Owner quyết khi nào dùng               |
-| Sonnet / Gemini | Code theo plan                                                                                                              |
+| Vai trò   | Việc                                                                                                         |
+| --------- | ------------------------------------------------------------------------------------------------------------ |
+| Owner     | Duyệt SPEC, PLAN và quyết định nghiệp vụ. Duyệt trước khi merge vào `dev` hoặc `main` và deploy.             |
+| Điều phối | Viết SPEC, PLAN và prompt. Đối chiếu code, test và kết quả CI với yêu cầu. Điều phối phụ thuộc giữa hai làn. |
+| Neon      | Code những gói được giao, chạy test và CI, ghi bằng chứng.                                                   |
+| Bảo       | Code những gói được giao, chạy test và CI, ghi bằng chứng.                                                   |
 
 Spec, plan, prompt và tiến độ của một đợt nằm ở `docs/reviews/<đợt>/` (`SPEC.md`, `PLAN.md`, `SONNET-PROMPT.md`,
 `PROGRESS.md`).
@@ -22,20 +21,18 @@ Owner và runbook deploy nằm ở [docs/reviews/decisions](../reviews/README.md
 
 ## Nhánh và làn
 
-- Mỗi đợt có thể chia **hai làn**: làn nghiệp vụ (Owner) và làn kỹ thuật (Bảo), mỗi làn **một nhánh**
+- Mỗi đợt có thể chia **hai làn**: Neon và Bảo, mỗi làn **một nhánh**
   `<loại>/<đợt>-<làn>` (ví dụ `fix/redesign-w1-biz`, `fix/redesign-w1-tech`), tách từ `dev` mới nhất.
 - Hai làn **không sửa chung file**. Gói nào đụng file của làn kia thì chuyển về làn nghiệp vụ. PLAN ghi rõ gói thuộc làn
   nào.
-- Mỗi đợt có một **nhánh gộp** `int/<đợt>` (Owner tạo từ `dev`). Hai làn merge vào nhánh gộp, **không** vào `dev`
+- Mỗi đợt có một **nhánh gộp** `int/<đợt>` (tạo từ `dev` theo PLAN). Hai làn merge vào nhánh gộp, **không** vào `dev`
   trực tiếp; `dev` chỉ nhận code đã review. Push nhánh feature thoải mái. Merge vào nhánh gộp, `dev`, `main` và deploy
   chỉ Owner.
 - Trong một làn, AI làm **tuần tự từng gói**, không chạy song song, không worktree.
 
 ## Vòng đời một đợt
 
-1. **Spec** — Opus viết SPEC/PLAN/prompt; một Opus khác (ngữ cảnh mới) phản biện, mở lại mọi file:line; Owner trả lời
-   câu hỏi; Owner duyệt. Làn kỹ thuật của Bảo cũng có SPEC/PLAN riêng và qua đúng các bước này, **không** dùng Fable. Chỉ
-   gọi Fable phản biện khi SPEC chứa luật tiền/ngân sách/quyền cực nặng.
+1. **Spec** — Điều phối viết SPEC, PLAN và prompt, rồi đối chiếu từng quy tắc với code và tài liệu nguồn. Owner trả lời câu hỏi nghiệp vụ và duyệt trước khi giao cho Neon hoặc Bảo.
    SPEC **bắt buộc** có mục **Ví dụ nghiệp vụ**: bảng `đầu vào ⟹ kết quả mong đợi` cho mọi luật tiền, kỳ, quyền và
    chuyển trạng thái (ví dụ: "gói 300 000 đ/seat-tháng, 3 seat, cấp ngày 15/03 ⟹ khoản tháng 3 = …"; "IT không phụ
    trách ứng dụng gọi duyệt ⟹ 403 `MÃ_LỖI`"). Mỗi dòng có mã `VD-n`. Owner duyệt bảng cùng SPEC; prompt coder ghi luật
@@ -49,7 +46,7 @@ Owner và runbook deploy nằm ở [docs/reviews/decisions](../reviews/README.md
    `git merge origin/int/<đợt>` vào nhánh làn rồi làm tiếp.
 4. **Owner gộp hai làn** vào `int/<đợt>`, giải xung đột (`openapi.json` sinh lại bằng `pnpm openapi:export`, manifest
    gộp tay), chạy CI đầy đủ trên nhánh gộp.
-5. **Review + audit trên nhánh gộp** — Opus đọc toàn bộ diff `dev...int/<đợt>` theo SPEC/BRD/QĐ và **tự đọc phần rủi ro**:
+5. **Review + audit trên nhánh gộp** — Điều phối đọc toàn bộ diff `dev...int/<đợt>` theo SPEC/BRD/QĐ và **tự đọc phần rủi ro**:
    migration, raw SQL, phân quyền, tiền, mọi test/gate mà AI đã sửa (code Gemini luôn qua bước này). Kèm **merge audit**:
    file cả hai làn cùng đụng, tương tác giữa hai làn, migration chạy trên DB rỗng và không drift (CI job `quality` kiểm).
    Finding ghi `docs/reviews/<đợt>/REVIEW.md`, gắn làn chịu trách nhiệm.
@@ -67,7 +64,7 @@ Owner và runbook deploy nằm ở [docs/reviews/decisions](../reviews/README.md
      vòng review mới; sửa gộp một lần ở cuối đợt.
 8. **PR `int/<đợt>` → `dev`** — mô tả: hành vi đổi, operation đổi contract, migration, link run CI, phần chưa kiểm. Owner
    merge.
-9. **API description của đợt** — Opus viết mô tả API đổi/mới của đợt (theo màn × kiểu cấp, ví dụ request/response, lỗi)
+9. **API description của đợt** — Điều phối viết mô tả API đổi/mới của đợt (theo màn × kiểu cấp, ví dụ request/response, lỗi)
    vào `Docs/Figma UI-UX/API-Integration/`, đối chiếu `openapi.json` trên `dev`. Giao FE/Mobile code **ngay theo đợt**,
    không chờ hết mọi đợt.
 

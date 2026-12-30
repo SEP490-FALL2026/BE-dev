@@ -472,7 +472,7 @@ describe('subscription renewal routes (e2e, no database)', () => {
             .send({ ...RECORD, choice: 'PAUSE' }),
       ],
       [
-        'a renewal with a zero seat count',
+        'VD-21 a renewal with a zero seat count',
         ['IT_ADMIN'],
         (s) =>
           request(s)
@@ -480,7 +480,7 @@ describe('subscription renewal routes (e2e, no database)', () => {
             .send({ ...RECORD, proposedQuantity: 0 }),
       ],
       [
-        'a renewal with all lines at zero despite an explicit renewal choice',
+        'VD-21 a renewal with all lines at zero despite an explicit renewal choice',
         ['IT_ADMIN'],
         (s) =>
           request(s)

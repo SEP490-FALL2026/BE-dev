@@ -94,7 +94,7 @@ export class ToolsDepartmentOutOfScopeError extends Error {
 /**
  * A place proposed for the list of software of a department, or added to it, is not what the catalog offers (`QĐ-110t`): an application that
  * does not exist or is retired, or a plan that is not one of that application. Every such place is named. What the catalog does not have
- * is asked for as new software (case B), never listed.
+ * goes through the new-application proposal flow.
  */
 export class DepartmentSoftwareNotInCatalogError extends Error {
   constructor(readonly places: readonly { applicationId: string; planId: string | null }[]) {

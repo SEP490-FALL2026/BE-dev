@@ -25,7 +25,7 @@ export type RoutingDecision =
 /**
  * The need step of a request, in the five cases of a department that may have no head (`QĐ-110i`, `QĐ-111bc`, `R-43`):
  * 1. a paid request of an employee of a department with no head waits at the need step (`NO_DEPARTMENT_HEAD`); it is never sent on in one step;
- * 2. so does a proposal of software that is not in the catalog (case B), which does not know yet whether it ends free or paid: it never goes
+ * 2. so does a proposal for a new application, which does not know yet whether it ends free or paid: it never goes
  *    on to the assessment of the IT Admin without the need being decided;
  * 3. the head asking for themselves goes in one step, whatever the request is;
  * 4. free internal software already in the catalog costs nothing, so with no head it goes straight to the IT Admin; the one-step reason

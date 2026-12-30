@@ -436,7 +436,24 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
     });
   });
 
-  it('answers 409 NOT_REVOCATION to the completion and the access cut of the task of a grant, and it is unchanged', async () => {
+  it('returns the revocation route mismatch before requiring evidence files', async () => {
+    const subscriptionId = await h.subscription(2, 'K2');
+    const { assignmentId, taskId } = await taken({ subscriptionId });
+    const result = await request(h.server())
+      .post(`/api/v1/provisioning-tasks/${taskId}/personal-revocation`)
+      .set(h.as(h.it1))
+      .send({
+        accessState: 'UNTIL_PAID_END',
+        paidThroughOn: h.today(),
+        k1Checklist: k1Checklist('STILL_EMPLOYED', 'Removed at the vendor'),
+      })
+      .expect(422);
+
+    expect(h.codeOf(result)).toBe('PROVISIONING.COMPLETION_ROUTE_MISMATCH');
+    await unchanged(assignmentId, taskId);
+  });
+
+  it('VD-9b answers 409 NOT_REVOCATION to the completion and the access cut of the task of a grant, and it is unchanged', async () => {
     const subscriptionId = await h.subscription(2, 'K2');
     const grant = await h.granted(await h.person(code()), await h.planOf(subscriptionId), { subscriptionId });
     await h.claim(grant.id).expect(200);

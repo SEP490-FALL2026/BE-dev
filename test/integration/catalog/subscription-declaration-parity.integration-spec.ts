@@ -39,7 +39,7 @@ it.each([
   [3, null],
   [8, 5],
 ] as const)(
-  'VD-14/14c preserves the legacy single-plan row and ledger (%i seats at minimum %s)',
+  'VD-14/VD-14c preserves the legacy single-plan row and ledger (%i seats at minimum %s)',
   async (quantity, minimum) => {
     const result = await declare({
       quantity,

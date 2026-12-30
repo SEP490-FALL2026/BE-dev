@@ -287,6 +287,17 @@ it('VD-67 leaves the seat purchase audit keys out of a regular period invoice', 
   expect(audit).not.toHaveProperty('submitterCapacity');
 });
 
+it('VD-12c refuses a second invoice while the seat purchase already has a pending invoice', async () => {
+  const { link } = await purchase();
+  const first = invoiceOf(await submit(recorder, link));
+  const second = await submit(recorder, link, 409);
+  expect(errorOf(second)).toMatchObject({ code: 'PURCHASE_INVOICE.SEAT_PURCHASE_INVOICED' });
+  const { rows } = await h.ctx.sql.query('SELECT id FROM purchase_invoices WHERE seat_purchase_id = $1', [
+    link.seatPurchaseId,
+  ]);
+  expect(rows).toEqual([{ id: first.id }]);
+});
+
 it('VD-62 serializes competing invoices at the seat purchase unique constraint', async () => {
   const { link } = await purchase();
   const repo = h.ctx.app.get(PurchaseInvoiceRepo);
