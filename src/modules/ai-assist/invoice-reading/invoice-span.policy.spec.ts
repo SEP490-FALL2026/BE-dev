@@ -425,6 +425,18 @@ describe('invoice PDF spans', () => {
       header: { ...baseGst.header, total: span('130.00') },
     };
     expect(mapInvoice(mismatch, 'en', today).checks).toContain('TOTAL_MISMATCH');
+
+    expect(
+      mapInvoice(
+        { ...baseGst, sourceText: 'Subtotal 118.10\nGST 5% 5.62\nTotal not including GST 118.10' },
+        'en',
+        today,
+      ).checks,
+    ).toContain('TOTAL_MISMATCH');
+    expect(
+      mapInvoice({ ...baseGst, sourceText: 'Subtotal 118.10\nGST 5% 5.62\nTotal not incl. GST 118.10' }, 'en', today)
+        .checks,
+    ).toContain('TOTAL_MISMATCH');
   });
 
   it('D6-K #11 handles pcs. unit column, tax rate column, and empty template safely', () => {

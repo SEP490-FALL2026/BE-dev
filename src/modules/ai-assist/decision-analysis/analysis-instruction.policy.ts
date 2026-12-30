@@ -149,42 +149,35 @@ function isSentenceEndChar(line: string, index: number): boolean {
   return ch === '.' && !(index + 1 < line.length && /[\p{Ll}\d]/u.test(line[index + 1]));
 }
 
+function splitLineSentenceRanges(line: string, offset = 0): Array<{ text: string; start: number; end: number }> {
+  const out: Array<{ text: string; start: number; end: number }> = [];
+  let start = 0;
+  for (let i = 0; i < line.length; i += 1) {
+    if (!isSentenceEndChar(line, i)) continue;
+    while (i + 1 < line.length && isSentenceEndChar(line, i + 1)) i += 1;
+    out.push({ text: line.slice(start, i + 1), start: offset + start, end: offset + i + 1 });
+    start = i + 1;
+  }
+  if (start < line.length) {
+    out.push({ text: line.slice(start), start: offset + start, end: offset + line.length });
+  }
+  return out;
+}
+
 function splitSentenceRanges(text: string): Array<{ text: string; start: number; end: number }> {
   const out: Array<{ text: string; start: number; end: number }> = [];
   const parts = text.split(LINE_BREAK_RE);
   let lineStart = 0;
   for (let p = 0; p < parts.length; p += 1) {
     const rawLine = parts[p];
-    if (p % 2 === 1) {
-      lineStart += rawLine.length;
-      continue;
-    }
-    let start = 0;
-    for (let i = 0; i < rawLine.length; i += 1) {
-      if (!isSentenceEndChar(rawLine, i)) continue;
-      while (i + 1 < rawLine.length && isSentenceEndChar(rawLine, i + 1)) i += 1;
-      out.push({ text: rawLine.slice(start, i + 1), start: lineStart + start, end: lineStart + i + 1 });
-      start = i + 1;
-    }
-    if (start < rawLine.length) {
-      out.push({ text: rawLine.slice(start), start: lineStart + start, end: lineStart + rawLine.length });
-    }
+    if (p % 2 === 0) out.push(...splitLineSentenceRanges(rawLine, lineStart));
     lineStart += rawLine.length;
   }
   return out;
 }
 
 function splitSentences(line: string): string[] {
-  const out: string[] = [];
-  let start = 0;
-  for (let i = 0; i < line.length; i += 1) {
-    if (!isSentenceEndChar(line, i)) continue;
-    while (i + 1 < line.length && isSentenceEndChar(line, i + 1)) i += 1;
-    out.push(line.slice(start, i + 1));
-    start = i + 1;
-  }
-  if (start < line.length) out.push(line.slice(start));
-  return out;
+  return splitLineSentenceRanges(line).map((range) => range.text);
 }
 
 function isValueOnlySpan(raw: string): boolean {

@@ -1,5 +1,5 @@
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 import { numberPattern } from './invoice-number.policy';
 
 const INVOICE_UNIT_PHRASES = [
@@ -121,6 +121,21 @@ export function verifyVendorInvoiceNumberText(rawValue: string): string | null {
   if (!/\d/u.test(stripped)) return null;
   if (/[\s():]/u.test(stripped)) return SPACED_INVOICE_NUMBER.test(stripped) ? stripped : null;
   return stripped;
+}
+
+const INVOICE_NUMBER_LABEL_BEFORE_RE = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${INVOICE_NUMBER_LABELS.map(
+    (label) => `${escapeRegExp(label)}${label.endsWith('#') ? '[\\s:.]*' : '[\\s:.]+'}`,
+  ).join('|')})`,
+  'gu',
+);
+
+export function hasInvoiceNumberLabelBefore(sourceText: string, value: string): boolean {
+  const needle = stripMarks(fold(value, true)).trim();
+  if (!needle) return false;
+  const suffix = escapeRegExp(needle);
+  const pattern = new RegExp(`${INVOICE_NUMBER_LABEL_BEFORE_RE.source}${suffix}(?![\\p{L}\\p{N}])`, 'u');
+  return sourceText.split(/\r?\n/u).some((line) => pattern.test(stripMarks(fold(line, true))));
 }
 
 const contentTokens = (

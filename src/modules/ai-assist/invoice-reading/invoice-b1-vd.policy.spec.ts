@@ -121,6 +121,38 @@ describe('invoice B1 VD-1..VD-4b (SPEC 0.4 §4.1)', () => {
     },
   );
 
+  it('D30-2 verifies spaced invoice number only when preceded by a known label', () => {
+    const labeled = mapInvoice(
+      {
+        ...parsed,
+        sourceText: 'Invoice No. INV 001\nVND',
+        header: { ...parsed.header, vendorInvoiceNumber: span('INV 001') },
+      },
+      'en',
+      today,
+      'PDF_TEXT',
+    );
+    expect(labeled.fields.vendorInvoiceNumber).toEqual({ status: 'VERIFIED', value: 'INV 001' });
+
+    for (const raw of ['INV 001', 'NOV 2026', 'PO 45001234', 'ABC 123']) {
+      const standalone = mapInvoice(
+        {
+          ...parsed,
+          sourceText: `${raw}\nVND`,
+          header: { ...parsed.header, vendorInvoiceNumber: span(raw) },
+        },
+        'en',
+        today,
+        'PDF_TEXT',
+      );
+      expect(standalone.fields.vendorInvoiceNumber).toEqual({
+        status: 'NEEDS_CHECK',
+        value: raw,
+        reason: 'AMBIGUOUS',
+      });
+    }
+  });
+
   it('VD-3 downgrades description containing pipe or tab separator', () => {
     const reading = mapInvoice(
       {

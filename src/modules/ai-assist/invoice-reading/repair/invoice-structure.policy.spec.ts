@@ -134,6 +134,52 @@ describe('invoice INV-90 structure repairs (VD-1a..1p, VD-2a..4g)', () => {
     expect(mapped.repairs).toBeUndefined();
   });
 
+  it('does not apply rule 4 when two lines share the same description with different amounts', () => {
+    const mapped = mapInvoice(
+      {
+        sourceText: [
+          'Mô tả SL Đơn giá Thành tiền',
+          'Alpha 2 100,000 200,000',
+          'Kỳ dịch vụ: Tháng 04/2026',
+          'Alpha 3 100,000 300,000',
+        ].join('\n'),
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: null,
+          subtotal: null,
+          taxTotal: null,
+          total: null,
+        },
+        lines: [
+          {
+            description: toSpan('Alpha'),
+            quantity: toSpan('2'),
+            unitPrice: toSpan('100,000'),
+            amount: toSpan('200,000'),
+            period: toSpan('Tháng 04/2026'),
+          },
+          {
+            description: toSpan('Alpha'),
+            quantity: toSpan('3'),
+            unitPrice: toSpan('100,000'),
+            amount: toSpan('300,000'),
+            period: toSpan('Tháng 04/2026'),
+          },
+        ],
+      },
+      'en',
+      '2026-12-15',
+      'PDF_TEXT',
+    );
+    expect(mapped.lines[0].period).toEqual({ value: '2026-04', status: 'VERIFIED' });
+    expect(mapped.lines[1].period).toEqual({ value: '2026-04', status: 'VERIFIED' });
+    expect(mapped.repairs).toBeUndefined();
+  });
+
   it('keeps OCR fields at NEEDS_CHECK even after rule 2 repair', () => {
     const mapped = mapInvoice(
       {

@@ -302,4 +302,15 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     );
     expect(result.year).toEqual({ value: 2027, status: 'VERIFIED' });
   });
+
+  it.each(['05/2027-QĐ-TC', '05 /2027/QĐ-TC', '05/QĐ-TC/2027'])(
+    'ignores ceiling year inside document number variant %s',
+    (docNo) => {
+      const result = verifyCeilingSpans(
+        { year: { text: '2027' }, ceilingAmount: null, signedOn: null },
+        `Quyết định số ${docNo}`,
+      );
+      expect(result.year).toEqual({ value: 2027, status: 'NEEDS_CHECK' });
+    },
+  );
 });

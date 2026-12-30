@@ -5,6 +5,7 @@ import { invoiceParsedV2Schema } from '../ai-service/ai-contract-v2.types';
 import { z } from 'zod';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 import {
+  hasInvoiceNumberLabelBefore,
   hasMergedDescriptionColumns,
   truncatedDescription,
   verifyVendorInvoiceNumberText,
@@ -297,7 +298,9 @@ function verifyInvoiceNumber(span: { text: string } | null, locale: InvoiceLocal
   const raw = spanToValue(span, 'text', locale, sourceText);
   if (raw.status !== 'VERIFIED' || raw.value === null) return raw;
   const v = verifyVendorInvoiceNumberText(raw.value);
-  return v === null ? checkOf('AMBIGUOUS') : { status: 'VERIFIED', value: v };
+  if (v === null) return checkOf('AMBIGUOUS');
+  if (/\s/u.test(v) && !hasInvoiceNumberLabelBefore(sourceText, v)) return checkOf('AMBIGUOUS', v);
+  return { status: 'VERIFIED', value: v };
 }
 
 const downgradeLineMismatch = (f: Field): Field => (f.status === 'VERIFIED' ? checkOf('SUM_MISMATCH', f.value) : f);

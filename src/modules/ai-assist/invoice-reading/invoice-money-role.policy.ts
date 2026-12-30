@@ -213,13 +213,16 @@ export function subtotalMismatch(lines: ReadonlyArray<ArithmeticLine>, subtotal:
   return !amounts.reduce((sum, value) => sum.plus(value), new Prisma.Decimal(0)).equals(subtotal.value);
 }
 
-const TOTAL_INCLUDES_TAX = /\b(?:incl\.|including)\s+gst\b/iu;
+const TOTAL_INCLUDES_TAX = /(?<!\bnot )\b(?:incl\.|including) gst\b/u;
 
 export function totalLineIncludesTax(sourceText: string, totalText: string | null | undefined): boolean {
   const trimmed = totalText?.trim();
   if (!trimmed) return false;
   const pattern = numberPattern(trimmed);
-  return sourceText.split(/\r?\n/u).some((line) => TOTAL_INCLUDES_TAX.test(line) && pattern.test(fold(line, true)));
+  return sourceText.split(/\r?\n/u).some((line) => {
+    const folded = fold(line, true);
+    return TOTAL_INCLUDES_TAX.test(folded) && pattern.test(folded);
+  });
 }
 
 export function totalMismatch(

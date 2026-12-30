@@ -108,13 +108,21 @@ function applyRule1GluedUnit(
   return fixed;
 }
 
-function lineContainsDescAndAmount(rawRow: string, line: InvoiceParsedV2['lines'][number]): boolean {
+function lineContainsDesc(rawRow: string, line: InvoiceParsedV2['lines'][number]): boolean {
   const desc = line.description?.text.trim() ?? '';
-  const amount = line.amount?.text.trim() ?? '';
-  if (!desc || !amount) return false;
+  if (!desc) return false;
   const normRow = normWord(rawRow);
   const descRe = new RegExp(`(?<![\\p{L}\\p{N}])${escapeRegExp(normWord(desc))}(?![\\p{L}\\p{N}])`, 'u');
-  return descRe.test(normRow) && numberPattern(amount).test(fold(rawRow, true));
+  return descRe.test(normRow);
+}
+
+function lineContainsAmount(rawRow: string, line: InvoiceParsedV2['lines'][number]): boolean {
+  const amount = line.amount?.text.trim() ?? '';
+  return amount !== '' && numberPattern(amount).test(fold(rawRow, true));
+}
+
+function lineContainsDescAndAmount(rawRow: string, line: InvoiceParsedV2['lines'][number]): boolean {
+  return lineContainsDesc(rawRow, line) && lineContainsAmount(rawRow, line);
 }
 
 function linePrintsOwnPeriod(nonEmptyRows: readonly string[], line: InvoiceParsedV2['lines'][number]): boolean {
@@ -144,8 +152,8 @@ function applyRule4CopiedPeriod(lines: InvoiceParsedV2['lines'], sourceText: str
   if (labelIdx === 0) return;
 
   const rowAbove = nonEmptyRows[labelIdx - 1];
-  const aboveMatches = lines.flatMap((line, idx) => (lineContainsDescAndAmount(rowAbove, line) ? [idx] : []));
-  if (aboveMatches.length !== 1) return;
+  const aboveMatches = lines.flatMap((line, idx) => (lineContainsDesc(rowAbove, line) ? [idx] : []));
+  if (aboveMatches.length !== 1 || !lineContainsAmount(rowAbove, lines[aboveMatches[0]])) return;
   const anchorIdx = aboveMatches[0];
 
   const rowsBelow = nonEmptyRows.slice(labelIdx + 1);

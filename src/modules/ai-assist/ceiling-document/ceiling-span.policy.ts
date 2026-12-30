@@ -73,7 +73,8 @@ type VerifiedField<T> = { value: T | null; status: 'VERIFIED' | 'NEEDS_CHECK' | 
 
 const DATE_PHRASE_RE =
   /(?<![0-9])(?:[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}|ngày\s+[0-9]{1,2}\s+tháng\s+[0-9]{1,2}\s+năm\s+[0-9]{4})(?![0-9])/giu;
-const DOCUMENT_NUMBER_RE = /(?<![0-9])[0-9]+\/20[0-9]{2}\/\p{L}/gu;
+const DOCUMENT_NUMBER_RE =
+  /(?<![0-9])[0-9]+\s*\/\s*(?:20[0-9]{2}(?:\s*\/\s*|-)\p{L}|[\p{L}\p{N}-]*\p{L}[\p{L}\p{N}-]*\s*\/\s*20[0-9]{2}(?![0-9]))/gu;
 const STANDALONE_YEAR_RE = /(?<![0-9])20[0-9]{2}(?![0-9])/gu;
 const YEAR_ANCHOR_RE = /\b(?:tran|ngan sach|nam tai chinh|cho nam|ceiling|budget|fiscal year)\b/u;
 const SIGN_HEAD_RE = /^\s*(?:[a-z]+\s+){0,4}[a-z]+,\s*ngay\b/u;
