@@ -104,6 +104,27 @@ describe('invoice INV-90 rule 5 R3 single converted value (VD-U4)', () => {
     expect(mapped.signConflict).toBeUndefined();
   });
 
+  it.each([
+    ['số lượng in ở hai dòng', 'Số ghế 3', 'Figma 3 (100.000) (300.000)', '3', '100.000', '300.000'],
+    ['số thứ tự đầu dòng in lại nơi khác', 'Trang 7', '7 Figma 1 (850.000) (850.000)', '1', '850.000', '850.000'],
+    [
+      'ký hiệu tiền cách số quá 64 ký tự',
+      `Ref $${' '.repeat(70)}5`,
+      'Figma 1 (850.000) (850.000)',
+      '1',
+      '850.000',
+      '850.000',
+    ],
+  ])('A5 keeps a zero-tax refund negative: %s', (_label, extra, row, qty, price, amount) => {
+    const mapped = read(
+      ['Đơn vị tiền: VND', extra, row, 'Thuế 0', `Tổng cộng (${amount})`],
+      { currency: 'VND', subtotal: amount, taxTotal: '0', total: amount },
+      [['Figma', qty, price, amount]],
+    );
+    expect(mapped.fields.total).toEqual(ok(`-${amount.replaceAll('.', '')}`));
+    expect(mapped.signConflict).toBeUndefined();
+  });
+
   it('VD-U4e ignores "Ngày 10 tháng 11 năm 2026" on a real refund with 10% tax', () => {
     const mapped = read(
       [

@@ -6,11 +6,11 @@ import type { MoneyText, RepairMarks } from './invoice-repair.types';
 import { currencyCodes, currencySymbols } from './invoice-source-format.policy';
 
 const PAREN_GROUP_RE = /\([^()]*\)/gu;
-const PCT_RE = /(?<!\d)\d+(?:[.,]\d+)?\s*%/gu;
+const PCT_RE = /\d+(?:[.,]\d+)?\s*%/gu;
 const DATE_RE = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/gu;
 const VI_DATE_RE = /ngày\s+\d{1,2}\s+tháng\s+\d{1,2}(?:\s+năm\s+\d{4})?/giu;
 const LINE_SEQUENCE_RE = /^\s*\d{1,3}(?=\s+\p{L})/u;
-const MONEY_NUM_SHAPE_RE = /\d{1,3}(?:[.,]\d{3})+|(?<!\d)\d+[.,]\d{2}(?!\d)/u;
+const MONEY_NUM_SHAPE_RE = /\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{2}(?!\d)/u;
 const RAW_MONEY_NUM_RE = /\d+(?:[.,]\d+)*/gu;
 const LEFT_CURRENCY_SYMBOL_RE = /(?:[$€£₫¥]|(?<!\p{L})(?:vnđ|vnd|đ))\s*$/iu;
 const RIGHT_CURRENCY_SYMBOL_RE = /^\s*(?:[$€£₫¥]|(?:vnđ|vnd|đ)(?!\p{L}))/iu;
