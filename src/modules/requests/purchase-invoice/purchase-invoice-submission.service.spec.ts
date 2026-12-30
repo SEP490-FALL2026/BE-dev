@@ -35,31 +35,38 @@ describe('PurchaseInvoiceSubmissionService.resubmit', () => {
       {} as never,
     );
 
-    return { service, resubmittedAs };
+    const sellerNames = { get: () => ({ sellerNameOf: jest.fn(() => Promise.resolve(null)) }) } as never;
+    return { service, resubmittedAs, sellerNames };
   }
 
   it('asks whether the returned invoice was already submitted again through the transaction of the call, not through the pool', async () => {
-    const { service, resubmittedAs } = build({ resubmitted: true });
+    const { service, resubmittedAs, sellerNames } = build({ resubmitted: true });
 
-    await expect(service.resubmit(actor, 'inv-1', {} as never)).rejects.toThrow(PurchaseInvoiceRefusedError);
+    await expect(service.resubmit(actor, 'inv-1', {} as never, sellerNames)).rejects.toThrow(
+      PurchaseInvoiceRefusedError,
+    );
 
     expect(resubmittedAs).toHaveBeenCalledWith(['inv-1'], tx);
   });
 
   it('asks who may submit the invoice again before it looks at its state: another IT Admin is told NOT_RESPONSIBLE, not NOT_RETURNED (QĐ-118f, Owner 28/11/2026)', async () => {
-    const { service } = build({
+    const { service, sellerNames } = build({
       resubmitted: false,
       state: 'SUBMITTED',
       refuse: new PurchaseInvoiceRefusedError('NOT_RESPONSIBLE'),
     });
 
-    await expect(service.resubmit(actor, 'inv-1', {} as never)).rejects.toMatchObject({ reason: 'NOT_RESPONSIBLE' });
+    await expect(service.resubmit(actor, 'inv-1', {} as never, sellerNames)).rejects.toMatchObject({
+      reason: 'NOT_RESPONSIBLE',
+    });
   });
 
   it('is told NOT_RETURNED by the one allowed to submit it again when the invoice was not returned', async () => {
-    const { service } = build({ resubmitted: false, state: 'SUBMITTED' });
+    const { service, sellerNames } = build({ resubmitted: false, state: 'SUBMITTED' });
 
-    await expect(service.resubmit(actor, 'inv-1', {} as never)).rejects.toMatchObject({ reason: 'NOT_RETURNED' });
+    await expect(service.resubmit(actor, 'inv-1', {} as never, sellerNames)).rejects.toMatchObject({
+      reason: 'NOT_RETURNED',
+    });
   });
 });
 
@@ -145,7 +152,8 @@ describe('PurchaseInvoiceSubmissionService.submit (HĐ-2 invoice task reconcile)
       paymentSource: 'COMPANY',
       link: { subscriptionId: 'sub-1' },
     } as never;
-    return { service, row, input, invoices };
+    const sellerNames = { get: () => ({ sellerNameOf: jest.fn(() => Promise.resolve(null)) }) } as never;
+    return { service, row, input, invoices, sellerNames };
   }
 
   const constraint = (name: string) => ({
@@ -169,7 +177,7 @@ describe('PurchaseInvoiceSubmissionService.submit (HĐ-2 invoice task reconcile)
       'SEAT_PURCHASE_INVOICED',
     ],
   ] as const)('classifies a unique violation from %j for submit and resubmit', async (meta, reason) => {
-    const { service, invoices, input } = buildSubmit(jest.fn());
+    const { service, invoices, input, sellerNames } = buildSubmit(jest.fn());
     invoices.insert.mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('duplicate', {
         code: 'P2002',
@@ -177,14 +185,14 @@ describe('PurchaseInvoiceSubmissionService.submit (HĐ-2 invoice task reconcile)
         meta,
       }),
     );
-    await expect(service.submit(actor, input)).rejects.toMatchObject({ reason });
-    await expect(service.resubmit(actor, 'inv-old', input)).rejects.toMatchObject({ reason });
+    await expect(service.submit(actor, input, sellerNames)).rejects.toMatchObject({ reason });
+    await expect(service.resubmit(actor, 'inv-old', input, sellerNames)).rejects.toMatchObject({ reason });
   });
 
   it('calls afterInvoiceChanged with tx on submit and resubmit, and propagates errors (F-2)', async () => {
     const afterInvoiceChanged = jest.fn(() => Promise.resolve());
-    const { service, row, input } = buildSubmit(afterInvoiceChanged);
-    await service.submit(actor, input);
+    const { service, row, input, sellerNames } = buildSubmit(afterInvoiceChanged);
+    await service.submit(actor, input, sellerNames);
     expect(afterInvoiceChanged).toHaveBeenCalledTimes(1);
     expect(afterInvoiceChanged).toHaveBeenCalledWith(tx, row, actor);
 
@@ -195,12 +203,12 @@ describe('PurchaseInvoiceSubmissionService.submit (HĐ-2 invoice task reconcile)
       quantity: 1,
       paymentSource: 'COMPANY',
     };
-    await service.resubmit(actor, 'inv-old', resubmitBody as never);
+    await service.resubmit(actor, 'inv-old', resubmitBody as never, sellerNames);
     expect(afterInvoiceChanged).toHaveBeenCalledTimes(2);
     expect(afterInvoiceChanged).toHaveBeenLastCalledWith(tx, row, actor);
 
     const failing = jest.fn(() => Promise.reject(new Error('reconcile failed')));
     const bad = buildSubmit(failing);
-    await expect(bad.service.submit(actor, bad.input)).rejects.toThrow('reconcile failed');
+    await expect(bad.service.submit(actor, bad.input, bad.sellerNames)).rejects.toThrow('reconcile failed');
   });
 });

@@ -37,6 +37,7 @@ import { InvoiceReadingService } from './invoice-reading/invoice-reading.service
 import { InvoicePrefillService } from './invoice-reading/prefill/invoice-prefill.service';
 import { InvoiceReconciliationService } from './invoice-reconciliation/invoice-reconciliation.service';
 import { InvoiceReconciliationSnapshotListener } from './invoice-reconciliation/invoice-reconciliation-snapshot.listener';
+import { InvoiceSellerNameListener } from './invoice-reconciliation/invoice-seller-name.listener';
 import { InvocationContentQueryService } from './invocation-content/invocation-content-query.service';
 import { AiInvocationContentRepo } from './invocation/invocation-content.repo';
 import { AiInvocationHistoryStore } from './invocation/invocation-history-store.types';
@@ -78,6 +79,7 @@ import { InvoiceReadingRepo } from './invocation/invoice-reading.repo';
     InvocationContentQueryService,
     InvoiceReconciliationService,
     InvoiceReconciliationSnapshotListener,
+    InvoiceSellerNameListener,
     AnalysisClock,
     AnalysisInvocationService,
     AnalysisRunService,

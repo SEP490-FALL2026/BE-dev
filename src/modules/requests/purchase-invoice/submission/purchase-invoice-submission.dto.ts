@@ -3,10 +3,11 @@ import { createZodDto } from '../../../../infrastructure/http/dto/zod-dto';
 import { invoiceFields, PURCHASE_INVOICE_DOCUMENTS_MAX, PURCHASE_INVOICE_LINES_MAX } from '../purchase-invoice.dto';
 
 const documentIds = z.array(z.uuid()).min(1).max(PURCHASE_INVOICE_DOCUMENTS_MAX);
+const previewDocumentIds = z.array(z.uuid()).max(PURCHASE_INVOICE_DOCUMENTS_MAX).optional();
 
 function pair<Shape extends z.ZodRawShape, Fields extends z.ZodRawShape>(linkShape: Shape, fields: Fields) {
   return {
-    preview: z.strictObject({ ...linkShape, ...fields }),
+    preview: z.strictObject({ ...linkShape, ...fields, documentIds: previewDocumentIds }),
     submit: z.strictObject({ ...linkShape, ...fields, documentIds }),
   };
 }

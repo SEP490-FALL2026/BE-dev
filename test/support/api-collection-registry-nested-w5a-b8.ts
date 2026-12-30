@@ -20,8 +20,9 @@ export const NESTED_ARRAYS_W5A_B8: readonly NestedArrayEntry[] = [
     findings: [],
     owner: 'api-list-detail-contract-remediation',
     businessMaximum: {
-      maxItems: 3,
-      source: 'The flags schema in invoice-reconciliation.dto.ts enforces max(3).',
+      maxItems: 4,
+      source:
+        'The flags schema in requests-invoice-reconciliation.types.ts enforces max(PURCHASE_INVOICE_FLAGS.length).',
     },
     rationale: 'The Finance view carries the existing invoice flags.',
     removeWhen: 'Review when the purchase invoice flags change.',
@@ -45,7 +46,7 @@ export const W5A_B8_REGISTRY_EVENTS: readonly RegistryEvent[] = [
     key: 'purchaseInvoiceReconciliationGet#reconciliation.flags',
     change: 'added',
     to: 'bounded',
-    bound: 'max(3)',
+    bound: 'PURCHASE_INVOICE_FLAGS',
     finding: 'LD-14',
     item: 'api-list-detail-contract-remediation',
     date: '2026-11-30',

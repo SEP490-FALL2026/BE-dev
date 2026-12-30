@@ -226,10 +226,9 @@ describe('the routes of purchase invoices (e2e, no database)', () => {
     }
   });
 
-  it('refuses a preview that carries files, and a resubmission that names a link field, with 422', async () => {
+  it('refuses a preview with more than 20 files, and a resubmission that names a link field, with 422', async () => {
     for (const [url, body] of [
-      [`${URL}/request/preview`, submission()],
-      [`${URL}/subscription/preview`, { ...subscriptionPreview(), documentIds: [FILE] }],
+      [`${URL}/request/preview`, { ...submission(), documentIds: Array.from({ length: 21 }, () => FILE) }],
       [`${URL}/${ID}/resubmission`, submission()],
     ] as const) {
       const response = await request(app.getHttpServer())

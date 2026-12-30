@@ -53,11 +53,11 @@ function unprocessable(
     VALIDATION_EXAMPLE,
     ...BASE_422_REST,
     ...extras,
-    ...(forSubmit ? [EXAMPLES.DOCUMENT_INVALID] : []),
+    EXAMPLES.DOCUMENT_INVALID,
   ];
   const suffix = forSubmit
     ? ', or a file is not a finished purchase document of the caller (PURCHASE_INVOICE.DOCUMENT_INVALID)'
-    : '';
+    : ', or an optional preview file is not a finished purchase document of the caller (PURCHASE_INVOICE.DOCUMENT_INVALID)';
   return { status: HttpStatus.UNPROCESSABLE_ENTITY, description: `${BASE_422_TEXT}${extraText}${suffix}.`, examples };
 }
 

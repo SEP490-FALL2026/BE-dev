@@ -43,6 +43,7 @@ import { InvoiceSourceUnavailable } from './invoice-reading.errors';
 import { subscriptionOf } from './invoice-reading.types';
 import { emptyInvoice, mapInvoice, spanToValue, type MappedInvoice } from './invoice-span.policy';
 import { printsEnglishMoney } from './repair/invoice-repair.policy';
+import { sellerNameField } from './seller-name/invoice-seller-name.policy';
 
 const EN_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?(?!\d|[.,]\d)/u;
 const VI_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?(?!\d|[.,]\d)/u;
@@ -116,10 +117,14 @@ function completedReading(
 ): InvoiceCallResult {
   const textSource: InvoiceTextSource = response.textSource === 'OCR' ? 'OCR' : 'PDF_TEXT';
   const parsed = response.parseStatus === 'OK' ? response.parsed : null;
+  const fields = parsed ? mapInvoice(parsed, locale, businessDate, textSource) : emptyInvoice();
+  if (parsed) {
+    fields.fields.sellerName = sellerNameField(parsed.header.sellerName, parsed.sourceText, textSource);
+  }
   return {
     state: 'COMPLETED',
     textSource,
-    fields: parsed ? mapInvoice(parsed, locale, businessDate, textSource) : emptyInvoice(),
+    fields,
     outcome: {
       status: parsed ? 'COMPLETED' : 'NO_VALID_OUTPUT',
       errorCode: parsed ? null : 'AI.OUTPUT_INVALID',

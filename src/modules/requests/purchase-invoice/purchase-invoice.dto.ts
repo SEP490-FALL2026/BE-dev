@@ -2,18 +2,19 @@ import { z } from 'zod';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
+import { PURCHASE_INVOICE_FLAGS } from '../public/requests-invoice-reconciliation.types';
 
 /** The most files that come with one purchase invoice (`D9`). */
 export const PURCHASE_INVOICE_DOCUMENTS_MAX = 20;
 /** The most subscription lines covered by one split period invoice. */
 export const PURCHASE_INVOICE_LINES_MAX = 20;
-/** The most marks laid on one invoice: over what was approved, outside the term, or missing expected pool amount. */
-export const PURCHASE_INVOICE_FLAGS_MAX = 3;
+/** The most marks laid on one invoice: over what was approved, outside the term, missing expected pool amount, or seller name differs. */
+export const PURCHASE_INVOICE_FLAGS_MAX = PURCHASE_INVOICE_FLAGS.length;
 
 const label = z.enum(['NEW_PURCHASE', 'PERIOD', 'RENEWAL', 'SEAT_PURCHASE']);
 const state = z.enum(['SUBMITTED', 'CONFIRMED', 'RETURNED']);
 const matchResult = z.enum(['MATCHED', 'PRICE_QUANTITY_EXCEPTION']);
-const flag = z.enum(['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPECTED_AMOUNT']);
+const flag = z.enum(PURCHASE_INVOICE_FLAGS);
 const paymentSource = z.enum(['COMPANY_CARD', 'IT_ADVANCE']);
 
 /** An amount in dong, as typed: what the card took out of the company, fees and exchange loss included. */
@@ -102,7 +103,7 @@ const planView = z.strictObject({
   matchResult,
   flags: z.array(flag).max(PURCHASE_INVOICE_FLAGS_MAX).meta({
     description:
-      'Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT.',
+      'Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT, SELLER_NAME_DIFFERS.',
   }),
 });
 
@@ -157,6 +158,9 @@ const detailSchema = summarySchema.extend({
   provisioningTaskId: z.uuid().nullable(),
   seatPurchaseId: z.uuid().nullable(),
   licenseLotId: z.uuid().nullable(),
+  sellerName: z.string().nullable().meta({
+    description: 'Verified seller name read from the selected invoice file at submission time; null when unavailable.',
+  }),
   unitPriceOriginal: moneyView.nullable(),
   deductibleTax: moneyView,
   nonDeductibleTax: moneyView,
@@ -226,6 +230,9 @@ const missingPeriodSchema = z.strictObject({
 const previewSchema = planView.extend({
   chargedCostCenter: z.strictObject({ id: z.uuid() }).nullable(),
   commitment: z.strictObject({ id: z.uuid(), remaining: moneyView }).nullable(),
+  sellerName: z.string().nullable().meta({
+    description: 'Verified seller name read from the selected invoice file during preview; null when unavailable.',
+  }),
 });
 
 const pagination = z.strictObject({
@@ -265,6 +272,7 @@ export interface PurchaseInvoiceLinkInput {
 
 export type PurchaseInvoiceFormInput = Omit<z.infer<typeof purchaseInvoiceResubmitSchema>, 'documentIds'> & {
   link: PurchaseInvoiceLinkInput;
+  documentIds?: string[];
 };
 
 export type PurchaseInvoiceSubmitInput = PurchaseInvoiceFormInput & {

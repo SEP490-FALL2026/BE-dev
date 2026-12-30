@@ -50,7 +50,7 @@ flowchart BT
   ai_assist -->|8| operating_parameters
   ai_assist -->|2| optimization
   ai_assist -->|4| organization
-  ai_assist -->|13| requests
+  ai_assist -->|14| requests
   budgets -->|34| audit
   budgets -->|40| catalog
   budgets -->|3| finance
