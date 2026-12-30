@@ -74,7 +74,11 @@ export class SettledNextYearRepo {
     });
   }
 
-  async holdsForYear(tx: DbTx, organizationId: string, year: number): Promise<NewSeatHold[]> {
+  async holdsForYear(
+    tx: DbTx,
+    organizationId: string,
+    year: number,
+  ): Promise<Array<NewSeatHold & { cancelledLine: boolean }>> {
     const rows = await tx.yearStartSeatHold.findMany({
       where: { budgetYear: year, beneficiary: { request: { organizationId } } },
       select: {
@@ -85,10 +89,12 @@ export class SettledNextYearRepo {
         monthlyMinor: true,
         extraMonths: true,
         grantedOn: true,
+        beneficiary: { select: { line: { select: { state: true } } } },
       },
     });
-    return rows.map(({ grantedOn, ...row }) => ({
+    return rows.map(({ grantedOn, beneficiary, ...row }) => ({
       ...row,
+      cancelledLine: beneficiary.line?.state === 'CANCELLED' || beneficiary.line?.state === 'WITHDRAWN',
       grantedOn: grantedOn === null ? null : fromDateColumn(grantedOn),
     }));
   }

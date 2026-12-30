@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { addDays, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogPricingApi } from '../../catalog/public/catalog-pricing.api';
+import { AssignmentChainRepo } from '../seat-history/assignment-chain.repo';
 import { AssignmentRequestTermRepo } from '../seat-history/assignment-request-term.repo';
 import { AssignmentSeatMonthRepo } from '../seat-history/assignment-seat-month.repo';
 import { SubscriptionLineTargetRepo } from '../subscription-renewal/lines/subscription-line-target.repo';
@@ -27,11 +28,22 @@ export class LicensingSeatMonthApi {
     private readonly renewals: SubscriptionRenewalRepo,
     private readonly lineTargets: SubscriptionLineTargetRepo,
     private readonly requestTerms: AssignmentRequestTermRepo,
+    private readonly chains: AssignmentChainRepo,
   ) {}
 
-  /** Terms of the original grant assignments, including rights already closed or carried to another period. */
+  /** Original grant days and the recorded term of the final assignment of each contiguous carry. */
   listSeatTermsOfRequests(requestIds: readonly string[], tx?: DbTx): Promise<SeatTermOfRequest[]> {
     return this.requestTerms.ofRequests(requestIds, tx);
+  }
+
+  /** The end dates of the last assignment of each contiguous subscription renewal chain. */
+  renewalCarryTailDatesOf(assignmentIds: readonly string[], tx?: DbTx) {
+    return this.chains.renewalCarryTailDatesOf(assignmentIds, tx);
+  }
+
+  /** Reads grant beneficiaries whose revocation was completed, along any continuation for the same holder. */
+  revokedGrantBeneficiaries(requestIds: readonly string[], tx?: DbTx) {
+    return this.requestTerms.revokedGrantBeneficiaries(requestIds, tx);
   }
 
   /** The grant or renewal that made this record, using the same chain as seat-month accounting. */

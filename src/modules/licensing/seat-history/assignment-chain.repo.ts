@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../generated/prisma/client';
 import type { BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AssignmentSource } from '../public/licensing.types';
+import { renewalCarryTails } from './renewal-carry-chain.repo';
 
 export interface RenewalChainRow {
   assignmentId: string;
@@ -121,6 +123,21 @@ export class AssignmentChainRepo {
       SELECT "id"::text AS id FROM chain ORDER BY depth`;
 
     return rows.map((row) => row.id);
+  }
+
+  async renewalCarryTailDatesOf(
+    assignmentIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<Map<string, { heldUntil: BusinessDate | null; expectedEndOn: BusinessDate | null }>> {
+    if (assignmentIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).$queryRaw<
+      { assignmentId: string; heldUntil: BusinessDate | null; expectedEndOn: BusinessDate | null }[]
+    >`
+      SELECT root_id::text AS "assignmentId", valid_until::text AS "heldUntil",
+             expected_end_date::text AS "expectedEndOn"
+        FROM (${renewalCarryTails(Prisma.sql`${[...assignmentIds]}::uuid[]`)}) tail
+    `;
+    return new Map(rows.map(({ assignmentId, ...dates }) => [assignmentId, dates]));
   }
 
   /** A right and its contiguous renewal predecessors for the same holder and plan, newest first. */
