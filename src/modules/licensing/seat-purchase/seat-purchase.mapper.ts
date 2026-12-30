@@ -1,12 +1,28 @@
 import type { BusinessDate } from '../../../core/business-date';
 import { DONG, formatAmount } from '../../../core/money/money';
+import { retryOnceOnDeadlock } from '../../../infrastructure/database/retry-once-on-deadlock';
+import { TransientDatabaseError } from '../../../infrastructure/database/transaction-runner';
 import {
   seatPurchaseNetExpectedAmount,
   type SeatChangeRecord,
   type SeatPurchaseRecord,
 } from '../../catalog/public/seat-ledger.api';
+import { ForwardPeriodsMovedError } from '../public/licensing.errors';
 import { grantBatchItemKey, type GrantBatchItem, type GrantBatchTask } from '../provisioning/provisioning-task.types';
 import type { SeatPurchaseWire } from './seat-purchase.dto';
+
+/** Retries once on deadlock (40P01) and up to 3 times on ForwardPeriodsMovedError (`SPEC M2 / M6`). */
+export const retryPurchaseTx = <T>(run: () => Promise<T>): Promise<T> =>
+  retryOnceOnDeadlock(async () => {
+    for (let retries = 0; ; retries += 1) {
+      try {
+        return await run();
+      } catch (error) {
+        if (!(error instanceof ForwardPeriodsMovedError)) throw error;
+        if (retries === 3) throw new TransientDatabaseError(undefined, error);
+      }
+    }
+  });
 
 export const pairKey = (requestId: string, beneficiaryEmployeeId: string): string =>
   `${requestId}:${beneficiaryEmployeeId}`;

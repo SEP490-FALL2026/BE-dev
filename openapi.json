@@ -56058,6 +56058,18 @@
                         "requestId": "req_example"
                       }
                     }
+                  },
+                  "PROVISIONING.SWITCH_SOURCE_CHANGED": {
+                    "summary": "The old seat or new plan changed after opening, so the in-place switch cannot complete; close this task. See error details.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.SWITCH_SOURCE_CHANGED",
+                        "message": "The old seat or new plan changed after opening, so the in-place switch cannot complete; close this task. See error details.",
+                        "details": { "sourceAssignmentId": "<assignment-id>", "reason": "NEXT_PERIOD_RECORDED" },
+                        "requestId": "req_example"
+                      }
+                    }
                   }
                 }
               }
@@ -56106,7 +56118,7 @@
             }
           },
           "422": {
-            "description": "Validation failed, effective date falls in a closed month, items are not pending, tier-step requires one item, revocation reason is missing, or grant opening was refused.",
+            "description": "Validation failed, effective date falls in a closed month, items are not pending, tier-step requires one item, replaced line does not match, revocation reason is missing, or grant opening was refused.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -56156,6 +56168,17 @@
                       "error": {
                         "code": "SEAT_PURCHASE.TIER_STEP_ONE_ITEM",
                         "message": "A tier-step purchase must reference exactly one pending request item.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SEAT_PURCHASE.REPLACEMENT_NOT_MATCHING": {
+                    "summary": "The replaced line does not match a lower-priced seat currently held by the beneficiary on this subscription.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SEAT_PURCHASE.REPLACEMENT_NOT_MATCHING",
+                        "message": "The replaced line does not match a lower-priced seat currently held by the beneficiary on this subscription.",
                         "requestId": "req_example"
                       }
                     }

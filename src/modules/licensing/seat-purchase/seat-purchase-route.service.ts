@@ -1,15 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
-import { retryOnceOnDeadlock } from '../../../infrastructure/database/retry-once-on-deadlock';
-import {
-  TransactionRunner,
-  TransientDatabaseError,
-  type DbTx,
-} from '../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import {
   SeatLedgerApi,
-  SeatLedgerBelowOccupancyError,
   SeatPurchaseItemNotPendingError,
   SeatPurchaseLineNotFoundError,
   SeatPurchaseStockAvailableError,
@@ -23,7 +17,7 @@ import {
 } from '../../catalog/public/seat-ledger.api';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { ForwardPeriodsMovedError, ProvisioningSubscriptionError } from '../public/licensing.errors';
+import { ProvisioningSubscriptionError } from '../public/licensing.errors';
 import { ProvisioningGrantBatchService } from '../provisioning/provisioning-grant-batch.service';
 import { grantBatchItemKey, type GrantBatchItem } from '../provisioning/provisioning-task.types';
 import { ProvisioningTaskRepo } from '../provisioning/provisioning-task.repo';
@@ -31,13 +25,7 @@ import { GrantRequestGateHook } from '../public/licensing.extension-points';
 import { PurchaseReasonRequiredError } from '../shared-pool/shared-pool.errors';
 import { SharedPoolService } from '../shared-pool/shared-pool.service';
 import type { SeatPurchaseBody, SeatPurchaseWire } from './seat-purchase.dto';
-import {
-  computeSwitchExpectedMinor,
-  indexOpenTasks,
-  isOpenItemValid,
-  pairKey,
-  toSeatPurchaseWire,
-} from './seat-purchase.mapper';
+import { indexOpenTasks, isOpenItemValid, pairKey, retryPurchaseTx, toSeatPurchaseWire } from './seat-purchase.mapper';
 
 type PurchaseContext = NonNullable<Awaited<ReturnType<SeatLedgerApi['findWithPurchaseContext']>>>;
 type LockedLine = NonNullable<Awaited<ReturnType<SeatLedgerApi['lockPeriodAndLine']>>>;
@@ -83,21 +71,6 @@ export class SeatPurchaseRouteService {
     });
     const now = new Date();
     const today = await this.organizationReads.businessToday(now);
-    if (input.replacesFromLineId !== undefined) {
-      const replacesFromLineId = input.replacesFromLineId;
-      return this.runner.run((tx) => this.purchaseWithSwitch(tx, actor, lineId, replacesFromLineId, input, now, today));
-    }
-
-    return retryOnceOnDeadlock(() => this.purchaseSingleLineWithRetry(actor, lineId, input, now, today));
-  }
-
-  private async purchaseSingleLineWithRetry(
-    actor: AuthenticatedPrincipal,
-    lineId: string,
-    input: SeatPurchaseBody,
-    now: Date,
-    today: BusinessDate,
-  ): Promise<SeatPurchaseWire> {
     const context = await this.seatLedger.findWithPurchaseContext(lineId);
     if (!context) throw new SeatPurchaseLineNotFoundError();
     await this.batch.authorize(undefined, actor, input.items, now);
@@ -109,26 +82,21 @@ export class SeatPurchaseRouteService {
       today,
     );
 
-    for (let retries = 0; ; retries += 1) {
-      try {
-        return await this.runner.run((tx) =>
-          this.purchaseSingleLineInTx(tx, actor, {
-            lineId,
-            context,
-            input,
-            now,
-            today,
-            openTaskItems,
-            waitingItems,
-            planned,
-            planRefused,
-          }),
-        );
-      } catch (error) {
-        if (!(error instanceof ForwardPeriodsMovedError)) throw error;
-        if (retries === 3) throw new TransientDatabaseError(undefined, error);
-      }
-    }
+    return retryPurchaseTx(() =>
+      this.runner.run((tx) =>
+        this.purchaseSingleLineInTx(tx, actor, {
+          lineId,
+          context,
+          input,
+          now,
+          today,
+          openTaskItems,
+          waitingItems,
+          planned,
+          planRefused,
+        }),
+      ),
+    );
   }
 
   private async purchaseSingleLineInTx(
@@ -377,64 +345,6 @@ export class SeatPurchaseRouteService {
     return toSeatPurchaseWire(purchase, [change], expectedMinor, []);
   }
 
-  private async purchaseWithSwitch(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    newLineId: string,
-    oldLineId: string,
-    input: SeatPurchaseBody,
-    now: Date,
-    today: BusinessDate,
-  ): Promise<SeatPurchaseWire> {
-    const [newContext, oldContext] = [
-      await this.seatLedger.findWithPurchaseContext(newLineId, tx),
-      await this.seatLedger.findWithPurchaseContext(oldLineId, tx),
-    ];
-    if (!newContext || !oldContext || newContext.period.organizationId !== oldContext.period.organizationId) {
-      throw new SeatPurchaseLineNotFoundError();
-    }
-    const lockedLines = await this.seatLedger.lockPeriodsAndLines(
-      tx,
-      [newContext.period.id, oldContext.period.id],
-      [newLineId, oldLineId],
-    );
-    const lockedNew = lockedLines.find((l) => l.id === newLineId);
-    const lockedOld = lockedLines.find((l) => l.id === oldLineId);
-    if (!lockedNew || !lockedOld) throw new SeatPurchaseLineNotFoundError();
-
-    await this.validateSwitchPurchase(tx, actor, { newContext, oldContext, lockedNew, lockedOld, input, now, today });
-
-    const evidenceDocumentIds = await this.attachEvidence(tx, actor, lockedNew.id, input, now);
-    const reduced = await this.seatLedger.recordVendor(tx, lockedOld, {
-      delta: -1,
-      effectiveOn: input.purchasedOn,
-      note: `Switched seat to line ${lockedNew.id}`,
-      actor,
-      alreadyLocked: true,
-      checkClosedMonth: false,
-      today,
-    });
-    const item = input.items[0];
-    const bought = await this.seatLedger.buyForItems(
-      tx,
-      lockedNew,
-      [{ requestId: item.requestId, beneficiaryEmployeeId: item.beneficiaryEmployeeId }],
-      input.purchasedOn,
-      { actor, alreadyLocked: true, checkClosedMonth: false, today, evidenceDocumentIds },
-    );
-    await this.notifyBought(tx, actor, newContext, lockedNew.id, bought.purchase);
-
-    const expectedMinor = computeSwitchExpectedMinor(
-      oldContext.period,
-      newContext.period,
-      lockedOld.monthlyUnitPriceMinor,
-      lockedNew.monthlyUnitPriceMinor,
-      input.purchasedOn,
-    );
-
-    return toSeatPurchaseWire(bought.purchase, [reduced.change, ...bought.changes], expectedMinor, []);
-  }
-
   private attachEvidence(tx: DbTx, actor: AuthenticatedPrincipal, lineId: string, input: SeatPurchaseBody, now: Date) {
     return this.catalog.attachRequiredEvidence(tx, actor, {
       owner: { kind: 'SUBSCRIPTION_LINE', id: lineId },
@@ -442,54 +352,6 @@ export class SeatPurchaseRouteService {
       documentIds: input.evidenceDocumentIds,
       now,
     });
-  }
-
-  private async validateSwitchPurchase(
-    tx: DbTx,
-    actor: AuthenticatedPrincipal,
-    params: {
-      newContext: PurchaseContext;
-      oldContext: PurchaseContext;
-      lockedNew: LockedLine;
-      lockedOld: LockedLine;
-      input: SeatPurchaseBody;
-      now: Date;
-      today: BusinessDate;
-    },
-  ): Promise<void> {
-    const { newContext, oldContext, lockedNew, lockedOld, input, now, today } = params;
-    await this.batch.authorize(tx, actor, input.items, now);
-    for (const [line, ctx] of [
-      [lockedNew, newContext],
-      [lockedOld, oldContext],
-    ] as const) {
-      assertLinePurchasableForPurchase({
-        line,
-        period: ctx.period,
-        provisioningType: ctx.plan.provisioningType,
-        purchasedOn: input.purchasedOn,
-      });
-      assertPurchaseDateWithinBounds({
-        purchasedOn: input.purchasedOn,
-        today,
-        periodStartDate: ctx.period.startDate,
-      });
-    }
-    await this.assertSingleLineItems(tx, {
-      allItems: input.items,
-      openTaskItems: input.items,
-      waitingItems: [],
-      planId: newContext.plan.id,
-      refused: [],
-    });
-    await this.verifyStock(
-      tx,
-      { planId: newContext.plan.id, subscriptionId: newContext.period.id, day: input.purchasedOn },
-      1,
-    );
-    const oldStock = await this.sharedPool.stockOf(tx, oldContext.plan.id, input.purchasedOn, 'K2');
-    const oldFree = oldStock.freeBySubscription.get(oldContext.period.id);
-    if (oldFree !== undefined && oldFree < 1) throw new SeatLedgerBelowOccupancyError();
   }
 
   private notifyBought(

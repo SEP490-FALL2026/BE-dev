@@ -68,6 +68,7 @@ export interface SeatPurchaseItemInput {
 
 export interface BuyForItemsOptions {
   evidenceDocumentIds?: readonly string[];
+  replacesLineId?: string | null;
   actor: AuthenticatedPrincipal;
   alreadyLocked?: boolean;
   /** True by default for manual purchases; false for system renewal-carry purchases. */

@@ -17,9 +17,11 @@ import {
 } from '../../../src/modules/catalog/subscription-line/subscription-line.errors';
 import {
   SeatPurchaseLineNotFoundError,
+  SeatPurchaseReplacementNotMatchingError,
   SeatPurchaseTierStepOneItemError,
 } from '../../../src/modules/catalog/public/seat-ledger.api';
 import { SeatPurchaseRouteService } from '../../../src/modules/licensing/seat-purchase/seat-purchase-route.service';
+import { SeatUpgradeService } from '../../../src/modules/licensing/seat-purchase/upgrade/seat-upgrade.service';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
@@ -43,12 +45,16 @@ describe('Subscription line seats HTTP contract (W3-19)', () => {
   const purchaseSvc = {
     purchase: jest.fn(),
   };
+  const upgradeSvc = {
+    upgrade: jest.fn(),
+  };
 
   beforeAll(async () => {
     app = await createHttpContractApp({
       overrides: [
         { token: SubscriptionLineCorrectionService, useValue: correctionSvc },
         { token: SeatPurchaseRouteService, useValue: purchaseSvc },
+        { token: SeatUpgradeService, useValue: upgradeSvc },
       ],
     });
   });
@@ -228,7 +234,7 @@ describe('Subscription line seats HTTP contract (W3-19)', () => {
         .expect(201);
       expect(bodyOf(tierRes).data).toMatchObject({ quantity: 50, expectedAmount: { amount: '55000000' } });
 
-      purchaseSvc.purchase.mockResolvedValueOnce({
+      upgradeSvc.upgrade.mockResolvedValueOnce({
         id: PUR_ID,
         code: 'MUA-000003',
         quantity: 1,
@@ -262,7 +268,19 @@ describe('Subscription line seats HTTP contract (W3-19)', () => {
         .expect(422);
       expect(bodyOf(oneItem).error.code).toBe('SEAT_PURCHASE.TIER_STEP_ONE_ITEM');
 
-      purchaseSvc.purchase.mockRejectedValueOnce(new SeatLedgerBelowOccupancyError());
+      upgradeSvc.upgrade.mockRejectedValueOnce(new SeatPurchaseReplacementNotMatchingError());
+      const mismatch = await request(app.getHttpServer())
+        .post(`/api/v1/subscription-lines/${LINE_ID}/purchases`)
+        .set('Authorization', itAuth)
+        .send({
+          purchasedOn: '2026-11-21',
+          items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
+          replacesFromLineId: LINE_OLD,
+        })
+        .expect(422);
+      expect(bodyOf(mismatch).error.code).toBe('SEAT_PURCHASE.REPLACEMENT_NOT_MATCHING');
+
+      upgradeSvc.upgrade.mockRejectedValueOnce(new SeatLedgerBelowOccupancyError());
       const occ = await request(app.getHttpServer())
         .post(`/api/v1/subscription-lines/${LINE_ID}/purchases`)
         .set('Authorization', itAuth)

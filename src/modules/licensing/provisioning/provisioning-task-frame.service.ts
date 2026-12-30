@@ -74,26 +74,39 @@ export class ProvisioningTaskFrame {
     const organization = await this.requireOrganization();
     const now = new Date();
 
-    return this.runner.run(async (tx) => {
-      if (action.beforeLock) {
-        const probe = await this.repo.find(id, tx);
-        if (probe) await action.beforeLock(tx, probe);
-      }
-      const task = await this.repo.lock(tx, id);
-      if (!task) throw new ProvisioningTaskNotFoundError();
-      const { bySubstitute } = await this.requireActingItAdmin(tx, actor, {
-        beneficiaryEmployeeId: task.assignment.employeeId,
-        taskId: task.id,
-        now,
-      });
-      action.check(task);
-      const mode = await this.selfExecutionMode(actor, task.assignment.employeeId);
-      const done = await action.write({ tx, task, organizationId: organization.id, now });
-      if (done === false) return task;
-      await this.finalizeWork(tx, actor, organization.id, task, done, { mode, bySubstitute, now });
+    return this.runner.run((tx) => this.workIn(tx, actor, id, action, { now, organizationId: organization.id }));
+  }
 
-      return (await this.repo.find(task.id, tx)) ?? task;
+  /** Runs the locked task action inside the caller's transaction (`SPEC M6 §2`). */
+  async workIn(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    id: string,
+    action: {
+      beforeLock: ((tx: DbTx, task: ProvisioningTaskRecord) => Promise<void>) | null;
+      check: (task: ProvisioningTaskRecord) => void;
+      write: (context: TaskWorkContext) => Promise<TaskWrite>;
+    },
+    meta: { now: Date; organizationId: string },
+  ): Promise<ProvisioningTaskRecord> {
+    if (action.beforeLock) {
+      const probe = await this.repo.find(id, tx);
+      if (probe) await action.beforeLock(tx, probe);
+    }
+    const task = await this.repo.lock(tx, id);
+    if (!task) throw new ProvisioningTaskNotFoundError();
+    const { bySubstitute } = await this.requireActingItAdmin(tx, actor, {
+      beneficiaryEmployeeId: task.assignment.employeeId,
+      taskId: task.id,
+      now: meta.now,
     });
+    action.check(task);
+    const mode = await this.selfExecutionMode(actor, task.assignment.employeeId);
+    const done = await action.write({ tx, task, organizationId: meta.organizationId, now: meta.now });
+    if (done === false) return task;
+    await this.finalizeWork(tx, actor, meta.organizationId, task, done, { mode, bySubstitute, now: meta.now });
+
+    return (await this.repo.find(task.id, tx)) ?? task;
   }
 
   private async finalizeWork(

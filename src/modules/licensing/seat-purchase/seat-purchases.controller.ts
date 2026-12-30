@@ -13,9 +13,14 @@ import { RequireRoles } from '../../../infrastructure/security/decorators/access
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { SEAT_PURCHASE_ERROR_EXAMPLES, toSeatPurchaseApiException } from '../../catalog/public/seat-ledger.api';
-import { PROVISIONING_GRANT_EXAMPLES, toProvisioningApiException } from '../provisioning/provisioning.http-errors';
+import {
+  PROVISIONING_ERROR_EXAMPLES,
+  PROVISIONING_GRANT_EXAMPLES,
+  toProvisioningApiException,
+} from '../provisioning/provisioning.http-errors';
 import { SeatPurchaseBodyDto, SeatPurchaseLineParamDto, SeatPurchaseResponseDto } from './seat-purchase.dto';
 import { SeatPurchaseRouteService } from './seat-purchase-route.service';
+import { SeatUpgradeService } from './upgrade/seat-upgrade.service';
 
 const SEAT_PURCHASE_ERROR_RESPONSES: Parameters<typeof ApiErrorResponses> = [
   UNAUTHENTICATED_RESPONSE,
@@ -46,17 +51,19 @@ const SEAT_PURCHASE_ERROR_RESPONSES: Parameters<typeof ApiErrorResponses> = [
       PROVISIONING_GRANT_EXAMPLES.CONFLICT[12],
       PROVISIONING_GRANT_EXAMPLES.CONFLICT[14],
       PROVISIONING_GRANT_EXAMPLES.CONFLICT[15],
+      PROVISIONING_ERROR_EXAMPLES.SWITCH_SOURCE_CHANGED,
     ],
   },
   {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     description:
-      'Validation failed, effective date falls in a closed month, items are not pending, tier-step requires one item, revocation reason is missing, or grant opening was refused.',
+      'Validation failed, effective date falls in a closed month, items are not pending, tier-step requires one item, replaced line does not match, revocation reason is missing, or grant opening was refused.',
     examples: [
       VALIDATION_EXAMPLE,
       SEAT_PURCHASE_ERROR_EXAMPLES.EFFECTIVE_IN_CLOSED_MONTH,
       SEAT_PURCHASE_ERROR_EXAMPLES.ITEM_NOT_PENDING,
       SEAT_PURCHASE_ERROR_EXAMPLES.TIER_STEP_ONE_ITEM,
+      SEAT_PURCHASE_ERROR_EXAMPLES.REPLACEMENT_NOT_MATCHING,
       ...evidenceWriteExamples('SEAT_CHANGE_EVIDENCE'),
       PROVISIONING_GRANT_EXAMPLES.UNPROCESSABLE[2],
       PROVISIONING_GRANT_EXAMPLES.UNPROCESSABLE[8],
@@ -74,7 +81,10 @@ const SEAT_PURCHASE_ERROR_RESPONSES: Parameters<typeof ApiErrorResponses> = [
 @ApiTags('subscription-lines')
 @Controller({ path: 'subscription-lines', version: '1' })
 export class SeatPurchasesController {
-  constructor(private readonly seatPurchases: SeatPurchaseRouteService) {}
+  constructor(
+    private readonly seatPurchases: SeatPurchaseRouteService,
+    private readonly seatUpgrades: SeatUpgradeService,
+  ) {}
 
   @Post(':id/purchases')
   @RequireRoles('IT_ADMIN')
@@ -95,6 +105,9 @@ export class SeatPurchasesController {
     @Body() body: SeatPurchaseBodyDto,
   ) {
     try {
+      if (body.replacesFromLineId !== undefined) {
+        return await this.seatUpgrades.upgrade(actor, params.id, body.replacesFromLineId, body);
+      }
       return await this.seatPurchases.purchase(actor, params.id, body);
     } catch (error) {
       throw toEvidenceApiException(toProvisioningApiException(toSeatPurchaseApiException(error)));

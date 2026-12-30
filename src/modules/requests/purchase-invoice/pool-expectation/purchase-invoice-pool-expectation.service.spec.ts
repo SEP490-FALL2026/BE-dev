@@ -150,7 +150,11 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
     );
     const service = new PurchaseInvoicePoolService(
       undefined as never,
-      { linesOfSubscription: jest.fn().mockResolvedValue(lines), seatsOnDays } as never,
+      {
+        linesOfSubscription: jest.fn().mockResolvedValue(lines),
+        seatsOnDays,
+        replacedNotYetReducedOn: jest.fn().mockResolvedValue(new Map()),
+      } as never,
       undefined as never,
       { getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }) } as never,
       undefined as never,

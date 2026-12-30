@@ -14,6 +14,7 @@ import type { GrantRequestAnswer } from '../../public/licensing.types';
 import { OtherWorkspaceSeatsService } from '../../shared-pool/other-workspace-seats.service';
 import { GrantBatchItemError, ProvisioningNotInChargeError } from '../provisioning.errors';
 import { grantBatchItemKey, type GrantBatchItem, type GrantBatchTask } from '../provisioning-task.types';
+import { RevocationViewService } from '../revocation-view.service';
 import { ProvisioningGrantPlanner } from './provisioning-grant-planner.service';
 import { claimMatchesAnswer, grantWarnings } from './provisioning-grant.policy';
 import { ProvisioningGrantWriter, type PlannedGrant } from './provisioning-grant-writer.service';
@@ -55,6 +56,7 @@ export class GrantBatchTasksService {
     private readonly assignments: AssignmentService,
     private readonly writer: ProvisioningGrantWriter,
     private readonly workspaceSeats: OtherWorkspaceSeatsService,
+    private readonly revocationView: RevocationViewService,
   ) {}
 
   /** Checks acting IT Admin authority on every item (both open-task and waiting); throws `SeatPurchaseNotInChargeError` listing all unauthorized items. */
@@ -127,6 +129,27 @@ export class GrantBatchTasksService {
     for (const employeeId of ids) {
       await this.holders.lockPersonalEmployee(tx, employeeId);
     }
+  }
+
+  /**
+   * Tier 4: locks the target request together with every request on the source assignment chain (`SPEC M6 §3`).
+   * Returns null without locking extra requests if the request is not an in-place switch or its source is no longer live.
+   */
+  async lockSwitchScope(
+    tx: DbTx,
+    batch: PlannedGrantBatch,
+  ): Promise<{ assignmentId: string; planId: string; subscriptionId: string | null } | null> {
+    const entry = batch.entries[0];
+    if (!entry) return null;
+    const { answer } = entry.planned;
+    if (answer.seat !== 'PERSONAL' || !answer.switchFromAssignmentId) return null;
+    const liveId = await this.revocationView.liveSuccessorOf(tx, answer.switchFromAssignmentId, answer.employeeId);
+    if (liveId === null) return null;
+    const [chain] = await this.revocationView.rightChainsOf(tx, [liveId]);
+    if (!chain) return null;
+    await this.gate.get().lockForInPlaceCompletion(tx, { requestId: entry.item.requestId, source: chain });
+
+    return this.revocationView.findSwitchSource(tx, chain.assignmentId);
   }
 
   /** Tier 4: claims each planned request in `(requestId, beneficiaryEmployeeId)` order. */

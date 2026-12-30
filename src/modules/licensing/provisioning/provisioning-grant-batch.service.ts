@@ -8,14 +8,18 @@ import {
   type ClaimedGrantBatch,
   type PlannedGrantBatch,
 } from './tasks/grant-batch-tasks.service';
+import { ProvisioningService } from './tasks/provisioning-tasks.service';
 
 /**
- * Capability-level entry point for batch grant task opening (`SPEC M2`), shielding `provisioning/tasks/`
- * behind the capability boundary (`group-is-private`).
+ * Capability-level entry point for batch grant task opening (`SPEC M2`) and in-place seat upgrade completion (`SPEC M6`),
+ * shielding `provisioning/tasks/` behind the capability boundary (`group-is-private`).
  */
 @Injectable()
 export class ProvisioningGrantBatchService {
-  constructor(private readonly tasks: GrantBatchTasksService) {}
+  constructor(
+    private readonly tasks: GrantBatchTasksService,
+    private readonly provisioning: ProvisioningService,
+  ) {}
 
   authorize(
     tx: DbTx | undefined,
@@ -39,6 +43,13 @@ export class ProvisioningGrantBatchService {
     return this.tasks.lockPeople(tx, batch);
   }
 
+  lockSwitchScope(
+    tx: DbTx,
+    batch: PlannedGrantBatch,
+  ): Promise<{ assignmentId: string; planId: string; subscriptionId: string | null } | null> {
+    return this.tasks.lockSwitchScope(tx, batch);
+  }
+
   claimRequests(
     tx: DbTx,
     batch: PlannedGrantBatch,
@@ -57,5 +68,15 @@ export class ProvisioningGrantBatchService {
     options: { reason: string | null; substitutes: ReadonlyMap<string, boolean> },
   ): Promise<GrantBatchTask[]> {
     return this.tasks.openTasks(tx, actor, claimed, options);
+  }
+
+  completeIn(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    taskId: string,
+    input: { evidence: string; organizationId: string },
+    now: Date,
+  ): Promise<void> {
+    return this.provisioning.completeIn(tx, actor, taskId, input, now);
   }
 }

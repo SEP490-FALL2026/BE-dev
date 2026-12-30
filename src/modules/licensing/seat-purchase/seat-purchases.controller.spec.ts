@@ -4,6 +4,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { SeatPurchaseNotInChargeError } from '../../catalog/public/seat-ledger.api';
 import { SeatPurchasesController } from './seat-purchases.controller';
 import type { SeatPurchaseRouteService } from './seat-purchase-route.service';
+import type { SeatUpgradeService } from './upgrade/seat-upgrade.service';
 
 const actor: AuthenticatedPrincipal = {
   subject: 'u-1',
@@ -25,7 +26,8 @@ describe('SeatPurchasesController (W3-18)', () => {
     const routeService = {
       purchase: jest.fn().mockRejectedValue(new SeatPurchaseNotInChargeError(items)),
     } as unknown as SeatPurchaseRouteService;
-    const controller = new SeatPurchasesController(routeService);
+    const upgradeService = { upgrade: jest.fn() } as unknown as SeatUpgradeService;
+    const controller = new SeatPurchasesController(routeService, upgradeService);
 
     let caught: unknown;
     try {

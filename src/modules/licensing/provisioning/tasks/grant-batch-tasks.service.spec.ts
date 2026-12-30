@@ -10,6 +10,7 @@ import {
 import type { GrantRequestGateHook } from '../../public/licensing.extension-points';
 import type { OtherWorkspaceSeatsService } from '../../shared-pool/other-workspace-seats.service';
 import { GrantBatchItemError, ProvisioningNotInChargeError } from '../provisioning.errors';
+import type { RevocationViewService } from '../revocation-view.service';
 import type { ProvisioningGrantPlanner } from './provisioning-grant-planner.service';
 import type { PlannedGrant, ProvisioningGrantWriter } from './provisioning-grant-writer.service';
 import type { ProvisioningHolderService } from './provisioning-holder.service';
@@ -62,6 +63,11 @@ describe('ProvisioningGrantBatchService (M2)', () => {
     const workspaceSeats = {
       otherWorkspacesOf: jest.fn().mockResolvedValue([]),
     } as unknown as OtherWorkspaceSeatsService;
+    const revocationView = {
+      liveSuccessorOf: jest.fn().mockResolvedValue(null),
+      rightChainsOf: jest.fn().mockResolvedValue([]),
+      findSwitchSource: jest.fn().mockResolvedValue(null),
+    } as unknown as RevocationViewService;
     return {
       planSpy,
       holders,
@@ -69,7 +75,8 @@ describe('ProvisioningGrantBatchService (M2)', () => {
       assignments,
       writer,
       workspaceSeats,
-      service: new GrantBatchTasksService(planner, holders, gate, assignments, writer, workspaceSeats),
+      revocationView,
+      service: new GrantBatchTasksService(planner, holders, gate, assignments, writer, workspaceSeats, revocationView),
     };
   }
 

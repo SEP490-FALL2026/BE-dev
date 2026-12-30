@@ -71,6 +71,10 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     vi: 'Chỉ lô khóa mua cho yêu cầu cấp mới được kèm mã yêu cầu.',
     en: 'Only a lot bought for a request may name a request.',
   },
+  'SEAT_PURCHASE.REPLACEMENT_NOT_MATCHING': {
+    vi: 'Dòng ghế cũ không khớp với ghế có đơn giá thấp hơn mà người thụ hưởng đang giữ trong cùng thuê bao.',
+    en: 'The replaced line does not match a lower-priced seat currently held by the beneficiary on this subscription.',
+  },
 };
 
 /** Localized success texts for Wave-6 added and changed endpoints. */
