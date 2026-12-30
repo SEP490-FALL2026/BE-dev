@@ -14,11 +14,12 @@ import { SeatMonthRepo } from '../../../src/modules/budgets/seat-month/seat-mont
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
 import { Barrier } from '../../support/concurrency-harness';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { dayOfTestYear } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
 
 const h = new InvoiceHarness();
 const STD = 500_000n;
-const NOW = new Date('2026-12-15T01:00:00.000Z');
+const NOW = new Date(`${dayOfTestYear('12-15', h.year)}T01:00:00.000Z`);
 
 describe('K2 monthly commitment settlement & year-end sweep (integration; W3-07 cases A..L)', () => {
   let seq = 0;

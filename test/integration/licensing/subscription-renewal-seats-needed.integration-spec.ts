@@ -2,13 +2,13 @@ import { randomUUID } from 'node:crypto';
 import { AccessRequestRepo } from '../../../src/modules/requests/access-request/access-request.repo';
 import { SubscriptionRenewalSeatRepo } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal-seat.repo';
 import { RenewalSeatsNeededService } from '../../../src/modules/licensing/subscription-renewal/seats-needed/renewal-seats-needed.service';
-import { pretendBusinessToday } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 import { RenewalHarness } from '../../support/renewal-harness';
 import type { Unit } from '../../support/spend-harness';
 
 const h = new RenewalHarness();
-const TODAY = '2026-11-20';
-const RENEWAL_ON = '2027-01-01';
+const TODAY = dayOfTestYear('11-20', h.year);
+const RENEWAL_ON = dayOfTestYear('01-01', h.next);
 const M = 1_000_000;
 
 /**
@@ -45,10 +45,10 @@ describe('the seats the next period needs (integration, real PostgreSQL)', () =>
     const employeeId = randomUUID();
     await h.ctx.sql.query(
       `INSERT INTO employees (id, organization_id, employee_code, full_name, employment_type, hire_date, updated_at)
-       SELECT $1, organization_id, $2, $2, 'STAFF', '2026-01-01', now() FROM plans WHERE id = $3`,
-      [employeeId, `E-SN-${counter}`, planId],
+       SELECT $1, organization_id, $2, $2, 'STAFF', $4::date, now() FROM plans WHERE id = $3`,
+      [employeeId, `E-SN-${counter}`, planId, dayOfTestYear('01-01', h.year)],
     );
-    const validFrom = columns.validFrom ?? '2026-10-05';
+    const validFrom = columns.validFrom ?? dayOfTestYear('10-05', h.year);
     await h.ctx.sql.query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
          account_identifier, normalized_account_identifier, valid_from, valid_from_basis, valid_until, expected_end_date,
@@ -132,11 +132,14 @@ describe('the seats the next period needs (integration, real PostgreSQL)', () =>
       const { subscriptionId, planId } = await subscription();
       await seat(planId, subscriptionId);
       const expectedOnRenewalDay = await seat(planId, subscriptionId, { expectedEndDate: RENEWAL_ON });
-      await seat(planId, subscriptionId, { expectedEndDate: '2027-01-02' });
+      await seat(planId, subscriptionId, { expectedEndDate: dayOfTestYear('01-02', h.next) });
       const untilRenewalDay = await seat(planId, subscriptionId, { validUntil: RENEWAL_ON });
-      const lastDayIsRenewalDay = await seat(planId, subscriptionId, { validUntil: '2027-01-02' });
-      await seat(planId, subscriptionId, { validFrom: '2027-02-01' });
-      await seat(planId, subscriptionId, { validFrom: '2026-10-01', validUntil: '2026-11-10' });
+      const lastDayIsRenewalDay = await seat(planId, subscriptionId, { validUntil: dayOfTestYear('01-02', h.next) });
+      await seat(planId, subscriptionId, { validFrom: dayOfTestYear('02-01', h.next) });
+      await seat(planId, subscriptionId, {
+        validFrom: dayOfTestYear('10-01', h.year),
+        validUntil: dayOfTestYear('11-10', h.year),
+      });
       await seat(planId, subscriptionId, { cancelled: true });
 
       const facts = await factsOf(subscriptionId);
@@ -154,8 +157,8 @@ describe('the seats the next period needs (integration, real PostgreSQL)', () =>
       const { subscriptionId, planId } = await subscription();
       await seat(planId, subscriptionId);
       const revoked = await seat(planId, subscriptionId);
-      const revokedEnding = await seat(planId, subscriptionId, { expectedEndDate: '2026-12-15' });
-      const done = await seat(planId, subscriptionId, { expectedEndDate: '2026-12-15' });
+      const revokedEnding = await seat(planId, subscriptionId, { expectedEndDate: dayOfTestYear('12-15', h.year) });
+      const done = await seat(planId, subscriptionId, { expectedEndDate: dayOfTestYear('12-15', h.year) });
       await task(revoked, 'REVOKE', 'IN_PROGRESS');
       await task(revokedEnding, 'REVOKE', 'QUEUED');
       await task(done, 'REVOKE', 'QUEUED', true);
@@ -256,7 +259,7 @@ describe('the seats the next period needs (integration, real PostgreSQL)', () =>
       const { unit, subscriptionId, planId } = await setting();
       const requestId = await approvedRequest(unit, planId);
       // A renewal day before the one month of the right: the seat of the grant ends after it, so it is held past it.
-      const days = { today: TODAY, renewalOn: '2026-01-02' };
+      const days = { today: TODAY, renewalOn: dayOfTestYear('01-02', h.year) };
 
       expect(await countFor(subscriptionId, planId, days)).toMatchObject({
         heldPastRenewal: 0,
@@ -297,25 +300,30 @@ describe('the seats the next period needs (integration, real PostgreSQL)', () =>
         unit.department.id,
       ]);
       try {
-        pretendBusinessToday(h.ctx.app, '2026-08-10');
+        pretendBusinessToday(h.ctx.app, dayOfTestYear('08-10', h.year));
         const assignmentId = await h.seatOf(
           unit.member,
           { subscriptionId, planId },
-          { grantedOn: '2026-08-05', expectedEndDate: '2026-11-04' },
+          { grantedOn: dayOfTestYear('08-05', h.year), expectedEndDate: dayOfTestYear('11-04', h.year) },
         );
-        pretendBusinessToday(h.ctx.app, '2026-10-05');
+        pretendBusinessToday(h.ctx.app, dayOfTestYear('10-05', h.year));
         const { request } = await h.renewed(unit.member.account, {
           assignmentId,
           extensionMonths: 6,
           businessReason: 'The work goes on',
         });
-        pretendBusinessToday(h.ctx.app, '2026-10-20');
+        pretendBusinessToday(h.ctx.app, dayOfTestYear('10-20', h.year));
         await h.decide(request.id, { decision: 'APPROVE' }, unit.head.account).expect(200);
         await h.sendOn([request.id], unit.head.account).expect(201);
         await h.decideSpend(request.id, { decision: 'APPROVE' }, h.boss.account).expect(200);
         expect(await h.state(request.id)).toBe('AWAITING_EXECUTION');
 
-        expect(await countFor(subscriptionId, planId, { today: '2026-10-20', renewalOn: '2026-11-05' })).toMatchObject({
+        expect(
+          await countFor(subscriptionId, planId, {
+            today: dayOfTestYear('10-20', h.year),
+            renewalOn: dayOfTestYear('11-05', h.year),
+          }),
+        ).toMatchObject({
           heldPastRenewal: 0,
           pendingContinuations: 1,
           approvedAwaitingGrant: 0,

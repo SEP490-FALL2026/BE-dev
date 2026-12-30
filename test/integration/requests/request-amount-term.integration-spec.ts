@@ -2,12 +2,12 @@ import request from 'supertest';
 import { addDays } from '../../../src/core/business-date';
 import { monthsBeginningIn, termEndOf, termRunOf } from '../../../src/core/term-limit';
 import { declareApplication, declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
-import { pretendBusinessToday } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 import { SpendHarness } from '../../support/spend-harness';
 
 const h = new SpendHarness();
 const M = 1_000_000;
-const TODAY = '2026-06-01';
+const TODAY = dayOfTestYear('06-01', h.year);
 
 interface SupplementWire {
   number: number;
@@ -47,7 +47,7 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
       planId,
       kind: 'TERM',
       billingCycle: 'MONTHLY',
-      startDate: '2026-01-05',
+      startDate: dayOfTestYear('01-05', h.year),
       purchasedQuantity: 5,
       ...over,
     });
@@ -61,7 +61,7 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
         purpose: 'STOCK',
         licenseCount: 5,
         unitPrice: { amount, currency: 'VND' },
-        purchasedOn: '2026-01-05',
+        purchasedOn: dayOfTestYear('01-05', h.year),
       })
       .expect(201);
 
@@ -159,11 +159,11 @@ describe('the amount and the term of a request (integration, real PostgreSQL)', 
     /** A plan of the kind asked for, with a subscription of 1 000 000 a seat a month. */
     const planOfKind = async (type: 'K1' | 'K2'): Promise<string> => h.planOf(await h.subscription(10, type));
     it('QĐ-111i: the end date is not a field of the form any more, on the preview and on the sending', async () => {
-      const body = { planId: plan, businessReason: 'Design', expectedEndDate: '2027-03-31' };
+      const body = { planId: plan, businessReason: 'Design', expectedEndDate: dayOfTestYear('03-31', h.next) };
 
       const sending = await h.submit(body, design.member.account).expect(422);
       const preview = await h
-        .previewRequest({ planId: plan, expectedEndDate: '2027-03-31' }, design.member.account)
+        .previewRequest({ planId: plan, expectedEndDate: dayOfTestYear('03-31', h.next) }, design.member.account)
         .expect(422);
 
       expect(h.codeOf(sending)).toBe('VALIDATION_ERROR');

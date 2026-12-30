@@ -2,6 +2,8 @@
 
 Một lệnh Nest `seed` dùng [fixture shared-demo-v5](../../src/cli/seed/fixture/shared-demo-v5/README.md). Nó có thể bootstrap tổ chức demo rồi ghi dữ liệu qua HTTP API bằng đúng vai. Reset chỉ nằm ở hai wrapper; không có endpoint seed và CI/CD không tự seed.
 
+**Tạm dừng reset từ 01/01/2027.** Chờ Đợt 7 cập nhật seed trước khi chạy lại `pnpm seed:reset`.
+
 Các lệnh cũ `dev-seed`, `demo-dataset` và alias đã bỏ theo OD-S3. Cài đặt thật cho khách hàng vẫn dùng [bootstrap](bootstrap-installation.md).
 
 ## Hợp đồng CLI

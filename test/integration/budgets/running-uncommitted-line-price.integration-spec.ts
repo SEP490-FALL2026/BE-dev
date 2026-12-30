@@ -1,5 +1,6 @@
 import request from 'supertest';
 import { RunningUncommittedFactsService } from '../../../src/modules/budgets/running-uncommitted/running-uncommitted-facts.service';
+import { dayOfTestYear } from '../../support/pretend-today';
 import { SpendHarness, type Unit } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -100,7 +101,7 @@ describe('price of a seat of a period with lines in the running uncommitted cost
        SELECT gen_random_uuid(), e.organization_id, 'PERSONAL', 'REQUEST', $2, $3, e.id, e.employee_code || '@acme.vn',
               lower(e.employee_code) || '@acme.vn', $4::date, 'ACTUAL', gen_random_uuid(), $4::date
          FROM employees e WHERE e.id = $1`,
-      [person.employeeId, premiumPlanId, subscriptionId, `${h.year}-01-05`],
+      [person.employeeId, premiumPlanId, subscriptionId, dayOfTestYear('01-01', h.year)],
     );
   }, 240000);
 
@@ -126,7 +127,7 @@ describe('price of a seat of a period with lines in the running uncommitted cost
        SELECT gen_random_uuid(), e.organization_id, 'PERSONAL', 'REQUEST', s.plan_id, s.id, e.id, e.employee_code || '@acme.vn',
               lower(e.employee_code) || '@acme.vn', $3::date, 'ACTUAL', gen_random_uuid(), $3::date
          FROM employees e, subscriptions s WHERE e.id = $1 AND s.id = $2`,
-      [standardSeat.employeeId, subscriptionId, `${h.year}-01-05`],
+      [standardSeat.employeeId, subscriptionId, dayOfTestYear('01-01', h.year)],
     );
     const priceOf = async () =>
       (await baselineOf()).departments

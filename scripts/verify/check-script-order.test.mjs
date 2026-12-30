@@ -1,6 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { relative, sep } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const root = new URL('../../', import.meta.url);
+const releaseClock = require('../../test/config/release-clock-suites.cjs');
 
 const packageJson = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 const ciWorkflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
@@ -33,7 +41,7 @@ test('CI provisions and asserts an ordinary integration role before running the 
   const integrationJobs = jobs.filter(([, , body]) => body.includes('pnpm test:integration'));
   assert.deepEqual(
     integrationJobs.map(([, name]) => name),
-    ['integration', 'integration-inband'],
+    ['integration', 'integration-inband', 'integration-release-clock'],
   );
   for (const [, name, body] of integrationJobs) {
     const provision = body.indexOf('uses: ./.github/actions/test-database');
@@ -82,7 +90,10 @@ test('CI shard matrix covers exactly the denominator of its Jest shard command',
   assert.match(job, /--passWithNoTests/);
   assert.match(job, /if: needs\.select\.outputs\.run == 'true' && needs\.select\.outputs\.paths != 'NONE'/);
   assert.match(job, /name: test-timings-integration-\$\{\{ matrix\.shard \}\}/);
-  assert.match(ciWorkflow, /needs: \[quality, http-contract, integration, integration-inband, e2e-smoke\]/);
+  assert.match(
+    ciWorkflow,
+    /needs: \[quality, http-contract, integration, integration-inband, integration-release-clock, e2e-smoke\]/,
+  );
 });
 
 test('CI gates every test job on the selection and keeps the minute-saving choices of the Owner (OD-CI2, OD-CI3, OD-CI5)', () => {
@@ -91,7 +102,14 @@ test('CI gates every test job on the selection and keeps the minute-saving choic
       ([, name, body]) => [name, body],
     ),
   );
-  for (const name of ['quality', 'http-contract', 'integration', 'integration-inband', 'e2e-smoke']) {
+  for (const name of [
+    'quality',
+    'http-contract',
+    'integration',
+    'integration-inband',
+    'integration-release-clock',
+    'e2e-smoke',
+  ]) {
     const body = jobs.get(name);
     assert.ok(body, `${name} job must exist`);
     assert.match(body, /needs: select/, `${name} must wait for the selection`);
@@ -109,4 +127,38 @@ test('CI gates every test job on the selection and keeps the minute-saving choic
   );
   assert.match(ciWorkflow, /github\.ref == 'refs\/heads\/dev' && github\.event_name == 'push'/);
   assert.match(jobs.get('integration-inband'), /needs\.select\.outputs\.timing == 'TIMING'/);
+});
+
+test('Jest excludes exactly the release-clock suites when requested', () => {
+  const jest = require.resolve('jest/bin/jest');
+  const listTests = (config, skip) => {
+    const files = JSON.parse(
+      execFileSync(
+        process.execPath,
+        [jest, '--config', `test/config/${config}`, '--listTests', '--runInBand', '--json'],
+        {
+          cwd: root,
+          encoding: 'utf8',
+          env: { ...process.env, TEST_SKIP_RELEASE_CLOCK: skip },
+        },
+      ),
+    );
+    return files.map((file) => relative(fileURLToPath(root), file).split(sep).join('/')).sort();
+  };
+
+  for (const [config, suites] of [
+    ['jest.integration.cjs', releaseClock.parallel],
+    ['jest.integration-serial.cjs', releaseClock.serial],
+    ['jest.integration-timing.cjs', []],
+  ]) {
+    const all = listTests(config, '');
+    for (const suite of suites) {
+      assert.ok(existsSync(new URL(suite, root)), `${suite} must exist`);
+      assert.ok(all.includes(suite), `${config} must discover ${suite} by default`);
+    }
+    assert.deepEqual(
+      listTests(config, '1'),
+      all.filter((file) => !suites.includes(file)),
+    );
+  }
 });

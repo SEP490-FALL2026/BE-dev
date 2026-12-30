@@ -1,5 +1,6 @@
 import type request from 'supertest';
 import { NoticeHarness } from '../../support/notice-harness';
+import { dayOfTestYear } from '../../support/pretend-today';
 import type { Department, Person } from '../../support/request-harness';
 
 const h = new NoticeHarness();
@@ -238,45 +239,50 @@ describe('events about one person that meet at once (integration, real PostgreSQ
         ).rows[0].n,
       );
 
-    it('starts at 1 in a new year and keeps the counter of each year apart', async () => {
-      const first = await noticeOn('2027-02-01');
-      const second = await noticeOn('2027-02-02');
-      const next = await noticeOn('2028-02-01');
+    const firstUnusedYear = Number(dayOfTestYear('01-01').slice(0, 4)) + 1;
 
-      expect([first.code, second.code]).toEqual(['BM09-2027-000001', 'BM09-2027-000002']);
-      expect(next.code).toBe('BM09-2028-000001');
-      expect([await counterOf(2027), await counterOf(2028)]).toEqual([2, 1]);
+    it('starts at 1 in a new year and keeps the counter of each year apart', async () => {
+      const year = firstUnusedYear;
+      const first = await noticeOn(dayOfTestYear('02-01', year));
+      const second = await noticeOn(dayOfTestYear('02-02', year));
+      const next = await noticeOn(dayOfTestYear('02-01', year + 1));
+
+      expect([first.code, second.code]).toEqual([`BM09-${year}-000001`, `BM09-${year}-000002`]);
+      expect(next.code).toBe(`BM09-${year + 1}-000001`);
+      expect([await counterOf(year), await counterOf(year + 1)]).toEqual([2, 1]);
     });
 
     it('never issues again a number that is already in a code of its year, even when the counter does not know it (the compatibility image drew it)', async () => {
-      const first = await noticeOn('2029-02-01');
-      expect(first.code).toBe('BM09-2029-000001');
+      const year = firstUnusedYear + 2;
+      const first = await noticeOn(dayOfTestYear('02-01', year));
+      expect(first.code).toBe(`BM09-${year}-000001`);
       // The image before this one draws its numbers from the old sequence and knows nothing of the counter: the counter is behind the codes.
-      await h.ctx.sql.query(`UPDATE personnel_notice_counters SET last_value = 0 WHERE year = 2029`);
+      await h.ctx.sql.query(`UPDATE personnel_notice_counters SET last_value = 0 WHERE year = $1`, [year]);
 
-      const again = await noticeOn('2029-02-02');
+      const again = await noticeOn(dayOfTestYear('02-02', year));
 
-      expect(again.code).toBe('BM09-2029-000002');
-      expect(await counterOf(2029)).toBe(2);
+      expect(again.code).toBe(`BM09-${year}-000002`);
+      expect(await counterOf(year)).toBe(2);
     });
 
     it('lifts the old sequence to the number it issued and never lowers it, so the compatibility image never draws a number the counter issued', async () => {
-      const issued = await noticeOn('2030-02-01');
-      expect(issued.code).toBe('BM09-2030-000001');
+      const year = firstUnusedYear + 3;
+      const issued = await noticeOn(dayOfTestYear('02-01', year));
+      expect(issued.code).toBe(`BM09-${year}-000001`);
       expect(await sequence()).toBeGreaterThanOrEqual(1);
 
       // A sequence that is already far ahead stays where it is when a small number is issued.
       await h.ctx.sql.query(`SELECT setval('personnel_notice_seq', 5000, true)`);
-      const later = await noticeOn('2030-02-02');
+      const later = await noticeOn(dayOfTestYear('02-02', year));
 
-      expect(later.code).toBe('BM09-2030-000002');
+      expect(later.code).toBe(`BM09-${year}-000002`);
       expect(await sequence()).toBe(5000);
       // And a counter that gets ahead of the sequence lifts it: the next draw of the old image is above every issued number.
       await h.ctx.sql.query(`SELECT setval('personnel_notice_seq', 1, false)`);
-      await h.ctx.sql.query(`UPDATE personnel_notice_counters SET last_value = 41 WHERE year = 2030`);
-      const lifted = await noticeOn('2030-02-03');
+      await h.ctx.sql.query(`UPDATE personnel_notice_counters SET last_value = 41 WHERE year = $1`, [year]);
+      const lifted = await noticeOn(dayOfTestYear('02-03', year));
 
-      expect(lifted.code).toBe('BM09-2030-000042');
+      expect(lifted.code).toBe(`BM09-${year}-000042`);
       expect(await sequence()).toBeGreaterThanOrEqual(42);
     });
   });

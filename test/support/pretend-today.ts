@@ -1,5 +1,12 @@
 import type { INestApplicationContext } from '@nestjs/common';
+import { businessDateAt } from '../../src/core/business-date';
 import { OrganizationContextService } from '../../src/modules/organization/organization-context.service';
+
+/** The given month and day in the fixture's fiscal year, defaulting to the demo organization's current year. */
+export const dayOfTestYear = (
+  monthDay: `${number}-${number}`,
+  year = Number(businessDateAt(new Date(), 'Asia/Ho_Chi_Minh').slice(0, 4)),
+): string => `${year}-${monthDay}`;
 
 /**
  * Says what day the organization is on, for a test. The one seam of that day is `OrganizationContextService.businessToday`: the

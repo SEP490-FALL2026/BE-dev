@@ -7,6 +7,7 @@ import { CommitmentMonthSettlementService } from '../../../src/modules/budgets/c
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
 import { InvoiceHarness } from '../../support/invoice-harness';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 import type { Unit } from '../../support/spend-harness';
 
 const h = new InvoiceHarness();
@@ -149,12 +150,18 @@ describe('a month charged again keeps the recorded price of the seats that have 
         [subscriptionId, of],
       )
     ).rows;
-  const closeQuarter = (quarterMonth: number) =>
-    request(h.server())
-      .post('/api/v1/budget-review-periods')
-      .set(h.as(h.finance))
-      .send({ year: h.year, month: quarterMonth })
-      .expect(201);
+  const closeQuarter = async (quarterMonth: number) => {
+    const clock = pretendBusinessToday(h.ctx.app, dayOfTestYear('10-01', h.year));
+    try {
+      return await request(h.server())
+        .post('/api/v1/budget-review-periods')
+        .set(h.as(h.finance))
+        .send({ year: h.year, month: quarterMonth })
+        .expect(201);
+    } finally {
+      clock.mockRestore();
+    }
+  };
 
   beforeAll(async () => {
     await h.start();

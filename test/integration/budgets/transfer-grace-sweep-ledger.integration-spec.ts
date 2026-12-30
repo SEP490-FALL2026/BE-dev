@@ -174,6 +174,11 @@ describe('the revocation the sweep opens and the commitment of the old right (in
         [requestId],
       );
       await h.ctx.sql.query('UPDATE budget_commitments SET released_minor = 0 WHERE request_id = $1', [requestId]);
+      await h.ctx.sql.query(
+        `UPDATE budget_commitment_months SET released_minor = 0
+          WHERE commitment_id IN (SELECT id FROM budget_commitments WHERE request_id = $1)`,
+        [requestId],
+      );
       await h.ctx.sql.query('ALTER TABLE budget_commitment_releases ENABLE TRIGGER USER');
       await h.ctx.sql.query('ALTER TABLE budget_commitments ENABLE TRIGGER USER');
       await h.ctx.sql.query('COMMIT');

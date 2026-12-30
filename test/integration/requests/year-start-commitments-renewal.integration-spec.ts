@@ -1,5 +1,5 @@
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
-import { pretendBusinessToday } from '../../support/pretend-today';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
 import { ReturnHarness } from '../../support/return-harness';
 import type { Unit } from '../../support/spend-harness';
 
@@ -19,6 +19,9 @@ describe('the commitment of 01/01 of a right a renewal extended over PostgreSQL 
 
   beforeAll(async () => {
     await h.start();
+    const approvalDay = dayOfTestYear('12-15', h.year);
+    pretendBusinessToday(h.ctx.app, approvalDay);
+    jest.spyOn(h, 'today').mockReturnValue(approvalDay);
     await h.withApprover();
     const subscriptionId = await h.subscription(20, 'K2');
     paid = { subscriptionId, planId: await h.planOf(subscriptionId) };
@@ -28,6 +31,7 @@ describe('the commitment of 01/01 of a right a renewal extended over PostgreSQL 
   }, 240000);
 
   afterAll(async () => {
+    jest.restoreAllMocks();
     await h.stop();
   });
 
@@ -91,7 +95,7 @@ describe('the commitment of 01/01 of a right a renewal extended over PostgreSQL 
     await h.ctx.app.get(YearStartCommitmentsService, { strict: false }).run(new Date());
 
     // The months that begin in the year (R-39), not the months up to the month of the end: a term of 11 months from the day after the
-    // old end is 9 months of the next year here, whatever the day of the end of the last month is.
+    // old end extends into the next year in this fixture.
     const kept = await keptOf(request.id);
     expect(kept).not.toBeNull();
     expect(Number(kept) % Number(MONTH)).toBe(0);
