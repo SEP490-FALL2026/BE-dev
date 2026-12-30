@@ -13,4 +13,14 @@ describe('sellerNameMatches (VD-H2b)', () => {
     expect(sellerNameMatches('   ', 'Canva')).toBe(true);
     expect(sellerNameMatches('Công ty Cổ phần FPT Software', 'Figma')).toBe(false);
   });
+
+  it('VD-H2h matches extended legal-entity affixes while keeping distinct names apart', () => {
+    expect(sellerNameMatches('Atlassian Pty Ltd', 'Atlassian Corporation')).toBe(true);
+    expect(sellerNameMatches('Anthropic Ireland, Limited', 'Anthropic, PBC')).toBe(true);
+    expect(sellerNameMatches('MISA Joint Stock Company', 'MISA JSC')).toBe(true);
+    expect(sellerNameMatches('Công ty TNHH MTV Phần mềm FPT', 'Công ty Trách nhiệm hữu hạn Phần mềm FPT')).toBe(true);
+    expect(sellerNameMatches('Microsoft Ireland Operations Limited', 'Microsoft Corporation')).toBe(true);
+    expect(sellerNameMatches('FPT Software', 'Figma')).toBe(false);
+    expect(sellerNameMatches('Zoom Communications', 'Zoom Video Communications')).toBe(false);
+  });
 });
