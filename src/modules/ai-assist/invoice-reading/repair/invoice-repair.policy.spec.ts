@@ -383,7 +383,11 @@ describe('invoice G-4..G-6 guards (SPEC-ARA-V5 §3.5)', () => {
       'en',
       '2026-12-15',
     );
-    expect(mapped.lines[0].description).toEqual({ status: 'NEEDS_CHECK', value: 'Team reporting', reason: 'AMBIGUOUS' });
+    expect(mapped.lines[0].description).toEqual({
+      status: 'NEEDS_CHECK',
+      value: 'Team reporting',
+      reason: 'AMBIGUOUS',
+    });
   });
 
   it('G-5 strips glued unit in pipe-delimited description-unit table', () => {
@@ -398,7 +402,11 @@ describe('invoice G-4..G-6 guards (SPEC-ARA-V5 §3.5)', () => {
       'en',
       '2026-12-15',
     );
-    expect(mapped.lines[0].description).toEqual({ status: 'NEEDS_CHECK', value: 'Team reporting', reason: 'AMBIGUOUS' });
+    expect(mapped.lines[0].description).toEqual({
+      status: 'NEEDS_CHECK',
+      value: 'Team reporting',
+      reason: 'AMBIGUOUS',
+    });
   });
 
   it('G-6 turns off desc-unit table mode when a non-unit table header appears', () => {
