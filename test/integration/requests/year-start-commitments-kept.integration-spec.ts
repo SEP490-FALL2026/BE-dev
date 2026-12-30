@@ -364,10 +364,10 @@ describe('the commitment of 01/01 is what the approval kept (T-RQ2 for 01/01, T-
     });
     const invoice = h.dataOf<{ id: string }>(
       await request(h.server())
-        .post('/api/v1/purchase-invoices')
+        .post('/api/v1/purchase-invoices/request')
         .set(h.as(h.it1))
         .send({
-          link: { requestId: id },
+          requestId: id,
           vendorInvoiceNumber: `F14Z3-${randomUUID()}`,
           issuedOn: signedOn,
           servicePeriodMonth: `${h.year}-12`,
