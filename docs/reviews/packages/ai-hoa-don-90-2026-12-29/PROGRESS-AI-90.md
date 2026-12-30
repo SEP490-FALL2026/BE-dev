@@ -224,3 +224,62 @@ Toàn bộ unit `src/modules/ai-assist` sau T3: **64/64 suites, 1430/1430 tests 
 - Chấm điểm lại hai bộ hóa đơn đã lộ và bộ kín (thuộc điều phối, không tự ghi điểm phần trăm).
 - `tests/test_grammar_contract.py` (`pytest -m modal`, cần GPU Modal) trên AI-module.
 - Biến động độ trễ thoáng qua lần chạy đầu `tests/test_pdf_isolation.py` trên `feat/ara-v5-t` (chạy lại nguyên lệnh xanh 100%).
+
+## 9. Sửa sau review R2 — Phần A (30/12/2026)
+
+- **Nhánh BE:** `feat/ai-90` (từ SHA gốc `167940070`)
+- **Phạm vi sửa:**
+  - `src/modules/ai-assist/invoice-reading/invoice-number.policy.ts` (chuyển `withoutDashCells` hỗ trợ `[\p{Pd}\u2212]{3,}`, thêm `normalizePreservingCase`, `classifyOccurrencesInNormalized`, `classifyNumberOccurrences`, chuyển `hasEquivalentNegative` dùng chung bộ phân loại và giữ kiểm biên ngoài ngoặc)
+  - `src/modules/ai-assist/invoice-reading/invoice-money-role.policy.ts` (re-export `withoutDashCells`, bỏ `PAREN_CURRENCY_SYMBOL_RE`/`isAllInIsoParens`, dùng `classifyNumberOccurrences` + giữ `hasLegacyNegativeOccurrence` khi có ≥ 1 chỗ sạch)
+  - `src/modules/ai-assist/invoice-reading/repair/invoice-sign.policy.ts` (sửa R4 bỏ `vnd` khỏi ngoặc tự đổi dấu trong `checkParenSlot`, dùng bộ phân loại chung; nâng cấp `hasConvertedTwin` với `extractOutsidePositiveValues`, giới hạn `MAX_NUMBER_GROUPS = 6`, binary search + kiểm chính xác `Prisma.Decimal` với sai số `max(unitStep, |v| * 0.0005)`, bỏ `subtotal` khỏi `TARGET_AMOUNT_PATH_RE`, yêu cầu `< 2` mục tiêu khác nhau không kết luận tỷ lệ)
+  - `src/modules/ai-assist/decision-analysis/analysis-instruction.policy.ts` (đổi `joinsFieldCommand` thành `joinedFieldCommandEnd` đòi `isValueOnlySpan(parts[next])`; trong `cleanSentence` chỉ xóa `[i..end]` thay vì cắt cụt đuôi câu)
+  - Test mới/sửa (không thêm tệp trực tiếp trong `invoice-reading/` đang đủ `25/25`; mọi spec ≤ 400 dòng): `repair/invoice-sign-r2.policy.spec.ts` (208 dòng), `repair/invoice-sign-r2-twins.policy.spec.ts` (332 dòng), `decision-analysis/analysis-instruction.policy.spec.ts` (221 dòng).
+
+### 9.1. Bảng VD ⟹ test (R2 Phần A)
+
+| Mã | Tệp test | Kết quả |
+| --- | --- | --- |
+| `VD-T1a..T1g` | `src/modules/ai-assist/invoice-reading/repair/invoice-sign-r2.policy.spec.ts` | TDD RED (`T1a..T1d`, `T1g`) → GREEN |
+| `VD-T2a..T2e`, đối chứng `M5`, `VD-T3` | `src/modules/ai-assist/invoice-reading/repair/invoice-sign-r2-twins.policy.spec.ts` | TDD RED (`T2a`, `T2c`, `T3` OOM 4 GB/97 s) → GREEN (`69/69 suites, 1612/1612 tests PASS`) |
+| `VD-T4a..T4c` | `src/modules/ai-assist/decision-analysis/analysis-instruction.policy.spec.ts` | TDD RED (`T4a`, `T4c`) → GREEN |
+| `VD-INV-90.json` (63 ca), `ai-g4-fix/*.json` (5 tệp), `VD-S1a..S1f` | Toàn bộ `src/modules/ai-assist` | **69/69 suites, 1612/1612 tests PASS** (không đổi kỳ vọng cũ nào) |
+| `scripts/dev/score-invoice-eval.ts --self-score` | Script tự chấm 17 mẫu `samples.json` | `"passed": true` |
+
+### 9.2. Bảng 9 đột biến bắt buộc kèm dòng đỏ nguyên văn
+
+| # | Đột biến | Dòng đỏ nguyên văn |
+| --- | --- | --- |
+| `M1` | Coi ngoặc có chữ là sạch | `× VD-T1a blocks (3.000.000 đồng) with signConflict and empty prefill (135 ms)` |
+| `M2` | Bỏ gạch dài | `× VD-T1b blocks en-dash –3.000.000 (U+2013) with signConflict and empty prefill (132 ms)` |
+| `M3` | Bỏ sai số (`hasConvertedTwin`) | `× VD-T2a blocks rounded USD→VND converted twin (33 × 3 = 99, tax 10, total 109) (198 ms)` |
+| `M4` | Đòi tổng trước thuế (`hasConvertedTwin`) | `× VD-T2c blocks converted twin even when Cộng tiền hàng only prints the converted amount (249 ms)` |
+| `M5` | Bỏ thành tiền của một dòng (`hasConvertedTwin`) | `× control for mutation 5: does not flag converted twin when a line amount lacks its outside twin (105 ms)` |
+| `M6` | Bỏ ghép số có khoảng trắng | `× VD-T2d blocks space-grouped JPY converted twin (5 500, 11 000, 1 100, 12 100, rate 170) (121 ms)` |
+| `M7` | Bỏ giới hạn sáu nhóm | 600 nhóm: `MUT7_600_GROUPS_MS=485.90` (xanh nhờ binary search); **`VD-T3` (2.900 nhóm, `timeout=25s`): `ERR=ETIMEDOUT SIG=SIGTERM`** |
+| `M8` | Vế sau `;` cho phép còn chữ | `× VD-T4a enforces D30-14 semicolon clause removal without truncating tail (14 ms)` |
+| `M9` | Bỏ điều kiện tên ô (`isFieldCommandPrefix`) | `× VD-13 preserves normal text verbatim: Các chế độ cần đặt cho app:` (cùng 5 ca `VD-13` khác) |
+
+### 9.3. Số đo hiệu năng trên văn bản dài (`11.687` ký tự, 2.900 nhóm 3 chữ số)
+
+| Hàm | Trung vị (5 lần) | Các lần đo (ms) |
+| --- | --- | --- |
+| `VD-T3 mapInvoice` (trước sửa: OOM 4 GB sau 59–119 s) | **68,88 ms** | `[150.52, 68.88, 78.48, 56.42, 67.11]` |
+| A1 `classifyNumberOccurrences` | **0,10 ms** | `[3.53, 0.16, 0.1, 0.1, 0.09]` |
+| A2 `repairParenthesizedAmounts` | **69,63 ms** | `[69.63, 64.46, 98.97, 150.02, 42.86]` |
+| A4 `withoutInstructions` | **4,99 ms** | `[42.89, 23.2, 1.49, 1.55, 4.99]` |
+
+### 9.4. Bảng GAP (R2 Phần A)
+
+| Mã | Loại / Mục | Tệp | Việc thấy | Cách xử lý / Lý do |
+| --- | --- | --- | --- | --- |
+| `GAP-R2-1` | 1c (ngoài bảng VD) | `repair/invoice-sign-r2-twins.policy.spec.ts` | Cần ca đối chứng để giết `M5` (bỏ thành tiền của một dòng trong `hasConvertedTwin`). | Thêm test `control for mutation 5` (2 dòng: dòng 0 có `100` ngoài ngoặc, dòng 1 thiếu `50`, tổng khớp tỷ lệ `165` ⟹ vẫn âm `VERIFIED`). |
+| `GAP-R2-2` | 1a (`VD-T2c`) | `repair/invoice-sign-r2-twins.policy.spec.ts` | Nếu giữ 1 dòng như `VD-S2d` (`50 × 2 = 100`) thì bỏ `100` ở dòng _Cộng tiền hàng_ vẫn còn `100` ở dòng hàng, làm `M4` sống. | Dựng hóa đơn 2 dòng (`60 + 40`) để tổng trước thuế chỉ in bản quy đổi `(2.500.000)`; `M4` đỏ đúng `VD-T2c`. |
+| `GAP-R2-3` | 1a (`hasEquivalentNegative`) | `invoice-number.policy.ts` | Ca cũ `invoice-span-guards.policy.spec.ts` `(15.00)2` đòi biên ngoài ngoặc không dính `[\w]|[.,]\d`. | Bổ sung kiểm `beforeOpen` và `afterClose` trong `matchesEquivalentParen`; giữ nguyên kỳ vọng cũ. |
+| `GAP-R2-4` | 1a (`VD-5u`) | `repair/invoice-sign.policy.ts` | Trong `checkParenSlot`, nếu không tăng `parenHits` khi `occ.kind === 'PAREN'` nhưng dòng không sạch/ký hiệu lạ thì trả `'SKIP'` thay vì `'DIRTY'`, khiến `VD-5u` bị đổi dấu lẻ dòng `Giảm giá`. | Luôn tăng `parenHits += 1` cho mọi `occ.kind === 'PAREN'` trước khi gán `hasBad = true`. |
+| `GAP-R2-5` | Kỹ thuật (`M7`) | `repair/invoice-sign.policy.ts` | Với binary search mới, 600 nhóm không giới hạn chỉ mất `485,90 ms` (< 1 s). | Đo `M7` trực tiếp trên `VD-T3` (2.900 nhóm, `timeout=25s`) ⟹ `ETIMEDOUT`/`SIGTERM`. |
+| `GAP-R2-6` | Ghi nhận (`VD-T2b`, `VD-T2d`) | `repair/invoice-sign-r2-twins.policy.spec.ts` | `VD-T2b` (`55.500` có dấu chấm) xanh sẵn nhờ `hasPositiveMoneyOutsideBrackets`; `VD-T2d` xanh sẵn từ R1 nhưng bị giết bởi `M6`. | Giữ nguyên ca theo yêu cầu; `VD-T2a` trực tiếp chứng minh và giết `M3`. |
+
+### 9.5. Phần chưa kiểm (R2 Phần A)
+
+- Bộ chấm điểm `cham-neon.ts` trên `holdout-2/` và `tune-2/` (không nằm trong repo BE; thuộc điều phối). Repo chỉ có `scripts/dev/score-invoice-eval.ts` (đã chạy `--self-score`).
+- Đánh giá lại trên AI thật / GPU Modal (không thuộc phạm vi Phần A).

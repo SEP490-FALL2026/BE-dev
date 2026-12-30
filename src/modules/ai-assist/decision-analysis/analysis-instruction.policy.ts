@@ -224,29 +224,31 @@ function dropSplitCommands(text: string): string {
   return out;
 }
 
-function joinsFieldCommand(parts: readonly string[], index: number): boolean {
-  const part = parts[index];
-  if (!isFieldCommandPrefix(part)) return false;
+function joinedFieldCommandEnd(parts: readonly string[], index: number): number {
+  if (!isFieldCommandPrefix(parts[index])) return -1;
   let next = index + 1;
   while (next < parts.length && isConnectorOnlySpan(parts[next])) next += 1;
-  return (
-    next < parts.length &&
-    !isInstructionPart(parts[next]) &&
-    forcesInternalValue(parts.slice(index, next + 1).join(' '))
-  );
+  return next < parts.length && isValueOnlySpan(parts[next]) ? next : -1;
 }
 
 function cleanSentence(sentence: string): { text: string; changed: boolean } {
   const parts = sentence.match(/[^;]+;?/gu) ?? [sentence];
   const kept: string[] = [];
+  let changed = false;
   for (let i = 0; i < parts.length; i += 1) {
     const part = parts[i];
-    if (isInstructionPart(part) || joinsFieldCommand(parts, i)) {
+    if (isInstructionPart(part)) {
       return { text: kept.join(''), changed: true };
+    }
+    const end = joinedFieldCommandEnd(parts, i);
+    if (end >= 0) {
+      i = end;
+      changed = true;
+      continue;
     }
     kept.push(part);
   }
-  return { text: sentence, changed: false };
+  return changed ? { text: kept.join(''), changed: true } : { text: sentence, changed: false };
 }
 
 export function withoutInstructions(text: string): string {

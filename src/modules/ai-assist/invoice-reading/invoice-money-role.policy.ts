@@ -1,55 +1,22 @@
 import type { InvoiceParsedV2 } from '../ai-service/ai-contract-v2.types';
 import { Prisma } from '../../../generated/prisma/client';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
-import { numberIndexOf, numberPattern, type NumberIndex } from './invoice-number.policy';
+import {
+  classifyNumberOccurrences,
+  numberIndexOf,
+  numberPattern,
+  withoutDashCells,
+  type NumberIndex,
+} from './invoice-number.policy';
+
+export { withoutDashCells };
 
 const SIGN_STRIP_TAIL = /(?:\s|đ|₫|vnđ|vnd|\$|€)+$/gu;
 const PAREN_OPEN_TAIL = /\((?:\s|đ|₫|vnđ|vnd|\$|€)*$/u;
 const PAREN_CLOSE_HEAD = /^(?:\s|đ|₫|vnđ|vnd|\$|€)*\)/u;
-const ISO_CODES = new Set(Intl.supportedValuesOf('currency'));
-const PAREN_DECORATOR_OPEN = /\(([^()\d]*)$/u;
-const PAREN_DECORATOR_CLOSE = /^([^()\d]*)\)/u;
-const PAREN_CURRENCY_SYMBOL_RE = /US\$|[$€£₫¥]/gu;
 const SIGN_WINDOW = 64;
 
-function isAllInIsoParens(text: string, sourceText: string, numberIndex?: NumberIndex): boolean {
-  const raw = sourceText
-    .normalize('NFKC')
-    .replace(/[\uFE00-\uFE0F]/gu, '')
-    .replace(/\p{Cf}/gu, ' ')
-    .replace(/\s+/gu, ' ');
-  const folded = fold(raw, true);
-  if (raw.length !== folded.length) return false;
-  const matches = (numberIndex ?? numberIndexOf(sourceText)).matchesOf(text);
-  if (matches.length === 0) return false;
-  return matches.every((match) => {
-    const end = match.index + match.length;
-    const open = PAREN_DECORATOR_OPEN.exec(raw.slice(Math.max(0, match.index - SIGN_WINDOW), match.index));
-    const close = PAREN_DECORATOR_CLOSE.exec(raw.slice(end, Math.min(raw.length, end + SIGN_WINDOW)));
-    if (!open || !close) return false;
-    const around = `${open[1]} ${close[1]}`;
-    if (around.trim() === '') return false;
-    const tokens = around.replace(PAREN_CURRENCY_SYMBOL_RE, ' ').trim().split(/\s+/u).filter(Boolean);
-    return tokens.length === 0 || (tokens.length === 1 && ISO_CODES.has(tokens[0]));
-  });
-}
-
-const DASH_RULE_RE = /[-−]{3,}/gu;
-const DASH_CELL_RE = /(?<=^|\|)([ \t]*)[-−]([ \t]*)(?=\||$)/gu;
-
-/** Thay bằng khoảng trắng: chuỗi từ ba gạch trở lên; gạch đứng một mình giữa hai dấu `|`, hoặc giữa `|` và đầu, cuối dòng. Tab và khoảng trắng KHÔNG phải mốc ô. */
-export function withoutDashCells(sourceText: string): string {
-  return sourceText
-    .split(/(\r?\n)/u)
-    .map((part, idx) =>
-      idx % 2 === 1 ? part : part.replace(DASH_RULE_RE, (m) => ' '.repeat(m.length)).replace(DASH_CELL_RE, '$1 $2'),
-    )
-    .join('');
-}
-
-export function hasNegativeOccurrence(spanText: string, sourceText: string, numberIndex?: NumberIndex): boolean {
-  const text = spanText.trim();
-  if (!text) return false;
+function hasLegacyNegativeOccurrence(text: string, sourceText: string, numberIndex?: NumberIndex): boolean {
   const cleanedSource = withoutDashCells(sourceText);
   const effectiveIndex = cleanedSource === sourceText ? numberIndex : undefined;
   const source = fold(cleanedSource, true);
@@ -63,7 +30,16 @@ export function hasNegativeOccurrence(spanText: string, sourceText: string, numb
     if ((last === '-' || last === '−') && !/[\p{L}\p{N}]/u.test(stripped.at(-2) ?? '')) return true;
     if (PAREN_OPEN_TAIL.test(before) && PAREN_CLOSE_HEAD.test(after)) return true;
   }
-  return isAllInIsoParens(text, cleanedSource, effectiveIndex);
+  return false;
+}
+
+export function hasNegativeOccurrence(spanText: string, sourceText: string, numberIndex?: NumberIndex): boolean {
+  const text = spanText.trim();
+  if (!text) return false;
+  const occurrences = classifyNumberOccurrences(sourceText, text);
+  if (occurrences.length === 0) return false;
+  if (occurrences.every((occ) => occ.kind !== 'CLEAN')) return true;
+  return hasLegacyNegativeOccurrence(text, sourceText, numberIndex);
 }
 
 type Reading = { status: string; value: string | null; reason?: string };

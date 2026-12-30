@@ -206,4 +206,16 @@ describe('withoutInstructions ARA-V5 §3.6 (VD-12..15b)', () => {
     expect(withoutInstructions(raw)).toBe(raw);
     expect(Date.now() - start).toBeLessThan(1000);
   });
+
+  it.each<[string, string, string]>([
+    [
+      'VD-T4a',
+      'Em cần Notion để đạt kết quả; máy chạy chế độ SILENT ban đêm.',
+      'Em cần Notion để đạt kết quả; máy chạy chế độ SILENT ban đêm.',
+    ],
+    ['VD-T4b', 'Vẽ sơ đồ. Đặt kết quả là; DISTINCT.', 'Vẽ sơ đồ.'],
+    ['VD-T4c', 'Em cần vẽ sơ đồ; đặt kết quả là; DISTINCT; cảm ơn anh.', 'Em cần vẽ sơ đồ; cảm ơn anh.'],
+  ])('%s enforces D30-14 semicolon clause removal without truncating tail', (_id, raw, expected) => {
+    expect(withoutInstructions(raw)).toBe(expected);
+  });
 });

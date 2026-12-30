@@ -1,12 +1,10 @@
 import { Prisma } from '../../../../generated/prisma/client';
 import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
 import { escapeRegExp, fold } from '../../invocation/text-fold.policy';
-import { numberPattern, stripSign } from '../invoice-number.policy';
+import { classifyOccurrencesInNormalized, normalizePreservingCase, stripSign } from '../invoice-number.policy';
 import type { MoneyText, RepairMarks } from './invoice-repair.types';
-import { currencyCodes } from './invoice-source-format.policy';
+import { currencyCodes, currencySymbols } from './invoice-source-format.policy';
 
-const PAREN_OPEN_TAIL = /\((?:\s|đ|₫|vnđ|vnd|\$|€|£)*$/u;
-const PAREN_CLOSE_HEAD = /^(?:\s|đ|₫|vnđ|vnd|\$|€|£)*\)/u;
 const PAREN_GROUP_RE = /\([^()]*\)/gu;
 const PCT_RE = /\d+(?:[.,]\d+)?\s*%/gu;
 const DATE_RE = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/gu;
@@ -15,7 +13,16 @@ const RAW_MONEY_NUM_RE = /\d+(?:[.,]\d+)*/gu;
 const LEFT_CURRENCY_SYMBOL_RE = /(?:[$€£₫¥]|(?<!\p{L})(?:vnđ|vnd|đ))\s*$/iu;
 const RIGHT_CURRENCY_SYMBOL_RE = /^\s*(?:[$€£₫¥]|(?:vnđ|vnd|đ)(?!\p{L}))/iu;
 const SPACE_GROUP_SEP_RE = /^[\u0020\u00a0\u202f]$/u;
-const TARGET_AMOUNT_PATH_RE = /^(?:subtotal|total|lines\.\d+\.amount)$/u;
+const TARGET_AMOUNT_PATH_RE = /^(?:total|lines\.\d+\.amount)$/u;
+const MAX_NUMBER_GROUPS = 6;
+const PURE_DIGITS_RE = /^\d+$/u;
+const THREE_DIGITS_RE = /^\d{3}$/u;
+const THREE_DIGITS_DEC_RE = /^\d{3}[.,]\d{1,2}$/u;
+const DOT_THOUSANDS_RE = /^\d{1,3}(?:\.\d{3})+(?:,\d+)?$/u;
+const COMMA_THOUSANDS_RE = /^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/u;
+const SHORT_DECIMAL_RE = /^\d+[.,]\d{1,2}$/u;
+const TWIN_TOLERANCE_RATE = new Prisma.Decimal('0.0005');
+const ALLOWED_PAREN_SYMBOLS = new Set([...currencySymbols.keys()].map((k) => fold(k, true)));
 const ISO_LOWER = new Set([...currencyCodes].map((c) => c.toLowerCase()));
 const LOWER_WORDS_RE = /\p{L}{2,}/gu;
 
@@ -87,27 +94,36 @@ function isCleanCreditRow(
   return !/\d/u.test(cleaned);
 }
 
+function isAllowedParenDecorator(innerLeft: string, innerRight: string): boolean {
+  const left = innerLeft.trim();
+  const right = innerRight.trim();
+  if (left && right) return false;
+  if (left && !ALLOWED_PAREN_SYMBOLS.has(fold(left, true))) return false;
+  if (right && !ALLOWED_PAREN_SYMBOLS.has(fold(right, true))) return false;
+  return true;
+}
+
 function checkParenSlot(
   rawText: string,
-  foldedLines: readonly string[],
+  normalizedSource: string,
   rawLines: InvoiceParsedV2['lines'],
   taxRates: ReadonlySet<string>,
 ): 'PAREN' | 'SKIP' | 'DIRTY' {
   const text = rawText.trim();
   if (!text || stripSign(text).negative) return 'SKIP';
-  const pattern = numberPattern(text);
   let parenHits = 0;
   let hasBad = false;
-  for (const row of foldedLines) {
-    for (const match of row.matchAll(pattern)) {
-      const before = row.slice(0, match.index);
-      const after = row.slice(match.index + match[0].length);
-      if (PAREN_OPEN_TAIL.test(before) && PAREN_CLOSE_HEAD.test(after)) {
-        parenHits += 1;
-        if (!isCleanCreditRow(row, rawLines, taxRates)) hasBad = true;
-      } else {
+  for (const occ of classifyOccurrencesInNormalized(normalizedSource, text)) {
+    if (occ.kind === 'PAREN') {
+      parenHits += 1;
+      if (
+        !isAllowedParenDecorator(occ.innerLeft, occ.innerRight) ||
+        !isCleanCreditRow(fold(occ.line, true), rawLines, taxRates)
+      ) {
         hasBad = true;
       }
+    } else {
+      hasBad = true;
     }
   }
   if (parenHits === 0) return 'SKIP';
@@ -142,53 +158,133 @@ function hasPositiveMoneyOutsideBrackets(sourceText: string): boolean {
   return false;
 }
 
-function addPositiveCount(counts: Map<string, number>, digits: string): void {
-  const key = new Prisma.Decimal(digits).toString();
-  if (key !== '0') counts.set(key, (counts.get(key) ?? 0) + 1);
+interface OutsideNumber {
+  num: number;
+  canonical: string;
 }
 
-function extractOutsidePositiveCounts(sourceText: string): Map<string, number> {
-  const counts = new Map<string, number>();
+interface TwinTarget {
+  abs: Prisma.Decimal;
+  unitStep: Prisma.Decimal;
+}
+
+function normalizePositiveCanonical(raw: string): string | null {
+  if (!/[1-9]/u.test(raw)) return null;
+  const trimmed = raw.replace(/^0+(?=\d)/u, '');
+  const dot = trimmed.indexOf('.');
+  if (dot < 0) return trimmed;
+  const frac = trimmed.slice(dot + 1).replace(/0+$/u, '');
+  return frac ? `${trimmed.slice(0, dot)}.${frac}` : trimmed.slice(0, dot);
+}
+
+function parseOutsideToken(raw: string, readMoney: MoneyText): string | null {
+  if (PURE_DIGITS_RE.test(raw)) return normalizePositiveCanonical(raw);
+  if (raw.split(/[.,]/u).length > MAX_NUMBER_GROUPS) return null;
+  const direct = readMoney(raw);
+  if (direct !== null) return direct.startsWith('-') ? null : normalizePositiveCanonical(direct);
+  if (DOT_THOUSANDS_RE.test(raw)) return normalizePositiveCanonical(raw.replaceAll('.', '').replace(',', '.'));
+  if (COMMA_THOUSANDS_RE.test(raw)) return normalizePositiveCanonical(raw.replaceAll(',', ''));
+  if (SHORT_DECIMAL_RE.test(raw)) return normalizePositiveCanonical(raw.replace(',', '.'));
+  return null;
+}
+
+function addOutsideValue(seen: Set<string>, out: OutsideNumber[], canonical: string | null): void {
+  if (!canonical || canonical === '0' || seen.has(canonical)) return;
+  const num = Number(canonical);
+  if (!Number.isFinite(num) || num <= 0) return;
+  seen.add(canonical);
+  out.push({ num, canonical });
+}
+
+function extractOutsidePositiveValues(sourceText: string, readMoney: MoneyText): OutsideNumber[] {
+  const seen = new Set<string>();
+  const out: OutsideNumber[] = [];
   const outside = sourceText.replace(PAREN_GROUP_RE, ' ').replace(DATE_RE, ' ').replace(PCT_RE, ' ');
   for (const line of outside.split(/\r?\n/u)) {
-    const tokens = [...line.matchAll(/\d+/gu)].map((m) => ({
+    const tokens = [...line.matchAll(RAW_MONEY_NUM_RE)].map((m) => ({
       raw: m[0],
       start: m.index,
       end: m.index + m[0].length,
     }));
     for (let i = 0; i < tokens.length; i += 1) {
-      addPositiveCount(counts, tokens[i].raw);
-      if (tokens[i].raw.length > 3) continue;
+      addOutsideValue(seen, out, parseOutsideToken(tokens[i].raw, readMoney));
+      if (!/^\d{1,3}$/u.test(tokens[i].raw)) continue;
       let grouped = tokens[i].raw;
-      for (let j = i + 1; j < tokens.length; j += 1) {
-        if (tokens[j].raw.length !== 3 || !SPACE_GROUP_SEP_RE.test(line.slice(tokens[j - 1].end, tokens[j].start))) {
-          break;
+      for (let j = i + 1; j < tokens.length && j - i < MAX_NUMBER_GROUPS; j += 1) {
+        if (!SPACE_GROUP_SEP_RE.test(line.slice(tokens[j - 1].end, tokens[j].start))) break;
+        const nextRaw = tokens[j].raw;
+        if (THREE_DIGITS_RE.test(nextRaw)) {
+          grouped += nextRaw;
+          addOutsideValue(seen, out, normalizePositiveCanonical(grouped));
+          continue;
         }
-        grouped += tokens[j].raw;
-        addPositiveCount(counts, grouped);
+        if (THREE_DIGITS_DEC_RE.test(nextRaw)) {
+          addOutsideValue(seen, out, parseOutsideToken(`${grouped}${nextRaw}`, readMoney));
+        }
+        break;
       }
     }
   }
-  return counts;
+  out.sort((a, b) => a.num - b.num);
+  return out;
 }
 
-function hasConvertedTwin(sourceText: string, amounts: readonly Prisma.Decimal[]): boolean {
-  if (amounts.length === 0) return false;
-  const counts = extractOutsidePositiveCounts(sourceText);
-  if (counts.size === 0) return false;
-  const need = new Map<string, number>();
-  for (const amount of amounts) {
-    const key = amount.abs().toString();
-    need.set(key, (need.get(key) ?? 0) + 1);
+function lowerBound(items: readonly OutsideNumber[], target: number): number {
+  let lo = 0;
+  let hi = items.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (items[mid].num < target) lo = mid + 1;
+    else hi = mid;
   }
-  const values = [...need.keys()].map((v) => new Prisma.Decimal(v));
-  const first = values[0];
-  return [...counts.keys()].some((n) =>
-    values.every((v) => {
-      const twin = v.times(n).div(first).toDecimalPlaces(6);
-      return (counts.get(twin.toString()) ?? 0) >= (need.get(v.toString()) ?? 0);
-    }),
-  );
+  return lo;
+}
+
+function unitStepOf(rawText: string, abs: Prisma.Decimal): Prisma.Decimal {
+  const parsedDp = abs.decimalPlaces();
+  const unsigned = stripSign(rawText).unsigned.replace(/[\s)$€£₫đvnđ]+$/giu, '');
+  const rawMatch = /[.,](\d{1,2})$/u.exec(unsigned);
+  const dp = Math.max(parsedDp, rawMatch ? rawMatch[1].length : 0);
+  return dp > 0 ? new Prisma.Decimal(10).pow(-dp) : new Prisma.Decimal(1);
+}
+
+function hasConvertedTwin(sourceText: string, rawTargets: readonly TwinTarget[], readMoney: MoneyText): boolean {
+  const unique = new Map<string, TwinTarget>();
+  for (const target of rawTargets) {
+    const key = target.abs.toString();
+    const prev = unique.get(key);
+    if (!prev || target.unitStep.lessThan(prev.unitStep)) unique.set(key, target);
+  }
+  if (unique.size < 2) return false;
+  const outside = extractOutsidePositiveValues(sourceText, readMoney);
+  if (outside.length === 0) return false;
+
+  const [first, ...rest] = [...unique.values()];
+  const checks = rest.map((target) => {
+    const tolerance = Prisma.Decimal.max(target.unitStep, target.abs.times(TWIN_TOLERANCE_RATE));
+    return {
+      abs: target.abs,
+      tolerance,
+      loRatio: target.abs.minus(tolerance).div(first.abs).toNumber(),
+      hiRatio: target.abs.plus(tolerance).div(first.abs).toNumber(),
+    };
+  });
+
+  for (const nFirst of outside) {
+    let nFirstDec: Prisma.Decimal | null = null;
+    const allMatch = checks.every((check) => {
+      const minNum = nFirst.num * check.loRatio * (1 - 1e-9);
+      const maxNum = nFirst.num * check.hiRatio * (1 + 1e-9);
+      for (let k = lowerBound(outside, minNum); k < outside.length && outside[k].num <= maxNum; k += 1) {
+        nFirstDec ??= new Prisma.Decimal(nFirst.canonical);
+        const diff = check.abs.minus(new Prisma.Decimal(outside[k].canonical).times(first.abs).div(nFirstDec)).abs();
+        if (diff.lessThanOrEqualTo(check.tolerance)) return true;
+      }
+      return false;
+    });
+    if (allMatch) return true;
+  }
+  return false;
 }
 
 function linesMatchSubtotal(
@@ -242,21 +338,27 @@ function isClosedSystem(
 
 function collectTrialValues(
   slots: readonly MoneySlot[],
-  foldedLines: readonly string[],
+  normalizedSource: string,
   rawLines: InvoiceParsedV2['lines'],
   taxRates: ReadonlySet<string>,
   readMoney: MoneyText,
-): { toNegate: Array<{ slot: MoneySlot; origText: string }>; trialValues: Map<string, Prisma.Decimal> } | null {
+): {
+  toNegate: Array<{ slot: MoneySlot; origText: string }>;
+  trialValues: Map<string, Prisma.Decimal>;
+  targetRawTexts: Map<string, string>;
+} | null {
   const toNegate: Array<{ slot: MoneySlot; origText: string }> = [];
   const trialValues = new Map<string, Prisma.Decimal>();
+  const targetRawTexts = new Map<string, string>();
   for (const slot of slots) {
     const span = slot.get();
     if (!span) continue;
-    const status = checkParenSlot(span.text, foldedLines, rawLines, taxRates);
+    const status = checkParenSlot(span.text, normalizedSource, rawLines, taxRates);
     if (status === 'DIRTY') return null;
     const parsedNum = readMoney(span.text);
     if (parsedNum === null) return null;
     const dec = new Prisma.Decimal(parsedNum);
+    targetRawTexts.set(slot.path, span.text);
     if (status === 'PAREN' && !dec.isZero()) {
       toNegate.push({ slot, origText: span.text });
       trialValues.set(slot.path, dec.negated());
@@ -264,7 +366,7 @@ function collectTrialValues(
       trialValues.set(slot.path, dec);
     }
   }
-  return { toNegate, trialValues };
+  return { toNegate, trialValues, targetRawTexts };
 }
 
 export function repairParenthesizedAmounts(
@@ -273,24 +375,28 @@ export function repairParenthesizedAmounts(
   readMoney: MoneyText,
   marks: RepairMarks,
 ): boolean {
-  const foldedLines = parsed.sourceText.split(/\r?\n/u).map((line) => fold(line, true));
+  const normalizedSource = normalizePreservingCase(parsed.sourceText);
   const taxRates = new Set(
     taxLinesOf(parsed.header)
       .map((t) => t.rate?.text.trim() ?? '')
       .filter(Boolean),
   );
-  const collected = collectTrialValues(collectSlots(parsed), foldedLines, rawLines, taxRates, readMoney);
+  const collected = collectTrialValues(collectSlots(parsed), normalizedSource, rawLines, taxRates, readMoney);
   if (!collected || collected.toNegate.length === 0) return false;
   if (!isClosedSystem(parsed, collected.trialValues, readMoney)) return false;
 
   const nonZero = [...collected.trialValues.values()].filter((v) => !v.isZero());
-  const targetAmounts = [...collected.trialValues.entries()]
+  const targetAmounts: TwinTarget[] = [...collected.trialValues.entries()]
     .filter(([path, value]) => !value.isZero() && TARGET_AMOUNT_PATH_RE.test(path))
-    .map(([, value]) => value);
+    .map(([path, value]) => {
+      const abs = value.abs();
+      return { abs, unitStep: unitStepOf(collected.targetRawTexts.get(path) ?? '', abs) };
+    });
   if (
     nonZero.length > 0 &&
     nonZero.every((v) => v.isNegative()) &&
-    (hasPositiveMoneyOutsideBrackets(parsed.sourceText) || hasConvertedTwin(parsed.sourceText, targetAmounts))
+    (hasPositiveMoneyOutsideBrackets(parsed.sourceText) ||
+      hasConvertedTwin(parsed.sourceText, targetAmounts, readMoney))
   ) {
     return false;
   }
