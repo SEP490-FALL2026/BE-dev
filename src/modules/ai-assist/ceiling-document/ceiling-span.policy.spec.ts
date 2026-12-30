@@ -294,4 +294,12 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     );
     expect(result.year).toEqual({ value: 2027, status: 'VERIFIED' });
   });
+
+  it('M10 killer: verifies ceiling year in month/year form trần năm 01/2027', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: null },
+      'Trần năm 01/2027',
+    );
+    expect(result.year).toEqual({ value: 2027, status: 'VERIFIED' });
+  });
 });

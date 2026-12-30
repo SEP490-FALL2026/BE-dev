@@ -405,4 +405,112 @@ describe('invoice INV-90 rule 5 parenthesized amounts (VD-5a..5z)', () => {
     expect(mapped.fields.total).toEqual(expected);
     expect(mapped.signConflict).toBe(true);
   });
+
+  it('M5 killer: rejects rule 5 when line amounts do not sum to subtotal even if tax and total match', () => {
+    const mapped = mapInvoice(
+      {
+        sourceText: [
+          'Currency: USD',
+          'Seat 2 (30.00) (60.00)',
+          'Subtotal (100.00)',
+          'Tax 10% (10.00)',
+          'Total (110.00)',
+        ].join('\n'),
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: toSpan('USD'),
+          subtotal: toSpan('100.00'),
+          taxTotal: toSpan('10.00'),
+          total: toSpan('110.00'),
+          taxLines: [{ label: toSpan('Tax 10%'), rate: toSpan('10'), amount: toSpan('10.00') }],
+        },
+        lines: [
+          {
+            description: toSpan('Seat'),
+            quantity: toSpan('2'),
+            unitPrice: toSpan('30.00'),
+            amount: toSpan('60.00'),
+            period: null,
+          },
+        ],
+      },
+      'en',
+      '2026-12-15',
+      'PDF_TEXT',
+    );
+    const expected = { value: null, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' };
+    expect(mapped.fields.subtotal).toEqual(expected);
+    expect(mapped.fields.taxTotal).toEqual(expected);
+    expect(mapped.fields.total).toEqual(expected);
+    expect(mapped.signConflict).toBe(true);
+  });
+
+  it('M2 killer: blocks all-negative rule 5 when an integer has a currency symbol outside parens', () => {
+    const mapped = mapInvoice(
+      makeRefundInvoice((n) => `(${n})`, 'USD', ['Surcharge $75']),
+      'en',
+      '2026-12-15',
+      'PDF_TEXT',
+    );
+    expect(mapped.fields.total).toEqual({ value: null, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' });
+    expect(mapped.signConflict).toBe(true);
+  });
+
+  it('M3 killer: blocks all-negative rule 5 when an integer has a standalone ISO code outside parens', () => {
+    const mapped = mapInvoice(
+      makeRefundInvoice((n) => `(${n})`, 'USD', ['Deposit 75 USD']),
+      'en',
+      '2026-12-15',
+      'PDF_TEXT',
+    );
+    expect(mapped.fields.total).toEqual({ value: null, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' });
+    expect(mapped.signConflict).toBe(true);
+  });
+
+  it('M6 killer: strips line period text from clean credit row check so rule 5 still applies', () => {
+    const mapped = mapInvoice(
+      {
+        sourceText: [
+          'Currency: USD',
+          'Seat 11/2026 2 (30.00) (60.00)',
+          'Subtotal (60.00)',
+          'Tax (6.00)',
+          'Total (66.00)',
+        ].join('\n'),
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: toSpan('USD'),
+          subtotal: toSpan('60.00'),
+          taxTotal: toSpan('6.00'),
+          total: toSpan('66.00'),
+        },
+        lines: [
+          {
+            description: toSpan('Seat'),
+            quantity: toSpan('2'),
+            unitPrice: toSpan('30.00'),
+            amount: toSpan('60.00'),
+            period: toSpan('11/2026'),
+          },
+        ],
+      },
+      'en',
+      '2026-12-15',
+      'PDF_TEXT',
+    );
+    expect(mapped.lines[0].unitPrice).toEqual({ value: '-30', status: 'VERIFIED' });
+    expect(mapped.lines[0].amount).toEqual({ value: '-60', status: 'VERIFIED' });
+    expect(mapped.fields.subtotal).toEqual({ value: '-60', status: 'VERIFIED' });
+    expect(mapped.fields.taxTotal).toEqual({ value: '-6', status: 'VERIFIED' });
+    expect(mapped.fields.total).toEqual({ value: '-66', status: 'VERIFIED' });
+    expect(mapped.signConflict).toBeUndefined();
+  });
 });
