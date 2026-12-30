@@ -71,6 +71,19 @@ const textOf = (value: string | undefined): string | null => value?.trim() || nu
 
 const errorOf = (refusal: RecordRefusal): RenewalError => new RenewalError(refusal.problem, refusal.details);
 
+function lineAdjustmentOn(period: RenewalPeriodFacts, ending: boolean, today: BusinessDate): PeriodAdjustment {
+  const found = pointOf(period, ending);
+  if ('refusal' in found) throw errorOf(found.refusal);
+  const { adjustment } = found;
+  if (today < adjustment.point) {
+    throw new RenewalError('BEFORE_ADJUSTMENT_POINT', {
+      adjustmentPointOn: adjustment.point,
+      deadline: adjustment.deadline,
+    });
+  }
+  return adjustment;
+}
+
 const nextTotalOf = (nextPeriod?: RecordOutcomeNextPeriodInput): number | null => {
   if (!nextPeriod) return null;
   if (nextPeriod.lines) return nextPeriod.lines.reduce((sum, item) => sum + item.quantity, 0);
@@ -196,15 +209,7 @@ export class RenewalRecordService {
     input: RecordRenewalInput,
     computedLines: Awaited<ReturnType<SubscriptionRenewalLinesService['computeForPeriod']>>,
   ) {
-    const found = pointOf(period, ending);
-    if ('refusal' in found) throw errorOf(found.refusal);
-    const { adjustment } = found;
-    if (today < adjustment.point) {
-      throw new RenewalError('BEFORE_ADJUSTMENT_POINT', {
-        adjustmentPointOn: adjustment.point,
-        deadline: adjustment.deadline,
-      });
-    }
+    const adjustment = lineAdjustmentOn(period, ending, today);
     const implicitCancellation = input.choice === 'CANCEL' && input.lines === undefined;
     const proposedLines =
       input.lines ?? computedLines.lines.map(({ subscriptionLineId }) => ({ subscriptionLineId, quantity: 0 }));
