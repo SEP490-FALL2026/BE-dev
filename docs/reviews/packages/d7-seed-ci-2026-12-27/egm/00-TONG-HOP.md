@@ -29,4 +29,15 @@ Bốn vai nhẹ và phần readiness của chỗ mới sửa, Opus `medium` ([02
 | V-1, V-2, H-1 → H-5, S-1, S-3 → S-5, R-3 → R-7 | Nhận theo đề xuất                                 |
 | R-8 (chuông đầy thông báo hóa đơn cũ)          | Nhận, chỉ khi không che thông báo dùng để diễn    |
 
-Còn: readiness trên SPEC 0.8, PLAN 0.4.
+## Readiness, SPEC 0.8, PLAN 0.4 — 30/12/2026: chặng 1 ĐẠT, chặng 2 CHƯA ĐẠT ⟹ SPEC 0.9, PLAN 0.5
+
+Opus `medium` ([03](03-readiness-0.8-opus-2026-12-30.md)). Phiên chính kiểm C-1, C-2 trên mã: đúng, cổng `module-graph` cấm `NotificationsModule` trong đồ thị seed.
+
+| Điểm                    | Xử lý                                                                   |
+| ----------------------- | ----------------------------------------------------------------------- |
+| C-1, C-2                | Nhận: ghi thẳng kho mã và sổ ghế bằng lớp thấp hơn, không kéo thông báo |
+| R-1 (117 thư biên nhận) | Theo `D30-19` _không gửi thư_: chọn (a), thư về địa chỉ demo            |
+| R-2                     | Nhận: `history.invoices` trước `demo.invoice-period-tasks`              |
+| N-1 → N-12              | Nhận                                                                    |
+
+Còn: kiểm lại Task 7 → 9 một lượt trước khi giao chặng 2.
