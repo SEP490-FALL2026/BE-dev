@@ -154,3 +154,73 @@ Toàn bộ unit `src/modules/ai-assist` sau T3: **64/64 suites, 1430/1430 tests 
 | `GAP-D3` | `scripts/dev/score-ai-audit-cells.ts` | `modelRelations` chỉ lọc `relationTasks`, bỏ `TERM` và `storedRelations`, không thêm cờ lọc riêng `case = ERROR`. |
 | `GAP-D4` | `test/ai-audit/ai-audit-dataset.ai-audit.ts` | Chưa chạy bộ mẫu thật / `jest.ai-audit.cjs` cần Postgres do giới hạn RAM. |
 | `GAP-D5` | `test/ai-audit/ai-audit-analysis-observations.ts` | `attachFactIds` dựa vào cờ `deterministic: true` từ `analysis-readings.policy.ts` (`heldToolReadingOf`). |
+
+## 8. Sửa sau review R1 (30/12/2026)
+
+- **Nhánh BE:** `feat/ai-90` (trên `df0bc7469`)
+- **Nhánh AI-module:** `feat/ara-v5-p` (`2ec6452`, đã push), `feat/ara-v5-t` (`885699a`, đã push)
+- **Lưu ý:** Run ID CI và nightly ở đúng SHA cuối được báo kèm tin tổng kết gửi Owner (không tạo thêm commit sau khi CI/nightly xanh). Không tự ghi điểm phần trăm; việc chấm lại thuộc điều phối.
+
+### 8.1. SHA theo từng việc
+
+| Việc | Phạm vi | SHA |
+| --- | --- | --- |
+| 1 | Sinh lại `openapi.json` (`details: { "year": 2025 }` cho `#109`), format `invoice-repair.policy.spec.ts` | `55085c1d8` |
+| 2 | `D30-3` ghép hai vế quanh `;`, Kirin `Т`/`т`, ngắt dòng `U+2028`/`U+2029`, `; ;`, sửa ReDoS `< 1s` | `50e195499` |
+| 3 | Luật 5: `VD-S2a` (ngoặc kèm ký hiệu/ISO), `VD-S2b` (ngoặc có khoảng trắng), `VD-S2c` (`đ`/`vnđ`/`vnd` kề số), `VD-S2d`/`VD-S2e` (bản số quy đổi ngoài ngoặc, gồm JPY có khoảng trắng hàng nghìn); chuyển `hasEquivalentNegative` sang `invoice-number.policy.ts` để giữ `invoice-span.policy.ts` dưới 500 dòng | `b3b54e0ae` |
+| 4 | 5 test giữ điều kiện: `M5`, `M2`, `M3`, `M6` (luật 5) và `M10` (`trần năm 01/2027`) | `955e43b86` |
+| 5 | Luật 4c (đếm mô tả trước rồi mới kiểm số tiền), `#122` `D30-2` (số hóa đơn có khoảng trắng chỉ `VERIFIED` khi đứng sau `INVOICE_NUMBER_LABELS`), `ceiling-span` (`05/2027-QĐ-TC`, `05 /2027/QĐ-TC`, `05/QĐ-TC/2027`), `not incl./including GST`, dùng chung `splitLineSentenceRanges` | `04285547d` |
+| Gate | Tách/chuyển 6 tệp unit spec vượt 400 dòng (`module-layout.gate-spec.ts`) giữ nguyên 1585/1585 tests và không thêm tệp vào 2 thư mục `25/25` | `b98503f66` |
+| 6 | AI-module: đổi ví dụ `"Dựng quy trình duyệt chi"` (`HO-ARA-08`) sang `"Lập bảng đối chiếu tồn kho"` và thêm kiểm 5-gram (ngoại trừ 2 cụm SPEC) | `feat/ara-v5-p`: `2ec6452`; `feat/ara-v5-t`: `885699a` |
+
+### 8.2. Bảng việc 1 → 6 kèm test
+
+| Việc | Tệp test chính | Kết quả thực chạy |
+| --- | --- | --- |
+| 1 | `test/http/platform/openapi-export.http-spec.ts`, `format:check` | `format:check` PASS; `openapi-export.http-spec.ts` **4/4 PASS** (byte-identical, LF OK) |
+| 2 | `src/modules/ai-assist/decision-analysis/analysis-instruction.policy.spec.ts` (`VD-S1a..S1f`, Cyrillic `Т`, `U+2028`, `; ;`, 20.000 `:`) | TDD đỏ 7/7 → xanh trọn `decision-analysis`: **22/22 suites, 718/718 PASS** |
+| 3 | `src/modules/ai-assist/invoice-reading/repair/invoice-sign-r1.policy.spec.ts` (`VD-S2a..S2e`), `prefill/invoice-prefill-vd.policy.spec.ts` (`VD-S2a`) | TDD đỏ 12/12 → xanh trọn `invoice-reading`: **22/22 suites, 600/600 PASS** (giữ nguyên 63 ca `VD-INV-90.json`, 5 tệp `ai-g4-fix/*.json`) |
+| 4 | `repair/invoice-sign-r1.policy.spec.ts` (`M5`, `M2`, `M3`, `M6`), `ceiling-document/ceiling-span.policy.spec.ts` (`M10`) | 5/5 test xanh, 5/5 đột biến KILLED |
+| 5 | `repair/invoice-structure.policy.spec.ts`, `invoice-b1-vd.policy.spec.ts` (`D30-2`, thêm lại `ABC 123`), `ceiling-span.policy.spec.ts`, `invoice-b2-vd.policy.spec.ts` (`VD-K8`) | TDD đỏ 6/6 → xanh **5/5 suites, 333/333 PASS**, 4/4 đột biến KILLED |
+| Gate | `analysis-postcheck-g3.policy.spec.ts`, `invoice-b3-vd.service.spec.ts`, `invoice-b2-vd.policy.spec.ts`, `invoice-prefill-vd.policy.spec.ts`, `invoice-repair-guards.policy.spec.ts`, `invoice-sign-r1.policy.spec.ts` | `module-layout.gate-spec.ts` **43/43 PASS**; `ai-assist` **67/67 suites, 1585/1585 PASS** |
+| 6 | `tests/test_prompts.py` (5-gram guard + 2 cụm ngoại lệ SPEC) trên `worktrees/ai-ara-v5` | `feat/ara-v5-p`: `ruff` sạch, `pytest`: `299 passed, 7 skipped, 27 deselected, 1 warning, 20 subtests passed`; `feat/ara-v5-t`: `ruff` sạch, `pytest`: `310 passed, 7 skipped, 27 deselected, 1 warning, 20 subtests passed` |
+
+### 8.3. Bảng đột biến đã chạy kèm dòng đỏ
+
+| Mã | Đột biến | Dòng đỏ thực tế |
+| --- | --- | --- |
+| `M5` | `linesMatchSubtotal` trả `true` | `invoice-sign.policy.spec.ts` — `M5 killer: rejects rule 5 when line amounts do not sum to subtotal even if tax and total match` (`1 failed, 43 skipped, 44 total`) |
+| `M2` | Bỏ kiểm `LEFT_CURRENCY_SYMBOL_RE`/`RIGHT_CURRENCY_SYMBOL_RE` | `invoice-sign.policy.spec.ts` — `M2 killer: blocks all-negative rule 5 when an integer has a currency symbol outside parens` (`1 failed, 43 skipped, 44 total`) |
+| `M3` | Bỏ kiểm `hasStandaloneIsoNearby` | `invoice-sign.policy.spec.ts` — `M3 killer: blocks all-negative rule 5 when an integer has a standalone ISO code outside parens` (`1 failed, 43 skipped, 44 total`) |
+| `M6` | Bỏ `stripTerm(cleaned, line.period?.text)` | `invoice-sign.policy.spec.ts` — `M6 killer: strips line period text from clean credit row check so rule 5 still applies` (`1 failed, 43 skipped, 44 total`) |
+| `M10` | `DOCUMENT_NUMBER_RE` không đòi chữ cái theo sau | `ceiling-span.policy.spec.ts` — `M10 killer: verifies ceiling year in month/year form trần năm 01/2027` (`1 failed, 76 skipped, 77 total`) |
+| `R4c` | Luật 4c gọi `lineContainsDescAndAmount` thay cho `lineContainsDesc` | `invoice-structure.policy.spec.ts` — `does not apply rule 4 when two lines share the same description with different amounts` (`1 failed, 36 skipped, 37 total`) |
+| `D30-2` | Bỏ kiểm `hasInvoiceNumberLabelBefore` cho số hóa đơn có khoảng trắng | `invoice-b1-vd.policy.spec.ts` — `D30-2 verifies spaced invoice number only when preceded by a known label` (`1 failed, 21 skipped, 22 total`) |
+| `CEIL-DOCNO` | Thu hẹp `DOCUMENT_NUMBER_RE` về `20[0-9]{2}\/\p{L}` | `ceiling-span.policy.spec.ts` — `ignores ceiling year inside document number variant 05/2027-QĐ-TC` và `05/QĐ-TC/2027` (`2 failed, 77 skipped, 1 passed, 80 total`) |
+| `GST-NOT` | Bỏ `(?<!\bnot )` ở `TOTAL_INCLUDES_TAX` | `invoice-span.policy.spec.ts` — `VD-K8 suppresses TOTAL_MISMATCH only when total line states incl./including GST and equals subtotal` (`1 failed, 43 skipped, 44 total`) |
+
+### 8.4. Bảng GAP (R1)
+
+| Mã | Mục | Tệp | Việc thấy | Đề xuất / Lý do |
+| --- | --- | --- | --- | --- |
+| `GAP-R1-1` | `#152` | `invoice-reading/invoice-span.policy.ts` | Chưa có chỉ mục `NumberIndex` riêng cho từng dòng chữ (`moneyRows`, `firstLineMoney`, `lastBefore`, `invoice-tax-repair.policy.ts`); hiện mới chỉ có chỉ mục toàn văn bản. | Ghi nhận nợ mở; tốc độ đã đạt `121.3 ms` (dưới trần `200 ms`). |
+| `GAP-R1-2` | Việc 4 (ngoài bảng VD/MUT) | `repair/invoice-sign.policy.spec.ts`, `ceiling-span.policy.spec.ts` | 5 test killer (`M5 killer`, `M2 killer`, `M3 killer`, `M6 killer`, `M10 killer`) tự dựng ca để khóa các nhánh sống khi review. | Đề nghị điều phối duyệt kỳ vọng. |
+| `GAP-R1-3` | `#122` (`D30-2`, vùng thường) | `invoice-reading/invoice-span.policy.ts` | `verifyInvoiceNumber` giữ giá trị `NEEDS_CHECK` khi thiếu nhãn trước số có khoảng trắng; chọn `reason: 'AMBIGUOUS'` theo đúng mã hiện hành của `verifyInvoiceNumber` (không thêm mã lý do mới vào `fieldReasonSchema`). | Điều phối duyệt khi review. |
+| `GAP-R1-4` | Việc 3 (tệp `max-lines`) | `invoice-reading/invoice-number.policy.ts` | `invoice-span.policy.ts` chạm `503/500` dòng sau khi thêm `hasEquivalentNegative`; chuyển helper thuần sang `invoice-number.policy.ts` (không thêm tệp mới vào `invoice-reading/`, không tạo vòng nhập). | Đã xanh `eslint` và `arch:check`. |
+
+### 8.5. Kiểm chứng cục bộ sau commit tách spec (`b98503f66`)
+
+- `pnpm exec jest --runInBand src/modules/ai-assist`: **67/67 suites, 1585/1585 tests PASS**.
+- `pnpm test:gates -- test/gates/module-layout.gate-spec.ts`: **1/1 suite, 43/43 tests PASS** (trước khi tách: 18/19 gates PASS, chỉ `module-layout.gate-spec.ts` báo 6 tệp vượt 400 dòng).
+- `pnpm test:http -- test/http/platform/openapi-export.http-spec.ts`: **1/1 suite, 4/4 tests PASS**.
+- `pnpm format:check`: **PASS**.
+- `pnpm arch:check`: **PASS**.
+- `pnpm typecheck`: **PASS**.
+- `pnpm rules:check`: **PASS** (`BE: 567 files, 4258 links, 0 errors`).
+- `eslint` các tệp đã sửa/tạo trong việc 2–5 và 12 tệp spec đã tách: **0 lỗi, 0 cảnh báo**.
+
+### 8.6. Phần chưa kiểm
+
+- Chấm điểm lại hai bộ hóa đơn đã lộ và bộ kín (thuộc điều phối, không tự ghi điểm phần trăm).
+- `tests/test_grammar_contract.py` (`pytest -m modal`, cần GPU Modal) trên AI-module.
+- Biến động độ trễ thoáng qua lần chạy đầu `tests/test_pdf_isolation.py` trên `feat/ara-v5-t` (chạy lại nguyên lệnh xanh 100%).
