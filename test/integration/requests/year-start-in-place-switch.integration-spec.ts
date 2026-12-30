@@ -1,11 +1,14 @@
 import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { SubscriptionRenewalRepo } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal.repo';
+import { SeatReleaseService } from '../../../src/modules/requests/grant/seat-release.service';
 import { YearStartCatchUpListener } from '../../../src/modules/requests/grant/year-start-catch-up.listener';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
+import { waitForLockWaiters } from '../../support/lock-wait';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { Department, Person, RequestHarness } from '../../support/request-harness';
 
@@ -57,7 +60,7 @@ describe('year-start commitments catch-up for completed in-place plan switches (
       purpose: 'PROVISIONING_EVIDENCE',
     });
 
-  async function makeFixture(): Promise<SwitchYearStartFixture> {
+  async function makeFixture(reqAId = randomUUID()): Promise<SwitchYearStartFixture> {
     const appId = await declareApplication(h.ctx, h.it1.accessToken, {
       name: h.unique('FigmaYS'),
       kind: 'SAAS',
@@ -98,7 +101,6 @@ describe('year-start commitments catch-up for completed in-place plan switches (
     const holder = await h.staff(dept, nextCode('D4YS'));
     const account = `${nextCode('ysfig').toLowerCase()}@acme.vn`;
     const asgLId = randomUUID();
-    const reqAId = randomUUID();
     await h.ctx.sql.query(
       `INSERT INTO access_requests (id, organization_id, type, branch, state, plan_id, requester_employee_id, department_id, cost_center_id,
         business_reason, term_months, policy, created_by_app_user_id, submitted_at, pricing_status, price_kind, budget_year, amount_months,
@@ -168,6 +170,98 @@ describe('year-start commitments catch-up for completed in-place plan switches (
 
   const runYearStart = (now = new Date('2027-01-05T01:00:00Z')) =>
     h.ctx.app.get(YearStartCommitmentsService, { strict: false }).run(now);
+
+  it('VD-F9e locks the three covered requests together before applying the switch and independent revocation', async () => {
+    const r1 = '00000000-0000-4000-8000-000000000001';
+    const r2 = '00000000-0000-4000-8000-000000000002';
+    setDay('2026-12-30');
+    const switching = await makeFixture(r1);
+    const revoking = await makeFixture(r2);
+    const switchTask = h.dataOf<{ task: { id: string; assignmentId: string } }>(
+      await openGrant(switching.reqBId, switching.subId).expect(201),
+    ).task;
+    setDay('2027-01-05');
+    await completeGrant(switchTask.id);
+
+    const revocation = randomUUID();
+    await q(
+      `INSERT INTO provisioning_tasks (
+          id, organization_id, assignment_id, kind, channel, max_attempts, created_by_system,
+          default_responsible_employee_id, revocation_source
+        ) VALUES ($1, $2, $3, 'REVOKE', 'MANUAL', 3, true, $4, 'RETURN')`,
+      [revocation, h.seed.organizationId, revoking.asgLId, h.it1.employeeId],
+    );
+    await q(
+      "INSERT INTO provisioning_task_reasons (id, task_id, source, decided_role) VALUES (gen_random_uuid(), $1, 'RETURN', 'SYSTEM')",
+      [revocation],
+    );
+    await request(h.server()).post(`/api/v1/provisioning-tasks/${revocation}/claim`).set(h.as(h.it1)).expect(200);
+    await request(h.server())
+      .post(`/api/v1/provisioning-tasks/${revocation}/revocation-completion`)
+      .set(h.as(h.it1))
+      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [await evidenceFor()] })
+      .expect(200);
+
+    await q('BEGIN');
+    try {
+      await q('ALTER TABLE provisioning_tasks DISABLE TRIGGER USER');
+      await q("UPDATE provisioning_tasks SET completed_at = '2027-01-05T01:00:00Z' WHERE id = $1", [revocation]);
+      await q('ALTER TABLE provisioning_tasks ENABLE TRIGGER USER');
+      await q('COMMIT');
+    } catch (error) {
+      await q('ROLLBACK');
+      throw error;
+    }
+
+    const listener = h.ctx.app.get(YearStartCatchUpListener, { strict: false });
+    const skipOnce = jest.spyOn(listener, 'handle').mockResolvedValueOnce(undefined);
+    try {
+      expect((await runYearStart()).status).toBe('COMPLETED');
+      expect(skipOnce).toHaveBeenCalledTimes(1);
+    } finally {
+      skipOnce.mockRestore();
+    }
+    const orgId = h.seed.organizationId;
+    const r3 = switching.reqBId;
+    expect([r1, r2, r3].sort()).toEqual([r1, r2, r3]);
+    const releaseService = h.ctx.app.get(SeatReleaseService, { strict: false });
+    const lock = jest.spyOn(releaseService, 'lockForYearStartCatchUp');
+    const holder = new Client({ connectionString: h.ctx.database.url });
+    await holder.connect();
+    let running: Promise<void> | undefined;
+    try {
+      await holder.query('BEGIN');
+      await holder.query("SET LOCAL lock_timeout = '4s'");
+      await holder.query('SELECT id FROM budget_commitments WHERE request_id = $1 AND year = 2027 FOR UPDATE', [r1]);
+      running = h.ctx.app
+        .get(TransactionRunner)
+        .run((tx) => listener.handle(tx, { organizationId: orgId, year: 2027, now: new Date('2027-01-05T02:00:00Z') }));
+      void running.catch(() => undefined);
+      await waitForLockWaiters(h.ctx.sql, 1);
+      await holder.query('SELECT id FROM budget_commitments WHERE request_id = $1 AND year = 2027 FOR UPDATE', [r2]);
+      await holder.query('COMMIT');
+      await running;
+      expect(lock).toHaveBeenCalledTimes(1);
+      expect(lock).toHaveBeenCalledWith(expect.anything(), [r1, r2, r3], 2027);
+    } finally {
+      lock.mockRestore();
+      await holder.query('ROLLBACK').catch(() => undefined);
+      await holder.end();
+      await running?.catch(() => undefined);
+    }
+
+    const releases = await q(
+      `SELECT c.request_id, r.reason_text AS reference
+         FROM budget_commitment_releases r JOIN budget_commitments c ON c.id = r.commitment_id
+        WHERE c.request_id = ANY($1::uuid[]) AND c.year = 2027 ORDER BY c.request_id`,
+      [[r1, r2, r3]],
+    );
+    expect(releases).toEqual([
+      { request_id: r1, reference: `planSwitchInPlace:${switchTask.id}` },
+      { request_id: r2, reference: `revocationTask:${revocation}` },
+      { request_id: r3, reference: `grantAssignment:${switchTask.assignmentId}` },
+    ]);
+  });
 
   it('VD-39: catches up REVOKED (270000) on RQ-A and LATE_GRANT (80000) on RQ-B when switch completes on 05/01 before year-start pass, and is idempotent', async () => {
     setDay('2026-12-30');

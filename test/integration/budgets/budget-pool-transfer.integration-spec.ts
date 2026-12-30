@@ -128,11 +128,13 @@ describe('Finance transfers between a department and the pool over HTTP and emai
     ).toMatchObject({ kind: 'FROM_SHARED_POOL', from: null });
     expect((await cycle()).sharedPoolReserveEffective).toBe((spent + running).toString());
   });
-  it('VD-10: creates a 50 million ADJUSTMENT budget for a receiver with no budget or work in progress', async () => {
+  it('VD-F10 VD-10: creates a 50 million ADJUSTMENT budget for a receiver with no budget or work in progress', async () => {
+    const budgets = h.ctx.app.get(BudgetFactsRepo);
+    const delta = await budgets.sharedPoolDeltaOfYear(h.seed.organizationId, h.year);
     await request(h.server())
       .patch(`/api/v1/budget-cycles/${h.year}`)
       .set(h.as(h.finance))
-      .send({ sharedPoolReserve: h.money(250_000_000), reason: 'Fund the fresh department' })
+      .send({ sharedPoolReserve: { amount: (270_000_000n - delta).toString() }, reason: 'Fund the fresh department' })
       .expect(200);
     const made = await c.made(make(body('FROM_SHARED_POOL', 50_000_000n, { toCostCenterId: fresh.department.unitId })));
     expect(made.createdVersionId).not.toBeNull();

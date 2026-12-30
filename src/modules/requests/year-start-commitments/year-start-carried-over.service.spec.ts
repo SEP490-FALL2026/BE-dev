@@ -78,6 +78,7 @@ function setup(input: {
     organization as never,
     rowsService as never,
     { holdsForYear: jest.fn().mockResolvedValue([]) } as never,
+    { revokedGrantBeneficiaries: jest.fn().mockResolvedValue([]) } as never,
   );
 
   return { service, repo, batches, organization, runner, rowsService };

@@ -5,6 +5,9 @@ import { TransactionRunner } from '../../../src/infrastructure/database/transact
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import { AssignmentCarryRepo } from '../../../src/modules/licensing/assignment/assignment-carry.repo';
 import { RevocationListeners } from '../../../src/modules/licensing/public/licensing.extension-points';
+import { YearStartCatchUpListener } from '../../../src/modules/requests/grant/year-start-catch-up.listener';
+import { YearStartCommitmentsRepo } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.repo';
+import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { insertEmergencySeat } from '../../support/emergency-seat-db';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { waitForLockWaiters } from '../../support/lock-wait';
@@ -225,6 +228,38 @@ async function releases(requestId: string) {
   ).rows;
 }
 
+async function grantOf(department: Department, chain: Awaited<ReturnType<typeof renewedChain>>) {
+  const id = randomUUID();
+  await h.ctx.sql.query(
+    `INSERT INTO access_requests
+       (id, organization_id, type, branch, state, plan_id, requester_employee_id, department_id, cost_center_id,
+        business_reason, term_months, policy, created_by_app_user_id, submitted_at, pricing_status, price_kind,
+        budget_year, amount_months, amount_minor, next_year_amount_minor, amount_currency, unit_price_minor, monthly_price_minor, billing_cycle)
+     VALUES ($1, $2, 'GRANT', 'PAID_IN_CATALOG', 'COMPLETED', $3, $4, $5, $6, 'Figma', 12, '{"version":1}', $7,
+             '2026-12-15T00:00:00Z', 'PRICED', 'RECURRING', 2026, 1, 100000, 1200000, 'VND', 100000, 100000, 'MONTHLY')`,
+    [
+      id,
+      h.seed.organizationId,
+      chain.planId,
+      chain.holder.employeeId,
+      department.id,
+      department.unitId,
+      h.it1.appUserId,
+    ],
+  );
+  await h.ctx.sql.query(
+    'INSERT INTO access_request_beneficiaries (request_id, employee_id, position) VALUES ($1, $2, 1)',
+    [id, chain.holder.employeeId],
+  );
+  await h.ctx.sql.query(
+    `INSERT INTO provisioning_tasks (id, organization_id, assignment_id, kind, channel, status, request_id, max_attempts,
+         claimed_at, claimed_by_app_user_id, completed_at, completed_by_app_user_id, evidence, created_by_app_user_id)
+     VALUES (gen_random_uuid(), $1, $2, 'GRANT', 'MANUAL', 'COMPLETED', $3, 3, now(), $4, '2026-12-15T03:00:00Z', $4, 'x', $4)`,
+    [h.seed.organizationId, chain.ids[0], id, h.it1.appUserId],
+  );
+  return id;
+}
+
 describe('revocation of future renewal carries (PostgreSQL)', () => {
   let department: Department;
   beforeAll(async () => {
@@ -413,6 +448,25 @@ describe('revocation of future renewal carries (PostgreSQL)', () => {
     expect(await taskEndAudit(taskId)).toEqual([today]);
   });
 
+  it('VD-G5g cancels a future successor while leaving the gap and the predecessor intact', async () => {
+    const {
+      ids: [original, successor],
+    } = await renewedChain(department, false, 'E-G5G', {
+      periods: 2,
+      originalFrom: '2026-11-01',
+    });
+    await h.ctx.sql.query("UPDATE license_assignments SET valid_until = '2026-11-30' WHERE id = $1", [original]);
+    const task = await claimedRevocation(successor, today);
+
+    await complete(task).expect(200);
+
+    expect(await rights([original, successor])).toEqual([
+      { id: original, until: '2026-11-30', cancelled: false },
+      { id: successor, until: second, cancelled: true },
+    ]);
+    expect(await taskEndAudit(task)).toEqual([today]);
+  });
+
   it.each([false, true])('VD-G5b/VD-G5h releases both commitments once (transfer paid = %s)', async (transferred) => {
     const { ids, planId, holder } = await renewedChain(department, false, transferred ? 'E-G5H' : 'E-G5B', {
       periods: 2,
@@ -497,5 +551,88 @@ describe('revocation of future renewal carries (PostgreSQL)', () => {
       { id: middle, until: second, cancelled: true },
       { id: successor, until: third, cancelled: true },
     ]);
+  });
+
+  it.each([
+    ['VD-F9', 'after', 2],
+    ['VD-F9', 'before', 2],
+    ['VD-F9b', 'during', 2],
+    ['VD-S2', 'after', 3],
+    ['VD-S2', 'before', 3],
+  ] as const)('%s settles the same amount when revocation completes %s the pass', async (_example, order, periods) => {
+    const department = await h.departmentWithUnit(`P-YEAR-END-${periods}-${order}`);
+    await h.setItAdminInCharge(department, { employeeId: h.it1.employeeId, account: h.it1 });
+    const chain = await renewedChain(department, false, `REVOKE-${periods}-${order}`, {
+      periods,
+      originalFrom: '2026-12-01',
+    });
+    await h.ctx.sql.query(
+      "UPDATE license_assignments SET granted_on = CASE WHEN id = $2 THEN '2026-12-15'::date ELSE granted_on END, expected_end_date = '2027-12-14' WHERE id = ANY($1::uuid[])",
+      [chain.ids, chain.ids[0]],
+    );
+    const requestId = await grantOf(department, chain);
+    await h.ctx.sql.query('DELETE FROM year_start_commitment_runs WHERE year = 2027');
+    const pass = () =>
+      h.ctx.app.get(YearStartCommitmentsService, { strict: false }).run(new Date('2027-01-02T03:00:00Z'));
+    const task = await claimedRevocation(chain.ids.at(-1)!, '2027-01-02');
+
+    const completeOnJanuary2 = async () => {
+      await complete(task).expect(200);
+      // The HTTP harness signs its tokens on the real clock. Backdate only the persisted task in this test database.
+      await h.ctx.sql.query('BEGIN');
+      try {
+        await h.ctx.sql.query('ALTER TABLE provisioning_tasks DISABLE TRIGGER USER');
+        await h.ctx.sql.query("UPDATE provisioning_tasks SET completed_at = '2027-01-02T02:00:00Z' WHERE id = $1", [
+          task,
+        ]);
+        await h.ctx.sql.query('ALTER TABLE provisioning_tasks ENABLE TRIGGER USER');
+        await h.ctx.sql.query('COMMIT');
+      } catch (error) {
+        await h.ctx.sql.query('ROLLBACK');
+        throw error;
+      }
+    };
+    if (order === 'before') {
+      await completeOnJanuary2();
+      await pass();
+    } else if (order === 'after') {
+      await pass();
+      await completeOnJanuary2();
+    } else {
+      const repo = h.ctx.app.get(YearStartCommitmentsRepo, { strict: false });
+      const finish = repo.complete.bind(repo);
+      const completePass = jest.spyOn(repo, 'complete').mockImplementationOnce(async (...args) => {
+        const { rows: commitments } = await h.ctx.sql.query(
+          'SELECT id FROM budget_commitments WHERE request_id = $1 AND year = 2027',
+          [requestId],
+        );
+        expect(commitments).toHaveLength(1);
+        await completeOnJanuary2();
+        return finish(...args);
+      });
+      try {
+        await pass();
+      } finally {
+        completePass.mockRestore();
+      }
+      const catchUp = h.ctx.app.get(YearStartCatchUpListener, { strict: false });
+      await h.ctx.app.get(TransactionRunner).run((tx) =>
+        catchUp.handle(tx, {
+          organizationId: h.seed.organizationId,
+          year: 2027,
+          now: new Date('2027-01-02T03:00:00Z'),
+        }),
+      );
+      expect(await releases(requestId)).toEqual([
+        { reason: 'REVOKED', amount: '1196774', reference: `revocationTask:${task}` },
+      ]);
+    }
+
+    const { rows } = await h.ctx.sql.query(
+      `SELECT (amount_minor - released_minor)::text AS held
+         FROM budget_commitments WHERE request_id = $1 AND year = 2027`,
+      [requestId],
+    );
+    expect(rows).toEqual([{ held: '3226' }]);
   });
 });

@@ -157,7 +157,7 @@ describe('automatic renewal with open revocations (PostgreSQL)', () => {
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => h.stop());
 
-  it('VD-G8/VD-G8b leaves the open revocation behind, keeps five paid seats, and records the incident once', async () => {
+  it('VD-G8/VD-G8b/VD-G8c leaves the open revocation behind, keeps five paid seats, and records the incident once', async () => {
     const given = await fixture();
     const { person, subscriptionId, assignmentId } = given;
     const departure = await recordDeparture(person);

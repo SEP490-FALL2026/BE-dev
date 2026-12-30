@@ -50,14 +50,19 @@ export class OrdinaryCompletedTasksRepo {
       tx,
     );
     const kinds = new Map(plans.map((plan) => [plan.planId, plan.provisioningType]));
+    const recordedEnds = await this.completions.endedDaysOf(
+      tx,
+      rows.filter((row) => row.kind === 'REVOKE').map((row) => row.id),
+    );
     for (const row of rows) {
       const kind = kinds.get(row.assignment.planId);
       if (kind !== 'K1' && kind !== 'K2') continue;
       const grant = grantOf(row, kind);
       if (grant) grants.push(grant);
-      if (row.kind === 'REVOKE' && row.assignment.validUntil) {
-        revocations.push(await this.revocationOf(tx, row, row.assignment.validUntil, kind));
-      }
+      if (row.kind !== 'REVOKE') continue;
+      const endedOn =
+        recordedEnds.get(row.id) ?? (row.assignment.validUntil ? fromDateColumn(row.assignment.validUntil) : null);
+      if (endedOn !== null) revocations.push(await this.revocationOf(tx, row, endedOn, kind));
     }
     return { revocations, grants };
   }
@@ -76,7 +81,7 @@ export class OrdinaryCompletedTasksRepo {
           {
             kind: 'REVOKE',
             completedAt: { gte: start },
-            assignment: { validUntil: { not: null }, inPlaceSwitchesAsSource: { none: {} } },
+            assignment: { inPlaceSwitchesAsSource: { none: {} } },
           },
         ],
       },
@@ -96,12 +101,12 @@ export class OrdinaryCompletedTasksRepo {
     });
   }
 
-  private revocationOf(tx: DbTx, row: CompletedRow, endedOn: Date, provisioningType: ProvisioningKind) {
+  private revocationOf(tx: DbTx, row: CompletedRow, endedOn: BusinessDate, provisioningType: ProvisioningKind) {
     const seat = row.assignment;
     const task = toRecord(row);
     return this.completions.factsOf(tx, task, {
       provisioningType,
-      endedOn: fromDateColumn(endedOn),
+      endedOn,
       paidThroughOn: task.paidThroughOn,
       k1Checklist: keptK1ChecklistFacts(row.k1Checklist),
       personalCommitmentMonths:
