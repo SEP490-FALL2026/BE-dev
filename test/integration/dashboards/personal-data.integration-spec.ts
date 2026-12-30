@@ -27,7 +27,7 @@ describe('personal data export (integration, real PostgreSQL, J1)', () => {
     await h.stop();
   });
 
-  it('VD-J1 & VD-J1d: exports allow-listed JSON, hides reviewer notes/keys/other people, and handles storage outage', async () => {
+  it('VD-J1, VD-J1d, VD-J1e & VD-J1f: exports allow-listed JSON, hides reviewer notes/keys/other people, and handles storage outage', async () => {
     const dept = await h.departmentWithHead('P-J1');
     const lan = await h.employeeIn(dept.department, 'NV-LAN-J1');
     const minh = await h.employeeIn(dept.department, 'NV-MINH-J1');

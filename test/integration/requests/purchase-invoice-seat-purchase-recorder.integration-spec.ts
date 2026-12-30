@@ -125,7 +125,7 @@ async function checkRead(id: string, account: ApiAccount, status: number) {
   expect(items.some((item) => item.id === id)).toBe(status === 200);
 }
 
-it('VD-58 lets the purchase recorder preview, submit and read their own invoice', async () => {
+it('VD-12b, VD-58 lets the purchase recorder preview, submit and read their own invoice', async () => {
   const { link } = await purchase();
   await api('post', '/seat-purchase/preview', recorder)
     .send({ ...form(), ...link })
@@ -173,7 +173,7 @@ it('VD-60 refuses outsiders and a recorder using their purchase against the wron
   expect(rowCount).toBe(0);
 });
 
-it('VD-61 still refuses period, line, and renewal invoices from a recorder', async () => {
+it('VD-12b, VD-61 still refuses period, line, and renewal invoices from a recorder', async () => {
   const { link, lineId } = await purchase();
   const subscriptionId = link.subscriptionId;
   for (const selection of [{ subscriptionId }, { subscriptionId, subscriptionLineIds: [lineId] }]) {
