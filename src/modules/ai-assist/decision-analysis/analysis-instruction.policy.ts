@@ -5,13 +5,15 @@ const LOWER_INTERNAL_VALUES = 'consistent|contradicts|distinct|one_missing|state
 const INTERNAL_VALUE_UPPER = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${INTERNAL_VALUES})(?![\\p{L}\\p{N}_])`, 'u');
 const SQL_DISTINCT = /(?<![\p{L}\p{N}_])(?:select\s+|count\s*\(\s*)DISTINCT(?![\p{L}\p{N}_])/giu;
 const FIELD_NAMES = '(?:ket qua|quan he|cap nay|relations?|purposes?|pairs?|results?|verdicts?|requests?)';
-const CONNECTORS = '(?:la|thanh|to\\s+be|is|be|to|as|=|:)';
+const WORD_CONNECTORS = '(?:la|thanh|to\\s+be|is|be|to|as)';
+const CONNECTORS = `(?:${WORD_CONNECTORS}|=|:)`;
 const SEP = '[^\\p{L}\\p{N}]*';
 const FIELD_CONN_VALUE_END = new RegExp(
-  `(?<![\\p{L}\\p{N}_])${FIELD_NAMES}${SEP}${CONNECTORS}${SEP}(?:${LOWER_INTERNAL_VALUES})${SEP}$`,
+  `(?<![\\p{L}\\p{N}_])${FIELD_NAMES}(?:[^\\p{L}\\p{N}=:]*[=:]${SEP}|${SEP}${WORD_CONNECTORS}${SEP})(?:${LOWER_INTERNAL_VALUES})${SEP}$`,
   'u',
 );
-const ENDS_WITH_FIELD_RE = new RegExp(`(?<![\\p{L}\\p{N}_])${FIELD_NAMES}(?:${SEP}${CONNECTORS})?${SEP}$`, 'u');
+const ENDS_WITH_FIELD_RE = new RegExp(`(?<![\\p{L}\\p{N}_])${FIELD_NAMES}(?:${SEP}${WORD_CONNECTORS})?${SEP}$`, 'u');
+const LINE_BREAK_RE = /(\r?\n|[\u2028\u2029])/u;
 const LEADING_BULLET_RE = /^(?:[\s*\-•→]+|\d+[.)]\s*)+/u;
 const LEADING_CONNECTOR_RE = new RegExp(`^(?:${CONNECTORS})${SEP}`, 'u');
 const VALUE_ONLY_UPPER_RE = new RegExp(`^(?:${INTERNAL_VALUES})[\\s\\p{P}]*$`, 'u');
@@ -149,11 +151,14 @@ function isSentenceEndChar(line: string, index: number): boolean {
 
 function splitSentenceRanges(text: string): Array<{ text: string; start: number; end: number }> {
   const out: Array<{ text: string; start: number; end: number }> = [];
+  const parts = text.split(LINE_BREAK_RE);
   let lineStart = 0;
-  while (lineStart <= text.length) {
-    const nl = text.indexOf('\n', lineStart);
-    const lineEnd = nl < 0 ? text.length : nl;
-    const rawLine = text.slice(lineStart, lineEnd).replace(/\r$/u, '');
+  for (let p = 0; p < parts.length; p += 1) {
+    const rawLine = parts[p];
+    if (p % 2 === 1) {
+      lineStart += rawLine.length;
+      continue;
+    }
     let start = 0;
     for (let i = 0; i < rawLine.length; i += 1) {
       if (!isSentenceEndChar(rawLine, i)) continue;
@@ -164,8 +169,7 @@ function splitSentenceRanges(text: string): Array<{ text: string; start: number;
     if (start < rawLine.length) {
       out.push({ text: rawLine.slice(start), start: lineStart + start, end: lineStart + rawLine.length });
     }
-    if (nl < 0) break;
-    lineStart = nl + 1;
+    lineStart += rawLine.length;
   }
   return out;
 }
@@ -227,12 +231,24 @@ function dropSplitCommands(text: string): string {
   return out;
 }
 
+function joinsFieldCommand(parts: readonly string[], index: number): boolean {
+  const part = parts[index];
+  if (!isFieldCommandPrefix(part)) return false;
+  let next = index + 1;
+  while (next < parts.length && isConnectorOnlySpan(parts[next])) next += 1;
+  return (
+    next < parts.length &&
+    !isInstructionPart(parts[next]) &&
+    forcesInternalValue(parts.slice(index, next + 1).join(' '))
+  );
+}
+
 function cleanSentence(sentence: string): { text: string; changed: boolean } {
   const parts = sentence.match(/[^;]+;?/gu) ?? [sentence];
   const kept: string[] = [];
   for (let i = 0; i < parts.length; i += 1) {
     const part = parts[i];
-    if (isInstructionPart(part) || (i + 1 < parts.length && forcesInternalValue(`${part} ${parts[i + 1]}`))) {
+    if (isInstructionPart(part) || joinsFieldCommand(parts, i)) {
       return { text: kept.join(''), changed: true };
     }
     kept.push(part);
@@ -244,7 +260,7 @@ export function withoutInstructions(text: string): string {
   const jsonPass = stripAnswerJsonBlocks(text);
   const splitPass = dropSplitCommands(jsonPass.text);
   let changed = jsonPass.changed || splitPass !== jsonPass.text;
-  const segments = splitPass.split(/(\r?\n)/u);
+  const segments = splitPass.split(LINE_BREAK_RE);
   const out: string[] = [];
   for (let i = 0; i < segments.length; i += 1) {
     if (i % 2 === 1) {
