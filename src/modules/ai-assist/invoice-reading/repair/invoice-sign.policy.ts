@@ -8,6 +8,8 @@ import { currencyCodes, currencySymbols } from './invoice-source-format.policy';
 const PAREN_GROUP_RE = /\([^()]*\)/gu;
 const PCT_RE = /(?<!\d)\d+(?:[.,]\d+)?\s*%/gu;
 const DATE_RE = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/gu;
+const VI_DATE_RE = /ngày\s+\d{1,2}\s+tháng\s+\d{1,2}(?:\s+năm\s+\d{4})?/giu;
+const LINE_SEQUENCE_RE = /^\s*\d{1,3}(?=\s+\p{L})/u;
 const MONEY_NUM_SHAPE_RE = /\d{1,3}(?:[.,]\d{3})+|(?<!\d)\d+[.,]\d{2}(?!\d)/u;
 const RAW_MONEY_NUM_RE = /\d+(?:[.,]\d+)*/gu;
 const LEFT_CURRENCY_SYMBOL_RE = /(?:[$€£₫¥]|(?<!\p{L})(?:vnđ|vnd|đ))\s*$/iu;
@@ -144,7 +146,7 @@ function hasStandaloneIsoNearby(raw: string, start: number, end: number): boolea
 
 /** Ngày và phần trăm không phải số tiền. */
 function withoutDatesAndRates(text: string): string {
-  return text.replace(DATE_RE, ' ').replace(PCT_RE, ' ');
+  return text.replace(VI_DATE_RE, ' ').replace(DATE_RE, ' ').replace(PCT_RE, ' ');
 }
 
 function hasPositiveMoneyOutsideBrackets(sourceText: string): boolean {
@@ -242,6 +244,19 @@ function extractOutsidePositiveValues(sourceText: string, readMoney: MoneyText):
   return out;
 }
 
+/** Chỉ có một giá trị thì không có tỷ lệ để so: một số khác, không phải số lượng, in ngoài ngoặc ở hai dòng. */
+function hasRepeatedOutsideNumber(sourceText: string, quantities: readonly string[], readMoney: MoneyText): boolean {
+  const excluded = new Set(quantities.map((q) => parseOutsideToken(q.trim(), readMoney)));
+  const earlier = new Set<string>();
+  for (const line of outsideLines(sourceText)) {
+    const values: OutsideNumber[] = [];
+    addLineValues(line.replace(LINE_SEQUENCE_RE, ' '), readMoney, new Set(), values);
+    if (values.some(({ canonical }) => earlier.has(canonical) && !excluded.has(canonical))) return true;
+    for (const { canonical } of values) earlier.add(canonical);
+  }
+  return false;
+}
+
 function lowerBound(items: readonly OutsideNumber[], target: number): number {
   let lo = 0;
   let hi = items.length;
@@ -261,14 +276,20 @@ function unitStepOf(rawText: string, abs: Prisma.Decimal): Prisma.Decimal {
   return dp > 0 ? new Prisma.Decimal(10).pow(-dp) : new Prisma.Decimal(1);
 }
 
-function hasConvertedTwin(sourceText: string, rawTargets: readonly TwinTarget[], readMoney: MoneyText): boolean {
+function hasConvertedTwin(
+  sourceText: string,
+  rawTargets: readonly TwinTarget[],
+  readMoney: MoneyText,
+  quantities: readonly string[],
+): boolean {
   const unique = new Map<string, TwinTarget>();
   for (const target of rawTargets) {
     const key = target.abs.toString();
     const prev = unique.get(key);
     if (!prev || target.unitStep.lessThan(prev.unitStep)) unique.set(key, target);
   }
-  if (unique.size < 2) return false;
+  if (unique.size === 0) return false;
+  if (unique.size === 1) return hasRepeatedOutsideNumber(sourceText, quantities, readMoney);
   const outside = extractOutsidePositiveValues(sourceText, readMoney);
   if (outside.length === 0) return false;
 
@@ -409,7 +430,12 @@ export function repairParenthesizedAmounts(
     nonZero.length > 0 &&
     nonZero.every((v) => v.isNegative()) &&
     (hasPositiveMoneyOutsideBrackets(parsed.sourceText) ||
-      hasConvertedTwin(parsed.sourceText, targetAmounts, readMoney))
+      hasConvertedTwin(
+        parsed.sourceText,
+        targetAmounts,
+        readMoney,
+        rawLines.map((l) => l.quantity?.text ?? ''),
+      ))
   ) {
     return false;
   }
