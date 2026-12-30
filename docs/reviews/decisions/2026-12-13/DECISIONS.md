@@ -678,5 +678,12 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D30-2 | #122: số hóa đơn có khoảng trắng cùng hình dạng với tháng, số đơn hàng | _Đã xác minh_ chỉ khi đứng ngay sau nhãn số hóa đơn có sẵn; còn lại vẫn điền, _cần kiểm_ |
 | D30-3 | Chặn câu chèn lệnh khi có dấu `;` | Chỉ ghép hai vế khi vế trước có động từ ra lệnh **và kết thúc bằng tên ô**; thay khoản 4 mục 3.6 `SPEC-ARA-V5` |
 | D30-4 | `lateGrantCarries` sau 01/01 | Chỉ gồm người còn đang được giữ tiền; bỏ người đã thu hồi hoặc đã hủy phần |
+| D30-5 | Đợt 7, nạp seed trong tháng 1: chưa khép tháng nào nên thực chi và Dự phòng kho đã dùng bằng 0 (GAP-L-02) | **Chấp nhận số 0**, kịch bản tháng 1 bỏ đoạn _kho sắp hết_ |
+| D30-6 | Đợt 7, ba quyền ChatGPT Plus mua ba tháng hết 01/04 làm phép đo đỏ (GAP-L-01) | **Sửa phép đo, giữ dữ liệu** |
+| D30-7 | Đợt 7, người để diễn trực tiếp nghỉ việc và điều chuyển | **Đỗ Thị Lan** (`NV-DES1`) nghỉ việc, **Hoàng Văn Em** (`NV-ENG2`) điều chuyển; không thêm dữ liệu |
+| D30-8 | Đợt 7, dữ liệu năm cũ (thay `D27-16`) | **Đủ cả hai năm trước, gồm ngân sách**: ngân sách đã duyệt từng phòng, thực chi từng tháng, hóa đơn đã ký. Request, hồ sơ nghỉ việc, điều chuyển cũ không có vì hệ thống không ghi lùi ngày được |
+| D30-9 | Đợt 7, thứ tự làm (sửa `D27-12`) | **Soạn PLAN phần seed ngay** trong lúc chờ ba chat Đợt 6; phần B (CI nhanh hơn) làm sau buổi bảo vệ |
+| D30-10 | Luật review có áp cho subagent không | **Áp như nhau** cho chat chính và mọi subagent: đủ bước và checklist, kèm sổ tệp đã đọc; chat chính vẫn tự đọc trọn mã tiền, quyền, thu hồi, khóa DB, migration (`AGENTS.md` bước 6f). Lượt review sửa Đợt 6 ngày 30/12 được dùng tối đa **ba** subagent Opus |
+| D30-11 | Tài liệu tách nhiều PR khó theo dõi | **Gom một PR** cho mỗi chat điều phối: SPEC, PLAN, prompt, báo cáo review, quyết định. PR mã vẫn tách riêng |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
