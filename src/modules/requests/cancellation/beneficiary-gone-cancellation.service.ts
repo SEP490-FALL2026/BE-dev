@@ -7,8 +7,9 @@ import type { GrantTaskRef } from '../../licensing/public/licensing-open-grants.
 import type { SystemActor } from '../../licensing/public/licensing.types';
 import { AccessRequestRepo } from '../access-request/access-request.repo';
 import type { AccessRequestRecord } from '../access-request/access-request.types';
-import type { LineRecord } from '../access-request/group-request.types';
-import { LineAmountRepo } from '../group-request/line-amount.repo';
+import type { LineRecord, LineState } from '../access-request/group-request.types';
+import { holdsMoney } from '../group-request/group-withdrawal.policy';
+import { GroupSeatReleaseService } from '../group-request/seat-release/group-seat-release.service';
 import { grantStageOf } from '../grant-stage/grant-stage.policy';
 import { RequestLineRepo } from '../group-request/request-line.repo';
 import type {
@@ -61,7 +62,7 @@ export class BeneficiaryGoneCancellation {
   constructor(
     private readonly requests: AccessRequestRepo,
     private readonly lines: RequestLineRepo,
-    private readonly amounts: LineAmountRepo,
+    private readonly groupRelease: GroupSeatReleaseService,
     private readonly licensing: LicensingApi,
     private readonly closing: BeneficiaryGoneClosing,
     private readonly itNotice: BeneficiaryGoneItNotice,
@@ -289,8 +290,24 @@ export class BeneficiaryGoneCancellation {
       ]);
     }
     const lineAmountsByRequest = new Map<string, CancelRefundLineAmount[]>();
-    for (const item of wouldCancel) {
-      if (item.line) lineAmountsByRequest.set(item.requestId, await this.amounts.of(item.requestId, employeeId, tx));
+    const groupIds = wouldCancel
+      .filter((item) => item.line && holdsMoney(item.state as LineState))
+      .map((item) => item.requestId);
+    const currencies = new Map(
+      (await this.budgets.committedByRequests(groupIds, tx)).map(({ requestId, year, currency }) => [
+        `${requestId}:${year}`,
+        currency,
+      ]),
+    );
+    for (const requestId of groupIds) {
+      const amounts = await this.groupRelease.previewAmountsOf(tx, requestId, employeeId);
+      lineAmountsByRequest.set(
+        requestId,
+        amounts.flatMap(({ year, amountMinor }) => {
+          const currency = currencies.get(`${requestId}:${year}`);
+          return currency === undefined ? [] : [{ currency, amountMinor }];
+        }),
+      );
     }
 
     return { heldByRequest, lineAmountsByRequest };

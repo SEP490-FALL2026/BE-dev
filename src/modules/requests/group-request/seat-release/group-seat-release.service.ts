@@ -30,7 +30,24 @@ export class GroupSeatReleaseService {
     private readonly settled: SettledNextYearService,
   ) {}
 
-  async amountsOf(tx: DbTx, requestId: string, employeeIds: readonly string[]): Promise<ReleaseAmount[]> {
+  amountsOf(tx: DbTx, requestId: string, employeeIds: readonly string[]): Promise<ReleaseAmount[]> {
+    return this.planAmountsOf(tx, requestId, employeeIds, (yearFrom) =>
+      this.budgets.lockSeatCommitments(tx, [requestId], yearFrom),
+    );
+  }
+
+  previewAmountsOf(tx: DbTx, requestId: string, employeeId: string): Promise<ReleaseAmount[]> {
+    return this.planAmountsOf(tx, requestId, [employeeId], (yearFrom) =>
+      this.budgets.readSeatCommitments([requestId], yearFrom, tx),
+    );
+  }
+
+  private async planAmountsOf(
+    tx: DbTx,
+    requestId: string,
+    employeeIds: readonly string[],
+    commitmentsFrom: (yearFrom: number) => Promise<SeatCommitment[]>,
+  ): Promise<ReleaseAmount[]> {
     if (employeeIds.length === 0) return [];
     const people = new Set(employeeIds);
     const unpaid = (await this.amounts.of(requestId, null, tx)).filter(
@@ -40,7 +57,7 @@ export class GroupSeatReleaseService {
     const approvals = new Map(releasedByYear([shareToRelease(unpaid)]).map((share) => [share.year, share.amountMinor]));
     const activePeople = new Set(unpaid.map((row) => row.employeeId));
     const yearFrom = Math.min(...unpaid.map((row) => row.budgetYear));
-    const commitments = await this.budgets.lockSeatCommitments(tx, [requestId], yearFrom);
+    const commitments = await commitmentsFrom(yearFrom);
     const result: ReleaseAmount[] = [];
     for (const commitment of commitments) {
       const { year, heldMinor } = commitment;
