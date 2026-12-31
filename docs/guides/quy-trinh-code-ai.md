@@ -89,10 +89,11 @@ chạy trên GitHub.
 
 ## CI đầy đủ trên GitHub
 
-- Chạy tay trên nhánh để có **bộ đầy đủ** (toàn bộ integration, timing, serial, e2e-smoke):
+- Chạy tay trên nhánh để có **bộ đầy đủ** (4 shard integration, timing, serial, release-clock, e2e-smoke, flows):
   `gh workflow run ci.yml --ref <nhánh>`, hoặc GitHub → **Actions** → **CI** → **Run workflow** → chọn nhánh.
 - Xem kết quả: `gh run list --workflow ci.yml --branch <nhánh>`, `gh run view <id> --log-failed`.
-- Run của PR vào `dev` chỉ chạy module bị ảnh hưởng — **không** thay được lần chạy tay ở bước 3 và 6.
+- PR vào `dev` có sửa mã/cấu hình (không phải chỉ `.md`) nay chạy **trọn bộ** gồm cả 4 shard integration, `e2e-smoke` và
+  `flows`; chỉ cần chạy tay `workflow_dispatch` khi kiểm nhánh trước khi mở PR.
 - Ghi link run và kết quả từng job vào `PROGRESS.md`.
 
 ## Commit và báo cáo

@@ -1,13 +1,15 @@
 name: Backend CI
 
-# Test tiers (docs/workspace/items/be-test-architecture-redesign/spec.md, OD-T2, OD-T5):
+# Test tiers (docs/workspace/items/be-test-architecture-redesign/spec.md, OD-T2, OD-T5; D7B):
 # - quality: rules, format, lint, typecheck, unit, static gates, architecture, build, schema drift, OpenAPI, audit.
-# - http-contract: test/http, one Nest application per file, no database.
-# - select: chooses affected suites without installing dependencies.
-# - integration: three parallel shards against disposable PostgreSQL; integration-inband runs timing and serial suites.
-#   On dev/PR only affected modules and their dependents; on main and by hand, everything.
-# - e2e-smoke: a few business journeys end to end, on main and by hand.
-# - deploy: only from main, only when every test job above passed. Weekly Sunday runs everything on dev (nightly.yml).
+# - http-contract: test/http, one Nest application per file, no database (--maxWorkers=4).
+# - select: detects docs-only (*.md) changes without installing dependencies.
+# - integration: four duration-balanced parallel shards (--maxWorkers=4, test/config/suite-seconds.json) against
+#   disposable PostgreSQL; integration-inband runs timing and serial suites; integration-release-clock runs the 15
+#   release-clock suites at 2026-12-26 UTC. Runs in full on every non-.md PR/push, main, and workflow_dispatch.
+# - e2e-smoke: end-to-end business journeys, runs on every active CI run (including docs-only PRs).
+# - flows: the five main flows on the demo dataset, runs on every non-.md PR/push, main, and workflow_dispatch.
+# - deploy: only from main, only when every test job above (including flows) passed. Weekly Sunday runs full suite + mutation (nightly.yml).
 # No step hides a failure (no continue-on-error, no `|| true`).
 
 on:
@@ -113,7 +115,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 23
     services:
       postgres: &postgres
         image: postgres:17-alpine
@@ -200,16 +202,13 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 9
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
       - name: Set up the backend
         uses: ./.github/actions/setup
-
-      - name: Sample runner resources (temporary)
-        uses: ./.github/actions/sample-resources
 
       - name: Run HTTP contract tests
         run: pnpm test:http --maxWorkers=4
@@ -232,8 +231,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    # Keep initial headroom until two main runs provide shard measurements.
-    timeout-minutes: 70
+    timeout-minutes: 27
     services:
       postgres: *postgres
       redis: &redis
@@ -259,12 +257,6 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Sample runner resources (temporary)
-        uses: ./.github/actions/sample-resources
-        with:
-          postgres: ${{ job.services.postgres.id }}
-          redis: ${{ job.services.redis.id }}
-
       - name: Run integration tests (parallel files)
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
@@ -286,8 +278,7 @@ jobs:
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
-    # Keep initial headroom until two main runs provide shard measurements.
-    timeout-minutes: 70
+    timeout-minutes: 8
     services:
       postgres: *postgres
       redis: *redis
@@ -337,7 +328,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true' && (needs.select.outputs.paths != 'NONE' || needs.select.outputs.serial == 'SERIAL')
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 29
     services:
       postgres: *postgres
       redis: *redis
@@ -386,7 +377,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
     services:
       postgres: *postgres
     steps:
@@ -418,7 +409,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true' && needs.select.outputs.paths != 'NONE'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 8
     services:
       postgres: *postgres
     steps:

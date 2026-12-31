@@ -256,7 +256,7 @@ test('CI event-by-job matrix, pull_request has no path filter, select sets TIMIN
   assert.ok(flowsCheckout, 'flows checkout step must exist');
   assert.doesNotMatch(flowsCheckout, /^\s+ref:/m, 'flows checkout step must not override ref');
   assert.match(flowsJob, /name: test-timings-flows/);
-  assert.match(flowsJob, /timeout-minutes: 20/);
+  assert.match(flowsJob, /timeout-minutes: 8/);
 
   const ifLineOf = (name) =>
     jobs
