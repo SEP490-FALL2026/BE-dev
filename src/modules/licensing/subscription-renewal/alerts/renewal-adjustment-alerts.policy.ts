@@ -2,8 +2,8 @@ import { addDays, type BusinessDate } from '../../../../core/business-date';
 import type { PeriodAdjustment } from '../../../catalog/public/subscription-period.types';
 
 /**
- * How far past its renewal day a period is still looked at: a pass that did not run for that long (the API stopped) still marks the
- * incident or the end of a period; an older one is left alone rather than given an event long after.
+ * Lookback for annual commitments and subscriptions without automatic renewal. Monthly automatic renewals
+ * can catch up after a longer outage, one period at a time.
  */
 export const RENEWAL_DAY_LOOKBACK_DAYS = 60;
 
@@ -16,6 +16,11 @@ export type DueNoticeKind = 'ADJUSTMENT_POINT' | 'RED_ALERT' | 'KEPT' | 'AUTO_RE
 
 /** The two kinds the pass writes as an event of the period (`subscription_deadline_events`), once. */
 export type EndEventKind = Extract<DueNoticeKind, 'AUTO_RENEWAL_INCIDENT' | 'EXPIRY_MARKED'>;
+
+function isPastRenewalDay(adjustment: PeriodAdjustment, today: BusinessDate, autoRenew: boolean): boolean {
+  const catchesUp = adjustment.commitment === 'MONTHLY' && autoRenew;
+  return adjustment.end < today && (catchesUp || today <= addDays(adjustment.end, RENEWAL_DAY_LOOKBACK_DAYS));
+}
 
 /**
  * What the day may bring for a period, from its dates alone (R2-12): the pass asks for the seats a period needs only when this is not empty,
@@ -30,8 +35,9 @@ export function candidateNotices(
   eventRecorded: boolean,
 ): DueNoticeKind[] {
   if (hasCase) return [];
-  const pastRenewalDay = adjustment.end < today && today <= addDays(adjustment.end, RENEWAL_DAY_LOOKBACK_DAYS);
-  if (pastRenewalDay) return eventRecorded ? [] : [autoRenew ? 'AUTO_RENEWAL_INCIDENT' : 'EXPIRY_MARKED'];
+  if (isPastRenewalDay(adjustment, today, autoRenew)) {
+    return eventRecorded ? [] : [autoRenew ? 'AUTO_RENEWAL_INCIDENT' : 'EXPIRY_MARKED'];
+  }
   if (today < adjustment.point || today > adjustment.end) return [];
   const kinds: DueNoticeKind[] = ['ADJUSTMENT_POINT'];
   if (isRedAlertDay(adjustment, today)) kinds.push('RED_ALERT');
