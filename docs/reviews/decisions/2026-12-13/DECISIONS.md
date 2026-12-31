@@ -732,5 +732,10 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-30 | S12, Super Admin sửa ngày vào làm đã qua | **Thao tác riêng, một ô lý do bắt buộc** ghi cả lý do và căn cứ. Ngày mới không sau hôm nay, không sau ngày đầu được xếp phòng. Làm rõ `QĐ-121c` |
 | D31-31 | S2, màn đối chiếu thấy tệp là giấy hoàn tiền hoặc dấu âm dương không chắc | **Cảnh báo, vẫn ký được** |
 | D31-32 | Hóa đơn mẫu của dữ liệu demo in người bán _Nova Việt_: AI thật đọc ra thì hóa đơn nào cũng bị cảnh báo khác tên hãng | **Thêm tên hãng vào người bán:** _Công ty TNHH Nova Việt, đại lý Figma (giả định, dữ liệu demo)_. Một hóa đơn riêng in công ty không liên quan để diễn cảnh báo |
+| D31-33 | S6, cách lách thứ ba của trần 20 %: mục 1 đã qua, đang bổ sung hồ sơ hoặc bị trả về, trong lúc đó trình mục 2 rồi trình lại mục 1 | **Bịt luôn.** Xét trần thì tính cả mục từng qua đang chờ trình lại, theo số tiền hiện tại. Chấp nhận: mục 2 có thể bị chặn vì mục 1 đang sửa, muốn đi tiếp thì rút mục 1. Giữ Q-10 = B |
+| D31-34 | S7, hóa đơn có bảng thuế tách nhiều dòng và một dòng thuế gộp trong bảng hàng | **Lấy hiệu tổng tiền trừ tiền hàng làm chuẩn** khi đọc được cả hai; không có thì ghép từng cặp dòng bằng nhau |
+| D31-35 | Nợ 77, phần còn hở: _Chuyển_ quỹ kho sang phòng chưa trừ lô khóa, khóa thay thế, chênh lệch hóa đơn của tháng đang chạy | **Làm**, trừ cả các khoản đã ghi nhận trong tháng. Bổ sung `D24-26`; gói 7D, S14 |
+| D31-36 | Nợ 101, phần còn hở: quyết thu hồi và trả ghế chưa tự chạy lại khi khóa chéo | **Làm**; gói 7D, S15 |
+| D31-37 | Nợ 92, ý (2) → (4): hóa đơn tổng 0 đồng không nộp được, giá OpenAI đã gồm VAT chưa, bộ hóa đơn thật | **Bỏ**, ghi là giới hạn đã chấp nhận |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
