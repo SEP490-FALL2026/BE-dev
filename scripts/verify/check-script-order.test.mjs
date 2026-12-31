@@ -148,6 +148,8 @@ test('CI event-by-job matrix, pull_request has no path filter, select sets TIMIN
   const selectJob = jobs.get('select');
   assert.match(selectJob, /node scripts\/ci\/select-suites\.mjs "\$BASE" "\$GITHUB_SHA"/);
   assert.match(selectJob, /PATHS=ALL\r?\n\s+SERIAL=SERIAL\r?\n\s+TIMING=TIMING/);
+  assert.match(selectJob, /PATHS="\$\(sed -n 1p/);
+  assert.match(selectJob, /SERIAL="\$\(sed -n 2p/);
   assert.match(selectJob, /TIMING="\$\(sed -n 3p/);
 
   const flowsJob = jobs.get('flows');

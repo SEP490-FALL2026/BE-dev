@@ -125,6 +125,14 @@ test('refuses invalid inputs and preserves existing output file bytes verbatim',
       setup: (a) => writeShard(a, 'test-timings-integration-1', { runner: 'integration', rows: [] }),
     },
     {
+      name: 'duplicate shard index with leading zero',
+      shards: 1,
+      setup: (a) => {
+        writeShard(a, 'test-timings-integration-1', { runner: 'integration', rows: [{ file: 'a', seconds: 1 }] });
+        writeShard(a, 'test-timings-integration-01', { runner: 'integration', rows: [{ file: 'b', seconds: 2 }] });
+      },
+    },
+    {
       name: 'invalid --shards value',
       shards: 0,
       setup: () => {},

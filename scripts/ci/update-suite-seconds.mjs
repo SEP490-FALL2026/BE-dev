@@ -21,7 +21,7 @@ function listIntegrationSuites() {
   return JSON.parse(out).map((file) => path.relative(root, file).split(path.sep).join('/'));
 }
 
-export function updateSuiteSeconds({ dir, shards, outFile = defaultOutFile, repoSuites = listIntegrationSuites() }) {
+export function updateSuiteSeconds({ dir, shards, outFile = defaultOutFile, repoSuites }) {
   if (!Number.isInteger(shards) || shards < 1) {
     throw new Error(`--shards must be a positive integer, got ${shards}`);
   }
@@ -30,7 +30,11 @@ export function updateSuiteSeconds({ dir, shards, outFile = defaultOutFile, repo
     if (!entry.isDirectory()) continue;
     const match = SHARD_DIR.exec(entry.name);
     if (!match) continue;
-    found.set(Number(match[1]), path.join(dir, entry.name, 'integration.json'));
+    const shardIndex = Number(match[1]);
+    if (found.has(shardIndex)) {
+      throw new Error(`duplicate shard artifact directory for shard ${shardIndex}: ${entry.name}`);
+    }
+    found.set(shardIndex, path.join(dir, entry.name, 'integration.json'));
   }
   const expected = Array.from({ length: shards }, (_, i) => i + 1);
   const actual = [...found.keys()].sort((a, b) => a - b);
@@ -69,13 +73,14 @@ export function updateSuiteSeconds({ dir, shards, outFile = defaultOutFile, repo
     throw new Error('no timing rows found across integration shards');
   }
 
-  const repoSet = new Set(repoSuites);
+  const suites = repoSuites ?? listIntegrationSuites();
+  const repoSet = new Set(suites);
   const sorted = [...seen.keys()].filter((file) => repoSet.has(file)).sort(byCodeUnit);
   const output = {};
   for (const file of sorted) {
     output[file] = Math.round(seen.get(file).seconds * 10) / 10;
   }
-  const unmeasured = repoSuites.filter((file) => !seen.has(file)).sort(byCodeUnit);
+  const unmeasured = suites.filter((file) => !seen.has(file)).sort(byCodeUnit);
   writeFileSync(outFile, `${JSON.stringify(output, null, 2)}\n`);
   return { count: sorted.length, unmeasured };
 }
