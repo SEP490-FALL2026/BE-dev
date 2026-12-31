@@ -722,5 +722,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-20 | 7C, R1: _có thể tiết kiệm_ có tính bậc _theo dõi_ không | **Không**, chỉ tính bậc _xem xét_ và _nên thu hồi_ |
 | D31-21 | 7C, N8: việc rà kho của thuê bao đã đổi người phụ trách từ trước | Chuyển cho **người đang phụ trách** thuê bao |
 | D31-22 | Buổi bảo vệ chạy AI thật hay giả lập (seed luôn để `AI_PROVIDER_MODE=SIMULATED`, lộ trình thiếu bước đổi) | **Luôn AI thật.** Nạp seed xong phải đổi sang `MODEL` và gọi thử từng tính năng trước khi tập demo |
+| D31-23 | Gọi AI thật để đo hai ứng viên Phân tích v5 | **Cho phép**, nhiều nhất khoảng 1.260 lần, trên app Modal tạm. Giữ 12 USD cho hôm demo; tới 15 USD thì dừng, hỏi Owner |
+| D31-24 | Tới 05/01/2027 Phân tích chưa đạt 90 % (sửa `D21-5`, `D29-15`) | **Vẫn đưa bản tốt nhất lên.** Ngưỡng 90 % không còn chặn deploy vì Phân tích; AI chỉ gợi ý, người duyệt vẫn quyết |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
