@@ -77,7 +77,7 @@ Tự động hóa có thể dùng `--continue` hoặc `--confirm-reset <tên dat
 
 **Reset một bước (`pnpm seed:reset`).** `pnpm seed:reset -- --fixture shared-demo-v5` xóa rồi seed lại database của `.env.seed.local`, không hỏi, nhưng **chỉ** khi tệp đó có `ENVIRONMENT=LOCAL_TEST` và mọi chốt cũ vẫn đúng (`NODE_ENV=development`, host loopback, cổng API không trả lời, bản cài đặt đã ghi `LOCAL_TEST`, mật khẩu qua stdin). Tên database lấy từ chính tệp đó; `--reset` và `--confirm-reset` loại trừ nhau. Lệnh in tên database rồi chờ 3 giây (Ctrl+C để dừng) trước khi xóa, và **từ chối** khi bước kiểm (`check`) báo lỗi (exit 1, ví dụ schema hỏng, hoặc địa chỉ loopback là đường hầm tới DB dùng chung): khi đó phải gõ tay `pnpm seed:local -- --confirm-reset <tên database>`. Đã chạy thật trên DB tạm trống (exit 0, 123 s). Nhánh reset DB đang có dữ liệu bị `prisma migrate reset` từ chối khi gọi bởi tác nhân AI (cần biến đồng ý của người dùng, wrapper không đặt biến này).
 
-**Owner chạy lượt reset thật.** Chờ Owner chạy local: `pnpm seed:reset` trên máy của Owner, trên DB có dữ liệu (AC-7). Runbook VPS (`scripts/ops/seed.sh`) chưa chạy với v5, chờ Owner.
+**Bằng chứng seed local.** [Lượt 05/12/2026](../reviews/packages/seed-demo-2026-12-05/SEED-RUN-V6.md) ghi nhận `shared-demo-v5` trên DB rỗng trả mã 0 và `--continue` trả mã 2. AC-7 cần bằng chứng Owner reset DB local đã có dữ liệu. [Review PR #309](../reviews/packages/seed-vps-timing-2026-12-22/review/REVIEW-SEED-R1-2026-12-23.md) còn để ngỏ lần seed VPS thật trên bản đã sửa.
 
 ## VPS demo đã có release mới
 
@@ -256,7 +256,7 @@ API hiện tại không thể tạo trực tiếp một ca seat _lỡ điểm đ
 
 Script tests dùng Prisma/node/HTTP hoặc Docker giả; chúng kiểm quyết định, thứ tự và bảo mật đầu vào, không chứng minh vận hành VPS thật. Integration (`test/integration/installation/seed*.integration-spec.ts`, `_serial/seed-check-runtime`) chạy `check`/`plan`/`apply` thật trên PostgreSQL và API thật.
 
-Nhật ký vận hành VPS demo:
+Nhật ký vận hành VPS demo tháng 11/2026:
 
 | Ngày       | Bước                    | Kết quả                                                                                                                                                                                                                |
 | ---------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -264,6 +264,6 @@ Nhật ký vận hành VPS demo:
 | 04/11/2026 | 2 — deploy QĐ-95        | Đang chờ CI/CD                                                                                                                                                                                                         |
 | —          | 3, 4 — seed và kiểm tra | Chờ                                                                                                                                                                                                                    |
 
-Lượt `seed:local` có reset thật và Task 9 tài liệu demo ở repo Docs vẫn **chờ Owner**.
+Bằng chứng về seed local và giới hạn xác minh nằm ở mục Local. Task 9 tài liệu demo ở repo Docs vẫn **chờ Owner**.
 
 **Kỳ lập ngân sách (bước `budget.cycles`).** Trước ngân sách năm, Finance mở kỳ của năm hiện tại, năm sau và năm sau nữa, chia Trần năm (`cycle` trong `fixture/shared-demo-v5/finance.ts`: Trần năm, dự phòng kho, Trần mỗi phòng) cho mọi phòng đang hoạt động rồi phát hành (`QĐ-103i`): trưởng phòng chỉ nộp `BM-10` khi kỳ đã từng phát hành. Khi đã có phiên bản cần gửi cho Người duyệt chi (năm hiện tại và năm sau), seed đưa hạn nộp của kỳ đó về ngày hôm trước và để nguyên, vì phiên bản chỉ gửi được cho kỳ đã khóa; lệnh ghi Audit `DEMO_DATASET.BUDGET_CYCLE_LOCKED` cho mỗi kỳ. Kỳ năm sau nữa còn mở, giữ `BM-10` chờ Finance. Chạy lại không ghi thêm khi kỳ đã phát hành. Trên một database đã có đề xuất ngân sách nhưng chưa có kỳ, nộp đề xuất mới bị 409 `BUDGET.CYCLE_NOT_PUBLISHED` cho tới khi chạy seed (hoặc Finance mở và phát hành kỳ bằng API).

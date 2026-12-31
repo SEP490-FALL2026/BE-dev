@@ -1,8 +1,8 @@
 # PLAN Đợt 7, gói 7C — vá nợ máy chủ và báo cáo tiết kiệm
 
-> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.2 cùng lúc: luật, bảng VD và MUT nằm ở đó.
+> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.3 cùng lúc: luật, bảng VD và MUT nằm ở đó.
 
-- **Bản:** 0.2 (30/12/2026), bản nháp, theo SPEC 0.2. Chưa EGM, chưa giao code.
+- **Bản:** 0.3 (31/12/2026), bản nháp, theo SPEC 0.3, chờ Owner đọc. Chưa EGM, chưa giao code. Task 11 chỉ làm khi Owner duyệt `N13` → `N15`.
 - **Mục tiêu:** đóng 12 việc nợ và có báo cáo tiết kiệm trước buổi bảo vệ 08/01/2027.
 - **Cách làm:** hai nhánh. Nhánh nợ (Task 1 → 9) sửa nhỏ, từng việc độc lập. Nhánh báo cáo (Task 10) chỉ thêm route đọc.
 - **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`. Khi bắt đầu, dò lại số dòng vì Bảo và Neon còn sửa.
@@ -130,6 +130,13 @@ Các bước:
 - [ ] **Bước 3.** _Có thể tiết kiệm_ đọc `evidence.potentialSaving` của khuyến nghị chưa đóng, dùng `GhostSeatRepo.countUnclosed` làm mẫu điều kiện _chưa đóng_, không viết định nghĩa thứ hai.
 - [ ] **Bước 4.** Route, quyền, mô tả API. `VD-R1b` ở http; `VD-R1a`, `c`, `d`, `e`, `g`, `h` ở integration, dữ liệu tạo qua luồng thật khi có sẵn bộ dựng. MUT-R1.
 - [ ] **Bước 5.** Chạy trên dữ liệu demo, ghi ba con số vào PROGRESS kèm nguồn từng dòng, để nhóm biết trước khi diễn. Số nào bằng 0 thì ghi vì sao. Commit.
+
+
+### Task 11: ba việc thêm (N13 → N15, chờ Owner duyệt)
+
+- [ ] **Bước 1 (N13).** `VD-N13a`, `N13b` ở `test/integration/requests/` cạnh ca lịch sử Request sẵn có; đỏ. Thêm `reason` vào `detail` của `spendDecisionRecordOf` khi từ chối; ca ở `spend-decision.policy.spec.ts` đang so nguyên `detail` thì đổi kỳ vọng, ghi lý do `SPEC N13`. Kiểm `audit/action-catalog` có cho trường này không. Commit.
+- [ ] **Bước 2 (N15).** `VD-N15a`, `N15b` ở `test/integration/budgets/`; đỏ ở N15a. `baselineRows`: đọc thêm `status` của `renewedBy`, `hasSuccessor` chỉ khi `ACTIVE`. `git grep -n hasSuccessor` để chắc không nơi nào khác dựa vào nghĩa cũ. Commit.
+- [ ] **Bước 3 (N14).** Nhánh riêng `fix/d7-ai-tan-suat` từ `dev` sau khi `feat/ai-90` đã gộp. `VD-N14a`, `N14b` ở `analysis-term.policy.spec.ts`; đỏ. Thêm phép nhận tần suất cạnh `vietnameseDate`, che bằng khoảng trắng như ngày tháng. Chấm lại bộ Phân tích đã lộ, không gọi AI: không ca nào xấu đi. Commit.
 
 ## Kiểm trước khi báo xong
 

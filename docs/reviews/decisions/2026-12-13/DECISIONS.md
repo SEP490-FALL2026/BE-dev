@@ -702,5 +702,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D30-26 | E2 và cách đưa Đợt 6 lên máy chủ | Owner dự định **drop database rồi deploy và nạp lại**. Khi đó E2 không phải chờ E1 chạy ổn trên máy chủ và không cần đếm dữ liệu cũ: đi cùng một lượt phát hành với Đợt 6. `seed.sh` tự sao lưu trước khi DROP |
 | D31-1 | Gói 7B, CI nhanh hơn (chốt vế còn mở của `D30-25`) | **Làm, làm sớm:** chia nhóm theo thời gian và dùng đủ bốn nhân; vẫn chạy đủ mọi test và luồng, không bỏ, không gộp test nào |
 | D31-2 | Cập nhật thư mục mô tả API cho FE (`Docs/Figma UI-UX/API-Integration/`) khi nào | **Ngay khi Đợt 6 đạt review**, không đợi Đợt 7; phần API của Đợt 7 bổ sung sau |
+| D31-3 | AI hóa đơn: khi nào coi **cả hóa đơn** in trong ngoặc là số âm (sửa `D29-15` phần luật 5, ngoại lệ của `D24-36`) | **Chỉ khi hóa đơn ghi rõ là hoàn tiền** (_Credit note_, _Credit memo_, _Refund_, _Hoàn tiền_, _Hoàn trả_, _Hoàn phí_, _Điều chỉnh giảm_). Không ghi thì để trống, người nhập tự gõ. Bỏ cách đoán bằng so các con số |
+| D31-4 | Rà việc bị quên: tài liệu từ tháng 11 trở về trước (82 lô) | **Bỏ**, chỉ đọc hết nhóm quan trọng (`coordinator`, quyết định, sổ nợ, audit, gói tháng 12) |
+| D31-5 | Code do subagent viết (Sonnet, Opus) | Review kỹ như code của Neon, Bảo: đủ 16 dòng, đột biến tự chạy, phản biện độc lập khi chạm tiền, quyền, dữ liệu cá nhân |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

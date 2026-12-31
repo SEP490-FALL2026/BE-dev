@@ -1,6 +1,6 @@
 # SPEC Đợt 7, gói 7C — vá nợ máy chủ và báo cáo tiết kiệm
 
-- **Bản:** 0.2 (30/12/2026), bản nháp: Owner đã chốt Q1, Q2 (`D30-23`, `D30-24`). Phiên chính đã đối chiếu tên tệp, hàm, trigger, CHECK với mã. **Chưa EGM, chưa giao code.** Đi cùng [PLAN.md](PLAN.md).
+- **Bản:** 0.3 (31/12/2026), bản nháp chờ Owner đọc, **chưa EGM, chưa giao code**. Khác 0.2: thêm ba việc `N13` → `N15` tìm thấy khi rà việc bị quên, **chờ Owner duyệt**. Bản 0.2 (30/12): Owner đã chốt Q1, Q2 (`D30-23`, `D30-24`); tên tệp, hàm, trigger, CHECK đã đối chiếu với mã. Đi cùng [PLAN.md](PLAN.md).
 - **Quyết định:** `D30-21` (báo cáo tiết kiệm bản gọn), `D30-22` (danh sách việc vá). Luật gốc: `QĐ-01`, `QĐ-114x`, `QĐ-114ac`, `QĐ-94h`, `QĐ-117f`, `QĐ-117g`, `FR-10.3`, `FR-10.6`, `FR-4.15`, `FR-5.9`, `US-12-04`, `US-14-03`, `US-14-04`, `US-11-03` AC-9.
 - **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`. Đọc tĩnh, chưa chạy.
 - **Không có migration.** Đã kiểm: `usage_activity_days_guard` chỉ chặn `UPDATE`, ba bảng còn lại không có trigger, nên xóa được. Thêm một route đọc và một trường ở ba route đọc; không đổi route cũ.
@@ -23,6 +23,9 @@
 | N10 | Gói tháng không tự gia hạn không nhận câu _giữ nguyên ghế_                    | Hôm sau lại báo hết hạn                                     |
 | N11 | Kỳ gia hạn giữ giá gốc ngoại tệ                                               | Sau mỗi kỳ, hóa đơn USD không còn được so giá               |
 | N12 | Kỳ gia hạn giữ liên kết hợp đồng                                              | Sau mỗi kỳ, thuê bao rơi khỏi hợp đồng                      |
+| N13 | Lịch sử Request có lý do từ chối chi _(chờ duyệt)_ | Người duyệt chi ghi lý do, dòng lịch sử để trống |
+| N14 | AI không đọc tần suất thành thời hạn _(chờ duyệt)_ | _Họp mỗi tháng một lần_ bị báo mâu thuẫn với Request 12 tháng |
+| N15 | Số liệu nền không bỏ sót kỳ gia hạn còn nháp _(chờ duyệt)_ | Kỳ sau mới là bản nháp mà kỳ này đã thôi tính gia hạn |
 | R1  | Báo cáo tiết kiệm ba con số và `KPI-3`                                        | `US-12-04`, `D30-21`                                        |
 
 ## 2. Luật từng việc
@@ -103,6 +106,23 @@ Thông báo `KEPT` chỉ gửi khi thuê bao tháng **có** `autoRenew`. Gói th
 
 Ghi kỳ kế, kỳ cũ đang gắn hợp đồng ⟹ gắn kỳ mới vào **cùng hợp đồng** khi hợp đồng còn hiệu lực ở ngày bắt đầu kỳ mới (`contractStatusOf` là `ACTIVE`). Liên kết của kỳ cũ giữ nguyên. Hợp đồng đã hết hạn, chưa hiệu lực hoặc thiếu thông tin ⟹ không gắn, IT gắn tay. Nhật ký `CONTRACT.SUBSCRIPTION_LINKED`, thêm `carriedFromSubscriptionId`. Hệ thống tự ghi kỳ thì `linkedByAppUserId` lấy từ liên kết cũ, vì cột bắt buộc; nhật ký ghi `SYSTEM`.
 
+### N13. Lý do từ chối chi trong lịch sử Request
+
+`spendDecisionRecordOf` (`requests/spend/spend-decision.policy.ts:91–102`) dựng nội dung nhật ký không có `reason`, trong khi lịch sử đọc `after.reason` (`request-history/request-events.policy.ts:84`). Thêm `reason` vào nội dung nhật ký khi quyết định là **từ chối**. Duyệt thì không thêm. Dòng nhật ký cũ không sửa (chỉ ghi thêm); database sẽ nạp lại (`D30-26`).
+
+### N14. Tần suất không phải thời hạn
+
+`termRelationOf` (`ai-assist/decision-analysis/analysis-term.policy.ts`) coi mọi _số + đơn vị thời gian_ là thời hạn xin dùng. Một cụm là **tần suất** thì bỏ qua, như ngày tháng đang được bỏ qua, khi:
+
+- ngay trước có từ chỉ lặp lại: `once`, `twice`, `times`, `every`, `each`, `per`, `mỗi`, `hàng`, `hằng`, `mỗi lần`, `lần` (_twice a week_, _mỗi một tháng_, _2 lần một tuần_);
+- hoặc ngay sau có _số + lần_ hay `/ lần` (_một tháng 2 lần_, _1 tháng/lần_).
+
+Không còn cụm nào ⟹ `SILENT`, không báo mâu thuẫn. Làm ở nhánh từ `dev` sau khi `feat/ai-90` đã gộp.
+
+### N15. Kỳ gia hạn còn nháp
+
+`baselineRows` (`catalog/subscription/subscription.repo.ts:466, 485`) coi có kỳ kế là đủ, không xét trạng thái. Chỉ tính `hasSuccessor` khi kỳ kế **đang hiệu lực** (`ACTIVE`). Kỳ kế còn `DRAFT` (thiếu giá hoặc ngày) ⟹ kỳ này vẫn được dự phóng gia hạn như chưa có kỳ kế.
+
 ### R1. Báo cáo tiết kiệm
 
 `GET /api/v1/savings-summary?year=<năm>`, `savingsSummaryGet`. Đọc: Finance, Người duyệt chi, IT Admin. Trưởng phòng, Super Admin, nhân viên: 403. `year` từ 2020 tới năm nay, mặc định năm nay.
@@ -170,6 +190,12 @@ Ghi kỳ kế, kỳ cũ đang gắn hợp đồng ⟹ gắn kỳ mới vào **c�
 | VD-R1f  | Hai ứng dụng, 6/8 và 2/12 ghế có người dùng                                           | Đọc                                                                                          | `KPI-3` 40 %; từng ứng dụng 75 % và 16,67 %                                                                                  | unit                  |
 | VD-R1h  | Trong năm: thu hồi xong hai gói ChatGPT Plus, một gói khác tự hết hạn                 | Đọc                                                                                          | `cancelledPersonalPlans` 2; _thực giảm_ không đổi                                                                            | integration           |
 | VD-R1g  | Khuyến nghị 375.000 đ                                                                 | Hoàn tất thu hồi                                                                             | Rời _có thể tiết kiệm_; _thực_ không tự tăng (`US-12-04` AC-10)                                                              | integration           |
+| VD-N13a | Request Figma của Lan chờ duyệt chi | Người duyệt chi từ chối, ghi _Chưa cần trong quý này_ | Lịch sử Request: dòng _từ chối chi_ có `reason` đúng câu đó | integration |
+| VD-N13b | Như trên, nhưng duyệt | Mở lịch sử | `reason` là `null` | integration |
+| VD-N14a | Xin 12 tháng, lý do _Review once a month with the design team_; _Họp nhóm mỗi tháng một lần_; _một tuần 3 lần_ | AI phân tích | Không có mâu thuẫn thời hạn | unit |
+| VD-N14b | Xin 12 tháng, lý do _Dự án kéo dài 3 tháng, họp mỗi tuần một lần_ | AI phân tích | Mâu thuẫn, trích _3 tháng_ | unit |
+| VD-N15a | Figma hết 31/12/2026, 10 ghế × 500.000; kỳ 2027 lưu nháp vì thiếu giá | Đọc số liệu nền năm 2027 | Vẫn tính đủ 12 tháng 60.000.000 và gợi ý gia hạn | integration |
+| VD-N15b | Như trên, kỳ 2027 `ACTIVE` | Đọc số liệu nền năm 2027 | Chỉ kỳ 2027 được tính, không cộng đôi | integration |
 
 ### Đột biến phải bị bắt
 
@@ -185,6 +211,9 @@ Ghi kỳ kế, kỳ cũ đang gắn hợp đồng ⟹ gắn kỳ mới vào **c�
 | MUT-N11 | Luôn mang giá gốc; không xóa khi sửa giá                                           | VD-N11b; VD-N11c               |
 | MUT-N12 | Không xét hiệu lực hợp đồng                                                        | VD-N12b                        |
 | MUT-R1  | Bỏ phần hủy hẳn; tính hủy khi kỳ chưa hết; `kpi3` rỗng trả 0; cho trưởng phòng đọc | VD-R1d; VD-R1d; VD-R1e; VD-R1b |
+| MUT-N13 | Bỏ `reason` khỏi nội dung nhật ký; thêm cả khi duyệt | VD-N13a; VD-N13b |
+| MUT-N14 | Bỏ vế _trước_; bỏ vế _sau_; bỏ qua mọi thời hạn trong câu có tần suất | VD-N14a; VD-N14a; VD-N14b |
+| MUT-N15 | Bỏ điều kiện `ACTIVE`; bỏ hẳn `hasSuccessor` | VD-N15a; VD-N15b |
 
 ## 4. Câu Owner đã chọn
 

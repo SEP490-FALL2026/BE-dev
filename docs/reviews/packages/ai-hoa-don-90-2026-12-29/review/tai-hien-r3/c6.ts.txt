@@ -1,0 +1,18 @@
+export {};
+const {kit}=require('./kit');const N=kit(process.env.W??'D:/FPT/FALL2026/worktrees/rv-ai/src/modules/ai-assist/');
+const go=(n:string,src:string,o:any,loc:string)=>console.log(`# ${n}\n   ${N.show(N.run(src,o,loc))}`);
+const o={cur:'VND',sub:'1.250.000',tax:'0',tot:'1.250.000',lines:[['Slack','1','1.250.000','1.250.000']]};
+go('14c: DUONG, nguyen te 50 chi o dong hang, cung dong','Đơn vị tiền: VND\nSlack 1 50 (1.250.000) (1.250.000)\nCộng tiền hàng (1.250.000)\nThuế 0\nTổng cộng (1.250.000)',o,'vi');
+go('14d: DUONG, so quy doi dong rieng khong nhan','Đơn vị tiền: VND\nSlack 1 50 50\n(1.250.000) (1.250.000)\nCộng tiền hàng (1.250.000)\nThuế 0\nTổng cộng (1.250.000)',o,'vi');
+const U=(t:string)=>`Currency: USD\nSeat 2 30.00 60.00\nSubtotal 60.00\nTax 6.00\n${t}`;const uo={cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Seat','2','30.00','60.00']]};
+go('N7: DUONG tong duy nhat "Total 66.00 CR-2026-014"',U('Total 66.00 CR-2026-014'),uo,'en');
+go('N7: "Total 66.00 CR_14"',U('Total 66.00 CR_14'),uo,'en');
+go('N1: DUONG bang "| - |" moi so + xuong dong','Currency: USD\nSeat | 2 | 30.00 | 60.00\nSubtotal | -\n60.00\nTax 6.00\nTotal | - | 66.00',uo,'en');
+go('N1b: o gach dung mot minh mot dong','Currency: USD\nSeat 2 30.00 60.00\nSubtotal 60.00\nTax 6.00\nTotal\n|\n-\n|\n66.00',uo,'en');
+go('N2: "Total - EUROS$66.00"',U('Total - EUROS$66.00'),uo,'en');
+go('N9: ngoac 40 ky tu truoc so (hoan)',U('Total (refund issued to the original card: 66.00)'),uo,'en');
+go('N11: cot doc, so nguyen te mot minh mot dong','Đơn vị tiền: VND\nSlack\n1\n50\n50\nQuy đổi (1.250.000) (1.250.000)\nTổng cộng\n50\nQuy đổi (1.250.000)\nThuế 0',o,'vi');
+go('N12: dong bat dau bang so >3 chu so roi chu','Đơn vị tiền: VND\nSlack 1 5000 yên\n5000 yên một tháng\nQuy đổi (1.250.000) (1.250.000)\nTổng cộng (1.250.000)\nThuế 0',o,'vi');
+go('N16: Ngay 10 thang 11 (khong nam) hoan 10%','Ngày 10 tháng 11\nĐơn vị tiền: VND\nPhí 2 (1.500.000) (3.000.000)\nCộng (3.000.000)\nThuế (300.000)\nTổng (3.300.000)',{cur:'VND',sub:'3.000.000',tax:'300.000',tot:'3.300.000',lines:[['Phí','2','1.500.000','3.000.000']]},'vi');
+go('N4: ba cum tien "Total - USD US$ $66.00"',U('Total - USD US$ $66.00'),uo,'en');
+go('N4: bang gia "Paid by card - USD EUR GBP 66.00"',U('Total - USD EUR GBP 66.00'),uo,'en');

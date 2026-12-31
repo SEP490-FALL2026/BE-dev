@@ -1,0 +1,18 @@
+export {};
+const {kit}=require('../../opus/ai/kit');const K=['rv-main','rv-ai'].map(w=>kit(`D:/FPT/FALL2026/worktrees/${w}/src/modules/ai-assist/`));
+const S=(f:any)=>`${f.value}${f.status==='VERIFIED'?'V':'?'}`;
+const go=(n:string,dung:string,s:string,o:any,l='vi')=>{const [a,b]=K.map(k=>{const r=k.run(s,o,l);return `tot ${S(r.m.fields.total)} net=${r.p.body.netAmount?.amount??'-'}`});console.log(`${n} | dung: ${dung} | thu: ${a} | nay: ${b}`);};
+const h='HÓA ĐƠN ĐIỀU CHỈNH GIẢM\nĐơn vị tiền: VND\n';const f=(q:string,p:string,a:string)=>({cur:'VND',sub:a,tax:'0',tot:a,lines:[['Slack',q,p,a]]});
+go('hoan, tieu de nhac Slack va HD 128','am',h+'Giảm tiền dịch vụ Slack theo hóa đơn số 128\nSlack 3 (850.000) (2.550.000)\nCộng (2.550.000)\nThuế 0\nTổng (2.550.000)',f('3','850.000','2.550.000'));
+go('hoan, HD 128 hai lan + Slack','am',h+'Giảm tiền dịch vụ Slack theo hóa đơn số 128\nCăn cứ hóa đơn 128\nSlack 3 (850.000) (2.550.000)\nCộng (2.550.000)\nThuế 0\nTổng (2.550.000)',f('3','850.000','2.550.000'));
+go('hoan bang doc','am',h+'Slack\n3\n(850.000)\n(2.550.000)\nCộng\n(2.550.000)\nThuế\n0\nTổng\n(2.550.000)',f('3','850.000','2.550.000'));
+go('hoan, ky giua khoi','am',h+'Slack 3 (850.000) (2.550.000)\nKỳ 11/2026\nCộng (2.550.000)\nThuế 0\nTổng (2.550.000)',f('3','850.000','2.550.000'));
+go('hoan, SL lap o dong tong','am hoac trong',h+'Slack 3 (850.000) (2.550.000)\nTổng số lượng 3\nCộng (2.550.000)\nThuế 0\nTổng (2.550.000)',f('3','850.000','2.550.000'));
+go('hoan 2 dong thue 10','am',h+'Slack 3 (100.000) (300.000)\nZoom 1 (200.000) (200.000)\nCộng (500.000)\nThuế 10% (50.000)\nTổng (550.000)',{cur:'VND',sub:'500.000',tax:'50.000',tot:'550.000',lines:[['Slack','3','100.000','300.000'],['Zoom','1','200.000','200.000']]});
+go('duong bang doc 100x1','khong am',h+'Slack\n100\n1\n100\nQuy đổi (25.000) (2.500.000)\nCộng\n100\nQuy đổi (2.500.000)\nThuế 0\nTổng\n100\nQuy đổi (2.500.000)',f('100','25.000','2.500.000'));
+go('duong cung dong, gia 1 SL 1','khong am',h+'Slack 1 1 1 (25.000) (25.000)\nCộng 1 (25.000)\nThuế 0\nTổng 1 (25.000)',f('1','25.000','25.000'));
+go('duong, thue suat 10 trung gia 10','khong am',h+'Slack 1 10 10 (250.000) (250.000)\nCộng (250.000)\nThuế 10% (25.000)\nTổng (275.000)',{cur:'VND',sub:'250.000',tax:'25.000',tot:'275.000',tl:[['VAT','10','25.000']],lines:[['Slack','1','250.000','250.000']]});
+go('14c moi: chi dong tong con so goc cung dong','khong am',h+'Slack 1 (1.250.000) (1.250.000)\nCộng (1.250.000)\nThuế 0\nTổng 50 (1.250.000)',f('1','1.250.000','1.250.000'));
+go('duong: mo ta xuong dong, goc o dong tong','khong am',h+'Slack Enterprise\nGrid 1\nQuy đổi (1.250.000) (1.250.000)\nCộng 50\nQuy đổi (1.250.000)\nThuế 0\nTổng 50\nQuy đổi (1.250.000)',{...f('1','1.250.000','1.250.000'),lines:[['Slack Enterprise Grid','1','1.250.000','1.250.000']]});
+go('duong: goc nam SAU so quy doi','khong am',h+'Slack 1 (1.250.000) (1.250.000)\nCộng (1.250.000)\nThuế 0\nTổng (1.250.000)\nTương đương 50 USD',f('1','1.250.000','1.250.000'));
+go('duong: goc nam sau, so tron khong ma','khong am',h+'Slack 1 (1.250.000) (1.250.000)\nCộng (1.250.000)\nThuế 0\nTổng (1.250.000)\nNguyên tệ 50\nCòn phải trả 50',f('1','1.250.000','1.250.000'));

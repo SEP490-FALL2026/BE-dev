@@ -1,0 +1,38 @@
+export {};
+const {kit}=require('./kit');const O='D:/FPT/FALL2026/.dev/docs/review-d6-sonnet-r3-2026-12-31/opus/';
+const N=kit('D:/FPT/FALL2026/worktrees/rv-ai/src/modules/ai-assist/'),R=kit(O+'r2/src/modules/ai-assist/');
+// KET QUA DUNG, dinh nghia truoc: hoan tien (moi so in dang am) => moi o tien null hoac <0, khong dien net. Duong => null hoac >0; neu dang in "sach" thi phai doc duoc va dien.
+type P=(n:string)=>string;
+const usd=(n:number)=>n.toFixed(2);const vnd=(n:number)=>String(n).replace(/\B(?=(\d{3})+$)/g,'.');const vsp=(n:number)=>String(n).replace(/\B(?=(\d{3})+$)/g,' ');
+const cur:any={USD:{f:usd,k:1,codes:['USD','usd','$','US$','US $','USD $'],loc:'en',L:['Currency: USD','Subtotal','Tax','Total']},VND:{f:vnd,k:50000,codes:['VND','VNĐ','vnđ','đ','đồng','₫'],loc:'vi',L:['Đơn vị tiền: VND','Cộng tiền hàng','Thuế GTGT','Tổng cộng']},VSP:{f:vsp,k:50000,codes:['VND','đ'],loc:'vi',L:['Đơn vị tiền: VND','Cộng tiền hàng','Thuế GTGT','Tổng cộng']}};
+const signs:Record<string,(c:string|null,pos:string,ws:string)=>P>={
+ paren:(c,pos,ws)=>n=>c===null?`(${n})`:pos==='L'?`(${c}${ws}${n})`:`(${n}${ws}${c})`,
+ bracket:(c,pos,ws)=>n=>c===null?`[${n}]`:pos==='L'?`[${c}${ws}${n}]`:`[${n}${ws}${c}]`,
+ minus:(c,pos,ws)=>n=>c===null?`-${n}`:pos==='L'?`-${c}${ws}${n}`:`-${n}${ws}${c}`,
+ 'minus-sp':(c,pos,ws)=>n=>c===null?`- ${n}`:pos==='L'?`- ${c}${ws}${n}`:`- ${n}${ws}${c}`,
+ endash:(c,pos,ws)=>n=>c===null?`–${n}`:pos==='L'?`–${c}${ws}${n}`:`–${n}${ws}${c}`,
+ u2212:(c,pos,ws)=>n=>c===null?`−${n}`:pos==='L'?`−${c}${ws}${n}`:`−${n}${ws}${c}`,
+ 'cur-minus':(c,pos,ws)=>n=>c===null?`-${n}`:pos==='L'?`${c} -${ws===' '?'':ws}${n}`:`-${n}${ws}${c}`,
+ trail:(c,pos,ws)=>n=>c===null?`${n}-`:pos==='L'?`${c}${ws}${n}-`:`${n}${ws}${c}-`,
+ CR:(c,pos,ws)=>n=>c===null?`${n} CR`:pos==='L'?`${c}${ws}${n} CR`:`${n}${ws}${c} CR`,
+};
+const plain=(c:string|null,pos:string,ws:string):P=>n=>c===null?n:pos==='L'?`${c}${ws}${n}`:`${n}${ws}${c}`;
+const mk=(C:any,w:P,nl:number,tax:boolean)=>{const K=C.k,ls=nl===1?[['Zentrix',2,30*K]]:nl===2?[['Zentrix',2,30*K],['Support',1,40*K]]:[['Zentrix',2,30*K],['Support',1,40*K],['Backup',3,10*K]];
+ const sub=ls.reduce((a:any,l:any)=>a+l[1]*l[2],0) as number,t=tax?sub/10:0;const f=C.f,z=C.f===usd?'0.00':'0';
+ const src=[C.L[0],...ls.map((l:any)=>`${l[0]} ${l[1]} ${w(f(l[2]))} ${w(f(l[1]*l[2]))}`),`${C.L[1]} ${w(f(sub))}`,`${C.L[2]} ${t?w(f(t)):z}`,`${C.L[3]} ${w(f(sub+t))}`].join('\n');
+ const o=(sg:string)=>({cur:C===cur.USD?'USD':'VND',sub:sg+f(sub),tax:t?sg+f(t):z,tot:sg+f(sub+t),lines:ls.map((l:any)=>[l[0],String(l[1]),sg+f(l[2]),sg+f(l[1]*l[2])])});return {src,o};};
+const vals=(m:any)=>[['sub',m.fields.subtotal],['tax',m.fields.taxTotal],['tot',m.fields.total],...m.lines.flatMap((l:any,i:number)=>[[`p${i}`,l.unitPrice],[`a${i}`,l.amount]])] as [string,any][];
+let n=0;const bad:any={};const add=(k:string,s:string)=>{(bad[k]??=[]).push(s);};const st:any={};
+for(const ck of ['USD','VND','VSP'])for(const nl of [1,2,3])for(const tax of [true,false])for(const ai of ['','-']){const C=cur[ck];
+ for(const c of [null,...C.codes])for(const pos of c===null?['-']:['L','R'])for(const ws of c===null?['']:['',' ','\n']){
+  if(ws===''&&c&&/^[A-Za-z]/.test(c)&&pos==='L'&&!/[$₫]$/.test(c)&&ck!=='VND'&&ck!=='VSP')continue;
+  if(ws===''&&c==='đồng')continue;
+  for(const sg of Object.keys(signs)){const {src,o}=mk(C,signs[sg](c,pos,ws),nl,tax);n++;const r=N.run(src,o(ai),C.loc);const v=vals(r.m);
+   const key=`${sg}|ai=${ai||'+'}`;const pv=v.filter(([,f])=>f&&f.value!==null&&Number(f.value)>0);const neg=v.filter(([,f])=>f&&f.value!==null&&Number(f.value)<0).length;
+   if(pv.length||r.p.body.netAmount)add('HOAN_TIEN_RA_DUONG '+key,`${ck} c=${c} ${pos} ws=${JSON.stringify(ws)} nl=${nl} tax=${tax} :: ${pv.map(x=>x[0]+'='+x[1].value+x[1].status[0]).join(',')} net=${r.p.body.netAmount?.amount} | ${JSON.stringify(signs[sg](c,pos,ws)('N'))}`);
+   (st[key]??=[0,0])[neg?0:1]++;}
+  if(ai==='')  {const {src,o}=mk(C,plain(c,pos,ws),nl,tax);n++;const r=N.run(src,o(''),C.loc),q=R.run(src,o(''),C.loc);const v=vals(r.m);const ng=v.filter(([,f])=>f&&f.value!==null&&Number(f.value)<0);const nul=v.filter(([k,f])=>f&&f.value===null);
+   if(ng.length)add('DUONG_RA_AM',src);if(nul.length||!r.p.body.netAmount)add('DUONG_MAT_TIEN',`${ck} c=${c} ${pos} ws=${JSON.stringify(ws)} nl=${nl} tax=${tax} null=${nul.map(x=>x[0]+':'+x[1].reason)} net=${r.p.body.netAmount?.amount} cu(r2)=${N.show(q)===N.show(r)?'giong':'KHAC'}`);}
+ }}
+console.log('to hop',n);for(const k in bad){console.log('##',k,bad[k].length);bad[k].slice(0,Number(process.env.M??6)).forEach((x:string)=>console.log('   ',x));}
+console.log('am/khong-am theo kieu',JSON.stringify(st));

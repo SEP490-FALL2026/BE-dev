@@ -125,9 +125,9 @@ Ba điều tìm thấy khi đo: máy CI có **4 nhân** mà test chỉ dùng 2 l
 
 **Không làm** (sửa bản 0.2): _nạp seed một lần dùng chung, bớt 1.000 giây_ là sai. Bốn suite còn lại cố ý nạp trên đường truyền chậm, ngày tháng 12, bị đứt giữa chừng, hoặc từ DB trống. _Gộp tệp nhỏ_ bớt nhiều nhất 1.076 giây chia cho 16 luồng, khoảng một phút, không đáng rủi ro.
 
-**B4. Mục tiêu:** mỗi PR vào `dev` **luôn chạy trọn bộ** (`D27-17`), nên bỏ bước chọn module bị ảnh hưởng. Lượt đầy đủ dưới **25 phút**, tổng phút máy không tăng.
+**B4. Mục tiêu:** mỗi PR vào `dev` **luôn chạy trọn bộ** (`D27-17`), kể cả `e2e-smoke` và năm luồng (`test:flows`), nên bỏ bước chọn module bị ảnh hưởng. PR chỉ sửa tệp `.md` không chạy tích hợp, như nay (chờ Owner chọn). Lượt đầy đủ dưới **25 phút**. Tổng phút máy **trên cùng danh sách job** không tăng; phần tăng do PR nay chạy trọn bộ ghi riêng.
 
-**B5. Điều kiện nhận.** Trọn bộ chạy **ba lượt liền** ở 4 luồng, không test nào chập chờn; test nào đỏ vì tranh tài nguyên thì tìm nguyên nhân, không tăng giờ chờ cho qua. Tổng số suite và số test trước, sau bằng nhau. Suite `_serial` và `*.timing-spec.ts` vẫn chạy một luồng. Giữ nguyên `permissions` và các cổng của `ci.yml`; `nightly.yml` dùng cùng cách chia. Tệp thời gian cập nhật bằng lệnh, từ báo cáo CI, không sửa tay.
+**B5. Điều kiện nhận.** Trọn bộ chạy **ba lượt liền** ở 4 luồng, không test nào chập chờn; test nào đỏ vì tranh tài nguyên thì tìm nguyên nhân, không tăng giờ chờ cho qua. So trước, sau trên cùng nền mã theo loại chạy, đường dẫn và tên từng test, tách số xanh, đỏ, bị bỏ qua; tổng số bằng nhau là chưa đủ. Suite `_serial` và `*.timing-spec.ts` vẫn chạy một luồng. Giữ nguyên `permissions` và các cổng của `ci.yml`; `nightly.yml` dùng cùng cách chia. Tệp thời gian cập nhật bằng lệnh, từ báo cáo CI, không sửa tay.
 
 **B6. Đồng hồ (làm cùng phần A).** Sau A1, năm suite seed và job `flows` về lại đồng hồ thật; mười suite nâng cấp ở lại job đồng hồ 2026 (`D27-8`). Nightly thêm một job nạp seed ở ba ngày của VD-7A1, đổi giờ cả máy lẫn DB bằng `.github/actions/test-clock`.
 
@@ -190,6 +190,18 @@ Không phải code sản phẩm, làm sau A và B:
 | MUT-7H2 | Bỏ ngân sách của một phòng năm cũ                  | VD-7H2                                                            |
 | MUT-7H3 | Bỏ sáu mức dự phòng nhỏ                            | VD-7H6                                                            |
 | MUT-7A6 | Bớt một ngày ở lượt số liệu cuối của máy `NV-ENG2` | VD-7A9                                                            |
+
+**Phần B** (31/12/2026, theo [egm/04](egm/04-ci-main-0.2-codex-astra-2026-12-31.md)):
+
+| Mã | Sửa | Test đỏ |
+| --- | --- | --- |
+| MUT-7B1 | Bỏ tệp chưa có số đo | VD-7B3 |
+| MUT-7B2 | Chia theo thứ tự vào, không theo thời gian | Ca đảo thứ tự; ca `[a, d]`, `[b, c]` |
+| MUT-7B3 | Luôn cho vào nhóm đầu | Ca cân bằng; ca nhóm rỗng |
+| MUT-7B4 | Bỏ `testSequencer` khỏi `jest.integration.cjs` | Ca chạy Jest thật, so từng nhóm |
+| MUT-7B5 | Bỏ nhóm 4 mà giữ mẫu số 4; đổi mẫu số thành 3; riêng nightly về hai luồng | Ca kiểm ma trận của `ci.yml` và `nightly.yml` |
+| MUT-7B6 | `e2e-smoke` hay `flows` chỉ chạy ở `main`; trả lại `paths` cho `pull_request` | Ca kiểm sự kiện × job |
+| MUT-7B7 | Coi `docs/**` hoặc `openapi.json` là tài liệu | `select-suites.test.mjs` |
 
 ## 6. Câu mở cho Owner
 

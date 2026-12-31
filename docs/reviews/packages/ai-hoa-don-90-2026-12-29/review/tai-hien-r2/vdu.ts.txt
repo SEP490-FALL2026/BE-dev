@@ -1,0 +1,19 @@
+// Kiem bang VD-U cua prompt R3 tren ban thu
+const {kit}=require('./kit');const N=kit('D:/FPT/FALL2026/worktrees/rv-main/src/modules/ai-assist/');
+const T=(n:string,s:string,o:any,l='en')=>console.log(n.padEnd(44),N.show(N.run(s,o,l)).replace(/ \| chk.*/,'').slice(0,215));
+const en=(w:any,note='',over:any={})=>[`Invoice\nCurrency: USD\n${note}Seat 2 ${w('30.00')} ${w('60.00')}\nSubtotal ${w('60.00')}\n${over.tax??'Tax '+w('6.00')}\nTotal ${over.tot??w('66.00')}`,{cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Seat','2','30.00','60.00']]},'en'] as [any,any,any];
+const vi=(w:any,over:any={})=>[`HÓA ĐƠN\nĐơn vị tiền: VND\n${over.note??''}Phí dịch vụ 2 ${w('1.500.000')} ${w('3.000.000')}\nCộng tiền hàng ${w('3.000.000')}\n${over.tax??'Thuế GTGT '+w('300.000')}\nTổng cộng ${w('3.300.000')}`,{cur:'VND',sub:'3.000.000',tax:'300.000',tot:'3.300.000',lines:[['Phí dịch vụ','2','1.500.000','3.000.000']]},'vi'] as [any,any,any];
+const id=(n:string)=>n;
+for(const [k,w] of Object.entries({'(n/USD)':(n:any)=>`(${n}\nUSD)`,'(USD/n)':(n:any)=>`(USD\n${n})`,'($n/USD)':(n:any)=>`($${n}\nUSD)`,'-USD $n':(n:any)=>`-USD $${n}`,'-US $n':(n:any)=>`-US $${n}`,'-AUD $n':(n:any)=>`-AUD $${n}`,'-usd n':(n:any)=>`-usd ${n}`,'n Cr':(n:any)=>`${n} Cr`,'n USD CR':(n:any)=>`${n} USD CR`,'n USD-':(n:any)=>`${n} USD-`,'n (CR)':(n:any)=>`${n} (CR)`,'n/CR':(n:any)=>`${n}\nCR`}))T('U2 '+k,...en(w));
+for(const [k,w] of Object.entries({'(n/đồng)':(n:any)=>`(${n}\nđồng)`,'–/n':(n:any)=>`–\n${n}`,'–đn':(n:any)=>`–đ${n}`,'–vnđ n':(n:any)=>`–vnđ ${n}`,'– đồng n':(n:any)=>`– đồng ${n}`}))T('U2 '+k,...vi(w));
+T('U2c chi tong ngat dong',...en((n:any)=>`(${n} USD)`,'',{tot:'(66.00\nUSD)'}));
+T('U2g Tax - VAT $6.00 (DUONG)',...en((n:any)=>'$'+n,'',{tax:'Tax - VAT $6.00'}));
+T('U2g Tien thue - VAT 300.000 (DUONG)',...vi(id,{tax:'Tiền thuế - VAT 300.000'}));
+T('U2g – gói 3.000.000 (DUONG)',...vi(id,{note:'Tham khảo – gói 3.000.000\n'}));
+{const [s,o]=en(id);T('U2g Seat - PRO 30.00 (DUONG)',s.replace('Seat 2 30.00 60.00','Seat 2 - PRO 30.00 60.00'),o);}
+for(const x of ['Ref 66.00 CR-2026-014','Range 30.00–60.00','Code A-60.00','CR 60.00'])T('U2h '+x+' (DUONG)',...en(id,x+'\n'));
+T('U3b Total - 66.00, AI -66.00',`Invoice\nCurrency: USD\nSeat 2 30.00 60.00\nSubtotal 60.00\nTax 6.00\nTotal - 66.00`,{cur:'USD',sub:'60.00',tax:'6.00',tot:'-66.00',lines:[['Seat','2','30.00','60.00']]});
+T('U4c JPY 5000x1',`Mô tả SL Đơn giá (JPY) Thành tiền\nSlack 1 5000 5000\nQuy đổi (850.000) (850.000)\nCộng tiền hàng 5000\nQuy đổi (850.000)\nThuế 0\nTổng cộng 5000\nQuy đổi (850.000)`,{cur:'VND',sub:'850.000',tax:'0',tot:'850.000',lines:[['Slack','1','850.000','850.000']]},'vi');
+T('U4d hoan that',`Đơn vị tiền: VND\nFigma 1 (850.000) (850.000)\nCộng tiền hàng (850.000)\nThuế 0\nTổng cộng (850.000)`,{cur:'VND',sub:'850.000',tax:'0',tot:'850.000',lines:[['Figma','1','850.000','850.000']]},'vi');
+T('U4e hoan that co ngay',...vi((n:any)=>`(${n})`,{note:'Ngày 10 tháng 11 năm 2026\n'}));
+export {};

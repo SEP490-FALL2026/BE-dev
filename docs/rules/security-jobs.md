@@ -51,18 +51,40 @@
 - Account-scoped AI limits use `AccountRateLimiter.consume` with the existing `ThrottlerStorage` and Redis-to-memory
   fallback. The logical key is `ai:ai-invoice-reading:<appUserId>` under the rate-limit prefix. Only user-requested invoice
   readings consume this bucket (including simulation); background analysis, read-side scheduling and job retries do not.
-  The caller supplies the fixed limit/window and receives `allowed` plus `retryAfterMs`; no document bytes or names enter keys.
+  Ceiling-document checks use a separate `ai:ai-ceiling-reading:<appUserId>` bucket. The caller supplies the fixed
+  limit/window and receives `allowed` plus `retryAfterMs`. No document bytes or names enter keys.
 - Email confirmation OTP codes (purchase invoice signing and the three budget flows) live in Redis via
   `ConfirmationCodeStore` (`src/infrastructure/confirmation-code/`, 4 atomic Lua scripts, `commandTimeout` 1000 ms): live
   hash, wrong-attempt count, 30 s `VERIFYING` lease, 60 s cooldown, and 5/hour/subject window. Redis outages fail closed
-  with 503 `SERVICE_UNAVAILABLE` (no DB fallback). Production requires `CONFIRMATION_CODE_STORE=redis`; `memory` is test-only.
+  with 503 `SERVICE_UNAVAILABLE` (no DB fallback). Production requires `CONFIRMATION_CODE_STORE=redis`.
   PostgreSQL keeps the append-only single-use backstop `confirmation_uses` (PK `challenge_id`) and `audit_events`.
 
 ## Storage and jobs
 
-- The API mounts object storage for contract files and signed links (ADR-0014). Production requires an HTTPS storage
+The [API graph](../../src/app/app.module.ts) registers 34 job providers (30 sweepers, 3 other jobs and the AI loop).
+The [worker graph](../../src/worker/worker.module.ts) registers 5 job providers in `bullmq` mode or 4 in `poll` mode.
+Each provider runs its own loop, timer or consumer. BullMQ has two queue names, `email-delivery` and `nightly-maintenance`.
+
+| Registration              | Count | Jobs and timers                                                                                                                                                                            |
+| ------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| API · AI assist           | 1     | `AnalysisRunService`                                                                                                                                                                       |
+| API · Budgets             | 6     | `BudgetAttachmentExpirySweeper`, `CycleDeadlineSweeper`, `BudgetReviewSweeper`, `SeatMonthSweeper`, `NextYearReminderSweeper`, `BudgetYearEndSweeper`                                      |
+| API · Catalog             | 1     | `DocumentExpirySweeper`                                                                                                                                                                    |
+| API · Devices             | 2     | `DeviceReturnOverdueSweeper`, `StopRequestSweeper`                                                                                                                                         |
+| API · Identity and access | 2     | `ItCoverageSweeper`, `ProfilePurgeSweeper`                                                                                                                                                 |
+| API · Licensing           | 7     | `ExpiryReminderSweeper`, `ExpiryRenewalWindowSweeper`, `ExpiryRevocationSweeper`, `GhostSeatRevocationOverdueJob`, `RoleRightEndSweeper`, `SaasIssueSweeper`, `SubscriptionRenewalSweeper` |
+| API · Optimization        | 3     | `DecisionFollowUpSweeper`, `InternalRulesSweeper`, `UsageRulesSweeper`                                                                                                                     |
+| API · Organization        | 1     | `OrganizationChangeSweeper`                                                                                                                                                                |
+| API · Personnel           | 6     | `DepartureClosureSweeper`, `BlockMomentSweeper`, `RevocationOverdueSweeper`, `LeaveReturnSweeper`, `NoticeOverdueSweeper`, `TransferEffectSweeper`                                         |
+| API · Requests            | 3     | `InvoiceTaskJob`, `PurchaseInvoiceConfirmOverdueJob`, `YearStartCommitmentsSweeper`                                                                                                        |
+| API · Usage               | 2     | `CollectorRetentionSweeper`, `VendorAccountEvidenceSweeper`                                                                                                                                |
+| Worker · both modes       | 2     | `RequestWorkLoop`, `ExchangeRateSyncTimer`                                                                                                                                                 |
+| Worker · `bullmq`         | 3     | `OutboxRelayLoop`, `EmailQueueConsumer`, `NightlyMaintenanceScheduler`                                                                                                                     |
+| Worker · `poll`           | 2     | `EmailDispatchLoop`, `NightlyMaintenanceTimer`                                                                                                                                             |
+
+- The API mounts object storage for business files and signed links (ADR-0014). Production requires an HTTPS storage
   endpoint. A storage outage returns 503. The BullMQ worker relays outbox IDs from PostgreSQL to Redis and delivers via
-  SMTP after commit (ADR-0012, ADR-0020). PostgreSQL owns the lease, retry count and schedule. Delivery is at-least-once.
+  SMTP or Resend after commit (ADR-0012, ADR-0020). PostgreSQL owns the lease, retry count and schedule. Delivery is at-least-once.
   `BACKGROUND_JOBS_TRANSPORT=poll` selects the PostgreSQL mail loop. Both modes run technical cleanup at Vietnam midnight
   and on startup under a PostgreSQL advisory lock. Bull Board is an optional read-only API route with separate Basic Auth.
   `RequestWorkLoop` also projects the audit

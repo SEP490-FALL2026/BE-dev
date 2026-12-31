@@ -1,0 +1,19 @@
+export {};
+const {kit}=require('./kit');const O='D:/FPT/FALL2026/.dev/docs/review-d6-sonnet-r3-2026-12-31/opus/';
+const N=kit('D:/FPT/FALL2026/worktrees/rv-ai/src/modules/ai-assist/'),R=kit(O+'r2/src/modules/ai-assist/'),D=kit(O+'old/src/modules/ai-assist/');
+const go=(n:string,src:string,o:any,loc:string)=>{const a=N.show(N.run(src,o,loc)),b=R.show(R.run(src,o,loc)),c=D.show(D.run(src,o,loc));console.log(`# ${n}\n   R3 : ${a}\n   R2 : ${b===a?'giong':b}\n   cu : ${c===a?'giong':c}`);};
+const U=(w:(n:string)=>string,x:any={})=>`${x.head??'CREDIT NOTE'}\nCurrency: USD\nSeat 2 ${w('30.00')} ${w('60.00')}\nSubtotal ${w('60.00')}\nTax ${w('6.00')}\nTotal ${w('66.00')}${x.tail??''}`;
+const uo=(s='')=>({cur:'USD',sub:s+'60.00',tax:s+'6.00',tot:s+'66.00',lines:[['Seat','2',s+'30.00',s+'60.00']]});
+const V=(w:(n:string)=>string,x:any={})=>`${x.head??'HÓA ĐƠN ĐIỀU CHỈNH GIẢM'}\nĐơn vị tiền: VND\nPhí dịch vụ 2 ${w('1.500.000')} ${w('3.000.000')}\nCộng tiền hàng ${w('3.000.000')}\nThuế GTGT ${w('300.000')}\nTổng cộng ${w('3.300.000')}${x.tail??''}`;
+const vo=(s='')=>({cur:'VND',sub:s+'3.000.000',tax:s+'300.000',tot:s+'3.300.000',lines:[['Phí dịch vụ','2',s+'1.500.000',s+'3.000.000']]});
+const F:Record<string,(n:string)=>string>={
+'-\\nn (gach mot minh mot dong)':n=>`-\n${n}`,'−\\nn':n=>`−\n${n}`,'–\\nn':n=>`–\n${n}`,'| -\\nn |':n=>`| -\n${n} |`,
+'USD-n / VND-n (dinh chu)':n=>`USD-${n}`,'CHF-n':n=>`CHF-${n}`,'đ-n':n=>`đ-${n}`,'$-n':n=>`$-${n}`,'USD -n':n=>`USD -${n}`,'n -(cach)':n=>`${n} -`,'n −\\n':n=>`${n} –`,
+'-(n)':n=>`-(${n})`,'(-n)':n=>`(-${n})`,'(- USD n)':n=>`(- USD ${n})`,'(n) CR':n=>`(${n}) CR`,'<n>':n=>`<${n}>`,'{n}':n=>`{${n}}`,'(n, USD)':n=>`(${n}, USD)`,'（n）toan khoi':n=>`（${n}）`,'-\u200bn':n=>`-\u200b${n}`,'‐n U+2010':n=>`‐${n}`,'‑n U+2011':n=>`‑${n}`,'﹣n':n=>`﹣${n}`,'－n':n=>`－${n}`,'~n':n=>`~${n}`,'n DR':n=>`${n} DR`,'n-CR':n=>`${n}-CR`,'n CR.':n=>`${n} CR.`,'nCR':n=>`${n}CR`,'n USD(CR)':n=>`${n} USD(CR)`,'n USD (CR)':n=>`${n} USD (CR)`,'CR n':n=>`CR ${n}`,'Rs/kr: -kr n':n=>`-kr ${n}`,'-R$ n':n=>`-R$ ${n}`,'-Rs. n':n=>`-Rs. ${n}`,'-USD US$ n':n=>`-USD US$ ${n}`,'- VND đ n':n=>`- VND đ ${n}`,'-đồng Việt Nam n':n=>`-đồng Việt Nam ${n}`,'-n đ/tháng':n=>`-${n} đ/tháng`,'n đ-':n=>`${n} đ-`,'n VNĐ CR':n=>`${n} VNĐ CR`,
+};
+for(const k in F){go('HOAN USD '+k,U(F[k]),uo(),'en');}
+for(const k of ['-\\nn (gach mot minh mot dong)','USD-n / VND-n (dinh chu)','đ-n','- VND đ n','-đồng Việt Nam n'])go('HOAN VND '+k,V((n)=>F[k](n).replace('USD','VND')),vo(),'vi');
+console.log('=== AI tra so co dau');
+const G:Record<string,(n:string)=>string>={'(n\\nUSD)':n=>`(${n}\nUSD)`,'(USD\\nn)':n=>`(USD\n${n})`,'(\\nn)':n=>`(\n${n})`,'(n USD)':n=>`(${n} USD)`,'(USD n)':n=>`(USD ${n})`,'($ n)':n=>`($ ${n})`,'-\\nn':n=>`-\n${n}`,'- n':n=>`- ${n}`,'-$ n':n=>`-$ ${n}`,'-$\\nn':n=>`-$\n${n}`,'–n':n=>`–${n}`,'n-':n=>`${n}-`,'(tab n)':n=>`(\t${n})`,'-USD $n':n=>`-USD $${n}`,'$-n':n=>`$-${n}`,'USD-n':n=>`USD-${n}`};
+for(const k in G)go('AI -n, in '+k,U(G[k]),uo('-'),'en');
+for(const k of ['(n\\nUSD)','(USD\\nn)','(\\nn)'])go('AI (n), in '+k,U(G[k]),{cur:'USD',sub:'(60.00)',tax:'(6.00)',tot:'(66.00)',lines:[['Seat','2','(30.00)','(60.00)']]},'en');
