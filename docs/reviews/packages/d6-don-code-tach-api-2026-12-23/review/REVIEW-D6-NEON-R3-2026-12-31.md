@@ -1,12 +1,12 @@
 # Review phần Neon, lượt R2 và lượt sửa R3 (31/12/2026)
 
-> **Trạng thái 31/12, 08:20.** Tool **đạt**. Tên hãng **đạt**, chờ CI chạy lại sau 00:20 ngày 01/01. AI: review của điều phối đạt ở `23389b138` (lượt R5), **còn chờ** phản biện độc lập của Codex và CI.
+> **Trạng thái 31/12, 10:30.** Tool **đạt**, đã vào `main` của repo Tool. Tên hãng và AI hóa đơn: mã, test, phản biện **đạt**; còn chờ CI chạy lại sau 00:20 ngày 01/01 (hôm nay đỏ vì ngày). AI ở PR #351 vào `dev`, chưa gộp.
 
 Lượt R2 (Neon) chưa đạt ở AI và Tool. Owner giao ba subagent Sonnet 5.6 sửa (R3). Báo cáo này là review của điều phối trên SHA R3. Báo cáo đối kháng của Opus cho R2: [AI](../../ai-hoa-don-90-2026-12-29/review/REVIEW-AI-R2-OPUS-2026-12-31.md), [Tool](REVIEW-TOOL-R5-OPUS-2026-12-31.md).
 
 | Phần | Nhánh, SHA | Base của lượt sửa | Kết luận |
 | --- | --- | --- | --- |
-| A. AI hóa đơn | `feat/ai-90` `8512a0ac9` (R5) | `7b6b3f631` | _Đang chờ dòng 11, 12_ |
+| A. AI hóa đơn | `feat/ai-90` `fd46f4d20` (R7) | `7b6b3f631` | Mã và test **đạt**; gộp PR #351 khi dòng 11 xanh |
 | B. Tên hãng (H2) | `fix/d6-h2-r2` `a6a57f7e9` (R4) | `9ebd1a0d4` | Mã và test **đạt**; gộp khi dòng 11 xanh |
 | C. Tool 1.5.18 | `feat/d6-tool-local-data` `265e091` (mã `edba56b41`), chỉ trên máy | `63aee71` | **Đạt.** Một việc nên làm, không chặn (O-C1) |
 
@@ -15,17 +15,17 @@ Lượt R2 (Neon) chưa đạt ở AI và Tool. Owner giao ba subagent Sonnet 5.
 | # | Bước | A. AI | B. H2 | C. Tool |
 | --- | --- | --- | --- | --- |
 | 1 | Skill đã đọc | [x] `code-review-and-quality`, `verification-before-completion`, `security-and-hardening`, `doubt-driven-development` | [x] như A | [x] như A |
-| 2 | Nhánh, base, SHA, stat | [x] R3 9 tệp, R4 8 tệp, R5 13 tệp | [x] 3 tệp, +114 −25 | [x] 5 tệp, +168 −8 |
+| 2 | Nhánh, base, SHA, stat | [x] R3 9 tệp, R4 8 tệp, R5 13 tệp, R6 và R7 đọc trọn diff | [x] 3 tệp, +114 −25 | [x] 5 tệp, +168 −8 |
 | 3 | Đọc toàn bộ diff `src/` | [x] ba tệp mã, tự đọc trọn (cả bản R2) | [x] không đổi mã sản phẩm; R2 đọc trọn | [x] `desktop.py`, `runtime.py`; đọc trọn `_commit_agent_selection`, `_purge_reports`, `purge_unselected` |
 | 4 | Diff test, kỳ vọng cũ đổi | [x] không kỳ vọng nào đổi; `money-role.spec` chỉ đổi dòng import | [x] một: ca D-87, lỗi ngày của test, đã chứng minh ở 31/12 | [x] không |
-| 5 | Đối chiếu SPEC, GAP | [x] SPEC-INV-90 1.8 luật 5; GAP R3-1 → R5-9 duyệt | [x] SPEC-D6-H mục 3; GAP-9, 10 duyệt | [x] SPEC-D6-T T3 khoản 5 (đã thêm bước ghi dấu); GAP-94, 95 duyệt |
+| 5 | Đối chiếu SPEC, GAP | [x] SPEC-INV-90 1.9 luật 5; GAP R3-1 → R7-1 duyệt | [x] SPEC-D6-H mục 3; GAP-9, 10 duyệt | [x] SPEC-D6-T T3 khoản 5 (đã thêm bước ghi dấu); GAP-94, 95 duyệt |
 | 6 | Kiến trúc | [x] tệp trong trần 500, 400; thư mục 25/25; bỏ xuất lại; dependency-cruiser và gate 43/43 điều phối tự chạy | [x] hai dòng `README` điểm mở đúng mẫu | [x] |
 | 7 | Migration, trigger | [-] không có | [-] không có | [-] không có |
 | 8 | Nối vào chạy thật | [x] `mapInvoice` ⟵ `completedReading` ⟵ dịch vụ đọc hóa đơn | [x] hook gọi từ hai controller, kiểm ở R2 | [x] gọi từ `_handle_tool_purge_action` và `_select_agents` |
 | 9 | Bảo mật, quyền | [x] lỗi treo máy chủ (PDF của người ngoài) đã hết: 98 giây còn dưới 0,6 giây | [x] không route mới | [x] báo cáo có email không còn sót khi tắt app lúc đóng bộ nhận |
-| 10 | ≥ 5 đột biến tự chạy | [x] 12 trên bản cuối, đỏ cả 12 | [x] 7 đuôi pháp nhân đều đỏ; 8 integration đều đỏ ở R2 | [x] Trên 1.5.18: điều phối 6 (năm đỏ, Z6 sống), Opus 9 (bảy đỏ; P6 gần tương đương, P8 sống). Điều phối chạy lại 29 ca tắt app: đỏ đúng hai ca khe đã chấp nhận |
-| 11 | CI, nightly đúng SHA | [ ] CI `52815089892`, nightly `52815096317` ở `9850469ee`: đỏ đúng bốn tệp chỉ hỏng ngày 31/12. Bản R5 chưa chạy | [ ] CI `52812468178`, nightly `52812476742` ở `99ff88aba`: đỏ đúng ba tệp chỉ hỏng ngày 31/12 (`commitment-release-ledger-rule`, `budget-review-explanation`, `year-start-commitments`). Chạy lại sau 00:20 ngày 01/01 | [-] repo không có CI. Trọn bộ 188 module, 2.081 ca: 3 đỏ đều do khung chạy (một của desktop ẩn, hai của `iso.py`; chạy thường thì 4/4 xanh). 22/22 test EXE xanh |
-| 12 | Phản biện | [ ] Opus soi R2, R3, R4; R5 còn chờ Codex | [x] Opus soi R3 (báo cáo R3, phần B); điều phối tự phản biện R4 | [x] Opus soi R5 và soi lại 1.5.18: [báo cáo R3](../../ai-hoa-don-90-2026-12-29/review/REVIEW-SONNET-R3-OPUS-2026-12-31.md) phần C; tự phản biện R6 |
+| 10 | ≥ 5 đột biến tự chạy | [x] 12 trên R5, đỏ cả 12; 10 trên `fd46f4d20`: 9 đỏ, một sống (`> 0` thành `>= 0`) gần tương đương vì giấy không có ô tiền dương thì không có gì để điền | [x] 7 đuôi pháp nhân đều đỏ; 8 integration đều đỏ ở R2 | [x] Trên 1.5.18: điều phối 6 (năm đỏ, Z6 sống), Opus 9 (bảy đỏ; P6 gần tương đương, P8 sống). Điều phối chạy lại 29 ca tắt app: đỏ đúng hai ca khe đã chấp nhận |
+| 11 | CI, nightly đúng SHA | [ ] CI `52815089892`, nightly `52815096317` ở `9850469ee`: đỏ đúng bốn tệp chỉ hỏng ngày 31/12. Bản cuối `fd46f4d20`: PR #351, CI `52894179897` đang chạy lúc viết, nightly chưa chạy; chạy lại cả hai sau 00:20 ngày 01/01 | [ ] CI `52812468178`, nightly `52812476742` ở `99ff88aba`: đỏ đúng ba tệp chỉ hỏng ngày 31/12 (`commitment-release-ledger-rule`, `budget-review-explanation`, `year-start-commitments`). Chạy lại sau 00:20 ngày 01/01 | [-] repo không có CI. Trọn bộ 188 module, 2.081 ca: 3 đỏ đều do khung chạy (một của desktop ẩn, hai của `iso.py`; chạy thường thì 4/4 xanh). 22/22 test EXE xanh |
+| 12 | Phản biện | [x] Opus soi R2 → R6 ([R5](../../ai-hoa-don-90-2026-12-29/review/REVIEW-SONNET-R5-OPUS-2026-12-31.md), [R6](../../ai-hoa-don-90-2026-12-29/review/REVIEW-SONNET-R6-OPUS-2026-12-31.md)); R7 chỉ đổi một phép kiểm theo đúng bản thử của Opus, điều phối tự phản biện | [x] Opus soi R3 (báo cáo R3, phần B); điều phối tự phản biện R4 | [x] Opus soi R5 và soi lại 1.5.18: [báo cáo R3](../../ai-hoa-don-90-2026-12-29/review/REVIEW-SONNET-R3-OPUS-2026-12-31.md) phần C; tự phản biện R6 |
 | 13 | Tra mã đúng SHA | [x] `git show`, `git grep` | [x] | [x] |
 | 14 | Lưu báo cáo nguyên văn | [x] | [x] | [x] |
 | 15 | Trung thực | [x] mục _Chưa làm_ | [x] | [x] |
@@ -54,6 +54,16 @@ Lượt R2 (Neon) chưa đạt ở AI và Tool. Owner giao ba subagent Sonnet 5.
 | Unit `ai-assist` | 1.869/1.869 ở `8512a0ac9` |
 | 12 đột biến riêng | đỏ cả 12. K4 từng sống; `8512a0ac9` thêm hai ca _hai dòng giảm, một dòng in không sạch_, chạy lại đỏ 2 |
 
+Lượt R6, R7 (`D31-13`: giấy hoàn tiền in số trơn không tự điền tiền), điều phối tự chạy trên `fd46f4d20` hoặc `2bee54275` (sau đó chỉ đổi test):
+
+| Kiểm | Kết quả |
+| --- | --- |
+| Điểm, không gọi AI | `holdout-2` **93,7 %**, `VERIFIED` sai 0; `tune-2` 94,2 %, sai 2 |
+| 6.444 hóa đơn dương; 9.462 kiểu in; 278 định dạng âm | ra âm 0; hoàn tiền ra dương 0; 0 |
+| Giấy _Credit note_ với tổng 66, 0.00, −66, thiếu tổng | không tự điền tiền; hóa đơn thường vẫn điền 1.500.000 đ |
+| Unit `ai-assist`; gate; kiểm kiểu; ESLint; dependency-cruiser | 1.900/1.900; 376/376; sạch; sạch; sạch |
+| Văn bản 12.000 ký tự | chậm nhất 636 mili giây |
+
 **GAP R5-1 → R5-9:** duyệt. R5-1, R5-2: hóa đơn thường có câu như _Hoàn tiền trong 30 ngày_, số gốc in trơn không kèm loại tiền, số quy đổi trong ngoặc ⟹ hiện số âm; không tự điền tiền. Chấp nhận.
 
 ## B. Tên hãng
@@ -70,4 +80,4 @@ Khoảng từ lúc lưu lựa chọn tới lúc ghi dấu: 1.5.17 đo 50 mili gi
 
 - A: bộ kín `holdout-3`, đọc PDF thật qua API và AI thật (cần Owner cho phép).
 - C: test native `agy`; lệch giờ 60 ngày; thao tác tay trên EXE; không diễn tay VD-T2, VD-T3.
-- A: phản biện chéo hãng cho R5 (Codex, 31/12), CI và nightly trên bản cuối.
+- A: CI và nightly xanh trên bản cuối. Phản biện chéo khác hãng không làm: Owner chọn Opus (31/12).
