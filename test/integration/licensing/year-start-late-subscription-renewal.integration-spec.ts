@@ -12,7 +12,7 @@ const oldEnd = '2026-11-30';
 const nextStart = '2026-12-01';
 const grantedOn = '2026-12-10';
 
-async function fixture() {
+async function fixture(monthlyPrice = 310_000, approvalDay = '2026-11-20') {
   const world = await lineWorld(h.ctx.sql);
   const { vendorId, workspaceId } = await world.vendor('Late renewal');
   const planId = await world.plan(vendorId, 'Late renewal plan');
@@ -45,7 +45,7 @@ async function fixture() {
     closedReason: 'ENDED',
   });
   await world.adjust(line, periodStart, 1);
-  const requestId = await completedGrant(department, head, employee, planId);
+  const requestId = await completedGrant(department, head, employee, planId, monthlyPrice, approvalDay);
   const assignmentId = randomUUID();
   await h.ctx.sql.query(
     `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
@@ -80,6 +80,8 @@ async function completedGrant(
   head: Unit['head'],
   employee: Unit['member'],
   planId: string,
+  monthlyPrice: number,
+  approvalDay: string,
 ) {
   const requestId = randomUUID();
   await h.ctx.sql.query(
@@ -88,8 +90,19 @@ async function completedGrant(
         business_reason, term_months, policy, created_by_app_user_id, submitted_at, pricing_status, price_kind,
         budget_year, amount_months, amount_minor, next_year_amount_minor, amount_currency, unit_price_minor, monthly_price_minor, billing_cycle)
      VALUES ($1, $2, 'GRANT', 'PAID_IN_CATALOG', 'COMPLETED', $3, $4, $5, $6, 'Late grant', 3,
-             '{"version":2,"branch":"PAID_IN_CATALOG","chain":["NEED","SPEND_APPROVAL","IT_EXECUTION"],"slaWorkingDays":3}', $7, '2026-11-20T00:00:00Z', 'PRICED', 'RECURRING', 2026, 2, 620000, 310000, 'VND', 310000, 310000, 'MONTHLY')`,
-    [requestId, h.seed.organizationId, planId, employee.employeeId, department.id, department.unitId, h.it1.appUserId],
+             '{"version":2,"branch":"PAID_IN_CATALOG","chain":["NEED","SPEND_APPROVAL","IT_EXECUTION"],"slaWorkingDays":3}', $7, $8, 'PRICED', 'RECURRING', 2026, 2, $9, $10, 'VND', $10, $10, 'MONTHLY')`,
+    [
+      requestId,
+      h.seed.organizationId,
+      planId,
+      employee.employeeId,
+      department.id,
+      department.unitId,
+      h.it1.appUserId,
+      approvalDay,
+      monthlyPrice * 2,
+      monthlyPrice,
+    ],
   );
   await h.ctx.sql.query(
     'INSERT INTO access_request_beneficiaries (request_id, employee_id, position) VALUES ($1, $2, 1)',
@@ -98,8 +111,8 @@ async function completedGrant(
   await h.ctx.sql.query(
     `INSERT INTO access_request_steps (id, request_id, kind, sequence, state, assignee_employee_id, routing_row,
                                       sla_working_days, assigned_at, decided_at)
-     VALUES (gen_random_uuid(), $1, 'NEED', 1, 'APPROVED', $2, 1, 3, '2026-11-20T01:00:00Z', '2026-11-20T02:00:00Z')`,
-    [requestId, head.employeeId],
+     VALUES (gen_random_uuid(), $1, 'NEED', 1, 'APPROVED', $2, 1, 3, $3, $4)`,
+    [requestId, head.employeeId, approvalDay + 'T01:00:00Z', approvalDay + 'T02:00:00Z'],
   );
   return requestId;
 }
@@ -134,6 +147,26 @@ async function commitments(requestId: string) {
       [requestId],
     )
   ).rows;
+}
+
+async function revokeSuccessor(assignmentId: string) {
+  const taskId = randomUUID();
+  await h.ctx.sql.query(
+    `INSERT INTO provisioning_tasks (
+       id, organization_id, assignment_id, kind, channel, max_attempts, created_by_system,
+       default_responsible_employee_id, revocation_source
+     )
+     SELECT $1, n.organization_id, n.id, 'REVOKE', 'MANUAL', 3, true, $3, 'RETURN'
+       FROM license_assignments n WHERE n.predecessor_id = $2 AND n.source = 'RENEWAL_CARRY'`,
+    [taskId, assignmentId, h.it1.employeeId],
+  );
+  await h.ctx.sql.query(
+    "INSERT INTO provisioning_task_reasons (id, task_id, source, decided_role) VALUES (gen_random_uuid(), $1, 'RETURN', 'SYSTEM')",
+    [taskId],
+  );
+  pretendBusinessToday(h.ctx.app, '2027-01-15');
+  await h.claim(taskId).expect(200);
+  await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Access removed' }).expect(200);
 }
 
 describe('December grants carried by late subscription renewal', () => {
@@ -218,23 +251,7 @@ describe('December grants carried by late subscription renewal', () => {
     await pass();
     await h.setItAdminInCharge(department, { employeeId: h.it1.employeeId, account: h.it1 });
 
-    const taskId = randomUUID();
-    await h.ctx.sql.query(
-      `INSERT INTO provisioning_tasks (
-         id, organization_id, assignment_id, kind, channel, max_attempts, created_by_system,
-         default_responsible_employee_id, revocation_source
-       )
-       SELECT $1, n.organization_id, n.id, 'REVOKE', 'MANUAL', 3, true, $3, 'RETURN'
-         FROM license_assignments n WHERE n.predecessor_id = $2 AND n.source = 'RENEWAL_CARRY'`,
-      [taskId, assignmentId, h.it1.employeeId],
-    );
-    await h.ctx.sql.query(
-      "INSERT INTO provisioning_task_reasons (id, task_id, source, decided_role) VALUES (gen_random_uuid(), $1, 'RETURN', 'SYSTEM')",
-      [taskId],
-    );
-    pretendBusinessToday(h.ctx.app, '2027-01-15');
-    await h.claim(taskId).expect(200);
-    await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'Access removed' }).expect(200);
+    await revokeSuccessor(assignmentId);
 
     const { rows } = await h.ctx.sql.query(
       `SELECT released_minor::text AS released, (amount_minor - released_minor)::text AS held
@@ -242,6 +259,27 @@ describe('December grants carried by late subscription renewal', () => {
       [requestId],
     );
     expect(rows).toEqual([{ released: '480000', held: '140000' }]);
+  });
+
+  it('VD-R1e hides the original carry after the successor right is revoked', async () => {
+    const { subscriptionId, line, assignmentId, requestId, department } = await fixture(300_000, '2026-11-01');
+    pretendBusinessToday(h.ctx.app, '2026-12-15');
+    await record(subscriptionId, line).expect(201);
+    await pass();
+    await h.setItAdminInCharge(department, { employeeId: h.it1.employeeId, account: h.it1 });
+
+    const carries = async () => {
+      const response = await request(h.server())
+        .get(`/api/v1/budget-cycles/2027/carried-over?costCenterId=${department.unitId}`)
+        .set(h.as(h.finance))
+        .expect(200);
+      return h
+        .dataOf<{ lateGrantCarries: { requestId: string }[] }>(response)
+        .lateGrantCarries.filter((row) => row.requestId === requestId);
+    };
+    expect(await carries()).toHaveLength(1);
+    await revokeSuccessor(assignmentId);
+    expect(await carries()).toEqual([]);
   });
 
   it('VD-S1d keeps a cancelled assignment without a successor out of the pass', async () => {

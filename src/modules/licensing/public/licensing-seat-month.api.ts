@@ -41,9 +41,9 @@ export class LicensingSeatMonthApi {
     return this.chains.renewalCarryTailDatesOf(assignmentIds, tx);
   }
 
-  /** Reads grant beneficiaries whose revocation was completed, along any continuation for the same holder. */
-  revokedGrantBeneficiaries(requestIds: readonly string[], tx?: DbTx) {
-    return this.requestTerms.revokedGrantBeneficiaries(requestIds, tx);
+  /** Reads grant beneficiaries whose rights were revoked, transferred or switched in place. */
+  endedGrantBeneficiaries(requestIds: readonly string[], transferredAssignmentIds: readonly string[], tx?: DbTx) {
+    return this.requestTerms.endedGrantBeneficiaries(requestIds, transferredAssignmentIds, tx);
   }
 
   /** The grant or renewal that made this record, using the same chain as seat-month accounting. */

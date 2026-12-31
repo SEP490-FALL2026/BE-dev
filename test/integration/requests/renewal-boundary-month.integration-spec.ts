@@ -305,6 +305,18 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     });
   });
 
+  it('keeps the original grant term when a separate Request extends the right', async () => {
+    const terms = h.ctx.app.get(LicensingSeatMonthApi, { strict: false });
+    expect(await terms.listSeatTermsOfRequests([s2.requestId])).toEqual([
+      {
+        requestId: s2.requestId,
+        employeeId: crossing.member.employeeId,
+        grantedOn: '2026-10-16',
+        expectedEndDate: '2027-01-15',
+      },
+    ]);
+  });
+
   it('starts a December continuation on the new year without a December commitment', async () => {
     expect(await commitmentsOf(renewedDecember, 2026)).toEqual([]);
     const audit = await h.ctx.sql.query<{ after: { requestId: string; year: number } }>(
