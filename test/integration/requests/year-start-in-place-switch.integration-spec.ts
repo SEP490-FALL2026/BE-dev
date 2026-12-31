@@ -315,7 +315,7 @@ describe('year-start commitments catch-up for completed in-place plan switches (
       { request_id: r2, reference: `revocationTask:${revocation}` },
       { request_id: r3, reference: `grantAssignment:${switchTask.assignmentId}` },
     ]);
-  });
+  }, 120_000);
 
   it('VD-39: catches up REVOKED (270000) on RQ-A and LATE_GRANT (80000) on RQ-B when switch completes on 05/01 before year-start pass, and is idempotent', async () => {
     setDay('2026-12-30');

@@ -175,7 +175,7 @@ describe('the heads of departments explain a quarterly review and Finance signs 
     // The department of P-RV3N has no head when the quarter opens (US-12-21 AC-12): its head is gone before the close.
     await h.ctx.sql.query(
       `UPDATE department_head_periods SET valid_to = $2::date WHERE department_id = $1 AND valid_to IS NULL`,
-      [headless.department.id, `${h.year}-12-31`],
+      [headless.department.id, `${h.next}-01-01`],
     );
     // After the year: every month of it has ended, and the heads named today are heads on that day.
     today = `${h.year + 1}-01-10`;
