@@ -515,6 +515,8 @@ Không kỳ vọng nào bị đổi. Đỏ sau khi sửa mã đều là hóa đ�
 | Mới: khoảng giá sau gạch / không gộp khoảng trắng / đọc văn bản chưa chuẩn hóa / ký hiệu tiền cũ / không ghép số cách trắng / đuôi số chỉ dấu cách thường | 1 / 7 / 2 / 2 / 2 / 2        |
 | MUT-14h, 14i, 14j, 14m, 14n, N16, X2, X3, X5, X6, X7                                                                                                      | _không còn mã_               |
 
+Sau review (chỉ thêm test): đột biến `every` ⟹ `some` ở `isOnCleanRows` từng sống 885/885; hai ca `VD-5an` hai dòng giảm làm nó đỏ 2 (`ai-assist` 1869/1869, ESLint, Prettier sạch, `module-layout` 43/43).
+
 Tệp dò và log: `.dev/docs/review-d6-sonnet-r5-2026-12-31/coder/`.
 
 ### 12.5. GAP

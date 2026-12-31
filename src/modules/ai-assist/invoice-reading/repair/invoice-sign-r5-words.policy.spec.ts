@@ -333,3 +333,30 @@ describe('invoice INV-90 rule 5 R5 one doubtful cell (mutations MUT-12, MUT-14e,
     expect(result.signConflict).toBeUndefined();
   });
 });
+
+describe('invoice INV-90 rule 5 R5 every discount row must be clean', () => {
+  it.each([
+    ['dòng bẩn đứng sau', ['Giảm giá A 1 (200.000) (200.000)', 'Giảm giá B 1 (100.000) (100.000) 20']],
+    ['dòng bẩn đứng trước', ['Giảm giá A 1 (200.000) (200.000) 20', 'Giảm giá B 1 (100.000) (100.000)']],
+  ])('VD-5an flips no line when one of two discount rows is unclean: %s', (_label, rows) => {
+    const result = read(
+      [
+        UNIT,
+        'Phí dịch vụ 1 1.000.000 1.000.000',
+        ...rows,
+        'Cộng tiền hàng 700.000',
+        'Thuế GTGT 70.000',
+        'Tổng cộng 770.000',
+      ],
+      { subtotal: '700.000', taxTotal: '70.000', total: '770.000' },
+      [
+        ['Phí dịch vụ', '1', '1.000.000', '1.000.000'],
+        ['Giảm giá A', '1', '200.000', '200.000'],
+        ['Giảm giá B', '1', '100.000', '100.000'],
+      ],
+    );
+    expect(result.lines[1].amount).toEqual(empty);
+    expect(result.lines[2].amount).toEqual(empty);
+    expect(result.signConflict).toBe(true);
+  });
+});
