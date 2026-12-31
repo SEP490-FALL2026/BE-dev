@@ -23,6 +23,7 @@ import {
   repairsOf,
   sameTarget,
   signConflictOf,
+  creditPaperOf,
   targetFieldsOf,
   targetOf,
   textSourceOf,
@@ -115,11 +116,13 @@ export class InvoiceReadingService {
     await this.queue.addSubscriptionSuggestions(row.organizationId, subscriptionId, fields, tx);
     const textSource = textSourceOf(row);
     const signConflict = signConflictOf(row);
+    const creditPaper = creditPaperOf(row);
     const repairs = repairsOf(row);
     return this.readings.retarget(tx, row.id, input.kind, {
       ...fields,
       ...(textSource ? { textSource } : {}),
       ...(signConflict ? { signConflict: true } : {}),
+      ...(creditPaper ? { creditPaper: true } : {}),
       ...(repairs ? { repairs } : {}),
       ...targetFields,
     });
@@ -133,7 +136,14 @@ export class InvoiceReadingService {
     const textSource = textSourceOf(row) ?? (result && row.errorCode === null ? 'PDF_TEXT' : null);
     const prefill =
       row.status === 'COMPLETED' && result !== null && this.prefill
-        ? await this.prefill.compute(row.organizationId, result, textSource, targetOf(row), signConflictOf(row))
+        ? await this.prefill.compute(
+            row.organizationId,
+            result,
+            textSource,
+            targetOf(row),
+            signConflictOf(row),
+            creditPaperOf(row),
+          )
         : null;
     return {
       reading: {

@@ -30,6 +30,7 @@ const YEAR_PAST_ERROR = (year: number) =>
   new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, {
     code: 'BUDGET.CYCLE_YEAR_PAST',
     message: `Budget cycle year ${year} has already ended.`,
+    details: { year },
   });
 const RATE_LIMIT_ERROR = (retryAfterSeconds: number) =>
   new ApiException(HttpStatus.TOO_MANY_REQUESTS, {

@@ -81,4 +81,31 @@ describe('analysis invocation admission', () => {
     await expect(service.admit(row, source, new Date())).rejects.toBe(error);
     expect(finish).not.toHaveBeenCalled();
   });
+
+  it('VD-K5 runs analysis expiry and ceiling expiry in separate transactions and rethrows the first error', async () => {
+    const run = jest.fn(async (callback: (tx: object) => Promise<unknown>) => callback({}));
+    const expireRunning = jest.fn().mockRejectedValueOnce(new Error('analysis-db-fail'));
+    const expirePending = jest.fn().mockResolvedValue([]);
+    const expireStuckCeiling = jest.fn().mockResolvedValue(undefined);
+    const service = new AnalysisInvocationService(
+      { run } as unknown as TransactionRunner,
+      { expire: jest.fn(), expireStuckCeiling } as unknown as AiInvocationRepo,
+      {} as AiInvocationHistoryStore,
+      {} as AuditApi,
+      { expireRunning, expirePending } as unknown as RequestAnalysisRepo,
+      { retry: jest.fn() } as unknown as AnalysisWorkService,
+    );
+
+    await expect(service.expire(new Date('2026-12-15T00:00:00Z'))).rejects.toThrow('analysis-db-fail');
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(expireStuckCeiling).toHaveBeenCalledTimes(1);
+
+    run.mockClear();
+    expireRunning.mockClear();
+    expireRunning.mockResolvedValueOnce([]);
+    expireStuckCeiling.mockRejectedValueOnce(new Error('ceiling-db-fail'));
+    await expect(service.expire(new Date('2026-12-15T00:00:00Z'))).rejects.toThrow('ceiling-db-fail');
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(expireRunning).toHaveBeenCalledTimes(1);
+  });
 });

@@ -131,27 +131,34 @@ export class AnalysisInvocationService {
     });
   }
 
-  expire(at: Date) {
-    return this.transactions.run(async (tx) => {
-      const running = await this.work.expireRunning(tx);
-      for (const row of running) {
-        if (row.invocationId) {
-          await this.invocations.expire(
-            tx,
-            row.invocationId,
-            new Date(at.getTime() - AI_JOB_TIMING.runningStuckSeconds * 1000),
-            at,
-          );
+  async expire(at: Date) {
+    const stuckBefore = new Date(at.getTime() - AI_JOB_TIMING.runningStuckSeconds * 1000);
+    let firstError: unknown;
+    let hasError = false;
+    try {
+      await this.transactions.run(async (tx) => {
+        const running = await this.work.expireRunning(tx);
+        for (const row of running) {
+          if (row.invocationId) {
+            await this.invocations.expire(tx, row.invocationId, stuckBefore, at);
+          }
         }
+        for (const row of [...running, ...(await this.work.expirePending(tx))]) {
+          if (row.errorCode) await this.queue.retry(row, row.errorCode, tx);
+        }
+      });
+    } catch (error) {
+      firstError = error;
+      hasError = true;
+    }
+    try {
+      await this.transactions.run((tx) => this.invocations.expireStuckCeiling(tx, stuckBefore, at));
+    } catch (error) {
+      if (!hasError) {
+        firstError = error;
+        hasError = true;
       }
-      for (const row of [...running, ...(await this.work.expirePending(tx))]) {
-        if (row.errorCode) await this.queue.retry(row, row.errorCode, tx);
-      }
-      await this.invocations.expireStuckCeiling(
-        tx,
-        new Date(at.getTime() - AI_JOB_TIMING.runningStuckSeconds * 1000),
-        at,
-      );
-    });
+    }
+    if (hasError) throw firstError;
   }
 }

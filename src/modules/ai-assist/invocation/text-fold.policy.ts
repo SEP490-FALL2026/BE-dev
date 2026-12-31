@@ -10,6 +10,7 @@ const CONFUSABLES: Readonly<Record<string, string>> = {
   і: 'i',
   ѕ: 's',
   ј: 'j',
+  т: 't',
 };
 const CONFUSABLE = new RegExp(`[${Object.keys(CONFUSABLES).join('')}]`, 'gu');
 
