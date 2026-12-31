@@ -94,7 +94,7 @@ describe('invoice INV-90 rule 5 R3 single converted value (VD-U4)', () => {
     expect(mapped.signConflict).toBe(true);
   });
 
-  it('VD-U4d keeps a real zero-tax refund negative when no other number repeats', () => {
+  it('VD-U4d keeps a real zero-tax refund negative', () => {
     const mapped = read(
       ['HÓA ĐƠN ĐIỀU CHỈNH GIẢM', 'Đơn vị tiền: VND', 'Figma 1 (850.000) (850.000)', 'Thuế 0', 'Tổng cộng (850.000)'],
       { currency: 'VND', subtotal: '850.000', taxTotal: '0', total: '850.000' },
@@ -161,13 +161,13 @@ function twoValueRefund(originals: string, amount: string, tax: string, total: s
 }
 
 describe('invoice INV-90 rule 5 R3 originals printed outside brackets (A5)', () => {
-  it('A5 keeps one minimal unit of tolerance for small amounts (lệch 1, 0,05% = 0,55)', () => {
+  it('A5 keeps the invoice empty when small originals are printed outside brackets', () => {
     const mapped = twoValueRefund('Gốc 30 rồi 33', '1.000', '101', '1.101');
     expect(mapped.signConflict).toBe(true);
     expect(mapped.fields.total).toEqual(empty);
   });
 
-  it('A5 keeps the 0,05% tolerance for large amounts (lệch 400 trên 1.100.400)', () => {
+  it('A5 keeps the invoice empty when originals of a large amount are printed outside brackets', () => {
     const mapped = twoValueRefund('Gốc 30 rồi 33', '1.000.000', '100.400', '1.100.400');
     expect(mapped.signConflict).toBe(true);
     expect(mapped.fields.total).toEqual(empty);

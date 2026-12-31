@@ -27,7 +27,7 @@ function makeTwinInvoice(
   };
 }
 
-describe('invoice INV-90 rule 5 R2 converted twins tolerance & guards', () => {
+describe('invoice INV-90 rule 5 R2 invoices with converted amounts in brackets', () => {
   it('VD-T2a blocks rounded USD→VND converted twin (33 × 3 = 99, tax 10, total 109)', () => {
     const mapped = mapInvoice(
       makeTwinInvoice(

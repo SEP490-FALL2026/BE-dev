@@ -177,7 +177,7 @@ const REPEATED: ReadonlyArray<[string, string, string]> = [
   ['số tài khoản', 'STK 19031234567890', 'Chuyển khoản 19031234567890'],
 ];
 
-describe('invoice INV-90 rule 5 R4 counts repeats from the item row down (VD-5ac)', () => {
+describe('invoice INV-90 rule 5 R4 refunds with numbers printed above and below the item (VD-5ac)', () => {
   it.each(REPEATED)('VD-5ac keeps a real zero-tax refund negative: %s', (_label, above, below) => {
     const mapped = read(
       [

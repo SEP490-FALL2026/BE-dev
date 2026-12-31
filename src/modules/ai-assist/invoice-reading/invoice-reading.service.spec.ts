@@ -7,7 +7,8 @@ import type { InvoiceReadingRunService } from './invoice-reading-run.service';
 import { InvoiceReadingBodyDto } from './invoice-reading.dto';
 import { InvoiceReadingService } from './invoice-reading.service';
 import { InvoicePrefillService } from './prefill/invoice-prefill.service';
-import { emptyInvoice } from './invoice-span.policy';
+import { emptyInvoice, mapInvoice } from './invoice-span.policy';
+import { invoiceReadingFieldsJson } from '../invocation/invocation-content.json';
 import { fieldsOf, targetOf } from './invoice-reading.types';
 
 const actor = { appUserId: 'it' } as AuthenticatedPrincipal;
@@ -195,6 +196,51 @@ describe('invoice reading admission', () => {
       reading: { id: original.id, status: 'FAILED', errorCode: 'AI.INTERNAL_ERROR' },
     });
     expect(findRetry).toHaveBeenCalledWith(original);
+  });
+
+  it('VD-5aq keeps the credit paper flag through storage, reading back and retargeting', async () => {
+    const span = (text: string) => ({ text });
+    const mapped = mapInvoice(
+      {
+        sourceText: 'CREDIT NOTE\nCurrency: VND\nTax 6.000\nTotal 66.000',
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: span('VND'),
+          subtotal: null,
+          taxTotal: span('6.000'),
+          total: span('66.000'),
+        },
+        lines: [],
+      },
+      'vi',
+      '2026-12-15',
+    );
+    const stored = invoiceReadingFieldsJson.decode(
+      invoiceReadingFieldsJson.encode({ ...mapped, textSource: 'PDF_TEXT', requestId: 'req-1' }),
+    )!;
+    const compute = jest.fn().mockResolvedValue(null);
+    const { service, findOwned, findLive, retargetCompleted } = setup({ compute } as unknown as InvoicePrefillService);
+    const row = { id: 'reading-1', documentId: 'document', organizationId: 'org', kind: 'REQUEST', fields: stored };
+    const completed = { ...row, status: 'COMPLETED', providerMode: 'MODEL', attempt: 1, errorCode: null };
+
+    findOwned.mockResolvedValueOnce(completed);
+    const { reading } = await service.get(actor, row.id);
+    expect(reading.result).not.toBeNull();
+    expect(reading.result).not.toHaveProperty('creditPaper');
+    expect(compute).toHaveBeenCalledWith('org', expect.anything(), 'PDF_TEXT', expect.anything(), false, true);
+
+    findLive.mockResolvedValue(completed);
+    await service.create(actor, { documentId: 'document', kind: 'SUBSCRIPTION', subscriptionId: 'sub-1' });
+    expect(retargetCompleted).toHaveBeenCalledWith(
+      expect.anything(),
+      row.id,
+      'SUBSCRIPTION',
+      expect.objectContaining({ creditPaper: true }),
+    );
   });
 
   it('VD-5e blocks money and tax prefill through InvoiceReadingService when persisted fields carry signConflict', async () => {

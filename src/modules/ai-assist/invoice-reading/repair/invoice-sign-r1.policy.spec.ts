@@ -182,6 +182,7 @@ describe('invoice INV-90 rule 5 R1 fixes and mutation killers', () => {
     const mapped = mapInvoice(
       {
         sourceText: [
+          'CREDIT NOTE',
           'Currency: USD',
           'Seat 2 (30.00) (60.00)',
           'Subtotal (100.00)',
@@ -243,16 +244,16 @@ describe('invoice INV-90 rule 5 R1 fixes and mutation killers', () => {
     expect(mapped.signConflict).toBe(true);
   });
 
-  it('M6 killer: strips line period text from clean credit row check so rule 5 still applies', () => {
+  it('M6 killer: strips line period text from the clean row check so a discount line still flips', () => {
     const mapped = mapInvoice(
       {
         sourceText: [
-          'CREDIT NOTE',
-          'Currency: USD',
-          'Seat 11/2026 2 (30.00) (60.00)',
-          'Subtotal (60.00)',
-          'Tax (6.00)',
-          'Total (66.00)',
+          'Đơn vị tiền: VND',
+          'Phí dịch vụ 1 1.000.000 1.000.000',
+          'Giảm giá 11/2026 1 (200.000) (200.000)',
+          'Cộng tiền hàng 800.000',
+          'Thuế GTGT 80.000',
+          'Tổng cộng 880.000',
         ].join('\n'),
         pageCount: 1,
         textTruncated: false,
@@ -260,30 +261,34 @@ describe('invoice INV-90 rule 5 R1 fixes and mutation killers', () => {
           vendorInvoiceNumber: null,
           issuedOn: null,
           sellerName: null,
-          currency: toSpan('USD'),
-          subtotal: toSpan('60.00'),
-          taxTotal: toSpan('6.00'),
-          total: toSpan('66.00'),
+          currency: toSpan('VND'),
+          subtotal: toSpan('800.000'),
+          taxTotal: toSpan('80.000'),
+          total: toSpan('880.000'),
         },
         lines: [
           {
-            description: toSpan('Seat'),
-            quantity: toSpan('2'),
-            unitPrice: toSpan('30.00'),
-            amount: toSpan('60.00'),
+            description: toSpan('Phí dịch vụ'),
+            quantity: toSpan('1'),
+            unitPrice: toSpan('1.000.000'),
+            amount: toSpan('1.000.000'),
+            period: null,
+          },
+          {
+            description: toSpan('Giảm giá'),
+            quantity: toSpan('1'),
+            unitPrice: toSpan('200.000'),
+            amount: toSpan('200.000'),
             period: toSpan('11/2026'),
           },
         ],
       },
-      'en',
+      'vi',
       '2026-12-15',
       'PDF_TEXT',
     );
-    expect(mapped.lines[0].unitPrice).toEqual({ value: '-30', status: 'VERIFIED' });
-    expect(mapped.lines[0].amount).toEqual({ value: '-60', status: 'VERIFIED' });
-    expect(mapped.fields.subtotal).toEqual({ value: '-60', status: 'VERIFIED' });
-    expect(mapped.fields.taxTotal).toEqual({ value: '-6', status: 'VERIFIED' });
-    expect(mapped.fields.total).toEqual({ value: '-66', status: 'VERIFIED' });
+    expect(mapped.lines[1].unitPrice).toEqual({ value: '-200000', status: 'VERIFIED' });
+    expect(mapped.lines[1].amount).toEqual({ value: '-200000', status: 'VERIFIED' });
     expect(mapped.signConflict).toBeUndefined();
   });
 });

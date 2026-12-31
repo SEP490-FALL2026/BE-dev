@@ -46,6 +46,7 @@ import {
   periodOf,
   repairInvoice,
   shouldDowngradeTaxTotal,
+  isCreditPaper,
 } from './repair/invoice-repair.policy';
 import type { RepairedInvoice } from './repair/invoice-repair.policy';
 
@@ -175,6 +176,8 @@ type TaxLine = z.output<typeof taxLineSchema>;
 type Fields = z.output<typeof invoiceFieldsSchema>;
 export type MappedInvoice = Fields & {
   signConflict?: true;
+  /** Giấy hoàn tiền in số trơn (SPEC-INV-90 1.9): biểu mẫu không tự điền tiền và thuế. */
+  creditPaper?: true;
   repairs?: Array<{ path: string; text: string | null }>;
 };
 type Check = z.output<typeof checkSchema>;
@@ -502,6 +505,8 @@ export function mapInvoice(
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value, includesTax);
   const repairs = [...repaired.entries()].map(([path, text]) => ({ path, text }));
   const vendorNo = review(verifyInvoiceNumber(header.vendorInvoiceNumber, locale, parsed.sourceText));
+  const grandTotal = amounts.total.value ?? amounts.subtotal.value;
+  const creditPaper = grandTotal !== null && new Prisma.Decimal(grandTotal).gt(0) && isCreditPaper(parsed.sourceText);
   return {
     fields: buildMappedFields(lines, currency, amounts, date, checks, vendorNo),
     checks,
@@ -509,6 +514,7 @@ export function mapInvoice(
     taxLines,
     textTruncated: parsed.textTruncated,
     ...(signConflict ? { signConflict: true as const } : {}),
+    ...(creditPaper ? { creditPaper: true as const } : {}),
     ...(repairs.length > 0 ? { repairs } : {}),
   };
 }

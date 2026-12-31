@@ -64,7 +64,7 @@ const WORD_END_RE = /(?<![\p{L}\p{N}])(?:vnđ|đồng|đ|[a-z]{3})$/iu;
 const WORD_START_RE = /^ ?(?:vnđ|đồng|đ|[a-z]{3})(?![\p{L}\p{N}])/iu;
 const VIETNAMESE_MONEY_WORD_RE = /^(?:vnđ|đồng|đ)$/iu;
 /** Đuôi của một số ghi cách khoảng trắng (`300 000`) và các nhóm đứng trước nó trong số đầy đủ (`3 `). */
-const SPACE_GROUPED_TAIL_RE = /^\d{3}(?:\s\d{3})*(?:[.,]\d+)?$/u;
+const SPACE_GROUPED_TAIL_RE = /^\d{3}(?:\s\d{3})*(?:[.,]\d{1,2})?$/u;
 const GROUP_HEAD_RE = /(?<![\d.,])\d{1,3}(?: \d{3}){0,5} $/u;
 const ISO_CODES = new Set(Intl.supportedValuesOf('currency').map((code) => code.toLowerCase()));
 

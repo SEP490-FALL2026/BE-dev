@@ -8,9 +8,17 @@ import { currencyCodes, currencySymbols } from './invoice-source-format.policy';
 const PAREN_GROUP_RE = /\([^()]*\)/gu;
 const PCT_RE = /\d+(?:[.,]\d+)?\s*%/gu;
 const DATE_RE = /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/gu;
-/** Chữ hoàn tiền (SPEC-INV-90 luật 5, `D31-3`), trừ khi đứng sau _không, no, non-, chính sách_ hoặc trước _policy_. */
-const REFUND_WORD_RE =
-  /(?<!\p{L})(?<!(?<!\p{L})(?:không|chính sách|no|non\p{Pd}) ?)(?:credit (?:note|memo)|refund(?:ed)?|hoàn (?:tiền|trả|phí)|điều chỉnh giảm)(?!\p{L}| policy(?!\p{L}))/iu;
+/** Chữ đứng riêng, trừ khi đứng sau _không, no, non-, chính sách_ hoặc trước _policy_ (SPEC-INV-90 luật 5). */
+const wordsRe = (words: string): RegExp =>
+  new RegExp(
+    `(?<!\\p{L})(?<!(?<!\\p{L})(?:không|chính sách|no|non\\p{Pd}) ?)(?:${words})(?!\\p{L}| policy(?!\\p{L}))`,
+    'iu',
+  );
+/** Chữ ghi trên giấy hoàn tiền; chữ hoàn tiền (`D31-3`) gồm cả chúng và các chữ có thể chỉ là chân trang. */
+const CREDIT_PAPER_WORDS = 'credit (?:note|memo)|điều chỉnh giảm';
+const CREDIT_PAPER_RE = wordsRe(CREDIT_PAPER_WORDS);
+const REFUND_WORD_RE = wordsRe(`${CREDIT_PAPER_WORDS}|refund(?:ed)?|hoàn (?:tiền|trả|phí)`);
+const hasWords = (re: RegExp, normalizedSource: string): boolean => re.test(normalizedSource.replace(/\s+/gu, ' '));
 const MONEY_NUM_SHAPE_RE = /\d{1,3}(?:[.,]\d{3})+|\d+[.,]\d{2}(?!\d)/u;
 /** Một số, kể cả số ghi nhóm bằng khoảng trắng (`3 000 USD`): chỉ là tiền khi đứng cạnh cụm tiền, vì `2 500` còn là hai cột. */
 const RAW_MONEY_NUM_RE = /(?<![\d.,])\d{1,3}(?: \d{3})+(?!\d)(?:[.,]\d+)?|\d+(?:[.,]\d+)*/gu;
@@ -206,6 +214,10 @@ function isClosedSystem(
   );
 }
 
+export function isCreditPaper(sourceText: string): boolean {
+  return hasWords(CREDIT_PAPER_RE, normalizePreservingCase(sourceText));
+}
+
 function collectTrialValues(slots: readonly MoneySlot[], normalizedSource: string, readMoney: MoneyText) {
   const toNegate: Array<{ slot: MoneySlot; origText: string }> = [];
   const parenTexts: string[] = [];
@@ -242,7 +254,7 @@ export function repairParenthesizedAmounts(
 
   if ([...collected.trialValues.values()].every((v) => v.isZero() || v.isNegative())) {
     // Cả hóa đơn thành số âm: phải có chữ hoàn tiền và không còn số tiền dương nào ngoài ngoặc.
-    if (!REFUND_WORD_RE.test(normalizedSource.replace(/\s+/gu, ' '))) return false;
+    if (!hasWords(REFUND_WORD_RE, normalizedSource)) return false;
     if (hasPositiveMoneyOutsideBrackets(normalizedSource)) return false;
   } else {
     const taxRates = new Set(
