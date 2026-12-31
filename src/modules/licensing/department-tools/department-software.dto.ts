@@ -100,7 +100,8 @@ export const newApplicationProposalBodySchema = z.strictObject({
     .string()
     .transform(normalizeDisplayName)
     .pipe(boundedText(200))
-    .refine((name) => searchKey(name).length > 0, 'The normalized software name is empty.'),
+    .refine((name) => searchKey(name).length > 0, 'The normalized software name is empty.')
+    .refine((name) => searchKey(name).length <= 200, 'The normalized software name is too long.'),
   homepageUrl: httpsUrlSchema,
   vendorName: boundedText(200),
   purpose: boundedText(2000),
