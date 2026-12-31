@@ -27,6 +27,12 @@ export type CeilingCheckOutcome =
   | { status: 'MISSING' | 'CYCLE_NOT_FOUND' | 'YEAR_PAST' }
   | { status: 'RATE_LIMITED'; retryAfterSeconds: number };
 
+function errorCodeOfSaved(status: 'MISSING' | 'CYCLE_NOT_FOUND' | 'YEAR_PAST'): string {
+  if (status === 'YEAR_PAST') return 'BUDGET.CYCLE_YEAR_PAST';
+  if (status === 'CYCLE_NOT_FOUND') return 'BUDGET.CYCLE_NOT_FOUND';
+  return 'BUDGET_CYCLE.CEILING_DOCUMENT_MISSING';
+}
+
 @Injectable()
 export class CeilingDocumentReadingService {
   private readonly breaker = new ProviderBreaker();
@@ -52,6 +58,9 @@ export class CeilingDocumentReadingService {
     const checkedAtIso = checkedAt.toISOString();
     if ((await this.parameters.getValue('AI_ENABLED')) !== 'ON') throw new AiDisabledError();
 
+    const lookup = await this.budgets.ceilingDocumentOf(year);
+    if (lookup.status !== 'OK') return lookup;
+
     const providerMode = await this.providers.current(FEATURE);
     const client = this.clients.forMode(providerMode);
     if (!client.configured()) throw new AiProviderUnavailableError();
@@ -63,7 +72,16 @@ export class CeilingDocumentReadingService {
     }
 
     try {
-      return await this.checkPermitted(actor, year, providerMode, client, permit, checkedAt, checkedAtIso);
+      return await this.checkPermitted(
+        actor,
+        year,
+        lookup.handle,
+        providerMode,
+        client,
+        permit,
+        checkedAt,
+        checkedAtIso,
+      );
     } finally {
       if (providerMode === 'MODEL' && permit === 'TRIAL') this.breaker.cancelTrial();
     }
@@ -72,6 +90,7 @@ export class CeilingDocumentReadingService {
   private async checkPermitted(
     actor: AuthenticatedPrincipal,
     year: number,
+    handle: CeilingDocumentPdfHandle,
     providerMode: 'MODEL' | 'SIMULATED',
     client: ReturnType<AiServiceClients['forMode']>,
     permit: BreakerGrantedPermit,
@@ -87,9 +106,6 @@ export class CeilingDocumentReadingService {
     if (!quota.allowed) {
       return { status: 'RATE_LIMITED', retryAfterSeconds: Math.max(1, Math.ceil(quota.retryAfterMs / 1000)) };
     }
-    const lookup = await this.budgets.ceilingDocumentOf(year);
-    if (lookup.status !== 'OK') return lookup;
-    const { handle } = lookup;
     if (handle.sizeBytes <= 0 || handle.sizeBytes > CEILING_PDF_MAX_BYTES) {
       return this.recordUnreadable(year, handle.attachmentId, checkedAtIso, providerMode);
     }
@@ -179,7 +195,7 @@ export class CeilingDocumentReadingService {
       saved.status !== 'OK'
         ? {
             status: 'FAILED' as const,
-            errorCode: 'BUDGET_CYCLE.CEILING_DOCUMENT_MISSING',
+            errorCode: errorCodeOfSaved(saved.status),
             metadata: null,
             content: null,
           }
@@ -238,7 +254,7 @@ export class CeilingDocumentReadingService {
       const saved = await this.recordUnreadable(year, handle.attachmentId, checkedAtIso, providerMode);
       await this.finish(actor, handle.organizationId, invocationId, providerMode, admitContext, {
         status: 'FAILED',
-        errorCode: 'AI.SOURCE_UNREADABLE',
+        errorCode: saved.status !== 'OK' ? errorCodeOfSaved(saved.status) : 'AI.SOURCE_UNREADABLE',
         metadata: null,
         content: null,
       });
@@ -260,7 +276,7 @@ export class CeilingDocumentReadingService {
     attachmentId: string,
     checkedAt: string,
     providerMode: 'MODEL' | 'SIMULATED',
-  ): Promise<CeilingCheckOutcome> {
+  ): ReturnType<BudgetsApi['recordCeilingDocumentPdf']> {
     return this.budgets.recordCeilingDocumentPdf(year, attachmentId, {
       attachmentId,
       checkedAt,

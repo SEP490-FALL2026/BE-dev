@@ -88,3 +88,18 @@ Shard 2 phát hiện thêm ba fixture phụ thuộc đồng hồ. [Log shard 2](
 | GAP-8   | T5, `test/integration/budgets/shared-pool-line-identity.integration-spec.ts` | VD-F7 và VD-F2d đọc tổng quan lịch sử năm 2026. Harness năm 2027 không dựng chu kỳ 2026 nên các số liệu trả về `null`.                                                                                                                                                                            | Dựng chu kỳ 2026 cho fixture lịch sử.                                                                  |
 | GAP-9   | T5, `test/integration/dashboards/super-admin-kpi1.integration-spec.ts`       | VD-I6 dựng chi phí kho tháng 11, nhưng đọc tổng quan vào tháng 1 của cùng năm. Tháng 11 chưa kết thúc theo đồng hồ báo cáo nên `poolMinor` bằng 0.                                                                                                                                                | Đọc hai báo cáo tại 01/12 của năm fixture, sau khi tháng 11 kết thúc.                                  |
 | GAP-10  | T5, `test/integration/requests/year-start-carried-over.integration-spec.ts`  | F14 dựng sẵn ba tháng chuyển năm và dự kiến một tháng cũ đã duyệt. Số tháng duyệt thực tế còn phụ thuộc ngày chạy test, làm số giữ tăng từ 124 lên 125 triệu đồng.                                                                                                                                | Ghi rõ một tháng đã duyệt của năm cũ cùng số tiền tương ứng khi dựng fixture.                          |
+
+### Kiểm chứng sau khi sửa fixture gia hạn cuối tháng
+
+Tất cả các lượt dưới đây đều xanh. Các lượt CI đầy đủ gồm quality, HTTP, E2E và toàn bộ integration. Nightly 02/01 chạy
+thêm mutation và `flows`. Lượt tích hợp 02/01 kiểm chứng bốn fixture phụ thuộc ngày chỉ có trên nhánh tích hợp. Lượt ngày
+thật trên `int/d6-dev` kiểm luôn bản sửa gia hạn sau cùng.
+
+| Lượt                          | SHA kiểm thử | GitHub Actions                                                                    |
+| ----------------------------- | ------------ | --------------------------------------------------------------------------------- |
+| CI ngày thật                  | `61abb5729`  | [52521161175](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52521161175) |
+| CI ngày 02/01/2027            | `6b63513cd`  | [52521166412](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52521166412) |
+| CI ngày 29/01/2027            | `6b63513cd`  | [52521156767](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52521156767) |
+| Nightly ngày 02/01/2027       | `6b63513cd`  | [52521170915](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52521170915) |
+| CI tích hợp ngày 02/01/2027   | `73fe6aa9e`  | [52518978891](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52518978891) |
+| CI ngày thật của `int/d6-dev` | `4ead34e86`  | [52522171792](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/52522171792) |

@@ -31,6 +31,7 @@ export interface BuildInvoicePrefillInput {
   exchangeRate?: { currency: string; rate: string; rateDate: string } | null;
   cardFeeBp: number;
   signConflict?: boolean;
+  creditPaper?: boolean;
 }
 
 const ALL_FIELDS: readonly PrefillField[] = [
@@ -328,12 +329,13 @@ function resolveAmountsAndTaxes(
   cells: Record<PrefillField, PrefillCell>,
   missing: PrefillField[],
 ): { taxes: PrefillTax[]; exchange: PrefillExchange | null } {
-  if (input.signConflict) {
+  const blocked: PrefillReason | null = input.signConflict ? 'AMBIGUOUS' : input.creditPaper ? 'CREDIT_NOTE' : null;
+  if (blocked) {
     missing.push('netAmount');
-    cells.netAmount = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    cells.netAmount = makeCell('NONE', 'CHECK', [blocked]);
     cells.exchange = makeCell('NONE', 'OK');
-    cells.deductibleTax = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
-    cells.nonDeductibleTax = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    cells.deductibleTax = makeCell('NONE', 'CHECK', [blocked]);
+    cells.nonDeductibleTax = makeCell('NONE', 'CHECK', [blocked]);
     return { taxes: [], exchange: null };
   }
   const currency = input.result.fields.currency.value;
@@ -479,6 +481,11 @@ export function buildInvoicePrefill(input: BuildInvoicePrefillInput): InvoicePre
     missing,
   );
   resolveQtyAndPriceCells(layout, fields.currency, body, cells, missing);
+  if (input.creditPaper && body.unitPriceOriginal) {
+    delete body.unitPriceOriginal;
+    missing.push('unitPriceOriginal');
+    cells.unitPriceOriginal = makeCell('NONE', 'CHECK', ['CREDIT_NOTE']);
+  }
 
   const taxSrc = resolveTaxesSource(input.result, layout);
   const { taxes, exchange } = resolveAmountsAndTaxes(input, taxSrc, body, cells, missing);

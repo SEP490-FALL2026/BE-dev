@@ -98729,6 +98729,7 @@
                       "error": {
                         "code": "BUDGET.CYCLE_YEAR_PAST",
                         "message": "Budget cycle year 2025 has already ended.",
+                        "details": { "year": 2025 },
                         "requestId": "req_example"
                       }
                     }

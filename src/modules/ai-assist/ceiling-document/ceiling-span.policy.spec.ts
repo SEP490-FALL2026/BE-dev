@@ -113,6 +113,7 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     ['Y1-t-floor', 'Trần: 1.200.000 trie\u0323\u0302u', '1.200.000', null, 'NEEDS_CHECK'],
     ['Y1-u-floor', 'Trần: 1.200.000 triệuVND', '1.200.000', null, 'NEEDS_CHECK'],
     ['Y1-v-floor', `Trần:${'\uFEFF'.repeat(9)} 1.200.000 đồng`, '1.200.000', '1200000', 'VERIFIED'],
+    ['Y1-w-floor', 'Trần: 1.200.000 tỉ đồng', '1.200.000', null, 'NEEDS_CHECK'],
   ])(
     '%s verifies ceilingAmount >= 1_000_000 against window mutations (%s)',
     (_code, sourceText, spanText, expectedValue, expectedStatus) => {
@@ -269,4 +270,47 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     expect(result.ceilingAmountMinor).toEqual({ value: null, status: 'NOT_FOUND' });
     expect(result.signedOn).toEqual({ value: '2027-01-12', status: 'VERIFIED' });
   });
+
+  it('VD-K1 ignores year inside document number 05/2027/QĐ-TC', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: null },
+      'Quyết định số 05/2027/QĐ-TC',
+    );
+    expect(result.year).toEqual({ value: 2027, status: 'NEEDS_CHECK' });
+  });
+
+  it('VD-K1b verifies standalone ceiling year 2028 beside document number 05/2027/QĐ-TC', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2028' }, ceilingAmount: null, signedOn: null },
+      'Số 05/2027/QĐ-TC, trần cho năm 2028',
+    );
+    expect(result.year).toEqual({ value: 2028, status: 'VERIFIED' });
+  });
+
+  it('D6-K #119 still verifies standalone year 2027 when document number also has 2027', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: null },
+      'Số 05/2027/QĐ-TC, trần năm 2027',
+    );
+    expect(result.year).toEqual({ value: 2027, status: 'VERIFIED' });
+  });
+
+  it('M10 killer: verifies ceiling year in month/year form trần năm 01/2027', () => {
+    const result = verifyCeilingSpans(
+      { year: { text: '2027' }, ceilingAmount: null, signedOn: null },
+      'Trần năm 01/2027',
+    );
+    expect(result.year).toEqual({ value: 2027, status: 'VERIFIED' });
+  });
+
+  it.each(['05/2027-QĐ-TC', '05 /2027/QĐ-TC', '05/QĐ-TC/2027'])(
+    'ignores ceiling year inside document number variant %s',
+    (docNo) => {
+      const result = verifyCeilingSpans(
+        { year: { text: '2027' }, ceilingAmount: null, signedOn: null },
+        `Quyết định số ${docNo}`,
+      );
+      expect(result.year).toEqual({ value: 2027, status: 'NEEDS_CHECK' });
+    },
+  );
 });
