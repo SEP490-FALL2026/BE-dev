@@ -4,6 +4,8 @@ import request, { type Response } from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import { AssignmentCarryRepo } from '../../../src/modules/licensing/assignment/assignment-carry.repo';
+import { LicensingOpenGrantsApi } from '../../../src/modules/licensing/public/licensing-open-grants.api';
+import { LicensingSeatMonthApi } from '../../../src/modules/licensing/public/licensing-seat-month.api';
 import { RevocationListeners } from '../../../src/modules/licensing/public/licensing.extension-points';
 import { YearStartCatchUpListener } from '../../../src/modules/requests/grant/year-start-catch-up.listener';
 import { YearStartCommitmentsRepo } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.repo';
@@ -322,6 +324,22 @@ describe('revocation of future renewal carries (PostgreSQL)', () => {
       expect(await taskEndAudit(taskId)).toEqual([cancelled ? originalEnd : successorEnd]);
     },
   );
+
+  it('discards a future carry cancelled by revocation when reading the tail of that right', async () => {
+    const {
+      ids: [, successor],
+    } = await renewedChain(department, false, 'E-VOID-TAIL', { periods: 2 });
+    const terms = h.ctx.app.get(LicensingSeatMonthApi, { strict: false });
+    const grants = h.ctx.app.get(LicensingOpenGrantsApi, { strict: false });
+    const roots = { grantRequestIds: [], namedRoots: [{ requestId: randomUUID(), assignmentId: successor }] };
+    expect((await terms.renewalCarryTailDatesOf([successor])).has(successor)).toBe(true);
+    expect(await grants.listHeldSeatsOfRequests(roots, today)).toHaveLength(1);
+
+    await complete(await claimedRevocation(successor, today)).expect(200);
+
+    expect((await terms.renewalCarryTailDatesOf([successor])).has(successor)).toBe(false);
+    expect(await grants.listHeldSeatsOfRequests(roots, today)).toEqual([]);
+  });
 
   it.each([true, false])(
     'VD-G5e serializes the next renewal and revocation (revocation first = %s)',
