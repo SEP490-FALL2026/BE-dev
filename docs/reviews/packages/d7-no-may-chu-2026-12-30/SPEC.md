@@ -133,7 +133,7 @@ Ghi kỳ kế, kỳ cũ đang gắn hợp đồng ⟹ gắn kỳ mới vào **c�
 
 Không dùng `hàng`, `hằng` (_khách hàng 3 tháng_ là thời hạn thật), `moi` (không dấu cũng là _mới_), và `lan` đứng một mình (`Lan` là tên người). `D31-11` cho phép danh sách ngắn này.
 
-Không còn cụm nào ⟹ `SILENT`, không báo mâu thuẫn. Làm ở nhánh từ `dev` sau khi `feat/ai-90` đã gộp.
+Không còn cụm nào ⟹ `SILENT`, không báo mâu thuẫn. Làm ở nhánh từ `dev` (`feat/ai-90` đã gộp).
 
 ### N15. Kỳ gia hạn còn nháp
 

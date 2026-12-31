@@ -743,5 +743,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-41 | Nợ 14: hóa đơn mua thêm ghế không có số dự kiến khi thuê bao thiếu cả ngày gia hạn lẫn ngày kết thúc, nên cả hóa đơn thành chênh lệch kho | **Làm**, vào S9 của gói 7D: lấy ngày bắt đầu làm mốc |
 | D31-42 | Nợ 110b: người nộp hóa đơn đã nghỉ vẫn là người duy nhất nhận thông báo | **Làm**, S16 của gói 7D: báo IT phụ trách phòng |
 | D31-43 | Nút IT mở thu hồi quyền hết hạn chưa tự chạy lại khi khóa chéo | **Làm**, vào S15 của gói 7D |
+| D31-44 | S16: người nộp hóa đơn còn làm ở công ty nhưng không còn làm IT, hoặc bị khóa tài khoản | **Xử lý như người đã nghỉ**: báo IT phụ trách phòng của Request, không dùng được thì báo người làm thay |
+| D31-45 | Thư biên nhận khi Finance ký vẫn gửi tới email người nộp đã nghỉ | **Gửi cho IT nhận thay**, không gửi cho người đó nữa |
+| D31-46 | Màn Request không hiện ước tính tiền mua ghế khi thuê bao thiếu cả hai ngày | **Sửa cùng S9**, cùng mốc ngày bắt đầu |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

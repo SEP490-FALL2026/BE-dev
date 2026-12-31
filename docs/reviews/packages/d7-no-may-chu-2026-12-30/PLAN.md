@@ -4,7 +4,7 @@
 
 - **Bản:** 0.7 (31/12/2026), theo SPEC 0.7, **giao được**: chia theo người, nhánh gốc là `int/d6` đã gộp `dev` ([7A egm/09](../d7-seed-ci-2026-12-27/egm/09-seed-moi-va-7c-opus-2026-12-31.md)). Sửa theo [egm/01](egm/01-main-0.3-opus-2026-12-31.md) , [egm/02](egm/02-light-readiness-0.4-opus-2026-12-31.md) và [egm/03](egm/03-xac-nhan-0.5-opus-2026-12-31.md).
 - **Mục tiêu:** đóng 17 việc nợ (N1 → N17) và có báo cáo tiết kiệm trước buổi bảo vệ 08/01/2027.
-- **Cách làm:** ba nhánh. Nhánh nợ (Task 1 → 9, Task 11, Task 12) sửa nhỏ, từng việc độc lập. Nhánh báo cáo (Task 10) chỉ thêm route đọc. Nhánh AI (Task 13).
+- **Cách làm:** bốn nhánh, theo bảng ở _Ràng buộc chung_. Các việc nợ sửa nhỏ, độc lập. Báo cáo (Task 10) chỉ thêm route đọc.
 - **Mã đối chiếu:** `origin/int/d6` `53900c9be`. Khi bắt đầu, dò lại số dòng vì Bảo và Neon còn sửa.
 
 ## Ràng buộc chung
