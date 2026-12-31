@@ -92,7 +92,7 @@ test('CI shard matrix covers exactly the denominator of its Jest shard command',
   assert.match(job, /name: test-timings-integration-\$\{\{ matrix\.shard \}\}/);
   assert.match(
     ciWorkflow,
-    /needs: \[quality, http-contract, integration, integration-inband, integration-release-clock, e2e-smoke\]/,
+    /needs: \[quality, http-contract, integration, integration-inband, integration-release-clock, e2e-smoke, flows\]/,
   );
 });
 
@@ -109,6 +109,7 @@ test('CI gates every test job on the selection and keeps the minute-saving choic
     'integration-inband',
     'integration-release-clock',
     'e2e-smoke',
+    'flows',
   ]) {
     const body = jobs.get(name);
     assert.ok(body, `${name} job must exist`);
@@ -127,6 +128,59 @@ test('CI gates every test job on the selection and keeps the minute-saving choic
   );
   assert.match(ciWorkflow, /github\.ref == 'refs\/heads\/dev' && github\.event_name == 'push'/);
   assert.match(jobs.get('integration-inband'), /needs\.select\.outputs\.timing == 'TIMING'/);
+});
+
+test('CI event-by-job matrix, pull_request has no path filter, select sets TIMING on both branches, and flows checks out the PR/branch SHA', () => {
+  const jobs = new Map(
+    [...ciWorkflow.matchAll(/^  ([a-z][a-z0-9-]*):\r?\n([\s\S]*?)(?=^  [a-z][a-z0-9-]*:|$(?![\s\S]))/gm)].map(
+      ([, name, body]) => [name, body],
+    ),
+  );
+  const prBlock = ciWorkflow.match(/^  pull_request:\r?\n([\s\S]*?)(?=^  [a-z_]+:)/m)?.[1];
+  assert.ok(prBlock, 'pull_request trigger block must exist');
+  assert.doesNotMatch(prBlock, /^\s+paths:/m, 'pull_request must not filter by paths');
+
+  const pushBlock = ciWorkflow.match(/^  push:\r?\n([\s\S]*?)(?=^  [a-z_]+:)/m)?.[1];
+  assert.ok(pushBlock, 'push trigger block must exist');
+  assert.match(pushBlock, /'nest-cli\.json'/, 'push paths must include nest-cli.json');
+  assert.doesNotMatch(pushBlock, /\*watched/, 'push paths must not reference removed &watched anchor');
+
+  const selectJob = jobs.get('select');
+  assert.match(selectJob, /node scripts\/ci\/select-suites\.mjs "\$BASE" "\$GITHUB_SHA"/);
+  assert.match(selectJob, /PATHS=ALL\r?\n\s+SERIAL=SERIAL\r?\n\s+TIMING=TIMING/);
+  assert.match(selectJob, /TIMING="\$\(sed -n 3p/);
+
+  const flowsJob = jobs.get('flows');
+  assert.ok(flowsJob, 'flows job must exist');
+  assert.doesNotMatch(flowsJob, /inputs\.ref/, 'flows job in ci.yml must not reference inputs.ref');
+  const flowsCheckout = flowsJob.match(
+    /- name: Check out[\s\S]*?uses: actions\/checkout@v4(?:\r?\n[\s\S]*?)?(?=\r?\n\s+- name:)/,
+  )?.[0];
+  assert.ok(flowsCheckout, 'flows checkout step must exist');
+  assert.doesNotMatch(flowsCheckout, /^\s+ref:/m, 'flows checkout step must not override ref');
+  assert.match(flowsJob, /name: test-timings-flows/);
+  assert.match(flowsJob, /timeout-minutes: 20/);
+
+  const ifLineOf = (name) =>
+    jobs
+      .get(name)
+      ?.match(/^    if: (.+)$/m)?.[1]
+      ?.trim();
+  const expectedIf = {
+    quality: "needs.select.outputs.run == 'true'",
+    'http-contract': "needs.select.outputs.run == 'true'",
+    'e2e-smoke': "needs.select.outputs.run == 'true'",
+    integration: "needs.select.outputs.run == 'true' && needs.select.outputs.paths != 'NONE'",
+    'integration-inband':
+      "needs.select.outputs.run == 'true' && (needs.select.outputs.timing == 'TIMING' || needs.select.outputs.serial == 'SERIAL')",
+    'integration-release-clock':
+      "needs.select.outputs.run == 'true' && (needs.select.outputs.paths != 'NONE' || needs.select.outputs.serial == 'SERIAL')",
+    flows: "needs.select.outputs.run == 'true' && needs.select.outputs.paths != 'NONE'",
+    deploy: "github.ref == 'refs/heads/main' && github.event_name == 'push'",
+  };
+  for (const [name, expected] of Object.entries(expectedIf)) {
+    assert.equal(ifLineOf(name), expected, `${name} if condition mismatch`);
+  }
 });
 
 test('Jest excludes exactly the release-clock suites when requested', () => {

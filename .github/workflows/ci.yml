@@ -13,7 +13,9 @@ name: Backend CI
 on:
   pull_request:
     branches: [dev]
-    paths: &watched
+  push:
+    branches: [main, dev]
+    paths:
       - 'src/**'
       - 'test/**'
       - 'scripts/**'
@@ -30,6 +32,7 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'tsconfig*.json'
+      - 'nest-cli.json'
       - 'eslint.config.mjs'
       - '.dependency-cruiser.cjs'
       - '.github/workflows/**'
@@ -48,9 +51,6 @@ on:
       - 'rules-check.config.json'
       - '.prettierrc'
       - '.prettierignore'
-  push:
-    branches: [main, dev]
-    paths: *watched
   workflow_dispatch:
 
 permissions:
@@ -97,21 +97,14 @@ jobs:
           if [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
             PATHS=ALL
             SERIAL=SERIAL
+            TIMING=TIMING
           else
             # A base this clone does not have (force push, rewritten history) counts as unknown: run everything.
             if [ -n "$BASE" ] && ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE=0000000000000000000000000000000000000000; fi
-            node scripts/ci/affected-modules.mjs "$BASE" "$GITHUB_SHA" > "$RUNNER_TEMP/affected.txt"
-            PATHS="$(sed -n 1p "$RUNNER_TEMP/affected.txt")"
-            SERIAL="$(sed -n 2p "$RUNNER_TEMP/affected.txt")"
-          fi
-          # Start the in-band job for *.timing-spec.ts only when a selected folder holds one.
-          TIMING=NO-TIMING
-          if [ "$PATHS" = "ALL" ]; then
-            TIMING=TIMING
-          elif [ "$PATHS" != "NONE" ]; then
-            for dir in $PATHS; do
-              if git ls-files -- "$dir" | grep -q '\.timing-spec\.ts$'; then TIMING=TIMING; fi
-            done
+            node scripts/ci/select-suites.mjs "$BASE" "$GITHUB_SHA" > "$RUNNER_TEMP/selected.txt"
+            PATHS="$(sed -n 1p "$RUNNER_TEMP/selected.txt")"
+            SERIAL="$(sed -n 2p "$RUNNER_TEMP/selected.txt")"
+            TIMING="$(sed -n 3p "$RUNNER_TEMP/selected.txt")"
           fi
           printf 'paths=%s\nserial=%s\ntiming=%s\n' "$PATHS" "$SERIAL" "$TIMING" >> "$GITHUB_OUTPUT"
           cat "$GITHUB_OUTPUT"
@@ -265,12 +258,10 @@ jobs:
 
       - name: Run integration tests (parallel files)
         env:
-          PATHS: ${{ needs.select.outputs.paths }}
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
           TEST_CLI_RUNTIME: dist
-        run: |
-          if [ "$PATHS" = "ALL" ]; then pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests; else pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests $PATHS; fi
+        run: pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests
 
       - name: Keep test timings
         if: always()
@@ -311,11 +302,9 @@ jobs:
       - name: Run integration tests that bound wall-clock time (in band)
         if: needs.select.outputs.timing == 'TIMING'
         env:
-          PATHS: ${{ needs.select.outputs.paths }}
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
-        run: |
-          if [ "$PATHS" = "ALL" ]; then pnpm test:integration:timing; else pnpm test:integration:timing $PATHS; fi
+        run: pnpm test:integration:timing
 
       - name: Run integration tests that share the cluster (in band)
         if: needs.select.outputs.serial == 'SERIAL'
@@ -386,7 +375,7 @@ jobs:
 
   e2e-smoke:
     needs: select
-    if: needs.select.outputs.run == 'true' && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+    if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     services:
@@ -416,9 +405,51 @@ jobs:
           path: reports/test-timings/
           if-no-files-found: ignore
 
+  flows:
+    needs: select
+    if: needs.select.outputs.run == 'true' && needs.select.outputs.paths != 'NONE'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres: *postgres
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up the backend
+        uses: ./.github/actions/setup
+
+      - name: Provision the test database role
+        uses: ./.github/actions/test-database
+        with:
+          container: ${{ job.services.postgres.id }}
+
+      - name: Set the 2026 release clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: '2026-12-26 05:00:00'
+          postgres: ${{ job.services.postgres.id }}
+
+      - name: Run the main flows
+        env:
+          TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
+        run: pnpm test:flows
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
+
+      - name: Keep test timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-timings-flows
+          path: reports/test-timings/
+          if-no-files-found: ignore
+
   deploy:
     name: Deploy to VPS
-    needs: [quality, http-contract, integration, integration-inband, integration-release-clock, e2e-smoke]
+    needs: [quality, http-contract, integration, integration-inband, integration-release-clock, e2e-smoke, flows]
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     uses: ./.github/workflows/deploy.yml
     with:
