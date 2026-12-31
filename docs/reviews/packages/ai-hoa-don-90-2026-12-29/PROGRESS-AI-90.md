@@ -581,3 +581,17 @@ MUT-11, 11b, 11c, 12, 13, 14, 14b, 14c, 14d, 14e, 14f (hai), 14g, 14k, 14l, 14o,
 ### 13.5. Chưa làm
 
 B2; CI, nightly; `pnpm check` trọn repo; test HTTP/integration; PDF thật qua API; gọi AI thật.
+
+## 14. R7: giấy hoàn tiền có tổng không dương (31/12/2026)
+
+Theo review R6 (L1). Mã `93f2df00c`, chưa push.
+
+- **L1:** cờ `creditPaper` bật khi có chữ trên giấy và **bất kỳ** ô tiền nào dương (`isPlainCreditPaper`, `repair/invoice-sign.policy.ts`); trước đó chỉ xét tổng, hoặc tổng trước thuế khi thiếu tổng. Test `VD-5ar` (USD và VND) đỏ trước khi sửa.
+- **Test thêm:** cờ đi qua `InvoicePrefillService` thật; `missing` có `netAmount`, `unitPriceOriginal`; lượt đọc `OCR`; hai cờ cùng bật thì tiền và thuế trống. Không đổi kỳ vọng cũ; không có `VD-5aq` nào phải đồng bộ.
+- **B2:** không làm (`D31-14`, SPEC 1.9 ghi là giới hạn đã chấp nhận). MUT-14s không chạy.
+- **Chạy trên mã cuối:** `jest src/modules/ai-assist` 1897/1897; `test:gates` 376/376; `tsc`, ESLint, Prettier (tệp đã đổi), `depcruise` sạch.
+- **Đột biến đỏ:** MUT-14t cả hai vế (14 và 6 test), prefill service bỏ `creditPaper`, bỏ `missing.push` đơn giá, tắt cờ khi `OCR`, bỏ `missing.push` `netAmount`, hai cờ cùng bật thì không chặn.
+
+| GAP  | Loại | Việc thấy                                                                                                                             | Đề xuất                                                                 |
+| ---- | ---- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| R7-1 | (c)  | Chưa test nào giữ riêng vế _thuế từng dòng_ và vế _đơn giá, thành tiền_ của danh sách ô tiền: bỏ một trong hai vế, 1897 test vẫn xanh | Thêm hai ca mà chỉ ô đó dương; chưa thêm vì ngoài bốn mục của prompt R7 |
