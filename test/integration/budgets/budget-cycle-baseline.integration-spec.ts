@@ -499,7 +499,7 @@ describe('the baseline and the package of a budget cycle (integration, real Post
       );
       const moveDeadline = (deadline: string) =>
         h.ctx.sql.query(`UPDATE budget_cycles SET submission_deadline = $2 WHERE year = $1`, [year(), deadline]);
-      await moveDeadline(`${h.year}-01-01`);
+      await moveDeadline(`${h.year - 1}-12-31`);
 
       const response = await packageOf();
       await moveDeadline(rows[0].deadline);
