@@ -86,10 +86,10 @@ export function totalsOfRows(rows: readonly CarriedOverRow[], costCenterIds: rea
 }
 
 /**
- * What a Cost Center carries into a year from the year before, in the reporting currency (`QĐ-111ac`, `QĐ-111k`): the amount already saved for that year
- * by the requests approved so far, a right with an end at what the approval kept of it, a right with no end at twelve months of its monthly price of
- * today. The requests context holds the one rule (the same as the pass of 01/01 that commits it), so the budget of the year after is made on the
- * number the year will really start with, and the budgets never import it (ADR-0016).
+ * What a Cost Center carries into a year from the year before, in the reporting currency (`QĐ-111ac`, `QĐ-111k`, `QĐ-114w`): the amount already saved
+ * for that year by the requests approved so far, a right with an end at what the approval kept of it, a right with no end at twelve months of its
+ * monthly price at approval. The requests context holds the one rule (the same as the pass of 01/01 that commits it), so the budget of the year after
+ * is made on the number the year will really start with, and the budgets never import it (ADR-0016).
  */
 export interface CarriedOverContribution {
   /** Each Cost Center that carries something into `year`, with the amount; a Cost Center that carries nothing may be left out. */
