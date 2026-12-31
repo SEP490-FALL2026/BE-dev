@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     # Matches ci.yml's 3-shard integration layout (26–30 min per shard on 2 vCPU) so nightly never times out at 50 min.
     timeout-minutes: 70
@@ -70,7 +70,7 @@ jobs:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
           TEST_CLI_RUNTIME: dist
-        run: pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests
+        run: pnpm test:integration --maxWorkers=4 --shard=${{ matrix.shard }}/4
 
       - name: Keep test timings
         if: always()

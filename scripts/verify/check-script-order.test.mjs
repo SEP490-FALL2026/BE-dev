@@ -12,10 +12,19 @@ const releaseClock = require('../../test/config/release-clock-suites.cjs');
 
 const packageJson = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 const ciWorkflow = readFileSync(new URL('../../.github/workflows/ci.yml', import.meta.url), 'utf8');
+const nightlyWorkflow = readFileSync(new URL('../../.github/workflows/nightly.yml', import.meta.url), 'utf8');
 const testDatabaseAction = readFileSync(
   new URL('../../.github/actions/test-database/action.yml', import.meta.url),
   'utf8',
 );
+
+const parseJobs = (workflow) =>
+  new Map(
+    [...workflow.matchAll(/^  ([a-z][a-z0-9-]*):\r?\n([\s\S]*?)(?=^  [a-z][a-z0-9-]*:|$(?![\s\S]))/gm)].map(
+      ([, name, body]) => [name, body],
+    ),
+  );
+const stripComments = (yaml) => yaml.replace(/^\s*#.*$/gm, '');
 
 const steps = packageJson.scripts.check.split(' && ');
 
@@ -74,26 +83,108 @@ test('CI provisions and asserts an ordinary integration role before running the 
 });
 
 test('CI shard matrix covers exactly the denominator of its Jest shard command', () => {
-  const job = ciWorkflow.match(/^  integration:\r?\n([\s\S]*?)(?=^  [a-z][a-z0-9-]*:)/m)?.[1];
-  assert.ok(job, 'integration job must exist');
-  const shardList = job
-    .match(/shard: \[([^\]]+)\]/)?.[1]
-    .split(',')
-    .map(Number);
-  const denominator = Number(job.match(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/)?.[1]);
-  assert.ok(denominator > 0, 'Jest command must declare a positive shard denominator');
-  assert.deepEqual(
-    shardList,
-    Array.from({ length: denominator }, (_, i) => i + 1),
+  for (const [label, workflow, artifactPrefix] of [
+    ['ci.yml', ciWorkflow, 'test-timings-integration-'],
+    ['nightly.yml', nightlyWorkflow, 'nightly-test-timings-integration-'],
+  ]) {
+    const job = parseJobs(workflow).get('integration');
+    assert.ok(job, `${label}: integration job must exist`);
+    const shardList = job
+      .match(/shard: \[([^\]]+)\]/)?.[1]
+      .split(',')
+      .map(Number);
+    const denominator = Number(job.match(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/)?.[1]);
+    assert.equal(denominator, 4, `${label}: integration shard denominator must be 4`);
+    assert.deepEqual(shardList, [1, 2, 3, 4], `${label}: integration matrix must be [1, 2, 3, 4]`);
+    assert.match(job, /--maxWorkers=4/, `${label}: integration must run with 4 workers`);
+    assert.match(job, /fail-fast: false/, `${label}: integration must set fail-fast: false`);
+    assert.doesNotMatch(job, /--passWithNoTests/, `${label}: full integration shards must not pass with no tests`);
+    assert.match(
+      job,
+      new RegExp(`name: ${artifactPrefix}\\$\\{\\{ matrix\\.shard \\}\\}`),
+      `${label}: integration artifact name mismatch`,
+    );
+  }
+  const ciJobs = parseJobs(ciWorkflow);
+  assert.match(
+    ciJobs.get('integration'),
+    /if: needs\.select\.outputs\.run == 'true' && needs\.select\.outputs\.paths != 'NONE'/,
   );
-  assert.match(job, /fail-fast: false/);
-  assert.match(job, /--passWithNoTests/);
-  assert.match(job, /if: needs\.select\.outputs\.run == 'true' && needs\.select\.outputs\.paths != 'NONE'/);
-  assert.match(job, /name: test-timings-integration-\$\{\{ matrix\.shard \}\}/);
+  assert.match(ciJobs.get('http-contract'), /run: pnpm test:http --maxWorkers=4/);
   assert.match(
     ciWorkflow,
     /needs: \[quality, http-contract, integration, integration-inband, integration-release-clock, e2e-smoke, flows\]/,
   );
+});
+
+test('CI and nightly never hide failures, run the exact command per job, and scope TEST_SKIP_RELEASE_CLOCK properly', () => {
+  for (const [label, workflow] of [
+    ['ci.yml', ciWorkflow],
+    ['nightly.yml', nightlyWorkflow],
+  ]) {
+    assert.doesNotMatch(stripComments(workflow), /continue-on-error/, `${label} must not use continue-on-error`);
+    const jobs = parseJobs(workflow);
+    assert.match(
+      jobs.get('integration'),
+      /TEST_SKIP_RELEASE_CLOCK: '1'/,
+      `${label}: integration must set TEST_SKIP_RELEASE_CLOCK`,
+    );
+    assert.match(
+      jobs.get('integration-inband'),
+      /TEST_SKIP_RELEASE_CLOCK: '1'/,
+      `${label}: integration-inband must set TEST_SKIP_RELEASE_CLOCK`,
+    );
+    assert.doesNotMatch(
+      jobs.get('integration-release-clock'),
+      /TEST_SKIP_RELEASE_CLOCK/,
+      `${label}: integration-release-clock must not set TEST_SKIP_RELEASE_CLOCK`,
+    );
+  }
+
+  const runLines = (body) => [...body.matchAll(/^\s+run:\s*(.+)$/gm)].map((m) => m[1].trim());
+  const expectedRuns = [
+    ['ci.yml', ciWorkflow, 'http-contract', ['pnpm test:http --maxWorkers=4']],
+    [
+      'ci.yml',
+      ciWorkflow,
+      'integration',
+      ['pnpm build', 'pnpm test:integration --maxWorkers=4 --shard=${{ matrix.shard }}/4'],
+    ],
+    [
+      'ci.yml',
+      ciWorkflow,
+      'integration-inband',
+      ['pnpm build', 'pnpm test:integration:timing', 'pnpm test:integration:serial'],
+    ],
+    ['ci.yml', ciWorkflow, 'integration-release-clock', ['pnpm build', 'pnpm test:integration:release-clock']],
+    ['ci.yml', ciWorkflow, 'e2e-smoke', ['pnpm test:e2e']],
+    ['ci.yml', ciWorkflow, 'flows', ['pnpm test:flows']],
+    [
+      'nightly.yml',
+      nightlyWorkflow,
+      'integration',
+      ['pnpm build', 'pnpm test:integration --maxWorkers=4 --shard=${{ matrix.shard }}/4'],
+    ],
+    [
+      'nightly.yml',
+      nightlyWorkflow,
+      'integration-inband',
+      ['pnpm build', 'pnpm test:integration:timing', 'pnpm test:integration:serial', 'pnpm test:e2e'],
+    ],
+    [
+      'nightly.yml',
+      nightlyWorkflow,
+      'integration-release-clock',
+      ['pnpm build', 'pnpm test:integration:release-clock'],
+    ],
+    ['nightly.yml', nightlyWorkflow, 'flows', ['pnpm test:flows']],
+    ['nightly.yml', nightlyWorkflow, 'mutation', ['pnpm test:mutation']],
+  ];
+  for (const [label, workflow, jobName, expected] of expectedRuns) {
+    const body = parseJobs(workflow).get(jobName);
+    assert.ok(body, `${label}: job ${jobName} must exist`);
+    assert.deepEqual(runLines(body), expected, `${label}: ${jobName} run commands mismatch`);
+  }
 });
 
 test('CI gates every test job on the selection and keeps the minute-saving choices of the Owner (OD-CI2, OD-CI3, OD-CI5)', () => {
