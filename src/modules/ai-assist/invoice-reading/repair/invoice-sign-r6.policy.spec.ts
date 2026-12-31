@@ -3,8 +3,14 @@ import { mapInvoice, type InvoiceLocale } from '../invoice-span.policy';
 import { buildInvoicePrefill } from '../prefill/invoice-prefill.policy';
 
 const toSpan = (text: string | null) => (text === null ? null : { text });
-type Money = { currency: string; subtotal: string | null; taxTotal: string; total: string | null };
-type Row = [string, string, string, string];
+type Money = {
+  currency: string;
+  subtotal: string | null;
+  taxTotal: string | null;
+  total: string | null;
+  taxLineAmounts?: string[];
+};
+type Row = [string, string, string | null, string | null];
 
 function read(
   source: string[],
@@ -25,6 +31,9 @@ function read(
       subtotal: toSpan(money.subtotal),
       taxTotal: toSpan(money.taxTotal),
       total: toSpan(money.total),
+      ...(money.taxLineAmounts
+        ? { taxLines: money.taxLineAmounts.map((amount) => ({ label: null, rate: null, amount: toSpan(amount) })) }
+        : {}),
     },
     lines: rows.map(([description, quantity, unitPrice, amount]) => ({
       description: toSpan(description),
@@ -179,6 +188,31 @@ describe('invoice INV-90 rule 5 R7 credit paper whose total is not positive (VD-
     ['VND, neither total nor subtotal', () => creditVnd({ subtotal: null, total: null, printed: [] })],
   ])('VD-5ar fills no money for a credit paper (%s)', (_label, result) => {
     expectNotFilled(result());
+  });
+
+  it.each<[string, Money, Row]>([
+    [
+      'only a tax line',
+      { currency: 'USD', subtotal: null, taxTotal: null, total: '0.00', taxLineAmounts: ['6.00'] },
+      ['Seat', '2', null, null],
+    ],
+    [
+      'only the unit price',
+      { currency: 'USD', subtotal: null, taxTotal: null, total: null },
+      ['Seat', '2', '30.00', null],
+    ],
+    [
+      'only the line amount',
+      { currency: 'USD', subtotal: null, taxTotal: null, total: null },
+      ['Seat', '2', null, '60.00'],
+    ],
+  ])('VD-5ar flags a credit paper whose positive money is %s', (_label, money, row) => {
+    const source = ['CREDIT NOTE', 'Currency: USD', `Seat 2 ${row[2] ?? ''} ${row[3] ?? ''}`];
+    const printed = money.taxLineAmounts ? ['Tax 6.00', 'Balance due 0.00'] : [];
+    const result = read([...source, ...printed], money, [row], 'en');
+    expect(result.creditPaper).toBe(true);
+    expect(autoFilled(result)).toEqual([undefined, undefined, undefined]);
+    expect(result.taxes).toEqual([]);
   });
 
   it('VD-5aq reports the blocked amount and unit price as missing', () => {
