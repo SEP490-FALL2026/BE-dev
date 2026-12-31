@@ -111,6 +111,10 @@ test('CI shard matrix covers exactly the denominator of its Jest shard command',
     /if: needs\.select\.outputs\.run == 'true' && needs\.select\.outputs\.paths != 'NONE'/,
   );
   assert.match(ciJobs.get('http-contract'), /run: pnpm test:http --maxWorkers=4/);
+  for (const configPath of ['../../test/config/jest.integration.cjs', '../../test/config/jest.http.cjs']) {
+    const config = require(configPath);
+    assert.equal(config.workerIdleMemoryLimit, '2048MB', `${configPath} must recycle 4-worker processes at 2048MB`);
+  }
   assert.match(
     ciWorkflow,
     /needs: \[quality, http-contract, integration, integration-inband, integration-release-clock, e2e-smoke, flows\]/,
