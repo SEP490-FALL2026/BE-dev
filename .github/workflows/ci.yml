@@ -408,6 +408,14 @@ jobs:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:e2e
 
+      - name: Keep test timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-timings-e2e
+          path: reports/test-timings/
+          if-no-files-found: ignore
+
   deploy:
     name: Deploy to VPS
     needs: [quality, http-contract, integration, integration-inband, integration-release-clock, e2e-smoke]
