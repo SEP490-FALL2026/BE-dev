@@ -87,7 +87,7 @@ describe('the list of commitments Finance reads over PostgreSQL (US-06-07, US-12
     await h.commitmentList(h.finance, { state: 'PENDING' }).expect(422);
   });
 
-  it('VD-F4 counts only the held commitment of an ended request and releases it through the normal route', async () => {
+  async function oneReleasableCommitment() {
     const u = await unit();
     await h.budgetFor(u, { total: 100 * M });
     const completed = await h.waitingForApprover(u, plan, { amount: 200_000 });
@@ -95,7 +95,11 @@ describe('the list of commitments Finance reads over PostgreSQL (US-06-07, US-12
     const open = await h.waitingForApprover(u, otherPlan, { amount: 200_000 });
     for (const id of [completed, open]) await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
     await h.ctx.sql.query(`UPDATE access_requests SET state = 'COMPLETED' WHERE id = $1`, [completed]);
+    return { u, completed };
+  }
 
+  it('VD-F4 counts only the held commitment of an ended request and releases it through the normal route', async () => {
+    const { u, completed } = await oneReleasableCommitment();
     const query = { year: h.year, costCenterId: u.department.unitId, releasable: 'true', pageSize: 1 };
     const page = h.dataOf<{ items: CommitmentItem[]; pagination: { totalItems: number } }>(
       await h.commitmentList(h.finance, query).expect(200),
@@ -109,5 +113,16 @@ describe('the list of commitments Finance reads over PostgreSQL (US-06-07, US-12
       expect.objectContaining({ requestId: completed }),
     ]);
     expect(await list(u.department.unitId, { releasable: 'true' })).toEqual([]);
+  });
+
+  it('VD-F4b returns exactly the released row with releasable=false or with the filter omitted', async () => {
+    const { u, completed } = await oneReleasableCommitment();
+    const costCenterId = u.department.unitId;
+    const [held] = await list(costCenterId, { releasable: 'true' });
+    await h.releaseCommitment(held.id, { reason: 'Unused amount after grant' }, h.finance).expect(200);
+
+    const released = await list(costCenterId, { state: 'RELEASED' });
+    expect(released).toEqual([expect.objectContaining({ id: held.id, requestId: completed, state: 'RELEASED' })]);
+    expect(await list(costCenterId, { state: 'RELEASED', releasable: 'false' })).toEqual(released);
   });
 });

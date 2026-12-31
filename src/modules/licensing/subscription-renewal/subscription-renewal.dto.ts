@@ -95,10 +95,14 @@ function validateProposeBody(body: ProposeBodyShape, context: z.RefinementCtx): 
   if (body.choice === undefined && body.lines === undefined) {
     context.addIssue({ code: 'custom', path: ['choice'], message: 'Either choice or lines must be provided.' });
   }
-  const message = 'To cancel a subscription use POST /subscription-renewals/cancellations.';
-  if (body.proposedQuantity === 0) context.addIssue({ code: 'custom', path: ['proposedQuantity'], message });
+  const cancellation = {
+    code: 'custom' as const,
+    message: 'To cancel a subscription use POST /subscription-renewals/cancellations.',
+    params: { publicMessageVi: 'Để hủy thuê bao, dùng POST /subscription-renewals/cancellations.' },
+  };
+  if (body.proposedQuantity === 0) context.addIssue({ ...cancellation, path: ['proposedQuantity'] });
   if (body.lines?.every((line) => line.quantity === 0)) {
-    context.addIssue({ code: 'custom', path: ['lines'], message });
+    context.addIssue({ ...cancellation, path: ['lines'] });
   }
 }
 
