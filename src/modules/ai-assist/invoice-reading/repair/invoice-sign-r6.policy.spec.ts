@@ -6,7 +6,13 @@ const toSpan = (text: string | null) => (text === null ? null : { text });
 type Money = { currency: string; subtotal: string | null; taxTotal: string; total: string | null };
 type Row = [string, string, string, string];
 
-function read(source: string[], money: Money, rows: Row[], locale: InvoiceLocale = 'vi') {
+function read(
+  source: string[],
+  money: Money,
+  rows: Row[],
+  locale: InvoiceLocale = 'vi',
+  textSource: 'PDF_TEXT' | 'OCR' = 'PDF_TEXT',
+) {
   const parsed: InvoiceParsedV2 = {
     sourceText: source.join('\n'),
     pageCount: 1,
@@ -28,10 +34,10 @@ function read(source: string[], money: Money, rows: Row[], locale: InvoiceLocale
       period: null,
     })),
   };
-  const mapped = mapInvoice(parsed, locale, '2026-12-15', 'PDF_TEXT');
+  const mapped = mapInvoice(parsed, locale, '2026-12-15', textSource);
   const prefill = buildInvoicePrefill({
     result: mapped,
-    textSource: 'PDF_TEXT',
+    textSource,
     target: { kind: 'SUBSCRIPTION', subscriptionId: '00000000-0000-4000-8000-000000000020' },
     ...(money.currency === 'VND'
       ? {}
@@ -40,7 +46,8 @@ function read(source: string[], money: Money, rows: Row[], locale: InvoiceLocale
     signConflict: mapped.signConflict === true,
     creditPaper: mapped.creditPaper === true,
   });
-  return { ...mapped, body: prefill.body, cells: prefill.cells, taxes: prefill.taxes };
+  const { body, cells, taxes, missing } = prefill;
+  return { ...mapped, body, cells, taxes, missing };
 }
 type Read = ReturnType<typeof read>;
 const totals = (result: Read) => [
@@ -87,15 +94,14 @@ const usd = (printed: (n: string) => string, head: string, extra: string[] = [])
     'en',
   );
 const asIs = (n: string) => n;
+const expectNotFilled = (result: Read) => {
+  expect(autoFilled(result)).toEqual([undefined, undefined, undefined]);
+  for (const cell of ['netAmount', 'deductibleTax', 'nonDeductibleTax', 'unitPriceOriginal'] as const) {
+    expect(result.cells[cell]).toMatchObject({ origin: 'NONE', review: 'CHECK', reasons: ['CREDIT_NOTE'] });
+  }
+  expect(result.taxes).toEqual([]);
+};
 describe('invoice INV-90 rule 5 R6 credit paper printed with plain numbers (VD-5aq)', () => {
-  const expectNotFilled = (result: Read) => {
-    expect(autoFilled(result)).toEqual([undefined, undefined, undefined]);
-    for (const cell of ['netAmount', 'deductibleTax', 'nonDeductibleTax', 'unitPriceOriginal'] as const) {
-      expect(result.cells[cell]).toMatchObject({ origin: 'NONE', review: 'CHECK', reasons: ['CREDIT_NOTE'] });
-    }
-    expect(result.taxes).toEqual([]);
-  };
-
   it.each(['CREDIT NOTE', 'Credit memo', 'HÓA ĐƠN ĐIỀU CHỈNH GIẢM'])(
     'VD-5aq fills no money for "%s" but still shows the printed amounts',
     (head) => {
@@ -134,6 +140,78 @@ describe('invoice INV-90 rule 5 R6 credit paper printed with plain numbers (VD-5
       expect(result.body.unitPriceOriginal).toEqual({ amount: '30', currency: 'USD' });
     },
   );
+});
+
+type Totals = { subtotal: string | null; total: string | null; printed: string[] };
+const creditUsd = ({ subtotal, total, printed }: Totals) =>
+  read(
+    ['CREDIT NOTE', 'Currency: USD', 'Seat 2 30.00 60.00', 'Tax 6.00', ...printed],
+    { currency: 'USD', subtotal, taxTotal: '6.00', total },
+    [['Seat', '2', '30.00', '60.00']],
+    'en',
+  );
+const creditVnd = ({ subtotal, total, printed }: Totals) =>
+  read(
+    ['HÓA ĐƠN ĐIỀU CHỈNH GIẢM', 'Đơn vị tiền: VND', 'Slack 2 1.250.000 2.500.000', 'Thuế 250.000', ...printed],
+    { currency: 'VND', subtotal, taxTotal: '250.000', total },
+    [['Slack', '2', '1.250.000', '2.500.000']],
+  );
+
+describe('invoice INV-90 rule 5 R7 credit paper whose total is not positive (VD-5ar)', () => {
+  it.each<[string, () => Read]>([
+    [
+      'USD, balance due 0.00',
+      () => creditUsd({ subtotal: '60.00', total: '0.00', printed: ['Subtotal 60.00', 'Balance due 0.00'] }),
+    ],
+    [
+      'VND, balance due 0',
+      () => creditVnd({ subtotal: '2.500.000', total: '0', printed: ['Cộng 2.500.000', 'Còn phải trả 0'] }),
+    ],
+    [
+      'USD, total -66.00 over plain lines',
+      () => creditUsd({ subtotal: '60.00', total: '-66.00', printed: ['Subtotal 60.00', 'Total -66.00'] }),
+    ],
+    [
+      'VND, total -2.750.000 over plain lines',
+      () => creditVnd({ subtotal: '2.500.000', total: '-2.750.000', printed: ['Cộng 2.500.000', 'Tổng -2.750.000'] }),
+    ],
+    ['USD, neither total nor subtotal', () => creditUsd({ subtotal: null, total: null, printed: [] })],
+    ['VND, neither total nor subtotal', () => creditVnd({ subtotal: null, total: null, printed: [] })],
+  ])('VD-5ar fills no money for a credit paper (%s)', (_label, result) => {
+    expectNotFilled(result());
+  });
+
+  it('VD-5aq reports the blocked amount and unit price as missing', () => {
+    const { missing } = usd(asIs, 'CREDIT NOTE');
+    expect(missing).toEqual(expect.arrayContaining(['netAmount', 'unitPriceOriginal']));
+  });
+
+  it('VD-5aq keeps the credit paper flag on an OCR reading', () => {
+    const result = read(
+      ['CREDIT NOTE', 'Currency: USD', 'Seat 2 30.00 60.00', 'Subtotal 60.00', 'Tax 6.00', 'Total 66.00'],
+      { currency: 'USD', subtotal: '60.00', taxTotal: '6.00', total: '66.00' },
+      [['Seat', '2', '30.00', '60.00']],
+      'en',
+      'OCR',
+    );
+    expect(result.creditPaper).toBe(true);
+    expectNotFilled(result);
+  });
+
+  it('VD-5aq leaves money and tax empty when signConflict and creditPaper are both set', () => {
+    const { fields, checks, lines, taxLines, textTruncated } = usd(asIs, 'INVOICE');
+    const { body, taxes } = buildInvoicePrefill({
+      result: { fields, checks, lines, taxLines, textTruncated },
+      textSource: 'PDF_TEXT',
+      target: { kind: 'SUBSCRIPTION', subscriptionId: '00000000-0000-4000-8000-000000000020' },
+      exchangeRate: { currency: 'USD', rate: '25000', rateDate: '2026-12-01' },
+      cardFeeBp: 0,
+      signConflict: true,
+      creditPaper: true,
+    });
+    expect([body.netAmount, body.deductibleTax, body.nonDeductibleTax]).toEqual([undefined, undefined, undefined]);
+    expect(taxes).toEqual([]);
+  });
 });
 
 // Mỗi ca giữ một điều kiện của phép _không còn số tiền dương nào_ và của chữ hoàn tiền (mã đột biến của review R5).

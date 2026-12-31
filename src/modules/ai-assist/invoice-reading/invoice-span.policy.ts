@@ -46,7 +46,7 @@ import {
   periodOf,
   repairInvoice,
   shouldDowngradeTaxTotal,
-  isCreditPaper,
+  isPlainCreditPaper,
 } from './repair/invoice-repair.policy';
 import type { RepairedInvoice } from './repair/invoice-repair.policy';
 
@@ -505,8 +505,7 @@ export function mapInvoice(
   const checks = checksOf(lines, taxLines, amounts, date, businessDate, currency.value, includesTax);
   const repairs = [...repaired.entries()].map(([path, text]) => ({ path, text }));
   const vendorNo = review(verifyInvoiceNumber(header.vendorInvoiceNumber, locale, parsed.sourceText));
-  const grandTotal = amounts.total.value ?? amounts.subtotal.value;
-  const creditPaper = grandTotal !== null && new Prisma.Decimal(grandTotal).gt(0) && isCreditPaper(parsed.sourceText);
+  const creditPaper = isPlainCreditPaper(parsed.sourceText, amounts, taxLines, lines);
   return {
     fields: buildMappedFields(lines, currency, amounts, date, checks, vendorNo),
     checks,

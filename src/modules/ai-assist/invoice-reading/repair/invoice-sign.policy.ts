@@ -214,8 +214,22 @@ function isClosedSystem(
   );
 }
 
-export function isCreditPaper(sourceText: string): boolean {
-  return hasWords(CREDIT_PAPER_RE, normalizePreservingCase(sourceText));
+type ReadAmount = { value: string | null };
+
+/** Giấy hoàn tiền in số trơn (`D31-13`): có chữ trên giấy mà bất kỳ ô tiền nào đọc ra số dương. */
+export function isPlainCreditPaper(
+  sourceText: string,
+  totals: Readonly<Record<string, ReadAmount>>,
+  taxLines: ReadonlyArray<{ amount: ReadAmount }>,
+  lines: ReadonlyArray<{ unitPrice: ReadAmount; amount: ReadAmount }>,
+): boolean {
+  const printed = [
+    ...Object.values(totals),
+    ...taxLines.map((t) => t.amount),
+    ...lines.flatMap((l) => [l.unitPrice, l.amount]),
+  ];
+  const positive = printed.some((f) => f.value !== null && new Prisma.Decimal(f.value).gt(0));
+  return positive && hasWords(CREDIT_PAPER_RE, normalizePreservingCase(sourceText));
 }
 
 function collectTrialValues(slots: readonly MoneySlot[], normalizedSource: string, readMoney: MoneyText) {

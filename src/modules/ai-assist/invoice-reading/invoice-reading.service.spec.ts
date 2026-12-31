@@ -243,6 +243,55 @@ describe('invoice reading admission', () => {
     );
   });
 
+  it('VD-5aq blocks money and tax prefill through InvoiceReadingService when persisted fields carry creditPaper', async () => {
+    const prefillService = new InvoicePrefillService(
+      {
+        prefillContext: jest.fn().mockResolvedValue({
+          targetPlanName: null,
+          liveSubscriptionLineIds: [],
+          earliestDuePeriod: null,
+          numberTaken: false,
+        }),
+        targetExists: jest.fn().mockResolvedValue(true),
+      } as never,
+      { rateOn: jest.fn().mockResolvedValue(null) } as never,
+      { getValue: jest.fn().mockResolvedValue(0) } as never,
+    );
+    const { service, findOwned } = setup(prefillService);
+    const base = emptyInvoice();
+    const fields = {
+      ...base,
+      fields: {
+        ...base.fields,
+        currency: { status: 'VERIFIED' as const, value: 'VND' },
+        netAmount: { status: 'VERIFIED' as const, value: '100000' },
+        subtotal: { status: 'VERIFIED' as const, value: '100000' },
+        taxTotal: { status: 'VERIFIED' as const, value: '10000' },
+        total: { status: 'VERIFIED' as const, value: '110000' },
+      },
+      textSource: 'PDF_TEXT' as const,
+      requestId: 'req-1',
+    };
+    findOwned.mockResolvedValueOnce({
+      id: 'reading-1',
+      documentId: 'document',
+      organizationId: 'org',
+      kind: 'REQUEST',
+      status: 'COMPLETED',
+      providerMode: 'MODEL',
+      attempt: 1,
+      errorCode: null,
+      fields: { ...fields, creditPaper: true },
+    });
+
+    const { reading } = await service.get(actor, 'reading-1');
+    expect(reading.prefill?.body.netAmount).toBeUndefined();
+    expect(reading.prefill?.body.nonDeductibleTax).toBeUndefined();
+    expect(reading.prefill?.taxes).toEqual([]);
+    expect(reading.prefill?.cells.netAmount.reasons).toEqual(['CREDIT_NOTE']);
+    expect(reading.prefill?.cells.nonDeductibleTax.reasons).toEqual(['CREDIT_NOTE']);
+  });
+
   it('VD-5e blocks money and tax prefill through InvoiceReadingService when persisted fields carry signConflict', async () => {
     const prefillService = new InvoicePrefillService(
       {

@@ -21,7 +21,7 @@ import {
   printsEnglishMoney,
 } from './invoice-source-format.policy';
 import type { MoneyText, RepairMarks } from './invoice-repair.types';
-import { isCreditPaper, repairParenthesizedAmounts } from './invoice-sign.policy';
+import { isPlainCreditPaper, repairParenthesizedAmounts } from './invoice-sign.policy';
 import { repairLineStructure } from './invoice-structure.policy';
 import { repairTaxHeader, shouldDowngradeTaxTotal } from './invoice-tax-repair.policy';
 
@@ -334,7 +334,7 @@ export {
   hasDateSpan,
   hasDeclaredNonVndCurrency,
   inferredCurrencyOf,
-  isCreditPaper,
+  isPlainCreditPaper,
   isUsdDollarSource,
   isVietnameseInvoice,
   periodOf,
