@@ -219,6 +219,29 @@ describe('the proposals to add to the list of software of a department (e2e, no 
       .expect(422);
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
   });
+
+  it('accepts NEW_APPLICATION proposal whose normalized searchKey is exactly 200 characters', async () => {
+    const boundaryBody = {
+      kind: 'NEW_APPLICATION' as const,
+      softwareName: '가'.repeat(100),
+      homepageUrl: 'https://miro.com',
+      vendorName: 'Miro',
+      purpose: 'Whiteboarding',
+      expectedUsers: 10,
+      dataClass: 'INTERNAL' as const,
+      needsSso: true,
+      alternativesConsidered: 'None',
+      internalSoftware: false,
+      reason: 'Need Miro',
+    };
+    expect(DepartmentSoftwareProposalBodyDto.schema.safeParse(boundaryBody).success).toBe(true);
+
+    const response = await request(app.getHttpServer())
+      .post(PROPOSALS)
+      .set(as(['MANAGER']))
+      .send(boundaryBody);
+    expect([401, 403, 422]).not.toContain(response.status);
+  });
 });
 
 describe('proposal acceptance body contract (X1)', () => {
