@@ -584,14 +584,12 @@ B2; CI, nightly; `pnpm check` trọn repo; test HTTP/integration; PDF thật qua
 
 ## 14. R7: giấy hoàn tiền có tổng không dương (31/12/2026)
 
-Theo review R6 (L1). Mã `93f2df00c`, chưa push.
+Theo review R6 (L1). Mã `93f2df00c`, test bổ sung `2b143f104`, chưa push.
 
 - **L1:** cờ `creditPaper` bật khi có chữ trên giấy và **bất kỳ** ô tiền nào dương (`isPlainCreditPaper`, `repair/invoice-sign.policy.ts`); trước đó chỉ xét tổng, hoặc tổng trước thuế khi thiếu tổng. Test `VD-5ar` (USD và VND) đỏ trước khi sửa.
 - **Test thêm:** cờ đi qua `InvoicePrefillService` thật; `missing` có `netAmount`, `unitPriceOriginal`; lượt đọc `OCR`; hai cờ cùng bật thì tiền và thuế trống. Không đổi kỳ vọng cũ; không có `VD-5aq` nào phải đồng bộ.
 - **B2:** không làm (`D31-14`, SPEC 1.9 ghi là giới hạn đã chấp nhận). MUT-14s không chạy.
-- **Chạy trên mã cuối:** `jest src/modules/ai-assist` 1897/1897; `test:gates` 376/376; `tsc`, ESLint, Prettier (tệp đã đổi), `depcruise` sạch.
+- **Chạy trên mã cuối:** `jest src/modules/ai-assist` 1900/1900; `tsc`, ESLint (tệp đã đổi) sạch. `test:gates` 376/376 và `depcruise` chạy trên `93f2df00c` (sau đó chỉ đổi test).
 - **Đột biến đỏ:** MUT-14t cả hai vế (14 và 6 test), prefill service bỏ `creditPaper`, bỏ `missing.push` đơn giá, tắt cờ khi `OCR`, bỏ `missing.push` `netAmount`, hai cờ cùng bật thì không chặn.
 
-| GAP  | Loại | Việc thấy                                                                                                                             | Đề xuất                                                                 |
-| ---- | ---- | ------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| R7-1 | (c)  | Chưa test nào giữ riêng vế _thuế từng dòng_ và vế _đơn giá, thành tiền_ của danh sách ô tiền: bỏ một trong hai vế, 1897 test vẫn xanh | Thêm hai ca mà chỉ ô đó dương; chưa thêm vì ngoài bốn mục của prompt R7 |
+**GAP:** R7-1 (c) đã đóng, điều phối duyệt: thêm ba ca `VD-5ar` giữ riêng thuế từng dòng, đơn giá, thành tiền. Bỏ lần lượt từng vế thì đúng ca đó đỏ; bỏ cả đơn giá lẫn thành tiền thì 2 ca đỏ.
