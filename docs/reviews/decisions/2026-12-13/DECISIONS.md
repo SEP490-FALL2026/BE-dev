@@ -751,5 +751,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-49 | Phần C: X5, X10 → X16, X18 → X29, nợ 11, 42, 109, 137, 143 | **Bỏ** |
 | D31-50 | Khi nào gửi FE bộ mô tả API mới (Đợt 6 bỏ 5 API FE đang gọi, đổi 32 API) | **Một lần, sau khi Đợt 7 vào `dev`**, sinh từ nhánh `dev`. `FE-HANDOFF.md` và `TIN-GUI-FE-2.md` gộp vào đó. `TIN-GUI-FE.md` đã gửi vẫn làm ngay |
 | D31-51 | Prompt 4+6 | **Bản đầy đủ**, đọc từng tệp, chạy sau Đợt 7 |
+| D31-52 | Hạn mức gọi AI thật (`D31-23`: khoảng 1.260 lần, 15 USD thì dừng hỏi) | **Bỏ hạn mức**: Owner đồng ý chi để kiểm thử trọn và sửa tới khi AI hoàn thành. Vẫn báo số lần gọi và số tiền sau mỗi đợt. Bộ kín vẫn chỉ chấm một lần cho mỗi bản cuối |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
