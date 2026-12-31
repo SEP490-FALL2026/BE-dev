@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import request from 'supertest';
+import { invoiceExtractionResponseV2Schema } from '../../../src/modules/ai-assist/ai-service/ai-contract-v2.types';
+import { SimulatedAiServiceClient } from '../../../src/modules/ai-assist/ai-service/ai-service-simulated-client.service';
+import { AnalysisRunService } from '../../../src/modules/ai-assist/decision-analysis-model/analysis-run.job';
 import { emptyInvoice } from '../../../src/modules/ai-assist/invoice-reading/invoice-span.policy';
 import { sellerNameField } from '../../../src/modules/ai-assist/invoice-reading/seller-name/invoice-seller-name.policy';
 import type {
@@ -374,5 +378,100 @@ describe('purchase invoice seller name warning R2 (integration; SPEC H2)', () =>
     );
     expect(rows[0].s.flags).toEqual(fourFlags);
     expect(await casesOf(submitted.id)).toBe(0);
+  });
+
+  it('VD-A2e: keeps SELLER_NAME_DIFFERS and sellerName "Figma, Inc." on preview and submit after two-pass AI reading', async () => {
+    const { subscriptionId } = await createVendorSub(nextNum('Canva'));
+    const fileId = randomUUID();
+    const key = `documents/kept-${fileId}`;
+    const bytes = Buffer.alloc(1024);
+    bytes.write('%PDF-');
+    h.storage.put(key, { contentLength: bytes.length, contentType: 'application/pdf', content: bytes });
+    await h.ctx.sql.query(
+      `INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes, object_key, final_object_key, uploaded_by_app_user_id)
+       VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'PENDING_ATTACH', 'invoice.pdf', 'application/pdf', $3, $4, $5, $6)`,
+      [fileId, h.seed.organizationId, bytes.length, `documents/new-${fileId}`, key, h.it1.appUserId],
+    );
+
+    const base = invoiceExtractionResponseV2Schema.parse(
+      JSON.parse(readFileSync('test/fixtures/ai-contract-v2/invoice.response.ok.json', 'utf8')),
+    );
+    const makePass = (sellerName: { text: string } | null, vendorInvoiceNumber: { text: string } | null) => ({
+      ...base,
+      schemaVersion: 'inv-schema-v2' as const,
+      textSource: 'PDF_TEXT' as const,
+      parsed: {
+        sourceText:
+          'Seller: Figma, Inc.\nInvoice: INV-A2E\nCurrency: USD\nFigma Seat 1 1,200.00 1,200.00\nTotal 1,200.00',
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber,
+          issuedOn: null,
+          sellerName,
+          currency: { text: 'USD' },
+          subtotal: { text: '1,200.00' },
+          taxTotal: null,
+          total: { text: '1,200.00' },
+          taxLines: [],
+        },
+        lines: [
+          {
+            description: { text: 'Figma Seat' },
+            quantity: { text: '1' },
+            unitPrice: { text: '1,200.00' },
+            amount: { text: '1,200.00' },
+            period: null,
+          },
+        ],
+      },
+    });
+    const client = h.ctx.app.get(SimulatedAiServiceClient);
+    const spy = jest
+      .spyOn(client, 'readInvoice')
+      .mockResolvedValueOnce(makePass({ text: 'Figma, Inc.' }, null))
+      .mockResolvedValueOnce(makePass(null, { text: 'INV-A2E' }));
+    await putOperatingParameter(
+      h.server(),
+      { Authorization: 'Bearer ' + h.admin },
+      'AI_INVOICE_READING_ENABLED',
+      'ON',
+    ).expect(200);
+    try {
+      await request(h.server())
+        .post('/api/v1/purchase-invoice-readings')
+        .set(h.as(h.it1))
+        .send({ documentId: fileId, kind: 'SUBSCRIPTION', subscriptionId })
+        .expect(202);
+      await expect(h.ctx.app.get(AnalysisRunService).runOnce()).resolves.toBe(true);
+      expect(spy).toHaveBeenCalledTimes(2);
+    } finally {
+      spy.mockRestore();
+      await putOperatingParameter(
+        h.server(),
+        { Authorization: 'Bearer ' + h.admin },
+        'AI_INVOICE_READING_ENABLED',
+        'OFF',
+      ).expect(200);
+    }
+
+    const body = formBody(subscriptionId, { documentIds: [fileId] });
+    const previewRes = await request(h.server())
+      .post('/api/v1/purchase-invoices/subscription/preview')
+      .set(h.as(h.it1))
+      .send(body)
+      .expect(200);
+    const preview = h.dataOf<PurchaseInvoicePreviewWire>(previewRes);
+    expect(preview.flags).toContain('SELLER_NAME_DIFFERS');
+    expect(preview.sellerName).toBe('Figma, Inc.');
+
+    const submitRes = await request(h.server())
+      .post('/api/v1/purchase-invoices/subscription')
+      .set(h.as(h.it1))
+      .send(body)
+      .expect(201);
+    const submitted = h.dataOf<PurchaseInvoiceDetailWire>(submitRes);
+    expect(submitted.flags).toContain('SELLER_NAME_DIFFERS');
+    expect(submitted.sellerName).toBe('Figma, Inc.');
   });
 });

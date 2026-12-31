@@ -85,6 +85,12 @@ export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice)
   return pairs.every(([a, b]) => verifiedMoneyMatches(a, b));
 }
 
+function preserveVerifiedSellerName(first: MappedInvoice, second: MappedInvoice): void {
+  if (second.fields.sellerName?.status !== 'VERIFIED' && first.fields.sellerName?.status === 'VERIFIED') {
+    second.fields.sellerName = first.fields.sellerName;
+  }
+}
+
 function failure(code: string, state: 'FAILED' | 'NOT_READABLE' = 'FAILED'): InvoiceCallResult {
   return { state, fields: null, outcome: { status: 'FAILED', errorCode: code, metadata: null, content: null } };
 }
@@ -354,9 +360,9 @@ export class InvoiceReadingRunService {
       if (providerMode === 'MODEL') breaker?.recordSuccess(permit);
       if (second.parseStatus !== 'OK' || second.parsed === null || !firstResult.fields) return firstResult;
       const secondResult = completedReading(second, 'en', businessDate, input.document);
-      return secondResult.fields && canPreferSecondPass(firstResult.fields, secondResult.fields)
-        ? secondResult
-        : firstResult;
+      if (!secondResult.fields || !canPreferSecondPass(firstResult.fields, secondResult.fields)) return firstResult;
+      preserveVerifiedSellerName(firstResult.fields, secondResult.fields);
+      return secondResult;
     } catch (error) {
       if (!stop.aborted && providerMode === 'MODEL') breaker?.recordCallError(error, Date.now(), permit);
       return firstResult;
