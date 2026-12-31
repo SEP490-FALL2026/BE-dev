@@ -1,6 +1,6 @@
 # Review phần Neon, lượt R2 và lượt sửa R3 (31/12/2026)
 
-> **Trạng thái 31/12, 10:30.** Tool **đạt**, đã vào `main` của repo Tool. Tên hãng và AI hóa đơn: mã, test, phản biện **đạt**; còn chờ CI chạy lại sau 00:20 ngày 01/01 (hôm nay đỏ vì ngày). AI ở PR #351 vào `dev`, chưa gộp.
+> **Trạng thái 31/12, 13:10.** Cả ba phần **đạt và đã gộp**: Tool vào `main` của repo Tool, tên hãng vào `int/d6` `f5a735604`, AI hóa đơn vào `dev` `c0765cf00`. Còn đọc hóa đơn bằng AI thật và bộ kiểm kín, làm ở gói AI.
 
 Lượt R2 (Neon) chưa đạt ở AI và Tool. Owner giao ba subagent Sonnet 5.6 sửa (R3). Báo cáo này là review của điều phối trên SHA R3. Báo cáo đối kháng của Opus cho R2: [AI](../../ai-hoa-don-90-2026-12-29/review/REVIEW-AI-R2-OPUS-2026-12-31.md), [Tool](REVIEW-TOOL-R5-OPUS-2026-12-31.md).
 
@@ -24,12 +24,12 @@ Lượt R2 (Neon) chưa đạt ở AI và Tool. Owner giao ba subagent Sonnet 5.
 | 8 | Nối vào chạy thật | [x] `mapInvoice` ⟵ `completedReading` ⟵ dịch vụ đọc hóa đơn | [x] hook gọi từ hai controller, kiểm ở R2 | [x] gọi từ `_handle_tool_purge_action` và `_select_agents` |
 | 9 | Bảo mật, quyền | [x] lỗi treo máy chủ (PDF của người ngoài) đã hết: 98 giây còn dưới 0,6 giây | [x] không route mới | [x] báo cáo có email không còn sót khi tắt app lúc đóng bộ nhận |
 | 10 | ≥ 5 đột biến tự chạy | [x] 12 trên R5, đỏ cả 12; 10 trên `fd46f4d20`: 9 đỏ, một sống (`> 0` thành `>= 0`) gần tương đương vì giấy không có ô tiền dương thì không có gì để điền | [x] 7 đuôi pháp nhân đều đỏ; 8 integration đều đỏ ở R2 | [x] Trên 1.5.18: điều phối 6 (năm đỏ, Z6 sống), Opus 9 (bảy đỏ; P6 gần tương đương, P8 sống). Điều phối chạy lại 29 ca tắt app: đỏ đúng hai ca khe đã chấp nhận |
-| 11 | CI, nightly đúng SHA | [ ] CI `52815089892`, nightly `52815096317` ở `9850469ee`: đỏ đúng bốn tệp chỉ hỏng ngày 31/12. Bản cuối `fd46f4d20`: PR #351, CI `52894179897` đang chạy lúc viết, nightly chưa chạy; chạy lại cả hai sau 00:20 ngày 01/01 | [ ] CI `52812468178`, nightly `52812476742` ở `99ff88aba`: đỏ đúng ba tệp chỉ hỏng ngày 31/12 (`commitment-release-ledger-rule`, `budget-review-explanation`, `year-start-commitments`). Chạy lại sau 00:20 ngày 01/01 | [-] repo không có CI. Trọn bộ 188 module, 2.081 ca: 3 đỏ đều do khung chạy (một của desktop ẩn, hai của `iso.py`; chạy thường thì 4/4 xanh). 22/22 test EXE xanh |
+| 11 | CI, nightly đúng SHA | [x] Chạy trên nhánh tạm `6aa4560d0` = `dev` `d91cbb7f5` + `fd46f4d20`, đồng hồ CI đặt 02/01/2027; ngoài `.github` trùng cây sau gộp. CI `52907936069` xanh ở lần chạy thứ hai (lần một đỏ ca đo giờ `VD-K3`: 1,36 giây so với trần 1 giây; trên máy 0,2 giây), nightly `52907939892` xanh | [x] Nhánh tạm `5cea16eb5` = `a6a57f7e9`, đồng hồ CI 02/01/2027, chỉ khác `.github`: CI `52902052440`, nightly `52902056487` xanh | [-] repo không có CI. Trọn bộ 188 module, 2.081 ca: 3 đỏ đều do khung chạy (một của desktop ẩn, hai của `iso.py`; chạy thường thì 4/4 xanh). 22/22 test EXE xanh |
 | 12 | Phản biện | [x] Opus soi R2 → R6 ([R5](../../ai-hoa-don-90-2026-12-29/review/REVIEW-SONNET-R5-OPUS-2026-12-31.md), [R6](../../ai-hoa-don-90-2026-12-29/review/REVIEW-SONNET-R6-OPUS-2026-12-31.md)); R7 chỉ đổi một phép kiểm theo đúng bản thử của Opus, điều phối tự phản biện | [x] Opus soi R3 (báo cáo R3, phần B); điều phối tự phản biện R4 | [x] Opus soi R5 và soi lại 1.5.18: [báo cáo R3](../../ai-hoa-don-90-2026-12-29/review/REVIEW-SONNET-R3-OPUS-2026-12-31.md) phần C; tự phản biện R6 |
 | 13 | Tra mã đúng SHA | [x] `git show`, `git grep` | [x] | [x] |
 | 14 | Lưu báo cáo nguyên văn | [x] | [x] | [x] |
 | 15 | Trung thực | [x] mục _Chưa làm_ | [x] | [x] |
-| 16 | Sau merge | [-] chưa vào `dev` | [-] chưa gộp | [x] PR #7 vào `main` của repo Tool, `7468369` (Owner cho phép 31/12); nội dung `main` trùng `265e091` |
+| 16 | Sau merge | [x] Squash PR #351, `dev` `c0765cf00`; cây tệp trùng bản đã test. Không migration | [x] `int/d6` `f5a735604` (`--no-ff`); nội dung trùng `a6a57f7e9`. Migration `20261231050000` thêm vào `merged-migrations.txt` khi `int/d6` vào `dev` | [x] PR #7 vào `main` của repo Tool, `7468369` (Owner cho phép 31/12); nội dung `main` trùng `265e091` |
 
 ## A. AI hóa đơn
 
