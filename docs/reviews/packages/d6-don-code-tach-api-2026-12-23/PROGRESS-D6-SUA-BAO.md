@@ -110,3 +110,57 @@ Nền đợt 1 là `origin/int/d6-dev` tại `af4d96d4d`. Nền đợt 2 là `or
 | Kiểm hạn chót của mục 6 | VD-20d | Khi tắt kiểm tra mức tối thiểu sau hạn, route trả 409 thay cho 422 `SUBSCRIPTION_RENEWAL.REDUCTION_AFTER_DEADLINE`. |
 
 Mỗi đột biến được áp riêng và mã sản phẩm được khôi phục sau khi chạy. VD-F14k dùng ngân sách năm tiếp theo và VD-F10 dùng mức dự phòng độc lập với thứ tự chạy. D30-1 đổi kỳ vọng cũ của #128(c) từ 201 sang 409 `RENEWAL_REQUEST.ASSIGNMENT_NOT_RENEWABLE` với lý do `ROLE_RIGHT_ENDED` cho người đã thôi vai trước lượt quét.
+
+---
+
+## Sửa lượt hai (R2)
+
+Nền R2: `int/d6-dev` tại `f93655835` (CI `52916391985`, nightly `52916388258`); `int/d6` tại `53900c9be` (CI `52925749030`, nightly `52925753309`; mốc trước `e0a3368d0`). Kết quả review R2 (`REVIEW-BAO-SUA-R2-2026-12-31.md`): mã đạt, 18 đột biến (16 đỏ, 2 tương đương).
+
+### Bảng việc R2 ⟹ test
+
+| Mục | Commit | Thay đổi chính | Tệp và ca test |
+| --- | --- | --- | --- |
+| 1 | `aa09da4ed` | Lọc `lateGrantCarriesOf` chỉ giữ trạng thái dòng đang giữ cam kết (`null`, `APPROVED`, `EXECUTING`, `AWAITING_IT_CLOSE`, `COMPLETED`) và loại người có quyền đã thu hồi xong, điều chuyển hiệu lực hoặc đổi gói tại chỗ dọc chuỗi `predecessor_id`. | Unit `year-start-carried-over.service.spec.ts` (7 trạng thái dòng); `year-start-late-grant-carries.integration-spec.ts` (`VD-R1a`, `VD-R1b`, `VD-R1d`); `year-start-in-place-switch.integration-spec.ts` (`VD-R1c`); `year-start-late-subscription-renewal.integration-spec.ts` (`VD-R1e`). |
+| 2 | `66f840360` | Bỏ trần `RENEWAL_DAY_LOOKBACK_DAYS` (60 ngày) chỉ cho thuê bao `MONTHLY` có `autoRenew` (mỗi lượt bắt kịp một kỳ); giữ 60 ngày cho thuê bao năm và thuê bao không tự gia hạn; bỏ ca `GAP-B1` cũ trên thuê bao trống. | Unit `renewal-adjustment-alerts.policy.spec.ts` (thuê bao năm và thuê bao tháng không tự gia hạn tại ngày 60/61); `subscription-renewal-catch-up.integration-spec.ts` (`VD-R2a`, `VD-R2b`, `VD-R2c`, `VD-R2d`, kèm kiểm số thông báo mỗi kỳ). |
+| 3 | `f2333f4fc` | Mã `checkLineProposal` / `checkLineCancellation` vốn đúng; thêm ca kiểm hủy trễ hạn khi có người nhận ghế sau hạn chót. | `emergency-seat-cancel.integration-spec.ts` (`VD-R3`). |
+| 4 | `40c18f99f` | Thêm test giữ điều kiện `source = 'RENEWAL_CARRY'` và `cancelled_at IS NULL` ở bước chọn đuôi (`renewal-carry-chain.repo.ts`, `open-grant-task.repo.ts`); điều kiện _liền ngày_ là tương đương (`GAP-B4`). | `renewal-boundary-month.integration-spec.ts` (`keeps the original grant term when a separate Request extends the right`); `revocation-future-carry.integration-spec.ts` (`discards a future carry cancelled by revocation when reading the tail of that right`). |
+| 5 | `825cdd940` | Đồng bộ sáu tệp chính sách `pol-mf1`, `pol-mf2`, `pol-mf4`, `pol-mf5`, `pol-saas`, `pol-usage` từ `Docs` 1.10 (`19ab5286`); giữ `4.7-04` là `PERSON`; `git grep "chưa code" -- src/modules/policies` rỗng. | Đối chiếu 178/178 đoạn của tám tệp với nguồn `Docs` `19ab5286`; unit `initial-policies.policy.spec.ts`. |
+| 6 | `b088bbd61` | Sửa `VD-F4b` kiểm đúng một dòng; `VD-21` trả câu hướng dẫn sang route hủy theo ngôn ngữ qua `ApiException.localizedMessage` (`GAP-B5`); cập nhật `FE-HANDOFF.md` (`ROLE_RIGHT_ENDED`, `D30-13`) và `docs/guides/quy-trinh-code-ai.md`; sửa chính tả `beneficiary's` và chú thích `catalog.api.ts`. | `budget-commitment-list.integration-spec.ts` (`VD-F4b`); `subscription-renewals.http-spec.ts` (`VD-21` — hai ca `proposedQuantity` và `lines`, cả `vi` và `en`). |
+
+Kỳ vọng cũ đổi trong R2: bỏ ca `GAP-B1` (thuê bao trống) thay bằng `VD-R2a` → `VD-R2d` theo `D30-12`; tách hai ca `VD-21` khỏi bảng 422 chung để kiểm thông điệp hai ngôn ngữ và `details.issues`; ghim ngày ở bốn bộ test (`budget-review-explanation`, `commitment-release-ledger-rule`, `transfer-grace-sweep-ledger`, `year-start-commitments`) trong `41926835c` và `c989bac75` để không đỏ ngày 31/12.
+
+### Đột biến R2 kèm dòng đỏ thật
+
+Mỗi đột biến được áp riêng trên `fix/d6-bao-don-cuoi` (nền `53900c9be`), chạy test thật trên PostgreSQL 17 cục bộ (hoặc Jest unit/HTTP) rồi khôi phục tệp gốc ngay sau đó.
+
+| # | Đột biến và vị trí | Test | Kết quả và dòng đỏ thật |
+| --- | --- | --- | --- |
+| 1 | Bỏ điều kiện điều chuyển (`assignment-request-term.repo.ts:43`) | `VD-R1b` (`year-start-late-grant-carries.integration-spec.ts`) | Đỏ: kỳ vọng `[]`, nhận 1 phần tử `{ amount: "300000", extraMonths: 1, grantedOn: "2026-12-10" }`. |
+| 2 | Bỏ đổi gói tại chỗ (`assignment-request-term.repo.ts:46`) | `VD-R1c` (`year-start-in-place-switch.integration-spec.ts`) | Đỏ: kỳ vọng `[]`, nhận 1 phần tử `{ amount: "300000", extraMonths: 1, grantedOn: "2026-12-10" }`. |
+| 3 | Bỏ đi theo chuỗi khi tìm thu hồi (`assignment-request-term.repo.ts:35-39`) | `VD-R1e` (`year-start-late-subscription-renewal.integration-spec.ts`) | Đỏ: kỳ vọng `[]`, nhận 1 phần tử `{ amount: "300000", extraMonths: 1, grantedOn: "2026-12-10" }`. |
+| 4 | Bỏ điều kiện thu hồi xong (`assignment-request-term.repo.ts:44-45`) | `VD-R1e` (`year-start-late-subscription-renewal.integration-spec.ts`) | Đỏ: kỳ vọng `[]`, nhận 1 phần tử `{ amount: "300000", extraMonths: 1, grantedOn: "2026-12-10" }`. |
+| 5 | Giữ cả dòng `FAILED` (`year-start-carried-over.service.ts:27-33`) | `VD-R1a` (`year-start-late-grant-carries.integration-spec.ts`) | Đỏ: nhận thêm dòng của người đóng tác vụ thất bại `{ amount: "600000", extraMonths: 2, grantedOn: null }`. |
+| 6 | Giữ cả dòng `CANCELLED` (`year-start-carried-over.service.ts:27-33`) | `VD-R1d` (`year-start-late-grant-carries.integration-spec.ts`) | Đỏ: `extra.map(employeeId)` nhận thêm `employeeId` của dòng đã hủy, kỳ vọng chỉ còn `[group[1].employeeId]`. |
+| 7 | Bỏ lọc `effectiveOn <= today` (`year-start-carried-over.service.ts:148`) | — | **Tương đương** (`GAP-B6`): `YearStartTransfersListener.appliedFrom` chỉ trả điều chuyển `status = 'EFFECTIVE'`. |
+| 8 | Trả lại hạn 60 ngày cho thuê bao tháng (`renewal-adjustment-alerts.policy.ts:21`) | `VD-R2a` (`subscription-renewal-catch-up.integration-spec.ts`) | Đỏ: `expect(periods).toHaveLength(1)` nhận độ dài `0` (`[]`). |
+| 9 | Bỏ hạn cho cả thuê bao năm (`renewal-adjustment-alerts.policy.ts:21`) | `VD-R2d` (`subscription-renewal-catch-up.integration-spec.ts`) | Đỏ: `successorsOf(subscriptionId)` kỳ vọng `[]`, nhận 1 kỳ mới `2026-06-01` → `2027-05-31`. |
+| 10 | Bỏ hạn cho thuê bao tháng không tự gia hạn (`renewal-adjustment-alerts.policy.ts:21`) | Unit `renewal-adjustment-alerts.policy.spec.ts:137` | Đỏ: `due(endsOnItsDate, '2027-01-20', { autoRenew: false })` kỳ vọng `[]`, nhận `["EXPIRY_MARKED"]`. |
+| 11 | Bỏ điều kiện hủy sau hạn chót (`renewal-record.service.ts:235`) | `VD-R3` (`emergency-seat-cancel.integration-spec.ts`) | Đỏ: `codeOf(response)` nhận `"SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED"`, kỳ vọng `"SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED"`. |
+| 12 | Chuỗi: bỏ _liền ngày_ (`renewal-carry-chain.repo.ts:5`) | — | **Tương đương** (`GAP-B4`): `AssignmentCarryRepo.carry` là nơi ghi duy nhất, luôn đặt `valid_from` mới bằng `valid_until` cũ. |
+| 13 | Chuỗi: bỏ `source = 'RENEWAL_CARRY'` (`renewal-carry-chain.repo.ts:5`) | `renewal-boundary-month.integration-spec.ts:310` | Đỏ: `expectedEndDate` nhận `"2027-04-15"`, kỳ vọng `"2027-01-15"`. |
+| 14 | Đuôi chuỗi: bỏ `cancelled_at IS NULL` (`renewal-carry-chain.repo.ts:26`) | `revocation-future-carry.integration-spec.ts:340` | Đỏ: `renewalCarryTailDatesOf([successor]).has(successor)` nhận `true`, kỳ vọng `false`. |
+| 15 | Đuôi chuỗi: bỏ `cancelled_at IS NULL` (`open-grant-task.repo.ts:229`) | `revocation-future-carry.integration-spec.ts:341` | Đỏ: `listHeldSeatsOfRequests(roots, today)` kỳ vọng `[]`, nhận 1 bản ghi quyền đã hủy. |
+| 16 | Bộ lọc lỗi bỏ câu riêng (`http-exception.filter.ts:106`) | `VD-21` (`subscription-renewals.http-spec.ts`, hai ca) | Đỏ: `error.message` nhận `"Dữ liệu đầu vào không hợp lệ."`, kỳ vọng `"Để hủy thuê bao, dùng POST /subscription-renewals/cancellations."`. |
+| 17 | Bỏ chặn 0 ghế (`subscription-renewal.dto.ts:102-105`) | `VD-21` (`subscription-renewals.http-spec.ts`, hai ca) | Đỏ: `expected 422 "Unprocessable Entity", got 500 "Internal Server Error"` (lọt qua DTO vào stand-in). |
+| 18 | `releasable=false` lọc như `true` (`commitment.service.ts:471,476`) | `VD-F4b` (`budget-commitment-list.integration-spec.ts`) | Đỏ: danh sách trả về `[]` thay vì 1 dòng cam kết `200000` VND đã trả. |
+
+### GAP R2 và dọn cuối
+
+| Mã | Mục và tệp | Quan sát và quyết định |
+| --- | --- | --- |
+| GAP-B4 | R2 mục 4 · `renewal-carry-chain.repo.ts:4-7`, `assignment-carry.repo.ts:17-50` | Điều kiện _liền ngày_ (`n.valid_from = a.valid_until`) của chuỗi gia hạn là đột biến **tương đương**: `AssignmentCarryRepo.carry` là nơi ghi duy nhất `source = 'RENEWAL_CARRY'`, luôn gán chung mốc `carryStart` cho `valid_from` của bản ghi mới và `valid_until` của bản ghi trước trong cùng giao dịch. Không thể dựng dữ liệu hợp lệ không liền ngày qua API mà không tắt trigger; giữ điều kiện làm phòng vệ. |
+| GAP-B5 | R2 mục 6 · `api.exception.ts`, `zod-validation.pipe.ts`, `http-exception.filter.ts`, `subscription-renewal.dto.ts` | Đề bài yêu cầu `VD-21` giữ 422 `VALIDATION_ERROR` nhưng trả thông điệp hướng dẫn sang `POST /subscription-renewals/cancellations` theo ngôn ngữ, không quy định cơ chế. Chọn cách opt-in qua `ApiException.localizedMessage` và `params.publicMessageVi` trên custom Zod issue: giữ nguyên câu lỗi chung cho mọi lỗi validation khác, không lộ dữ liệu người gửi, chỉ thay bằng câu riêng khi schema chủ động khai báo. |
+| GAP-B6 | R2 mục 1 · `year-start-carried-over.service.ts:148`, `year-start-transfers.listener.ts:18-21` | Điều kiện lọc `effectiveOn <= today` ở `lateGrantCarriesOf` là đột biến **tương đương**: nguồn `YearStartTransfersListener.appliedFrom` chỉ trả các điều chuyển `status = 'EFFECTIVE'`, điều chuyển hẹn ngày tương lai chưa ở trạng thái này (ca P7). Giữ lọc làm phòng vệ ở tầng consumer. |
+| GAP-B7 | Dọn cuối mục 2 · `pol-gen.types.ts`, `pol-mf1.types.ts`, `pol-mf4.types.ts`, `pol-saas.types.ts` | Tin dọn cuối nêu "chỉ một đoạn của `POL-GEN` khác" và chỉ ghi `pol-gen.types.ts`, nhưng đối chiếu nguyên văn cả 8 tệp với nguồn `Docs` 1.11 (`61777e72`) cho thấy còn 8 đoạn `QĐ-156` khác nằm sau cụm `— _Đối chiếu:_` ở `POL-GEN` (quy định 7, 11, 12), `POL-MF1` (11, 12), `POL-MF4` (11) và `POL-SAAS` (7, 13) — đúng quy ước `QĐ-155` đã áp ở bản 1.10 (`825cdd940`). Đây là vùng thường (văn bản diễn giải, không đổi hành vi hệ thống): chọn đồng bộ đủ cả 4 tệp để đạt điều kiện "So lại cả tám tệp với nguồn: không còn chỗ khác", không để bản 1.11 dở dang. |
+| GAP-B8 | Dọn cuối mục 3 · `test/http/licensing/department-software-proposals.http-spec.ts` | Cột _Chỗ_ của mục 3 chỉ ghi `department-software.dto.ts:103`, nhưng cột _Việc_ và _Xong khi_ yêu cầu thêm một test đỏ trước, xanh sau. Thêm 1 ca vào bảng 422 `NEW_APPLICATION` của `department-software-proposals.http-spec.ts` với tên `'가'.repeat(101)` (101 ký tự sau NFC, 202 ký tự sau `searchKey`). |
