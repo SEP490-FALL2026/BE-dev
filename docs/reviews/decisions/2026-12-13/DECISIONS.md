@@ -746,5 +746,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-44 | S16: người nộp hóa đơn còn làm ở công ty nhưng không còn làm IT, hoặc bị khóa tài khoản | **Xử lý như người đã nghỉ**: báo IT phụ trách phòng của Request, không dùng được thì báo người làm thay |
 | D31-45 | Thư biên nhận khi Finance ký vẫn gửi tới email người nộp đã nghỉ | **Gửi cho IT nhận thay**, không gửi cho người đó nữa |
 | D31-46 | Màn Request không hiện ước tính tiền mua ghế khi thuê bao thiếu cả hai ngày | **Sửa cùng S9**, cùng mốc ngày bắt đầu |
+| D31-47 | Chín ADR 0011 → 0018, 0020 còn ghi _Proposed_ dù mã đã chạy theo | **Owner chấp nhận.** Ghi kèm chỗ mã đã đổi so với bản gốc ở 0014 → 0017 |
+| D31-48 | Bảng `BANG-CHON-CHAT-50.md` phần B, C | **Theo đề xuất**, sau khi kiểm lại trên mã. Hai chỗ đổi: không sửa chữ `Asus` trong repo Tool (tên hãng máy, không lộ ai); FE chỉ thêm một màn nhật ký hệ thống nếu kịp, bỏ màn lịch ngày nghỉ. B2 (nhận vai Người duyệt chi khi đang giữ phần mềm), B5, B6 và các câu hứa quá của C sửa chữ trong `Docs` ở H9 |
+| D31-49 | Phần C: X5, X10 → X16, X18 → X29, nợ 11, 42, 109, 137, 143 | **Bỏ** |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

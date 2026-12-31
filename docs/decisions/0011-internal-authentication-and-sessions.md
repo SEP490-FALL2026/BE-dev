@@ -1,6 +1,8 @@
 # ADR-0011: Internal authentication, sessions and identity persistence conventions
 
-Status: **Proposed** (12/10/2026). Implemented in slice 1a through PR #4 (`64073c4`),
+Status: **Accepted**, by the Owner on 31/12/2026 (`D31-47`). This accepts the design that runs in the code; it does not replace a review.
+
+History: proposed 12/10/2026. Implemented in slice 1a through PR #4 (`64073c4`),
 with remediation `a0cf5f1` incorporated into `origin/dev` through PR #7/#8;
 developer review and acceptance are still pending as of 15/10/2026. Slice 1c (decision 11) is implemented
 in the working tree on 16/10/2026, locally verified only and not reviewed.
@@ -9,8 +11,8 @@ gate was not completed. AI research, drafting and testing do not constitute deve
 
 _Update 18/10/2026:_ HEAD `186ad5f` (which contains the body-delivery change `1336bd5`) passed `pnpm check`,
 e2e and isolated integration in the [BE foundation audit](../reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md). The
-Owner's technical decisions Q1–Q3 of that audit are recorded under decisions 2 and 3 below. This ADR stays
-**Proposed**: the developer review is still **pending**, and the audit and the decisions do not replace it.
+Owner's technical decisions Q1–Q3 of that audit are recorded under decisions 2 and 3 below. At that date this ADR
+stayed Proposed: the developer review was still pending, and the audit and the decisions did not replace it.
 
 Number 0011 is used because 0006 and 0008–0010 still exist in Git history
 (`1e8d0a1`) for the earlier native-identity design; they are not reused.
@@ -181,4 +183,4 @@ the initial isolated experiments. The consolidated
 records the findings, test results and remaining limits through `a0cf5f1`. That remediation retires
 pooled connections after client-side query timeout and has entered `origin/dev` through PR #7/#8.
 The results belong to the named revisions and do not close developer review or acceptance;
-this ADR remains Proposed.
+the ADR was still Proposed at that date.

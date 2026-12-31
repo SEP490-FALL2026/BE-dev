@@ -63,7 +63,7 @@ không Redis. Phát lại refresh token đã consumed nhưng còn hạn thì thu
 single-flight refresh ([ADR-0011](../decisions/0011-internal-authentication-and-sessions.md)). Token hết hạn trả 401
 trước khi xét consumed và không thu hồi phiên/token kế tiếp (tránh session DoS). Giao thức khóa và hợp đồng đăng xuất:
 [spec nền](../workspace/items/foundation-org-identity-boundary/spec.md),
-[spec lát 1a](../workspace/items/us-01-bootstrap-login-session/spec.md); ADR-0011 còn **Proposed**. Khởi tạo cài đặt:
+[spec lát 1a](../workspace/items/us-01-bootstrap-login-session/spec.md); ADR-0011 **Accepted** (31/12/2026). Khởi tạo cài đặt:
 `pnpm build` rồi `pnpm ops:bootstrap --help` (chạy bởi chính người giữ vai Super Admin; mật khẩu nhập ở prompt ẩn, không
 nhận qua tham số hay biến môi trường).
 

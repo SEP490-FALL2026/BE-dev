@@ -2,7 +2,9 @@
 
 ## Trạng thái
 
-**Proposed** — 20/10/2026, do người phụ trách G3/G4 (AI theo giao việc Owner) đề xuất khi lập
+**Accepted — Owner chấp nhận ngày 31/12/2026** (`D31-47`). Đây là chấp nhận quyết định thiết kế đang chạy trong mã, không thay cho review hay nghiệm thu.
+
+Lịch sử: Proposed — 20/10/2026, do người phụ trách G3/G4 (AI theo giao việc Owner) đề xuất khi lập
 [`g3-catalog-foundation`](../workspace/items/g3-catalog-foundation/spec.md). Owner đã chọn hướng "G3 quyết giữ, thay hay
 loại" (E1 = A, [audit H4.0](../reviews/foundation-oct/be-full-src-architecture-audit-2026-10-19/README.md)). Proposed chưa phải Accepted
 và chưa phải đã triển khai: chỉ mẫu cũ được gỡ ở lát này; ba module mới xuất hiện cùng lát Story đầu tiên dùng chúng.
