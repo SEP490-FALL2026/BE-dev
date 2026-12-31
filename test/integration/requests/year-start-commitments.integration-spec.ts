@@ -408,6 +408,9 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     });
 
     it('BR-MF1-09e: a chain whose last record ended before 01/01 holds nothing', async () => {
+      const grantDay = `${h.year}-12-15`;
+      pretendBusinessToday(h.ctx.app, grantDay);
+      jest.spyOn(h, 'today').mockReturnValue(grantDay);
       const id = await approved(await unit());
       await granted(id);
       const next = await handedOver(id, null);

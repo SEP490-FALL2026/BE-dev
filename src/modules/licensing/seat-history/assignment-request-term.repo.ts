@@ -24,8 +24,8 @@ export class AssignmentRequestTermRepo {
        ORDER BY t.request_id, a.employee_id, t.created_at DESC, t.id DESC`;
   }
 
-  /** Original grant beneficiaries whose right has a completed revocation, even if paid access has time left. */
-  revokedGrantBeneficiaries(requestIds: readonly string[], tx?: DbTx) {
+  /** Original grant beneficiaries whose right ended, even if paid access has time left. */
+  endedGrantBeneficiaries(requestIds: readonly string[], transferredAssignmentIds: readonly string[], tx?: DbTx) {
     if (requestIds.length === 0) return Promise.resolve([]);
     return (tx ?? this.prisma).$queryRaw<Array<{ requestId: string; employeeId: string }>>`
       WITH RECURSIVE chain AS (
@@ -38,7 +38,10 @@ export class AssignmentRequestTermRepo {
          WHERE n.failed_at IS NULL AND c.depth < ${MAX_ASSIGNMENT_CHAIN_DEPTH}
       )
       SELECT DISTINCT c.request_id::text AS "requestId", c.employee_id::text AS "employeeId"
-        FROM chain c JOIN provisioning_tasks t ON t.assignment_id = c.id
-       WHERE t.kind = 'REVOKE' AND t.status = 'COMPLETED'`;
+        FROM chain c
+       WHERE c.id = ANY(${[...transferredAssignmentIds]}::uuid[])
+          OR EXISTS (SELECT 1 FROM provisioning_tasks t
+                      WHERE t.assignment_id = c.id AND t.kind = 'REVOKE' AND t.status = 'COMPLETED')
+          OR EXISTS (SELECT 1 FROM license_assignment_in_place_switches s WHERE s.source_assignment_id = c.id)`;
   }
 }

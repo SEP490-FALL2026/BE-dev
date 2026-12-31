@@ -3,6 +3,7 @@ import request from 'supertest';
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { OffboardingHarness } from '../../support/offboarding-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { handOthersToSecondItAdmin } from '../../support/second-it-admin';
 import type { Unit } from '../../support/spend-harness';
 
@@ -20,6 +21,14 @@ const usedBefore = (monthly: bigint, day: string): bigint => {
 const monthOf = (day: string): number => Number(day.slice(5, 7));
 /** What the right gives back from `day`: the months from the month of the day, less the days of that month used. */
 const shareFrom = (day: string): bigint => MONTHLY * BigInt(12 - monthOf(day) + 1) - usedBefore(MONTHLY, day);
+/**
+ * The one row the ledger gets from a right that ends on `day`: none when it ends after the year of the commitment. That happens only to a right
+ * granted and revoked on the same 31 December: a right lasts at least one day (`endFloor`), so it ends on 1 January.
+ */
+const releasedByRevocation = (day: string, year: number, task: string): LedgerRow[] =>
+  Number(day.slice(0, 4)) > year
+    ? []
+    : [{ reason: 'REVOKED', amount_minor: shareFrom(day).toString(), reason_text: `revocationTask:${task}` }];
 
 interface LedgerRow {
   reason: string;
@@ -46,11 +55,20 @@ describe('the revocation the sweep opens and the commitment of the old right (in
     it2 = await handOthersToSecondItAdmin(h);
   }, 300000);
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   afterAll(async () => {
     await h.stop();
   });
 
   const at = (day: string) => new Date(`${day}T12:00:00Z`);
+  /** Every reader of the business day, and the harness, say `day` until the mocks are restored. */
+  const pinToday = (day: string): void => {
+    jest.spyOn(h, 'today').mockReturnValue(day);
+    pretendBusinessToday(h.ctx.app, day);
+  };
   const unit = async (): Promise<Unit> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-GL${counter}`);
@@ -141,27 +159,18 @@ describe('the revocation the sweep opens and the commitment of the old right (in
       )
     ).rows[0].valid_until;
 
-  it('QĐ-111bg, BLK-3 end to end: the sweep takes the right away and the commitment, given back the day of the transfer, is not given back again', async () => {
+  /**
+   * A transfer made today, then stripped of what the current path writes that day: no release and no monthly slices. `beforeTransfer` runs once
+   * the right is granted, for a case that moves the day between the grant and the transfer.
+   */
+  const transferFromBeforeRelease = async (
+    beforeTransfer: () => void = () => undefined,
+  ): Promise<{ requestId: string; assignmentId: string }> => {
     const u = await unit();
     const dest = await h.departmentWithHead(`P-GL${counter}-DEST`);
     await h.setItAdminInCharge(dest.department, { employeeId: it2.employeeId, account: it2 });
     const { requestId, assignmentId } = await seatOfNewRequest(u);
-    const wire = await h.moveToday(u.member, dest.department);
-    const afterTransfer = await ledger(requestId);
-    expect(afterTransfer.map((row) => row.reason)).toEqual(['TRANSFER_EFFECTIVE']);
-
-    await swept(assignmentId);
-
-    expect(await ledger(requestId)).toEqual(afterTransfer);
-    expect(afterTransfer[0].reason_text).toBe(`transfer:${wire.id}:assignment:${assignmentId}`);
-    expect(await releasedOf(requestId)).toBe(shareFrom(h.today()).toString());
-  }, 240_000);
-
-  it('D-87 end to end: a transfer from before the release (no release the day of the transfer) gives the commitment back once, from the day the sweep ends the right', async () => {
-    const u = await unit();
-    const dest = await h.departmentWithHead(`P-GL${counter}-DEST`);
-    await h.setItAdminInCharge(dest.department, { employeeId: it2.employeeId, account: it2 });
-    const { requestId, assignmentId } = await seatOfNewRequest(u);
+    beforeTransfer();
     await h.moveToday(u.member, dest.department);
     // The historical transfer had neither the release of the day nor the monthly commitment slices written by the current path.
     await h.ctx.sql.query('BEGIN');
@@ -195,15 +204,59 @@ describe('the revocation the sweep opens and the commitment of the old right (in
     }
     expect(await ledger(requestId)).toEqual([]);
 
+    return { requestId, assignmentId };
+  };
+
+  it('QĐ-111bg, BLK-3 end to end: the sweep takes the right away and the commitment, given back the day of the transfer, is not given back again', async () => {
+    // Mid-year: on 31 December the right would end next year and a second release would have nothing to give, so the case would catch nothing.
+    pinToday(`${h.year}-06-15`);
+    const u = await unit();
+    const dest = await h.departmentWithHead(`P-GL${counter}-DEST`);
+    await h.setItAdminInCharge(dest.department, { employeeId: it2.employeeId, account: it2 });
+    const { requestId, assignmentId } = await seatOfNewRequest(u);
+    const wire = await h.moveToday(u.member, dest.department);
+    const afterTransfer = await ledger(requestId);
+    expect(afterTransfer.map((row) => row.reason)).toEqual(['TRANSFER_EFFECTIVE']);
+
+    await swept(assignmentId);
+
+    expect(await ledger(requestId)).toEqual(afterTransfer);
+    expect(afterTransfer[0].reason_text).toBe(`transfer:${wire.id}:assignment:${assignmentId}`);
+    expect(await releasedOf(requestId)).toBe(shareFrom(h.today()).toString());
+  }, 240_000);
+
+  it('D-87 end to end: a transfer from before the release (no release the day of the transfer) gives the commitment back once, from the day the sweep ends the right', async () => {
+    const { requestId, assignmentId } = await transferFromBeforeRelease();
+
     const task = await swept(assignmentId);
 
-    const rows = await ledger(requestId);
-    expect(rows).toEqual([
-      {
-        reason: 'REVOKED',
-        amount_minor: shareFrom(await endedOn(assignmentId)).toString(),
-        reason_text: `revocationTask:${task}`,
-      },
+    expect(await ledger(requestId)).toEqual(releasedByRevocation(await endedOn(assignmentId), h.year, task));
+  }, 240_000);
+
+  it('D-87 granted and revoked on 31 December: the right ends on 1 January, so the commitment of the year has nothing to give back', async () => {
+    pinToday(`${h.year}-12-31`);
+    const { requestId, assignmentId } = await transferFromBeforeRelease();
+
+    const task = await swept(assignmentId);
+
+    const ended = await endedOn(assignmentId);
+    expect(ended).toBe(`${h.year + 1}-01-01`);
+    expect(await ledger(requestId)).toEqual(releasedByRevocation(ended, h.year, task));
+    expect(await releasedOf(requestId)).toBe('0');
+  }, 240_000);
+
+  it('D-87 granted before 31 December and revoked on it: the right ends that day and one day of December goes back', async () => {
+    const lastDay = `${h.year}-12-31`;
+    pinToday(`${h.year}-03-01`);
+    const { requestId, assignmentId } = await transferFromBeforeRelease(() => pinToday(lastDay));
+
+    const task = await swept(assignmentId);
+
+    expect(await endedOn(assignmentId)).toBe(lastDay);
+    // 1 000 000 for December less the 30 of its 31 days already used (967 742).
+    expect(await ledger(requestId)).toEqual([
+      { reason: 'REVOKED', amount_minor: '32258', reason_text: `revocationTask:${task}` },
     ]);
+    expect(await releasedOf(requestId)).toBe('32258');
   }, 240_000);
 });

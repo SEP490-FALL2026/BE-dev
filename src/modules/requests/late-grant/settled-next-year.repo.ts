@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { fromDateColumn, toDateColumn } from '../../../core/business-date';
+import type { AccessRequestLineState } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { NewSeatHold, SeatHold } from './settled-next-year.types';
@@ -78,7 +79,7 @@ export class SettledNextYearRepo {
     tx: DbTx,
     organizationId: string,
     year: number,
-  ): Promise<Array<NewSeatHold & { cancelledLine: boolean }>> {
+  ): Promise<Array<NewSeatHold & { lineState: AccessRequestLineState | null }>> {
     const rows = await tx.yearStartSeatHold.findMany({
       where: { budgetYear: year, beneficiary: { request: { organizationId } } },
       select: {
@@ -94,7 +95,7 @@ export class SettledNextYearRepo {
     });
     return rows.map(({ grantedOn, beneficiary, ...row }) => ({
       ...row,
-      cancelledLine: beneficiary.line?.state === 'CANCELLED' || beneficiary.line?.state === 'WITHDRAWN',
+      lineState: beneficiary.line?.state ?? null,
       grantedOn: grantedOn === null ? null : fromDateColumn(grantedOn),
     }));
   }
