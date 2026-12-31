@@ -4,8 +4,8 @@
 
 **Đọc trước**, cùng thư mục với tệp này:
 
-1. `PLAN.md` bản 0.6: _Ràng buộc chung_, _Thứ tự_, các task được giao, _Chỗ dễ sai_.
-2. `SPEC.md` bản 0.6: luật, bảng VD và MUT của đúng các việc đó.
+1. `PLAN.md` bản 0.7: _Ràng buộc chung_, _Thứ tự_, các task được giao, _Chỗ dễ sai_.
+2. `SPEC.md` bản 0.7: luật, bảng VD và MUT của đúng các việc đó.
 3. README của các module sẽ sửa, `docs/rules/README.md` và quy tắc nó dẫn tới.
 
 Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `dev`: đọc bằng `git show origin/docs/d7-seed-plan:docs/reviews/packages/d7-no-may-chu-2026-12-30/PLAN.md`.
@@ -16,10 +16,10 @@ Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `de
 
 Hai nhánh riêng, mỗi nhánh có điều kiện bắt đầu của nó:
 
-| Nhánh | Task | Tách từ | Bắt đầu khi |
-| --- | --- | --- | --- |
-| `feat/d7-bao-cao-tiet-kiem` | 10 | `origin/int/d6` | Điều phối báo R2 của Bảo và phần B của Neon đã gộp vào `int/d6` |
-| `fix/d7-ai-tan-suat` | 13 | `origin/dev` | Điều phối báo `feat/ai-90` đã vào `dev`. Tới 04/01/2027 chưa vào thì báo, không làm trên nhánh khác |
+| Nhánh                       | Task | Tách từ         | Bắt đầu khi                             |
+| --------------------------- | ---- | --------------- | --------------------------------------- |
+| `feat/d7-bao-cao-tiet-kiem` | 10   | `origin/int/d6` | Điều phối báo `dev` đã gộp vào `int/d6` |
+| `fix/d7-ai-tan-suat`        | 13   | `origin/dev`    | Ngay. Cùng nhánh với Task 1 của gói 7D  |
 
 - **Không trường nào** được là tổng của hai hay ba con số tiết kiệm, kể cả trong `byApplication`. Có test khẳng định điều này.
 - Hủy thuê bao chỉ tính tiền khi kỳ **đã kết thúc**. Gói cá nhân `K1` đã hủy chỉ đếm số gói, không quy ra tiền.

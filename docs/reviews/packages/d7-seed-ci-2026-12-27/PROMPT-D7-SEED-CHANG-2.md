@@ -2,12 +2,12 @@
 
 **Mục tiêu:** nạp dữ liệu demo xong thì có thêm ngân sách từng phòng, thực chi từng tháng và hóa đơn đã ký cho 138 kỳ của hai năm 2025, 2026 (117 hóa đơn thêm mới), để màn so sánh theo năm không trống. Không có Request hay nghỉ việc của năm cũ.
 
-**Chỉ bắt đầu khi** điều phối báo chặng 1 (`fix/d7-seed`, kể cả Task 1) đã gộp vào `int/d6-dev`. **Tới hết 05/01/2027 chưa đạt thì dừng và báo**, Owner quyết có đưa vào bản bảo vệ không.
+**Chỉ bắt đầu khi** điều phối báo chặng 1 (`fix/d7-seed`, kể cả Task 1) đã gộp vào `int/d6`. **Tới hết 05/01/2027 chưa đạt thì dừng và báo**, Owner quyết có đưa vào bản bảo vệ không.
 
 **Đọc trước**, cùng thư mục với tệp này:
 
-1. `PLAN-SEED.md` bản 0.9: _Thứ tự_, _Ràng buộc chung_, _Điểm dễ sai_, Task 7 → 10.
-2. `SPEC.md` bản 1.1: mục A3, A15, bảng VD-7H và MUT-7H.
+1. `PLAN-SEED.md` bản 0.10: _Thứ tự_, _Ràng buộc chung_, _Điểm dễ sai_, Task 7 → 10.
+2. `SPEC.md` bản 1.2: mục A3, A15, bảng VD-7H và MUT-7H.
 3. `docs/guides/seed.md`, `src/cli/seed/fixture/shared-demo-v5/DEMO-DATA-MAP.md`, README của `installation`, `budgets`, `catalog`.
 
 Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `dev`: đọc bằng `git show origin/docs/d7-seed-plan:<đường dẫn>`.
@@ -16,7 +16,7 @@ Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `de
 
 ## Việc
 
-Nhánh `feat/d7-seed-history` tách từ `origin/int/d6-dev`. Làm **Task 7 → 8 → 9 → 10**.
+Nhánh `feat/d7-seed-history` tách từ `origin/int/d6`. Làm **Task 7 → 8 → 9 → 10**.
 
 - Task 8 mở đường ghi số ghế và ngân sách năm cũ. Đường này **chỉ** lệnh seed dùng được: API và worker không được nạp các lớp đó. Cổng `module-graph` và `pnpm arch:check` đỏ là lỗi thiết kế, không nới cổng.
 - Không có lịch sử (bộ dữ liệu không có `history`) thì mọi bước chạy đúng như chặng 1. Test của chặng 1 đỏ thì sửa mã, không sửa test.

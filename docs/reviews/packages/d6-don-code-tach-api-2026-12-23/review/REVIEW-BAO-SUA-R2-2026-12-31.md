@@ -23,14 +23,14 @@
 
 ## 1. Từng việc
 
-| Việc                                                     | Kết quả                                                                                                                               | Test                                                   |
-| -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| 1. Danh sách chuyển năm bỏ người không còn được giữ tiền | Đúng cả bốn điều kiện                                                                                                                 | VD-R1a → e; phép dựng lỗi cũ P1, P1g, P2, P3g nay xanh |
-| 2. Thuê bao tháng tự gia hạn trễ quá 60 ngày             | Đúng. Mỗi lượt một kỳ; thuê bao năm và loại không tự gia hạn giữ 60 ngày. Truy vấn chỉ lấy kỳ chưa được nối, nên không quét lại kỳ cũ | VD-R2a → d; phép dựng B1 40, 60, 61, 93 ngày           |
-| 3. Hủy trễ hạn, có người nhận ghế sau hạn chót           | Mã vốn đúng, nay có test giữ                                                                                                          | VD-R3                                                  |
-| 4. Ba điều kiện của chuỗi gia hạn                        | Hai điều kiện có test giữ; _liền ngày_ là tương đương                                                                                 | `revocation-future-carry`, `renewal-boundary-month`    |
-| 5. Chính sách 1.10                                       | 178 / 178 đoạn của tám tệp khớp `Docs` `19ab5286` (so chữ, bỏ dấu câu và định dạng); không còn _chưa code_                            | —                                                      |
-| 6. Việc nhỏ                                              | Đủ sáu ý                                                                                                                              | VD-F4b, VD-21                                          |
+| Việc                                                     | Kết quả                                                                                                                                                                                      | Test                                                   |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| 1. Danh sách chuyển năm bỏ người không còn được giữ tiền | Đúng cả bốn điều kiện                                                                                                                                                                        | VD-R1a → e; phép dựng lỗi cũ P1, P1g, P2, P3g nay xanh |
+| 2. Thuê bao tháng tự gia hạn trễ quá 60 ngày             | Đúng. Mỗi lượt một kỳ; thuê bao năm và loại không tự gia hạn giữ 60 ngày. Truy vấn chỉ lấy kỳ chưa được nối, nên không quét lại kỳ cũ                                                        | VD-R2a → d; phép dựng B1 40, 60, 61, 93 ngày           |
+| 3. Hủy trễ hạn, có người nhận ghế sau hạn chót           | Mã vốn đúng, nay có test giữ                                                                                                                                                                 | VD-R3                                                  |
+| 4. Ba điều kiện của chuỗi gia hạn                        | Hai điều kiện có test giữ; _liền ngày_ là tương đương                                                                                                                                        | `revocation-future-carry`, `renewal-boundary-month`    |
+| 5. Chính sách 1.10                                       | 178 / 178 đoạn của tám tệp khớp `Docs` `19ab5286` (so chữ hai chiều, bỏ dấu câu và định dạng; phần nguồn không có trong mã chỉ là đầu mục, căn cứ, dòng tiêu đề bảng); không còn _chưa code_ | —                                                      |
+| 6. Việc nhỏ                                              | Đủ sáu ý                                                                                                                                                                                     | VD-F4b, VD-21                                          |
 
 ## 2. Đột biến và ca tự nghĩ
 

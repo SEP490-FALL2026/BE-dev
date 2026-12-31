@@ -1,10 +1,10 @@
-# PLAN Đợt 7, gói 7D — 15 việc máy chủ
+# PLAN Đợt 7, gói 7D — 16 việc máy chủ
 
-> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.4 cùng lúc: luật, bảng VD và MUT nằm ở đó, PLAN không chép lại.
+> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.5 cùng lúc: luật, bảng VD và MUT nằm ở đó, PLAN không chép lại.
 
-- **Bản:** 0.4 (31/12/2026), theo SPEC 0.4; sửa theo [egm/01](egm/01-main-0.1-opus-2026-12-31.md), [egm/02](egm/02-light-readiness-0.2-opus-2026-12-31.md), [egm/03](egm/03-readiness-confirm-0.3-opus-2026-12-31.md).
-- **Mục tiêu:** đóng 15 việc Owner chọn (`D31-26`, `D31-35`, `D31-36`) trước 05/01/2027.
-- **Cách làm:** hai nhánh. Nhánh câu chữ AI (Task 1) làm được ngay. Nhánh máy chủ (Task 2 → 13) sửa từng việc độc lập, chỉ Task 2 có migration.
+- **Bản:** 0.5 (31/12/2026), theo SPEC 0.5: thêm Task 14, bổ sung Task 4 và 13, **phần thêm chưa ai khác soát**; sửa theo [egm/01](egm/01-main-0.1-opus-2026-12-31.md), [egm/02](egm/02-light-readiness-0.2-opus-2026-12-31.md), [egm/03](egm/03-readiness-confirm-0.3-opus-2026-12-31.md).
+- **Mục tiêu:** đóng 16 việc Owner chọn (`D31-26`, `D31-35`, `D31-36`, `D31-41` → `D31-43`) trước 05/01/2027.
+- **Cách làm:** hai nhánh. Nhánh câu chữ AI (Task 1) làm được ngay. Nhánh máy chủ (Task 2 → 14) sửa từng việc độc lập, chỉ Task 2 có migration.
 - **Mã đối chiếu:** `origin/int/d6` `53900c9be`, `origin/dev` `c0765cf00`. Khi bắt đầu dò lại tên hàm: lượt sửa R2 và lần gộp `dev` có thể đã đổi.
 
 ## Ràng buộc chung
@@ -12,7 +12,7 @@
 | Nhánh                 | Task                       | Tách từ         | Bắt đầu khi                                                                                                                 |
 | --------------------- | -------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------- |
 | `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C | `origin/dev`    | Ngay                                                                                                                        |
-| `fix/d7-viec-may-chu` | 2 → 13                     | `origin/int/d6` | Điều phối báo R2 đạt review **và** `dev` đã gộp vào `int/d6`. Kiểm: `git grep -n creditPaper origin/int/d6` phải có kết quả |
+| `fix/d7-viec-may-chu` | 2 → 14                     | `origin/int/d6` | Điều phối báo R2 đạt review **và** `dev` đã gộp vào `int/d6`. Kiểm: `git grep -n creditPaper origin/int/d6` phải có kết quả |
 
 - Một migration duy nhất, ở Task 2. Task khác thấy cần ⟹ GAP, dừng việc đó. Không đổi route cũ, không thêm biến môi trường.
 - Mỗi task một commit; test đỏ đúng lý do trước khi sửa. Mỗi VD có test mang tên mã đó.
@@ -25,7 +25,7 @@
 
 ## Thứ tự
 
-Task 1 bất cứ lúc nào. Rồi 2 → 3 → 4 → 5 → 12 → 6 → 11 → 13 → 7 → 10 → 8 → 9. Tới hết 05/01/2027 chưa xong thì bỏ Task 8, rồi Task 10, và báo điều phối; không bỏ Task 2 → 6 và 12. Task 9 luôn làm, cho những việc đã xong.
+Task 1 bất cứ lúc nào. Rồi 2 → 3 → 4 → 14 → 5 → 12 → 6 → 11 → 13 → 7 → 10 → 8 → 9. Tới hết 05/01/2027 chưa xong thì bỏ Task 8, rồi Task 10, và báo điều phối; không bỏ Task 2 → 6 và 12. Task 9 luôn làm, cho những việc đã xong.
 
 ### Task 1: câu loại trừ và câu đã bị thu hồi (S5, S10)
 
@@ -72,6 +72,7 @@ Task 1 bất cứ lúc nào. Rồi 2 → 3 → 4 → 5 → 12 → 6 → 11 → 1
 
 - [ ] **Bước 1 (S3).** `VD-S3a` → `d`. `subscriptionMonthOutsideTerm` nhận thêm `endsOn: BusinessDate | null`. `factsOf` tính bằng `endsOnOfSubscriptionLines(await this.pool.linesOfSubscription(subscriptionId, tx))`. `VD-S3a` hủy qua route hủy thật. `VD-S3c` đặt ở `purchase-invoice-subscription-link.service.spec.ts`, với `linesOfSubscription` giả trả hai dòng: ở spec của policy thì không bắt được lỗi lấy sai dòng. MUT-S3. Commit.
 - [ ] **Bước 2 (S9).** `VD-S9a` → `e`. `seatsOfSelectedLines`: sau khi đọc `live`, thay `monthlyUnitPriceMinor` của từng dòng bằng `pricesOfMonth(ids, serviceMonth, tx)`, để `live` và `selected` cùng một giá. `purchaseMonthlyPriceOf`: giá của dòng mới và dòng bị thay đều lấy theo `purchase.purchasedOn`. `foldedMonthlyPurchases`: tính lại bằng `purchaseMonthlyPriceOf`, không dùng giá do câu đọc ghép sẵn; trả `null` (không tìm thấy dòng) thì mới dùng giá đó, như nay. `seatsOfSelectedLines` trả thêm `repriced: boolean` (có dòng nào giá của kỳ khác giá đang ghi); `periodLinesBilling` đặt `comparesOriginalPrice` là `false` khi `repriced`; `seatPurchaseBilling` tính `repriced` theo tháng mua. Nhánh `wholeSubscriptionSource` (dòng chưa mở sổ) giữ nguyên, ghi vào PROGRESS.
+- [ ] **Bước 2b (S9, mốc kỳ).** `VD-S9f` → `h`, đỏ ở f, g. `nextBillingBoundary` ở `src/core/seat-month-cost.ts` nhận thêm `startDate?: BusinessDate | null`: thiếu cả hai ngày kia thì lấy lưới từ `startDate`, bước 1, 3 hoặc 12 tháng, mốc đầu tiên **sau** `fromDate`. Truyền `startDate` ở ba chỗ của `purchase-invoice-pool-expectation.policy.ts` và hai chỗ của `catalog/subscription-line/purchase/seat-purchase.policy.ts`, để hai màn ra cùng một số. Hai nơi gọi còn lại (`revocation-aftermath.service.ts`, `vendor-charge.policy.ts`): đọc, ghi vào PROGRESS có cùng lỗi không; có thì GAP kèm đề xuất, không tự sửa.
 - [ ] **Bước 3.** `git grep -n monthlyUnitPriceMinor src/modules/requests`: ghi từng nơi còn lại vào PROGRESS kèm lý do giữ. `VD-S9a` đi tới lúc ký và khẳng định không có phiếu lệch. MUT-S9. Commit.
 
 ### Task 5: trần 20 % của phiếu (S6)
@@ -145,13 +146,22 @@ Task 1 bất cứ lúc nào. Rồi 2 → 3 → 4 → 5 → 12 → 6 → 11 → 1
 - [ ] **Bước 2.** `yearFigures` chuyển sang dùng `companyTotalsBetween`, kết quả không đổi. `runningMonthBooked`: `today` khác năm ngân sách ⟹ `0n`; không thì tổng năm khoản từ đầu tháng này tới đầu tháng sau, cộng bằng `unallocatedMinorOf` để không viết công thức thứ hai.
 - [ ] **Bước 3.** `poolPositionOf`: `runningMonthEstimateMinor` = `runningMonth.ofYear(...)` + `runningMonthBooked(...)`. Không thêm khóa, không đổi `BudgetAdjustmentPolicy`. MUT-S14. Commit.
 
-### Task 13: hai lệnh thu hồi tự chạy lại (S15)
+### Task 13: ba lệnh thu hồi tự chạy lại (S15)
 
-**Tệp:** `optimization/decision/decision.service.ts`, `requests/return-request/return-request.service.ts`, `test/integration/licensing/revocation-open-retry.integration-spec.ts`.
+**Tệp:** `optimization/decision/decision.service.ts`, `requests/return-request/return-request.service.ts`, `licensing/expiry/expiry-queue.service.ts` và spec, `test/integration/licensing/revocation-open-retry.integration-spec.ts`.
 
 - [ ] **Bước 1.** Thêm hai ca vào bộ `VD-G9` đang có, tên mang mã `VD-S15a`, `b`. **Bên bị hủy phải là lệnh mở thu hồi:** lệnh hoàn tất bắt đầu chờ khóa (`waitForLockWaiters`) rồi giữ thêm 1,5 giây mới thả lệnh mở. Số này lớn hơn `deadlock_timeout` 1 giây và nhỏ hơn `DB_LOCK_TIMEOUT_MS` 3 giây; thả ngay thì bên bị hủy là lệnh hoàn tất, vốn đã được bọc, nên test xanh khi chưa sửa mã. Khẳng định đúng một `40P01`, lệnh hoàn tất chạy **một** lần, lệnh mở chạy **hai** lần; không nhận kết quả ngược lại như `VD-G9`. Đỏ: 503.
 - [ ] **Bước 2.** `decide`: bọc phần thân sau khi đã lấy `now`, gồm cả `pauseBeforeDecision`, bằng `retryOnceOnDeadlock`; kiểm việc chạy lại `pauseBeforeDecision` không tạo thêm thông báo hay nhật ký, có thì GAP và dừng. `submit`: bọc `runner.run`. Hai lệnh không gửi gì ra ngoài database trước khi commit: ghi kết quả kiểm vào PROGRESS.
-- [ ] **Bước 3.** MUT-S15. Commit.
+- [ ] **Bước 3.** `VD-S15c`: `startRevocation` bọc `runner.run` bằng `retryOnceOnDeadlock`. MUT-S15. Commit.
+
+### Task 14: báo kết quả hóa đơn khi người nộp đã nghỉ (S16)
+
+Làm ngay sau Task 4, vì cùng tệp.
+
+**Tệp:** `requests/purchase-invoice/subscription-link/purchase-invoice-subscription-link.service.ts` và spec; ca integration cạnh ca `PURCHASE_INVOICE_RETURNED` đang có.
+
+- [ ] **Bước 1.** `VD-S16a` → `d`, đỏ ở a.
+- [ ] **Bước 2.** `recipientsOf`: nhánh `responsible === undefined` xét người nộp còn làm việc hôm nay không; không còn thì lấy IT Admin phụ trách phòng của Request (hàm sẵn có của `organization/public`, vốn chỉ nêu người còn làm), trống thì giữ người nộp. Không sửa `requireToResubmit`. MUT-S16. Commit.
 
 ## Kiểm trước khi báo xong
 

@@ -1,15 +1,22 @@
 # PLAN Đợt 7, gói 7C — vá nợ máy chủ và báo cáo tiết kiệm
 
-> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.6 cùng lúc: luật, bảng VD và MUT nằm ở đó.
+> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.7 cùng lúc: luật, bảng VD và MUT nằm ở đó.
 
-- **Bản:** 0.6 (31/12/2026), theo SPEC 0.6, **giao được**. Sửa theo [egm/01](egm/01-main-0.3-opus-2026-12-31.md) , [egm/02](egm/02-light-readiness-0.4-opus-2026-12-31.md) và [egm/03](egm/03-xac-nhan-0.5-opus-2026-12-31.md).
+- **Bản:** 0.7 (31/12/2026), theo SPEC 0.7, **giao được**: chia theo người, nhánh gốc là `int/d6` đã gộp `dev` ([7A egm/09](../d7-seed-ci-2026-12-27/egm/09-seed-moi-va-7c-opus-2026-12-31.md)). Sửa theo [egm/01](egm/01-main-0.3-opus-2026-12-31.md) , [egm/02](egm/02-light-readiness-0.4-opus-2026-12-31.md) và [egm/03](egm/03-xac-nhan-0.5-opus-2026-12-31.md).
 - **Mục tiêu:** đóng 17 việc nợ (N1 → N17) và có báo cáo tiết kiệm trước buổi bảo vệ 08/01/2027.
 - **Cách làm:** ba nhánh. Nhánh nợ (Task 1 → 9, Task 11, Task 12) sửa nhỏ, từng việc độc lập. Nhánh báo cáo (Task 10) chỉ thêm route đọc. Nhánh AI (Task 13).
-- **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`. Khi bắt đầu, dò lại số dòng vì Bảo và Neon còn sửa.
+- **Mã đối chiếu:** `origin/int/d6` `53900c9be`. Khi bắt đầu, dò lại số dòng vì Bảo và Neon còn sửa.
 
 ## Ràng buộc chung
 
-- Nhánh `fix/d7-ai-tan-suat` (Task 13) tách từ `dev`, PR vào `dev`. Hai nhánh `fix/d7-no-may-chu` và `feat/d7-bao-cao-tiet-kiem` tách từ `origin/int/d6` **sau khi** lượt sửa R2 của Bảo và phần B của Neon đã gộp; gộp lại vào `int/d6`. Tách từ `int/d6` vì gói này đổi `openapi.json`.
+| Nhánh                       | Người         | Task                            | Tách từ                    |
+| --------------------------- | ------------- | ------------------------------- | -------------------------- |
+| `fix/d7-no-gia-han`         | Bảo           | 8 → 9 → 7                       | `origin/int/d6`            |
+| `fix/d7-no-may-chu`         | Neon, luồng 4 | 1 → 2 → 3 → 11 → 12 → 4 → 5 → 6 | `origin/int/d6`            |
+| `feat/d7-bao-cao-tiet-kiem` | Neon, luồng 4 | 10                              | `origin/int/d6`            |
+| `fix/d7-ai-tan-suat`        | Neon, luồng 1 | 13, cùng Task 1 của gói 7D      | `origin/dev`, PR vào `dev` |
+
+- Ba nhánh đầu bắt đầu khi điều phối báo `dev` đã gộp vào `int/d6`; kiểm bằng `git grep -n creditPaper origin/int/d6 -- src`. Gộp lại vào `int/d6`. Mỗi người chỉ làm task của mình; thấy cần sửa tệp của người kia ⟹ GAP.
 - Không migration, không đổi route cũ, không thêm biến môi trường. Thấy cần ⟹ GAP, dừng việc đó.
 - Mỗi task một commit; test đỏ đúng lý do trước khi sửa. Mỗi VD có test mang tên mã đó.
 - Vùng nhạy cảm của gói: xóa dữ liệu (Task 1), tệp dữ liệu cá nhân (Task 12), quyền (Task 2, 3), giá so hóa đơn và khóa (Task 8). Chỗ chưa rõ ở bốn vùng này thì dừng và hỏi.
@@ -18,9 +25,15 @@
 
 ## Thứ tự
 
-Task 1, 2, 3, 8, 11 trước (sai dữ liệu, sai quyền, sai tiền). Task 12 sau Task 1. Rồi 4 → 7, 9. Task 10 chạy song song được; ba tệp chung `licensing.module.ts`, `openapi.json`, `FE-HANDOFF.md` thì nhánh gộp sau gộp tay và sinh lại. Task 13 độc lập, chờ `feat/ai-90` vào `dev`; tới 04/01/2027 chưa vào thì báo điều phối, không làm trên nhánh khác.
+Theo bảng nhánh ở trên. Task 12 sau Task 1. Task 10 chạy song song được; ba tệp chung `licensing.module.ts`, `openapi.json`, `FE-HANDOFF.md` thì nhánh gộp sau gộp tay và sinh lại. Task 13 độc lập, làm được ngay.
 
-Hết giờ trước 05/01/2027 thì bỏ Task 6 rồi Task 7, báo điều phối; không bỏ Task 1, 10, 12.
+Tới hết 05/01/2027 chưa xong: Neon bỏ Task 6, Bảo bỏ Task 7, báo điều phối; không bỏ Task 1, 8, 10, 12.
+
+**Tệp các luồng cùng sửa** (thứ tự gộp nên theo: B4 → 7B → 7A chặng 1 → Bảo → vá nợ → 7D → báo cáo → 7A chặng 2):
+
+- `openapi.json`: không gộp tay, nhánh sau sinh lại. `FE-HANDOFF.md`, README các module: giữ cả hai phần.
+- `test/gates/policy-ownership.gate-spec.ts`, `audit-action-catalog*`, `test/support/api-coverage-manifest*.ts`, `openapi-example-*.ts`: mỗi bên một mục, giữ cả hai.
+- `src/cli/seed/**`: chỉ luồng 7A sửa. Task 2 bước 3 thấy dữ liệu cấp `K1` sai email ⟹ GAP.
 
 ### Task 1: xóa số liệu dùng quá hạn (N1)
 
@@ -65,7 +78,7 @@ Các bước:
 
 - [ ] **Bước 1.** Lập bảng trong PROGRESS: mọi trường đầu vào chứa mã người, từ `git grep -nE "[eE]mployeeIds?: ?z" -- 'src/modules/*.dto.ts'` (bỏ schema trả lời; `z` và `.uuid()` có chỗ khác dòng), tham số `:id`, `:employeeId` của route nhân viên, và hai `appUserIdParamSchema`. Mỗi trường: có so với người gọi hay dùng làm khóa tra không.
 - [ ] **Bước 2.** Test `VD-N3a` → `e`, đỏ ở a, b, c, e.
-- [ ] **Bước 3.** Đổi mọi trường trong bảng sang `personId()`; với mảng, đặt **trước** phép `refine` kiểm trùng. Thêm test gate: đọc schema đầu vào của các route, trường tên khớp `/^employeeIds?$|EmployeeIds?$/` phải trả chữ thường khi nhận UUID viết hoa; trường mới quên dùng `personId` thì gate đỏ. Tham số `:id` không nhận ra được theo tên: gate dùng danh sách DTO ghi tay. `openapi.json` không được đổi.
+- [ ] **Bước 3.** Đổi mọi trường trong bảng sang `personId()`; với mảng, đặt **trước** phép `refine` kiểm trùng. Thêm test gate: đọc schema đầu vào của các route, trường tên khớp `/^employeeIds?$|EmployeeIds?$/` phải trả chữ thường khi nhận UUID viết hoa; trường mới quên dùng `personId` thì gate đỏ. Tham số `:id` không nhận ra được theo tên: gate dùng danh sách DTO ghi tay. `int/d6` đã có `POST /employees/:id/hire-date-corrections` (gói 7D) thì đổi `:id` của route này và thêm vào danh sách ghi tay. `openapi.json` không được đổi.
 - [ ] **Bước 4.** MUT-N3. Commit.
 
 ### Task 4: test trọn luồng (N4)
@@ -124,7 +137,7 @@ Các bước:
 
 ### Task 9: câu giữ nguyên ghế (N10)
 
-**Tệp:** `renewal-adjustment-alerts.policy.ts`. Làm **sau** khi `fix/d6-bao-r2` đã gộp, vì cùng tệp.
+**Tệp:** `renewal-adjustment-alerts.policy.ts`.
 
 - [ ] **Bước 1.** `VD-N10` đỏ ở vế `false`; thêm `autoRenew` vào điều kiện của `KEPT` trong `candidateNotices`. Commit.
 
@@ -153,11 +166,11 @@ Các bước:
 
 - [ ] **Bước 1 (N13).** `VD-N13a`, `N13b` ở `test/integration/requests/` cạnh ca lịch sử Request sẵn có; đỏ ở a. Thêm `reason` vào `detail` của `spendDecisionRecordOf` khi từ chối. `spend-decision.policy.spec.ts`: ca từ chối thêm `reason: 'Không cần nữa'`; ca duyệt so nguyên `detail`. Kiểm `audit/action-catalog` có cho trường này không. Commit.
 - [ ] **Bước 2 (N15).** `VD-N15a`, `N15b` ở `test/integration/budgets/`; đỏ ở a. `baselineRows`: đọc thêm `status` của `renewedBy`, `hasSuccessor` chỉ khi `ACTIVE`. `git grep -n hasSuccessor` để chắc không nơi nào khác dựa vào nghĩa cũ. Unit `shouldSuggestRenewal`. Commit.
-- [ ] **Bước 3 (N16).** Tệp: `budget-forms/{version-form-check.policy,version-form.types,version-form-warnings.json,version-form.service}.ts`, DTO và mô tả cảnh báo, `openapi.json`, `FE-HANDOFF.md`. `VersionFormFacts.carriedOver` mang thêm `software`, `plan` (`carriedFormRows` đã có sẵn); dòng đề nghị lấy từ `ProposalFormLine`. Thêm mã `LINE_NAME_CHANGED` vào `VERSION_FORM_WARNING_CODES`; **giữ** `VERSION_FORM_WARNINGS_MAX` 401. `expected`, `actual` là chuỗi _tên · gói_, so bằng `normalizeLabel` trước, cắt 200 ký tự sau. `FE-HANDOFF.md` ghi: mã này có hai trường đó là **chữ**, các mã khác là số tiền. Cột lưu cảnh báo là JSON: kiểm schema giải mã nhận mã mới, bản đã lưu vẫn đọc được. `VD-N16a`, `b`, MUT-N16. Commit.
+- [ ] **Bước 3 (N16).** Tệp: `budget-forms/{version-form-check.policy,version-form.types,version-form-warnings.json,version-form.service}.ts`, DTO và mô tả cảnh báo, `openapi.json`, `FE-HANDOFF.md`. `VersionFormFacts.carriedOver` mang thêm `software`, `plan` (`carriedFormRows` đã có sẵn); dòng đề nghị lấy từ `ProposalFormLine`. Thêm mã `LINE_NAME_CHANGED` vào `VERSION_FORM_WARNING_CODES`; **giữ** `VERSION_FORM_WARNINGS_MAX` 401. `expected`, `actual` là chuỗi _tên · gói_, so bằng `normalizeLabel` trước, cắt 200 ký tự sau. `FE-HANDOFF.md` ghi: mã này có hai trường đó là **chữ**, các mã khác là số tiền. Cột lưu cảnh báo là JSON: kiểm schema giải mã nhận mã mới, bản đã lưu vẫn đọc được. `VD-N16a`, `b`, MUT-N16. Thêm một ca còn thiếu của nợ 104: số cũ in trong tệp **khác** số của hệ thống lúc gửi (dữ liệu test nay dùng 3.000.000 ở cả hai phía); kỳ vọng lấy theo luật `C-R3` đang có trong mã, ghi vào PROGRESS. Commit.
 
 ### Task 12: số liệu hãng báo trong tệp _dữ liệu của tôi_ (N17)
 
-**Tệp:** `usage/public/{usage-evidence.api,usage-evidence.types}.ts`, `usage/usage-overview/usage-employee.repo.ts` (dùng lại điều kiện đọc), `dashboards/personal-data/{personal-data-facts.service,personal-data.service,personal-data.controller}.ts`, kiểu `PersonalDataPayload` và chú thích _seven sections_, `personal-data.service.spec.ts`, `personal-data.http-spec.ts`, `openapi.json`.
+**Tệp:** `usage/public/{usage-evidence.api,usage-evidence.types}.ts`, `usage/usage-overview/usage-employee.repo.ts` (dùng lại điều kiện đọc), `dashboards/personal-data/{personal-data-facts.service,personal-data.service,personal-data.controller}.ts`, kiểu `PersonalDataPayload` và chú thích _the seven allow-listed personal-data sections_ (`personal-data-facts.service.ts:49`), `personal-data.service.spec.ts`, `personal-data.http-spec.ts`, `openapi.json`.
 
 **Tạo ra:** `UsageEvidenceApi.vendorUsageOf(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<PersonalVendorUsage[]>`, `PersonalVendorUsage = { applicationName: string; reportedUntil: BusinessDate; activeDates: BusinessDate[]; activeWindows: { from: BusinessDate; to: BusinessDate }[] }`.
 
@@ -168,7 +181,7 @@ Các bước:
 
 **Tệp:** `ai-assist/decision-analysis/analysis-term.policy.ts` và spec của nó.
 
-Nhánh `fix/d7-ai-tan-suat` từ `dev`, sau khi `feat/ai-90` đã vào `dev`.
+Nhánh `fix/d7-ai-tan-suat` từ `dev`. `feat/ai-90` đã vào `dev`, làm được ngay.
 
 - [ ] **Bước 1.** `VD-N14a`, `N14b` ở `analysis-term.policy.spec.ts`; đỏ ở các câu SPEC ghi _nay_ sai. Thêm phép nhận tần suất cạnh `vietnameseDate`, che bằng khoảng trắng như ngày tháng. Chấm lại bộ Phân tích đã lộ, không gọi AI: không ca nào xấu đi. MUT-N14. Commit.
 

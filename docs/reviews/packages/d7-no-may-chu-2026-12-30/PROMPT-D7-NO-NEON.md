@@ -1,13 +1,13 @@
-# PROMPT Đợt 7, gói 7C phần 1 — vá nợ máy chủ
+# PROMPT Đợt 7, gói 7C phần 1, bản Neon — vá nợ máy chủ
 
-**Mục tiêu:** đóng 16 việc nợ N1 → N13 và N15 → N17 trước buổi bảo vệ. Báo cáo tiết kiệm (R1) và việc AI (N14) ở prompt khác.
+**Mục tiêu:** đóng 12 việc nợ N1 → N7, N9, N13, N15 → N17 trước buổi bảo vệ. N8, N10, N11, N12 Bảo làm; báo cáo tiết kiệm (R1) và việc AI (N14) ở prompt khác.
 
-**Chỉ bắt đầu khi** điều phối báo lượt sửa R2 của Bảo và phần B của Neon đã gộp vào `int/d6`.
+**Chỉ bắt đầu khi** điều phối báo `dev` đã gộp vào `int/d6`. Kiểm: `git grep -n creditPaper origin/int/d6 -- src` có kết quả.
 
 **Đọc trước**, cùng thư mục với tệp này:
 
-1. `PLAN.md` bản 0.6: _Ràng buộc chung_, _Thứ tự_, các task được giao, _Chỗ dễ sai_.
-2. `SPEC.md` bản 0.6: luật, bảng VD và MUT của đúng các việc đó.
+1. `PLAN.md` bản 0.7: _Ràng buộc chung_, _Thứ tự_, các task được giao, _Chỗ dễ sai_.
+2. `SPEC.md` bản 0.7: luật, bảng VD và MUT của đúng các việc đó.
 3. README của các module sẽ sửa, `docs/rules/README.md` và quy tắc nó dẫn tới.
 
 Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `dev`: đọc bằng `git show origin/docs/d7-seed-plan:docs/reviews/packages/d7-no-may-chu-2026-12-30/PLAN.md`.
@@ -16,16 +16,15 @@ Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `de
 
 ## Việc
 
-Nhánh `fix/d7-no-may-chu` tách từ `origin/int/d6`. Thứ tự: **Task 1 → 2 → 3 → 8 → 11 → 12 → 4 → 5 → 9 → 6 → 7**. Tới hết 05/01/2027 chưa xong thì bỏ Task 6 rồi Task 7 và báo; không bỏ Task 1, 12.
+Nhánh `fix/d7-no-may-chu` tách từ `origin/int/d6`. Thứ tự: **Task 1 → 2 → 3 → 11 → 12 → 4 → 5 → 6**. **Không làm Task 7, 8, 9**: Bảo làm ở nhánh khác; thấy cần sửa tệp của ba task đó thì ghi GAP. Tới hết 05/01/2027 chưa xong thì bỏ Task 6 và báo; không bỏ Task 1, 12.
 
-Bốn chỗ dễ sai nhất:
+Ba chỗ dễ sai nhất:
 
 - **Task 1 xóa dữ liệu thật.** Sai điều kiện là mất số liệu của người khác hoặc đề nghị thu hồi nhầm. Viết đủ test trước khi viết lệnh xóa đầu tiên, nhất là `VD-N1c`, `VD-N1i`, `VD-N1j`, `VD-N1o`, `VD-N1p`.
 - **Xóa ngày dùng thì phải sửa cả chỗ đọc khoảng bao phủ**, nếu không màn hiện _có số liệu, 0 ngày dùng_ cho tháng đã xóa.
 - **Task 3 chỉ hạ chữ ở trường mã người**, không hạ cả thân yêu cầu: khóa bản quyền dạng UUID viết hoa sẽ hỏng.
-- **Task 8 theo đúng thứ tự khóa** đã ghi. Cần đổi thì GAP và dừng.
 
-Đẩy lên và chạy CI sau Task 1, sau Task 8, và ở cuối, để lỗi khóa và lỗi đọc số liệu lộ sớm.
+Đẩy lên và chạy CI sau Task 1, và ở cuối, để lỗi đọc số liệu lộ sớm.
 
 ## An toàn
 
@@ -33,11 +32,11 @@ Không migration, không đổi route cũ, không thêm biến môi trường. K
 
 ## Báo xong
 
-CI đủ và nightly xanh đúng SHA cuối ⟹ **báo điều phối review, chưa tự gộp**. Một tin gồm: SHA từng nhánh; run ID đúng SHA, đã xong; bảng từng Task, từng mã VD kèm test; đột biến kèm dòng đỏ thật; kỳ vọng cũ đã đổi kèm lý do; bảng GAP; phần chưa kiểm. Ghi vào `PROGRESS-D7-NO.md` cùng thư mục.
+CI đủ và nightly xanh đúng SHA cuối ⟹ **báo điều phối review, chưa tự gộp**. Một tin gồm: SHA từng nhánh; run ID đúng SHA, đã xong; bảng từng Task, từng mã VD kèm test; đột biến kèm dòng đỏ thật; kỳ vọng cũ đã đổi kèm lý do; bảng GAP; phần chưa kiểm. Ghi vào `PROGRESS-D7-NO-NEON.md` cùng thư mục.
 
 ## Luật cứng
 
-1. Làm đúng PLAN và SPEC; hai tệp khác nhau thì ghi GAP, SPEC thắng. Ghi `GAP-n` vào bảng GAP của `PROGRESS-D7-NO.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
+1. Làm đúng PLAN và SPEC; hai tệp khác nhau thì ghi GAP, SPEC thắng. Ghi `GAP-n` vào bảng GAP của `PROGRESS-D7-NO-NEON.md` (mục, tệp, việc thấy, đề xuất) trong **mọi** ca sau — bảng GAP ghi "Không có" mà gặp một trong các ca này là vi phạm:
    - (a) SPEC **chưa nói** ⟹ giữ hành vi hiện có, ghi GAP, làm tiếp.
    - (b) SPEC **đọc được hai nghĩa** (hai câu / hai bước cho kết quả khác nhau ở cùng một ca), theo mức rủi ro (D16-AF):
      - **Vùng thường** (chữ, hiển thị, validation, đọc / lọc dữ liệu): tự phân tích code + nghiệp vụ, chọn cách hiểu hợp lý nhất, làm tiếp; ghi GAP gồm cả hai cách hiểu, cách đã chọn và lý do. Điều phối duyệt khi review.

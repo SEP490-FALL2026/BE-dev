@@ -1,5 +1,7 @@
 # Review và đo bản T vòng 2 (`ara-prompt-v5t2`), 31/12/2026
 
+> **Owner chọn 31/12 (`D31-38`): nhận bản này làm bản cuối, không chỉnh thêm.**
+
 **Kết luận: mã đạt. Điểm đạt ở hai bộ chính, `tune-2/` thiếu đúng một mục so với SPEC mục 5.** Không câu nào ra kết luận ngược. Theo SPEC, vòng này là vòng chỉnh cuối: chưa đủ thì dừng và Owner chọn. Bộ kín `holdout-3/` **chưa mở**.
 
 | #   | Bước                  | Trạng thái | Bằng chứng                                                                                                                                                                       |
@@ -32,7 +34,7 @@
 | `tune-2/`                  | 28/29 | 28  | 23                 | **27**                                | **Thiếu 1** |
 | `tune/`, bỏ ba mục đã loại | 25/28 | 25  | chưa đo            | nhãn cũ **19**; nhãn dạng thật **25** | Xem mục 2   |
 
-- Sai chiều 0 và trích dẫn lỗi 0 ở mọi bộ. Recall từng loại, từng tầng ở `tune-3/`, `check-1/`: thấp nhất 17/19 (89 %).
+- Sai chiều 0 và trích dẫn lỗi 0 ở mọi bộ. Recall từng loại, từng tầng ở `tune-3/`, `check-1/`: thấp nhất 32/36 (89 %).
 - `check-1/` là bộ coder **không được xem**; prompt không trùng cụm năm từ nào với nó. Đây là con số đáng tin nhất.
 - `tune-3/` coder được xem khi chỉnh, nên 69/74 không nói gì về câu mới.
 - Bảy mục còn sai ở `tune-3/`, `check-1/`: AI trả lời đúng, máy chủ bỏ vì chưa chắc.

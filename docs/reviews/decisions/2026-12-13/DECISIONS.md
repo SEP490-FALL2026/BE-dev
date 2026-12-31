@@ -737,5 +737,11 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-35 | Nợ 77, phần còn hở: _Chuyển_ quỹ kho sang phòng chưa trừ lô khóa, khóa thay thế, chênh lệch hóa đơn của tháng đang chạy | **Làm**, trừ cả các khoản đã ghi nhận trong tháng. Bổ sung `D24-26`; gói 7D, S14 |
 | D31-36 | Nợ 101, phần còn hở: quyết thu hồi và trả ghế chưa tự chạy lại khi khóa chéo | **Làm**; gói 7D, S15 |
 | D31-37 | Nợ 92, ý (2) → (4): hóa đơn tổng 0 đồng không nộp được, giá OpenAI đã gồm VAT chưa, bộ hóa đơn thật | **Bỏ**, ghi là giới hạn đã chấp nhận |
+| D31-38 | AI Phân tích bản T vòng 2 (`673a948`): `tune-2/` 27/29, thiếu một mục; các bộ khác đủ, sai chiều 0 | **Nhận làm bản cuối**, không chỉnh thêm. Xong S5, S10 (7D Task 1) thì chấm `holdout-3/` một lần |
+| D31-39 | Rà soát quý 3/2026 của dữ liệu demo: mọi phòng đèn xanh nên không có gì để giải trình | **Phòng Kỹ thuật năm 2026 vượt số cơ sở khoảng 5 %**, vẫn trong dự phòng; đèn vàng, diễn đủ đóng quý, giải trình, ký |
+| D31-40 | Cờ `includesToolStatus` của thông báo theo dõi mẫu | **Tắt**; bộ dữ liệu thôi gửi trạng thái đăng nhập và hạn mức; câu 17:00 thêm _khi bạn bật tự gửi_ |
+| D31-41 | Nợ 14: hóa đơn mua thêm ghế không có số dự kiến khi thuê bao thiếu cả ngày gia hạn lẫn ngày kết thúc, nên cả hóa đơn thành chênh lệch kho | **Làm**, vào S9 của gói 7D: lấy ngày bắt đầu làm mốc |
+| D31-42 | Nợ 110b: người nộp hóa đơn đã nghỉ vẫn là người duy nhất nhận thông báo | **Làm**, S16 của gói 7D: báo IT phụ trách phòng |
+| D31-43 | Nút IT mở thu hồi quyền hết hạn chưa tự chạy lại khi khóa chéo | **Làm**, vào S15 của gói 7D |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

@@ -2,12 +2,12 @@
 
 **Mục tiêu:** nạp dữ liệu demo ở 02/01, 08/01 (ngày bảo vệ) và 31/01/2027 đều ra mã 0, nạp lại ra mã 2; bảng dữ liệu demo đúng với DB; số khớp giữa các màn.
 
-**Chỉ bắt đầu khi** điều phối báo `fix/d6-bao-r2` đã gộp vào `int/d6-dev`.
+**Chỉ bắt đầu khi** điều phối báo `dev` đã gộp vào `int/d6`.
 
 **Đọc trước**, cùng thư mục với tệp này:
 
-1. `PLAN-SEED.md` bản 0.9: mục _Thứ tự_, _Ràng buộc chung_, Task 0 → 6 (có Task 4b) và Task 1.
-2. `SPEC.md` bản 1.1: phần A trừ A3 và A15, bảng VD-7A và MUT-7A.
+1. `PLAN-SEED.md` bản 0.10: mục _Thứ tự_, _Ràng buộc chung_, Task 0 → 6 (có Task 4b) và Task 1.
+2. `SPEC.md` bản 1.2: phần A trừ A3 và A15, bảng VD-7A và MUT-7A.
 3. `docs/guides/seed.md`, `src/cli/seed/fixture/shared-demo-v5/DEMO-DATA-MAP.md`.
 
 Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `dev`: đọc bằng `git show origin/docs/d7-seed-plan:<đường dẫn>`.
@@ -16,11 +16,11 @@ Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `de
 
 ## Việc
 
-Nhánh `fix/d7-seed` tách từ `origin/int/d6-dev`. Làm theo thứ tự **Task 0 → 2 → 3 → 4 → 4b → 5 → 6 → 1**. Không làm Task 7 → 10: chặng 2 có prompt riêng, làm sau khi chặng 1 đã gộp.
+Nhánh `fix/d7-seed` tách từ `origin/int/d6`. Làm theo thứ tự **Task 0 → 2 → 3 → 4 → 4b → 5 → 6 → 1**. Không làm Task 7 → 10: chặng 2 có prompt riêng, làm sau khi chặng 1 đã gộp.
 
 - **Task 0 làm trước mọi thứ** và đẩy lên GitHub ngay. Chỗ đỏ ngoài bốn phép đo đã biết của Task 2 thì báo điều phối cùng ngày, không đợi cuối gói.
 - Task 5 so số giữa các màn. Đỏ là **lỗi sản phẩm**: ghi GAP kèm hai số và route, báo ngay; không sửa kỳ vọng, không sửa dữ liệu cho khớp.
-- **Task 4b** có hai đoạn chữ của thông báo quyền riêng tư: dán đúng nguyên văn SPEC A12, không tự viết lại. Bước 4 của task này chờ điều phối báo.
+- **Task 4b** có hai đoạn chữ của thông báo quyền riêng tư: dán đúng nguyên văn SPEC A12, không tự viết lại.
 - Task 1 chỉ có tác dụng khi nạp từ tháng 2. Tới 04/01/2027 chưa xong thì bỏ Task 1 và ghi vào PROGRESS.
 
 ## An toàn

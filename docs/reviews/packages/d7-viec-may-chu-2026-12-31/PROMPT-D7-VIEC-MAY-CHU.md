@@ -1,11 +1,11 @@
-# PROMPT Đợt 7, gói 7D — 15 việc máy chủ
+# PROMPT Đợt 7, gói 7D — 16 việc máy chủ
 
-**Mục tiêu:** đóng 15 việc S1 → S15 trước buổi bảo vệ. Gửi cùng gói vá nợ 7C; hai gói ở hai nhánh khác nhau.
+**Mục tiêu:** đóng 16 việc S1 → S15 trước buổi bảo vệ. Gửi cùng gói vá nợ 7C; hai gói ở hai nhánh khác nhau.
 
 **Đọc trước**, cùng thư mục với tệp này:
 
-1. `PLAN.md` bản 0.4: _Ràng buộc chung_, _Thứ tự_, các task được giao, _Chỗ dễ sai_.
-2. `SPEC.md` bản 0.4: luật, bảng VD và MUT của đúng các việc đó.
+1. `PLAN.md` bản 0.5: _Ràng buộc chung_, _Thứ tự_, các task được giao, _Chỗ dễ sai_.
+2. `SPEC.md` bản 0.5: luật, bảng VD và MUT của đúng các việc đó.
 3. README của các module sẽ sửa, `docs/rules/README.md` và quy tắc nó dẫn tới.
 
 Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `dev`: đọc bằng `git show origin/docs/d7-seed-plan:docs/reviews/packages/d7-viec-may-chu-2026-12-31/PLAN.md`.
@@ -14,10 +14,10 @@ Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `de
 
 ## Việc
 
-| Nhánh                 | Task                                              | Tách từ         | Bắt đầu khi                                                  |
-| --------------------- | ------------------------------------------------- | --------------- | ------------------------------------------------------------ |
-| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C                        | `origin/dev`    | Ngay                                                         |
-| `fix/d7-viec-may-chu` | 2 → 3 → 4 → 5 → 12 → 6 → 11 → 13 → 7 → 10 → 8 → 9 | `origin/int/d6` | Điều phối báo R2 đạt review **và** `dev` đã gộp vào `int/d6` |
+| Nhánh                 | Task                                                   | Tách từ         | Bắt đầu khi                                                  |
+| --------------------- | ------------------------------------------------------ | --------------- | ------------------------------------------------------------ |
+| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C                             | `origin/dev`    | Ngay                                                         |
+| `fix/d7-viec-may-chu` | 2 → 3 → 4 → 14 → 5 → 12 → 6 → 11 → 13 → 7 → 10 → 8 → 9 | `origin/int/d6` | Điều phối báo R2 đạt review **và** `dev` đã gộp vào `int/d6` |
 
 Bốn chỗ dễ sai nhất:
 
