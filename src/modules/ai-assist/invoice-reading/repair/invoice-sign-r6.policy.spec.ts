@@ -109,6 +109,12 @@ describe('invoice INV-90 rule 5 R6 credit paper printed with plain numbers (VD-5
     expectNotFilled(usd((n) => `(${n} USD)`, 'CREDIT NOTE', ['Original invoice: 30.00 60.00 6.00 66.00']));
   });
 
+  it('VD-5aq leaves a credit note with a negative total to the existing rule', () => {
+    const result = usd((n) => `(${n})`, 'CREDIT NOTE');
+    expect(totals(result)).toEqual(['-60', '-6', '-66']);
+    expect(result.creditPaper).toBeUndefined();
+  });
+
   it('VD-5aq uses the subtotal when the total is missing', () => {
     const result = read(
       ['CREDIT NOTE', 'Currency: USD', 'Seat 2 30.00 60.00', 'Subtotal 60.00', 'Tax 6.00'],
