@@ -721,5 +721,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-19 | 7C, N1: dùng lần cuối trước mốc 6 tháng, ngày đó đã xóa | Ghi **_không dùng trong 6 tháng gần nhất_**, không ghi _chưa từng dùng_ |
 | D31-20 | 7C, R1: _có thể tiết kiệm_ có tính bậc _theo dõi_ không | **Không**, chỉ tính bậc _xem xét_ và _nên thu hồi_ |
 | D31-21 | 7C, N8: việc rà kho của thuê bao đã đổi người phụ trách từ trước | Chuyển cho **người đang phụ trách** thuê bao |
+| D31-22 | Buổi bảo vệ chạy AI thật hay giả lập (seed luôn để `AI_PROVIDER_MODE=SIMULATED`, lộ trình thiếu bước đổi) | **Luôn AI thật.** Nạp seed xong phải đổi sang `MODEL` và gọi thử từng tính năng trước khi tập demo |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
