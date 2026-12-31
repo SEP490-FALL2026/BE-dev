@@ -165,7 +165,12 @@ describe('one-step renewal decisions with emergency occupancy', () => {
     },
   );
 
-  async function twoLines({ withHolder = false, late = false, vendorMinimum = null as number | null } = {}) {
+  async function twoLines({
+    withHolder = false,
+    late = false,
+    vendorMinimum = null as number | null,
+    lateHolder = false,
+  } = {}) {
     pretendBusinessToday(h.ctx.app, late ? '2027-12-27' : '2027-12-05');
     const { subscriptionId, workspaceId, vendorId, world, lineId } = await emergencySeatFixture(h.ctx.sql, {
       rights: 0,
@@ -183,8 +188,9 @@ describe('one-step renewal decisions with emergency occupancy', () => {
     ]);
     const premium = await world.plan(vendorId, 'Team Premium');
     const premiumLine = await world.line(subscriptionId, workspaceId, premium, { ledgerOpenedOn: JAN_01 });
-    await world.adjust(premiumLine, JAN_01, late ? 1 : 2);
-    if (withHolder) await world.seat(subscriptionId, premium, await world.person('PREMIUM-HOLDER'), JAN_01);
+    const holderDay = lateHolder ? '2027-12-26' : JAN_01;
+    await world.adjust(premiumLine, holderDay, late ? 1 : 2, lateHolder ? 'TOP_UP' : undefined);
+    if (withHolder) await world.seat(subscriptionId, premium, await world.person('PREMIUM-HOLDER'), holderDay);
     return { subscriptionId, lineId, premiumLine };
   }
 
@@ -229,6 +235,15 @@ describe('one-step renewal decisions with emergency occupancy', () => {
 
     expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.REDUCTION_AFTER_DEADLINE');
     expect(h.detailsOf(response).lines).toEqual([{ subscriptionLineId: premiumLine, minimum: 1 }]);
+    expect((await cancellationRows(subscriptionId)).rows).toEqual([]);
+  });
+
+  it('VD-R3 refuses late cancellation of both lines when a holder took a seat after the deadline', async () => {
+    const { subscriptionId, premiumLine } = await twoLines({ withHolder: true, late: true, lateHolder: true });
+    const response = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
+
+    expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
+    expect(h.detailsOf(response).lines).toEqual([{ subscriptionLineId: premiumLine, need: 1 }]);
     expect((await cancellationRows(subscriptionId)).rows).toEqual([]);
   });
 
