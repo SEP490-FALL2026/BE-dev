@@ -195,6 +195,22 @@ describe('the proposals to add to the list of software of a department (e2e, no 
         reason: 'Need Miro',
       },
     ],
+    [
+      'softwareName whose normalized searchKey exceeds 200 characters',
+      {
+        kind: 'NEW_APPLICATION',
+        softwareName: '가'.repeat(101),
+        homepageUrl: 'https://miro.com',
+        vendorName: 'Miro',
+        purpose: 'Whiteboarding',
+        expectedUsers: 10,
+        dataClass: 'INTERNAL',
+        needsSso: true,
+        alternativesConsidered: 'None',
+        internalSoftware: false,
+        reason: 'Need Miro',
+      },
+    ],
   ])('turns away NEW_APPLICATION proposal with %s, 422', async (_name, body) => {
     const response = await request(app.getHttpServer())
       .post(PROPOSALS)
