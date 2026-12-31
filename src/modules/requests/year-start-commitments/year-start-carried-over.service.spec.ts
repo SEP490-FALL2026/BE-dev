@@ -43,6 +43,7 @@ function setup(input: {
     businessToday: jest.fn().mockResolvedValue('2026-11-15'),
   };
   const runner = { run: jest.fn((work: (inner: unknown) => Promise<unknown>) => work(tx)) };
+  const settled = { holdsForYear: jest.fn().mockResolvedValue([]) };
   const rowsService = {
     rowsOf: jest.fn(
       async (
@@ -77,12 +78,34 @@ function setup(input: {
     batches as never,
     organization as never,
     rowsService as never,
-    { holdsForYear: jest.fn().mockResolvedValue([]) } as never,
-    { revokedGrantBeneficiaries: jest.fn().mockResolvedValue([]) } as never,
+    settled as never,
+    { endedGrantBeneficiaries: jest.fn().mockResolvedValue([]) } as never,
+    { appliedFrom: jest.fn().mockResolvedValue([]) } as never,
   );
 
-  return { service, repo, batches, organization, runner, rowsService };
+  return { service, repo, batches, organization, runner, rowsService, settled };
 }
+
+describe('persisted late grant carries by beneficiary line state', () => {
+  it.each([
+    ['APPROVED', true],
+    ['EXECUTING', true],
+    ['AWAITING_IT_CLOSE', true],
+    ['COMPLETED', true],
+    ['FAILED', false],
+    ['CANCELLED', false],
+    ['WITHDRAWN', false],
+  ] as const)('includes a %s line only while the commitment is held (%s)', async (lineState, visible) => {
+    const { service, settled } = setup({ batches: [], judged: [] });
+    settled.holdsForYear.mockResolvedValue([
+      { requestId: 'r-1', employeeId: 'e-1', extraMonths: 2, monthlyMinor: 300_000n, grantedOn: null, lineState },
+    ]);
+
+    const items = await service.lateGrantCarriesOf(2027, tx as never);
+
+    expect(items.map(({ employeeId }) => employeeId)).toEqual(visible ? ['e-1'] : []);
+  });
+});
 
 describe('YearStartCarriedOverService (QĐ-111ac: what the Cost Centers carry into the year, a dry run of the pass of 01/01)', () => {
   it('QĐ-111ac: reads the requests batch by batch until none is left, judges each as the pass of the year that begins does, and adds what each Cost Center asked about would hold', async () => {

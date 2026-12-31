@@ -7,10 +7,11 @@ import { SeatReleaseService } from '../../../src/modules/requests/grant/seat-rel
 import { YearStartCatchUpListener } from '../../../src/modules/requests/grant/year-start-catch-up.listener';
 import { YearStartCommitmentsService } from '../../../src/modules/requests/year-start-commitments/year-start-commitments.service';
 import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
+import { BudgetHarness } from '../../support/budget-harness';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { waitForLockWaiters } from '../../support/lock-wait';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { Department, Person, RequestHarness } from '../../support/request-harness';
+import { Department, Person } from '../../support/request-harness';
 
 interface SwitchYearStartFixture {
   planCollab: string;
@@ -25,7 +26,7 @@ interface SwitchYearStartFixture {
 }
 
 describe('year-start commitments catch-up for completed in-place plan switches (SPEC-S 2.0 §5.10)', () => {
-  const h = new RequestHarness();
+  const h = new BudgetHarness();
   let dept: Department;
   let head: Person;
   let seq = 0;
@@ -60,7 +61,12 @@ describe('year-start commitments catch-up for completed in-place plan switches (
       purpose: 'PROVISIONING_EVIDENCE',
     });
 
-  async function makeFixture(reqAId = randomUUID()): Promise<SwitchYearStartFixture> {
+  async function makeFixture(reqAId = randomUUID(), lateGrant = false): Promise<SwitchYearStartFixture> {
+    const originalPrice = lateGrant ? 300_000 : 310_000;
+    const originalMonths = lateGrant ? 3 : 7;
+    const originalStart = lateGrant ? '2026-11-01' : '2026-12-01';
+    const originalGrant = lateGrant ? '2026-12-10' : '2026-12-01';
+    const originalEnd = lateGrant ? '2027-03-09' : '2027-06-30';
     const appId = await declareApplication(h.ctx, h.it1.accessToken, {
       name: h.unique('FigmaYS'),
       kind: 'SAAS',
@@ -88,7 +94,7 @@ describe('year-start commitments catch-up for completed in-place plan switches (
           startDate: '2026-07-01',
           endDate: '2027-06-30',
           lines: [
-            { planId: planCollab, monthlyUnitPrice: { amount: '310000', currency: 'VND' }, quantity: 2 },
+            { planId: planCollab, monthlyUnitPrice: { amount: String(originalPrice), currency: 'VND' }, quantity: 2 },
             { planId: planFull, monthlyUnitPrice: { amount: '620000', currency: 'VND' }, quantity: 2 },
           ],
         })
@@ -105,9 +111,23 @@ describe('year-start commitments catch-up for completed in-place plan switches (
       `INSERT INTO access_requests (id, organization_id, type, branch, state, plan_id, requester_employee_id, department_id, cost_center_id,
         business_reason, term_months, policy, created_by_app_user_id, submitted_at, pricing_status, price_kind, budget_year, amount_months,
         amount_minor, next_year_amount_minor, amount_currency, unit_price_minor, monthly_price_minor, billing_cycle)
-       VALUES ($1, $2, 'GRANT', 'PAID_IN_CATALOG', 'COMPLETED', $3, $4, $5, $6, 'Collab seat', 7, '{"version":1}'::jsonb, $7,
-        '2026-12-01T00:00:00Z', 'PRICED', 'RECURRING', 2026, 1, 310000, 1860000, 'VND', 310000, 310000, 'MONTHLY')`,
-      [reqAId, h.seed.organizationId, planCollab, holder.employeeId, dept.id, dept.unitId, h.it1.appUserId],
+       VALUES ($1, $2, 'GRANT', 'PAID_IN_CATALOG', 'COMPLETED', $3, $4, $5, $6, 'Collab seat', $8, '{"version":1}'::jsonb, $7,
+        $9::date, 'PRICED', 'RECURRING', 2026, $10, $11, $12, 'VND', $13, $13, 'MONTHLY')`,
+      [
+        reqAId,
+        h.seed.organizationId,
+        planCollab,
+        holder.employeeId,
+        dept.id,
+        dept.unitId,
+        h.it1.appUserId,
+        originalMonths,
+        originalStart,
+        lateGrant ? 2 : 1,
+        originalPrice * (lateGrant ? 2 : 1),
+        originalPrice * (lateGrant ? 1 : 6),
+        originalPrice,
+      ],
     );
     await h.ctx.sql.query(
       `INSERT INTO access_request_beneficiaries (request_id, employee_id, position) VALUES ($1, $2, 1)`,
@@ -116,8 +136,18 @@ describe('year-start commitments catch-up for completed in-place plan switches (
     await h.ctx.sql.query(
       `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
         normalized_account_identifier, valid_from, valid_from_basis, granted_on, expected_end_date, created_by_app_user_id)
-       VALUES ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, $6, lower($6), '2026-12-01', 'ACTUAL', '2026-12-01', '2027-06-30'::date, $7)`,
-      [asgLId, h.seed.organizationId, planCollab, subId, holder.employeeId, account, h.it1.appUserId],
+       VALUES ($1, $2, 'PERSONAL', 'REQUEST', $3, $4, $5, $6, lower($6), $8, 'ACTUAL', $8, $9, $7)`,
+      [
+        asgLId,
+        h.seed.organizationId,
+        planCollab,
+        subId,
+        holder.employeeId,
+        account,
+        h.it1.appUserId,
+        originalGrant,
+        originalEnd,
+      ],
     );
     await h.ctx.sql.query(
       `INSERT INTO provisioning_tasks (id, organization_id, assignment_id, kind, channel, status, request_id, max_attempts,
@@ -170,6 +200,30 @@ describe('year-start commitments catch-up for completed in-place plan switches (
 
   const runYearStart = (now = new Date('2027-01-05T01:00:00Z')) =>
     h.ctx.app.get(YearStartCommitmentsService, { strict: false }).run(now);
+
+  it('VD-R1c removes the old request from late grant carries after an in-place switch', async () => {
+    await h.openedCycle(2027);
+    setDay('2026-12-30');
+    const f = await makeFixture(undefined, true);
+    const carriesOfOriginal = async () => {
+      const response = await request(h.server())
+        .get(`/api/v1/budget-cycles/2027/carried-over?costCenterId=${dept.unitId}`)
+        .set(h.as(h.finance))
+        .expect(200);
+      return h
+        .dataOf<{ lateGrantCarries: { requestId: string }[] }>(response)
+        .lateGrantCarries.filter(({ requestId }) => requestId === f.reqAId);
+    };
+    setDay('2027-01-01');
+    expect((await runYearStart(new Date('2027-01-01T03:00:00Z'))).status).toBe('COMPLETED');
+    expect(await carriesOfOriginal()).toHaveLength(1);
+
+    setDay('2027-01-15');
+    const taskId = h.dataOf<{ task: { id: string } }>(await openGrant(f.reqBId, f.subId).expect(201)).task.id;
+    await completeGrant(taskId);
+
+    expect(await carriesOfOriginal()).toEqual([]);
+  });
 
   it('VD-F9e locks the three covered requests together before applying the switch and independent revocation', async () => {
     const r1 = '00000000-0000-4000-8000-000000000001';
