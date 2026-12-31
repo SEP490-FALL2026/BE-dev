@@ -725,5 +725,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-23 | Gọi AI thật để đo hai ứng viên Phân tích v5 | **Cho phép**, nhiều nhất khoảng 1.260 lần, trên app Modal tạm. Giữ 12 USD cho hôm demo; tới 15 USD thì dừng, hỏi Owner |
 | D31-24 | Tới 05/01/2027 Phân tích chưa đạt 90 % (sửa `D21-5`, `D29-15`) | **Vẫn đưa bản tốt nhất lên.** Ngưỡng 90 % không còn chặn deploy vì Phân tích; AI chỉ gợi ý, người duyệt vẫn quyết |
 | D31-25 | E2: bỏ bốn giá trị cũ khỏi mã và database (`QUARTERLY`, `PERPETUAL`, `K3`, `STALE`), thay phần E2 của `D30-26` | **Bỏ, không làm.** Sửa 152 tệp mã sát ngày bảo vệ mà người dùng không thấy khác; giá trị cũ để nguyên, không ai chọn được |
+| D31-26 | Việc máy chủ rà ra ngày 31/12, chọn việc làm trước bảo vệ | **Làm 14 việc:** Finance sửa thuế khi ký; màn đối chiếu xét dấu hiệu hoàn tiền; cờ hóa đơn sau khi hủy thuê bao; không đếm phòng đã có ngân sách; câu _ngoài Canva_; trần 20 % khi trình tách lần; thuế điền gấp đôi; đọc lại hóa đơn khi bản cũ rỗng; hóa đơn kỳ cũ so theo giá của kỳ đó; câu _ghế đã bị thu hồi_; dòng mua ghế giữa kỳ; sửa ngày vào làm đã qua; hạn trong thông báo đổi gói; chữ của thông báo theo dõi mẫu. Các việc còn lại trong bảng: **bỏ** |
+| D31-27 | Thêm vào dữ liệu demo (7A) | Kiểm dấu tiếng Việt trên PDF hóa đơn mẫu; một hóa đơn khác tên hãng; thử trước _đóng quý, giải trình, ký_; hướng dẫn nạp đủ bốn hộp thư |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
