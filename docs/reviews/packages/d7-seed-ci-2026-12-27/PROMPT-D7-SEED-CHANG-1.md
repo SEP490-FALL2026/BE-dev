@@ -6,7 +6,7 @@
 
 **Đọc trước**, cùng thư mục với tệp này:
 
-1. `PLAN-SEED.md` bản 0.6: mục _Thứ tự_, _Ràng buộc chung_, Task 0 → 6 và Task 1.
+1. `PLAN-SEED.md` bản 0.8: mục _Thứ tự_, _Ràng buộc chung_, Task 0 → 6 và Task 1.
 2. `SPEC.md` bản 1.0: phần A trừ A3, bảng VD-7A và MUT-7A.
 3. `docs/guides/seed.md`, `src/cli/seed/fixture/shared-demo-v5/DEMO-DATA-MAP.md`.
 
@@ -16,7 +16,7 @@ Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `de
 
 ## Việc
 
-Nhánh `fix/d7-seed` tách từ `origin/int/d6-dev`. Làm theo thứ tự **Task 0 → 2 → 3 → 4 → 5 → 6 → 1**. Không làm Task 7, 8, 9: chặng 2 chưa được duyệt.
+Nhánh `fix/d7-seed` tách từ `origin/int/d6-dev`. Làm theo thứ tự **Task 0 → 2 → 3 → 4 → 5 → 6 → 1**. Không làm Task 7, 8, 9: chặng 2 có prompt riêng, làm sau khi chặng 1 đã gộp.
 
 - **Task 0 làm trước mọi thứ** và đẩy lên GitHub ngay. Chỗ đỏ ngoài bốn phép đo đã biết của Task 2 thì báo điều phối cùng ngày, không đợi cuối gói.
 - Task 5 so số giữa các màn. Đỏ là **lỗi sản phẩm**: ghi GAP kèm hai số và route, báo ngay; không sửa kỳ vọng, không sửa dữ liệu cho khớp.

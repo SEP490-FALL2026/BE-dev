@@ -705,5 +705,21 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-3 | AI hóa đơn: khi nào coi **cả hóa đơn** in trong ngoặc là số âm (sửa `D29-15` phần luật 5, ngoại lệ của `D24-36`) | **Chỉ khi hóa đơn ghi rõ là hoàn tiền** (_Credit note_, _Credit memo_, _Refund_, _Hoàn tiền_, _Hoàn trả_, _Hoàn phí_, _Điều chỉnh giảm_). Không ghi thì để trống, người nhập tự gõ. Bỏ cách đoán bằng so các con số |
 | D31-4 | Rà việc bị quên: tài liệu từ tháng 11 trở về trước (82 lô) | **Bỏ**, chỉ đọc hết nhóm quan trọng (`coordinator`, quyết định, sổ nợ, audit, gói tháng 12) |
 | D31-5 | Code do subagent viết (Sonnet, Opus) | Review kỹ như code của Neon, Bảo: đủ 16 dòng, đột biến tự chạy, phản biện độc lập khi chạm tiền, quyền, dữ liệu cá nhân |
+| D31-6 | Duyệt thiết kế ba gói Đợt 7 (7A chặng 2, 7B, 7C) | **Duyệt**, chạy EGM |
+| D31-7 | 7B: PR chỉ sửa tài liệu | Như nay: chỉ chạy `quality`, HTTP, E2E, không chạy trọn bộ |
+| D31-8 | 7B: test trọn năm luồng và test đầu-cuối | **Đưa cả hai vào mọi PR**, chạy song song |
+| D31-9 | 7B: bốn luồng chạy thật không ổn định | Coder dừng, báo số đo; không tự hạ |
+| D31-10 | 7C, N13: lịch sử Request thiếu lý do từ chối chi | **Sửa** |
+| D31-11 | 7C, N14: AI đọc tần suất thành thời hạn | **Sửa**, dùng danh sách từ ngắn chỉ sự lặp lại (ngoại lệ thứ hai của `D24-36`) |
+| D31-12 | 7C, N15: kỳ gia hạn còn nháp làm số liệu nền bỏ sót | **Sửa** |
+| D31-13 | AI hóa đơn: giấy hoàn tiền in số trơn (không ngoặc, không dấu trừ) đang tự điền số dương | **Không tự điền.** Có _Credit note_, _Credit memo_ hoặc _Điều chỉnh giảm_ mà tổng dương thì ô tiền để trống, lý do `CREDIT_NOTE`, IT tự nhập. Chỉ ba chữ này; _Refund_, _Hoàn tiền_ hay gặp ở chân trang nên không tính |
+| D31-14 | AI hóa đơn: AI tự trả số âm cho hóa đơn không có chữ hoàn tiền | **Không sửa** (chỉ hiển thị, không tự điền, chưa gặp trong 95 mẫu). Ghi vào giới hạn đã chấp nhận |
+| D31-15 | 7B: test năm luồng đỏ ở `main` | **Chặn phát hành**: thêm `flows` vào `deploy.needs` |
+| D31-16 | Nợ 104, ý còn sót: mã dòng và tên phần mềm trong tệp ngân sách không khớp | **Thêm cảnh báo**, không chặn; làm trong 7C |
+| D31-17 | Nợ 45, `QĐ-155p`: tệp _dữ liệu của tôi_ thiếu số liệu dùng do hãng báo | **Thêm vào tệp**; làm trong 7C cùng N1 |
+| D31-18 | Nợ 57, `QĐ-131m`: đề nghị tạm dừng của người nghỉ dài bị ghi nghỉ việc | **Giữ mã**: đóng khi hồ sơ sang _đã nghỉ_. Sửa chữ ở `Docs` |
+| D31-19 | 7C, N1: dùng lần cuối trước mốc 6 tháng, ngày đó đã xóa | Ghi **_không dùng trong 6 tháng gần nhất_**, không ghi _chưa từng dùng_ |
+| D31-20 | 7C, R1: _có thể tiết kiệm_ có tính bậc _theo dõi_ không | **Không**, chỉ tính bậc _xem xét_ và _nên thu hồi_ |
+| D31-21 | 7C, N8: việc rà kho của thuê bao đã đổi người phụ trách từ trước | Chuyển cho **người đang phụ trách** thuê bao |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

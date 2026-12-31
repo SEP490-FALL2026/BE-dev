@@ -41,3 +41,15 @@ Opus `medium` ([03](03-readiness-0.8-opus-2026-12-30.md)). Phiên chính kiểm 
 | N-1 → N-12              | Nhận                                                                    |
 
 Còn: kiểm lại Task 7 → 9 một lượt trước khi giao chặng 2.
+
+## 31/12/2026: phần B (CI) và chặng 2 của phần A
+
+Phiên chính kiểm từng điểm Critical và Required trên mã trước khi sửa.
+
+| Lượt | Kết quả | Xử lý |
+| --- | --- | --- |
+| [04](04-ci-main-0.2-codex-astra-2026-12-31.md): PLAN-CI 0.2, ba vai chính, Codex astra | Chưa đạt | Sửa thành 0.3 |
+| [05](05-ci-light-readiness-0.3-opus-2026-12-31.md): PLAN-CI 0.3, bốn vai nhẹ và readiness, Opus | 1 Critical, 11 Required | Sửa thành 0.4; Owner chọn `D31-15` |
+| [07](07-ci-readiness-0.4-opus-2026-12-31.md): PLAN-CI 0.4, readiness, Opus | 0 Critical, 7 Required, đều sửa bằng chữ | Sửa thành 0.5. Phiên chính tự đối chiếu bảy chỗ với `ci.yml`, `nightly.yml`; không chạy lượt thứ tư. **Giao được**: [PROMPT-D7-CI.md](../PROMPT-D7-CI.md) |
+| [06](06-seed-chang-2-readiness-opus-2026-12-31.md): PLAN-SEED 0.6, chặng 2, Opus | 4 Required | Sửa thành 0.7 |
+| [08](08-seed-chang-2-xac-nhan-opus-2026-12-31.md): PLAN-SEED 0.7, xác nhận, Opus | **Đạt**, 3 Nit | Nhận cả ba, bản 0.8. Giao sau khi chặng 1 đã gộp |

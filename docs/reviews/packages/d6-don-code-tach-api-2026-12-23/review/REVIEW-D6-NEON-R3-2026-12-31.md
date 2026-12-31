@@ -6,7 +6,7 @@ Lượt R2 (Neon) chưa đạt ở AI và Tool. Owner giao ba subagent Sonnet 5.
 
 | Phần | Nhánh, SHA | Base của lượt sửa | Kết luận |
 | --- | --- | --- | --- |
-| A. AI hóa đơn | `feat/ai-90` `23389b138` (R5) | `7b6b3f631` | _Đang chờ dòng 11, 12_ |
+| A. AI hóa đơn | `feat/ai-90` `8512a0ac9` (R5) | `7b6b3f631` | _Đang chờ dòng 11, 12_ |
 | B. Tên hãng (H2) | `fix/d6-h2-r2` `a6a57f7e9` (R4) | `9ebd1a0d4` | Mã và test **đạt**; gộp khi dòng 11 xanh |
 | C. Tool 1.5.18 | `feat/d6-tool-local-data` `265e091` (mã `edba56b41`), chỉ trên máy | `63aee71` | **Đạt.** Một việc nên làm, không chặn (O-C1) |
 
@@ -23,13 +23,13 @@ Lượt R2 (Neon) chưa đạt ở AI và Tool. Owner giao ba subagent Sonnet 5.
 | 7 | Migration, trigger | [-] không có | [-] không có | [-] không có |
 | 8 | Nối vào chạy thật | [x] `mapInvoice` ⟵ `completedReading` ⟵ dịch vụ đọc hóa đơn | [x] hook gọi từ hai controller, kiểm ở R2 | [x] gọi từ `_handle_tool_purge_action` và `_select_agents` |
 | 9 | Bảo mật, quyền | [x] lỗi treo máy chủ (PDF của người ngoài) đã hết: 98 giây còn dưới 0,6 giây | [x] không route mới | [x] báo cáo có email không còn sót khi tắt app lúc đóng bộ nhận |
-| 10 | ≥ 5 đột biến tự chạy | [x] 12 trên bản cuối: 11 đỏ, một sống (K4, xem dưới) | [x] 7 đuôi pháp nhân đều đỏ; 8 integration đều đỏ ở R2 | [x] Trên 1.5.18: điều phối 6 (năm đỏ, Z6 sống), Opus 9 (bảy đỏ; P6 gần tương đương, P8 sống). Điều phối chạy lại 29 ca tắt app: đỏ đúng hai ca khe đã chấp nhận |
+| 10 | ≥ 5 đột biến tự chạy | [x] 12 trên bản cuối, đỏ cả 12 | [x] 7 đuôi pháp nhân đều đỏ; 8 integration đều đỏ ở R2 | [x] Trên 1.5.18: điều phối 6 (năm đỏ, Z6 sống), Opus 9 (bảy đỏ; P6 gần tương đương, P8 sống). Điều phối chạy lại 29 ca tắt app: đỏ đúng hai ca khe đã chấp nhận |
 | 11 | CI, nightly đúng SHA | [ ] CI `52815089892`, nightly `52815096317` ở `9850469ee`: đỏ đúng bốn tệp chỉ hỏng ngày 31/12. Bản R5 chưa chạy | [ ] CI `52812468178`, nightly `52812476742` ở `99ff88aba`: đỏ đúng ba tệp chỉ hỏng ngày 31/12 (`commitment-release-ledger-rule`, `budget-review-explanation`, `year-start-commitments`). Chạy lại sau 00:20 ngày 01/01 | [-] repo không có CI. Trọn bộ 188 module, 2.081 ca: 3 đỏ đều do khung chạy (một của desktop ẩn, hai của `iso.py`; chạy thường thì 4/4 xanh). 22/22 test EXE xanh |
 | 12 | Phản biện | [ ] Opus soi R2, R3, R4; R5 còn chờ Codex | [x] Opus soi R3 (báo cáo R3, phần B); điều phối tự phản biện R4 | [x] Opus soi R5 và soi lại 1.5.18: [báo cáo R3](../../ai-hoa-don-90-2026-12-29/review/REVIEW-SONNET-R3-OPUS-2026-12-31.md) phần C; tự phản biện R6 |
 | 13 | Tra mã đúng SHA | [x] `git show`, `git grep` | [x] | [x] |
 | 14 | Lưu báo cáo nguyên văn | [x] | [x] | [x] |
 | 15 | Trung thực | [x] mục _Chưa làm_ | [x] | [x] |
-| 16 | Sau merge | [-] chưa vào `dev` | [-] chưa gộp | [-] Owner gộp |
+| 16 | Sau merge | [-] chưa vào `dev` | [-] chưa gộp | [x] PR #7 vào `main` của repo Tool, `7468369` (Owner cho phép 31/12); nội dung `main` trùng `265e091` |
 
 ## A. AI hóa đơn
 
@@ -51,8 +51,8 @@ Lượt R2 (Neon) chưa đạt ở AI và Tool. Owner giao ba subagent Sonnet 5.
 | Văn bản 12.000 ký tự | chậm nhất 546 mili giây |
 | 95 hóa đơn mẫu | 5 hóa đơn hoàn tiền đều có chữ hoàn tiền; 90 hóa đơn kia không có |
 | Kiểm kiểu, ESLint, Prettier, dependency-cruiser, gate `module-layout` | sạch; 43/43 |
-| Unit `ai-assist` | 1.867/1.867 |
-| 12 đột biến riêng | 11 đỏ. Sống K4: thiếu ca _hai dòng giảm, một dòng in không sạch_; mã đúng, cần thêm test |
+| Unit `ai-assist` | 1.869/1.869 ở `8512a0ac9` |
+| 12 đột biến riêng | đỏ cả 12. K4 từng sống; `8512a0ac9` thêm hai ca _hai dòng giảm, một dòng in không sạch_, chạy lại đỏ 2 |
 
 **GAP R5-1 → R5-9:** duyệt. R5-1, R5-2: hóa đơn thường có câu như _Hoàn tiền trong 30 ngày_, số gốc in trơn không kèm loại tiền, số quy đổi trong ngoặc ⟹ hiện số âm; không tự điền tiền. Chấp nhận.
 

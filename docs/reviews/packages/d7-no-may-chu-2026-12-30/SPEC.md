@@ -1,9 +1,9 @@
 # SPEC Đợt 7, gói 7C — vá nợ máy chủ và báo cáo tiết kiệm
 
-- **Bản:** 0.3 (31/12/2026), bản nháp chờ Owner đọc, **chưa EGM, chưa giao code**. Khác 0.2: thêm ba việc `N13` → `N15` tìm thấy khi rà việc bị quên, **chờ Owner duyệt**. Bản 0.2 (30/12): Owner đã chốt Q1, Q2 (`D30-23`, `D30-24`); tên tệp, hàm, trigger, CHECK đã đối chiếu với mã. Đi cùng [PLAN.md](PLAN.md).
+- **Bản:** 0.4 (31/12/2026), sửa theo lượt soát ba vai chính ([egm/01](egm/01-main-0.3-opus-2026-12-31.md): 1 Critical, 22 Required) và `D31-16`, `D31-17`, `D31-19` → `D31-21`. Thêm `N16`, `N17`. Còn bốn vai nhẹ và readiness, **chưa giao code**. Đi cùng [PLAN.md](PLAN.md).
 - **Quyết định:** `D30-21` (báo cáo tiết kiệm bản gọn), `D30-22` (danh sách việc vá). Luật gốc: `QĐ-01`, `QĐ-114x`, `QĐ-114ac`, `QĐ-94h`, `QĐ-117f`, `QĐ-117g`, `FR-10.3`, `FR-10.6`, `FR-4.15`, `FR-5.9`, `US-12-04`, `US-14-03`, `US-14-04`, `US-11-03` AC-9.
 - **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`. Đọc tĩnh, chưa chạy.
-- **Không có migration.** Đã kiểm: `usage_activity_days_guard` chỉ chặn `UPDATE`, ba bảng còn lại không có trigger, nên xóa được. Thêm một route đọc và một trường ở ba route đọc; không đổi route cũ.
+- **Không có migration.** `ghost_seat_recommendations` cho phép `G4` có `last_active_date` trống. Đã kiểm: `usage_activity_days_guard` chỉ chặn `UPDATE`, ba bảng còn lại không có trigger, nên xóa được. Thêm một route đọc, một trường ở ba route đọc, một mã cảnh báo của tệp ngân sách và một mục trong tệp _dữ liệu của tôi_; không đổi route cũ.
 
 > **Sửa một nhận định sai.** `D30-22` có mục _nhật ký đổi, đặt lại mật khẩu_. Đọc trọn mã thì việc này **đã có**: `CredentialChangeService.replace` ghi `APP_USER.PASSWORD_CHANGED` và `APP_USER.PASSWORD_RESET` cùng giao dịch, có test ở `password-change-http.integration-spec.ts`. Lượt rà trước chỉ tìm theo chữ nên không thấy, vì tên sự kiện được ghép lúc chạy. **Bỏ khỏi gói.**
 
@@ -23,9 +23,11 @@
 | N10 | Gói tháng không tự gia hạn không nhận câu _giữ nguyên ghế_                    | Hôm sau lại báo hết hạn                                     |
 | N11 | Kỳ gia hạn giữ giá gốc ngoại tệ                                               | Sau mỗi kỳ, hóa đơn USD không còn được so giá               |
 | N12 | Kỳ gia hạn giữ liên kết hợp đồng                                              | Sau mỗi kỳ, thuê bao rơi khỏi hợp đồng                      |
-| N13 | Lịch sử Request có lý do từ chối chi _(chờ duyệt)_ | Người duyệt chi ghi lý do, dòng lịch sử để trống |
-| N14 | AI không đọc tần suất thành thời hạn _(chờ duyệt)_ | _Họp mỗi tháng một lần_ bị báo mâu thuẫn với Request 12 tháng |
-| N15 | Số liệu nền không bỏ sót kỳ gia hạn còn nháp _(chờ duyệt)_ | Kỳ sau mới là bản nháp mà kỳ này đã thôi tính gia hạn |
+| N13 | Lịch sử Request có lý do từ chối chi | Người duyệt chi ghi lý do, dòng lịch sử để trống |
+| N14 | AI không đọc tần suất thành thời hạn | _Review once a month_ và _một tuần 3 lần_ bị báo mâu thuẫn với Request 12 tháng |
+| N15 | Số liệu nền không bỏ sót kỳ gia hạn còn nháp | Kỳ sau mới là bản nháp mà kỳ này đã thôi tính gia hạn |
+| N16 | Cảnh báo khi mã dòng và tên phần mềm trong tệp ngân sách không khớp | Finance dán nhầm mã hai dòng cùng tiền, kiểm tệp vẫn báo sạch (nợ 104) |
+| N17 | Số liệu dùng do hãng báo có trong tệp _dữ liệu của tôi_ | IT xem được, chính nhân viên thì không (`QĐ-155p`, nợ 45) |
 | R1  | Báo cáo tiết kiệm ba con số và `KPI-3`                                        | `US-12-04`, `D30-21`                                        |
 
 ## 2. Luật từng việc
@@ -38,22 +40,25 @@
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `usage_activity_days`                   | `activity_date` trước mốc 6 tháng; kể cả dòng đã bị báo cáo sau thay (`superseded_by_import_id`)                                                                                                                                               |
 | `usage_activity_days` của người đã nghỉ | Ngày làm việc cuối trước hoặc bằng mốc 30 ngày. _Của người nghỉ_ là định danh có ánh xạ **đang hiệu lực** tới người đó; định danh không còn ánh xạ nào hiệu lực thì lấy ánh xạ kết thúc sau cùng. Định danh đã giao cho người đang làm thì giữ |
-| `usage_import_rows`                     | Lượt nhập có `coverage_to` trước mốc 6 tháng: xóa mọi dòng. Của người nghỉ: xóa dòng có định danh của họ                                                                                                                                       |
-| `employee_import_rows`                  | Lượt nhập nhân viên đã xác nhận, đã hủy hoặc hết hạn xem trước quá 30 ngày (`D30-24`)                                                                                                                                                          |
+| `usage_import_rows` | Chỉ xét lượt nhập **đã đóng**: đã xác nhận, đã hủy, hoặc `PREVIEW` đã quá `expires_at`. Có `coverage_to` trước mốc 6 tháng: xóa mọi dòng. Của người nghỉ: xóa dòng có định danh của họ. Lượt đang xem trước còn hạn: không đụng |
+| `employee_import_rows` | Lượt nhập nhân viên đã đóng quá 30 ngày (`D30-24`). Ngày đóng là ngày của tổ chức ứng với `confirmed_at`, `cancelled_at`, hoặc `expires_at` khi còn `PREVIEW`; xóa khi ngày đóng **trước** hôm nay − 30 |
 
 - Xóa thật, từng lô 5.000 dòng, `FOR UPDATE SKIP LOCKED`, mỗi lô một giao dịch kèm một dòng nhật ký có số bản ghi và mốc, không ghi nội dung: `VENDOR_USAGE.PURGED`, `EMPLOYEE_IMPORT_ROWS.PURGED`. Không xóa được gì thì không ghi nhật ký.
 - **Giữ:** `usage_imports`, `employee_imports` (chỉ còn số tổng), ánh xạ định danh, nhật ký, mọi số tiền.
 - **Chỗ dễ sai nhất:** màn số liệu coi một ngày là _có số liệu_ khi nằm trong khoảng bao phủ của lượt nhập, không nhìn từng dòng. Xóa ngày cũ mà không sửa chỗ này thì màn hiện _có số liệu, 0 ngày dùng_ cho tháng đã xóa. Luật: ngày trước mốc 6 tháng là **không có số liệu**, ở mọi nơi đọc khoảng bao phủ (`usage-overview.repo.ts` `v_cov`, `usage-employee.repo.ts`, `usage-evidence.repo.ts`).
-- Đề nghị thu hồi seat không đổi: ngưỡng dài nhất là 90 ngày.
+- **Người đã tới hạn xóa** (`leaverCutoff`): IT vẫn mở được màn của họ (`employees/:id/usage-software`). Màn trả `NO_DATA`, 0 ngày có số liệu, ở cả danh sách và chi tiết, cho mọi khoảng ngày; không đọc khoảng bao phủ của ứng dụng cho họ.
+- **Đề nghị thu hồi (`D31-19`).** Ngày dùng cuối **trong** 6 tháng: nhóm, số ngày, tiền không đổi. Dùng lần cuối **trước** mốc thì ngày đó đã xóa, không được kết luận _chưa từng dùng_: seat dùng được từ trước mốc mà không còn ngày dùng nào ⟹ `INACTIVE` (`G4`), `lastActiveDate` là `null`, số ngày không dùng là số ngày được bao phủ kể từ mốc. `G3` chỉ dùng cho seat dùng được **từ mốc trở đi**. Cổng định danh chưa khớp (`unmatchedGateOf`) vẫn dùng dấu hiệu thật. Màn và thông báo ghi _không dùng trong 6 tháng gần nhất_.
+- Ngưỡng thu hồi trên 180 ngày không bao giờ đạt được (tham số cho tới 365); mô tả tham số và `README` ghi rõ. Mặc định 90 không đổi.
+- Bảng tổng hợp phi định danh 24 tháng của `QĐ-01` chưa có, không làm trong gói; `Docs` ghi là chưa làm.
 - Chữ của phiếu báo lỗi SaaS sau 12 tháng (`QĐ-108g`) **không làm**: bảng có trigger chỉ cho ghi thêm, cần migration, và hệ thống chưa chạy đủ 12 tháng. `Docs` ghi là chưa làm.
 
 ### N2. Email công ty của người khác
 
-Hoàn tất cấp `K1` cho một người, email sau chuẩn hóa trùng email công ty của **nhân viên khác** (kể cả người đã nghỉ) ⟹ 422 `PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE`, không ghi gì. Email khác trong tên miền công ty mà không thuộc ai (alias) vẫn nhận. `K2`, `K4`, tài khoản dịch vụ và đổi gói tại chỗ (dùng lại tài khoản cũ) không áp.
+Khi IT cấp gói `K1` cho một người (`provisioningTaskGrant`, nơi ghi tài khoản), email sau chuẩn hóa trùng email công ty của **nhân viên khác** (kể cả người đã nghỉ) ⟹ 422 `PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE`, không ghi gì. Email khác trong tên miền công ty mà không thuộc ai (alias) vẫn nhận. `K2`, `K4`, tài khoản dịch vụ và đổi gói tại chỗ (dùng lại tài khoản cũ) không áp.
 
 ### N3. Mã người viết hoa
 
-UUID viết hoa và viết thường là một. Mọi trường **đầu vào** chỉ một người (`employeeId`, `…EmployeeId`, và tham số `:id` của route nhân viên) đưa về chữ thường ngay ở lớp đọc yêu cầu, như `role-right.dto.ts` đang làm. **Không** hạ chữ toàn bộ thân yêu cầu: khóa bản quyền có thể có dạng UUID viết hoa, hạ chữ là hỏng khóa.
+UUID viết hoa và viết thường là một. Mọi trường **đầu vào** chứa mã người (`employeeId`, `…EmployeeId`, mảng `…EmployeeIds`, tham số `:id` và `:employeeId` của route nhân viên, `:id` của route tài khoản) đưa về chữ thường ngay ở lớp đọc yêu cầu, như `role-right.dto.ts` đang làm. **Không** hạ chữ toàn bộ thân yêu cầu: khóa bản quyền có thể có dạng UUID viết hoa, hạ chữ là hỏng khóa.
 
 ### N4. Test trọn luồng
 
@@ -86,7 +91,7 @@ Trả ở ba route đọc: `meSoftwareRightList`, `licenseAssignmentList`, `depa
 
 ### N8. Việc rà kho khi bàn giao
 
-Bàn giao IT Admin (`ItHandoverService`) xong thì mọi việc rà kho **còn mở** của người cũ, thuộc thuê bao và lô khóa vừa chuyển, đổi người được giao sang người mới, cùng giao dịch, có nhật ký `STOCK_IDLE_TASK.REASSIGNED`. Hạn giữ nguyên. Việc đã xong không đổi. Thông báo bàn giao sẵn có đủ báo người mới, không thêm loại thông báo.
+Bàn giao IT Admin (`ItHandoverService`) xong thì **mọi** việc rà kho còn mở của người cũ đổi người: việc thuộc thuê bao, lô vừa chuyển ⟹ người mới; việc thuộc thuê bao, lô đang do người khác phụ trách ⟹ chính người đang phụ trách đó (`D31-21`). Cùng giao dịch, có nhật ký `STOCK_IDLE_TASK.REASSIGNED`. Hạn giữ nguyên. Việc đã xong không đổi. Thông báo bàn giao sẵn có đủ báo người mới, không thêm loại thông báo.
 
 ### N9. Mã lỗi 404 của route nhập khóa
 
@@ -98,13 +103,17 @@ Thông báo `KEPT` chỉ gửi khi thuê bao tháng **có** `autoRenew`. Gói th
 
 ### N11. Giá gốc ngoại tệ
 
-- **Ghi kỳ kế:** mọi dòng của kỳ mới có đơn giá tháng bằng đúng dòng cũ ⟹ mang `originalPrice` của kỳ cũ sang. Có dòng đổi giá, thêm dòng mới, hoặc gộp dòng ⟹ để trống, như nay. Áp cho cả IT ghi và hệ thống tự ghi.
-- **Sửa giá tiền Việt** của thuê bao hoặc của dòng mà không gửi giá gốc: đơn giá thật sự đổi ⟹ xóa giá gốc cũ, vì để lại thì hóa đơn đúng bị báo lệch. Nhật ký sửa có cả hai giá trị.
+`originalPrice` là giá **theo chu kỳ trả**, không phải giá tháng; hóa đơn so thẳng số này.
+
+- **Ghi kỳ kế:** mang `originalPrice` sang khi đủ cả ba: `billingCycle` kỳ mới bằng kỳ cũ; số dòng còn ghế bằng đúng số dòng cũ; mọi dòng có đơn giá tháng bằng đúng dòng cũ. Thiếu một điều kiện ⟹ để trống. Áp cho cả IT ghi và hệ thống tự ghi.
+- **Sửa thuê bao** mà không gửi giá gốc: đơn giá theo chu kỳ đổi (sửa giá **hoặc** đổi chu kỳ; trong mã là `samePrice` sai) ⟹ xóa giá gốc. **Sửa giá tháng của dòng** khác giá cũ ⟹ xóa giá gốc của kỳ. Nhật ký sửa có cả hai giá trị.
 - Giá gốc trống thì hóa đơn không so đơn giá ngoại tệ, đúng luật hiện có.
 
 ### N12. Liên kết hợp đồng
 
 Ghi kỳ kế, kỳ cũ đang gắn hợp đồng ⟹ gắn kỳ mới vào **cùng hợp đồng** khi hợp đồng còn hiệu lực ở ngày bắt đầu kỳ mới (`contractStatusOf` là `ACTIVE`). Liên kết của kỳ cũ giữ nguyên. Hợp đồng đã hết hạn, chưa hiệu lực hoặc thiếu thông tin ⟹ không gắn, IT gắn tay. Nhật ký `CONTRACT.SUBSCRIPTION_LINKED`, thêm `carriedFromSubscriptionId`. Hệ thống tự ghi kỳ thì `linkedByAppUserId` lấy từ liên kết cũ, vì cột bắt buộc; nhật ký ghi `SYSTEM`.
+
+**Thứ tự khóa, đã chốt:** thuê bao (6) → dòng (6c) → gói (7) → hợp đồng (7c, tầng mới trong `database-business.md`). Khóa hợp đồng xong thì **đọc lại** liên kết của kỳ cũ; đã bị gỡ hoặc đổi hợp đồng ⟹ không gắn. `link` khóa thuê bao `FOR KEY SHARE` **trước** khi khóa hợp đồng để cùng chiều.
 
 ### N13. Lý do từ chối chi trong lịch sử Request
 
@@ -114,14 +123,33 @@ Ghi kỳ kế, kỳ cũ đang gắn hợp đồng ⟹ gắn kỳ mới vào **c�
 
 `termRelationOf` (`ai-assist/decision-analysis/analysis-term.policy.ts`) coi mọi _số + đơn vị thời gian_ là thời hạn xin dùng. Một cụm là **tần suất** thì bỏ qua, như ngày tháng đang được bỏ qua, khi:
 
-- ngay trước có từ chỉ lặp lại: `once`, `twice`, `times`, `every`, `each`, `per`, `mỗi`, `hàng`, `hằng`, `mỗi lần`, `lần` (_twice a week_, _mỗi một tháng_, _2 lần một tuần_);
-- hoặc ngay sau có _số + lần_ hay `/ lần` (_một tháng 2 lần_, _1 tháng/lần_).
+- ngay trước là một từ trọn: `once`, `twice`, `times`, `every`, `each`, `per`, `mỗi`, `moi`, `lần`, `lan` (_once a month_, _2 lần một tuần_);
+- hoặc ngay sau là _số + `lần`/`lan`_ (_một tuần 3 lần_), số viết bằng chữ số hay bằng chữ `một` … `mười`, có dấu hay không dấu, kể cả `ba`; hoặc `/ lần`, `/lan`.
+
+Không dùng `hàng`, `hằng`: _khách hàng 3 tháng_ là thời hạn thật. `D31-11` cho phép danh sách ngắn này.
 
 Không còn cụm nào ⟹ `SILENT`, không báo mâu thuẫn. Làm ở nhánh từ `dev` sau khi `feat/ai-90` đã gộp.
 
 ### N15. Kỳ gia hạn còn nháp
 
-`baselineRows` (`catalog/subscription/subscription.repo.ts:466, 485`) coi có kỳ kế là đủ, không xét trạng thái. Chỉ tính `hasSuccessor` khi kỳ kế **đang hiệu lực** (`ACTIVE`). Kỳ kế còn `DRAFT` (thiếu giá hoặc ngày) ⟹ kỳ này vẫn được dự phóng gia hạn như chưa có kỳ kế.
+`baselineRows` (`catalog/subscription/subscription.repo.ts:466, 485`) coi có kỳ kế là đủ, không xét trạng thái. Chỉ tính `hasSuccessor` khi kỳ kế **đang hiệu lực** (`ACTIVE`). Kỳ kế còn `DRAFT` (ví dụ chu kỳ trả _Khác_ nên chưa tính được giá theo chu kỳ) ⟹ kỳ này vẫn được dự phóng gia hạn như chưa có kỳ kế.
+
+### N16. Mã dòng và tên phần mềm không khớp (`D31-16`)
+
+Kiểm tệp `BM-12` (`checkVersionForm`): dòng mang mã của hệ thống (`CS-`, `CP-`, `BM10-`) mà tên phần mềm hoặc gói khác tên gốc của mã đó ⟹ cảnh báo `LINE_NAME_CHANGED`, `lineCode` là mã, `expected` và `actual` là _tên · gói_ gốc và trong tệp. **Không chặn** gửi, không đổi số tiền.
+
+- So sau khi bỏ khoảng trắng thừa và không phân biệt hoa thường. Không so dòng Finance tự thêm.
+- Hai dòng tráo mã cho nhau ⟹ hai cảnh báo. Dòng vừa đổi tiền vừa đổi tên ⟹ cả hai cảnh báo.
+- Người duyệt chi thấy cảnh báo cùng chỗ các cảnh báo hiện có. Danh sách cảnh báo tối đa đổi từ 401 thành 601.
+
+### N17. Số liệu dùng do hãng báo trong tệp _dữ liệu của tôi_ (`D31-17`)
+
+Tệp thêm mục `vendorUsage`: mỗi ứng dụng có số liệu của người đó một dòng `{ applicationName, reportedUntil, activeDates, activeWindows }`.
+
+- Lấy theo ánh xạ định danh **đang hiệu lực**, cùng điều kiện với màn IT xem (`usage-employee.repo.ts`: `VALUE`, `PASSIVE`, dòng chưa bị báo cáo sau thay). `reportedUntil` là ngày cuối hãng đã báo cho ứng dụng đó. Có ánh xạ mà không có ngày dùng nào ⟹ vẫn có dòng, `activeDates` rỗng.
+- **Không** có: kết luận hay mức đề nghị thu hồi, email của người khác, tên tệp nhập, tên người nhập.
+- Chỉ trong 6 tháng, theo mốc của N1: ngày cũ hơn không đưa ra kể cả khi lượt dọn chưa chạy.
+- `aggregateCounts` của nhật ký tải tệp thêm số dòng của mục này. Mô tả API và `QĐ-155p` ghi rõ hai nguồn số liệu dùng.
 
 ### R1. Báo cáo tiết kiệm
 
@@ -129,17 +157,17 @@ Không còn cụm nào ⟹ `SILENT`, không báo mâu thuẫn. Làm ở nhánh t
 
 | Con số                                | Nguồn đã có                                                         | Cách tính                                                                                                                                                                                                                                                |
 | ------------------------------------- | ------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Có thể tiết kiệm**                  | Khuyến nghị thu hồi chưa đóng, `evidence.potentialSaving`           | Tổng `amountAtPointMinor`; kèm ngày sớm nhất `realisableOn` và số khuyến nghị chưa biết giá. Khuyến nghị đã quyết thu hồi và đang thu hồi **vẫn tính** tới khi thu hồi xong. Là số **hôm nay**, không theo `year`                                        |
-| **Đã tránh mua**                      | `pool_grant_avoided_costs`                                          | Tổng `amountMinor` có `recorded_on` trong năm, kèm số lần cấp từ kho đã ghi tiền                                                                                                                                                                         |
-| **Thực giảm**                         | `subscription_renewals.realised_savings_minor`; và thuê bao hủy hẳn | Phần giảm ghế: tổng số đã ghi trong năm. Phần **hủy hẳn** (`US-11-03` AC-9), hiện mã chưa tính: kết quả _hủy_ đúng như quyết định, kỳ cũ đã kết thúc, số ghế cuối kỳ từng dòng × giá tháng × độ dài kỳ (1 hoặc 12), thuộc năm của ngày sau ngày kết thúc |
+| **Có thể tiết kiệm** | Khuyến nghị `G3`, `G4` chưa đóng, `evidence.potentialSaving` | Chỉ bậc `REVIEW`, `ACTION` (`D31-20`). Tổng `amountAtPointMinor`. `realisableAt` là `NEVER` (`K4`) ⟹ bỏ qua, không đếm. `potentialSaving` trống ⟹ đếm vào `unpricedCount`. `G1`, `G2` không có số tiền trong bằng chứng nên không tính, không đếm; mô tả API nói rõ. `earliestOn` là ngày nhỏ nhất **từ hôm nay trở đi**, không có thì `null`. Đã quyết thu hồi và đang thu hồi **vẫn tính** tới khi xong. Là số **hôm nay**, không theo `year` |
+| **Đã tránh mua** | `pool_grant_avoided_costs` | Tổng `amountMinor` có `recorded_on` trong năm, kèm số lần cấp từ kho **đã ghi tiền** (mô tả API nói rõ, vì `US-12-04` AC-14 đếm cả lần không có cam kết) |
+| **Thực giảm** | `subscription_renewals.realised_savings_minor`; và thuê bao hủy hẳn | **Giảm ghế:** tổng số đã ghi trong năm; `renewalCount` chỉ đếm lần giảm lớn hơn 0; gắn vào gói của kỳ. **Hủy hẳn** (`US-11-03` AC-9, mã chưa tính): `OUTCOME_RECORDED`, `AS_DECIDED`, `decided_choice` là `CANCEL`, không có kỳ kế. Ngày kết thúc từng dòng là `closed_on` có lý do `ENDED`, số ghế tại đúng ngày đó, bỏ dòng `REMOVED`; số ghế × giá tháng × độ dài kỳ (1 hoặc 12). Tính khi `closed_on` **trước** hôm nay, thuộc năm của `closed_on` + 1 ngày; gắn theo gói từng dòng. Kỳ cũ không có dòng: dùng `endDate` và `purchasedQuantity`; thiếu ⟹ `unpricedCount` |
 | **Số ghế đã thu hồi**                 | Tác vụ thu hồi `K2` hoàn tất trong năm                              | Đếm                                                                                                                                                                                                                                                      |
-| **Tỷ lệ ghế có người dùng** (`KPI-3`) | Số liệu lượt quét tuần theo gói                                     | Tổng ghế có hoạt động ÷ tổng ghế đã mua của các gói có số liệu; không gói nào có thì `null`, **không** hiện 0                                                                                                                                            |
+| **Tỷ lệ ghế có người dùng** (`KPI-3`) | Số liệu lượt quét tuần theo gói | Tổng ghế có hoạt động ÷ tổng ghế đã mua của các gói có số liệu, làm tròn một số lẻ bằng `kpi3Percent` sẵn có; không gói nào có thì `null`, **không** hiện 0. Là số của **lượt quét gần nhất**, không theo `year`; trả kèm `assessedOn` |
 
 - **Không bao giờ có tổng của ba con số**, ở bất kỳ trường nào. Mô tả API nói rõ chỉ _thực giảm_ là giảm chi.
 - `byApplication`: mỗi ứng dụng một dòng với đúng các con số trên, xếp theo tên, tối đa 200. Tổng các dòng bằng số ở đầu, từng cột riêng (trừ `KPI-3` là tỷ lệ). Đây là phần _căn cứ_ của bản gọn (`US-12-04` AC-2); danh sách chi tiết đã có ở màn khuyến nghị và màn gia hạn.
 - Chưa có lần nào ⟹ 0 và số lần 0; FE hiện _chưa có điều chỉnh nào được ghi_, không kết luận hiệu quả thấp.
-- Khoản khác đồng tiền báo cáo: bỏ khỏi tổng, đếm vào `unpricedCount`.
-- **Số gói cá nhân đã hủy** (`D30-23`): đếm tác vụ thu hồi `K1` hoàn tất trong năm. **Không** quy ra tiền và không cộng vào _thực giảm_; mô tả API và màn ghi rõ _chưa tính tiền_. Quyền `K1` tự hết hạn không đếm.
+- Khoản khác đồng tiền báo cáo: bỏ khỏi tổng, đếm vào `unpricedCount` của đúng con số đó (cả ba con số đều có trường này).
+- **Số gói cá nhân đã hủy** (`D30-23`): đếm tác vụ `REVOKE` `COMPLETED` của `K1` có `completed_at` trong năm theo ngày của tổ chức, **trừ** nguồn `TIME_LIMITED_EXPIRY` và `PLAN_SWITCH`. **Không** quy ra tiền và không cộng vào _thực giảm_; mô tả API và màn ghi rõ _chưa tính tiền_. Quyền `K1` tự hết hạn không đếm.
 - `Docs`: `FR-5.5`, `FR-5.7`, `US-12-03` ghi rõ phần dự báo là số _dự kiến cuối năm_ ở rà soát quý. Chi phí theo ứng dụng từng tháng ghi là hướng phát triển.
 
 ## 3. Ví dụ
@@ -147,14 +175,20 @@ Không còn cụm nào ⟹ `SILENT`, không báo mâu thuẫn. Làm ở nhánh t
 | Mã      | Cho                                                                                   | Khi                                                                                          | Thì                                                                                                                          | Test                  |
 | ------- | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------- |
 | VD-N1a  | Lan đang làm, có ngày dùng Figma 01/03 và 05/03                                       | Lượt dọn chạy 02/09                                                                          | Ngày 01/03 mất, 05/03 còn; nhật ký ghi 1 bản ghi                                                                             | integration           |
-| VD-N1b  | Lan nghỉ, ngày cuối 30/09, 400 ngày dùng trong 6 tháng gần nhất                       | Lượt dọn chạy 29/10; rồi 30/10                                                               | 29/10 còn đủ 400; 30/10 không còn dòng nào, nhật ký 400                                                                      | integration           |
+| VD-N1b  | Lan nghỉ, ngày cuối 30/09, 400 dòng dùng đều từ 30/04 trở đi                       | Lượt dọn chạy 29/10; rồi 30/10                                                               | 29/10 còn đủ 400; 30/10 không còn dòng nào, nhật ký 400                                                                      | integration           |
 | VD-N1c  | Như trên, email của Lan đã ánh xạ lại cho Minh đang làm                               | Chạy 30/10                                                                                   | Dòng của email đó còn nguyên                                                                                                 | integration           |
 | VD-N1d  | Lan nghỉ rồi hủy bàn giao 15/10                                                       | Chạy 31/10                                                                                   | Không xóa (`US-14-03` AC-6)                                                                                                  | integration           |
 | VD-N1e  | Lượt nhập phủ 01/02 → 31/08, chạy dọn 02/09 nên mốc là 02/03                          | Xem số liệu 01/02 → 31/08 theo tháng                                                         | Tháng 2: `NO_DATA`; tháng 3: `PARTIAL`; từ tháng 4 như trước khi xóa. **Không** có tháng nào `HAS_DATA` với 0 ngày do đã xóa | integration           |
 | VD-N1f  | Người có đề nghị thu hồi, 75 ngày không dùng                                          | So lượt quét trước và sau khi dọn                                                            | Cùng nhóm, cùng số ngày, cùng tiền                                                                                           | integration           |
-| VD-N1g  | Tệp nhập nhân viên xác nhận 01/11                                                     | Chạy 30/11; rồi 02/12                                                                        | 30/11 còn dòng; 02/12 hết dòng, bản ghi lượt nhập và số tổng còn                                                             | integration           |
+| VD-N1g | Tệp nhập nhân viên: một lượt xác nhận, một lượt hủy, một lượt hết hạn xem trước, đều ngày 01/11; một lượt đang xem trước còn hạn | Chạy 01/12; rồi 02/12 | 01/12 còn đủ; 02/12 ba lượt hết dòng, bản ghi lượt nhập và số tổng còn; lượt đang xem trước không bị đụng | integration |
 | VD-N1h  | Lượt dọn chạy hai lần liền                                                            | Lần hai                                                                                      | 0 dòng, không thêm nhật ký                                                                                                   | integration           |
-| VD-N2a  | Request ChatGPT Plus của An; Bình có `binh@co`                                        | IT cấp bằng `binh@co`; rồi bằng `BINH@co` có khoảng trắng hai đầu                            | 422 `PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE` cả hai lần, tác vụ còn nguyên                                                   | integration           |
+| VD-N1i | Lan giữ Figma từ 01/2026, dùng lần cuối 10/02 | Quét 01/09 trước và sau khi dọn | Cả hai lần `G4`, cùng bậc, cùng tiền; sau khi dọn `lastActiveDate` là `null`; không có chữ _chưa từng dùng_ | integration |
+| VD-N1j | Tải báo cáo tháng 01 ngày 02/09, xem trước 300 dòng | Chạy dọn, rồi xác nhận | Đủ 300 dòng như bản xem trước | integration |
+| VD-N1k | Lan nghỉ 30/09, đã dọn 30/10 | IT xem tháng 07 của Lan, danh sách và chi tiết | `NO_DATA`, không phải `HAS_DATA` 0 ngày | integration |
+| VD-N1l | Lượt nhập đã xác nhận phủ tháng 01 có 3 dòng; lượt phủ tháng 08 có dòng của Lan (đã nghỉ 30/09) và của Minh | Chạy 30/10 | Lượt tháng 01 hết dòng; lượt tháng 08 mất dòng của Lan, còn của Minh; hai `usage_imports` và số tổng còn | integration |
+| VD-N1m | IT đã gỡ ánh xạ của Lan, email chưa giao cho ai; Lan nghỉ 30/09 | Chạy 30/10 | Hết dòng của email đó | integration |
+| VD-N1n | Nguồn có báo cáo cuối cách đây 8 tháng | Lượt nhắc IT | Vẫn gửi `USAGE_SOURCE_STALE` | integration |
+| VD-N2a  | Request ChatGPT Plus của An; Bình có `binh@co`                                        | IT cấp bằng `binh@co`; rồi bằng `BINH@co` có khoảng trắng hai đầu                            | 422 `PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE` cả hai lần; Request vẫn chờ cấp, không có tác vụ hay quyền mới                                                   | integration           |
 | VD-N2b  | Như trên                                                                              | Cấp bằng `an@co`; ca khác `an.ai@co` không thuộc ai                                          | Nhận                                                                                                                         | integration           |
 | VD-N2c  | Bình đã nghỉ                                                                          | Cấp cho An bằng `binh@co`                                                                    | 422                                                                                                                          | integration           |
 | VD-N2d  | Thuê bao `K2`                                                                         | Cấp bằng `binh@co`                                                                           | Như nay                                                                                                                      | integration           |
@@ -162,6 +196,7 @@ Không còn cụm nào ⟹ `SILENT`, không báo mâu thuẫn. Làm ở nhánh t
 | VD-N3b  | IT Admin                                                                              | Gắn định danh cho mình, `employeeId` viết hoa                                                | Bị từ chối, cùng mã lỗi như khi viết thường                                                                                  | http                  |
 | VD-N3c  | Super Admin                                                                           | Ghi nghỉ việc, điều chuyển cho mình, `employeeId` viết hoa                                   | 403 `PERSONNEL.SELF_CHANGE_FORBIDDEN`                                                                                        | http                  |
 | VD-N3d  | Khóa bản quyền dạng UUID viết hoa                                                     | Nhập khóa                                                                                    | Khóa lưu đúng nguyên chữ hoa                                                                                                 | integration           |
+| VD-N3e | Danh sách `employeeIds` có cùng một người, một bản viết hoa | Gửi | Bị từ chối vì trùng, như khi viết thường | http |
 | VD-N4a  | Hoàng Văn Em, phòng ENG, giữ hai phần mềm và một Request chờ cấp                      | Chuyển sang DES, tới ngày hiệu lực                                                           | Request chờ cấp bị hủy, mọi quyền trả phí có tác vụ thu hồi, tiền trả về bằng bản xem trước                                  | flow                  |
 | VD-N4b  | Như trên, IT hoàn tất thu hồi                                                         | Em gửi Request mới ở DES                                                                     | 201; tiền giữ ở DES                                                                                                          | flow                  |
 | VD-N4c  | Đỗ Thị Lan nghỉ đột ngột                                                              | Đăng nhập lại; IT mở thu hồi trước rồi sau khi ghi khóa tài khoản; đóng hồ sơ khi còn tác vụ | Bị từ chối; bị từ chối rồi nhận; không đóng được                                                                             | flow                  |
@@ -173,29 +208,37 @@ Không còn cụm nào ⟹ `SILENT`, không báo mâu thuẫn. Làm ở nhánh t
 | VD-N7c  | Thuê bao tự gia hạn, quá ngày                                                         | Đọc                                                                                          | `false`                                                                                                                      | unit                  |
 | VD-N7d  | Đã ghi kết quả hủy                                                                    | Đọc                                                                                          | `false`                                                                                                                      | unit                  |
 | VD-N8a  | IT A có hai việc rà kho mở, một việc đã xong; bàn giao cho B                          | Bàn giao, rồi B ghi kết quả                                                                  | Hai việc sang B và B đóng được; việc đã xong vẫn ghi A                                                                       | integration           |
-| VD-N8b  | A có việc mở của thuê bao nay do người khác phụ trách                                 | Bàn giao                                                                                     | Việc đó không đổi                                                                                                            | integration           |
+| VD-N8b | A có việc mở của thuê bao nay do C phụ trách | A bàn giao cho B | Việc đó sang **C**, không sang B; C đóng được | integration |
 | VD-N9   | Lô không tồn tại                                                                      | `licenseKeyImport`                                                                           | 404 `LICENSE_LOT.NOT_FOUND`, khớp `openapi.json`                                                                             | http                  |
 | VD-N10  | Gói tháng 10 ghế, cần 8; `autoRenew` là `false`, rồi `true`                           | Ngày hạn điều chỉnh                                                                          | Không có `KEPT`; có `KEPT`                                                                                                   | unit                  |
 | VD-N11a | GitHub 8 ghế, 4 USD, 100.000 đ một tháng                                              | Hệ thống tự ghi kỳ kế; nộp hóa đơn 4,2 USD                                                   | Kỳ mới có 4 USD; hóa đơn lệch `UNIT_PRICE`                                                                                   | integration           |
 | VD-N11b | Như trên                                                                              | IT ghi kỳ kế với 105.000 đ                                                                   | Giá gốc trống; hóa đơn 4,2 USD không lệch đơn giá                                                                            | integration           |
 | VD-N11c | Như trên                                                                              | Sửa giá dòng thành 105.000 đ, không gửi giá gốc                                              | Giá gốc trống                                                                                                                | integration           |
 | VD-N11d | Như trên                                                                              | Sửa thuê bao nhưng không sửa giá                                                             | Giá gốc còn 4 USD                                                                                                            | integration           |
+| VD-N11e | GitHub trả tháng 4 USD, giá tháng 100.000 đ | Ghi kỳ kế trả năm, giá tháng giữ nguyên | Giá gốc trống; hóa đơn 48 USD không lệch đơn giá | integration |
 | VD-N12a | GitHub gắn hợp đồng hiệu lực 2026 → 2028                                              | Tự ghi ba kỳ liền                                                                            | Ba kỳ đều thuộc hợp đồng, nhật ký ba dòng `SYSTEM`                                                                           | integration           |
 | VD-N12b | Hợp đồng hết 31/12/2026                                                               | Ghi kỳ từ 01/01/2027                                                                         | Kỳ mới không gắn; kỳ cũ vẫn gắn                                                                                              | integration           |
+| VD-N12c | Hai kết nối: gia hạn cùng lúc `link`; cùng lúc `unlink`; cùng lúc sửa hợp đồng | Chạy song song | Không `40P01`; gỡ xong trước thì kỳ mới không gắn | integration |
 | VD-R1a  | Có thể 22.500.000, tránh 4.500.000, thực 61.500.000 đ                                 | Người duyệt chi đọc                                                                          | Ba số riêng; không trường nào bằng 88.500.000, 84.000.000, 66.000.000 hay 27.000.000                                         | integration           |
 | VD-R1b  | Trưởng phòng; Super Admin; Finance; IT Admin                                          | Đọc                                                                                          | 403; 403; 200; 200                                                                                                           | http                  |
 | VD-R1c  | Thu hồi 5 ghế Figma, hóa đơn chưa giảm                                                | Đọc trước và sau                                                                             | Số ghế thu hồi tăng 5; _thực_ không đổi (`US-12-04` AC-6)                                                                    | integration           |
 | VD-R1d  | Notion gói năm 10 ghế × 250.000 đ một tháng, ghi hủy, kỳ hết 31/07/2026               | Đọc ngày 31/07; ngày 01/08/2026                                                              | _Thực_ 0; 30.000.000 đ                                                                                                       | integration           |
+| VD-R1i | Thuê bao **tháng** 4 ghế × 100.000 đ, không có `endDate`, ghi hủy, dòng đóng 31/12/2026 | Đọc năm 2026 và 2027 vào ngày 02/01/2027 | 2026: 0; 2027: 400.000 đ, `cancellationCount` 1 | integration |
+| VD-R1j | Khuyến nghị: `G4` bậc `MONITOR` 200.000 đ, `G3` bậc `ACTION` 300.000 đ có ngày sớm nhất đã qua, `K4` `NEVER`, một `G4` `ACTION` chưa có giá, một `G2` | Đọc | 300.000 đ, đếm 1, `unpricedCount` 1, `earliestOn` `null` | unit |
 | VD-R1e  | Năm chưa có gì; không gói nào có số liệu dùng                                         | Đọc                                                                                          | 0 đ, số lần 0; `kpi3` là `null`                                                                                              | integration           |
-| VD-R1f  | Hai ứng dụng, 6/8 và 2/12 ghế có người dùng                                           | Đọc                                                                                          | `KPI-3` 40 %; từng ứng dụng 75 % và 16,67 %                                                                                  | unit                  |
-| VD-R1h  | Trong năm: thu hồi xong hai gói ChatGPT Plus, một gói khác tự hết hạn                 | Đọc                                                                                          | `cancelledPersonalPlans` 2; _thực giảm_ không đổi                                                                            | integration           |
+| VD-R1f  | Hai ứng dụng, 6/8 và 2/12 ghế có người dùng                                           | Đọc                                                                                          | `KPI-3` 40 %; từng ứng dụng 75 % và 16,7 %                                                                                  | unit                  |
+| VD-R1h | Trong năm: thu hồi xong hai gói ChatGPT Plus; một gói hết hạn có tác vụ `TIME_LIMITED_EXPIRY` đã hoàn tất; một gói đổi sang gói khác | Đọc | `cancelledPersonalPlans` 2; _thực giảm_ không đổi | integration |
 | VD-R1g  | Khuyến nghị 375.000 đ                                                                 | Hoàn tất thu hồi                                                                             | Rời _có thể tiết kiệm_; _thực_ không tự tăng (`US-12-04` AC-10)                                                              | integration           |
 | VD-N13a | Request Figma của Lan chờ duyệt chi | Người duyệt chi từ chối, ghi _Chưa cần trong quý này_ | Lịch sử Request: dòng _từ chối chi_ có `reason` đúng câu đó | integration |
 | VD-N13b | Như trên, nhưng duyệt | Mở lịch sử | `reason` là `null` | integration |
-| VD-N14a | Xin 12 tháng, lý do _Review once a month with the design team_; _Họp nhóm mỗi tháng một lần_; _một tuần 3 lần_ | AI phân tích | Không có mâu thuẫn thời hạn | unit |
-| VD-N14b | Xin 12 tháng, lý do _Dự án kéo dài 3 tháng, họp mỗi tuần một lần_ | AI phân tích | Mâu thuẫn, trích _3 tháng_ | unit |
-| VD-N15a | Figma hết 31/12/2026, 10 ghế × 500.000; kỳ 2027 lưu nháp vì thiếu giá | Đọc số liệu nền năm 2027 | Vẫn tính đủ 12 tháng 60.000.000 và gợi ý gia hạn | integration |
+| VD-N14a | Xin 12 tháng, lý do _Review once a month with the design team_; _một tuần 3 lần_; _mot tuan 3 lan_; _một tuần ba lần_; và _họp mỗi tháng một lần_ (nay đã đúng, giữ nguyên) | AI phân tích | Không có mâu thuẫn thời hạn | unit |
+| VD-N14b | Xin 12 tháng, lý do _Dự án 3 tháng, họp một tuần 2 lần_ (nay bỏ sót); _Dự án kéo dài 3 tháng, họp mỗi tuần một lần_; _Dự án cho khách hàng 3 tháng_ | AI phân tích | Mâu thuẫn, trích _3 tháng_ | unit |
+| VD-N15a | Figma hết 31/12/2026, 10 ghế × 500.000 đ, **không ai giữ ghế**; kỳ 2027 ghi với chu kỳ trả _Khác_ nên là `DRAFT` | Đọc số liệu nền năm 2027 | Dòng kho dùng chung vẫn tính 12 tháng, 60.000.000 đ; _gợi ý gia hạn_ thử ở unit của `shouldSuggestRenewal` | integration, unit |
 | VD-N15b | Như trên, kỳ 2027 `ACTIVE` | Đọc số liệu nền năm 2027 | Chỉ kỳ 2027 được tính, không cộng đôi | integration |
+| VD-N16a | `BM-12`: Figma `CS-1` và Canva `CS-2` cùng 36.000.000 đ, tệp tráo hai mã | Kiểm tệp | Hai cảnh báo `LINE_NAME_CHANGED`, không lỗi, gửi được, tổng không đổi | unit, integration |
+| VD-N16b | Tên trong tệp khác hoa thường, thừa khoảng trắng; dòng Finance thêm | Kiểm tệp | Không có cảnh báo này | unit |
+| VD-N17a | Lan có Figma do hãng báo tới 31/10, dùng ngày 05/10; email đồng nghiệp cũng có số liệu Figma | Lan tải tệp | Có dòng Figma: `reportedUntil` 31/10, `activeDates` [05/10]; không có gì của đồng nghiệp, không có mức đề nghị thu hồi | integration |
+| VD-N17b | Lan có ánh xạ Canva, hãng đã báo, không ngày nào dùng; một ngày dùng Figma cách đây 7 tháng, lượt dọn chưa chạy | Lan tải tệp | Có dòng Canva với `activeDates` rỗng; ngày cũ của Figma không có | integration |
 
 ### Đột biến phải bị bắt
 
@@ -204,16 +247,21 @@ Không còn cụm nào ⟹ `SILENT`, không báo mâu thuẫn. Làm ở nhánh t
 | MUT-N1a | Mốc 6 tháng thành 5 tháng                                                          | VD-N1a                         |
 | MUT-N1b | Lấy mọi ánh xạ của người nghỉ, kể cả đã kết thúc                                   | VD-N1c                         |
 | MUT-N1c | Bỏ chặn khoảng bao phủ ở mốc                                                       | VD-N1e                         |
-| MUT-N2  | Không chuẩn hóa email trước khi so; bỏ người đã nghỉ                               | VD-N2a; VD-N2c                 |
-| MUT-N3  | Bỏ hạ chữ ở từng trường                                                            | VD-N3a, b, c                   |
+| MUT-N1d | Bỏ luật _seat có trước mốc_ | VD-N1i |
+| MUT-N1e | Bỏ lệnh xóa `usage_import_rows`; bỏ nhánh ánh xạ kết thúc sau cùng; bỏ điều kiện _đã đóng_ | VD-N1l; VD-N1m; VD-N1j |
+| MUT-N1f | Người tới hạn xóa vẫn đọc khoảng bao phủ | VD-N1k |
+| MUT-N2 | Không chuẩn hóa email trước khi so; bỏ người đã nghỉ; bỏ điều kiện `K1` | VD-N2a; VD-N2c; VD-N2d |
+| MUT-N3 | Bỏ hạ chữ ở từng trường; bỏ ở mảng | VD-N3a, b, c; VD-N3e |
 | MUT-N7  | Bỏ điều kiện 2; bỏ điều kiện 4                                                     | VD-N7c; VD-N7d                 |
-| MUT-N8  | Chuyển cả việc đã xong; chuyển mọi việc của người cũ                               | VD-N8a; VD-N8b                 |
-| MUT-N11 | Luôn mang giá gốc; không xóa khi sửa giá                                           | VD-N11b; VD-N11c               |
-| MUT-N12 | Không xét hiệu lực hợp đồng                                                        | VD-N12b                        |
-| MUT-R1  | Bỏ phần hủy hẳn; tính hủy khi kỳ chưa hết; `kpi3` rỗng trả 0; cho trưởng phòng đọc | VD-R1d; VD-R1d; VD-R1e; VD-R1b |
-| MUT-N13 | Bỏ `reason` khỏi nội dung nhật ký; thêm cả khi duyệt | VD-N13a; VD-N13b |
-| MUT-N14 | Bỏ vế _trước_; bỏ vế _sau_; bỏ qua mọi thời hạn trong câu có tần suất | VD-N14a; VD-N14a; VD-N14b |
+| MUT-N8 | Chuyển cả việc đã xong; việc của thuê bao người khác sang người nhận bàn giao | VD-N8a; VD-N8b |
+| MUT-N11 | Luôn mang giá gốc; không xóa khi sửa giá; bỏ điều kiện chu kỳ | VD-N11b; VD-N11c; VD-N11e |
+| MUT-N12 | Không xét hiệu lực hợp đồng; không đọc lại liên kết sau khi khóa | VD-N12b; VD-N12c |
+| MUT-R1 | Bỏ phần hủy hẳn; tính hủy khi kỳ chưa hết; `kpi3` rỗng trả 0; cho trưởng phòng đọc; tính bậc `MONITOR`; đếm `TIME_LIMITED_EXPIRY` | VD-R1d; VD-R1d; VD-R1e; VD-R1b; VD-R1j; VD-R1h |
+| MUT-N13 | Bỏ `reason` khi từ chối; thêm cả khi duyệt | VD-N13a; unit `spend-decision.policy.spec.ts` (ca duyệt, so nguyên `detail`) |
+| MUT-N14 | Bỏ vế _trước_; bỏ vế _sau_; bỏ qua mọi thời hạn trong câu có tần suất; thêm `hàng` | VD-N14a; VD-N14a; VD-N14b; VD-N14b |
 | MUT-N15 | Bỏ điều kiện `ACTIVE`; bỏ hẳn `hasSuccessor` | VD-N15a; VD-N15b |
+| MUT-N16 | So cả dòng Finance thêm; so phân biệt hoa thường; coi là lỗi chặn | VD-N16b; VD-N16b; VD-N16a |
+| MUT-N17 | Bỏ điều kiện ánh xạ của người đó; bỏ mốc 6 tháng; bỏ dòng không có ngày dùng | VD-N17a; VD-N17b; VD-N17b |
 
 ## 4. Câu Owner đã chọn
 
