@@ -21,7 +21,7 @@ const {
   monthHolds,
 } = yearStartSettlementHarness();
 
-describe('releasing a beneficiary?s part of an initial year-start commitment', () => {
+describe("releasing a beneficiary's part of an initial year-start commitment", () => {
   beforeAll(async () => {
     await h.start();
     await h.withApprover();

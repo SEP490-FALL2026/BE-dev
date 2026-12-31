@@ -152,7 +152,7 @@ export class CatalogApi {
   }
 
   /**
-   * One application of the catalog with its plans, for a proposal that names it (đề xuất ứng dụng mới, viết gọn: `QĐ-111a`); `planName` finds the plan of that name, if the
+   * One application of the catalog with its plans, for a new application proposal that names it (`QĐ-111a`); `planName` finds the plan of that name, if the
    * application has it. Null when the application does not exist.
    */
   async getCatalogEntry(tx: DbTx, applicationId: string, planName?: string): Promise<CatalogEntry | null> {

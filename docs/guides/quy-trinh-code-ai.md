@@ -12,7 +12,7 @@
 | Neon      | Code những gói được giao, chạy test và CI, ghi bằng chứng.                                                   |
 | Bảo       | Code những gói được giao, chạy test và CI, ghi bằng chứng.                                                   |
 
-Spec, plan, prompt và tiến độ của một đợt nằm ở `docs/reviews/<đợt>/` (`SPEC.md`, `PLAN.md`, `SONNET-PROMPT.md`,
+Spec, plan, prompt và tiến độ của một đợt nằm ở `docs/reviews/<đợt>/` (`SPEC.md`, `PLAN.md`, `PROMPT.md`,
 `PROGRESS.md`).
 
 `docs/workspace/items/` và `docs/roadmap.md` là quy trình chia lát theo Story/G cũ (tới 17/11/2026), chỉ đọc để tra lịch sử;
@@ -22,12 +22,11 @@ Owner và runbook deploy nằm ở [docs/reviews/decisions](../reviews/README.md
 ## Nhánh và làn
 
 - Mỗi đợt có thể chia **hai làn**: Neon và Bảo, mỗi làn **một nhánh**
-  `<loại>/<đợt>-<làn>` (ví dụ `fix/redesign-w1-biz`, `fix/redesign-w1-tech`), tách từ `dev` mới nhất.
-- Hai làn **không sửa chung file**. Gói nào đụng file của làn kia thì chuyển về làn nghiệp vụ. PLAN ghi rõ gói thuộc làn
-  nào.
+  `<loại>/<đợt>-<làn>` (ví dụ `fix/redesign-w1-nghiep-vu`, `fix/redesign-w1-tech`), tách từ `dev` mới nhất.
+- Hai làn **không sửa chung file**. Người phụ trách tệp xử lý gói chạm tệp của làn mình. PLAN ghi rõ gói thuộc làn nào.
 - Mỗi đợt có một **nhánh gộp** `int/<đợt>` (tạo từ `dev` theo PLAN). Hai làn merge vào nhánh gộp, **không** vào `dev`
-  trực tiếp; `dev` chỉ nhận code đã review. Push nhánh feature thoải mái. Merge vào nhánh gộp, `dev`, `main` và deploy
-  chỉ Owner.
+  trực tiếp; `dev` chỉ nhận code đã review. Push nhánh feature theo phân công. Owner có thể giao quyền gộp nhánh tích hợp.
+  Owner gộp vào `dev`, `main` và deploy.
 - Trong một làn, AI làm **tuần tự từng gói**, không chạy song song, không worktree.
 
 ## Vòng đời một đợt
@@ -42,12 +41,12 @@ Owner và runbook deploy nằm ở [docs/reviews/decisions](../reviews/README.md
 2. **Code từng gói** — với mỗi gói trong PLAN: code → AI tự đọc lại diff theo SPEC → **kiểm nhanh trên máy** (dưới đây)
    → commit → ghi một dòng vào `PROGRESS.md` (gói, commit, lệnh đã chạy, nợ test).
 3. **Hết gói của làn** — push nhánh làn, chạy **CI đầy đủ trên GitHub** (dưới đây). Đọc log, sửa, chạy lại job đỏ. Làn
-   nào xong trước thì Owner merge làn đó vào `int/<đợt>` trước; làn kia cần code của nó (ví dụ phần B của làn `biz`) thì
+   nào xong trước thì Owner hoặc người được giao merge làn đó vào `int/<đợt>` trước; nếu làn kia cần code đã gộp thì
    `git merge origin/int/<đợt>` vào nhánh làn rồi làm tiếp.
 4. **Owner gộp hai làn** vào `int/<đợt>`, giải xung đột (`openapi.json` sinh lại bằng `pnpm openapi:export`, manifest
    gộp tay), chạy CI đầy đủ trên nhánh gộp.
 5. **Review + audit trên nhánh gộp** — Điều phối đọc toàn bộ diff `dev...int/<đợt>` theo SPEC/BRD/QĐ và **tự đọc phần rủi ro**:
-   migration, raw SQL, phân quyền, tiền, mọi test/gate mà AI đã sửa (code Gemini luôn qua bước này). Kèm **merge audit**:
+   migration, raw SQL, phân quyền, tiền, mọi test/gate mà AI đã sửa. Kèm **merge audit**:
    file cả hai làn cùng đụng, tương tác giữa hai làn, migration chạy trên DB rỗng và không drift (CI job `quality` kiểm).
    Finding ghi `docs/reviews/<đợt>/REVIEW.md`, gắn làn chịu trách nhiệm.
    Kèm **mutation có trọng điểm** (thay cho đọc từng dòng). **Coder** chạy trước khi báo xong làn: với từng `MUT-n`,

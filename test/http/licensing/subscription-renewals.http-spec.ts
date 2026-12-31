@@ -472,25 +472,6 @@ describe('subscription renewal routes (e2e, no database)', () => {
             .send({ ...RECORD, choice: 'PAUSE' }),
       ],
       [
-        'VD-21 a renewal with a zero seat count',
-        ['IT_ADMIN'],
-        (s) =>
-          request(s)
-            .post('/api/v1/subscription-renewals')
-            .send({ ...RECORD, proposedQuantity: 0 }),
-      ],
-      [
-        'VD-21 a renewal with all lines at zero despite an explicit renewal choice',
-        ['IT_ADMIN'],
-        (s) =>
-          request(s)
-            .post('/api/v1/subscription-renewals')
-            .send({
-              ...RECORD,
-              lines: [{ subscriptionLineId: ID, quantity: 0 }],
-            }),
-      ],
-      [
         'a result with a negative quantity',
         ['IT_ADMIN'],
         (s) =>
@@ -638,9 +619,48 @@ describe('subscription renewal routes (e2e, no database)', () => {
     ])('refuses %s with 422', async (_name, roles, call) => {
       const response = await call(app.getHttpServer()).set('Authorization', as(roles)).expect(422);
 
-      expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+      expect(bodyOf(response).error).toMatchObject({
+        code: 'VALIDATION_ERROR',
+        message: 'Dữ liệu đầu vào không hợp lệ.',
+      });
     });
   });
+
+  it.each([
+    ['proposedQuantity', { ...RECORD, proposedQuantity: 0 }],
+    [
+      'lines',
+      {
+        ...RECORD,
+        lines: [
+          { subscriptionLineId: ID, quantity: 0 },
+          { subscriptionLineId: SUB, quantity: 0 },
+        ],
+      },
+    ],
+  ] as const)(
+    'VD-21 rejects zero seats in %s and points the HTTP client to the cancellation route',
+    async (field, body) => {
+      const messages = {
+        vi: 'Để hủy thuê bao, dùng POST /subscription-renewals/cancellations.',
+        en: 'To cancel a subscription use POST /subscription-renewals/cancellations.',
+      };
+      for (const [language, message] of Object.entries(messages)) {
+        const response = await request(app.getHttpServer())
+          .post('/api/v1/subscription-renewals')
+          .set('Authorization', as(['IT_ADMIN']))
+          .set('Accept-Language', language)
+          .send(body)
+          .expect(422);
+
+        expect(bodyOf(response).error).toMatchObject({
+          code: 'VALIDATION_ERROR',
+          message,
+          details: { issues: [{ code: 'custom', path: field }] },
+        });
+      }
+    },
+  );
 
   describe('F-16: missed-adjustment KPI-4 endpoint (GET /subscriptions/:id/renewals/missed-adjustment-kpi)', () => {
     const LINE_ID = '9a2f4b10-1234-4abc-8def-1234567890ab';

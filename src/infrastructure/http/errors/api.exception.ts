@@ -1,4 +1,5 @@
 import { HttpException, HttpStatus } from '@nestjs/common';
+import type { RequestLocaleValue } from '../decorators/request-locale.decorator';
 
 export interface ApiErrorBody {
   code: string;
@@ -7,7 +8,11 @@ export interface ApiErrorBody {
 }
 
 export class ApiException extends HttpException {
-  constructor(status: HttpStatus, body: ApiErrorBody) {
+  constructor(
+    status: HttpStatus,
+    body: ApiErrorBody,
+    readonly localizedMessage?: Readonly<Record<RequestLocaleValue, string>>,
+  ) {
     super(body, status);
   }
 }
