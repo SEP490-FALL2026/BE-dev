@@ -1,0 +1,44 @@
+name: Sample runner resources (temporary D7B Task 2 measurement)
+description: Logs CPU, memory, PostgreSQL connections, and Redis clients every 5 seconds into reports/test-timings/resources.log.
+inputs:
+  postgres:
+    description: Optional PostgreSQL service container id.
+    required: false
+    default: ''
+  redis:
+    description: Optional Redis service container id.
+    required: false
+    default: ''
+runs:
+  using: composite
+  steps:
+    - name: Start background resource sampler
+      shell: bash
+      env:
+        PG_CONTAINER: ${{ inputs.postgres }}
+        REDIS_CONTAINER: ${{ inputs.redis }}
+      run: |
+        mkdir -p reports/test-timings
+        LOG="$PWD/reports/test-timings/resources.log"
+        {
+          printf '=== start %s nproc=%s ===\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(nproc)"
+          free -m | awk 'NR==1{print "MEM_HDR " $0}'
+        } > "$LOG"
+        (
+          i=0
+          while [ "$i" -lt 600 ]; do
+            ts="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            mem="$(free -m | awk 'NR==2{printf "total=%s used=%s free=%s buff_cache=%s available=%s", $2,$3,$4,$6,$7}')"
+            pg=""
+            if [ -n "$PG_CONTAINER" ]; then
+              pg=" pg=$(docker exec "$PG_CONTAINER" psql -U ci_bootstrap -d postgres -XAtc "SELECT count(*) || '/' || current_setting('max_connections') FROM pg_stat_activity" 2>/dev/null || echo err)"
+            fi
+            rd=""
+            if [ -n "$REDIS_CONTAINER" ]; then
+              rd=" redis=$(docker exec "$REDIS_CONTAINER" redis-cli info clients 2>/dev/null | tr -d '\r' | awk -F: '/^(connected_clients|maxclients):/{printf "%s=%s,", $1, $2}' || echo err)"
+            fi
+            printf '%s %s%s%s\n' "$ts" "$mem" "$pg" "$rd" >> "$LOG"
+            sleep 5
+            i=$((i + 1))
+          done
+        ) </dev/null >/dev/null 2>&1 &

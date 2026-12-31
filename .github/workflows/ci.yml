@@ -208,6 +208,9 @@ jobs:
       - name: Set up the backend
         uses: ./.github/actions/setup
 
+      - name: Sample runner resources (temporary)
+        uses: ./.github/actions/sample-resources
+
       - name: Run HTTP contract tests
         run: pnpm test:http --maxWorkers=4
 
@@ -255,6 +258,12 @@ jobs:
       # The CLI suites start the built `dist/cli.js` (TEST_CLI_RUNTIME=dist) instead of compiling the sources per call.
       - name: Build
         run: pnpm build
+
+      - name: Sample runner resources (temporary)
+        uses: ./.github/actions/sample-resources
+        with:
+          postgres: ${{ job.services.postgres.id }}
+          redis: ${{ job.services.redis.id }}
 
       - name: Run integration tests (parallel files)
         env:
