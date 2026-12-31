@@ -481,10 +481,14 @@ export function buildInvoicePrefill(input: BuildInvoicePrefillInput): InvoicePre
     missing,
   );
   resolveQtyAndPriceCells(layout, fields.currency, body, cells, missing);
-  if (input.creditPaper && body.unitPriceOriginal) {
-    delete body.unitPriceOriginal;
-    missing.push('unitPriceOriginal');
-    cells.unitPriceOriginal = makeCell('NONE', 'CHECK', ['CREDIT_NOTE']);
+  if (input.creditPaper) {
+    if (body.unitPriceOriginal) {
+      delete body.unitPriceOriginal;
+      missing.push('unitPriceOriginal');
+      cells.unitPriceOriginal = makeCell('NONE', 'CHECK', ['CREDIT_NOTE']);
+    } else {
+      addReason(cells.unitPriceOriginal, 'CREDIT_NOTE');
+    }
   }
 
   const taxSrc = resolveTaxesSource(input.result, layout);
