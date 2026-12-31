@@ -201,30 +201,6 @@ describe('year-start commitments catch-up for completed in-place plan switches (
   const runYearStart = (now = new Date('2027-01-05T01:00:00Z')) =>
     h.ctx.app.get(YearStartCommitmentsService, { strict: false }).run(now);
 
-  it('VD-R1c removes the old request from late grant carries after an in-place switch', async () => {
-    await h.openedCycle(2027);
-    setDay('2026-12-30');
-    const f = await makeFixture(undefined, true);
-    const carriesOfOriginal = async () => {
-      const response = await request(h.server())
-        .get(`/api/v1/budget-cycles/2027/carried-over?costCenterId=${dept.unitId}`)
-        .set(h.as(h.finance))
-        .expect(200);
-      return h
-        .dataOf<{ lateGrantCarries: { requestId: string }[] }>(response)
-        .lateGrantCarries.filter(({ requestId }) => requestId === f.reqAId);
-    };
-    setDay('2027-01-01');
-    expect((await runYearStart(new Date('2027-01-01T03:00:00Z'))).status).toBe('COMPLETED');
-    expect(await carriesOfOriginal()).toHaveLength(1);
-
-    setDay('2027-01-15');
-    const taskId = h.dataOf<{ task: { id: string } }>(await openGrant(f.reqBId, f.subId).expect(201)).task.id;
-    await completeGrant(taskId);
-
-    expect(await carriesOfOriginal()).toEqual([]);
-  });
-
   it('VD-F9e locks the three covered requests together before applying the switch and independent revocation', async () => {
     const r1 = '00000000-0000-4000-8000-000000000001';
     const r2 = '00000000-0000-4000-8000-000000000002';
@@ -507,5 +483,29 @@ describe('year-start commitments catch-up for completed in-place plan switches (
         [f.reqAId],
       ),
     ).toEqual([{ reason: 'REVOKED', reason_text: `planSwitchInPlace:${taskId}`, amount_minor: '270000' }]);
+  });
+
+  it('VD-R1c removes the old request from late grant carries after an in-place switch', async () => {
+    await h.openedCycle(2027);
+    setDay('2026-12-30');
+    const f = await makeFixture(undefined, true);
+    const carriesOfOriginal = async () => {
+      const response = await request(h.server())
+        .get(`/api/v1/budget-cycles/2027/carried-over?costCenterId=${dept.unitId}`)
+        .set(h.as(h.finance))
+        .expect(200);
+      return h
+        .dataOf<{ lateGrantCarries: { requestId: string }[] }>(response)
+        .lateGrantCarries.filter(({ requestId }) => requestId === f.reqAId);
+    };
+    setDay('2027-01-01');
+    expect((await runYearStart(new Date('2027-01-01T03:00:00Z'))).status).toBe('COMPLETED');
+    expect(await carriesOfOriginal()).toHaveLength(1);
+
+    setDay('2027-01-15');
+    const taskId = h.dataOf<{ task: { id: string } }>(await openGrant(f.reqBId, f.subId).expect(201)).task.id;
+    await completeGrant(taskId);
+
+    expect(await carriesOfOriginal()).toEqual([]);
   });
 });

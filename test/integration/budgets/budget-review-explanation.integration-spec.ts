@@ -305,7 +305,7 @@ describe('the heads of departments explain a quarterly review and Finance signs 
     ]);
     await h.ctx.sql.query(
       `UPDATE department_head_periods SET valid_to = $2::date WHERE department_id = $1 AND valid_to IS NULL`,
-      [leaving.department.id, `${h.year}-12-31`],
+      [leaving.department.id, `${h.next}-01-01`],
     );
     // The line of a department that had no head is not one that was asked: the head named since cannot explain it.
     expect(((await explaining(headless).expect(422)).body as { error: { code: string } }).error.code).toBe(
