@@ -4,8 +4,8 @@
 
 **Đọc trước**, cùng thư mục với tệp này:
 
-1. `PLAN.md` bản 0.3: _Ràng buộc chung_, _Thứ tự_, các task được giao, _Chỗ dễ sai_.
-2. `SPEC.md` bản 0.3: luật, bảng VD và MUT của đúng các việc đó.
+1. `PLAN.md` bản 0.4: _Ràng buộc chung_, _Thứ tự_, các task được giao, _Chỗ dễ sai_.
+2. `SPEC.md` bản 0.4: luật, bảng VD và MUT của đúng các việc đó.
 3. README của các module sẽ sửa, `docs/rules/README.md` và quy tắc nó dẫn tới.
 
 Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `dev`: đọc bằng `git show origin/docs/d7-seed-plan:docs/reviews/packages/d7-viec-may-chu-2026-12-31/PLAN.md`.

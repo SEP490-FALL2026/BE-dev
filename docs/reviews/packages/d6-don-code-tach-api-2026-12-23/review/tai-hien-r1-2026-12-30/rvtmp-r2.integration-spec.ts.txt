@@ -1,0 +1,67 @@
+import request from 'supertest';
+import { pretendBusinessToday } from '../../support/pretend-today';
+import { yearStartSettlementHarness } from '../../support/year-start-settlement-harness';
+const { h, resetRuns, unit, planAt, people, approvedOn, groupApprovedOn, passOn, openGrant, finishGrant, finishRevocation, carries } = yearStartSettlementHarness();
+const log = (n: string, v: unknown) => console.log('RVRESULT', n, JSON.stringify(v));
+const money = async (id: string) => (await h.ctx.sql.query(
+  `SELECT c.year, c.cost_center_id AS cc, c.amount_minor::text AS amount, (c.amount_minor - c.released_minor - c.applied_minor)::text AS held, c.state::text, r.state::text AS request
+     FROM budget_commitments c JOIN access_requests r ON r.id = c.request_id WHERE c.request_id = $1 ORDER BY 1`, [id])).rows;
+const holds = async (id: string) => (await h.ctx.sql.query(`SELECT months, extra_months FROM year_start_seat_holds WHERE request_id = $1`, [id])).rows;
+const transfer = (employeeId: string, to: string, day: string) => request(h.server()).post('/api/v1/department-transfers').set('Authorization', `Bearer ${h.admin}`)
+  .send({ employeeId, toDepartmentId: to, effectiveOn: day, groundsNote: 'Chuyen phong' });
+describe('RV R2 probes', () => {
+  beforeAll(async () => { await h.start(); await h.withApprover(); }, 240000);
+  beforeEach(resetRuns);
+  afterEach(() => jest.restoreAllMocks());
+  afterAll(() => h.stop());
+  it('P4 single request closed as failed after the pass', async () => {
+    const u = await unit(); const { subscription, plan } = await planAt('K2', 300_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-01`); await passOn();
+    log('P4 before', { ...(await carries(u, id)), money: await money(id) });
+    const task = await openGrant(id, subscription, `${h.next}-01-05`);
+    await h.fail(task, { reason: 'x tu choi' }).expect(200); await h.closeFailed(task, { reason: 'x tu choi' }).expect(200);
+    const after = await carries(u, id); log('P4 after', { ...after, money: await money(id) });
+    expect(after.extra).toEqual([]);
+  });
+  it('P5 holder transferred in December before the pass', async () => {
+    const u = await unit(); const to = await unit(); const { subscription, plan } = await planAt('K2', 300_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-01`); const g = `${h.year}-12-10`;
+    await finishGrant(await openGrant(id, subscription, g), g);
+    pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+    await transfer(u.member.employeeId, to.department.id, `${h.year}-12-20`).expect(201);
+    log('P5 dec', { from: await carries(u, id), to: await carries(to, id), money: await money(id) });
+    await passOn();
+    const a = await carries(u, id), b = await carries(to, id); log('P5 jan', { a, b, money: await money(id), holds: await holds(id) });
+    expect(a.extra).toEqual([]); expect(b.extra).toEqual([]);
+  });
+  it('P5b the December transfer gives the new year back once the old right is revoked', async () => {
+    const u = await unit(); const to = await unit(); const { subscription, plan } = await planAt('K2', 300_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-01`); const g = `${h.year}-12-10`;
+    await finishGrant(await openGrant(id, subscription, g), g);
+    pretendBusinessToday(h.ctx.app, `${h.year}-12-20`);
+    await transfer(u.member.employeeId, to.department.id, `${h.year}-12-20`).expect(201);
+    await passOn(); log('P5b jan', await money(id));
+    await finishRevocation(id, u.member.employeeId, `${h.next}-01-05`);
+    const a = await carries(u, id); log('P5b after', { a, money: await money(id) });
+    expect(a.extra).toEqual([]);
+  });
+  it('P6 group: one transferred, the other revoked, a third stays', async () => {
+    const u = await unit(); const to = await unit(); const { subscription, plan } = await planAt('K2', 300_000);
+    const g = await people(u, 3); const id = await groupApprovedOn(u, plan, g, `${h.year}-11-01`, 3); const d = `${h.year}-12-10`;
+    for (const p of g) await finishGrant(await openGrant(id, subscription, d, p.employeeId), d);
+    await passOn(); log('P6 before', { ...(await carries(u, id)), money: await money(id) });
+    pretendBusinessToday(h.ctx.app, `${h.next}-01-15`);
+    await transfer(g[0].employeeId, to.department.id, `${h.next}-01-15`).expect(201);
+    await finishRevocation(id, g[1].employeeId, `${h.next}-01-16`);
+    const after = await carries(u, id); log('P6 after', { ...after, money: await money(id) });
+    expect(after.extra.map((r) => r.employeeId)).toEqual([g[2].employeeId]);
+  });
+  it('P7 a transfer scheduled for later does not hide the carry yet', async () => {
+    const u = await unit(); const to = await unit(); const { subscription, plan } = await planAt('K2', 300_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-01`); const g = `${h.year}-12-10`;
+    await finishGrant(await openGrant(id, subscription, g), g); await passOn();
+    pretendBusinessToday(h.ctx.app, `${h.next}-01-10`);
+    const r = await transfer(u.member.employeeId, to.department.id, `${h.next}-01-20`); log('P7 status', r.status);
+    expect((await carries(u, id)).extra).toHaveLength(1);
+  });
+});

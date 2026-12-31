@@ -1,8 +1,8 @@
 # PLAN Đợt 7, gói 7D — 15 việc máy chủ
 
-> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.3 cùng lúc: luật, bảng VD và MUT nằm ở đó, PLAN không chép lại.
+> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans`, đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 0.4 cùng lúc: luật, bảng VD và MUT nằm ở đó, PLAN không chép lại.
 
-- **Bản:** 0.3 (31/12/2026), theo SPEC 0.3; sửa theo [egm/01](egm/01-main-0.1-opus-2026-12-31.md), [egm/02](egm/02-light-readiness-0.2-opus-2026-12-31.md).
+- **Bản:** 0.4 (31/12/2026), theo SPEC 0.4; sửa theo [egm/01](egm/01-main-0.1-opus-2026-12-31.md), [egm/02](egm/02-light-readiness-0.2-opus-2026-12-31.md), [egm/03](egm/03-readiness-confirm-0.3-opus-2026-12-31.md).
 - **Mục tiêu:** đóng 15 việc Owner chọn (`D31-26`, `D31-35`, `D31-36`) trước 05/01/2027.
 - **Cách làm:** hai nhánh. Nhánh câu chữ AI (Task 1) làm được ngay. Nhánh máy chủ (Task 2 → 13) sửa từng việc độc lập, chỉ Task 2 có migration.
 - **Mã đối chiếu:** `origin/int/d6` `53900c9be`, `origin/dev` `c0765cf00`. Khi bắt đầu dò lại tên hàm: lượt sửa R2 và lần gộp `dev` có thể đã đổi.
@@ -37,8 +37,8 @@ Task 1 bất cứ lúc nào. Rồi 2 → 3 → 4 → 5 → 12 → 6 → 11 → 1
 - `HoldingClaim` thêm `'REVOKED'`, `'REVOKED_NOT_YET'`, `'REVOKED_OTHER'`, xét **trước** các mẫu khác trong `holdingClaimInfoOf`.
 - `EXCEPTION_WORDS` chuyển sang `decision-analysis/analysis-held-tool.policy.ts` và xuất từ đó: `decision-analysis-model` đang import `decision-analysis`, chiều ngược lại tạo vòng. Kiểm `pnpm arch:check`.
 
-- [ ] **Bước 1.** Unit `VD-S5a` → `h`, `VD-S10a` → `h`; đỏ ở S5a, b, c, h và S10a, b (hai câu _chưa_, _nếu_), c, e, g, h. Các ca còn lại xanh từ đầu và phải giữ xanh. Ca _đường AI_ gọi thẳng `postCheck`; khóa đúng dạng `R001`, `F01`, `R001_F01`, sai dạng thì hàm trả `null` và test không nói lên gì.
-- [ ] **Bước 2.** `denialOf`: `owner` có từ loại trừ đứng sau một tên và không phải `tru so` ⟹ `null` (`owner` ở đây đã bỏ dấu). `relationForClaim`: AI trả `CONTRADICTS` thì gọi `excludesHeldTool` **trước** mọi nhánh khác ⟹ `SILENT`.
+- [ ] **Bước 1.** Unit `VD-S5a` → `h`, `VD-S10a` → `l`; đỏ ở S5a, b, c, h và S10a, b (hai câu _chưa_, _nếu_), c, e, g, h, l. Các ca còn lại xanh từ đầu và phải giữ xanh. Ca _đường AI_ gọi thẳng `postCheck`; khóa đúng dạng `R001`, `F01`, `R001_F01`, sai dạng thì hàm trả `null` và test không nói lên gì.
+- [ ] **Bước 2.** `denialOf`: `owner` có từ loại trừ đứng sau một tên và còn chữ sau từ loại trừ đó ⟹ `null` (`owner` ở đây đã bỏ dấu). `relationForClaim`: AI trả `CONTRADICTS` thì gọi `excludesHeldTool` **trước** mọi nhánh khác ⟹ `SILENT`.
 - [ ] **Bước 3.** `REVOKED`: chủ thể theo `denialSubjectOf`; `DEPT_HAS_EQUIVALENT` cần `DEPARTMENT`, `SAME_GROUP_HELD` cần `APPLICANT`, đúng thì `CONTRADICTS`, sai thì `SILENT`. `REVOKED_NOT_YET`: AI trả `CONTRADICTS` ⟹ `SILENT`, AI trả `CONSISTENT` ⟹ `fallbackRelationForClause` như nay. `REVOKED_OTHER` ⟹ `SILENT`. `relationForClaim` nhận thêm `sentence: string`, là `fullSentenceAround(normSource, at, at + normQuote.length)` tính ở `resolveNamedRelation`, để xét _cấp lại_: hàm nhận mệnh đề chỉ thấy tới dấu phẩy. Phần nhận dạng đặt ở `analysis-holding.policy.ts`.
 - [ ] **Bước 4.** Chạy trọn unit của nhóm này. **Điều phối** chấm lại câu trả lời đã lưu của các bộ đã lộ khi review: không mục nào từ đúng thành sai. MUT-S5, MUT-S10. Commit.
 
@@ -80,7 +80,7 @@ Task 1 bất cứ lúc nào. Rồi 2 → 3 → 4 → 5 → 12 → 6 → 11 → 1
 
 **Tạo ra:** thay `earlierTicketCost` bằng `otherTicketItemsCost(tx: DbTx, input: { requestId: string; ticketId: string; position: number; costCenterId: string; year: number; currentYear: number }): Promise<{ totalMinor: bigint; exemptedMinor: bigint }>`. `CheckInput` bỏ `earlierTicketCostMinor`, thêm `otherTicketCostMinor?: bigint`, `exemptedTicketCostMinor?: bigint`.
 
-- [ ] **Bước 1.** `VD-S6a` → `l`, đỏ ở a, b, c, d, i, l. `VD-S6k`: chạy trên mã cũ rồi ghi kết quả thật vào PROGRESS. Unit của `checkBudget` cho công thức.
+- [ ] **Bước 1.** `VD-S6a` → `l`, đỏ ở a, b, c, d, i, k, l. `VD-S6l` dựng bằng `pretendBusinessToday` trong riêng ca đó: bảng kiểm không cho sửa. Unit của `checkBudget` cho công thức.
 - [ ] **Bước 2.** Một câu đọc, mỗi Request khác của phiếu một dòng nên mỗi mục cộng một lần. Tách `excludeEarlierSameTicket` của `queryPending` thành hàm riêng trong repo để hai câu dùng chung. Đặt `pending = pendingSpendCondition()`, `pendingAfterSkip = pendingSpendCondition(excludeEarlierSameTicket(...))`, `passed` là điều kiện cũ bỏ `ticket_position <`, `resubmitting` là: trạng thái `AWAITING_SPEND_SUBMISSION` hoặc `AWAITING_REQUESTER_REVISION`, có một lần kiểm `SUBMISSION` ra `WITHIN_BASE` hoặc `USES_RESERVE` (cùng điều kiện với `hasPassedSubmission`), và **không** thỏa `pending`.
   - `totalMinor` = tổng của mục thỏa `passed OR pending OR resubmitting`; `exemptedMinor` = tổng của mục thỏa `(pending AND NOT pendingAfterSkip) OR resubmitting`.
   - Lọc Cost Center và năm **giống hệt câu cũ cho cả ba loại**: `COALESCE(latest.cost_center_id, r.cost_center_id)` và `GREATEST(y.year, currentYear) = year`; **không** so `r.budget_year`, vì mục trả về cuối năm trước vẫn trình lại được trong năm nay. Số tiền: mục `passed` hoặc `pending` lấy `y.cost_minor`; mục `resubmitting` lấy `COALESCE(r.amount_minor, y.cost_minor)`, vì người gửi có thể đã giảm số tiền sau lần kiểm.
@@ -94,8 +94,8 @@ Task 1 bất cứ lúc nào. Rồi 2 → 3 → 4 → 5 → 12 → 6 → 11 → 1
 
 **Tạo ra:** `isPartialPeriodText(text: string): boolean` ở `repair/invoice-date.policy.ts`, xuất lại qua `repair/invoice-repair.policy.ts` (cửa của nhóm, không import thẳng tệp trong nhóm); `lineSchema.partialPeriod: z.literal(true).optional()`.
 
-- [ ] **Bước 1 (S7).** `VD-S7a` → `h`, đỏ ở a, b (lý do), d, e, f. Ba bước của SPEC đặt trong `resolveTaxesSource`, trước khi cộng và trước khi so với tổng thuế. MUT-S7. Commit.
-- [ ] **Bước 2 (S11).** `VD-S11a` → `f`. Luật _trở lại `PLAN`_ nằm ở `classifyLines(lines, ctx): LineKind[]` trong `invoice-layout.policy.ts`; `layoutOf` và `addSubscriptionSuggestions` cùng dùng, xuất qua `invoice-prefill.service.ts` thay `classifyInvoiceLine`. Bỏ `isShortPeriod`; `periodDurationDays` và các mẫu khoảng ngày của `invoice-layout.policy.ts` chuyển vào hàm mới, test cũ của chúng chuyển theo: để cả hai là hai luật cho một việc. `invoice-span.policy.ts` chỉ thêm trường ở `lineSchema`, một tên import và một lời gọi; quá 500 dòng thì tách `mapLines` sang tệp riêng. `mapLines` đặt `partialPeriod` từ chữ gốc của `parsed.lines[i].period`, chỉ khi trường kỳ không mang lý do `NOT_VERBATIM`. `isProrationLine` thêm điều kiện này. Bản đọc đã lưu không có trường mới vẫn giải mã được.
+- [ ] **Bước 1 (S7).** `VD-S7a` → `l`, đỏ ở a, b (lý do), d, e, f, i. Ba bước của SPEC đặt trong `resolveTaxesSource`, trước khi cộng. Khớp ở bước 1 hoặc 2 thì bỏ qua nhánh `preferTotal`, vẫn tính `mismatch`; tới bước 3 thì `preferTotal` chạy như nay. MUT-S7. Commit.
+- [ ] **Bước 2 (S11).** `VD-S11a` → `h`. Luật _xếp lại dòng kỳ ngắn_ nằm ở `classifyLines(lines, ctx): LineKind[]` trong `invoice-layout.policy.ts`; `layoutOf` và `addSubscriptionSuggestions` cùng dùng, xuất qua `invoice-prefill.service.ts` thay `classifyInvoiceLine`. Bỏ `isShortPeriod`; `periodDurationDays` và các mẫu khoảng ngày của `invoice-layout.policy.ts` chuyển vào hàm mới, test cũ của chúng chuyển theo: để cả hai là hai luật cho một việc. `invoice-span.policy.ts` chỉ thêm trường ở `lineSchema`, một tên import và một lời gọi; quá 500 dòng thì tách `mapLines` sang tệp riêng. `mapLines` đặt `partialPeriod` từ chữ gốc của `parsed.lines[i].period`, chỉ khi trường kỳ không mang lý do `NOT_VERBATIM`. `isProrationLine` thêm điều kiện này. Bản đọc đã lưu không có trường mới vẫn giải mã được.
 - [ ] **Bước 3.** Chạy trọn unit của nhóm đọc hóa đơn; **điều phối** chấm lại câu trả lời đã lưu của các bộ đã lộ khi review. `invoice-prefill.policy.ts` còn khoảng 37 dòng tới trần; không đủ thì tách phần thuế sang tệp riêng. Sinh lại `openapi.json`. MUT-S11. Commit.
 
 ### Task 7: đọc lại hóa đơn khi bản cũ rỗng (S8)
@@ -149,9 +149,9 @@ Task 1 bất cứ lúc nào. Rồi 2 → 3 → 4 → 5 → 12 → 6 → 11 → 1
 
 **Tệp:** `optimization/decision/decision.service.ts`, `requests/return-request/return-request.service.ts`, `test/integration/licensing/revocation-open-retry.integration-spec.ts`.
 
-- [ ] **Bước 1.** Thêm hai ca vào bộ `VD-G9` đang có, tên mang mã `VD-S15a`, `b`. Đỏ: 503.
+- [ ] **Bước 1.** Thêm hai ca vào bộ `VD-G9` đang có, tên mang mã `VD-S15a`, `b`. **Bên bị hủy phải là lệnh mở thu hồi:** lệnh hoàn tất bắt đầu chờ khóa (`waitForLockWaiters`) rồi giữ thêm 1,5 giây mới thả lệnh mở. Số này lớn hơn `deadlock_timeout` 1 giây và nhỏ hơn `DB_LOCK_TIMEOUT_MS` 3 giây; thả ngay thì bên bị hủy là lệnh hoàn tất, vốn đã được bọc, nên test xanh khi chưa sửa mã. Khẳng định đúng một `40P01`, lệnh hoàn tất chạy **một** lần, lệnh mở chạy **hai** lần; không nhận kết quả ngược lại như `VD-G9`. Đỏ: 503.
 - [ ] **Bước 2.** `decide`: bọc phần thân sau khi đã lấy `now`, gồm cả `pauseBeforeDecision`, bằng `retryOnceOnDeadlock`; kiểm việc chạy lại `pauseBeforeDecision` không tạo thêm thông báo hay nhật ký, có thì GAP và dừng. `submit`: bọc `runner.run`. Hai lệnh không gửi gì ra ngoài database trước khi commit: ghi kết quả kiểm vào PROGRESS.
-- [ ] **Bước 3.** Thêm hai lệnh vào danh sách đã bọc ở `docs/rules/database-business.md` nếu tệp có danh sách này. MUT-S15. Commit.
+- [ ] **Bước 3.** MUT-S15. Commit.
 
 ## Kiểm trước khi báo xong
 
