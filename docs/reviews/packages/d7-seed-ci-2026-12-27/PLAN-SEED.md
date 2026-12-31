@@ -1,15 +1,15 @@
 # PLAN Đợt 7, phần A — dữ liệu demo chạy được năm 2027
 
-> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans` (hoặc `subagent-driven-development`), đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 1.0 cùng lúc: bảng VD và MUT nằm ở đó.
+> **Cho người làm:** làm lần lượt từng task bằng skill `executing-plans` (hoặc `subagent-driven-development`), đánh dấu từng ô. Đọc [SPEC.md](SPEC.md) 1.1 cùng lúc: bảng VD và MUT nằm ở đó.
 
-- **Bản:** 0.8 (31/12/2026): **chặng 2 đạt readiness** ([egm/08](egm/08-seed-chang-2-xac-nhan-opus-2026-12-31.md)), thêm ba chỗ nhỏ của lượt đó. Bản 0.7 sửa theo [egm/06](egm/06-seed-chang-2-readiness-opus-2026-12-31.md) (4 Required); chặng 1 không đổi. Bản 0.6 (30/12/2026), theo SPEC 1.0: bỏ ba ngày nạp thử ngoài tháng 1 (`D30-25`), đưa Task 1 xuống cuối chặng 1. **Chặng 1 đạt readiness** ([egm/03](egm/03-readiness-0.8-opus-2026-12-30.md)); chặng 2 sửa theo lượt đó, phải kiểm lại một lượt trước khi giao. Bản 0.4 sửa theo [egm/02](egm/02-light-0.7-opus-2026-12-30.md): thêm Task 0, bỏ chênh hóa đơn khỏi Dự phòng kho, đường ký không gửi thư, test cảnh diễn trên dữ liệu có lịch sử. Bản 0.3 sửa theo [egm/01](egm/01-main-0.6-opus-2026-12-30.md): đổi thứ tự Task 5 và 6, thêm Dự phòng kho theo ngày nạp, viết lại chặng 2. Chưa giao code.
+- **Bản:** 0.9 (31/12/2026): thêm Task 4b và Task 10 (`D31-27`, `D31-32`). Bản 0.8: **chặng 2 đạt readiness** ([egm/08](egm/08-seed-chang-2-xac-nhan-opus-2026-12-31.md)), thêm ba chỗ nhỏ của lượt đó. Bản 0.7 sửa theo [egm/06](egm/06-seed-chang-2-readiness-opus-2026-12-31.md) (4 Required); chặng 1 không đổi. Bản 0.6 (30/12/2026), theo SPEC 1.0: bỏ ba ngày nạp thử ngoài tháng 1 (`D30-25`), đưa Task 1 xuống cuối chặng 1. **Chặng 1 đạt readiness** ([egm/03](egm/03-readiness-0.8-opus-2026-12-30.md)); chặng 2 sửa theo lượt đó, phải kiểm lại một lượt trước khi giao. Bản 0.4 sửa theo [egm/02](egm/02-light-0.7-opus-2026-12-30.md): thêm Task 0, bỏ chênh hóa đơn khỏi Dự phòng kho, đường ký không gửi thư, test cảnh diễn trên dữ liệu có lịch sử. Bản 0.3 sửa theo [egm/01](egm/01-main-0.6-opus-2026-12-30.md): đổi thứ tự Task 5 và 6, thêm Dự phòng kho theo ngày nạp, viết lại chặng 2. Chưa giao code.
 - **Mục tiêu:** nạp seed ở bất kỳ ngày nào của năm 2027 ra mã 0, nạp lại ra mã 2, và dữ liệu đủ để diễn năm luồng cùng ba tính năng AI.
 - **Cách làm:** hai chặng. Chặng 1 (Task 0 → 6): sửa hai công thức ngân sách, còn lại là test, bảng dữ liệu demo và CI; gộp được ngay. Chặng 2 (Task 7 → 9): dữ liệu hai năm trước. Không đổi API, không migration, không đổi luật nghiệp vụ.
 - **Mã đối chiếu:** `origin/int/d6` `e0a3368d0`. Khi bắt đầu, dò lại số dòng vì Bảo và Neon còn sửa.
 
 ## Thứ tự
 
-Chặng 1: Task 0 → 2 → 3 → 4 → 5 → 6, rồi Task 1. Task 1 chỉ đổi số khi nạp **từ tháng 2**, nên không chặn buổi bảo vệ; hết giờ thì bỏ Task 1. Chặng 2 dùng `idleCostOf` của Task 1 bước 6, nên làm chặng 2 thì phải làm xong Task 1.
+Chặng 1: Task 0 → 2 → 3 → 4 → 4b → 5 → 6, rồi Task 1. Task 1 chỉ đổi số khi nạp **từ tháng 2**, nên không chặn buổi bảo vệ; hết giờ thì bỏ Task 1. Chặng 2 dùng `idleCostOf` của Task 1 bước 6, nên làm chặng 2 thì phải làm xong Task 1.
 
 ## Ràng buộc chung
 
@@ -30,19 +30,19 @@ Chặng 1: Task 0 → 2 → 3 → 4 → 5 → 6, rồi Task 1. Task 1 chỉ đ�
 
 ## Tệp
 
-| Tệp                                                                                                                                                                                                                                            | Việc                          |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
-| `src/cli/seed/steps/budget-targets.ts`, `finance.steps.ts`, `pool-reserve.policy.ts` (mới) và spec                                                                                                                                             | Task 1                        |
-| `test/support/seed-year-start.ts` (mới), `.spec.ts`                                                                                                                                                                                            | Task 2: hai phép đo tùy tháng |
-| `test/integration/installation/seed-rerun.integration-spec.ts`                                                                                                                                                                                 | Task 2                        |
-| `test/integration/installation/seed-real-mailboxes.integration-spec.ts` (mới)                                                                                                                                                                  | Task 3                        |
-| `src/cli/seed/fixture/shared-demo-v5/DEMO-DATA-MAP.md`, `README.md`                                                                                                                                                                            | Task 4                        |
-| `test/support/demo-data-map.ts` (mới), `.spec.ts`; `test/support/seed-v6-queries.ts`                                                                                                                                                           | Task 4                        |
-| `test/integration/installation/seed-demo-people.integration-spec.ts` (mới)                                                                                                                                                                     | Task 4, 5                     |
-| `test/config/release-clock-suites.cjs`, `.github/workflows/nightly.yml`, `test/README.md`, `docs/guides/seed.md`                                                                                                                               | Task 6                        |
-| `fixture/shared-demo-v5/history.ts`, `steps/subscription-facts.policy.ts`, `seat-history.policy.ts`, `history.steps.ts` (mới); `steps/demo-invoice-period.steps.ts`, `steps/demo-documents.steps.ts`, `seed-steps.ts`, `demo-run.types.ts`                                                                                                                  | Task 7, 9                     |
+| Tệp                                                                                                                                                                                                                                                                                                       | Việc                          |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `src/cli/seed/steps/budget-targets.ts`, `finance.steps.ts`, `pool-reserve.policy.ts` (mới) và spec                                                                                                                                                                                                        | Task 1                        |
+| `test/support/seed-year-start.ts` (mới), `.spec.ts`                                                                                                                                                                                                                                                       | Task 2: hai phép đo tùy tháng |
+| `test/integration/installation/seed-rerun.integration-spec.ts`                                                                                                                                                                                                                                            | Task 2                        |
+| `test/integration/installation/seed-real-mailboxes.integration-spec.ts` (mới)                                                                                                                                                                                                                             | Task 3                        |
+| `src/cli/seed/fixture/shared-demo-v5/DEMO-DATA-MAP.md`, `README.md`                                                                                                                                                                                                                                       | Task 4                        |
+| `test/support/demo-data-map.ts` (mới), `.spec.ts`; `test/support/seed-v6-queries.ts`                                                                                                                                                                                                                      | Task 4                        |
+| `test/integration/installation/seed-demo-people.integration-spec.ts` (mới)                                                                                                                                                                                                                                | Task 4, 5                     |
+| `test/config/release-clock-suites.cjs`, `.github/workflows/nightly.yml`, `test/README.md`, `docs/guides/seed.md`                                                                                                                                                                                          | Task 6                        |
+| `fixture/shared-demo-v5/history.ts`, `steps/subscription-facts.policy.ts`, `seat-history.policy.ts`, `history.steps.ts` (mới); `steps/demo-invoice-period.steps.ts`, `steps/demo-documents.steps.ts`, `seed-steps.ts`, `demo-run.types.ts`                                                                | Task 7, 9                     |
 | `catalog/public/local-demo/local-demo-seat-history.api.ts`, `budgets/public/local-demo-past-budget.api.ts` (mới), `audit-action-catalog-core.types.ts`, `local-demo-signing-challenge.api.ts`, `local-demo-confirmation-challenge.api.ts`, `demo-accounts.api.ts`; `test/gates/module-graph.gate-spec.ts` | Task 8                        |
-| `test/integration/installation/seed-history.integration-spec.ts` (mới)                                                                                                                                                                         | Task 9                        |
+| `test/integration/installation/seed-history.integration-spec.ts` (mới)                                                                                                                                                                                                                                    | Task 9                        |
 
 ### Task 0: nạp thử ở ba ngày tháng 1, trước khi sửa gì
 
@@ -98,6 +98,17 @@ Tỷ lệ kho từ tháng 2 mới tính bằng công thức, chưa đo trên DB.
   - `VD-7A10`: `NV-DES1`, `NV-ENG2` mỗi người có quyền đang dùng ở ít nhất hai ứng dụng và ít nhất một Request ở `AWAITING_EXECUTION` hoặc `EXECUTING`; không có `offboarding_cases` hay `department_transfers` chưa đóng.
   - `VD-7A11`: thẻ của `R06` (đăng nhập `NV-ENGH`), `R22` (`NV-CEO`) có `provisional = false`; lượt đọc của hóa đơn trong bảng demo đã xong và có trường điền sẵn.
 - [ ] **Bước 5.** Chạy MUT-7A6. Commit.
+
+### Task 4b: thông báo theo dõi, hóa đơn mẫu, hướng dẫn hộp thư (A12, A13, A14)
+
+**Tệp:** `src/cli/seed/fixture/shared-demo-v5/devices.ts`, `shared-demo-v5-notices.spec.ts`, `steps/{pdf-builders,demo-documents.steps,demo-invoice-period.steps,invoice-reading-kit}.ts`, `docs/guides/seed.md`, `DEMO-DATA-MAP.md`.
+
+**Tạo ra:** `demoSellerName(vendorName: string): string` ở `pdf-builders.ts`; `DemoInvoice.unrelatedSeller?: true`.
+
+- [ ] **Bước 1.** `VD-7A13` đỏ. Sửa chữ theo SPEC A12, thêm bản cũ vào danh sách nâng cấp. Các test ghi nguyên câu cũ đổi theo, lý do `SPEC A12`; test của hai bản cũ hơn giữ nguyên.
+- [ ] **Bước 2.** `VD-7A14` đỏ. Mọi chỗ in người bán dùng `demoSellerName`; dấu hiệu mô phỏng (`invoice-reading-kit`) ghi **đúng chữ in trên PDF** ở cả `sellerName` lẫn `sourceText` (máy chủ chỉ nhận tên có trong `sourceText`), không ghi riêng tên hãng: để giả lập và AI thật đọc ra cùng một người bán. Nhánh chưa có `sellerNameMatches` thì test so bằng _chữ in có chứa tên hãng_, đổi sang hàm thật ở bước 4.
+- [ ] **Bước 3.** Dựng ba PDF ra tệp, xem bằng mắt: hóa đơn một dòng, nhiều dòng, và hợp đồng. Ghi vào PROGRESS dấu nào lệch. Sửa `seed.md` theo A14. MUT-7A8. Commit.
+- [ ] **Bước 4.** Hóa đơn Bình Minh và `VD-7A15` **chỉ làm trên nhánh có H2**: H2 chỉ có ở `int/d6`. Điều phối báo khi đưa chặng 1 sang `int/d6`. Thêm dòng vào `DEMO-DATA-MAP.md`. Commit.
 
 ### Task 5: số khớp giữa các màn (A7)
 
@@ -169,6 +180,10 @@ Các bước:
 - [ ] **Bước 3b.** Lệnh `ops:seed` nạp bản **có** lịch sử, nên cảnh diễn phải được kiểm trên bản đó: chuyển `seed-demo-people` sang `history: true`, giữ nguyên kỳ vọng của `VD-7A6`, `7A6b`, `7A9`, `7A10`, `7A11`; `seed-history` gọi thêm `queryVd16DemoMapMismatches` và `queryVd12Ceilings`. Kỳ vọng nào đổi ⟹ GAP, không sửa cho xanh.
 - [ ] **Bước 4.** Đo thời gian nạp trước và sau, ghi vào PROGRESS. Lâu hơn gấp đôi ⟹ GAP kèm số đo và chỗ tốn nhất. Ghi cả số yêu cầu API tăng thêm: máy chủ thật mặc định giới hạn 120 yêu cầu một phút, chia ra là số phút chờ thêm.
 - [ ] **Bước 5.** Thêm suite mới vào job `seed-dates`. Chạy MUT-7H1 → MUT-7H4. README, `DEMO-DATA-MAP.md` thêm mục _Dữ liệu năm cũ_: năm 2025, 2026 có gì, không có gì, vì sao tháng 12/2026 dư ghế (_mua thêm chuẩn bị năm mới_), vì sao Claude không có dữ liệu cũ. Commit.
+
+### Task 10: thử trước việc đóng quý (A15)
+
+- [ ] **Bước 1.** `VD-7H12`, chạy **cuối** `seed-history.integration-spec.ts` vì có ghi, chỉ khi hôm nay là `2027-01-08`. Đi qua ba route thật; lấy mã ký như `VD-7H11`. Đỏ do sản phẩm ⟹ GAP, báo ngay. Xanh thì ghi vào `DEMO-DATA-MAP.md`: ai đăng nhập, bấm gì, số phải thấy. Commit.
 
 ## Xong khi
 
