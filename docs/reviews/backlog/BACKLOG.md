@@ -10,7 +10,7 @@
 - Khi một nợ xong: chuyển dòng xuống mục "Đã đóng" kèm commit/PR, không xóa dấu vết.
 - Mã trùng giữa các nguồn đã gắn hậu tố nguồn trong ngoặc, vd `M-2 (MONEY)` khác `M-2 (AUDIT-TOOL)`; `D-7 (planSwitch, BKLG)` khác D-7 của gói hóa đơn (đã đóng).
 
-**Cập nhật 01/01/2027** (chat 51): Đợt 6 đạt review và đã vào `int/d6` `84b58fa2a`; 76 dòng _đã code_ chuyển sang _xong_. _Xong_ là xong mã, **chưa chạy trên máy chủ**. Hai dòng Tool giữ nguyên, đóng khi phát bản 1.5.18.
+**Cập nhật 01/01/2027** (chat 51): Đợt 6 đạt review và đã vào `dev` (PR #352); 76 dòng _đã code_ chuyển sang _xong_. _Xong_ là xong mã, **chưa chạy trên máy chủ**. Hai dòng Tool giữ nguyên, đóng khi phát bản 1.5.18.
 
 **Cập nhật 31/12/2026** (chat 47, dò từng dòng với `int/d6` `e0a3368d0`, `feat/ai-90` `7b6b3f631`): 173 dòng, gồm 64 xong, đóng hoặc bỏ (dòng 14 đóng ngày 31/12 khi bỏ E2); 83 đã code ở Đợt 6, chờ lượt sửa R2 đạt review; 9 của team Mobile; **17 còn phải làm** (13 ở Đợt 7C, 1 ở Đợt 7A, 3 tài liệu). Sau buổi bảo vệ không làm gì nữa (`D30-25`), nên không còn trạng thái _để sau_.
 

@@ -2,7 +2,7 @@
 
 **Mục tiêu:** đóng bốn việc nợ N8, N10, N11, N12 trước buổi bảo vệ. Các việc nợ khác Neon làm ở nhánh riêng.
 
-**Chỉ bắt đầu khi** điều phối báo `dev` đã gộp vào `int/d6`. Kiểm: `git grep -n creditPaper origin/int/d6 -- src` có kết quả.
+**Bắt đầu được ngay** (01/01/2027): Đợt 6 đã vào `dev` (PR #352, #353), nhánh gốc là `origin/dev`.
 
 **Đọc trước**, cùng thư mục với tệp này:
 
@@ -10,13 +10,13 @@
 2. `SPEC.md` bản 0.7: luật, bảng VD và MUT của đúng các việc đó.
 3. README của các module sẽ sửa, `docs/rules/README.md` và quy tắc nó dẫn tới.
 
-Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `dev`: đọc bằng `git show origin/docs/d7-seed-plan:docs/reviews/packages/d7-no-may-chu-2026-12-30/PLAN.md`.
+Bộ tài liệu đã có trong `dev` (PR #350): `git fetch` rồi đọc ngay trong repo.
 
 **Skill (đọc `SKILL.md` trước):** `executing-plans`, `test-driven-development`, `security-and-hardening`, `systematic-debugging`, `verification-before-completion`. Không có đúng tên thì dùng skill tương đương.
 
 ## Việc
 
-Nhánh `fix/d7-no-gia-han` tách từ `origin/int/d6`. Thứ tự: **Task 8 → 9 → 7**. **Không làm các task khác**: Neon làm ở nhánh khác; thấy cần sửa tệp của các task đó thì ghi GAP. Tới hết 05/01/2027 chưa xong thì bỏ Task 7 và báo; không bỏ Task 8.
+Nhánh `fix/d7-no-gia-han` tách từ `origin/dev`. Thứ tự: **Task 8 → 9 → 7**. **Không làm các task khác**: Neon làm ở nhánh khác; thấy cần sửa tệp của các task đó thì ghi GAP. Tới hết 05/01/2027 chưa xong thì bỏ Task 7 và báo; không bỏ Task 8.
 
 - **Task 8 chạm giá so hóa đơn và khóa.** Theo đúng thứ tự khóa đã ghi. Cần đổi thì GAP và dừng.
 - **Task 9** chỉ thêm `autoRenew` vào điều kiện của `KEPT` trong `candidateNotices`, cùng tệp bạn vừa sửa ở R2; không đổi phần bắt kịp kỳ trễ.

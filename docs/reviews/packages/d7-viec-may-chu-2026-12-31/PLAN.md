@@ -9,10 +9,10 @@
 
 ## Ràng buộc chung
 
-| Nhánh                 | Task                       | Tách từ         | Bắt đầu khi                                                                                                                 |
-| --------------------- | -------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C | `origin/int/d6` | Ngay                                                                                                                        |
-| `fix/d7-viec-may-chu` | 2 → 14                     | `origin/int/d6` | Điều phối báo R2 đạt review **và** `dev` đã gộp vào `int/d6`. Kiểm: `git grep -n creditPaper origin/int/d6` phải có kết quả |
+| Nhánh                 | Task                       | Tách từ      | Bắt đầu khi |
+| --------------------- | -------------------------- | ------------ | ----------- |
+| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C | `origin/dev` | Ngay        |
+| `fix/d7-viec-may-chu` | 2 → 14                     | `origin/dev` | Ngay        |
 
 - Một migration duy nhất, ở Task 2. Task khác thấy cần ⟹ GAP, dừng việc đó. Không đổi route cũ, không thêm biến môi trường.
 - Mỗi task một commit; test đỏ đúng lý do trước khi sửa. Mỗi VD có test mang tên mã đó.
@@ -44,7 +44,7 @@ Task 1 bất cứ lúc nào. Rồi 2 → 3 → 4 → 14 → 5 → 12 → 6 → 1
 
 ### Task 2: Finance sửa phân loại thuế (S1)
 
-**Tệp:** mới `prisma/migrations/<sau migration cuối của int/d6>_purchase_invoice_tax_reclassify/migration.sql`, `requests/purchase-invoice/tax-split/purchase-invoice-tax-split.{service,dto}.ts`; sửa `purchase-invoice.repo.ts`, `purchase-invoice-decisions.controller.ts`, `purchase-invoice.{errors,http-errors}.ts`, `requests.module.ts`, danh mục nhật ký, `requests-spend.messages.ts`.
+**Tệp:** mới `prisma/migrations/<sau migration cuối của dev>_purchase_invoice_tax_reclassify/migration.sql`, `requests/purchase-invoice/tax-split/purchase-invoice-tax-split.{service,dto}.ts`; sửa `purchase-invoice.repo.ts`, `purchase-invoice-decisions.controller.ts`, `purchase-invoice.{errors,http-errors}.ts`, `requests.module.ts`, danh mục nhật ký, `requests-spend.messages.ts`.
 
 **Tạo ra:**
 

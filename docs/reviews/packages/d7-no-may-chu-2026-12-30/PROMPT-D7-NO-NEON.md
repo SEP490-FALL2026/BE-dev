@@ -2,7 +2,7 @@
 
 **Mục tiêu:** đóng 12 việc nợ N1 → N7, N9, N13, N15 → N17 trước buổi bảo vệ. N8, N10, N11, N12 Bảo làm; báo cáo tiết kiệm (R1) và việc AI (N14) ở prompt khác.
 
-**Chỉ bắt đầu khi** điều phối báo `dev` đã gộp vào `int/d6`. Kiểm: `git grep -n creditPaper origin/int/d6 -- src` có kết quả.
+**Bắt đầu được ngay** (01/01/2027): Đợt 6 đã vào `dev` (PR #352, #353), nhánh gốc là `origin/dev`.
 
 **Đọc trước**, cùng thư mục với tệp này:
 
@@ -10,13 +10,13 @@
 2. `SPEC.md` bản 0.7: luật, bảng VD và MUT của đúng các việc đó.
 3. README của các module sẽ sửa, `docs/rules/README.md` và quy tắc nó dẫn tới.
 
-Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `dev`: đọc bằng `git show origin/docs/d7-seed-plan:docs/reviews/packages/d7-no-may-chu-2026-12-30/PLAN.md`.
+Bộ tài liệu đã có trong `dev` (PR #350): `git fetch` rồi đọc ngay trong repo.
 
 **Skill (đọc `SKILL.md` trước):** `executing-plans`, `test-driven-development`, `security-and-hardening`, `systematic-debugging`, `verification-before-completion`. Không có đúng tên thì dùng skill tương đương.
 
 ## Việc
 
-Nhánh `fix/d7-no-may-chu` tách từ `origin/int/d6`. Thứ tự: **Task 1 → 2 → 3 → 11 → 12 → 4 → 5 → 6**. **Không làm Task 7, 8, 9**: Bảo làm ở nhánh khác; thấy cần sửa tệp của ba task đó thì ghi GAP. Tới hết 05/01/2027 chưa xong thì bỏ Task 6 và báo; không bỏ Task 1, 12.
+Nhánh `fix/d7-no-may-chu` tách từ `origin/dev`. Thứ tự: **Task 1 → 2 → 3 → 11 → 12 → 4 → 5 → 6**. **Không làm Task 7, 8, 9**: Bảo làm ở nhánh khác; thấy cần sửa tệp của ba task đó thì ghi GAP. Tới hết 05/01/2027 chưa xong thì bỏ Task 6 và báo; không bỏ Task 1, 12.
 
 Ba chỗ dễ sai nhất:
 

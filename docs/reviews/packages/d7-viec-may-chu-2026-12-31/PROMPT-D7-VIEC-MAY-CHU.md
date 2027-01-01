@@ -8,16 +8,16 @@
 2. `SPEC.md` bản 0.6: luật, bảng VD và MUT của đúng các việc đó.
 3. README của các module sẽ sửa, `docs/rules/README.md` và quy tắc nó dẫn tới.
 
-Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `dev`: đọc bằng `git show origin/docs/d7-seed-plan:docs/reviews/packages/d7-viec-may-chu-2026-12-31/PLAN.md`.
+Bộ tài liệu đã có trong `dev` (PR #350): `git fetch` rồi đọc ngay trong repo.
 
 **Skill (đọc `SKILL.md` trước):** `executing-plans`, `test-driven-development`, `security-and-hardening`, `systematic-debugging`, `verification-before-completion`. Không có đúng tên thì dùng skill tương đương.
 
 ## Việc
 
-| Nhánh                 | Task                                                   | Tách từ         | Bắt đầu khi                                                  |
-| --------------------- | ------------------------------------------------------ | --------------- | ------------------------------------------------------------ |
-| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C                             | `origin/int/d6` | Ngay                                                         |
-| `fix/d7-viec-may-chu` | 2 → 3 → 4 → 14 → 5 → 12 → 6 → 11 → 13 → 7 → 10 → 8 → 9 | `origin/int/d6` | Điều phối báo R2 đạt review **và** `dev` đã gộp vào `int/d6` |
+| Nhánh                 | Task                                                   | Tách từ      | Bắt đầu khi |
+| --------------------- | ------------------------------------------------------ | ------------ | ----------- |
+| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C                             | `origin/dev` | Ngay        |
+| `fix/d7-viec-may-chu` | 2 → 3 → 4 → 14 → 5 → 12 → 6 → 11 → 13 → 7 → 10 → 8 → 9 | `origin/dev` | Ngay        |
 
 Năm chỗ dễ sai nhất:
 
