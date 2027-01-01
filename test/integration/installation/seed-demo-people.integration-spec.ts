@@ -244,6 +244,16 @@ describe('demo people, collector window, AI surfaces and spend cross-check (A5, 
     expect(Object.keys(readingRes.body.data.reading.prefill ?? {}).length).toBeGreaterThan(0);
   });
 
+  it('VD-7A15: Finance signing queue has exactly one invoice flagged SELLER_NAME_DIFFERS (W9-INV-17)', async () => {
+    const finToken = await login('phuc.trinh@saoviet.example');
+    const queue = await apiJson<{
+      data: { items: Array<{ vendorInvoiceNumber: string; flags: string[] }> };
+    }>(finToken, 'GET', '/purchase-invoices?state=SUBMITTED&pageSize=50');
+    expect(queue.status).toBe(200);
+    const flagged = queue.body.data.items.filter((item) => item.flags.includes('SELLER_NAME_DIFFERS'));
+    expect(flagged.map((item) => item.vendorInvoiceNumber)).toEqual(['W9-INV-17']);
+  });
+
   it('VD-7A16: NV-CEO approving R21 and R22 without confirmations returns 422 POLICY.CROSS_CHECK_UNCONFIRMED without changing state', async () => {
     const ceoToken = await login('an.nguyen@saoviet.example');
     const policyRes = await apiJson<{

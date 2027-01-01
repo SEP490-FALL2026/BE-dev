@@ -49,7 +49,7 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
     expect(fixture.contracts[0].lots).toEqual(['m365-office-stock', 'm365-visio-stock']);
   });
 
-  it('has sixteen invoices W8-INV-01…10 and W9-INV-11…16: CONFIRMED 8, SUBMITTED 6, RETURNED 2', () => {
+  it('has seventeen invoices W8-INV-01…10 and W9-INV-11…17: CONFIRMED 6, SUBMITTED 9, RETURNED 2', () => {
     const by = (target: string) =>
       fixture.invoices.filter((invoice) => invoice.target === target).map(({ number }) => number);
     expect(fixture.invoices.map(({ number }) => number)).toEqual([
@@ -60,6 +60,7 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
       'W9-INV-16',
       'W9-INV-14',
       'W9-INV-15',
+      'W9-INV-17',
     ]);
     expect(by('CONFIRMED')).toEqual(['W8-INV-01', 'W8-INV-02', 'W9-INV-13', 'W9-INV-16', 'W9-INV-14', 'W9-INV-15']);
     expect(by('SUBMITTED')).toEqual([
@@ -71,11 +72,12 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
       'W8-INV-10',
       'W9-INV-11',
       'W9-INV-12',
+      'W9-INV-17',
     ]);
     expect(by('RETURNED')).toEqual(['W8-INV-07', 'W8-INV-08']);
   });
 
-  it('has ten invoices the reader reads: eight complete, one unavailable (08), one that cannot be read (03); 09, 10 and 13 are not read', () => {
+  it('has eleven invoices the reader reads: nine complete, one unavailable (08), one that cannot be read (03); 09, 10 and 13 are not read', () => {
     const reads = fixture.invoices.filter((invoice) => invoice.reading);
     expect(reads.map(({ number, reading }) => [number, reading!.outcome])).toEqual([
       ['W8-INV-01', 'OK'],
@@ -88,6 +90,7 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
       ['W8-INV-08', 'UNAVAILABLE'],
       ['W9-INV-11', 'OK'],
       ['W9-INV-12', 'OK'],
+      ['W9-INV-17', 'OK'],
     ]);
     expect(fixture.invoices.filter((invoice) => invoice.request).map(({ number }) => number)).toEqual([
       'W8-INV-09',

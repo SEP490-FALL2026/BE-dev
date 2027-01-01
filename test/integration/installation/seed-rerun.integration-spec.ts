@@ -122,9 +122,9 @@ const EXPECTED_COUNTS = {
   toolStatusSnapshots: 0,
   // L #102 creates the two previously missing period invoices: Jira P3 (submitted) and GitHub P2 (returned).
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 9, SUBMITTED: 10, RETURNED: 3 },
+  purchaseInvoices: { CONFIRMED: 9, SUBMITTED: 11, RETURNED: 3 },
   invoiceTasks: { 'DONE:INVOICED': 2, 'OPEN:NONE': 1 },
-  invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
+  invoiceReadingsByFile: { COMPLETED: 9, FAILED: 1, NOT_READABLE: 1 },
   invoicesWithSnapshot: 9,
 };
 
