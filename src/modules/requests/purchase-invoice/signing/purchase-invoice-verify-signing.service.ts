@@ -108,7 +108,7 @@ export class PurchaseInvoiceSigningVerifyService {
     row: PurchaseInvoiceRow,
     challenge: VerifiedSigningChallenge,
     now: Date,
-    notificationRecipients: readonly string[] = [],
+    notificationRecipients: readonly string[],
   ): Promise<{ decisionRecordId: string; statement: string }> {
     const statement = signingStatementOf(challenge.statementVersion);
     if (!statement) {
@@ -222,9 +222,10 @@ export class PurchaseInvoiceSigningVerifyService {
     submittedByEmployeeId: string,
     notificationRecipients: readonly string[],
   ): Promise<string[]> {
-    const usable = await this.identity.findUsableItAdminEmployeeIds([submittedByEmployeeId], tx);
+    const candidates = [...new Set([submittedByEmployeeId, ...notificationRecipients])];
+    const usable = await this.identity.findUsableItAdminEmployeeIds(candidates, tx);
     if (usable.has(submittedByEmployeeId)) return [submittedByEmployeeId];
-    return notificationRecipients.filter((id) => id !== submittedByEmployeeId);
+    return notificationRecipients.filter((id) => id !== submittedByEmployeeId && usable.has(id));
   }
 }
 

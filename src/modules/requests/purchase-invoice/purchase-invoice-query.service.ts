@@ -160,14 +160,18 @@ export class PurchaseInvoiceQueryService {
   private async scopeOf(actor: AuthenticatedPrincipal): Promise<PurchaseInvoiceScope> {
     if (actor.roles.includes('FINANCE')) return { kind: 'ALL' };
 
+    const departmentIds = await this.organizationReads.getItAdminScope(actor.employeeId, (ids) =>
+      this.identity.findUsableItAdminEmployeeIds(ids),
+    );
+    const departmentRequestIds = await this.invoices.requestIdsInDepartments(departmentIds);
+
     return {
       kind: 'IT_ADMIN',
       employeeId: actor.employeeId,
       subscriptionIds: await this.subscriptions.getResponsibleSubscriptionIds(actor.employeeId),
       licenseLotIds: await this.lots.getResponsibleLotIds(actor.employeeId),
-      departmentIds: await this.organizationReads.getItAdminScope(actor.employeeId, (ids) =>
-        this.identity.findUsableItAdminEmployeeIds(ids),
-      ),
+      requestLicenseLotIds: await this.lots.getLotIdsForRequests(departmentRequestIds),
+      departmentIds,
     };
   }
 }

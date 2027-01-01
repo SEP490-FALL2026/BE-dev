@@ -183,5 +183,30 @@ describe('Task 14 (S16) invoice notification and receipt email recipients when s
     expect(
       noReplacement.enqueueEmail.mock.calls.map((c: unknown[]) => (c[1] as { recipient: string }).recipient),
     ).toEqual(['fin@acme.vn']);
+
+    // VD-S16l: subscription/lot responsible IT Admin is also unusable -> only Finance receives receipt.
+    const unusableReplacement = buildVerify([]);
+    await unusableReplacement.svc.recordConfirmedDecision(tx, actor, row, challenge, NOW, ['it-minh']);
+    expect(
+      unusableReplacement.enqueueEmail.mock.calls.map((c: unknown[]) => (c[1] as { recipient: string }).recipient),
+    ).toEqual(['fin@acme.vn']);
+  });
+
+  it('prefers department in-charge IT Admin over substitute when both are present (S16)', async () => {
+    const { service } = buildLink({
+      usableIds: ['it-minh', 'it-nam'],
+      requestDept: 'dept-eng',
+      actingByDept: new Map([['dept-eng', { inCharge: 'it-minh', substitute: 'it-nam' }]]),
+    });
+    const row = {
+      linkKind: 'REQUEST',
+      state: 'RETURNED',
+      seatPurchaseId: null,
+      submittedByEmployeeId: 'it-ha',
+      subscriptionId: null,
+      licenseLotId: null,
+      requestId: 'req-1',
+    };
+    expect(await service.recipientsOf(row, tx)).toEqual(['it-minh']);
   });
 });

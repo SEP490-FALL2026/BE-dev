@@ -100,6 +100,7 @@ export type PurchaseInvoiceScope =
       departmentIds: readonly string[];
       subscriptionIds: readonly string[];
       licenseLotIds: readonly string[];
+      requestLicenseLotIds: readonly string[];
     };
 
 const scopeWhere = (scope: PurchaseInvoiceScope): Prisma.PurchaseInvoiceWhereInput =>
@@ -111,6 +112,7 @@ const scopeWhere = (scope: PurchaseInvoiceScope): Prisma.PurchaseInvoiceWhereInp
           { request: { departmentId: { in: [...scope.departmentIds] } } },
           { subscriptionId: { in: [...scope.subscriptionIds] } },
           { licenseLotId: { in: [...scope.licenseLotIds] } },
+          { licenseLotId: { in: [...scope.requestLicenseLotIds] } },
         ],
       };
 
@@ -118,6 +120,17 @@ const scopeWhere = (scope: PurchaseInvoiceScope): Prisma.PurchaseInvoiceWhereInp
 @Injectable()
 export class PurchaseInvoiceRepo {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Request ids under these org units, for scoping request-linked lot purchase_invoices (`D01-12`). */
+  async requestIdsInDepartments(departmentIds: readonly string[], tx?: DbTx): Promise<string[]> {
+    if (departmentIds.length === 0) return [];
+    const rows = await (tx ?? this.prisma).accessRequest.findMany({
+      where: { departmentId: { in: [...departmentIds] } },
+      select: { id: true },
+    });
+
+    return rows.map((row) => row.id);
+  }
 
   async requestFacts(requestId: string, tx?: DbTx): Promise<RequestPurchaseFacts | null> {
     const row = await (tx ?? this.prisma).accessRequest.findUnique({
