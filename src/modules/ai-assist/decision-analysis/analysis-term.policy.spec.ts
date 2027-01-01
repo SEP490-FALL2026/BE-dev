@@ -42,4 +42,33 @@ describe('deterministic term relation', () => {
   ] as const)('%s with requested term %s', (reason, months, relation, quote) => {
     expect(termRelationOf(reason, months)).toEqual({ relation, quote });
   });
+
+  it.each([
+    ['Review once a month with the design team', 12],
+    ['một tuần 3 lần', 12],
+    ['mot tuan 3 lan', 12],
+    ['một tuần ba lần', 12],
+    ['họp mỗi tháng một lần', 12],
+  ] as const)('VD-N14a ignores frequency phrase: %s', (reason, months) => {
+    expect(termRelationOf(reason, months)).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
+    ['2 lần một tuần', 12],
+    ['2 lan mot tuan', 12],
+    ['họp 1 tháng / lần', 12],
+    ['hop 1 thang/lan', 12],
+  ] as const)('N14 ignores SPEC frequency forms: %s', (reason, months) => {
+    expect(termRelationOf(reason, months)).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
+    ['Dự án 3 tháng, họp một tuần 2 lần', 12, '3 tháng'],
+    ['Dự án kéo dài 3 tháng, họp mỗi tuần một lần', 12, '3 tháng'],
+    ['Dự án cho khách hàng 3 tháng', 12, '3 tháng'],
+    ['Cấp cho Lan 3 tháng', 12, '3 tháng'],
+    ['Du an moi 3 thang', 12, '3 thang'],
+  ] as const)('VD-N14b keeps real duration alongside frequency or look-alike words: %s', (reason, months, quote) => {
+    expect(termRelationOf(reason, months)).toEqual({ relation: 'CONTRADICTS', quote });
+  });
 });

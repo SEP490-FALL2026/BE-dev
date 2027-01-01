@@ -36,10 +36,8 @@ for (const [months, words] of [
   for (const word of words.split('|')) units.set(word, months);
 }
 const longerFirst = (left: string, right: string) => right.length - left.length;
-const duration = new RegExp(
-  `(?<![\\p{L}\\p{N}])([0-9]+(?:[.,][0-9]+)?|${[...numbers.keys()].sort(longerFirst).join('|')})\\s+(${[...units.keys()].sort(longerFirst).join('|')})(?![\\p{L}\\p{N}])`,
-  'giu',
-);
+const durationCore = `([0-9]+(?:[.,][0-9]+)?|${[...numbers.keys()].sort(longerFirst).join('|')})\\s+(${[...units.keys()].sort(longerFirst).join('|')})`;
+const duration = new RegExp(`(?<![\\p{L}\\p{N}])${durationCore}(?![\\p{L}\\p{N}])`, 'giu');
 const ambiguous = /(?:\d\s*(?:[-–—]|to|or|đến|hoặc)|\b(?:at least)|ít nhất)\s*$/iu;
 const approximate = /(?<!\p{L})(?:about|around|khoảng|khoang|ước chừng)\s*$/iu;
 
@@ -54,6 +52,14 @@ const vietnameseDate = new RegExp(
   String.raw`(?<![\p{L}\p{N}])(?<!\d[.,])(?:(?:(?:ngày|ngay)\s+)?${calendarDay}\s+${vietnameseMonth}(?:\s+(?:${vietnameseYear}))?|${vietnameseMonth}\s+(?:${vietnameseYear}))(?![\p{L}\p{N}]|[.,]\d)`,
   'giu',
 );
+const frequencyCount = '[0-9]+|mười|muoi|một|mot|bốn|bon|năm|nam|sáu|sau|bảy|bay|tám|tam|chín|chin|hai|ba';
+const frequencyBefore = `(?:once|twice|times|every|each|per|mỗi|lần|(?:${frequencyCount})\\s+lan)`;
+const frequencyAfter = `(?:\\s+(?:${frequencyCount})\\s+(?:lần|lan)|\\s*\\/\\s*(?:lần|lan))`;
+const frequency = new RegExp(
+  `(?<![\\p{L}\\p{N}])(?:${frequencyBefore}\\s+${durationCore}|${durationCore}${frequencyAfter})(?![\\p{L}\\p{N}])`,
+  'giu',
+);
+const mask = (value: string) => ' '.repeat(value.length);
 
 function monthsOf(match: RegExpMatchArray): number | null {
   const count = match[1].toLowerCase();
@@ -72,11 +78,11 @@ function quoteOf(prefix: string, duration: string, months: number, requested: nu
 export function termRelationOf(reason: string, termMonths: number | null): TermRelation {
   if (termMonths === null) return silent;
   const durations = new Map<number, string>();
-  const withoutDates = reason.replace(vietnameseDate, (date) => ' '.repeat(date.length));
-  for (const match of withoutDates.matchAll(duration)) {
+  const masked = reason.replace(vietnameseDate, mask).replace(frequency, mask);
+  for (const match of masked.matchAll(duration)) {
     const months = monthsOf(match);
     if (months === null) return silent;
-    const quote = quoteOf(withoutDates.slice(0, match.index), match[0], months, termMonths);
+    const quote = quoteOf(masked.slice(0, match.index), match[0], months, termMonths);
     if (quote === null) return silent;
     if (!durations.has(months)) durations.set(months, quote);
   }
