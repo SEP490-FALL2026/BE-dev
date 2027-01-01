@@ -99,6 +99,7 @@ export function spendDecisionRecordOf(
       usesReserve: decided.usesReserve,
       reserveReason: decided.reserveReason,
       requestState,
+      ...(approved ? {} : { reason: decided.reason }),
       ...(decided.analysisId === undefined ? {} : { analysisId: decided.analysisId }),
     },
   };

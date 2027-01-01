@@ -161,6 +161,18 @@ describe('the detail of a request by role (integration, real PostgreSQL)', () =>
       expect(entry?.reason).toBe('Found another tool');
     });
 
+    it('VD-N13a: carries the rejection reason on SPEND_REJECTED in request event history', async () => {
+      const entry = (await eventsOf(refusedBySpender, h.boss.account)).find((event) => event.kind === 'SPEND_REJECTED');
+
+      expect(entry).toMatchObject({ actorKind: 'USER', actorRole: 'SPENDING_APPROVER', reason: 'Over the plan' });
+    });
+
+    it('VD-N13b: keeps reason null on SPEND_APPROVED in request event history', async () => {
+      const entry = (await eventsOf(approved, h.boss.account)).find((event) => event.kind === 'SPEND_APPROVED');
+
+      expect(entry).toMatchObject({ actorKind: 'USER', actorRole: 'SPENDING_APPROVER', reason: null });
+    });
+
     it('answers no key of the record of the event beyond the entry', async () => {
       const events = await eventsOf(approved, h.it1);
 

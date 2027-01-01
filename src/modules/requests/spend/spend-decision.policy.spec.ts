@@ -127,7 +127,13 @@ describe('what the decision of the spend step is recorded as (US-06-01 AC-2, AC-
       deciderRole: 'SPENDING_APPROVER',
       requestState: 'REJECTED',
       action: 'ACCESS_REQUEST.SPEND_REJECTED',
-      detail: { checkId: null, decision: 'REJECTED', usesReserve: false, deciderRole: 'SPENDING_APPROVER' },
+      detail: {
+        checkId: null,
+        decision: 'REJECTED',
+        reason: 'Không cần nữa',
+        usesReserve: false,
+        deciderRole: 'SPENDING_APPROVER',
+      },
     });
   });
 
