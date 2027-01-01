@@ -1,9 +1,9 @@
 import { isOverReserveDrawCap, RESERVE_DRAW_CAP_PERCENT, reserveDrawCapOf, reserveDrawOf } from './reserve-draw';
 
 describe('the part of the reserve a request takes, and its cap (budget-lite H2, Owner 03/12)', () => {
-  it('is how far the cost is over the base, never more than the cost with the earlier items of the ticket', () => {
+  it('is how far the cost is over the base, never more than the cost with the other live items of the ticket', () => {
     expect(reserveDrawOf(12n, 2n)).toBe(2n);
-    // Case g: this item 2 and an earlier passed item 13, over what is left of the base by 5.
+    // Case g: this item 2 and another live ticket item 13, over what is left of the base by 5.
     expect(reserveDrawOf(15n, 5n)).toBe(5n);
     expect(reserveDrawOf(2n, 5n)).toBe(2n);
   });

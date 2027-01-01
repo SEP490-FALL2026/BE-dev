@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { compareSeatLockOrder } from '../../../core/seat-lock-order';
 import type { BusinessDate } from '../../../core/business-date';
+import { retryOnceOnDeadlock } from '../../../infrastructure/database/retry-once-on-deadlock';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types';
@@ -72,16 +73,18 @@ export class DecisionService {
     input: DecisionInput,
     now: Date = new Date(),
   ): Promise<DecisionOutcome[]> {
-    const organization = await this.organizationReads.getOrganization();
-    const ids = lockOrderOf(input.recommendationIds);
-    if (!organization)
-      throw new GhostSeatDecisionRefusedError(ids.map((id) => ({ recommendationId: id, code: 'NOT_FOUND' })));
-    const today = await this.organizationReads.businessToday(now);
-    await this.followUp.pauseBeforeDecision(ids, today, now);
+    return retryOnceOnDeadlock(async () => {
+      const organization = await this.organizationReads.getOrganization();
+      const ids = lockOrderOf(input.recommendationIds);
+      if (!organization)
+        throw new GhostSeatDecisionRefusedError(ids.map((id) => ({ recommendationId: id, code: 'NOT_FOUND' })));
+      const today = await this.organizationReads.businessToday(now);
+      await this.followUp.pauseBeforeDecision(ids, today, now);
 
-    return this.runner.run((tx) =>
-      this.decideIn(tx, actor, ids, input, { organizationId: organization.id, today, now }),
-    );
+      return this.runner.run((tx) =>
+        this.decideIn(tx, actor, ids, input, { organizationId: organization.id, today, now }),
+      );
+    });
   }
 
   private async decideIn(

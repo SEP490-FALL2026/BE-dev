@@ -19,8 +19,11 @@ const correction = (fields: Omit<ProfileCorrection, 'mode'>): ProfileCorrection 
   mode: 'profile-correct',
   ...fields,
 });
-const plan = (fields: Omit<ProfileCorrection, 'mode'>, record: EmployeeRecord = current) =>
-  planProfileCorrection(record, correction(fields), TODAY);
+const plan = (
+  fields: Omit<ProfileCorrection, 'mode'>,
+  record: EmployeeRecord = current,
+  firstPlacedOn: string | null = '2026-01-05',
+) => planProfileCorrection(record, correction(fields), TODAY, firstPlacedOn);
 
 describe('the correction of the record of the Super Admin: what it changes and what it refuses (US-02-02 AC-19, QĐ-87c)', () => {
   it('changes only the fields that differ and keeps what each was', () => {
@@ -73,21 +76,38 @@ describe('the correction of the record of the Super Admin: what it changes and w
   });
 
   it.each([
-    ['a hire date that has come, whatever the new one', current, '2026-12-01', ['HIRE_DATE_LOCKED']],
+    ['a past hire date moved earlier on or before first placement (SPEC S12)', current, '2026-01-02', '2026-01-05', []],
+    ['a past hire date moved into the future (SPEC S12)', current, '2026-12-01', '2026-01-05', ['HIRE_DATE_IN_FUTURE']],
+    [
+      'a past hire date moved after first placement (SPEC S12)',
+      current,
+      '2026-01-10',
+      '2026-01-05',
+      ['HIRE_DATE_AFTER_PLACEMENT'],
+    ],
+    [
+      'a past hire date moved after contract end date (SPEC S12)',
+      { ...current, hireDate: '2026-01-02', employmentType: 'CONTRACTOR' as const, contractEndDate: '2026-01-04' },
+      '2026-01-05',
+      null,
+      ['CONTRACT_END_BEFORE_HIRE'],
+    ],
     [
       'a hire date that has not come, moved to the past',
       { ...current, hireDate: '2026-12-01' },
       '2026-10-01',
+      null,
       ['HIRE_DATE_IN_PAST'],
     ],
     [
       'a hire date that has not come, moved to a day that has',
       { ...current, hireDate: '2026-12-01' },
       '2026-11-15',
+      null,
       [],
     ],
-  ])('judges %s', (_name, record, hireDate, reasons) => {
-    const result = plan({ hireDate }, record);
+  ])('judges %s', (_name, record, hireDate, firstPlacedOn, reasons) => {
+    const result = plan({ hireDate }, record, firstPlacedOn);
 
     expect(result.reasons).toEqual(reasons);
     expect(Object.keys(result.changes)).toEqual(reasons.length === 0 ? ['hireDate'] : []);
@@ -102,7 +122,7 @@ describe('the correction of the record of the Super Admin: what it changes and w
   it('gives the refusals in the order of the fields, so the first one is always the same', () => {
     const result = plan({ workEmail: 'not an email', hireDate: '2026-12-01', jobTitle: 'x'.repeat(300) });
 
-    expect(result.reasons).toEqual(['WORK_EMAIL_INVALID', 'HIRE_DATE_LOCKED', 'JOB_TITLE_TOO_LONG']);
+    expect(result.reasons).toEqual(['WORK_EMAIL_INVALID', 'HIRE_DATE_IN_FUTURE', 'JOB_TITLE_TOO_LONG']);
   });
 
   it('never changes the department, the status or the login email: they are not fields of a correction', () => {

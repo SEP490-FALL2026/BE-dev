@@ -353,6 +353,7 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
       {
         lockPeriod: jest.fn().mockResolvedValue(null),
         getPurchaseFacts: jest.fn().mockResolvedValue([period]),
+        linesOfSubscription: jest.fn().mockResolvedValue([]),
         findSeatPurchase: jest.fn().mockResolvedValue({ id: 'sp-1', subscriptionLineId: 'line-1', quantity: 2 }),
         linesOfIds: jest.fn().mockResolvedValue([{ id: 'line-1', subscriptionId: 'sub-1' }]),
         readSubscriptionBilling: jest.fn().mockResolvedValue({
@@ -381,20 +382,12 @@ describe('PurchaseInvoicePlanService acting scope (S2-2)', () => {
       servicePeriodMonth: '2026-06',
       unitPriceOriginal: { amount: '500000', currency: 'VND' },
     };
-    const periodPlan = await svc.plan(actor, {
-      ...base,
-      link: { subscriptionId: 'sub-1' },
-      netAmount: { amount: '5000000' },
-      quantity: 10,
-    } as never);
-    const seatPlan = await svc.plan(actor, {
-      ...base,
-      link: { subscriptionId: 'sub-1', seatPurchaseId: 'sp-1' },
-      netAmount: { amount: '1000000' },
-      quantity: 2,
-    } as never);
+    const run = (link: object, amount: string, quantity: number) =>
+      svc.plan(actor, { ...base, link, netAmount: { amount }, quantity } as never);
 
-    expect(periodPlan.flags).toContain('OUTSIDE_TERM');
-    expect(seatPlan.flags).not.toContain('OUTSIDE_TERM');
+    expect((await run({ subscriptionId: 'sub-1' }, '5000000', 10)).flags).toContain('OUTSIDE_TERM');
+    expect((await run({ subscriptionId: 'sub-1', seatPurchaseId: 'sp-1' }, '1000000', 2)).flags).not.toContain(
+      'OUTSIDE_TERM',
+    );
   });
 });

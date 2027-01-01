@@ -142,7 +142,7 @@ export class PurchaseInvoicesController {
   @ApiSuccessResponse(PurchaseInvoiceListResponseDto, {
     message: 'PURCHASE_INVOICE.LISTED',
     description:
-      'The newest submitted first. Finance reads every invoice; the IT Admin reads the ones they submitted and the ones of the requests of the departments they work. Filter by state, label, vendor, subscription, request or the month of the period.',
+      'The newest submitted first. Finance reads every invoice; the IT Admin reads the ones they submitted, the ones of the subscriptions and lots they answer for, the ones of the requests of the departments they work, and the ones of the license lots bought for requests of those departments. Filter by state, label, vendor, subscription, request or the month of the period.',
   })
   @ApiErrorResponses(...AUTH_ERRORS, FORBIDDEN, {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -183,7 +183,7 @@ export class PurchaseInvoicesController {
   @ApiSuccessResponse(PurchaseInvoiceResponseDto, {
     message: 'PURCHASE_INVOICE.READ',
     description:
-      'The invoice with everything it says, its files, the reason it was returned and what was written when Finance signed it.',
+      'The invoice with everything it says, its files, the reason it was returned and what was written when Finance signed it. Finance reads every invoice; the IT Admin reads the ones they submitted, the ones of the subscriptions and lots they answer for, and the ones of the requests and request-linked license lots of the departments they work.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

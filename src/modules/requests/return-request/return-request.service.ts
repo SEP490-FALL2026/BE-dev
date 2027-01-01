@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { retryOnceOnDeadlock } from '../../../infrastructure/database/retry-once-on-deadlock';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
@@ -45,62 +46,64 @@ export class ReturnRequestService {
     if (!mayRequest(actor.roles)) throw new AccessRequestSuperAdminCannotRequestError();
     const reason = body.reason.trim();
 
-    return this.runner.run(async (tx) => {
-      const now = new Date();
-      const today = await this.organizationReads.businessToday(now, tx);
-      const { facts, holderUnit, sender, plan } = await this.requireReturnable(tx, actor, body, today);
+    return retryOnceOnDeadlock(() =>
+      this.runner.run(async (tx) => {
+        const now = new Date();
+        const today = await this.organizationReads.businessToday(now, tx);
+        const { facts, holderUnit, sender, plan } = await this.requireReturnable(tx, actor, body, today);
 
-      // The revocation is opened first: it holds the lock of the seat, so what is judged after it is judged on a seat nobody else
-      // is changing, and a rollback takes the task and its reason with it.
-      const id = randomUUID();
-      const opened = await this.seat.openRevocation(tx, actor, {
-        assignmentId: facts.assignmentId,
-        returnRequestId: id,
-        head: sender.source === 'HEAD_CONFIRMATION',
-        reason,
-        now,
-      });
-      const awaiting = await this.returns.findAwaitingOf(facts.assignmentId, tx);
-      if (awaiting) throw new ReturnRequestRefusedError('ALREADY_REQUESTED', null, awaiting.id);
-      const renewal = await this.seat.pendingRenewalOf(facts.assignmentId, tx);
-      if (renewal) throw new ReturnRequestRefusedError('RENEWAL_PENDING', null, renewal.requestId);
+        // The revocation is opened first: it holds the lock of the seat, so what is judged after it is judged on a seat nobody else
+        // is changing, and a rollback takes the task and its reason with it.
+        const id = randomUUID();
+        const opened = await this.seat.openRevocation(tx, actor, {
+          assignmentId: facts.assignmentId,
+          returnRequestId: id,
+          head: sender.source === 'HEAD_CONFIRMATION',
+          reason,
+          now,
+        });
+        const awaiting = await this.returns.findAwaitingOf(facts.assignmentId, tx);
+        if (awaiting) throw new ReturnRequestRefusedError('ALREADY_REQUESTED', null, awaiting.id);
+        const renewal = await this.seat.pendingRenewalOf(facts.assignmentId, tx);
+        if (renewal) throw new ReturnRequestRefusedError('RENEWAL_PENDING', null, renewal.requestId);
 
-      const organization = await this.organizationReads.getOrganization(tx);
-      if (!organization) throw new Error('A return was sent before installation');
-      const created = await this.returns.insert(tx, {
-        id,
-        organizationId: organization.id,
-        assignmentId: facts.assignmentId,
-        planId: facts.planId,
-        revocationTaskId: opened.taskId,
-        requestedByEmployeeId: actor.employeeId,
-        holderEmployeeId: facts.employeeId,
-        departmentId: holderUnit.departmentId,
-        source: sender.source,
-        reason,
-        requestedOn: today,
-        revocationNote: plan.revocationNote?.trim() || null,
-        handoverRequired: false,
-        handoverDueOn: null,
-        originRequestId: body.fromRequestId ?? null,
-        createdByAppUserId: actor.appUserId,
-      });
+        const organization = await this.organizationReads.getOrganization(tx);
+        if (!organization) throw new Error('A return was sent before installation');
+        const created = await this.returns.insert(tx, {
+          id,
+          organizationId: organization.id,
+          assignmentId: facts.assignmentId,
+          planId: facts.planId,
+          revocationTaskId: opened.taskId,
+          requestedByEmployeeId: actor.employeeId,
+          holderEmployeeId: facts.employeeId,
+          departmentId: holderUnit.departmentId,
+          source: sender.source,
+          reason,
+          requestedOn: today,
+          revocationNote: plan.revocationNote?.trim() || null,
+          handoverRequired: false,
+          handoverDueOn: null,
+          originRequestId: body.fromRequestId ?? null,
+          createdByAppUserId: actor.appUserId,
+        });
 
-      // The audit event says who, which seat and which task; the warning that the revocation is coming is for the notices.
-      await this.audit.record(
-        tx,
-        accessRequestAuditEvent(
-          actor,
-          organization.id,
-          'RETURN_REQUEST.SUBMITTED',
-          'RETURN_REQUEST',
-          created.id,
-          returnSubmittedDetail({ ...created, revocationTaskCreated: opened.created }),
-        ),
-      );
+        // The audit event says who, which seat and which task; the warning that the revocation is coming is for the notices.
+        await this.audit.record(
+          tx,
+          accessRequestAuditEvent(
+            actor,
+            organization.id,
+            'RETURN_REQUEST.SUBMITTED',
+            'RETURN_REQUEST',
+            created.id,
+            returnSubmittedDetail({ ...created, revocationTaskCreated: opened.created }),
+          ),
+        );
 
-      return created;
-    });
+        return created;
+      }),
+    );
   }
 
   /** The seat, who may return it, and the plan and the origin it is judged against. Throws ReturnRequestRefusedError. */

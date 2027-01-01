@@ -77,13 +77,21 @@ describe('SeatUpgradeService (SPEC-D6-M6 mid-term seat upgrade)', () => {
       source?: { assignmentId: string; planId: string; subscriptionId: string | null } | null;
       newFree?: number;
       today?: string;
+      period?: {
+        billingCycle?: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER';
+        startDate?: string | null;
+        renewalDate?: string | null;
+        endDate?: string | null;
+      };
     } = {},
   ) {
     const tx = {} as DbTx;
     const oldSubId = over.oldSubId ?? 'sub-1';
     const newSubId = over.newSubId ?? 'sub-1';
-    const oldCtx = makeContext(OLD_LINE, oldSubId, 'plan-std', over.oldPrice ?? 500_000n);
-    const newCtx = makeContext(NEW_LINE, newSubId, 'plan-pro', over.newPrice ?? 2_500_000n);
+    const oldCtxBase = makeContext(OLD_LINE, oldSubId, 'plan-std', over.oldPrice ?? 500_000n);
+    const newCtxBase = makeContext(NEW_LINE, newSubId, 'plan-pro', over.newPrice ?? 2_500_000n);
+    const oldCtx = { ...oldCtxBase, period: { ...oldCtxBase.period, ...over.period } };
+    const newCtx = { ...newCtxBase, period: { ...newCtxBase.period, ...over.period } };
     const order: string[] = [];
 
     const lockPeriodsAndLines = jest.fn().mockResolvedValue([oldCtx.line, newCtx.line]);
@@ -314,5 +322,21 @@ describe('SeatUpgradeService (SPEC-D6-M6 mid-term seat upgrade)', () => {
         replacesFromLineId: OLD_LINE,
       }),
     ).rejects.toBeInstanceOf(SeatPurchaseStockAvailableError);
+  });
+
+  it('VD-S9j returns expectedAmount 160,000 for mid-term upgrade when renewalDate and endDate are null', async () => {
+    const { service } = build({
+      oldPrice: 310_000n,
+      newPrice: 620_000n,
+      today: '2026-12-20',
+      period: { billingCycle: 'MONTHLY', startDate: '2026-11-05', renewalDate: null, endDate: null },
+    });
+    const res = await service.upgrade(actor, NEW_LINE, OLD_LINE, {
+      purchasedOn: '2026-12-20',
+      evidenceDocumentIds: ['proof'],
+      items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
+      replacesFromLineId: OLD_LINE,
+    });
+    expect(res.expectedAmount).toEqual({ amount: '160000', currency: 'VND' });
   });
 });

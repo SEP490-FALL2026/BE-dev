@@ -323,7 +323,7 @@ describe('purchase-invoice pool expectation policy (W3-05)', () => {
       expect(expectedPoolAmountOf(topUp('ANNUAL', STANDARD_MONTHLY, null, null, ['2026-11-21']))).toBeNull();
     });
 
-    it('computes expectation for SEAT_PURCHASE link (N9) with single rounding', () => {
+    it('computes expectation for SEAT_PURCHASE link (N9) and VD-S9f startDate fallback with single rounding', () => {
       expect(
         expectedPoolAmountOf({
           kind: 'SEAT_PURCHASE',
@@ -333,8 +333,28 @@ describe('purchase-invoice pool expectation policy (W3-05)', () => {
           purchasedOn: '2026-11-21',
           renewalDate: '2027-07-01',
           endDate: '2027-06-30',
+          startDate: '2026-07-01',
         }),
       ).toBe(7_333_333n);
+
+      expect(
+        evaluatePoolInvoiceExpectation({
+          source: {
+            kind: 'SEAT_PURCHASE',
+            billingCycle: 'MONTHLY',
+            monthlyPriceMinor: 310_000n,
+            quantity: 2,
+            purchasedOn: '2026-12-20',
+            renewalDate: null,
+            endDate: null,
+            startDate: '2026-11-05',
+          },
+          netMinor: 320_000n,
+          nonDeductibleTaxMinor: 0n,
+          thresholdPercent: 5,
+          varianceMonth: '2026-12-01',
+        }),
+      ).toMatchObject({ poolFigures: { expectedMinor: 320_000n, varianceMinor: 0n }, noExpectedAmount: false });
     });
 
     it('sums selected subscription lines (N7) and folds prior-month NONE purchases into MONTHLY invoice', () => {
@@ -361,6 +381,7 @@ describe('purchase-invoice pool expectation policy (W3-05)', () => {
               purchasedOn: '2026-11-21',
               renewalDate: '2026-12-01',
               endDate: '2027-06-30',
+              startDate: '2026-07-01',
             },
           ],
         }),

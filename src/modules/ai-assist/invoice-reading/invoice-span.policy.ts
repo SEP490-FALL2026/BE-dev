@@ -43,6 +43,7 @@ import {
   hasDeclaredNonVndCurrency,
   inferredCurrencyOf,
   isVietnameseInvoice,
+  partialPeriodInfoOf,
   periodOf,
   repairInvoice,
   shouldDowngradeTaxTotal,
@@ -137,19 +138,18 @@ const checkSchema = z.enum([
   'TAX_TOTAL_MISMATCH',
   'TAX_RATE_MISMATCH',
 ]);
+const PARTIAL_MONTH_SCHEMA = z.string().refine((value) => /^\d{4}-\d{2}$/.test(value));
 const lineSchema = z.strictObject({
   description: fieldSchema,
   quantity: fieldSchema,
   unitPrice: fieldSchema,
   amount: fieldSchema,
   period: fieldSchema,
+  partialPeriod: z.literal(true).optional(),
+  partialPeriodMonth: PARTIAL_MONTH_SCHEMA.optional(),
   subscriptionLineId: z.uuid().optional(),
 });
-const taxLineSchema = z.strictObject({
-  label: fieldSchema,
-  rate: fieldSchema,
-  amount: fieldSchema,
-});
+const taxLineSchema = z.strictObject({ label: fieldSchema, rate: fieldSchema, amount: fieldSchema });
 export const invoiceFieldsSchema = z.strictObject({
   fields: z.strictObject({
     vendorInvoiceNumber: fieldSchema,
@@ -258,6 +258,12 @@ function applySingleLineEvidence(
   if (printed <= others) line.unitPrice = checkOf('AMBIGUOUS', line.unitPrice.value);
 }
 
+function markPartialPeriod(line: Line, periodText: string | undefined): void {
+  const partial = line.period.reason !== 'NOT_VERBATIM' && periodText ? partialPeriodInfoOf(periodText) : null;
+  if (partial) line.partialPeriod = true;
+  if (partial?.month) line.partialPeriodMonth = partial.month;
+}
+
 function mapLines(
   parsed: Parsed,
   read: (span: { text: string } | null, kind: Kind) => Field,
@@ -274,7 +280,7 @@ function mapLines(
     ...rawTaxLines.map((line) => line.amount),
     ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
   ];
-  const lines = parsed.lines.map((l) => ({
+  const lines: Line[] = parsed.lines.map((l) => ({
     description: read(l.description, 'text'),
     quantity: read(l.quantity, 'number'),
     unitPrice: money(l.unitPrice, true),
@@ -285,15 +291,11 @@ function mapLines(
     const origDesc = cleaned.get(`lines.${i}.description`);
     const rawLine = origDesc !== undefined ? { ...parsed.lines[i], description: { text: origDesc } } : parsed.lines[i];
     applySingleLineEvidence(line, rawLine, parsed.sourceText, moneySpans);
-    line.description = downgrade(`lines.${i}.description`, line.description);
-    line.quantity = downgrade(`lines.${i}.quantity`, line.quantity);
-    line.unitPrice = downgrade(`lines.${i}.unitPrice`, line.unitPrice);
-    line.amount = downgrade(`lines.${i}.amount`, line.amount);
-    line.period = downgrade(`lines.${i}.period`, line.period);
+    for (const key of ['description', 'quantity', 'unitPrice', 'amount', 'period'] as const)
+      line[key] = downgrade(`lines.${i}.${key}`, line[key]);
+    markPartialPeriod(line, parsed.lines[i].period?.text);
     if (!lineMismatch(line)) continue;
-    line.quantity = downgradeLineMismatch(line.quantity);
-    line.unitPrice = downgradeLineMismatch(line.unitPrice);
-    line.amount = downgradeLineMismatch(line.amount);
+    for (const key of ['quantity', 'unitPrice', 'amount'] as const) line[key] = downgradeLineMismatch(line[key]);
   }
   return lines;
 }

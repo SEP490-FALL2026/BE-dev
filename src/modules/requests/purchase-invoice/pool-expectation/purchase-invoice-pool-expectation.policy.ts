@@ -40,6 +40,7 @@ export interface FoldedMonthlyPurchaseEntry {
   purchasedOn: BusinessDate;
   renewalDate: BusinessDate | null;
   endDate: BusinessDate | null;
+  startDate: BusinessDate | null;
 }
 
 export type PoolInvoiceExpectationSource =
@@ -63,6 +64,7 @@ export type PoolInvoiceExpectationSource =
       purchasedOn: BusinessDate;
       renewalDate: BusinessDate | null;
       endDate: BusinessDate | null;
+      startDate: BusinessDate | null;
     }
   | {
       kind: 'REQUEST_TOP_UP';
@@ -135,6 +137,7 @@ function expectedForSubscriptionLines(
       billingCycle: 'MONTHLY',
       renewalDate: purchase.renewalDate,
       endDate: purchase.endDate,
+      startDate: purchase.startDate,
       fromDate: purchase.purchasedOn,
     });
     if (boundary === null) return null;
@@ -165,6 +168,7 @@ function expectedForSeatPurchase(
     billingCycle: source.billingCycle,
     renewalDate: source.renewalDate,
     endDate: source.endDate,
+    startDate: source.startDate,
     fromDate: source.purchasedOn,
   });
   if (boundary === null) return null;
@@ -202,6 +206,7 @@ function expectedForRequestTopUp(
       billingCycle: source.billingCycle,
       renewalDate: source.renewalDate,
       endDate: source.endDate,
+      startDate: null,
       fromDate: purchaseDate,
     });
     if (boundary === null) return null;

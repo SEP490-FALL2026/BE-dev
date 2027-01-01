@@ -34,10 +34,12 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
     cancelledAt: null,
   };
 
-  function makeSut(overrides?: { closedFailed?: { id: string } | null }) {
+  function makeSut(overrides?: { closedFailed?: { id: string; dueOn?: string | null } | null }) {
     const create = jest.fn().mockResolvedValue({ id: 'new-task-1', status: 'QUEUED' });
-    const record = jest.fn().mockResolvedValue(undefined);
-    const findClosedFailedRevocationFor = jest.fn().mockResolvedValue(overrides?.closedFailed ?? null);
+    const record = jest.fn().mockResolvedValue(null);
+    const findClosedFailedRevocationFor = jest
+      .fn()
+      .mockResolvedValue(overrides?.closedFailed ? { dueOn: null, ...overrides.closedFailed } : null);
 
     const lockLiveRevocation = jest.fn().mockResolvedValue(null);
     const lockAssignment = jest.fn().mockResolvedValue(assignment);
@@ -126,6 +128,7 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
       created: false,
       reasonAdded: false,
       status: 'CLOSED_FAILED',
+      dueOn: null,
     });
     expect(findClosedFailedRevocationFor).toHaveBeenCalledWith(tx, 'asg-1', 'TRANSFER', 'tr-1');
     const [firstTaskLock, secondTaskLock] = locks.lockLiveRevocation.mock.invocationCallOrder;
@@ -148,6 +151,7 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
       created: true,
       reasonAdded: false,
       status: 'QUEUED',
+      dueOn: null,
     });
     expect(findClosedFailedRevocationFor).not.toHaveBeenCalled();
     expect(create).toHaveBeenCalledTimes(1);
@@ -164,6 +168,7 @@ describe('RevocationService.open (noReopenAfterFailure)', () => {
       created: true,
       reasonAdded: false,
       status: 'QUEUED',
+      dueOn: null,
     });
     expect(create).toHaveBeenCalledTimes(1);
     expect(record).toHaveBeenCalledTimes(1);

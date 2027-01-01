@@ -22,10 +22,12 @@ describe('stored invoice reconciliation', () => {
       })),
       flags: ['OVER_APPROVED' as const],
       fileSource: 'MODEL' as const,
+      fileWarnings: ['CREDIT_NOTE' as const],
     };
     expect(reconciliationSnapshotJson.decode(reconciliationSnapshotJson.encode(snapshot))).toEqual(snapshot);
 
     const legacy = { rows: snapshot.rows, flags: snapshot.flags };
     expect(reconciliationSnapshotJson.decode(legacy)?.fileSource).toBeNull();
+    expect(reconciliationSnapshotJson.decode(legacy)?.fileWarnings).toEqual([]);
   });
 });

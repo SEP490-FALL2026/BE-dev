@@ -54,6 +54,7 @@ interface SwitchPeriodTerm {
   billingCycle: Parameters<typeof seatPurchaseNetExpectedAmount>[0][number]['billingCycle'];
   renewalDate: BusinessDate | null;
   endDate: BusinessDate | null;
+  startDate: BusinessDate | null;
 }
 
 export const computeSwitchExpectedMinor = (
@@ -70,6 +71,7 @@ export const computeSwitchExpectedMinor = (
       billingCycle: oldPeriod.billingCycle,
       renewalDate: oldPeriod.renewalDate,
       endDate: oldPeriod.endDate,
+      startDate: oldPeriod.startDate,
       purchasedOn,
     },
     {
@@ -78,6 +80,7 @@ export const computeSwitchExpectedMinor = (
       billingCycle: newPeriod.billingCycle,
       renewalDate: newPeriod.renewalDate,
       endDate: newPeriod.endDate,
+      startDate: newPeriod.startDate,
       purchasedOn,
     },
   ]);

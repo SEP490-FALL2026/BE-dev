@@ -97,12 +97,14 @@ export function seatPurchaseExpectedAmount(input: {
   billingCycle: BillingCycleKind | null;
   renewalDate: BusinessDate | null;
   endDate: BusinessDate | null;
+  startDate: BusinessDate | null;
   purchasedOn: BusinessDate;
 }): bigint | null {
   const boundary = nextBillingBoundary({
     billingCycle: input.billingCycle,
     renewalDate: input.renewalDate,
     endDate: input.endDate,
+    startDate: input.startDate,
     fromDate: input.purchasedOn,
   });
   if (boundary === null) return null;
@@ -189,6 +191,7 @@ export interface SignedExpectedLine {
   billingCycle: BillingCycleKind | null;
   renewalDate: BusinessDate | null;
   endDate: BusinessDate | null;
+  startDate: BusinessDate | null;
   purchasedOn: BusinessDate;
 }
 
@@ -210,6 +213,7 @@ export function seatPurchaseNetExpectedAmount(lines: readonly SignedExpectedLine
       billingCycle: line.billingCycle,
       renewalDate: line.renewalDate,
       endDate: line.endDate,
+      startDate: line.startDate,
       fromDate: line.purchasedOn,
     });
     if (boundary === null) return null;

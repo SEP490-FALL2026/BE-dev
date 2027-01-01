@@ -226,10 +226,11 @@ describe('Renewal carry purchase on ledger and grant shortcut (integration, real
       billing_cycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null;
       renewal_date: string | null;
       end_date: string | null;
+      start_date: string | null;
     }>(
       `SELECT sp.code, sp.kind, sp.purchased_on::text, sp.quantity, sp.invoice_obligation, sp.invoice_due_on::text,
               sl.monthly_unit_price_minor::text, s.billing_cycle::text AS billing_cycle,
-              s.renewal_date::text, s.end_date::text
+              s.renewal_date::text, s.end_date::text, s.start_date::text
          FROM seat_purchases sp
          JOIN subscription_lines sl ON sl.id = sp.subscription_line_id
          JOIN subscriptions s ON s.id = sl.subscription_id
@@ -251,6 +252,7 @@ describe('Renewal carry purchase on ledger and grant shortcut (integration, real
         billingCycle: purchases.rows[0].billing_cycle,
         renewalDate: purchases.rows[0].renewal_date,
         endDate: purchases.rows[0].end_date,
+        startDate: purchases.rows[0].start_date,
         purchasedOn: purchases.rows[0].purchased_on,
       }),
     ).toBe(6_000_000n * 12n);

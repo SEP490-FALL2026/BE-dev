@@ -4,6 +4,7 @@ import { AuditApi } from '../../src/modules/audit/public/audit.api';
 import { IdentityAccessApi } from '../../src/modules/identity-access/public/identity-access.api';
 import { NotificationsApi } from '../../src/modules/notifications/public/notifications.api';
 import { OrganizationApi } from '../../src/modules/organization/public/organization.api';
+import { OrganizationHistoryApi } from '../../src/modules/organization/public/organization-history.api';
 import { OrganizationReadApi } from '../../src/modules/organization/public/organization-read.api';
 import { LeaveService } from '../../src/modules/personnel/leave/leave.service';
 import { NoticeHandlingService } from '../../src/modules/personnel/notice/notice-handling.service';
@@ -59,6 +60,7 @@ export function superAdminEventService(app: INestApplicationContext): SuperAdmin
     new ProfileCorrectionService(
       app.get(OrganizationApi, { strict: false }),
       app.get(OrganizationReadApi, { strict: false }),
+      app.get(OrganizationHistoryApi, { strict: false }),
       app.get(AuditApi, { strict: false }),
       app.get(NotificationsApi, { strict: false }),
     ),

@@ -171,6 +171,12 @@ export const REQUEST_STEP_AND_BILLING_AUDIT_ACTIONS: readonly AuditActionEntry[]
     resourceTypes: ['PURCHASE_INVOICE'],
   },
   {
+    action: 'PURCHASE_INVOICE.TAX_RECLASSIFIED',
+    label: 'Phân loại lại thuế khấu trừ và không khấu trừ trên hóa đơn chờ ký',
+    module: 'requests',
+    resourceTypes: ['PURCHASE_INVOICE'],
+  },
+  {
     action: 'REQUEST_TICKET.SUBMITTED',
     label: 'Gửi phiếu yêu cầu phần mềm tổng hợp',
     module: 'requests',

@@ -388,7 +388,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // D6-J adds personalDataExport (GET /me/personal-data) and spendingApproverDashboardGet (GET /dashboards/spending-approver).
       // D6-I2 adds deviceUsageCorrectionCreate (POST /devices/{id}/usage-corrections).
       // D6-B splits POST /purchase-invoices and /preview into eight typed operations (-2 + 8 = +6).
-      expect(operations).toHaveLength(528);
+      // D7 adds purchaseInvoiceTaxReclassify (PATCH /purchase-invoices/{id}/tax-split) and employeeHireDateCorrect (POST /employees/{id}/hire-date-corrections).
+      expect(operations).toHaveLength(530);
       expect(missing).toEqual([]);
     });
 

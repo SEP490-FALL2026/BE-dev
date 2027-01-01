@@ -123,7 +123,9 @@ function build(
   const find = jest.fn().mockResolvedValue(confirmedRow);
   const markConfirmed = jest.fn().mockResolvedValue(true);
   const reconciliation = new PurchaseInvoiceReconciliationSnapshotHook();
-  reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [], fileSource: null }) });
+  reconciliation.bind({
+    snapshotOf: () => Promise.resolve({ rows: [], flags: [], fileSource: null, fileWarnings: [] }),
+  });
   const isBeneficiary = jest.fn().mockResolvedValue(false);
   const recordPurchaseInvoice = jest.fn().mockResolvedValue({
     invoiceId: 'inv-1',
@@ -200,7 +202,10 @@ function build(
       getEmployee,
       getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
     } as unknown as OrganizationReadApi,
-    { findLoginEmailOfEmployee } as unknown as IdentityAccessApi,
+    {
+      findLoginEmailOfEmployee,
+      findUsableItAdminEmployeeIds: jest.fn((ids: readonly string[]) => Promise.resolve(new Set(ids))),
+    } as unknown as IdentityAccessApi,
     { notifyInApp: jest.fn().mockResolvedValue(true), enqueueEmail } as unknown as NotificationsApi,
     {
       getVendorName: jest.fn().mockResolvedValue('Vendor Demo'),

@@ -125,7 +125,39 @@ describe('purchase invoice reconciliation HTTP contract', () => {
     reconciliationSource.mockResolvedValueOnce({ snapshot: { rows, flags: fourFlags, fileSource: 'MODEL' } });
     const confirmed = await get(['FINANCE']).expect(200);
     expect(bodyOf(confirmed).data).toEqual({
-      reconciliation: { rows, flags: fourFlags, fileSource: 'MODEL', basis: 'AT_CONFIRMATION' },
+      reconciliation: { rows, flags: fourFlags, fileSource: 'MODEL', fileWarnings: [], basis: 'AT_CONFIRMATION' },
+    });
+  });
+
+  it('VD-S2a returns fileWarnings and net fileMismatch on reconciliation HTTP contract', async () => {
+    const rows = [
+      'quantity',
+      'unitPriceOriginal',
+      'net',
+      'deductibleTax',
+      'nonDeductibleTax',
+      'issuedOn',
+      'serviceMonth',
+    ].map((field) => ({
+      field,
+      entered: field === 'net' ? { amount: '1500000', currency: 'VND' } : '1',
+      approved: null,
+      file: field === 'net' ? { amount: '1500000', currency: 'VND' } : null,
+      mismatch: false,
+      fileMismatch: field === 'net',
+    }));
+    reconciliationSource.mockResolvedValueOnce({
+      snapshot: { rows, flags: [], fileSource: 'MODEL', fileWarnings: ['CREDIT_NOTE'] },
+    });
+    const response = await get(['FINANCE']).expect(200);
+    expect(bodyOf(response).data).toEqual({
+      reconciliation: {
+        rows,
+        flags: [],
+        fileSource: 'MODEL',
+        fileWarnings: ['CREDIT_NOTE'],
+        basis: 'AT_CONFIRMATION',
+      },
     });
   });
 
@@ -149,7 +181,13 @@ describe('purchase invoice reconciliation HTTP contract', () => {
     reconciliationSource.mockResolvedValueOnce({ snapshot: { rows, flags: ['OVER_APPROVED'] } });
     const response = await get(['FINANCE']).expect(200);
     expect(bodyOf(response).data).toEqual({
-      reconciliation: { rows, flags: ['OVER_APPROVED'], fileSource: null, basis: 'AT_CONFIRMATION' },
+      reconciliation: {
+        rows,
+        flags: ['OVER_APPROVED'],
+        fileSource: null,
+        fileWarnings: [],
+        basis: 'AT_CONFIRMATION',
+      },
     });
   });
 });

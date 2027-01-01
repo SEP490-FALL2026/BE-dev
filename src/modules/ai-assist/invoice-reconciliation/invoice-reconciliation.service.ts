@@ -8,9 +8,9 @@ import {
 } from '../../requests/public/requests-purchase-invoice-read.api';
 import { InvoiceReadingRepo } from '../invocation/invoice-reading.repo';
 import { ProviderModeService } from '../invocation/provider-mode.service';
-import { fieldsOf, textSourceOf } from '../invoice-reading/invoice-reading.types';
+import { creditPaperOf, fieldsOf, signConflictOf, textSourceOf } from '../invoice-reading/invoice-reading.types';
 import { InvoiceReconciliationNotFoundError } from './invoice-reconciliation.errors';
-import { reconciliationOf } from './reconciliation.policy';
+import { fileWarningsOf, reconciliationOf } from './reconciliation.policy';
 
 @Injectable()
 export class InvoiceReconciliationService {
@@ -51,12 +51,15 @@ export class InvoiceReconciliationService {
 
   private async evaluate(source: PurchaseInvoiceReconciliationSource, tx?: DbTx) {
     const file = source.documents.length ? await this.selectReading(source.documents, tx) : null;
-    const rows = reconciliationOf(source, file?.fields.fields ?? null);
-    const fileSource = file && rows.some((row) => row.file !== null) ? file.providerMode : null;
+    const warnings = file ? fileWarningsOf(file.fields.fields, file.marks) : [];
+    const rows = reconciliationOf(source, file?.fields.fields ?? null, warnings);
+    const fileSource =
+      file && (warnings.length > 0 || rows.some((row) => row.file !== null)) ? file.providerMode : null;
     return purchaseInvoiceReconciliationSnapshotSchema.parse({
       rows,
       flags: source.flags,
       fileSource,
+      fileWarnings: warnings,
     });
   }
 
@@ -78,6 +81,12 @@ export class InvoiceReconciliationService {
     const reading = candidates.find((row) => row.providerMode === 'MODEL') ?? candidates[0];
     if (!reading) return null;
     const fields = fieldsOf(reading) ?? null;
-    return fields ? { fields, providerMode: reading.providerMode ?? null } : null;
+    return fields
+      ? {
+          fields,
+          providerMode: reading.providerMode ?? null,
+          marks: { creditPaper: creditPaperOf(reading), signConflict: signConflictOf(reading) },
+        }
+      : null;
   }
 }

@@ -130,12 +130,14 @@ export class PurchaseInvoiceConfirmationService {
     if (!(await this.invoices.markConfirmed(tx, row.id, actor.employeeId, now, recorded.invoiceId, snapshot))) {
       throw new PurchaseInvoiceRefusedError('NOT_SUBMITTED');
     }
+    const recipients = await this.plans.recipientsOf(row, tx);
     const { decisionRecordId, statement } = await this.signingVerify.recordConfirmedDecision(
       tx,
       actor,
       row,
       challenge,
       now,
+      recipients,
     );
     await this.trail(tx, actor, row, 'CONFIRMED', {
       invoiceId: recorded.invoiceId,
@@ -148,7 +150,7 @@ export class PurchaseInvoiceConfirmationService {
       ...(await this.selfSigned(tx, actor, row)),
     });
     await this.settlement.settle(tx, actor, row, recorded.invoiceId, poolExpectation?.exceedsThreshold ?? false, now);
-    await this.tell(tx, row, 'PURCHASE_INVOICE_CONFIRMED');
+    await this.tell(tx, row, 'PURCHASE_INVOICE_CONFIRMED', recipients);
     return (await this.invoices.find(row.id, tx)) as PurchaseInvoiceRow;
   }
 
@@ -308,8 +310,10 @@ export class PurchaseInvoiceConfirmationService {
     tx: DbTx,
     row: PurchaseInvoiceRow,
     code: 'PURCHASE_INVOICE_CONFIRMED' | 'PURCHASE_INVOICE_RETURNED',
+    resolvedRecipients?: readonly string[],
   ): Promise<void> {
-    for (const recipientEmployeeId of await this.plans.recipientsOf(row, tx)) {
+    const recipients = resolvedRecipients ?? (await this.plans.recipientsOf(row, tx));
+    for (const recipientEmployeeId of recipients) {
       await this.signingVerify.notifyInApp(tx, {
         organizationId: row.organizationId,
         recipientEmployeeId,

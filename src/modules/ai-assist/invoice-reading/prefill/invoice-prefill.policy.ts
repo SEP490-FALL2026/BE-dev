@@ -16,6 +16,7 @@ import type {
   PrefillWarning,
 } from './invoice-prefill.types';
 import { classifyTaxes, type RawTaxLineInput } from './invoice-tax-classification.policy';
+import { resolveTaxesSource, type ResolvedTaxSource } from './invoice-tax-source.policy';
 
 type InvoiceFields = z.output<typeof invoiceFieldsSchema>;
 type ReadingField = InvoiceFields['fields']['vendorInvoiceNumber'];
@@ -131,6 +132,18 @@ function resolveSimpleField(
   return makeCell('READ', field.status === 'NEEDS_CHECK' ? 'CHECK' : 'OK', reason ? [reason] : []);
 }
 
+function prorationPeriodOf(layout: LayoutResult): string | null {
+  const periods = [
+    ...new Set(
+      layout.classified
+        .filter((c) => c.kind === 'PRORATION')
+        .map((c) => c.line.partialPeriodMonth ?? c.line.period.value)
+        .filter((p): p is string => p !== null),
+    ),
+  ];
+  return periods.length === 1 ? periods[0] : null;
+}
+
 function resolveServicePeriod(
   target: InvoiceReadingTarget,
   layout: LayoutResult,
@@ -149,6 +162,11 @@ function resolveServicePeriod(
     missing.push('servicePeriodMonth');
     return makeCell('NONE', 'CHECK', ['MIXED_PERIODS']);
   }
+  const prorationPeriod = planLines.length === 0 ? prorationPeriodOf(layout) : null;
+  if (prorationPeriod !== null) {
+    body.servicePeriodMonth = prorationPeriod;
+    return makeCell('READ', 'CHECK');
+  }
   if (target.kind !== 'LICENSE_LOT' && earliestDuePeriod) {
     body.servicePeriodMonth = earliestDuePeriod;
     return makeCell('DERIVED', 'CHECK', ['FROM_DUE_PERIOD']);
@@ -159,56 +177,6 @@ function resolveServicePeriod(
   }
   missing.push('servicePeriodMonth');
   return makeCell('NONE', 'CHECK');
-}
-
-interface ResolvedTaxSource {
-  rawLines: Array<{ label: string | null; ratePercent: string | null; amountOriginal: string }>;
-  taxTotalOriginal: Prisma.Decimal | null;
-  mismatch: boolean;
-  legacy: boolean;
-}
-
-function resolveTaxesSource(result: InvoiceFields, layout: LayoutResult): ResolvedTaxSource {
-  const legacy = result.fields.taxTotal === undefined;
-  const taxTotalDec = decOf(result.fields.taxTotal?.value);
-  const reclassified = layout.classified.filter((c) => c.kind === 'TAX').map((c) => c.line);
-  const allTaxLines = [
-    ...(result.taxLines ?? []).map((t) => ({
-      label: t.label.value,
-      ratePercent: t.rate.value,
-      amount: t.amount.value,
-    })),
-    ...reclassified.map((l) => ({ label: l.description.value, ratePercent: null, amount: l.amount.value })),
-  ];
-  if (allTaxLines.length > 0 && allTaxLines.every((t) => decOf(t.amount) !== null)) {
-    const lineSum = allTaxLines.reduce((acc, t) => acc.plus(decOf(t.amount)!), new Prisma.Decimal(0));
-    const mismatch = taxTotalDec !== null && !lineSum.equals(taxTotalDec);
-    const preferTotal =
-      mismatch && taxTotalDec !== null && (reclassified.length > 0 || taxTotalDec.greaterThan(lineSum));
-    if (preferTotal) {
-      return {
-        rawLines: [{ label: null, ratePercent: null, amountOriginal: taxTotalDec.toFixed() }],
-        taxTotalOriginal: taxTotalDec,
-        mismatch: true,
-        legacy,
-      };
-    }
-    return {
-      rawLines: allTaxLines.map((t) => ({ label: t.label, ratePercent: t.ratePercent, amountOriginal: t.amount! })),
-      taxTotalOriginal: lineSum,
-      mismatch,
-      legacy,
-    };
-  }
-  if (taxTotalDec !== null && taxTotalDec.greaterThan(0)) {
-    return {
-      rawLines: [{ label: null, ratePercent: null, amountOriginal: taxTotalDec.toFixed() }],
-      taxTotalOriginal: taxTotalDec,
-      mismatch: false,
-      legacy,
-    };
-  }
-  return { rawLines: [], taxTotalOriginal: null, mismatch: false, legacy };
 }
 
 function resolveNetOriginal(
@@ -294,6 +262,13 @@ function applyZeroTaxCells(
   cells.nonDeductibleTax = makeCell(origin, review, reasons);
 }
 
+function boundedTaxLines(taxSrc: ResolvedTaxSource) {
+  if (taxSrc.rawLines.length > 4 && taxSrc.taxTotalOriginal !== null) {
+    return [{ label: null, ratePercent: null, amountOriginal: taxSrc.taxTotalOriginal.toFixed() }];
+  }
+  return taxSrc.rawLines;
+}
+
 function applyTaxCells(
   input: BuildInvoicePrefillInput,
   taxSrc: ResolvedTaxSource,
@@ -302,7 +277,7 @@ function applyTaxCells(
   body: Record<string, unknown>,
   cells: Record<PrefillField, PrefillCell>,
 ): PrefillTax[] {
-  const rawTaxes: RawTaxLineInput[] = taxSrc.rawLines.slice(0, 4).map((t) => ({
+  const rawTaxes: RawTaxLineInput[] = boundedTaxLines(taxSrc).map((t) => ({
     ...t,
     amountVnd:
       isForeign && exchange
@@ -359,7 +334,7 @@ function resolveAmountsAndTaxes(
     cells.exchange = makeCell('NONE', 'CHECK', ['EXCHANGE_RATE_MISSING']);
     cells.deductibleTax = makeCell('NONE', 'CHECK', ['EXCHANGE_RATE_MISSING']);
     cells.nonDeductibleTax = makeCell('NONE', 'CHECK', ['EXCHANGE_RATE_MISSING']);
-    return { taxes: classifyTaxes(taxSrc.rawLines.map((t) => ({ ...t, amountVnd: null }))), exchange: null };
+    return { taxes: classifyTaxes(boundedTaxLines(taxSrc).map((t) => ({ ...t, amountVnd: null }))), exchange: null };
   }
   const exchange: PrefillExchange | null =
     isForeign && input.exchangeRate

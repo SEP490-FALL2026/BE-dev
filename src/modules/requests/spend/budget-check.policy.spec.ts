@@ -168,17 +168,18 @@ describe('budget-lite H2 (Owner 03/12, Q-9 = B): on its first check a request ta
   const first = (
     used: bigint,
     costMinor: bigint,
-    over: Partial<{ reserve: bigint; earlier: bigint; judged: boolean }> = {},
+    over: Partial<{ reserve: bigint; others: bigint; exempted: bigint; pending: bigint; judged: boolean }> = {},
   ) =>
     checkBudget({
       slice: {
         year: 2026,
         costMinor,
-        pendingMinor: 0n,
+        pendingMinor: over.pending ?? 0n,
         budget: budget({ baseMinor: 200n * M, reserveMinor: over.reserve ?? 20n * M, spentMinor: used, heldMinor: 0n }),
       },
       applyReserveCap: over.judged ?? true,
-      earlierTicketCostMinor: over.earlier,
+      otherTicketCostMinor: over.others,
+      exemptedTicketCostMinor: over.exempted,
     });
 
   const CAP = ['RESERVE_DRAW_OVER_CAP'];
@@ -192,7 +193,7 @@ describe('budget-lite H2 (Owner 03/12, Q-9 = B): on its first check a request ta
     ['case d: over the reserve, not the cap too', 190n * M, 35n * M, {}, 'BLOCKED', OVER, null],
     ['case e: base already over', 203n * M, 2n * M, {}, 'USES_RESERVE', [], 2n * M],
     ['case f: base already over, over the cap', 203n * M, 4_500_000n, {}, 'BLOCKED', CAP, 4_500_000n],
-    ['case g: earlier ticket items count', 203n * M, 2n * M, { earlier: 13n * M }, 'BLOCKED', CAP, 5n * M],
+    ['case g: other ticket items count', 203n * M, 2n * M, { others: 13n * M }, 'BLOCKED', CAP, 5n * M],
     ['a check made again', 190n * M, 15n * M, { judged: false }, 'USES_RESERVE', [], null],
     ['a reserve of nothing', 190n * M, 11n * M, { reserve: 0n }, 'BLOCKED', OVER, null],
     ['the whole cap, odd reserve', 200n * M, 4n * M, { reserve: 20_000_003n }, 'USES_RESERVE', [], 4n * M],
@@ -204,6 +205,42 @@ describe('budget-lite H2 (Owner 03/12, Q-9 = B): on its first check a request ta
 
   it('says how far over the base, never over the reserve, when only the cap blocks', () => {
     expect(first(190n * M, 15n * M)).toMatchObject({ overBaseByMinor: 5n * M, overByMinor: null, route: 'BLOCKED' });
+  });
+
+  it('VD-S6j: 0-cost item this year stays WITHIN_BASE with no cap block even when ticket items exceed cap and base is negative', () => {
+    const result = first(200n * M, 0n, {
+      reserve: 100n * M,
+      pending: 10n * M,
+      others: 30n * M,
+      exempted: 30n * M,
+    });
+    expect(result).toMatchObject({
+      outcome: 'WITHIN_BASE',
+      blockReasons: [],
+      overBaseByMinor: null,
+      reserveDrawMinor: null,
+    });
+  });
+
+  it('SPEC S6: exempted ticket items push a within-base item over cap (overBaseByMinor stays null) or keep it WITHIN_BASE within cap', () => {
+    expect(first(190n * M, 2n * M, { others: 13n * M, exempted: 13n * M })).toMatchObject({
+      outcome: 'BLOCKED',
+      blockReasons: CAP,
+      overBaseByMinor: null,
+      overByMinor: null,
+      reserveDrawMinor: 5n * M,
+    });
+    expect(first(190n * M, 2n * M, { reserve: 100n * M, others: 15n * M, exempted: 15n * M })).toMatchObject({
+      outcome: 'WITHIN_BASE',
+      blockReasons: [],
+      overBaseByMinor: null,
+      reserveDrawMinor: null,
+    });
+    expect(first(190n * M, 35n * M, { others: 15n * M, exempted: 15n * M })).toMatchObject({
+      outcome: 'BLOCKED',
+      blockReasons: OVER,
+      reserveDrawMinor: null,
+    });
   });
 });
 
