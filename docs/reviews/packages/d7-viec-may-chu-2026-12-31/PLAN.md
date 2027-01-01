@@ -11,7 +11,7 @@
 
 | Nhánh                 | Task                       | Tách từ         | Bắt đầu khi                                                                                                                 |
 | --------------------- | -------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C | `origin/dev`    | Ngay                                                                                                                        |
+| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C | `origin/int/d6` | Ngay                                                                                                                        |
 | `fix/d7-viec-may-chu` | 2 → 14                     | `origin/int/d6` | Điều phối báo R2 đạt review **và** `dev` đã gộp vào `int/d6`. Kiểm: `git grep -n creditPaper origin/int/d6` phải có kết quả |
 
 - Một migration duy nhất, ở Task 2. Task khác thấy cần ⟹ GAP, dừng việc đó. Không đổi route cũ, không thêm biến môi trường.

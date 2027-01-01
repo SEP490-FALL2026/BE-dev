@@ -16,15 +16,16 @@ Bộ tài liệu nằm ở nhánh `docs/d7-seed-plan` tới khi PR #350 vào `de
 
 | Nhánh                 | Task                                                   | Tách từ         | Bắt đầu khi                                                  |
 | --------------------- | ------------------------------------------------------ | --------------- | ------------------------------------------------------------ |
-| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C                             | `origin/dev`    | Ngay                                                         |
+| `fix/d7-ai-tan-suat`  | 1, cùng Task 13 của gói 7C                             | `origin/int/d6` | Ngay                                                         |
 | `fix/d7-viec-may-chu` | 2 → 3 → 4 → 14 → 5 → 12 → 6 → 11 → 13 → 7 → 10 → 8 → 9 | `origin/int/d6` | Điều phối báo R2 đạt review **và** `dev` đã gộp vào `int/d6` |
 
-Bốn chỗ dễ sai nhất:
+Năm chỗ dễ sai nhất:
 
 - **Task 2 sửa trigger bảo vệ hóa đơn.** Chép nguyên bản mới nhất rồi chỉ nới đúng một việc; dán `diff` hai bản vào PROGRESS.
 - **Task 5 đổi một thỏa thuận cũ** (ca _j_). Chỉ phép xét trần đổi; số _còn lại_ của phòng không được đổi một đồng nào.
 - **Task 1 phải sửa cả hai đường:** đường máy chủ tự dò và đường kiểm câu trả lời của AI.
 - **Task 10 không mở khóa** `PATCH /employees/:id`.
+- **Task 7 (S7) giữ luật thuế âm mới** (`D01-4`, 01/01/2027): thiếu tạm tính mà thuế âm thì `netAmount` để trống, `AMBIGUOUS`; `VD-C3a` → `c` phải còn xanh. `invoice-prefill.policy.ts` đã gần trần 500 dòng, nên tách phần thuế sang tệp riêng ngay từ đầu.
 
 Đẩy lên và chạy CI sau Task 2, sau Task 6, và ở cuối.
 

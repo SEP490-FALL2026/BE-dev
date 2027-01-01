@@ -9,12 +9,12 @@
 
 ## Ràng buộc chung
 
-| Nhánh                       | Người         | Task                            | Tách từ                    |
-| --------------------------- | ------------- | ------------------------------- | -------------------------- |
-| `fix/d7-no-gia-han`         | Bảo           | 8 → 9 → 7                       | `origin/int/d6`            |
-| `fix/d7-no-may-chu`         | Neon, luồng 4 | 1 → 2 → 3 → 11 → 12 → 4 → 5 → 6 | `origin/int/d6`            |
-| `feat/d7-bao-cao-tiet-kiem` | Neon, luồng 4 | 10                              | `origin/int/d6`            |
-| `fix/d7-ai-tan-suat`        | Neon, luồng 1 | 13, cùng Task 1 của gói 7D      | `origin/dev`, PR vào `dev` |
+| Nhánh                       | Người         | Task                            | Tách từ         |
+| --------------------------- | ------------- | ------------------------------- | --------------- |
+| `fix/d7-no-gia-han`         | Bảo           | 8 → 9 → 7                       | `origin/int/d6` |
+| `fix/d7-no-may-chu`         | Neon, luồng 4 | 1 → 2 → 3 → 11 → 12 → 4 → 5 → 6 | `origin/int/d6` |
+| `feat/d7-bao-cao-tiet-kiem` | Neon, luồng 4 | 10                              | `origin/int/d6` |
+| `fix/d7-ai-tan-suat`        | Neon, luồng 1 | 13, cùng Task 1 của gói 7D      | `origin/int/d6` |
 
 - Ba nhánh đầu bắt đầu khi điều phối báo `dev` đã gộp vào `int/d6`; kiểm bằng `git grep -n creditPaper origin/int/d6 -- src`. Gộp lại vào `int/d6`. Mỗi người chỉ làm task của mình; thấy cần sửa tệp của người kia ⟹ GAP.
 - Không migration, không đổi route cũ, không thêm biến môi trường. Thấy cần ⟹ GAP, dừng việc đó.
@@ -182,13 +182,13 @@ Các bước:
 
 **Tệp:** `ai-assist/decision-analysis/analysis-term.policy.ts` và spec của nó.
 
-Nhánh `fix/d7-ai-tan-suat` từ `dev`. `feat/ai-90` đã vào `dev`, làm được ngay.
+Nhánh `fix/d7-ai-tan-suat` từ `origin/int/d6` (đã có `dev`, 01/01/2027), làm được ngay.
 
 - [ ] **Bước 1.** `VD-N14a`, `N14b` ở `analysis-term.policy.spec.ts`; đỏ ở các câu SPEC ghi _nay_ sai. Thêm phép nhận tần suất cạnh `vietnameseDate`, che bằng khoảng trắng như ngày tháng. Chấm lại bộ Phân tích đã lộ, không gọi AI: không ca nào xấu đi. MUT-N14. Commit.
 
 ## Kiểm trước khi báo xong
 
-CI đủ và nightly xanh đúng SHA cuối của `int/d6` sau khi gộp hai nhánh nợ và báo cáo; Task 13 theo CI của PR vào `dev`. `git grep -n "it.skip" test/flows` rỗng. `PROGRESS-D7-NO.md`: bảng VD ⟹ test, dòng đỏ của từng đột biến, bảng GAP, kỳ vọng cũ đã đổi kèm lý do.
+CI đủ và nightly xanh đúng SHA cuối của `int/d6` sau khi gộp hai nhánh nợ và báo cáo; Task 13 theo CI của nhánh. `git grep -n "it.skip" test/flows` rỗng. `PROGRESS-D7-NO.md`: bảng VD ⟹ test, dòng đỏ của từng đột biến, bảng GAP, kỳ vọng cũ đã đổi kèm lý do.
 
 ## Chỗ dễ sai
 

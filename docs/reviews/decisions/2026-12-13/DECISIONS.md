@@ -757,5 +757,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D01-3 | Cách giữ nghi ngờ dấu âm dương khi AI đọc hóa đơn hai lượt (thay Phương án 1 ở `GAP-A3`) | **Đổi cách:** so lượt hai với câu trả lời lượt một đọc theo kiểu số tiếng Anh; lượt hai không gỡ được nghi ngờ thì giữ bản đọc đó và để trống tiền |
 | D01-4 | Hóa đơn có thuế âm, AI không đọc ra tạm tính: đang điền tổng làm tiền hàng | **Để trống, IT tự nhập**, lý do `AMBIGUOUS` |
 | D01-5 | Giữ lượt một, lượt một không có tên hãng chắc chắn, lượt hai có | **Lấy tên của lượt hai**. Cùng luật với `D01-1`, áp hai chiều |
+| D01-6 | (01/01/2027) Gộp `merge/d7-dev-vao-d6` `6a3656d59` vào `int/d6` | **Gộp**, `int/d6` `84b58fa2a`. Xong phần mã Đợt 6 |
+| D01-7 | Năm ca test còn thiếu của AI đọc hóa đơn | **Làm kèm gói AI của Đợt 7**, nhánh `fix/d7-ai-tan-suat` |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
