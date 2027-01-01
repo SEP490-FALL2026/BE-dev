@@ -10,7 +10,31 @@
 >
 > Mốc: hội đồng cho **bảo vệ lần 2 (dự kiến tuần 19–20)**; lý do chính là _số liệu lệch giữa các màn hình_. Hạn nội bộ của nhóm: trước 30/12/2026.
 
-> **Trạng thái 28/12/2026 (chat 42; thắng mọi bảng trạng thái bên dưới).** `main` `0a77c0084` = `dev` `23049291e`.
+> **Trạng thái 31/12/2026 (chat 47; thắng mọi bảng bên dưới).** `dev` `d91cbb7f5`. Góp ý hội đồng xem [REVIEW3-DOI-CHIEU.md](REVIEW3-DOI-CHIEU.md) mục 6; nợ xem [BACKLOG.md](BACKLOG.md). **Sau bảo vệ không làm gì nữa** (`D30-25`).
+>
+> | Đợt | Trạng thái | Còn lại |
+> | --- | --- | --- |
+> | Đ1 → Đ5 | Code xong, đã ở `main` | FE của Review 3 (chín ý) |
+> | **Đ6** và FIX-AI | Code đủ ở `int/d6-dev`, `int/d6`, `feat/ai-90`; đang sửa lượt R2 | Review R2; E2 đi cùng lượt phát hành (`D30-26`); cập nhật mô tả API ngay khi đạt (`D31-2`); FE đổi route |
+> | **Đ7** | Bốn gói, xem dưới | Soát, giao code |
+> | Đ8 | Sơ đồ hội đồng góp ý đã vẽ lại | Quyển báo cáo cuối, đặc tả Use Case, `mainflows` mục 5.2, `domain-guardrails.md`, README của BE, sổ `QĐ` từ `D28-6`; slide, nộp bài |
+> | AI | Hóa đơn 93,7 % trên bộ chấm | Phân tích v5: dựng 60 mẫu, đo bằng AI thật (xin Owner), đạt 90 % mới deploy |
+> | Sau cùng | Chưa làm | Drop database, deploy, nạp một lần; chạy lại trọn luồng Tool và BE; Test Report; kịch bản và tập demo |
+>
+> **Đợt 7 làm gì:**
+>
+> | Gói | Việc | Tình trạng |
+> | --- | --- | --- |
+> | 7A chặng 1 | Dữ liệu demo nạp được tháng 1/2027; bảng dữ liệu demo đúng; người diễn `MF-2`, `MF-3`; ba tính năng AI; so số giữa các màn (FB-14, 19, 20, 30) | Có prompt, chờ R2 của Bảo gộp |
+> | 7A chặng 2 | Dữ liệu năm 2025, 2026: ngân sách, thực chi, hóa đơn | Còn soát một lượt |
+> | 7B | CI nhanh hơn, giữ đủ mọi test (NEW-10) | PLAN xong, chưa soát; giao được sớm |
+> | 7C | 12 việc vá máy chủ và báo cáo tiết kiệm (BACKLOG 175 → 187) | SPEC, PLAN xong, chưa soát |
+>
+> **`bugsBE.txt`:** mọi dòng đã có mã, trừ hai dòng phía FE: ẩn luồng ngoài quy trình (`BUG-09`, danh sách ở `FE-HANDOFF.md`), và phần trao đổi trong phiếu báo lỗi (BE đã có). Dọn CI là gói 7B. `NEW-12` (rà luồng workspace, gói) đã làm ở lát I, M, M6; lượt rà toàn hệ thống (`Prompt 4+6`) còn lại nếu kịp.
+>
+> **Bỏ** (`D30-25`): nợ 30, 58, 151, 165, 168 → 174. Nợ 58 (hoàn tiền sau Request thất bại, SD-25) từng xếp ở Đ1; Owner dời ngày 24/12 (`D24-30`). Hội đồng hỏi thì trả lời là hướng phát triển.
+
+> **Trạng thái 28/12/2026 (chat 42; đã thay bằng bảng 31/12).** `main` `0a77c0084` = `dev` `23049291e`.
 >
 > | Đợt | Trạng thái | Còn lại |
 > | --- | --- | --- |

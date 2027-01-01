@@ -1,0 +1,12 @@
+export {};
+// Dieu phoi tu dung lai R1..R4, C1 voi vi du rieng
+const {kit}=require('../../opus/ai/kit');const N=kit(process.env.W??'D:/FPT/FALL2026/worktrees/rv-main/src/modules/ai-assist/');
+const go=(n:string,s:string,o:any,l:string)=>console.log(`# ${n}\n   ${N.show(N.run(s,o,l))}`);
+go('R1 duong, 250 tin x 1 = 250 USD, quy doi','Currency: VND\nSMS Pack 250 1 250 (25.000) (6.250.000)\nSubtotal 250 (6.250.000)\nVAT 0\nTotal 250 (6.250.000)',{cur:'VND',sub:'6.250.000',tax:'0',tot:'6.250.000',lines:[['SMS Pack','250','25.000','6.250.000']]},'vi');
+go('R1 doi chung 250 x 2 = 500','Currency: VND\nSMS Pack 250 2 500 (50.000) (12.500.000)\nSubtotal 500 (12.500.000)\nVAT 0\nTotal 500 (12.500.000)',{cur:'VND',sub:'12.500.000',tax:'0',tot:'12.500.000',lines:[['SMS Pack','250','50.000','12.500.000']]},'vi');
+go('R1 hai dong','Currency: VND\nSMS Pack 250 1 250\nQuy doi (25.000) (6.250.000)\nCong 250\nQuy doi (6.250.000)\nVAT 0\nTong cong 250\nQuy doi (6.250.000)',{cur:'VND',sub:'6.250.000',tax:'0',tot:'6.250.000',lines:[['SMS Pack','250','25.000','6.250.000']]},'vi');
+const g=(d:(n:string)=>string)=>`HOA DON DIEU CHINH GIAM\nĐơn vị tiền: VND\nZoom 1 ${d('7 000 000')} ${d('7 000 000')}\nCộng ${d('7 000 000')}\nThuế GTGT ${d('700 000')}\nTổng ${d('7 700 000')}`;
+const go2={cur:'VND',sub:'7 000 000',tax:'700 000',tot:'7 700 000',lines:[['Zoom','1','7 000 000','7 000 000']]};
+go('R2 gach dai',g(n=>`–${n}`),go2,'vi');go('R2 (VND..)',g(n=>`(VND${n})`),go2,'vi');go('R2 ngoac tron',g(n=>`(${n})`),go2,'vi');go('R2 gach thuong',g(n=>`-${n}`),go2,'vi');
+go('R3 AI -200.000 in (200.000 xuong dong d)','Đơn vị tiền: VND\nCanva 1 900.000 900.000\nGiảm 1 (200.000\nđ) (200.000\nđ)\nCộng 700.000\nThuế 70.000\nTổng 770.000',{cur:'VND',sub:'700.000',tax:'70.000',tot:'770.000',lines:[['Canva','1','900.000','900.000'],['Giảm','1','-200.000','-200.000']]},'vi');
+for(const p of ['CHF','USD','VND','đ','EUR ','US$','GST','A'])go('C1 '+p+'-',`Refund\nCurrency: ${p==='VND'||p==='đ'?'VND':'USD'}\nSeat 2 ${p}-30.00 ${p}-60.00\nSubtotal ${p}-60.00\nTax ${p}-6.00\nTotal ${p}-66.00`,{cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Seat','2','30.00','60.00']]},'en');

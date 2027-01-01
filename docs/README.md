@@ -61,16 +61,16 @@ Accepted là Owner đã chấp nhận. Proposed là chờ Owner chấp nhận, k
 | [0004](decisions/0004-error-contract-availability-and-request-id-trust.md) | Hợp đồng lỗi và request ID                              | Accepted   |
 | [0005](decisions/0005-database-constraints-outside-prisma.md)              | Ràng buộc DB ngoài Prisma                               | Accepted   |
 | [0007](decisions/0007-money-representation.md)                             | Cách lưu tiền                                           | Accepted   |
-| [0011](decisions/0011-internal-authentication-and-sessions.md)             | Xác thực nội bộ và phiên                                | Proposed   |
-| [0012](decisions/0012-account-email-delivery.md)                           | Gửi thư vòng đời tài khoản                              | Proposed   |
-| [0013](decisions/0013-catalog-finance-licensing-contexts.md)               | Ba ngữ cảnh `catalog`, `finance`, `licensing`           | Proposed   |
-| [0014](decisions/0014-object-storage-mounted-for-contract-documents.md)    | Kho đối tượng cho tệp hợp đồng                          | Proposed   |
-| [0015](decisions/0015-requests-context.md)                                 | Ngữ cảnh `requests`                                     | Proposed   |
-| [0016](decisions/0016-budgets-context.md)                                  | Ngữ cảnh `budgets`                                      | Proposed   |
-| [0017](decisions/0017-personnel-context.md)                                | Ngữ cảnh `personnel`                                    | Proposed   |
-| [0018](decisions/0018-sweepers-stay-in-the-api-process.md)                 | Job theo giờ chạy trong tiến trình API                  | Proposed   |
+| [0011](decisions/0011-internal-authentication-and-sessions.md)             | Xác thực nội bộ và phiên                                | Accepted   |
+| [0012](decisions/0012-account-email-delivery.md)                           | Gửi thư vòng đời tài khoản                              | Accepted   |
+| [0013](decisions/0013-catalog-finance-licensing-contexts.md)               | Ba ngữ cảnh `catalog`, `finance`, `licensing`           | Accepted   |
+| [0014](decisions/0014-object-storage-mounted-for-contract-documents.md)    | Kho đối tượng cho tệp hợp đồng                          | Accepted   |
+| [0015](decisions/0015-requests-context.md)                                 | Ngữ cảnh `requests`                                     | Accepted   |
+| [0016](decisions/0016-budgets-context.md)                                  | Ngữ cảnh `budgets`                                      | Accepted   |
+| [0017](decisions/0017-personnel-context.md)                                | Ngữ cảnh `personnel`                                    | Accepted   |
+| [0018](decisions/0018-sweepers-stay-in-the-api-process.md)                 | Job theo giờ chạy trong tiến trình API                  | Accepted   |
 | [0019](decisions/0019-module-tiers-and-public-api.md)                      | Tầng module và cửa `public/`                            | Accepted   |
-| [0020](decisions/0020-redis-bullmq-outbox-relay-and-rate-limit.md)         | Redis cho rate-limit và hàng đợi BullMQ                 | Proposed   |
+| [0020](decisions/0020-redis-bullmq-outbox-relay-and-rate-limit.md)         | Redis cho rate-limit và hàng đợi BullMQ                 | Accepted   |
 
 Bản nháp chưa thành ADR: [lịch sử AI dùng MongoDB](workspace/proposals/ai-history-mongodb/spec.md) (13/11/2026, chưa làm).
 

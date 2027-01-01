@@ -2,10 +2,12 @@
 
 ## Trạng thái
 
-**Proposed** — 28/10/2026, ghi bởi `g0-g6-final-business-baseline-remediation` (finding F53, quyết định `P03-D12` = A, mặc định khuyến
-nghị). Proposed chưa phải Accepted: chưa có sự kiện Owner review.
+**Accepted — Owner chấp nhận ngày 31/12/2026** (`D31-47`). Đây là chấp nhận quyết định thiết kế đang chạy trong mã, không thay cho review hay nghiệm thu.
 
 Thay một phần bởi [ADR-0020](0020-redis-bullmq-outbox-relay-and-rate-limit.md).
+
+Lịch sử: Proposed — 28/10/2026, ghi bởi `g0-g6-final-business-baseline-remediation` (finding F53, quyết định `P03-D12` = A, mặc định khuyến
+nghị). Proposed chưa phải Accepted: chưa có sự kiện Owner review.
 
 ## Bối cảnh
 

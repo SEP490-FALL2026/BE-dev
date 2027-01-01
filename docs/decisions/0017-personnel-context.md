@@ -2,7 +2,11 @@
 
 ## Trạng thái
 
-**Proposed** — 24/10/2026, do người phụ trách G6 (AI theo giao việc của người dùng) đề xuất khi implement
+**Accepted — Owner chấp nhận ngày 31/12/2026** (`D31-47`). Đây là chấp nhận quyết định thiết kế đang chạy trong mã, không thay cho review hay nghiệm thu.
+
+**Đã đổi so với bản gốc:** hướng phụ thuộc theo [ADR-0019](0019-module-tiers-and-public-api.md). `optimization` và `dashboards` nay gọi `personnel/public`; các module tầng dưới vẫn không import `personnel`.
+
+Lịch sử: Proposed — 24/10/2026, do người phụ trách G6 (AI theo giao việc của người dùng) đề xuất khi implement
 [`g6-transfer-record`](../workspace/items/g6-transfer-record/spec.md). Proposed chưa phải Accepted: chưa có sự kiện Owner review.
 
 ## Bối cảnh

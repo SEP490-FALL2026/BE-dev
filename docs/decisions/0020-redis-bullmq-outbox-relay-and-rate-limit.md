@@ -2,9 +2,7 @@
 
 ## Trạng thái
 
-**Proposed** — 27/11/2026, viết theo quyết định của Owner `QĐ-115ap` (21/11/2026), `QĐ-118a` (23/11/2026) và câu trả lời OQ-W5R-1 → OQ-W5R-6 ngày 27/11/2026
-([OWNER-ANSWERS](../reviews/redesign/w5-redis-2026-11-27/OWNER-ANSWERS.md)). Proposed chưa phải Accepted: chưa có sự kiện Owner chấp nhận ADR này. Một trợ lý AI nghiên cứu và soạn; đó không phải review hay
-phê duyệt.
+**Accepted — Owner chấp nhận ngày 31/12/2026** (`D31-47`). Đây là chấp nhận quyết định thiết kế đang chạy trong mã, không thay cho review hay nghiệm thu.
 
 **Thay một phần:**
 
@@ -17,6 +15,10 @@ phê duyệt.
 
 **Không đổi:** [ADR-0011](./0011-internal-authentication-and-sessions.md) — Redis **không** giữ phiên, refresh token hay trạng thái tài khoản;
 [ADR-0014](./0014-object-storage-mounted-for-contract-documents.md) — chỉ API mount object storage; [ADR-0019](./0019-module-tiers-and-public-api.md).
+
+Lịch sử: Proposed — 27/11/2026, viết theo quyết định của Owner `QĐ-115ap` (21/11/2026), `QĐ-118a` (23/11/2026) và câu trả lời OQ-W5R-1 → OQ-W5R-6 ngày 27/11/2026
+([OWNER-ANSWERS](../reviews/redesign/w5-redis-2026-11-27/OWNER-ANSWERS.md)). Proposed chưa phải Accepted: chưa có sự kiện Owner chấp nhận ADR này. Một trợ lý AI nghiên cứu và soạn; đó không phải review hay
+phê duyệt.
 
 ## Bối cảnh
 

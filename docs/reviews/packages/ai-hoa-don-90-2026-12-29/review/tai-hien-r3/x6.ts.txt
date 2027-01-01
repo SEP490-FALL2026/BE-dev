@@ -1,0 +1,14 @@
+export {};
+const {kit}=require('../../opus/ai/kit');const k=kit('D:/FPT/FALL2026/worktrees/rv-main/src/modules/ai-assist/');
+const S=(f:any)=>`${f.value}${f.status==='VERIFIED'?'V':'?'}`;const go=(n:string,s:string,o:any,l='vi')=>{const r=k.run(s,o,l);console.log(n,'| tot',S(r.m.fields.total),'sub',S(r.m.fields.subtotal),'a0',S(r.m.lines[0].amount),'conf',r.m.signConflict??'-','net',r.p.body.netAmount?.amount??'-')};
+const G={cur:'VND',sub:'2.500.000',tax:'250.000',tot:'2.750.000',lines:[['Slack Enterprise Grid','2','1.250.000','2.500.000']]};
+const T='\nCộng (2.500.000)\nThuế GTGT 10% (250.000)\nTổng (2.750.000)';const H='HÓA ĐƠN ĐIỀU CHỈNH GIẢM\nĐơn vị tiền: VND\n',D='HÓA ĐƠN GTGT\nĐơn vị tiền: VND\n';
+go('HOAN mo ta ngat duoi',H+'Slack Enterprise\nGrid 2 (1.250.000) (2.500.000)'+T,G);go('HOAN mo ta ngat tren',H+'Slack Enterprise 2 (1.250.000) (2.500.000)\nGrid'+T,G);
+go('HOAN bang doc',H+'Slack Enterprise Grid\n2\n(1.250.000)\n(2.500.000)\nCộng\n(2.500.000)\nThuế\n(250.000)\nTổng\n(2.750.000)',G);
+go('HOAN stt 1.',H+'1. Slack Enterprise Grid 2 (1.250.000) (2.500.000)'+T,G);go('HOAN tieu de nhac ten + so',H+'Hoàn tiền Slack Enterprise Grid kỳ 11/2026, 2 tháng, HĐ 128\nSlack Enterprise Grid 2 (1.250.000) (2.500.000)'+T,G);
+go('HOAN co quy doi cung ngoac am',H+'Slack Enterprise Grid 2 50 100\nQuy đổi (1.250.000) (2.500.000)'+T,G);
+go('DUONG quy doi duoi',D+'Slack Enterprise Grid 2 50 100\nQuy đổi (1.250.000) (2.500.000)'+T,G);go('DUONG x2',D+'Slack Enterprise Grid x2\n50 100\nQuy đổi (1.250.000) (2.500.000)'+T,G);
+go('DUONG chan trang No refunds',D+'Slack Enterprise Grid 2 50 100\nQuy đổi (1.250.000) (2.500.000)'+T+'\nAll sales final, no refunds.',G);
+go('HOAN khong ghi chu hoan',D+'Slack Enterprise Grid 2 (1.250.000) (2.500.000)'+T,G);
+go('EN Credit Note','CREDIT NOTE\nCurrency: USD\nSeat 2 (30.00) (60.00)\nSubtotal (60.00)\nTax (6.00)\nTotal (66.00)',{cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Seat','2','30.00','60.00']]},'en');
+go('EN khong tieu de','INVOICE\nCurrency: USD\nSeat 2 (30.00) (60.00)\nSubtotal (60.00)\nTax (6.00)\nTotal (66.00)',{cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Seat','2','30.00','60.00']]},'en');
