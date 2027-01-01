@@ -311,7 +311,8 @@ describe('VD-N6: managerDashboard.sections.spending is AT_SOURCE budgetMine (e2e
       .set('Authorization', bearer(principal(['MANAGER'])))
       .expect(200);
 
-    expect(bodyOf(response).data.sections.spending).toEqual({
+    const data = (response.body as { data: { sections: { spending: unknown } } }).data;
+    expect(data.sections.spending).toEqual({
       state: 'AT_SOURCE',
       count: null,
       sourceOperationId: 'budgetMine',

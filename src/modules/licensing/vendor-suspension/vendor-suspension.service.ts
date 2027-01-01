@@ -19,10 +19,8 @@ export class VendorSuspensionService {
   async suspendedAmong(subscriptionIds: readonly string[], today: BusinessDate, tx?: DbTx): Promise<Set<string>> {
     const uniqueIds = [...new Set(subscriptionIds)];
     if (uniqueIds.length === 0) return new Set();
-    const [periods, recorded] = await Promise.all([
-      this.periods.getPeriods(uniqueIds, tx),
-      this.repo.outcomeRecordedSubscriptionIds(uniqueIds, tx),
-    ]);
+    const periods = await this.periods.getPeriods(uniqueIds, tx);
+    const recorded = await this.repo.outcomeRecordedSubscriptionIds(uniqueIds, tx);
     const suspended = new Set<string>();
     for (const period of periods) {
       if (

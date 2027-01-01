@@ -231,6 +231,7 @@ export const COLLECTION_EXCEPTIONS: readonly CollectionException[] = [
       'revocation',
       'source',
       'subscriptionId',
+      'suspendedByVendor',
       'validUntil',
     ],
   },
