@@ -264,7 +264,8 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
         String(BigInt(version.reserve_minor) + shift),
       ]);
       try {
-        const id = await call().submitRequest('NV-ENG2', figma);
+        // Explicit 1-month term keeps the reserve draw below the 20% cap in every calendar month (including January).
+        const id = await call().submitRequest('NV-ENG2', figma, { termMonths: 1 });
         expect((await call().approveNeed('NV-ENGH', id)).status).toBe(200);
 
         const sent = await call().submitBatch('NV-ENGH', [id]);

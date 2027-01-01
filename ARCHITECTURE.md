@@ -129,8 +129,9 @@ lỗi → HttpExceptionFilter → envelope { success: false, error: { code, mess
 | E2E smoke   | `test/e2e/`                  | vài hành trình nghiệp vụ đầu-cuối                   | `pnpm test:e2e`         |
 
 Một file trong `test/integration`, `test/http`, `test/e2e` tối đa 800 dòng (gate `test-size`); dài hơn thì tách theo use case và
-đặt phần dựng chung ở `test/support/`. CI: `dev` chạy integration của module bị ảnh hưởng, `main` chạy đủ; deploy chỉ khi mọi
-job test xanh ([test guide](test/README.md)).
+đặt phần dựng chung ở `test/support/`. CI: mọi PR/push vào `dev` có tệp khác `.md` và mọi push `main` đều chạy đủ 4 shard
+integration (`--maxWorkers=4`, cân bằng theo thời gian), `e2e-smoke` và `flows`; thay đổi chỉ `.md` bỏ qua integration và
+`flows`; deploy chỉ từ `main` khi mọi job test xanh ([test guide](test/README.md)).
 
 ## Quyết định và tài liệu
 

@@ -32,6 +32,22 @@ function takeHookTimings(rootDir, suite) {
 
 const at = (sorted, fraction) => sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * fraction))];
 
+function buildRow(rootDir, suite) {
+  const row = {
+    file: path.relative(rootDir, suite.testFilePath).split(path.sep).join('/'),
+    seconds: Number(((suite.perfStats.end - suite.perfStats.start) / 1000).toFixed(2)),
+    tests: suite.numPassingTests + suite.numFailingTests + suite.numPendingTests,
+    failed: suite.numFailingTests + (suite.testExecError ? 1 : 0),
+    cases: (suite.testResults ?? []).map((t) => ({ name: t.fullName, status: t.status })),
+  };
+  const hooks = takeHookTimings(rootDir, suite);
+  if (hooks && hooks.beforeAll.length > 0) {
+    row.beforeAllSeconds = Math.max(...hooks.beforeAll);
+    row.beforeAllHooks = hooks.beforeAll.length;
+  }
+  return row;
+}
+
 class TimingReporter {
   constructor(globalConfig, options = {}) {
     this.rootDir = globalConfig.rootDir;
@@ -41,20 +57,7 @@ class TimingReporter {
 
   onRunComplete(_contexts, results) {
     const rows = results.testResults
-      .map((suite) => {
-        const row = {
-          file: path.relative(this.rootDir, suite.testFilePath).split(path.sep).join('/'),
-          seconds: Number(((suite.perfStats.end - suite.perfStats.start) / 1000).toFixed(2)),
-          tests: suite.numPassingTests + suite.numFailingTests + suite.numPendingTests,
-          failed: suite.numFailingTests + (suite.testExecError ? 1 : 0),
-        };
-        const hooks = takeHookTimings(this.rootDir, suite);
-        if (hooks && hooks.beforeAll.length > 0) {
-          row.beforeAllSeconds = Math.max(...hooks.beforeAll);
-          row.beforeAllHooks = hooks.beforeAll.length;
-        }
-        return row;
-      })
+      .map((suite) => buildRow(this.rootDir, suite))
       .sort((a, b) => b.seconds - a.seconds);
     const sorted = rows.map((row) => row.seconds).sort((a, b) => a - b);
     const summary = {
@@ -100,3 +103,4 @@ class TimingReporter {
 
 module.exports = TimingReporter;
 module.exports.hookTimingsFile = hookTimingsFile;
+module.exports.buildRow = buildRow;

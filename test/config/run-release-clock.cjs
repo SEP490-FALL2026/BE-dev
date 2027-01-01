@@ -6,6 +6,7 @@ for (const [config, workerOption, suites] of [
   ['jest.integration.cjs', '--maxWorkers=2', parallel],
   ['jest.integration-serial.cjs', '--runInBand', serial],
 ]) {
+  if (suites.length === 0) continue;
   const result = spawnSync(
     process.execPath,
     [jest, '--config', `test/config/${config}`, workerOption, '--runTestsByPath', ...suites],
