@@ -4,6 +4,7 @@ import { as, listAll, summarize, yearOf } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoCycle } from '../fixture/demo-fixture.types';
 import { currentYearCeilingFor } from './budget-targets';
+import { poolReserveFor } from './pool-reserve.policy';
 import { financePerson, money } from './finance-kit';
 
 type Result = { status: StepOutcome['status']; label: string };
@@ -97,16 +98,17 @@ async function oneCycle(ctx: DemoRunContext, finance: string, year: number, plan
   if (found && (found.openedAt !== null || !plan.open)) return { status: 'present', label };
   if (ctx.mode === 'plan') return { status: 'planned', label };
   if (!found) {
-    const ceiling =
-      year === yearOf(ctx).year
-        ? String(Math.max(Number(plan.annualCeiling), currentYearCeilingFor(ctx.fixture, ctx.today)))
-        : plan.annualCeiling;
+    const isCurrentYear = year === yearOf(ctx).year;
+    const poolReserve = isCurrentYear ? poolReserveFor(ctx) : Number(plan.sharedPoolReserve);
+    const ceiling = isCurrentYear
+      ? String(Math.max(Number(plan.annualCeiling), currentYearCeilingFor(ctx.fixture, ctx.today, poolReserve)))
+      : plan.annualCeiling;
     await ctx.api.call(finance, 'POST', '/budget-cycles', {
       year,
       submissionDeadline: dayOffset(ctx.today, plan.submissionOffsetDays),
       decisionDeadline: dayOffset(ctx.today, plan.decisionOffsetDays),
       annualCeiling: money(ceiling),
-      sharedPoolReserve: money(plan.sharedPoolReserve),
+      sharedPoolReserve: money(String(poolReserve)),
     });
   }
   if (plan.open) await ctx.api.call(finance, 'POST', `/budget-cycles/${year}/opening`);

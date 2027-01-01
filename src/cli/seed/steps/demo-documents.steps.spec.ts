@@ -1,9 +1,9 @@
 import { decodeSimInvoiceMarker } from '../../../core/simulated-invoice-marker';
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
-import { contractBody, invoiceBody, invoiceMove } from './demo-documents.steps';
+import { buildInvoicePdf, contractBody, invoiceBody, invoiceMove } from './demo-documents.steps';
 import { readPageOf, readingDays } from './invoice-reading-kit';
-import { evidencePdf, invoicePdf } from './pdf-builders';
+import { demoSellerName, evidencePdf, extractPdfText, invoicePdf, UNRELATED_DEMO_SELLER } from './pdf-builders';
 
 const TODAY = '2026-12-01';
 
@@ -49,7 +49,7 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
     expect(fixture.contracts[0].lots).toEqual(['m365-office-stock', 'm365-visio-stock']);
   });
 
-  it('has sixteen invoices W8-INV-01…10 and W9-INV-11…16: CONFIRMED 8, SUBMITTED 6, RETURNED 2', () => {
+  it('has seventeen invoices W8-INV-01…10 and W9-INV-11…17: CONFIRMED 6, SUBMITTED 9, RETURNED 2', () => {
     const by = (target: string) =>
       fixture.invoices.filter((invoice) => invoice.target === target).map(({ number }) => number);
     expect(fixture.invoices.map(({ number }) => number)).toEqual([
@@ -60,6 +60,7 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
       'W9-INV-16',
       'W9-INV-14',
       'W9-INV-15',
+      'W9-INV-17',
     ]);
     expect(by('CONFIRMED')).toEqual(['W8-INV-01', 'W8-INV-02', 'W9-INV-13', 'W9-INV-16', 'W9-INV-14', 'W9-INV-15']);
     expect(by('SUBMITTED')).toEqual([
@@ -71,11 +72,12 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
       'W8-INV-10',
       'W9-INV-11',
       'W9-INV-12',
+      'W9-INV-17',
     ]);
     expect(by('RETURNED')).toEqual(['W8-INV-07', 'W8-INV-08']);
   });
 
-  it('has ten invoices the reader reads: eight complete, one unavailable (08), one that cannot be read (03); 09, 10 and 13 are not read', () => {
+  it('has eleven invoices the reader reads: nine complete, one unavailable (08), one that cannot be read (03); 09, 10 and 13 are not read', () => {
     const reads = fixture.invoices.filter((invoice) => invoice.reading);
     expect(reads.map(({ number, reading }) => [number, reading!.outcome])).toEqual([
       ['W8-INV-01', 'OK'],
@@ -88,6 +90,7 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
       ['W8-INV-08', 'UNAVAILABLE'],
       ['W9-INV-11', 'OK'],
       ['W9-INV-12', 'OK'],
+      ['W9-INV-17', 'OK'],
     ]);
     expect(fixture.invoices.filter((invoice) => invoice.request).map(({ number }) => number)).toEqual([
       'W8-INV-09',
@@ -142,14 +145,14 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
 });
 
 describe('the page the simulated reader reads and the marker of its PDF', () => {
-  const facts = { number: 'W8-INV-04', vendor: 'Figma', plan: 'Professional', today: TODAY };
+  const facts = { number: 'W8-INV-04', seller: demoSellerName('Figma'), plan: 'Professional', today: TODAY };
   const reading = fixture.invoices.find((invoice) => invoice.number === 'W8-INV-04')!.reading!;
 
   it('writes the marker in the file as an ASCII literal that the reader decodes, with every span a text of the page', async () => {
     const page = readPageOf(reading, facts);
     const pdf = await invoicePdf({
       vendorInvoiceNumber: facts.number,
-      vendorName: facts.vendor,
+      vendorName: 'Figma',
       issuedOn: TODAY,
       servicePeriodMonth: '2026-12',
       quantity: 8,
@@ -181,5 +184,42 @@ describe('the page the simulated reader reads and the marker of its PDF', () => 
       to: '31/12/2026',
     });
     expect(readingDays('2027-02-10').to).toBe('28/02/2027');
+  });
+
+  it('renders W9-INV-12 USD amounts (4.00 USD / 32.00 USD) in the extracted PDF text instead of VND (A5)', async () => {
+    const spec = fixture.invoices.find((invoice) => invoice.number === 'W9-INV-12')!;
+    const pdf = await buildInvoicePdf(context(), spec);
+    const text = extractPdfText(pdf.bytes);
+    expect(text).toContain('4.00 USD');
+    expect(text).toContain('32.00 USD');
+    expect(text).toContain('3.20 USD');
+    expect(text).toContain('35.20 USD');
+    expect(text).not.toContain('4.00 VND');
+    expect(text).not.toContain('800.000 VND');
+  });
+
+  it('wires reseller and unrelated seller consistently into both PDF text and simulated marker (A4, U9, U10)', async () => {
+    const regular = fixture.invoices.find((invoice) => invoice.number === 'W8-INV-04')!;
+    const regularPdf = await buildInvoicePdf(context(), regular);
+    const regularText = extractPdfText(regularPdf.bytes).replace(/\s+/g, ' ');
+    const regularMarker = decodeSimInvoiceMarker(regularPdf.bytes);
+    expect(regularText).toContain(demoSellerName('Figma'));
+    expect(regularMarker?.outcome).toBe('OK');
+    if (regularMarker?.outcome === 'OK') {
+      const parsed = regularMarker.parsed as { header: { sellerName: { text: string } | null } };
+      expect(parsed.header.sellerName?.text).toBe(demoSellerName('Figma'));
+    }
+
+    const unrelated = fixture.invoices.find((invoice) => invoice.number === 'W9-INV-17')!;
+    const unrelatedPdf = await buildInvoicePdf(context(), unrelated);
+    const unrelatedText = extractPdfText(unrelatedPdf.bytes).replace(/\s+/g, ' ');
+    const unrelatedMarker = decodeSimInvoiceMarker(unrelatedPdf.bytes);
+    expect(unrelatedText).toContain(UNRELATED_DEMO_SELLER.name);
+    expect(unrelatedText).not.toContain('Nova Việt, đại lý');
+    expect(unrelatedMarker?.outcome).toBe('OK');
+    if (unrelatedMarker?.outcome === 'OK') {
+      const parsed = unrelatedMarker.parsed as { header: { sellerName: { text: string } | null } };
+      expect(parsed.header.sellerName?.text).toBe(UNRELATED_DEMO_SELLER.name);
+    }
   });
 });

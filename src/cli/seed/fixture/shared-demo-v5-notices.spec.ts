@@ -1,20 +1,27 @@
 import { SHARED_DEMO_V5 as F } from './shared-demo-v5';
+import { UPGRADEABLE_DEMO_MONITORING_NOTICES } from './shared-demo-v5/devices';
 
 describe('shared dataset v5: notices, software lists and the policy (SEED-TABLE §3.15)', () => {
-  it('states the exact collector scope, retention and stop limits (SPEC 2.2 §10.6)', () => {
+  it('VD-7A13: states the exact Tool 1.5.18 collector scope, stop right, includesToolStatus=false, and keeps prior versions upgradeable', () => {
     expect(F.monitoringNotice).toMatchObject({
       collected:
-        'Số lượt phản hồi và tổng token theo công cụ AI và ngày; trạng thái đăng nhập, hạn mức và cửa sổ sử dụng trên máy công ty. Bộ thu thập đọc và gửi kèm email tài khoản AI cùng số dùng theo từng tài khoản để đối soát tài khoản công ty với tài khoản ngoài công ty; tại máy lưu số dùng 30 ngày để hiển thị cho bạn và lưu bảng mã tài khoản ⟷ email tới khi gỡ ghi danh. Bộ thu thập gửi mỗi ngày lúc 17:00 (tối đa 14 ngày gần nhất) và có thể sửa cấu hình của Claude Code và Antigravity để đếm lượt dùng.',
+        'Số lượt phản hồi và tổng token theo công cụ AI và ngày trên máy công ty. Bộ thu thập đọc và gửi kèm email tài khoản AI cùng số dùng theo từng tài khoản để đối soát tài khoản công ty với tài khoản ngoài công ty; tại máy lưu số dùng 30 ngày để hiển thị cho bạn và lưu bảng mã tài khoản ⟷ email tới khi gỡ ghi danh. Bộ thu thập gửi khi bạn đồng ý từng lượt; khi bạn bật tự gửi, bộ thu thập gửi mỗi ngày lúc 17:00 (tối đa 14 ngày gần nhất). Bộ thu thập có thể sửa cấu hình của Claude Code và Antigravity để đếm lượt dùng.',
       notCollected:
         'Không gửi khỏi máy nội dung prompt, câu trả lời, mã nguồn, mật khẩu, token đăng nhập hoặc lịch sử duyệt web; bộ thu thập chỉ đọc tại máy để đếm.',
       retention:
         'Số dùng theo ngày trên hệ thống lưu 6 tháng (và xóa sau 30 ngày kể từ ngày làm việc cuối khi người giữ máy nghỉ việc); bằng chứng đã đưa vào một khuyến nghị lưu theo khuyến nghị đó. Bạn và IT Admin phụ trách thấy chi tiết và email tài khoản AI (nếu bạn dùng tài khoản công ty của đồng nghiệp trên máy mình thì bạn và IT Admin phụ trách bạn thấy email đó); trưởng phòng chỉ thấy trạng thái hoạt động, ngày hoạt động gần nhất, căn cứ khuyến nghị và số ngày chỉ dùng tài khoản ngoài công ty, không thấy email hay số lượt/token chi tiết.',
       stopRight:
-        'Người giữ máy gửi yêu cầu dừng trong Thiết bị của tôi; IT Admin xác nhận dừng thì hệ thống thôi nhận dữ liệu và bộ thu thập xóa dữ liệu chờ gửi. Bản hiện tại của bộ thu thập vẫn có thể ghi tại máy tới khi gỡ; chọn xóa dữ liệu khi gỡ để xóa dữ liệu đã lưu tại máy.',
-      includesToolStatus: true,
+        'Người giữ máy gửi yêu cầu dừng trong Thiết bị của tôi; IT Admin xác nhận dừng thì hệ thống thôi nhận dữ liệu, bộ thu thập dừng đọc, dừng ghi tại máy và không gửi nữa. Gỡ cài đặt bộ thu thập luôn xóa dữ liệu đã lưu tại máy.',
+      includesToolStatus: false,
       includesAccountIdentity: true,
       requiresReacknowledgement: true,
     });
+    expect(F.monitoringNotice.collected).not.toContain('trạng thái đăng nhập');
+    expect(F.monitoringNotice.collected).not.toContain('hạn mức');
+    expect(F.monitoringNotice.stopRight).not.toContain('vẫn có thể ghi tại máy');
+    expect(UPGRADEABLE_DEMO_MONITORING_NOTICES).toHaveLength(3);
+    expect(UPGRADEABLE_DEMO_MONITORING_NOTICES.every((item) => item.includesToolStatus === true)).toBe(true);
+    expect(UPGRADEABLE_DEMO_MONITORING_NOTICES[2].collected).toContain('tối đa 14 ngày gần nhất');
   });
   it('sends six notices BM-09: two wait for verification, two linked and recorded, two rejected', () => {
     expect(F.notices.map((notice) => [notice.employee, notice.kind, notice.handling])).toEqual([

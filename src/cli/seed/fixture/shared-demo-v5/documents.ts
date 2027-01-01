@@ -208,5 +208,21 @@ export const DOCUMENTS_V5: Pick<DemoFixture, 'contracts' | 'invoices'> = {
         reason: 'Đã xác nhận chênh lệch 1 ghế chuyển đổi gói trong tháng trước và chốt hồ sơ.',
       },
     },
+    {
+      number: 'W9-INV-17',
+      subscription: 'jira',
+      quantity: 8,
+      target: 'SUBMITTED',
+      unrelatedSeller: true,
+      reading: {
+        outcome: 'OK',
+        currency: 'VND',
+        issuedOn: '{today}',
+        period: '{month}',
+        quantity: '8',
+        unitPrice: '212.000',
+        amount: '1.696.000',
+      },
+    },
   ],
 };

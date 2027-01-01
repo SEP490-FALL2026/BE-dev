@@ -31,7 +31,7 @@ export interface ReadPage {
  */
 export function readPageOf(
   reading: DemoInvoiceReading,
-  facts: { number: string; vendor: string; plan: string; today: string },
+  facts: { number: string; seller: string; plan: string; today: string },
 ): ReadPage {
   if (reading.outcome !== 'OK') return { marker: { outcome: reading.outcome }, rows: null };
   const days = readingDays(facts.today);
@@ -39,7 +39,7 @@ export function readPageOf(
   const period = fill(reading.period, days);
   const rows: (readonly [string, string])[] = [
     ['Số hóa đơn', facts.number],
-    ['Nhà cung cấp', facts.vendor],
+    ['Đơn vị bán hàng', facts.seller],
     ['Ngày phát hành', issuedOn],
     ['Kỳ dịch vụ', period],
     ['Gói', facts.plan],
@@ -56,7 +56,7 @@ export function readPageOf(
     header: {
       vendorInvoiceNumber: span(facts.number),
       issuedOn: span(issuedOn),
-      sellerName: span(facts.vendor),
+      sellerName: span(facts.seller),
       currency: span(reading.currency),
       subtotal: span(reading.amount),
       taxTotal: null,

@@ -169,6 +169,16 @@ test('CI shard matrix covers exactly the denominator of its Jest shard command',
     '        shard: [1, 2, 3, 4]',
   ].join('\n');
 
+  const expectedSeedDatesStrategy = [
+    '    strategy:',
+    '      fail-fast: false',
+    '      matrix:',
+    '        utc:',
+    "          - '2027-01-02 05:00:00'",
+    "          - '2027-01-08 05:00:00'",
+    "          - '2027-01-31 05:00:00'",
+  ].join('\n');
+
   for (const [label, workflow, artifactPrefix] of [
     ['ci.yml', ciWorkflow, 'test-timings-integration-'],
     ['nightly.yml', nightlyWorkflow, 'nightly-test-timings-integration-'],
@@ -179,6 +189,14 @@ test('CI shard matrix covers exactly the denominator of its Jest shard command',
     assert.equal(parseStrategy(job), expectedStrategy, `${label}: integration strategy block mismatch`);
     for (const [otherName, otherBody] of jobs) {
       if (otherName === 'integration') continue;
+      if (label === 'nightly.yml' && otherName === 'seed-dates') {
+        assert.equal(
+          parseStrategy(otherBody),
+          expectedSeedDatesStrategy,
+          'nightly.yml: seed-dates strategy block mismatch',
+        );
+        continue;
+      }
       assert.equal(parseStrategy(otherBody), null, `${label}: ${otherName} must not declare a strategy block`);
     }
     const denominator = Number(job.match(/--shard=\$\{\{ matrix\.shard \}\}\/(\d+)/)?.[1]);
@@ -268,6 +286,17 @@ test('CI and nightly never hide failures, run the exact command per job, and sco
     ],
     ['nightly.yml', nightlyWorkflow, 'flows', [['pnpm test:flows']]],
     ['nightly.yml', nightlyWorkflow, 'mutation', [['pnpm test:mutation']]],
+    [
+      'nightly.yml',
+      nightlyWorkflow,
+      'seed-dates',
+      [
+        ['pnpm build'],
+        [
+          'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts',
+        ],
+      ],
+    ],
   ];
   for (const [label, workflow, jobName, expected] of expectedRuns) {
     const body = parseJobs(workflow).get(jobName);
@@ -416,10 +445,7 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
       ['Keep test timings', 'always()'],
     ],
     'e2e-smoke': [['Keep test timings', 'always()']],
-    flows: [
-      ['Restore the runner clock', 'always()'],
-      ['Keep test timings', 'always()'],
-    ],
+    flows: [['Keep test timings', 'always()']],
     deploy: [],
   };
   assert.deepEqual([...ciJobs.keys()], Object.keys(expectedCiStepIfs));
@@ -434,11 +460,12 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
       ['Restore the runner clock', 'always()'],
       ['Keep test timings', 'always()'],
     ],
-    flows: [
+    flows: [['Keep test timings', 'always()']],
+    mutation: [],
+    'seed-dates': [
       ['Restore the runner clock', 'always()'],
       ['Keep test timings', 'always()'],
     ],
-    mutation: [],
   };
   assert.deepEqual([...nightlyJobs.keys()], Object.keys(expectedNightlyStepIfs));
   for (const [name, expected] of Object.entries(expectedNightlyStepIfs)) {
@@ -462,7 +489,7 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
     );
   }
 
-  // (f) job-level if: of ci.yml and nightly.yml (nightly jobs must have no job-level if:)
+  // (f) job-level if: of ci.yml and nightly.yml (every existing nightly job checks !inputs.seed_dates_only; seed-dates has no if)
   const ifLineOf = (jobs, name) =>
     jobs
       .get(name)
@@ -484,42 +511,97 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
   for (const [name, expected] of Object.entries(expectedCiJobIf)) {
     assert.equal(ifLineOf(ciJobs, name), expected, `ci.yml ${name} job if mismatch`);
   }
-  for (const name of nightlyJobs.keys()) {
-    assert.equal(ifLineOf(nightlyJobs, name), undefined, `nightly.yml ${name} must not have a job-level if`);
+  const nightlyOnBlock = nightlyWorkflow.match(/^on:\n([\s\S]*?)(?=^[a-z_]+:)/m)?.[1] ?? '';
+  assert.match(
+    nightlyOnBlock,
+    /seed_dates_only:\n\s+description:[^\n]+\n\s+required: false\n\s+default: false\n\s+type: boolean/,
+    'nightly.yml must declare seed_dates_only boolean workflow_dispatch input defaulting to false',
+  );
+  const expectedNightlyJobIf = {
+    integration: '${{ !inputs.seed_dates_only }}',
+    'integration-inband': '${{ !inputs.seed_dates_only }}',
+    'integration-release-clock': '${{ !inputs.seed_dates_only }}',
+    flows: '${{ !inputs.seed_dates_only }}',
+    mutation: '${{ !inputs.seed_dates_only }}',
+    'seed-dates': undefined,
+  };
+  assert.deepEqual([...nightlyJobs.keys()], Object.keys(expectedNightlyJobIf));
+  for (const [name, expected] of Object.entries(expectedNightlyJobIf)) {
+    assert.equal(ifLineOf(nightlyJobs, name), expected, `nightly.yml ${name} job if mismatch`);
   }
 
-  // (g) flows and integration-release-clock set 2026-12-26 05:00:00 before tests and restore after
+  // (g) integration-release-clock keeps 2026-12-26 05:00:00; flows uses real clock (no test-clock); seed-dates uses matrix.utc
   for (const [label, jobs] of [
     ['ci.yml', ciJobs],
     ['nightly.yml', nightlyJobs],
   ]) {
-    for (const [jobName, testCmd] of [
-      ['integration-release-clock', 'pnpm test:integration:release-clock'],
-      ['flows', 'pnpm test:flows'],
-    ]) {
-      const jobSteps = parseSteps(jobs.get(jobName));
-      const setIdx = jobSteps.findIndex((s) => s.uses === './.github/actions/test-clock' && /^\s+utc:/m.test(s.raw));
-      const runIdx = jobSteps.findIndex((s) => s.runLines.includes(testCmd));
-      const restoreIdx = jobSteps.findIndex(
-        (s) => s.uses === './.github/actions/test-clock' && !/^\s+utc:/m.test(s.raw),
-      );
-      assert.ok(
-        setIdx >= 0 && runIdx > setIdx && restoreIdx > runIdx,
-        `${label} ${jobName}: clock step order mismatch`,
-      );
-      assert.match(
-        jobSteps[setIdx].raw,
-        /^\s+utc:\s*'2026-12-26 05:00:00'$/m,
-        `${label} ${jobName}: release clock must be '2026-12-26 05:00:00'`,
-      );
-      assert.match(
-        jobSteps[setIdx].raw,
-        /^\s+postgres:\s*\$\{\{ job\.services\.postgres\.id \}\}$/m,
-        `${label} ${jobName}: release clock must target postgres service`,
-      );
-      assert.deepEqual(jobSteps[restoreIdx].ifs, ['always()'], `${label} ${jobName}: clock restore must run always()`);
-    }
+    const releaseSteps = parseSteps(jobs.get('integration-release-clock'));
+    const setIdx = releaseSteps.findIndex((s) => s.uses === './.github/actions/test-clock' && /^\s+utc:/m.test(s.raw));
+    const runIdx = releaseSteps.findIndex((s) => s.runLines.includes('pnpm test:integration:release-clock'));
+    const restoreIdx = releaseSteps.findIndex(
+      (s) => s.uses === './.github/actions/test-clock' && !/^\s+utc:/m.test(s.raw),
+    );
+    assert.ok(
+      setIdx >= 0 && runIdx > setIdx && restoreIdx > runIdx,
+      `${label} integration-release-clock: clock step order mismatch`,
+    );
+    assert.match(
+      releaseSteps[setIdx].raw,
+      /^\s+utc:\s*'2026-12-26 05:00:00'$/m,
+      `${label} integration-release-clock: release clock must be '2026-12-26 05:00:00'`,
+    );
+    assert.match(
+      releaseSteps[setIdx].raw,
+      /^\s+postgres:\s*\$\{\{ job\.services\.postgres\.id \}\}$/m,
+      `${label} integration-release-clock: release clock must target postgres service`,
+    );
+    assert.deepEqual(
+      releaseSteps[restoreIdx].ifs,
+      ['always()'],
+      `${label} integration-release-clock: clock restore must run always()`,
+    );
+
+    const flowSteps = parseSteps(jobs.get('flows'));
+    assert.equal(
+      flowSteps.filter((s) => s.uses === './.github/actions/test-clock').length,
+      0,
+      `${label} flows: must run on real clock without ./.github/actions/test-clock`,
+    );
   }
+
+  const seedDatesJob = nightlyJobs.get('seed-dates');
+  assert.ok(seedDatesJob, 'nightly.yml: seed-dates job must exist');
+  assert.equal(parseTimeout(seedDatesJob), 40, 'nightly.yml seed-dates: timeout-minutes must be 40');
+  assert.doesNotMatch(seedDatesJob, /TEST_SKIP_RELEASE_CLOCK/, 'nightly.yml seed-dates: must not skip release clock');
+  assert.match(
+    seedDatesJob,
+    /name: nightly-test-timings-seed-dates-\$\{\{ strategy\.job-index \}\}/,
+    'nightly.yml seed-dates: artifact name must include strategy.job-index',
+  );
+  const seedDatesSteps = parseSteps(seedDatesJob);
+  const sdSetIdx = seedDatesSteps.findIndex(
+    (s) => s.uses === './.github/actions/test-clock' && /^\s+utc:/m.test(s.raw),
+  );
+  const sdRunIdx = seedDatesSteps.findIndex((s) =>
+    s.runLines.includes(
+      'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts',
+    ),
+  );
+  const sdRestoreIdx = seedDatesSteps.findIndex(
+    (s) => s.uses === './.github/actions/test-clock' && !/^\s+utc:/m.test(s.raw),
+  );
+  assert.ok(sdSetIdx >= 0 && sdRunIdx > sdSetIdx && sdRestoreIdx > sdRunIdx, 'nightly.yml seed-dates: step order');
+  assert.match(
+    seedDatesSteps[sdSetIdx].raw,
+    /^\s+utc:\s*\$\{\{ matrix\.utc \}\}$/m,
+    'nightly.yml seed-dates: clock utc must come from matrix.utc',
+  );
+  assert.match(
+    seedDatesSteps[sdSetIdx].raw,
+    /^\s+postgres:\s*\$\{\{ job\.services\.postgres\.id \}\}$/m,
+    'nightly.yml seed-dates: clock must target postgres service',
+  );
+  assert.deepEqual(seedDatesSteps[sdRestoreIdx].ifs, ['always()'], 'nightly.yml seed-dates: restore must run always()');
 
   const flowsJob = ciJobs.get('flows');
   assert.doesNotMatch(flowsJob, /inputs\.ref/, 'flows job in ci.yml must not reference inputs.ref');

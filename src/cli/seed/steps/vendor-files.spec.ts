@@ -120,4 +120,19 @@ describe('the usage files of the vendors (research 02/12, section 3)', () => {
     expect(jiraReport).toContain(ita2FixtureEmail);
     expect(jiraReport).not.toContain('real.it@gmail.com');
   });
+
+  it('VD-7A1-0101: clamps a baseline seat holder activity date to grantedOn so early-month runs never open bogus NO_ASSIGNMENT', () => {
+    const jiraSpec = F.usageSources.find((s) => s.key === 'jira')!;
+    const seenOn = (today: string) => {
+      const content = vendorFileOf({ fixture: F, today } as unknown as DemoRunContext, jiraSpec).content;
+      const line = content.split('\n').find((row) => row.includes('rang.mai@saoviet.example'))!;
+      return line.split(',')[6];
+    };
+    // On 2027-01-01, jira starts 2026-10-01 (92d ago) while NV-ITA2 row is 93d ago (2026-09-30): must clamp to 2026-10-01.
+    expect(seenOn('2027-01-01')).toBe('2026-10-01');
+    // On 2027-05-01, jira starts 2027-02-01 (89d ago): must clamp to 2027-02-01.
+    expect(seenOn('2027-05-01')).toBe('2027-02-01');
+    // On 2027-01-08, 93d ago is 2026-10-07 >= 2026-10-01: unchanged.
+    expect(seenOn('2027-01-08')).toBe('2026-10-07');
+  });
 });

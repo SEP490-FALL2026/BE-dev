@@ -3,7 +3,10 @@ import type { AddressInfo, Server } from 'node:net';
 import { DemoApiClient } from '../../../src/cli/seed/demo-api-client';
 import { emptyIds, type DemoRunContext } from '../../../src/cli/seed/demo-run.types';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
-import { PREVIOUS_DEMO_MONITORING_NOTICE } from '../../../src/cli/seed/fixture/shared-demo-v5/devices';
+import {
+  PREVIOUS_DEMO_MONITORING_NOTICE,
+  SECOND_5B_DEMO_MONITORING_NOTICE,
+} from '../../../src/cli/seed/fixture/shared-demo-v5/devices';
 import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { DEVICE_INITIAL_STEPS } from '../../../src/cli/seed/steps/devices.steps';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
@@ -86,7 +89,7 @@ describe('VD-62: devices.notice seed upgrade against real PostgreSQL and HTTP', 
     await ctx.close();
   }, 60000);
 
-  it('VD-62: handles pre-5B, first-5B, current, and custom notices cleanly without overwriting custom text', async () => {
+  it('VD-7A13 / VD-62: upgrades pre-5B, first-5B, and second-5B notices to Tool 1.5.18, preserves legacy tool_status_snapshots, and refuses custom text', async () => {
     // 1. Pre-5B notice -> adds exactly one version
     await resetNoticesTo({ ...PREVIOUS_DEMO_MONITORING_NOTICE, requiresReacknowledgement: true });
     await expect(step.run(makeRunContext())).resolves.toMatchObject({ status: 'done' });
@@ -100,6 +103,23 @@ describe('VD-62: devices.notice seed upgrade against real PostgreSQL and HTTP', 
     const afterFirst5b = await noticeState();
     expect(afterFirst5b.count).toBe(2);
     expect(afterFirst5b.current.collected).toBe(SHARED_DEMO_V5.monitoringNotice.collected);
+
+    // 2b. VD-7A13: immediately previous 14-day notice (includesToolStatus=true) -> upgrades to Tool 1.5.18 while keeping existing tool_status_snapshots intact
+    const { rows: orgRows } = await ctx.sql.query<{ id: string }>(`SELECT id FROM organizations LIMIT 1`);
+    await ctx.sql.query(
+      `INSERT INTO tool_status_snapshots (id, organization_id, device_id, registration_id, credential_id, tool, observed_at, auth_status, quota_status)
+       VALUES (gen_random_uuid(), $1, gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), 'CODEX', now(), 'LOGGED_IN', 'OK')`,
+      [orgRows[0].id],
+    );
+    await resetNoticesTo({ ...SECOND_5B_DEMO_MONITORING_NOTICE, requiresReacknowledgement: true });
+    await expect(step.run(makeRunContext())).resolves.toMatchObject({ status: 'done' });
+    const afterSecond5b = await noticeState();
+    expect(afterSecond5b.count).toBe(2);
+    expect(afterSecond5b.current.collected).toBe(SHARED_DEMO_V5.monitoringNotice.collected);
+    expect(afterSecond5b.current.stopRight).toBe(SHARED_DEMO_V5.monitoringNotice.stopRight);
+    expect(afterSecond5b.current.includesToolStatus).toBe(false);
+    const { rows: snapRows } = await ctx.sql.query<{ n: string }>(`SELECT count(*) AS n FROM tool_status_snapshots`);
+    expect(Number(snapRows[0].n)).toBe(1);
 
     // 3. Already current notice -> adds no version
     await expect(step.run(makeRunContext())).resolves.toMatchObject({ status: 'present' });
