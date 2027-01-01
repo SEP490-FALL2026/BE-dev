@@ -1,5 +1,5 @@
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import type { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { TransientDatabaseError, type TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { PolicyChecklistApi } from '../../policies/public/policy-checklist.api';
@@ -140,6 +140,50 @@ describe('DecisionService batch reclaim processing order', () => {
     expect(graceDays).toHaveBeenCalledWith(tx);
     expect(pauseBeforeDecision).toHaveBeenCalledWith(['rec-1'], '2026-11-23', new Date('2026-11-23T00:00:00Z'));
     expect(pauseBeforeDecision.mock.invocationCallOrder[0]).toBeLessThan(lockMany.mock.invocationCallOrder[0]);
+  });
+
+  it('retries decide once on 40P01 deadlock including pauseBeforeDecision and propagates a second 40P01', async () => {
+    const deadlock = () => new TransientDatabaseError('40P01', new Error('deadlock detected'));
+    const pauseBeforeDecision = jest.fn();
+    const run = jest
+      .fn()
+      .mockRejectedValueOnce(deadlock())
+      .mockImplementationOnce((work: (t: unknown) => unknown) => Promise.resolve(work(tx)));
+    const service = new DecisionService(
+      { run } as never,
+      { lockMany: jest.fn(() => Promise.resolve(new Map([['rec-1', makeRecord('rec-1')]]))) } as never,
+      { insertDecision: jest.fn(() => Promise.resolve({ id: 'dec-1' })) } as never,
+      { transition: jest.fn() } as never,
+      {
+        getOrganization: jest.fn(() => Promise.resolve({ id: 'org-1' })),
+        businessToday: jest.fn(() => Promise.resolve('2026-11-23')),
+        getHeadedDepartment: jest.fn(() => Promise.resolve({ departmentId: 'dept-1' })),
+      } as never,
+      { pauseBeforeDecision } as never,
+      {
+        openSeatsOf: jest.fn(() => Promise.resolve(new Map([['rec-1', makeSeat('rec-1', 'sub-A', 'asg-1')]]))),
+        graceDays: jest.fn(() => Promise.resolve(7)),
+        open: jest.fn(() => Promise.resolve({ taskId: 'task-1', notBefore: '2026-11-30' })),
+      } as never,
+      { judge: jest.fn(() => Promise.resolve({ verdict: 'OK' })), record: jest.fn() } as never,
+    );
+    const input = {
+      recommendationIds: ['rec-1'],
+      choice: 'RECLAIM' as const,
+      reason: 'Unused seat',
+      checklist: { versionId: 'v1', answers: [] } as never,
+    };
+
+    const outcomes = await service.decide(actor, input, new Date('2026-11-23T00:00:00Z'));
+
+    expect(outcomes).toHaveLength(1);
+    expect(pauseBeforeDecision).toHaveBeenCalledTimes(2);
+    expect(run).toHaveBeenCalledTimes(2);
+
+    const second = deadlock();
+    run.mockReset().mockRejectedValueOnce(deadlock()).mockRejectedValueOnce(second);
+    await expect(service.decide(actor, input, new Date('2026-11-23T00:00:00Z'))).rejects.toBe(second);
+    expect(run).toHaveBeenCalledTimes(2);
   });
 });
 
