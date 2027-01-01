@@ -1,5 +1,5 @@
 import type ExcelJS from 'exceljs';
-import { cellText, integerCell } from '../../../infrastructure/spreadsheet/cells';
+import { cellText, integerCell, normalizeLabel } from '../../../infrastructure/spreadsheet/cells';
 import { BUDGET_VERSION_FORM_TEMPLATE as layout } from './version-form-template.policy';
 import {
   VERSION_FORM_PROBLEMS_MAX,
@@ -14,7 +14,13 @@ import {
 } from './version-form.types';
 
 type ReadForm = Extract<VersionFormRead, { kind: 'READ' }>;
-type CurrentLine = { lineCode: string; amountMinor: bigint | null };
+type CurrentLine = { lineCode: string; software: string | null; plan: string | null; amountMinor: bigint | null };
+
+function formatSoftwarePlan(software: string, plan: string | null): string {
+  const trimmedSoftware = software.trim();
+  const trimmedPlan = (plan ?? '').trim();
+  return trimmedPlan ? `${trimmedSoftware} · ${trimmedPlan}` : trimmedSoftware;
+}
 
 function lineKey(code: string): string {
   return code.startsWith('CP-') ? `CS-${code.slice(3)}` : code;
@@ -124,6 +130,21 @@ function lineWarning(line: VersionFormLine, final: bigint, requested: bigint | n
   return warning(code, line.lineCode, requested, final, line.reason);
 }
 
+function nameChangedWarning(line: VersionFormRow, current: CurrentLine, duplicate: boolean): VersionFormWarning | null {
+  if (!line.lineCode || duplicate || current.amountMinor === null || !line.software) return null;
+  const sameSoftware = normalizeLabel(line.software) === normalizeLabel(current.software ?? '');
+  const samePlan = normalizeLabel(line.plan) === normalizeLabel(current.plan ?? '');
+  if (sameSoftware && samePlan) return null;
+
+  return {
+    code: 'LINE_NAME_CHANGED',
+    lineCode: line.lineCode,
+    expected: formatSoftwarePlan(current.software ?? '', current.plan),
+    actual: formatSoftwarePlan(line.software, line.plan),
+    reason: line.reason.slice(0, 500) || null,
+  };
+}
+
 function checkLine(
   line: VersionFormRow,
   current: CurrentLine,
@@ -151,6 +172,8 @@ function checkLine(
   };
   const result = lineWarning(checked, final, requested, duplicate);
   if (result) warnings.push(result);
+  const nameWarning = nameChangedWarning(line, current, duplicate);
+  if (nameWarning) warnings.push(nameWarning);
   return checked;
 }
 
@@ -160,17 +183,32 @@ function checkLines(
   problems: VersionFormProblem[],
   warnings: VersionFormWarning[],
 ) {
-  const current = new Map<string, CurrentLine>(facts.carriedOver.map((line) => [lineKey(line.lineCode), line]));
+  const current = new Map<string, CurrentLine>(
+    facts.carriedOver.map((line) => [
+      lineKey(line.lineCode),
+      { lineCode: line.lineCode, software: line.software, plan: line.plan, amountMinor: line.amountMinor },
+    ]),
+  );
   for (const line of facts.proposalLines) {
     const lineCode = `BM10-${line.row}`;
-    current.set(lineCode, { lineCode, amountMinor: BigInt(line.amountMinor) });
+    current.set(lineCode, {
+      lineCode,
+      software: line.software,
+      plan: line.plan,
+      amountMinor: BigInt(line.amountMinor),
+    });
   }
   const seen = new Set<string>();
   const lines: VersionFormLine[] = [];
   let total = 0n;
 
   for (const line of read.rows) {
-    const systemLine = current.get(lineKey(line.lineCode)) ?? { lineCode: line.lineCode, amountMinor: null };
+    const systemLine = current.get(lineKey(line.lineCode)) ?? {
+      lineCode: line.lineCode,
+      software: null,
+      plan: null,
+      amountMinor: null,
+    };
     const checked = checkLine(line, systemLine, seen, problems, warnings);
     if (!checked) continue;
     lines.push(checked);

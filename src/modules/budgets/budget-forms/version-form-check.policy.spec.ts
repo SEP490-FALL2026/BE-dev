@@ -49,7 +49,10 @@ const facts: VersionFormFacts = {
   proposalLines,
   poolReserveMinor: null,
 };
-const approvedNotion = [facts.carriedOver[0], { lineCode: 'CS-Notion', amountMinor: 3_000_000n }];
+const approvedNotion = [
+  facts.carriedOver[0],
+  { lineCode: 'CS-Notion', software: 'Notion', plan: null, amountMinor: 3_000_000n },
+];
 
 async function check(
   edit: (sheet: ExcelJS.Worksheet) => void = () => undefined,
@@ -72,6 +75,32 @@ describe('checkVersionForm (BM-12)', () => {
     expect(result.lines).toContainEqual(
       expect.objectContaining({ lineCode: 'CP-Notion', source: 'CARRIED_OVER', requestedMinor: '3000000' }),
     );
+  });
+
+  it('C-R3 emits CARRIED_OVER_CHANGED when a pending workbook code matches an approved request whose system amount changed', async () => {
+    const approvedNotionChanged = [
+      facts.carriedOver[0],
+      { lineCode: 'CS-Notion', software: 'Notion', plan: null, amountMinor: 4_000_000n },
+    ];
+    const result = await check(undefined, { carriedOver: approvedNotionChanged });
+    expect(result.problems).toEqual([]);
+    expect(result.lines).toContainEqual(
+      expect.objectContaining({
+        lineCode: 'CP-Notion',
+        source: 'CARRIED_OVER',
+        requestedMinor: '4000000',
+        finalMinor: '3000000',
+      }),
+    );
+    expect(result.warnings).toEqual([
+      {
+        code: 'CARRIED_OVER_CHANGED',
+        lineCode: 'CP-Notion',
+        expected: '4000000',
+        actual: '3000000',
+        reason: null,
+      },
+    ]);
   });
 
   it('C-R3 reports the second row when both prefixes identify the same request', async () => {
@@ -135,7 +164,10 @@ describe('checkVersionForm (BM-12)', () => {
 
   it('C-10 reports a new carried amount missing from the workbook', async () => {
     const result = await check(undefined, {
-      carriedOver: [...facts.carriedOver, { lineCode: 'CS-Zoom', amountMinor: 2_000_000n }],
+      carriedOver: [
+        ...facts.carriedOver,
+        { lineCode: 'CS-Zoom', software: 'Zoom', plan: null, amountMinor: 2_000_000n },
+      ],
     });
     expect(result.warnings).toEqual([
       { code: 'CARRIED_OVER_MISSING', lineCode: 'CS-Zoom', expected: '2000000', actual: null, reason: null },
@@ -193,5 +225,84 @@ describe('checkVersionForm (BM-12)', () => {
       sheet.getCell(cell).value = value;
     });
     expect(result.problems).toEqual([expect.objectContaining({ kind, row: 9 })]);
+  });
+
+  it('VD-N16a: swapped codes emit two LINE_NAME_CHANGED warnings without blocking or changing total, and amount+name change emits both warnings', async () => {
+    const swapped = await check(
+      (sheet) => {
+        sheet.getCell('A11').value = 'BM10-7';
+        sheet.getCell('A12').value = 'BM10-6';
+        sheet.getCell('I11').value = 12_000_000;
+        sheet.getCell('I12').value = 36_000_000;
+      },
+      { baseMinor: 57_000_000n },
+    );
+    expect(swapped.problems).toEqual([]);
+    expect(swapped.suggestedBaseMinor).toBe('57000000');
+    expect(swapped.warnings).toEqual([
+      {
+        code: 'LINE_NAME_CHANGED',
+        lineCode: 'BM10-6',
+        expected: 'Figma · Pro',
+        actual: 'Jira · Standard',
+        reason: null,
+      },
+      {
+        code: 'LINE_NAME_CHANGED',
+        lineCode: 'BM10-7',
+        expected: 'Jira · Standard',
+        actual: 'Figma · Pro',
+        reason: null,
+      },
+    ]);
+
+    const bothChanged = await check(
+      (sheet) => {
+        sheet.getCell('C9').value = 'Canva';
+        sheet.getCell('D9').value = 'Teams';
+        sheet.getCell('I9').value = 5_000_000;
+        sheet.getCell('J9').value = 'Đổi công cụ';
+      },
+      { baseMinor: 56_000_000n },
+    );
+    expect(bothChanged.problems).toEqual([]);
+    expect(bothChanged.warnings).toEqual([
+      {
+        code: 'CARRIED_OVER_CHANGED',
+        lineCode: 'CS-Slack',
+        expected: '6000000',
+        actual: '5000000',
+        reason: 'Đổi công cụ',
+      },
+      {
+        code: 'LINE_NAME_CHANGED',
+        lineCode: 'CS-Slack',
+        expected: 'Slack',
+        actual: 'Canva · Teams',
+        reason: 'Đổi công cụ',
+      },
+    ]);
+  });
+
+  it('VD-N16b: ignores case/whitespace differences via normalizeLabel and skips Finance-added, unknown, duplicate, and empty-software rows', async () => {
+    const normalized = await check(
+      (sheet) => {
+        sheet.getCell('C11').value = '  FIGMA  ';
+        sheet.getCell('D11').value = '  pro  ';
+        sheet.insertRow(13, [null, null, 'Miro', 'Business', null, null, null, null, 2_400_000, 'dự án mới']);
+      },
+      { baseMinor: 59_400_000n },
+    );
+
+    expect(normalized.problems).toEqual([]);
+    expect(normalized.warnings).toEqual([
+      { code: 'FINANCE_ADDED_LINE', lineCode: null, expected: null, actual: '2400000', reason: 'dự án mới' },
+    ]);
+
+    const emptySoftware = await check((sheet) => {
+      sheet.getCell('C9').value = null;
+    });
+    expect(emptySoftware.problems).toEqual([expect.objectContaining({ kind: 'REQUIRED_EMPTY', row: 9 })]);
+    expect(emptySoftware.warnings.some((w) => w.code === 'LINE_NAME_CHANGED')).toBe(false);
   });
 });

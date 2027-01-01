@@ -55,6 +55,7 @@ export const VERSION_FORM_WARNING_CODES = [
   'PROPOSAL_LINE_CHANGED',
   'FINANCE_ADDED_LINE',
   'POOL_RESERVE_CHANGED',
+  'LINE_NAME_CHANGED',
 ] as const;
 export interface VersionFormWarning {
   code: (typeof VERSION_FORM_WARNING_CODES)[number];
@@ -108,7 +109,7 @@ export interface VersionFormFacts {
   versionId: string;
   baseMinor: bigint;
   reserveMinor: bigint;
-  carriedOver: readonly { lineCode: string; amountMinor: bigint }[];
+  carriedOver: readonly { lineCode: string; software: string; plan: string | null; amountMinor: bigint }[];
   proposalLines: readonly ProposalFormLine[];
   poolReserveMinor: bigint | null;
 }

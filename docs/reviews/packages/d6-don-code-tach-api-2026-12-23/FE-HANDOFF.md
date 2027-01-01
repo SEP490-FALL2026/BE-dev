@@ -181,3 +181,9 @@ Khi nhận `PROVISIONING.COMPLETION_ROUTE_MISMATCH`, đọc `details.expected` �
 - **Màn áp dụng:** Hàng đợi tối ưu ghế (`G4` / `activityStatus = "INACTIVE"`).
 - **Đổi ở BE:** Số liệu sử dụng nhà cung cấp được xóa sau 6 tháng lịch (`usage_activity_days` và `usage_import_rows`). Ghế giữ trước mốc 6 tháng có báo cáo phủ trước mốc nhưng ngày dùng cuối đã bị xóa vẫn là `G4` (`activityStatus = "INACTIVE"`) với `lastActiveDate = null`.
 - **Việc FE phải làm:** Khi `activityStatus = "INACTIVE"` mà `lastActiveDate` là `null`, hiển thị _"không dùng trong 6 tháng gần nhất"_ — **không** hiển thị _"chưa từng dùng"_ (chữ đó chỉ dành cho `G3` / `NEVER_ACTIVE`).
+
+### 7. Cảnh báo `LINE_NAME_CHANGED` khi kiểm tệp `BM-12` (`N16`)
+
+- **Màn áp dụng:** Xem trước kiểm tệp `BM-12` và chi tiết phiên bản ngân sách (`formCheck.warnings`).
+- **Đổi ở BE:** Bổ sung mã cảnh báo không chặn `LINE_NAME_CHANGED` khi tên phần mềm hoặc tên gói ở dòng mang mã hệ thống (`CS-`, `CP-`, `BM10-`) khác tên gốc của mã đó. Riêng mã `LINE_NAME_CHANGED`, hai trường `expected` và `actual` là **chữ** (`tên phần mềm · gói` hoặc `tên phần mềm`), còn mọi mã cảnh báo khác giữ nguyên là số tiền (minor units).
+- **Việc FE phải làm:** Khi `warning.code === "LINE_NAME_CHANGED"`, hiển thị `expected` và `actual` như văn bản (không định dạng tiền tệ).

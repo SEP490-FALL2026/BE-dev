@@ -149399,12 +149399,22 @@
                         "PROPOSAL_LINE_CUT",
                         "PROPOSAL_LINE_CHANGED",
                         "FINANCE_ADDED_LINE",
-                        "POOL_RESERVE_CHANGED"
-                      ]
+                        "POOL_RESERVE_CHANGED",
+                        "LINE_NAME_CHANGED"
+                      ],
+                      "description": "LINE_NAME_CHANGED carries software · plan text in expected/actual; every other warning code carries minor currency amounts."
                     },
                     "lineCode": { "type": "string", "nullable": true },
-                    "expected": { "type": "string", "nullable": true },
-                    "actual": { "type": "string", "nullable": true },
+                    "expected": {
+                      "description": "Original system value: software · plan text for LINE_NAME_CHANGED, minor currency amount for all other warning codes.",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "actual": {
+                      "description": "Submitted workbook value: software · plan text for LINE_NAME_CHANGED, minor currency amount for all other warning codes.",
+                      "type": "string",
+                      "nullable": true
+                    },
                     "reason": { "type": "string", "maxLength": 500, "nullable": true }
                   },
                   "required": ["code", "lineCode", "expected", "actual", "reason"],
@@ -150552,12 +150562,22 @@
                                 "PROPOSAL_LINE_CUT",
                                 "PROPOSAL_LINE_CHANGED",
                                 "FINANCE_ADDED_LINE",
-                                "POOL_RESERVE_CHANGED"
-                              ]
+                                "POOL_RESERVE_CHANGED",
+                                "LINE_NAME_CHANGED"
+                              ],
+                              "description": "LINE_NAME_CHANGED carries software · plan text in expected/actual; every other warning code carries minor currency amounts."
                             },
                             "lineCode": { "type": "string", "nullable": true },
-                            "expected": { "type": "string", "nullable": true },
-                            "actual": { "type": "string", "nullable": true },
+                            "expected": {
+                              "description": "Original system value: software · plan text for LINE_NAME_CHANGED, minor currency amount for all other warning codes.",
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "actual": {
+                              "description": "Submitted workbook value: software · plan text for LINE_NAME_CHANGED, minor currency amount for all other warning codes.",
+                              "type": "string",
+                              "nullable": true
+                            },
                             "reason": { "type": "string", "maxLength": 500, "nullable": true }
                           },
                           "required": ["code", "lineCode", "expected", "actual", "reason"],
