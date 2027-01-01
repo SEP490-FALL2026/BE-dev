@@ -3,6 +3,10 @@ import type { AnalysisFact, AnalysisFacts } from './analysis-facts.types';
 import { modelToolLabel, normalizedToolName, toolNamesOf } from './analysis-tool-names.policy';
 import type { FactReading } from './decision-analysis.types';
 
+export const EXCEPTION_WORDS =
+  /(?<![\p{L}\p{N}])(?:ngoai tru|ngoai|tru|except|other than|besides|apart from)(?![\p{L}\p{N}])/u;
+const EXCEPTION_WORDS_GLOBAL = new RegExp(EXCEPTION_WORDS.source, 'gu');
+
 const vietnameseTool = String.raw`(?:c[oô]ng\s+c[uụ]|ph[aầ]n\s+m[eề]m|[uứ]ng\s+d[uụ]ng)`;
 const vietnamesePossession = new RegExp(
   String.raw`(?<!\p{L})kh[oô]ng\s+c[oó]\s+${vietnameseTool}(?<scope>(?:\s+(?!(?:[đd][eể]|n[eê]n|v[aà]|nh[uư]ng|c[uủ]a|tr[eê]n|nh[uư]|thu[oộ]c)(?!\p{L}))\p{L}+){0,8})(?!\p{L})`,
@@ -58,14 +62,29 @@ interface Denial {
   readonly owner: string | null;
 }
 
+function hasOwnerException(owner: string): boolean {
+  for (const match of owner.matchAll(EXCEPTION_WORDS_GLOBAL)) {
+    const before = owner.slice(0, match.index);
+    const after = owner.slice(match.index + match[0].length);
+    if (/[\p{L}\p{N}]/u.test(before) && /[\p{L}\p{N}]/u.test(after)) return true;
+  }
+  return false;
+}
+
+function ownerOf(following: string): string | null | undefined {
+  const owner = ownerPhrase.exec(following)?.groups?.owner ?? null;
+  if (owner !== null && hasOwnerException(owner)) return undefined;
+  return owner === null && !clauseEnd.test(following) ? undefined : owner;
+}
+
 function denialOf(clause: string, match: RegExpMatchArray): Denial | null {
   const subject = normalized(clause.slice(0, match.index));
   if (subject !== '' && !/^(?:em|toi|minh|i(?: have)?)$/u.test(subject)) return null;
   const following = normalized(clause.slice((match.index ?? 0) + match[0].length));
   if (/^,?\s*(?:khac|ngoai|except|other than|phu hop|dap ung|de|to)\b/u.test(following)) return null;
   if (unfinishedScope.test(following)) return null;
-  const owner = ownerPhrase.exec(following)?.groups?.owner ?? null;
-  return owner === null && !clauseEnd.test(following) ? null : { match, owner };
+  const owner = ownerOf(following);
+  return owner === undefined ? null : { match, owner };
 }
 
 function applicantDenials(reason: string): Denial[] {
