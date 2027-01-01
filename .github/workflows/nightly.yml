@@ -1,7 +1,7 @@
 name: Backend nightly
 
-# OD-T2 / D7B: weekly on dev (Sunday 02:00 Vietnam time), or by hand — runs the full 4-shard integration suite,
-# end-to-end smoke journeys, main flows on the demo dataset, and targeted mutation run, saving timing artifacts.
+# OD-T2 / D7B / D7A: weekly on dev (Sunday 02:00 Vietnam time), or by hand — runs the full 4-shard integration suite,
+# end-to-end smoke journeys, main flows on the demo dataset, targeted mutation run, and 3 January seed-dates checks.
 
 on:
   schedule:
@@ -13,12 +13,18 @@ on:
         required: false
         default: dev
         type: string
+      seed_dates_only:
+        description: 'Run only the three January seed-dates checks'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
 
 jobs:
   integration:
+    if: ${{ !inputs.seed_dates_only }}
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     strategy:
@@ -26,8 +32,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    # Matches ci.yml's 4-shard, 4-worker duration-balanced integration layout (max measured + 50% headroom).
-    timeout-minutes: 29
+    # Matches ci.yml's 4-shard, 4-worker duration-balanced integration layout (temporary 35m until measured + 50% after suite-seconds update).
+    timeout-minutes: 35
     services:
       postgres: &postgres
         image: postgres:17-alpine
@@ -81,10 +87,11 @@ jobs:
           if-no-files-found: ignore
 
   integration-inband:
+    if: ${{ !inputs.seed_dates_only }}
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     services:
       postgres: *postgres
       redis: *redis
@@ -134,6 +141,7 @@ jobs:
           if-no-files-found: ignore
 
   integration-release-clock:
+    if: ${{ !inputs.seed_dates_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 31
     services:
@@ -183,6 +191,7 @@ jobs:
           if-no-files-found: ignore
 
   flows:
+    if: ${{ !inputs.seed_dates_only }}
     runs-on: ubuntu-latest
     # Five main flows through the real API on the demo dataset (max measured on CI + 50% headroom).
     timeout-minutes: 9
@@ -202,20 +211,10 @@ jobs:
         with:
           container: ${{ job.services.postgres.id }}
 
-      - name: Set the 2026 release clock
-        uses: ./.github/actions/test-clock
-        with:
-          utc: '2026-12-26 05:00:00'
-          postgres: ${{ job.services.postgres.id }}
-
       - name: Run the main flows
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:flows
-
-      - name: Restore the runner clock
-        if: always()
-        uses: ./.github/actions/test-clock
 
       - name: Keep test timings
         if: always()
@@ -226,6 +225,7 @@ jobs:
           if-no-files-found: ignore
 
   mutation:
+    if: ${{ !inputs.seed_dates_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     services:
@@ -249,3 +249,58 @@ jobs:
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:mutation
+
+  seed-dates:
+    strategy:
+      fail-fast: false
+      matrix:
+        utc:
+          - '2027-01-02 05:00:00'
+          - '2027-01-08 05:00:00'
+          - '2027-01-31 05:00:00'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres: *postgres
+      redis: *redis
+    steps:
+      - name: Check out dev
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || 'dev' }}
+
+      - name: Set up the backend
+        uses: ./.github/actions/setup
+
+      - name: Provision the test database role
+        uses: ./.github/actions/test-database
+        with:
+          container: ${{ job.services.postgres.id }}
+
+      - name: Build
+        run: pnpm build
+
+      - name: Set the seed test clock
+        uses: ./.github/actions/test-clock
+        with:
+          utc: ${{ matrix.utc }}
+          postgres: ${{ job.services.postgres.id }}
+
+      - name: Run the seed suites on the selected date
+        env:
+          TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
+          TEST_REDIS_URL: redis://127.0.0.1:6379
+          TEST_CLI_RUNTIME: dist
+        run: pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts
+
+      - name: Restore the runner clock
+        if: always()
+        uses: ./.github/actions/test-clock
+
+      - name: Keep test timings
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nightly-test-timings-seed-dates-${{ strategy.job-index }}
+          path: reports/test-timings/
+          if-no-files-found: ignore

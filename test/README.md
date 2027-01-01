@@ -12,7 +12,7 @@ chế database dùng riêng: [test/support/README.md](support/README.md).
 | Gate tĩnh                      | `test/gates/*.gate-spec.ts`                         | kiến trúc, OpenAPI, lệnh vận hành, migration, compose                                    | không chạy app                        | `pnpm test:gates`                     |
 | HTTP contract                  | `test/http/<module>/*.http-spec.ts`                 | guard, khai quyền, validate, mã lỗi, envelope, OpenAPI                                   | không DB (repo/port giả khi cần)      | `pnpm test:http`                      |
 | Integration                    | `test/integration/<module>/*.integration-spec.ts`   | ràng buộc DB, SQL của repo, transaction, khóa, đồng thời, role H7, CLI                   | không đi qua HTTP chỉ để dựng dữ liệu | `pnpm test:integration`               |
-| Integration theo mốc phát hành | [15 suite đã chọn](config/release-clock-suites.cjs) | phát lại lịch sử nâng cấp và tạm kiểm seed demo trên runner ngày 26/12/2026              |                                       | `pnpm test:integration:release-clock` |
+| Integration theo mốc phát hành | [10 suite đã chọn](config/release-clock-suites.cjs) | phát lại lịch sử nâng cấp trên runner ngày 26/12/2026                                    |                                       | `pnpm test:integration:release-clock` |
 | E2E smoke                      | `test/e2e/*.e2e-spec.ts`                            | vài hành trình nghiệp vụ qua HTTP + PostgreSQL thật                                      | không kiểm từng nhánh lỗi             | `pnpm test:e2e`                       |
 | Main flows                     | `test/flows/*.flow-spec.ts`                         | 5 main flow qua API thật, đăng nhập thật theo vai, dataset seed, đồng hồ điều khiển được | không mock bước                       | `pnpm test:flows`                     |
 
@@ -38,7 +38,7 @@ pnpm test:integration                        # song song, mỗi file một datab
 pnpm test:integration -- test/integration/requests --maxWorkers=4
 pnpm test:integration:serial                 # test/integration/_serial: role cluster, chạy tuần tự
 pnpm test:integration:timing                 # *.timing-spec.ts: giới hạn thời gian thực, chạy tuần tự
-pnpm test:integration:release-clock          # trên runner đồng hồ 26/12/2026, chạy cả song song lẫn _serial
+pnpm test:integration:release-clock          # trên runner đồng hồ 26/12/2026, 10 suite nâng cấp
 pnpm test:e2e                                # tuần tự
 pnpm test:flows                              # 5 main flow: dataset seed 1 lần/lượt, tuần tự
 pnpm test:flows -- -t "@D1"                  # chỉ kịch bản thuộc Đợt 1 (tag trong tên describe/it)
@@ -156,7 +156,7 @@ it('refuses an employee with 403', async () => {
 | PR/push `dev` (chỉ `.md`)      | `quality`, `http-contract`, `e2e-smoke`; bỏ qua các job `integration*` và `flows`                                                                                                                           |
 | push `main`                    | bộ đầy đủ như trên; `deploy` chỉ chạy khi mọi job test (kể cả `flows`) xanh                                                                                                                                 |
 | `workflow_dispatch`            | bộ đầy đủ (kể cả `e2e-smoke`, `flows` và `integration-release-clock`)                                                                                                                                       |
-| Chủ nhật 02:00 VN (`dev`)      | 4 shard `integration` đầy đủ + timing + `_serial` + E2E + `integration-release-clock` + `flows` + mutation (`nightly.yml`), lưu báo cáo thời gian                                                           |
+| Chủ nhật 02:00 VN (`dev`)      | 4 shard `integration` đầy đủ + timing + `_serial` + E2E + `integration-release-clock` + `flows` + mutation + `seed-dates` (`nightly.yml`), lưu báo cáo thời gian                                            |
 
 PR chỉ chạy khi đích là `dev` (khối `pull_request` không đặt `paths` để không bỏ lọt tệp cấu hình như `nest-cli.json`);
 push `main` chạy đầy đủ và chặn `deploy` nếu bất kỳ job nào đỏ. Push `dev` ở repo deploy `WDP301-FA26-GR8/BE` chỉ chạy
@@ -185,26 +185,27 @@ runner khác nhau (ví dụ lượt `52974538046`: nhanh nhất `710 s`, chậm 
 - **Khi nào chạy lại:** khi tổng giây **dự kiến** giữa các nhóm lệch nhau quá **60 giây**, hoặc khi còn bộ test chưa
   có số đo (`Unmeasured suites > 0`).
 
-Job `integration-release-clock` chạy 10 suite nâng cấp và tạm chạy 5 suite seed ở `2026-12-26 05:00` UTC; `ci.yml` và
-`nightly.yml` dùng cùng đồng hồ cho `flows` cho tới khi Đợt 7A sửa seed. Từ 01/01/2027, chạy tay 15 suite này với đồng
-hồ thật sẽ đỏ; xem kết quả ở job riêng trên GitHub Actions. CI đặt `TEST_SKIP_RELEASE_CLOCK=1` ở `integration` và
-`integration-inband` để chuyển đúng 15 suite sang job riêng. Lệnh chạy tay và `pnpm test:discovery` vẫn tìm đủ suite khi
-biến này chưa đặt.
+Job `integration-release-clock` chạy 10 suite nâng cấp ở `2026-12-26 05:00` UTC; 5 suite seed và job `flows` đã chuyển
+về đồng hồ thật (Đợt 7A). Từ 01/01/2027, chạy tay 10 suite nâng cấp này với đồng hồ thật sẽ đỏ; xem kết quả ở job riêng
+trên GitHub Actions. CI đặt `TEST_SKIP_RELEASE_CLOCK=1` ở `integration` và `integration-inband` để chuyển đúng 10 suite
+sang job riêng. Lệnh chạy tay và `pnpm test:discovery` vẫn tìm đủ suite khi biến này chưa đặt. Job `seed-dates` trong
+`nightly.yml` nạp và kiểm lại dữ liệu demo ở ba ngày tháng 1 (`2027-01-02`, `2027-01-08`, `2027-01-31`) bằng
+`./.github/actions/test-clock`.
 
 **Thời gian và `timeout-minutes`.** Quy tắc: `timeout-minutes` mỗi job = số đo lớn nhất + 50 %, làm tròn lên phút (sàn
 tối thiểu 5 phút cho job khởi động ngắn như `select` và `e2e-smoke`). Số đo thực tế trên `ubuntu-latest` (4 vCPU, 16 GB
 RAM; tính cả ba lượt nghiệm thu cũ `52974538046`, `52977387811`, `52996320743`, nightly `52989464096`, lượt đo trên
 nhánh `ci/d7-speed-d6` `53079211760`, và mốc `52916391985` cho `integration-inband`):
 
-| Job (`ci.yml`)              | Đo lớn nhất                 | `timeout-minutes`  |
-| --------------------------- | --------------------------- | ------------------ |
-| `quality`                   | `1092 s` (`18m12s`)         | `28`               |
-| `http-contract` (`4w`)      | `419 s` (`6m59s`)           | `11`               |
-| `integration` (`4 × 4w`)    | `1156 s` (`19m16s` / shard) | `29`               |
-| `integration-inband`        | `314 s` (`5m14s`)           | `8` (`10` nightly) |
-| `integration-release-clock` | `1208 s` (`20m08s`)         | `31`               |
-| `e2e-smoke`                 | `110 s` (`1m50s`)           | `5`                |
-| `flows`                     | `329 s` (`5m29s`)           | `9`                |
+| Job (`ci.yml`)              | Đo lớn nhất                                  | `timeout-minutes` |
+| --------------------------- | -------------------------------------------- | ----------------- |
+| `quality`                   | `1092 s` (`18m12s`)                          | `28`              |
+| `http-contract` (`4w`)      | `419 s` (`6m59s`)                            | `11`              |
+| `integration` (`4 × 4w`)    | `1156 s` (`19m16s` / shard; tạm trước đo 7A) | `35`              |
+| `integration-inband`        | `314 s` (`5m14s`; tạm trước đo 7A)           | `15`              |
+| `integration-release-clock` | `1208 s` (`20m08s`)                          | `31`              |
+| `e2e-smoke`                 | `110 s` (`1m50s`)                            | `5`               |
+| `flows`                     | `329 s` (`5m29s`)                            | `9`               |
 
 Tổng thời gian tường một lượt CI đầy đủ (`select` bắt đầu → job cuối xong, không bị hàng đợi runner): **~18,5–19,9
 phút** ở ba lượt nghiệm thu cũ (lượt đo `53079211760` chạy thực tối đa `19m16s`/shard, tổng tường `26m12s` do chờ

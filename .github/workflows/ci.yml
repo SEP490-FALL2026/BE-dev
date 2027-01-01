@@ -5,8 +5,8 @@ name: Backend CI
 # - http-contract: test/http, one Nest application per file, no database (--maxWorkers=4).
 # - select: detects docs-only (*.md, except src/cli/seed/fixture/**) changes without installing dependencies.
 # - integration: four duration-balanced parallel shards (--maxWorkers=4, test/config/suite-seconds.json) against
-#   disposable PostgreSQL; integration-inband runs timing and serial suites; integration-release-clock runs the 15
-#   release-clock suites at 2026-12-26 UTC. Runs in full on every non-.md PR/push, main, and workflow_dispatch.
+#   disposable PostgreSQL; integration-inband runs timing and serial suites; integration-release-clock runs the 10
+#   release-clock upgrade suites at 2026-12-26 UTC. Runs in full on every non-.md PR/push, main, and workflow_dispatch.
 # - e2e-smoke: end-to-end business journeys, runs on every active CI run (including docs-only PRs).
 # - flows: the five main flows on the demo dataset, runs on every non-.md PR/push, main, and workflow_dispatch.
 # - deploy: only from main, only when every test job above (including flows) passed. Weekly Sunday runs full suite + mutation (nightly.yml).
@@ -233,7 +233,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 29
+    timeout-minutes: 35
     services:
       postgres: *postgres
       redis: &redis
@@ -280,7 +280,7 @@ jobs:
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     services:
       postgres: *postgres
       redis: *redis
@@ -426,20 +426,10 @@ jobs:
         with:
           container: ${{ job.services.postgres.id }}
 
-      - name: Set the 2026 release clock
-        uses: ./.github/actions/test-clock
-        with:
-          utc: '2026-12-26 05:00:00'
-          postgres: ${{ job.services.postgres.id }}
-
       - name: Run the main flows
         env:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
         run: pnpm test:flows
-
-      - name: Restore the runner clock
-        if: always()
-        uses: ./.github/actions/test-clock
 
       - name: Keep test timings
         if: always()
