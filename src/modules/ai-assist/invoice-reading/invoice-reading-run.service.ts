@@ -69,9 +69,16 @@ function verifiedFieldCompatible(first: MoneyCell, second: MoneyCell): boolean {
   return first.value === second.value;
 }
 
+function hasVerifiedNegativeHeaderMoney(invoice: MappedInvoice): boolean {
+  return [invoice.fields.subtotal, invoice.fields.taxTotal, invoice.fields.total].some(
+    (cell) => cell?.status === 'VERIFIED' && cell.value !== null && new Prisma.Decimal(cell.value).lessThan(0),
+  );
+}
+
 export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice): boolean {
   if (!verifiedFieldCompatible(first.fields.issuedOn, second.fields.issuedOn)) return false;
   if (!verifiedFieldCompatible(first.fields.vendorInvoiceNumber, second.fields.vendorInvoiceNumber)) return false;
+  if (first.signConflict && !second.signConflict && !hasVerifiedNegativeHeaderMoney(second)) return false;
   const pairs: Array<[MoneyCell, MoneyCell]> = [
     [first.fields.subtotal, second.fields.subtotal],
     [first.fields.taxTotal, second.fields.taxTotal],
