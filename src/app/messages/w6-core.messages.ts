@@ -75,10 +75,30 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     vi: 'Dòng ghế cũ không khớp với ghế có đơn giá thấp hơn mà người thụ hưởng đang giữ trong cùng thuê bao.',
     en: 'The replaced line does not match a lower-priced seat currently held by the beneficiary on this subscription.',
   },
+  'EMPLOYEE.NOT_FOUND': {
+    vi: 'Không tìm thấy hồ sơ nhân sự.',
+    en: 'The employee does not exist.',
+  },
+  'EMPLOYEE.SELF_CHANGE_FORBIDDEN': {
+    vi: 'Không thể tự sửa hồ sơ nhân sự của chính mình.',
+    en: 'You cannot change your own employee record.',
+  },
+  'EMPLOYEE.UPDATE_EMPTY': {
+    vi: 'Chưa có thông tin thay đổi để cập nhật.',
+    en: 'Name at least one official field to change.',
+  },
+  'EMPLOYEE.ROW_INVALID': {
+    vi: 'Thông tin nhân sự không hợp lệ.',
+    en: 'The employee row is not valid.',
+  },
 };
 
 /** Localized success texts for Wave-6 added and changed endpoints. */
 export const W6_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
+  'EMPLOYEE.HIRE_DATE_CORRECTED': {
+    vi: 'Đã cập nhật ngày vào làm của nhân sự.',
+    en: 'Corrected the employee hire date.',
+  },
   'USAGE_CORRECTION.APPLIED': {
     vi: 'Đã xóa dữ liệu sử dụng AI trên máy trong khoảng ngày đã chọn.',
     en: 'Deleted collector AI usage data for the selected date range.',

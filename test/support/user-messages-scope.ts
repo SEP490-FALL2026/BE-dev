@@ -26,6 +26,7 @@ export const WAVE6_USER_MESSAGE_OPERATIONS: readonly string[] = [
   'operatingParameterHistory',
   'personalDataExport',
   'deviceUsageCorrectionCreate',
+  'employeeHireDateCorrect',
 ];
 
 /** All operations whose route error codes and success messages must have full vi/en translations in Wave 6. */

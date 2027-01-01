@@ -34,10 +34,11 @@ function normalized(email: string): string | null {
 }
 
 /**
- * The same rules as the correction of the official fields the application makes of anyone else's record (`US-02-02` AC-19, `QĐ-82m`):
- * only the fields that differ change; a hire date that has already come is locked and one in the past is refused; a job title is only
- * bounded; a work email that cannot be normalized is refused and one somebody else has is refused by the caller, who asks the
- * organization. The department, the status, the account and the login email are not here.
+ * The same rules as the correction of the official fields the application makes of anyone else's record (`US-02-02` AC-19, `QĐ-82m`, SPEC S12):
+ * only the fields that differ change; a future hire date cannot move into the past, while a past hire date follows `hireDateCorrectionProblem`
+ * (not in the future, not after the earliest placement, and not after the contract end date); a job title is only bounded; a work email that
+ * cannot be normalized is refused and one somebody else has is refused by the caller, who asks the organization. The department, the status,
+ * the account and the login email are not here.
  */
 export function planProfileCorrection(
   current: EmployeeRecord,

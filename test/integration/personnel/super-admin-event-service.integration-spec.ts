@@ -550,6 +550,23 @@ describe('the controlled procedure for an event about the Super Admin (integrati
       },
     );
 
+    it('VD-S12h refuses moving a past Super Admin hire date past the earliest placement date and writes nothing', async () => {
+      const firstPlaced = (
+        await h.ctx.sql.query<{ valid_from: string }>(
+          `SELECT valid_from::text FROM employee_placements WHERE employee_id = $1 ORDER BY valid_from ASC LIMIT 1`,
+          [saEmployee()],
+        )
+      ).rows[0].valid_from;
+      expect(firstPlaced < h.today()).toBe(true);
+      const before = await writes();
+      const record = await recordOf();
+
+      expect(await problemOf(correct({ hireDate: h.today() }))).toBe('PROFILE.HIRE_DATE_AFTER_PLACEMENT');
+
+      expect(await writes()).toBe(before);
+      expect(await recordOf()).toEqual(record);
+    });
+
     it('refuses a work email somebody else already has, however it is typed, and writes nothing', async () => {
       const other = await h.worker(des, 'S-TAKEN');
       // The address is kept as typed and, for the uniqueness check, normalized: a row written by hand carries both.
