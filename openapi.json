@@ -164348,6 +164348,7 @@
                               "required": ["status", "value"],
                               "additionalProperties": false
                             },
+                            "partialPeriod": { "type": "boolean", "enum": [true] },
                             "subscriptionLineId": { "type": "string", "format": "uuid" }
                           },
                           "required": ["description", "quantity", "unitPrice", "amount", "period"],

@@ -87,3 +87,79 @@ export function periodOf(value: string): string | null {
   const month = named ? monthByName.get(named[1]) : undefined;
   return month && named ? monthOnly(named[2], month) : null;
 }
+
+const PARTIAL_ISO_RANGE_RE = /(\d{4}-\d{2}-\d{2})\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{4}-\d{2}-\d{2})/iu;
+const PARTIAL_SLASH_RANGE_RE =
+  /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/iu;
+const PARTIAL_DOT_RANGE_RE =
+  /(\d{1,2})\.(\d{1,2})\.(\d{4})\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/iu;
+const PARTIAL_MON_RANGE_RE =
+  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?\s*(?:[-–—]|\.\.|to)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?/iu;
+
+function inclusiveDaysBetween(startIso: string | null, endIso: string | null): number | null {
+  if (!startIso || !endIso || endIso < startIso) return null;
+  return Math.round((Date.parse(`${endIso}T00:00:00Z`) - Date.parse(`${startIso}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
+function durationWithOptionalYears(
+  sm: string,
+  sd: string,
+  sy: string | undefined,
+  em: string,
+  ed: string,
+  ey: string | undefined,
+): number | null {
+  if (sy && ey) return inclusiveDaysBetween(strictDate(sy, sm, sd), strictDate(ey, em, ed));
+  if (sy && !ey) {
+    return (
+      inclusiveDaysBetween(strictDate(sy, sm, sd), strictDate(sy, em, ed)) ??
+      inclusiveDaysBetween(strictDate(sy, sm, sd), strictDate(String(Number(sy) + 1), em, ed))
+    );
+  }
+  if (!sy && ey) {
+    return (
+      inclusiveDaysBetween(strictDate(ey, sm, sd), strictDate(ey, em, ed)) ??
+      inclusiveDaysBetween(strictDate(String(Number(ey) - 1), sm, sd), strictDate(ey, em, ed))
+    );
+  }
+  const base = 2026;
+  return (
+    inclusiveDaysBetween(strictDate(String(base), sm, sd), strictDate(String(base), em, ed)) ??
+    inclusiveDaysBetween(strictDate(String(base), sm, sd), strictDate(String(base + 1), em, ed))
+  );
+}
+
+function slashRangeDuration(slash: RegExpExecArray): number | null {
+  const dmy = durationWithOptionalYears(slash[2], slash[1], slash[3], slash[5], slash[4], slash[6]);
+  const mdy = durationWithOptionalYears(slash[1], slash[2], slash[3], slash[4], slash[5], slash[6]);
+  const durations = [dmy, mdy].filter((d): d is number => d !== null);
+  return durations.length === 0 || (durations.length === 2 && durations[0] !== durations[1]) ? null : durations[0];
+}
+
+function monRangeDuration(mon: RegExpExecArray): number | null {
+  const sm = monthByName.get(mon[1].toLowerCase());
+  const em = monthByName.get(mon[4].toLowerCase());
+  return sm && em ? durationWithOptionalYears(sm, mon[2], mon[3], em, mon[5], mon[6]) : null;
+}
+
+function partialRangeDaysOf(text: string): number | null {
+  const iso = PARTIAL_ISO_RANGE_RE.exec(text);
+  if (iso) {
+    return inclusiveDaysBetween(
+      strictDate(iso[1].slice(0, 4), iso[1].slice(5, 7), iso[1].slice(8, 10)),
+      strictDate(iso[2].slice(0, 4), iso[2].slice(5, 7), iso[2].slice(8, 10)),
+    );
+  }
+  const dot = PARTIAL_DOT_RANGE_RE.exec(text);
+  if (dot) return inclusiveDaysBetween(strictDate(dot[3], dot[2], dot[1]), strictDate(dot[6], dot[5], dot[4]));
+  const slash = PARTIAL_SLASH_RANGE_RE.exec(text);
+  if (slash) return slashRangeDuration(slash);
+  const mon = PARTIAL_MON_RANGE_RE.exec(text);
+  return mon ? monRangeDuration(mon) : null;
+}
+
+/** Returns true when `text` is an unambiguous date range shorter than 28 inclusive days (S11). */
+export function isPartialPeriodText(text: string): boolean {
+  const days = partialRangeDaysOf(text);
+  return days !== null && days > 0 && days < 28;
+}

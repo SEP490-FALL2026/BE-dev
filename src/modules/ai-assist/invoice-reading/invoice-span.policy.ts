@@ -42,6 +42,7 @@ import {
   hasDateSpan,
   hasDeclaredNonVndCurrency,
   inferredCurrencyOf,
+  isPartialPeriodText,
   isVietnameseInvoice,
   periodOf,
   repairInvoice,
@@ -143,6 +144,7 @@ const lineSchema = z.strictObject({
   unitPrice: fieldSchema,
   amount: fieldSchema,
   period: fieldSchema,
+  partialPeriod: z.literal(true).optional(),
   subscriptionLineId: z.uuid().optional(),
 });
 const taxLineSchema = z.strictObject({
@@ -274,7 +276,7 @@ function mapLines(
     ...rawTaxLines.map((line) => line.amount),
     ...parsed.lines.flatMap((line) => [line.unitPrice, line.amount]),
   ];
-  const lines = parsed.lines.map((l) => ({
+  const lines: Line[] = parsed.lines.map((l) => ({
     description: read(l.description, 'text'),
     quantity: read(l.quantity, 'number'),
     unitPrice: money(l.unitPrice, true),
@@ -285,15 +287,13 @@ function mapLines(
     const origDesc = cleaned.get(`lines.${i}.description`);
     const rawLine = origDesc !== undefined ? { ...parsed.lines[i], description: { text: origDesc } } : parsed.lines[i];
     applySingleLineEvidence(line, rawLine, parsed.sourceText, moneySpans);
-    line.description = downgrade(`lines.${i}.description`, line.description);
-    line.quantity = downgrade(`lines.${i}.quantity`, line.quantity);
-    line.unitPrice = downgrade(`lines.${i}.unitPrice`, line.unitPrice);
-    line.amount = downgrade(`lines.${i}.amount`, line.amount);
-    line.period = downgrade(`lines.${i}.period`, line.period);
+    for (const key of ['description', 'quantity', 'unitPrice', 'amount', 'period'] as const)
+      line[key] = downgrade(`lines.${i}.${key}`, line[key]);
+    const periodText = parsed.lines[i].period?.text;
+    if (line.period.reason !== 'NOT_VERBATIM' && periodText && isPartialPeriodText(periodText))
+      line.partialPeriod = true;
     if (!lineMismatch(line)) continue;
-    line.quantity = downgradeLineMismatch(line.quantity);
-    line.unitPrice = downgradeLineMismatch(line.unitPrice);
-    line.amount = downgradeLineMismatch(line.amount);
+    for (const key of ['quantity', 'unitPrice', 'amount'] as const) line[key] = downgradeLineMismatch(line[key]);
   }
   return lines;
 }
