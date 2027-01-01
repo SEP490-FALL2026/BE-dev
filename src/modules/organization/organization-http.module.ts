@@ -23,6 +23,8 @@ import { DepartmentService } from './department-management/department.service';
 import { DepartmentsController } from './department-management/departments.controller';
 import { EmployeeMaintenanceController } from './employee/employee-maintenance.controller';
 import { EmployeeMaintenanceService } from './employee/employee-maintenance.service';
+import { HireDateCorrectionController } from './employee/hire-date-correction/hire-date-correction.controller';
+import { HireDateCorrectionService } from './employee/hire-date-correction/hire-date-correction.service';
 import { EmployeeFirstPlacementCorrectionService } from './employee/first-placement-correction/employee-first-placement-correction.service';
 import { EmployeeFirstPlacementService } from './employee/employee-first-placement.service';
 import { EmployeeManualService } from './employee/employee-manual.service';
@@ -45,6 +47,7 @@ import { OrganizationModule } from './organization.module';
     EmployeesController,
     EmployeeDirectoryController,
     EmployeeMaintenanceController,
+    HireDateCorrectionController,
     CostCentersController,
     DepartmentsController,
     DepartmentHeadsController,
@@ -56,6 +59,7 @@ import { OrganizationModule } from './organization.module';
     EmployeeFirstPlacementService,
     EmployeeFirstPlacementCorrectionService,
     EmployeeMaintenanceService,
+    HireDateCorrectionService,
     CostCenterService,
     DepartmentQueryService,
     DepartmentService,

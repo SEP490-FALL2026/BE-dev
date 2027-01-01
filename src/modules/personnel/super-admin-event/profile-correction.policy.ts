@@ -1,6 +1,8 @@
+import type { BusinessDate } from '../../../core/business-date';
 import { normalizeDisplayName } from '../../../core/display-name';
 import { InvalidEmailError, normalizeEmail } from '../../../core/email';
 import { isJobTitleTooLong, placementReasons } from '../../organization/public/employee-placement.policy';
+import { hireDateCorrectionProblem } from '../../organization/public/hire-date-correction.policy';
 import type { EmployeeRecord, OfficialFieldsPatch } from '../../organization/public/organization.types';
 import type { ProfileCorrection } from '../public/super-admin-event.types';
 
@@ -37,7 +39,12 @@ function normalized(email: string): string | null {
  * bounded; a work email that cannot be normalized is refused and one somebody else has is refused by the caller, who asks the
  * organization. The department, the status, the account and the login email are not here.
  */
-export function planProfileCorrection(current: EmployeeRecord, input: ProfileCorrection, today: string): ProfilePlan {
+export function planProfileCorrection(
+  current: EmployeeRecord,
+  input: ProfileCorrection,
+  today: string,
+  firstPlacedOn: BusinessDate | null,
+): ProfilePlan {
   const changes: OfficialFieldsPatch = {};
   const before: Record<string, string | null> = {};
   const reasons: string[] = [];
@@ -61,8 +68,20 @@ export function planProfileCorrection(current: EmployeeRecord, input: ProfileCor
     }
   }
   if (input.hireDate !== undefined && input.hireDate !== current.hireDate) {
-    if (current.hireDate <= today) reasons.push('HIRE_DATE_LOCKED');
-    else if (input.hireDate < today) reasons.push('HIRE_DATE_IN_PAST');
+    if (current.hireDate <= today) {
+      const problem = hireDateCorrectionProblem({
+        current: current.hireDate,
+        next: input.hireDate,
+        today,
+        firstPlacedOn,
+        contractEndDate: current.contractEndDate ?? null,
+      });
+      if (problem) reasons.push(problem);
+      else {
+        before.hireDate = current.hireDate;
+        changes.hireDate = input.hireDate;
+      }
+    } else if (input.hireDate < today) reasons.push('HIRE_DATE_IN_PAST');
     else {
       before.hireDate = current.hireDate;
       changes.hireDate = input.hireDate;

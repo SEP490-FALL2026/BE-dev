@@ -121,6 +121,17 @@ describe('employee-correction.policy (what a correction of the official fields c
       expect(result.changes).toEqual({});
     });
 
+    it('VD-S12f keeps HIRE_DATE_LOCKED on PATCH /employees/:id when hireDate has passed', () => {
+      const result = correctionOf(
+        { ...current, hireDate: '2026-12-16' },
+        { hireDate: '2026-12-15' },
+        { today: '2026-12-31', workEmailTaken: false },
+      );
+
+      expect(result.reasons).toEqual([{ field: 'hireDate', code: 'HIRE_DATE_LOCKED' }]);
+      expect(result.changes).toEqual({});
+    });
+
     it('lets a hire date that has not come move to today or later', () => {
       expect(correctionOf(current, { hireDate: '2026-10-30' }, facts).changes).toEqual({ hireDate: '2026-10-30' });
     });

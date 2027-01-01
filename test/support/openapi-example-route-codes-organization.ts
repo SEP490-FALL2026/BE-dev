@@ -143,6 +143,11 @@ export const ROUTE_ERROR_CODES_ORGANIZATION: Readonly<
   employeeGet: {
     '404': ['EMPLOYEE.NOT_FOUND'],
   },
+  employeeHireDateCorrect: {
+    '403': ['EMPLOYEE.SELF_CHANGE_FORBIDDEN'],
+    '404': ['EMPLOYEE.NOT_FOUND'],
+    '422': ['EMPLOYEE.ROW_INVALID', 'EMPLOYEE.UPDATE_EMPTY'],
+  },
   employeeUpdateOfficialFields: {
     '403': ['EMPLOYEE.SELF_CHANGE_FORBIDDEN'],
     '404': ['EMPLOYEE.NOT_FOUND'],

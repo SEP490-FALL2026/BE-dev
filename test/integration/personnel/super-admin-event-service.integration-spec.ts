@@ -534,7 +534,7 @@ describe('the controlled procedure for an event about the Super Admin (integrati
     });
 
     it.each<[string, Omit<ProfileCorrection, 'mode'>, string]>([
-      ['a hire date that has already come (locked)', { hireDate: h.day(5) }, 'PROFILE.HIRE_DATE_LOCKED'],
+      ['a past hire date moved into the future (SPEC S12)', { hireDate: h.day(5) }, 'PROFILE.HIRE_DATE_IN_FUTURE'],
       ['a job title over 255 characters', { jobTitle: 'x'.repeat(256) }, 'PROFILE.JOB_TITLE_TOO_LONG'],
       ['nothing that differs from the record', { fullName: NEW_NAME }, 'PROFILE.NO_CHANGE'],
     ])(
