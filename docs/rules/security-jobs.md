@@ -31,7 +31,7 @@
   and anonymous HTTP tests. Add authorization from the US before opening real business access.
 - Passwords enter through the installation prompt, `/auth/login`, `/auth/invitations/redeem`, `/auth/password-resets`
   or `/me/password`; they are never accepted
-  as arguments or environment variables, and never logged or stored in audit (`AuditService` rejects
+  as arguments or environment variables, and never logged or stored in audit (`AuditApi` rejects
   keys that look like secrets).
 - Transport limits only bound the body; the password policy (12–128) decides and names the reason. A new password
   (reset, change, invitation) may carry up to 1024 characters, so 129–1024 answers `AUTH.PASSWORD_POLICY_VIOLATION`
@@ -94,12 +94,12 @@ Each provider runs its own loop, timer or consumer. BullMQ has two queue names, 
   sent, before it commits), writes the notices and moves the cursor, so a failed pass writes nothing and a repeated one writes nothing twice.
   A notice never carries a secret, an amount or a finding of the budget: the closed table of codes and parameter keys is in
   `inbox.policy.ts`. The events of the lines of a request for a group (`ACCESS_REQUEST.LINE_*`) carry `beneficiaryEmployeeId`, so a
-  person is told of their own line only, with the sender. `RequestWorkLoop` also runs the reminders of late steps (`StepSlaSweepService`): on a working day of the
+  person is told of their own line only, with the sender. `RequestWorkLoop` also runs the reminders of late steps (`StepSlaSweepApi`): on a working day of the
   organization, for each open step or request in the queue of its head that is past its deadline and has no reminder today, one
   transaction takes the row `FOR UPDATE SKIP LOCKED`, writes the reminder, the people it went to, a notice in each inbox and the
   audit event together, and the unique key `(subject, business day)` makes two workers write one. The pass writes nothing to
   `access_requests`, `access_request_steps`, approval records, spend decisions or commitments, sends no mail, and a failed
-  subject rolls back whole and is tried again on the next tick. Run one by hand with `StepSlaSweepService.sweep(now)`.
+  subject rolls back whole and is tried again on the next tick. Run one by hand with `StepSlaSweepApi.sweep(now)`.
   The API (not the worker) runs `OrganizationChangeSweeper` once an hour, the first pass five minutes after start, with an unreferenced
   timer: it tells the modules that act on the organization (the listeners added to `OrganizationChangeListeners`)
   of the placements and head periods that took effect on a day that has come and were not told. One transaction for each change
@@ -107,7 +107,7 @@ Each provider runs its own loop, timer or consumer. BullMQ has two queue names, 
   listeners; a listener that throws rolls that change back and it is tried again at the next pass, and a failed pass only logs
   (one line that names the kind of error, the code and whether it can be retried: the bullet after this one).
   A change written for today is told in the transaction that writes it. It runs in the API graph because that is where every
-  listener (requests, personnel) is registered. Run one by hand with `OrganizationHistoryService.announceDueChanges(day)`.
+  listener (requests, personnel) is registered. Run one by hand with `OrganizationChangeService.announceDue(today)`.
   The API also runs `SeatMonthSweeper` once an hour (the first pass five minutes after start, unreferenced timer): for each month of this year that has ended (and December of the year before in January) it charges, for each K2 subscription that has no mark for it (`seat_month_runs`, written with its rows), the seats of the shared pool (`K2`) using each line's ledger seat count and monthly unit price (`SeatLedgerApi.seatsOnDays`) to the departments of their holders, day by day, and takes the commitment of a seat down by the amount of the same Cost Center, capped at the monthly slice's remaining held amount (`budget_commitment_months`, never overflowing another month and never taking the commitment of another Cost Center, `SM-1`). A lock of the subscription and the month queues two instances, a subscription that fails does not stop the others and is charged by the next pass, charging a month again gives the same rows and applies nothing twice, and a month charged again (on request, whatever was charged before: the numbers of a month are a picture, not a lock, `QĐ-111ae`) gives back to a commitment and its monthly slice, through an append-only reversal, what a row applied and applies no more. After `chargeEndedMonths`, `settleEndedMonths` checks every ended month whose K2 subscriptions with seats or ledger rows all have `seat_month_runs` (`isMonthSettlingReady`) and runs `CommitmentMonthSettlementService` (`CommitmentMonthFacadeService.runPass`): each commitment runs in its own transaction ordered by `(year, id)` under advisory lock `commitment-month:<org>:<month>` (tier `0`), releasing unused monthly slice remainders (`MONTH_END`, skipping zero-amount slices and stamping `settled_at`) and, once December is ready or from `(year+1)-02-01` onward, sweeping remaining `HELD` balances of prior-year K2 commitments (`YEAR_END_SEAT_MONTHS`). One failing commitment is isolated and retried on the next pass; a failed pass only logs.
 
   The API also runs `LeaveReturnSweeper` once an hour (the first pass five minutes after start, unreferenced timer): for each long leave
@@ -184,28 +184,19 @@ Each provider runs its own loop, timer or consumer. BullMQ has two queue names, 
   stopping the others. The same closing is asked for at the moment a fact that closes the case is written (the last revocation of the person
   completed, (1b) recorded on the route), so the hourly pass only settles what those did not reach. It revokes nothing and opens no task. Run one by
   hand with `MailboxLockSettlement.settle(now)` and `DepartureClosureService.sweep(now)`.
-  The API also runs `TransferGraceSweeper` once an hour (the first pass five minutes after start, unreferenced timer): the grace of the old rights of a
-  person who moved (`QĐ-110p`, `QĐ-110r`, SPEC MF3-C.1). It (1) tells the start of the grace (`TRANSFER_GRACE_STARTED`) of a transfer that took effect
-  before the grace existed (the migration of m-17 gave it one and nobody was told; it has no `snapshot_before`, and the picture of the rights is kept
-  in the same transaction, so it is told once), (2) reminds the person who moved (`TRANSFER_GRACE_ENDING`, event key `TRANSFER_GRACE_ENDING:{transfer}`)
-  from `grace_reminder_on` to the last day of the grace, once for the transfer (`reminded_at` is claimed first; a person who holds nothing to lose is
-  not told), and (3) the day after `grace_ends_on` asks `LicensingApi.openRevocation` for a revocation with the source `TRANSFER`, the system as the
-  actor (`SystemActor`, the task is made by the system), `referenceKind DEPARTMENT_TRANSFER` and the transfer as the reference, for every personal
-  right the person held from the day the transfer took effect or before that is still in force and has a revocation (K3 has none), in the queue of
-  the IT Admin in charge of the new department; it writes the audit event `DEPARTMENT_TRANSFER.REVOCATION_OPENED` (actor `SYSTEM`) and tells the person
-  and that IT Admin (`TRANSFER_RIGHTS_REVOKING`) once. Asking again changes nothing (the gate adds no second task and no second reason, and a seat that
-  has a live task of another source is given the reason besides). Each transfer has a transaction of its own that locks the employee, then the transfer
-  `FOR UPDATE`, reads it again and acts, so two instances, a pass run again or a command at the same time never both act; one that fails is logged and
-  tried again at the next pass without stopping the others. Run one by hand with `TransferTellingService.announceUnannounced(now)`,
-  `TransferTellingService.remind(now)` and `TransferRevocationService.sweep(now)`. At the end of its transaction for a transfer whose grace is over, the pass
-  asks `TransferClosureService.closeIfDue`: when no right of the old department is left to take back (every task completed, the person held nothing, or
-  the rights ended another way) the system closes the transfer (`closed_at`, `closed_by_system`, no account, `snapshot_after`, the audit event
-  `DEPARTMENT_TRANSFER.CLOSED`, actor `SYSTEM`), so a person whose transfer had nothing to revoke can be moved again (`QĐ-110r`). The same closing is asked
-  the moment a task of revocation of the person is completed (a listener of `RevocationListeners`), and a departure recorded while the grace lasts
-  closes the transfer as superseded (`DEPARTMENT_TRANSFER.SUPERSEDED`, `superseded_by_case_id`) so the sweep opens nothing for it. When that departure is
-  cancelled the transfer opens again, whole (`DEPARTMENT_TRANSFER.REOPENED`: no closing, no `snapshot_after`, no `superseded_by_case_id`), unless the person was moved
-  again since; nothing is taken back at the cancellation, the sweep does it when the grace is over. A transfer is not closed while a grant of a right the person
-  asked for again (R-49) still waits, because a grant that fails gives its old right back.
+  The API also runs `TransferEffectSweeper` once an hour (the first pass five minutes after start, unreferenced timer): it takes back the old rights of a
+  person who moved. There is no grace (`QĐ-138a`). It reads every transfer that is effective, not closed and has its picture of the rights
+  (`snapshot_before`, kept the day the transfer takes effect, when the one notice `TRANSFER_RIGHTS_REVOKING` is sent too). For each old right named there
+  that is still in force, can be revoked (K3 cannot) and is not still being granted, it asks `LicensingApi.openRevocation` for a revocation with the
+  source `TRANSFER`, the system as the actor and the transfer as the reference, in the queue of the IT Admin in charge of the new department. The due
+  day is the effective day or the day it is opened, whichever is later; for a grant completed after the effective day it is the day of that grant. It
+  then writes the audit event `DEPARTMENT_TRANSFER.REVOCATION_OPENED` and sends no notice. Asking again changes nothing: the gate adds no second task,
+  and a seat that has a live task of another source is given the reason besides. In the same transaction the pass asks
+  `TransferClosureService.closeIfDue`: when no old right is left to take back and none is still being granted, the system closes the transfer
+  (`closed_by_system`, `snapshot_after`, the audit event `DEPARTMENT_TRANSFER.CLOSED`). The same closing is asked the moment a revocation task of the
+  person completes (`TransferClosureListener`, on `RevocationListeners`). Each transfer has a transaction of its own that locks the employee, then the
+  transfer `FOR UPDATE`, reads it again and acts, tried once more on a deadlock; one that fails is logged and tried again at the next pass without
+  stopping the others. Run one by hand with `TransferRevocationService.sweep(now)`.
   The API also runs `SaasIssueSweeper` once an hour (the first pass five minutes after start, unreferenced timer): it closes each resolved
   report of an error in a SaaS right whose last day to reopen (`saas_issues.reopen_until`, fixed when it was resolved from
   `SAAS_ISSUE_REOPEN_WORKING_DAYS`) has passed (state `CLOSED`, a `SYSTEM` entry and the audit event `SAAS_ISSUE.CLOSED`, under the row lock),
