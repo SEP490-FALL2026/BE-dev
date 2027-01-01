@@ -109,32 +109,41 @@ describe('Finance transfers between a department and the pool over HTTP and emai
       await c.refused(c.challenge(body('TO_SHARED_POOL', 60_000_000n, { fromCostCenterId: eng.department.unitId }))),
     ).toEqual([422, 'BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR']);
   });
-  it('VD-9: permits exactly effective reserve minus real ended-month spending and rejects one dong more', async () => {
+  it('VD-9: permits exactly the effective reserve after ended-month spending and the running-month estimate', async () => {
     const spent = (await h.ctx.app.get(SharedPoolLineFactsService).yearFigures(h.year)).unallocatedMinor;
-    const remaining = BigInt((await cycle()).sharedPoolReserveEffective ?? '0') - spent;
+    // The fixture has one unheld seat at one dong per month on December 31.
+    const running = 1n;
+    const remaining = BigInt((await cycle()).sharedPoolReserveEffective ?? '0') - spent - running;
     const refused = await c
       .challenge(body('FROM_SHARED_POOL', remaining + 1n, { toCostCenterId: des.department.unitId }))
       .expect(422);
     expect(c.code(refused)).toBe('BUDGET_ADJUSTMENT.OVER_POOL_REMAINING');
-    expect(c.details(refused)).toMatchObject({ poolRemaining: remaining.toString(), poolSpent: spent.toString() });
+    expect(c.details(refused)).toMatchObject({
+      poolRemaining: remaining.toString(),
+      poolSpent: spent.toString(),
+      runningMonthEstimate: running.toString(),
+    });
     expect(
       await c.made(make(body('FROM_SHARED_POOL', remaining, { toCostCenterId: des.department.unitId }))),
     ).toMatchObject({ kind: 'FROM_SHARED_POOL', from: null });
-    expect((await cycle()).sharedPoolReserveEffective).toBe(spent.toString());
+    expect((await cycle()).sharedPoolReserveEffective).toBe((spent + running).toString());
   });
-  it('VD-10: creates a 50 million ADJUSTMENT budget for a receiver with no budget or work in progress', async () => {
+  it('VD-F10 VD-10: creates a 50 million ADJUSTMENT budget for a receiver with no budget or work in progress', async () => {
+    const budgets = h.ctx.app.get(BudgetFactsRepo);
+    const delta = await budgets.sharedPoolDeltaOfYear(h.seed.organizationId, h.year);
     await request(h.server())
       .patch(`/api/v1/budget-cycles/${h.year}`)
       .set(h.as(h.finance))
-      .send({ sharedPoolReserve: h.money(250_000_000), reason: 'Fund the fresh department' })
+      .send({ sharedPoolReserve: { amount: (270_000_000n - delta).toString() }, reason: 'Fund the fresh department' })
       .expect(200);
     const made = await c.made(make(body('FROM_SHARED_POOL', 50_000_000n, { toCostCenterId: fresh.department.unitId })));
     expect(made.createdVersionId).not.toBeNull();
-    const row = await h.ctx.sql.query<{ origin: string; base: string }>(
-      'SELECT origin::text, base_minor::text AS base FROM budget_versions WHERE id = $1',
+    const row = await h.ctx.sql.query<{ origin: string; base: string; decider_role: string }>(
+      `SELECT v.origin::text, v.base_minor::text AS base, d.decider_role
+         FROM budget_versions v JOIN budget_version_decisions d ON d.version_id = v.id WHERE v.id = $1`,
       [made.createdVersionId],
     );
-    expect(row.rows[0]).toEqual({ origin: 'ADJUSTMENT', base: '50000000' });
+    expect(row.rows[0]).toEqual({ origin: 'ADJUSTMENT', base: '50000000', decider_role: 'FINANCE' });
   });
   it('VD-11: rejects invalid pool shapes, transferReason and disallowed request ids on challenge and create', async () => {
     for (const payload of [
@@ -191,7 +200,7 @@ describe('Finance transfers between a department and the pool over HTTP and emai
     await h.ctx.sql.query('UPDATE budget_cycles SET shared_pool_reserve_minor = NULL WHERE year = $1', [year]);
     const refused = await c.confirm(coded).expect(422);
     expect(c.code(refused)).toBe('BUDGET_ADJUSTMENT.OVER_POOL_REMAINING');
-    expect(c.details(refused)).toMatchObject({ poolRemaining: '0', poolSpent: '0' });
+    expect(c.details(refused)).toMatchObject({ poolRemaining: '0', poolSpent: '0', runningMonthEstimate: '0' });
     await h.ctx.sql.query('UPDATE budget_cycles SET shared_pool_reserve_minor = 1 WHERE year = $1', [year]);
     await c.confirm(coded).expect(201);
   });

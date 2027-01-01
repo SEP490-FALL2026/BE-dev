@@ -1,4 +1,5 @@
 import {
+  owedFromOf,
   coveredMonthsOf,
   invoiceDueDate,
   lastDayOfSeats,
@@ -79,6 +80,21 @@ describe('the period that has no invoice (QĐ-111x, R-30, C-2)', () => {
       notBefore: '2026-01-05',
       until: '2026-11-20',
     };
+
+    it('VD-F3b skips every unpaid period before a backdated initial subscription was known', () => {
+      const startDate = '2026-06-01';
+      const knownOn = '2026-12-15';
+      const periods = subscriptionPaymentPeriods({
+        billingCycle: 'MONTHLY',
+        startDate,
+        endDate: null,
+        renewalDate: null,
+        autoRenew: true,
+        notBefore: owedFromOf({ renewedFromId: null, startDate }, knownOn),
+        until: '2026-12-16',
+      });
+      expect(periods).toEqual([]);
+    });
 
     it('follow the renewal day by the cycle, from the day the system knew the subscription: monthly from 01/09 pays on 05/09, 05/10 and 05/11', () => {
       const periods = subscriptionPaymentPeriods({ ...base, notBefore: '2026-09-01' });

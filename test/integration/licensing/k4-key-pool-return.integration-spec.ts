@@ -1,4 +1,5 @@
 import request from 'supertest';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import type { TaskWire } from '../../support/provisioning-harness';
 import { RevocationHarness } from '../../support/revocation-harness';
 
@@ -13,16 +14,20 @@ const h = new RevocationHarness();
  * A K4 seat recorded before the key pool, with no key: the seat baseline no longer takes a K4 seat (a K4 grant names a key), so the fixture
  * writes the record the way an older release left it.
  */
-const legacySeat = async (subscriptionId: string, code: string): Promise<string> => {
+const seatWithoutKey = async (
+  planId: string,
+  code: string,
+  legacySubscriptionId: string | null = null,
+): Promise<string> => {
   const employeeId = await h.person(code);
   const { rows } = await h.ctx.sql.query<{ id: string }>(
     `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
        normalized_account_identifier, valid_from, valid_from_basis, owning_department_id, created_by_app_user_id)
-     SELECT gen_random_uuid(), s.organization_id, 'PERSONAL', 'REQUEST', s.plan_id, s.id, e.id, e.work_email, e.work_email,
+     SELECT gen_random_uuid(), p.organization_id, 'PERSONAL', 'REQUEST', p.id, $4, e.id, e.work_email, e.work_email,
             '2026-01-05', 'RECORDED', $3::uuid, gen_random_uuid()
-       FROM subscriptions s JOIN employees e ON e.id = $2 WHERE s.id = $1
+       FROM plans p JOIN employees e ON e.id = $2 WHERE p.id = $1
      RETURNING id`,
-    [subscriptionId, employeeId, h.seed.departmentId],
+    [planId, employeeId, h.seed.departmentId, legacySubscriptionId],
   );
 
   return rows[0].id;
@@ -33,16 +38,12 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
   let batch = 0;
   const person = () => h.person(`E-K4R-${(counter += 1)}`);
 
-  const importKeys = async (subscriptionId: string, count: number): Promise<void> => {
+  const importKeys = async (lotId: string, count: number): Promise<void> => {
     batch += 1;
     const keys = Array.from({ length: count }, (_, i) => `K4R-${batch}-${String(i + 1).padStart(3, '0')}-ABCDE-12345`);
-    await request(h.server())
-      .post('/api/v1/license-keys/imports')
-      .set(h.as(h.it1))
-      .send({ subscriptionId, keys })
-      .expect(201);
+    await request(h.server()).post(`/api/v1/license-lots/${lotId}/keys`).set(h.as(h.it1)).send({ keys }).expect(201);
   };
-  const keysOf = async (subscriptionId: string) =>
+  const keysOf = async (lotId: string) =>
     (
       await h.ctx.sql.query<{
         id: string;
@@ -52,36 +53,35 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
         withdrawal_reason: string | null;
       }>(
         `SELECT id, status::text, assignment_id, withdrawn_at, withdrawal_reason FROM license_keys
-          WHERE subscription_id = $1 ORDER BY imported_at, id`,
-        [subscriptionId],
+          WHERE license_lot_id = $1 ORDER BY imported_at, id`,
+        [lotId],
       )
     ).rows;
   const withdrawKey = (id: string, body: object = { reason: 'Broken' }, account = h.it1) =>
     request(h.server()).post(`/api/v1/license-keys/${id}/withdrawal`).set(h.as(account)).send(body);
   const reveal = (id: string) => request(h.server()).post(`/api/v1/license-keys/${id}/reveal`).set(h.as(h.it1));
-  const listed = async (subscriptionId: string, extra = '') =>
+  const listed = async (lotId: string, extra = '') =>
     h.dataOf<{
       items: { id: string; status: string; assignmentId: string | null; withdrawnAt: string | null }[];
       summary: { usableKeys: number };
     }>(
       await request(h.server())
-        .get(`/api/v1/license-keys?subscriptionId=${subscriptionId}&pageSize=100${extra}`)
+        .get(`/api/v1/license-keys?licenseLotId=${lotId}&pageSize=100${extra}`)
         .set(h.as(h.it1))
         .expect(200),
     );
   /** A K4 seat granted from the pool and completed with the first key of the store; its revocation opened and taken. */
   const heldSeat = async (keys = 2) => {
-    const subscriptionId = await h.subscription(3, 'K4');
-    await importKeys(subscriptionId, keys);
-    const planId = await h.planOf(subscriptionId);
-    const [key] = await keysOf(subscriptionId);
+    const { lotId, planId } = await h.openingLot(3);
+    await importKeys(lotId, keys);
+    const [key] = await keysOf(lotId);
     const grant: TaskWire = await h.granted(await person(), planId);
     await h.claim(grant.id).expect(200);
     await h.complete(grant.id, { evidence: 'done', licenseKeyId: key.id }).expect(200);
     const { taskId } = await h.open(grant.assignmentId, 'RETURN');
     await h.claim(taskId).expect(200);
 
-    return { subscriptionId, planId, keyId: key.id, assignmentId: grant.assignmentId, taskId };
+    return { lotId, planId, keyId: key.id, assignmentId: grant.assignmentId, taskId };
   };
   const sqlState = async (text: string, values: unknown[]): Promise<string | null> => {
     try {
@@ -105,9 +105,41 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     await h.stop();
   });
 
+  it('VD-1 and VD-2 keep K4 grant evidence pending on the seat route and attach it on the key route', async () => {
+    const { lotId, planId } = await h.openingLot(3);
+    await importKeys(lotId, 1);
+    const [key] = await keysOf(lotId);
+    const grant = await h.granted(await person(), planId);
+    await h.claim(grant.id).expect(200);
+    const file = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'PROVISIONING_EVIDENCE',
+    });
+    const attachment = async () =>
+      (
+        await h.ctx.sql.query<{ status: string; provisioning_task_id: string | null }>(
+          'SELECT status, provisioning_task_id FROM document_attachments WHERE id = $1',
+          [file],
+        )
+      ).rows[0];
+    const body = { evidence: 'Completed at the vendor', evidenceDocumentIds: [file] };
+
+    const refused = await h.complete(grant.id, body, h.it1, 'seat-completion').expect(422);
+    expect(h.codeOf(refused)).toBe('PROVISIONING.COMPLETION_ROUTE_MISMATCH');
+    expect(h.detailsOf(refused)).toMatchObject({ expected: 'key-completion' });
+    expect(await attachment()).toEqual({ status: 'PENDING_ATTACH', provisioning_task_id: null });
+    expect((await keysOf(lotId))[0]).toMatchObject({ status: 'IN_STORE', assignment_id: null });
+    expect(h.dataOf<{ task: TaskWire }>(await h.getTask(grant.id).expect(200)).task.status).toBe('IN_PROGRESS');
+
+    await h.complete(grant.id, { ...body, licenseKeyId: key.id }).expect(200);
+    expect((await keysOf(lotId))[0]).toMatchObject({ status: 'ASSIGNED', assignment_id: grant.assignmentId });
+    expect(await attachment()).toMatchObject({ provisioning_task_id: grant.id });
+  });
+
   it('BR-MF1-09 (US-07-05 AC-6): revoking a K4 seat ends it and puts its key back in the store, free again', async () => {
     const seat = await heldSeat();
-    const usableBefore = (await listed(seat.subscriptionId)).summary.usableKeys;
+    const usableBefore = (await listed(seat.lotId)).summary.usableKeys;
 
     const done = await h
       .revoked(seat.taskId, {
@@ -119,12 +151,12 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
 
     expect(h.dataOf<{ task: TaskWire }>(done).task).toMatchObject({ status: 'COMPLETED' });
     expect((await h.assignmentRow(seat.assignmentId)).valid_until).not.toBeNull();
-    expect((await keysOf(seat.subscriptionId)).find((key) => key.id === seat.keyId)).toMatchObject({
+    expect((await keysOf(seat.lotId)).find((key) => key.id === seat.keyId)).toMatchObject({
       status: 'IN_STORE',
       assignment_id: null,
       withdrawn_at: null,
     });
-    expect((await listed(seat.subscriptionId)).summary.usableKeys).toBe(usableBefore);
+    expect((await listed(seat.lotId)).summary.usableKeys).toBe(usableBefore);
     expect((await h.auditEvents('LicenseKey', seat.keyId)).map((event) => event.action)).toEqual([
       'LICENSE_KEY.ASSIGNED',
       'LICENSE_KEY.RETURNED_TO_STORE',
@@ -137,37 +169,56 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
 
   it('BR-MF1-09 (US-07-05 AC-7, Q-10 B): a key that may not move is put back and withdrawn at once, with its reason', async () => {
     const seat = await heldSeat();
-    const usableBefore = (await listed(seat.subscriptionId)).summary.usableKeys;
+    const usableBefore = (await listed(seat.lotId)).summary.usableKeys;
+    const withdrawalReason = 'The license may not move to another device';
+    const priorAudit = await h.auditEvents('LicenseKey', seat.keyId);
+    expect(priorAudit.map((event) => event.action)).toEqual(['LICENSE_KEY.ASSIGNED']);
 
     await h
       .revoked(seat.taskId, {
         completion: 'KEY_DEACTIVATED',
         evidence: 'Deactivated',
         keyDisposition: 'WITHDRAW',
-        withdrawalReason: 'The license may not move to another device',
+        withdrawalReason,
       })
       .expect(200);
 
-    expect((await keysOf(seat.subscriptionId)).find((key) => key.id === seat.keyId)).toMatchObject({
+    expect((await keysOf(seat.lotId)).find((key) => key.id === seat.keyId)).toMatchObject({
       status: 'IN_STORE',
       assignment_id: null,
-      withdrawal_reason: 'The license may not move to another device',
+      withdrawal_reason: withdrawalReason,
     });
-    expect((await listed(seat.subscriptionId)).summary.usableKeys).toBe(usableBefore - 1);
-    expect((await h.auditEvents('LicenseKey', seat.keyId)).map((event) => event.action)).toEqual([
+    expect((await listed(seat.lotId)).summary.usableKeys).toBe(usableBefore - 1);
+    const audit = await h.auditEvents('LicenseKey', seat.keyId);
+    // Both new events belong to the same transaction. Their timestamps can tie.
+    expect(audit.map((event) => event.action).sort()).toEqual([
       'LICENSE_KEY.ASSIGNED',
       'LICENSE_KEY.RETURNED_TO_STORE',
       'LICENSE_KEY.WITHDRAWN',
     ]);
+    expect(audit.find((event) => event.action === 'LICENSE_KEY.WITHDRAWN')?.after).toMatchObject({
+      reason: withdrawalReason,
+    });
   });
 
-  it('BR-MF1-09: refuses a withdrawal with no reason, another way for K4, and the fields of a key on K2; nothing moves', async () => {
+  it('VD-8 and VD-8b / BR-MF1-09 reject missing key disposition, the seat route, and key fields on K2', async () => {
     const seat = await heldSeat();
 
     const noReason = await h
       .revoked(seat.taskId, { completion: 'KEY_DEACTIVATED', evidence: 'x', keyDisposition: 'WITHDRAW' })
       .expect(422);
-    const otherWay = await h.revoked(seat.taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }).expect(422);
+    const wrongFile = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'PROVISIONING_EVIDENCE',
+    });
+    const otherWay = await h
+      .revoked(seat.taskId, {
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'x',
+        evidenceDocumentIds: [wrongFile],
+      })
+      .expect(422);
     const noEvidence = await h
       .revoked(seat.taskId, {
         completion: 'KEY_DEACTIVATED',
@@ -181,14 +232,22 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
 
     expect([noReason, otherWay, noEvidence, noDisposition].map((response) => h.codeOf(response))).toEqual([
       'REVOCATION.WITHDRAWAL_REASON_REQUIRED',
-      'REVOCATION.COMPLETION_NOT_ALLOWED',
+      'PROVISIONING.COMPLETION_ROUTE_MISMATCH',
       'EVIDENCE_FILE_REQUIRED',
       'REVOCATION.KEY_DISPOSITION_REQUIRED',
     ]);
-    expect((await keysOf(seat.subscriptionId)).find((key) => key.id === seat.keyId)).toMatchObject({
+    expect((await keysOf(seat.lotId)).find((key) => key.id === seat.keyId)).toMatchObject({
       status: 'ASSIGNED',
       assignment_id: seat.assignmentId,
     });
+    expect(h.detailsOf(otherWay)).toMatchObject({ expected: 'key-revocation' });
+    expect(await h.assignmentRow(seat.assignmentId)).toMatchObject({ valid_until: null });
+    expect(await h.revocationOf(seat.taskId)).toMatchObject({ status: 'IN_PROGRESS' });
+    const fileRows = await h.ctx.sql.query(
+      'SELECT status, provisioning_task_id FROM document_attachments WHERE id = $1',
+      [wrongFile],
+    );
+    expect(fileRows.rows).toEqual([{ status: 'PENDING_ATTACH', provisioning_task_id: null }]);
 
     const k2 = await h.subscription(2, 'K2');
     const k2Seat = await h.seat({ subscriptionId: k2 }, `E-K4R-K2-${(counter += 1)}`);
@@ -197,12 +256,13 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     const misplaced = await h
       .revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x', keyDisposition: 'RETURN_TO_STORE' })
       .expect(422);
-    expect(h.codeOf(misplaced)).toBe('REVOCATION.COMPLETION_NOT_ALLOWED');
+    expect(h.codeOf(misplaced)).toBe('VALIDATION_ERROR');
   });
 
   it('BR-MF1-09: a K4 seat granted before the key pool holds no key: the revocation asks nothing about a key, ends it and records none (Owner 12/11/2026)', async () => {
     const subscriptionId = await h.subscription(3, 'K4');
-    const assignmentId = await legacySeat(subscriptionId, `E-K4R-OLD-${(counter += 1)}`);
+    const planId = await h.planOf(subscriptionId);
+    const assignmentId = await seatWithoutKey(planId, `E-K4R-OLD-${(counter += 1)}`, subscriptionId);
     const { taskId } = await h.open(assignmentId, 'RETURN');
     await h.claim(taskId).expect(200);
 
@@ -218,9 +278,9 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
   });
 
   it('BR-MF1-09 (Q-10 B): the IT Admin withdraws a free key with a reason; it is no longer usable, revealed or given out', async () => {
-    const subscriptionId = await h.subscription(3, 'K4');
-    await importKeys(subscriptionId, 2);
-    const [key, other] = await keysOf(subscriptionId);
+    const { lotId } = await h.openingLot(3);
+    await importKeys(lotId, 2);
+    const [key, other] = await keysOf(lotId);
 
     const withdrawn = h.dataOf<{
       key: { id: string; status: string; withdrawnAt: string | null; withdrawalReason: string };
@@ -233,27 +293,27 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     ]);
     expect(h.codeOf(await withdrawKey(key.id).expect(409))).toBe('LICENSE_KEY.ALREADY_WITHDRAWN');
     expect(h.codeOf(await reveal(key.id).expect(409))).toBe('LICENSE_KEY.WITHDRAWN');
-    const page = await listed(subscriptionId);
+    const page = await listed(lotId);
     expect(page.summary.usableKeys).toBe(1);
-    expect((await listed(subscriptionId, '&withdrawn=true')).items.map((item) => item.id)).toEqual([key.id]);
-    expect((await listed(subscriptionId, '&withdrawn=false')).items.map((item) => item.id)).toEqual([other.id]);
+    expect((await listed(lotId, '&withdrawn=true')).items.map((item) => item.id)).toEqual([key.id]);
+    expect((await listed(lotId, '&withdrawn=false')).items.map((item) => item.id)).toEqual([other.id]);
   });
 
   it('BR-MF1-09 (Q-10 B): refuses to withdraw a key given to a seat, and a person who is not an IT Admin', async () => {
     const seat = await heldSeat();
-    const [, free] = await keysOf(seat.subscriptionId);
+    const [, free] = await keysOf(seat.lotId);
     const employee = await h.account(`E-K4R-M-${(counter += 1)}`, await person(), 'EMPLOYEE');
 
     expect(h.codeOf(await withdrawKey(seat.keyId).expect(409))).toBe('LICENSE_KEY.ASSIGNED');
     await withdrawKey(free.id, { reason: 'x' }, employee).expect(403);
-    expect((await keysOf(seat.subscriptionId)).every((key) => key.withdrawn_at === null)).toBe(true);
+    expect((await keysOf(seat.lotId)).every((key) => key.withdrawn_at === null)).toBe(true);
   });
 
   it('BR-MF1-09: a withdrawal and the grant that gives the same key are served one after the other: one of them wins', async () => {
-    const subscriptionId = await h.subscription(3, 'K4');
-    await importKeys(subscriptionId, 1);
-    const [key] = await keysOf(subscriptionId);
-    const task = await h.granted(await person(), await h.planOf(subscriptionId));
+    const { lotId, planId } = await h.openingLot(3);
+    await importKeys(lotId, 1);
+    const [key] = await keysOf(lotId);
+    const task = await h.granted(await person(), planId);
     await h.claim(task.id).expect(200);
 
     const [given, withdrawn] = await Promise.all([
@@ -262,13 +322,13 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     ]);
 
     expect([given.status, withdrawn.status].sort()).toEqual([200, 409]);
-    const [row] = await keysOf(subscriptionId);
+    const [row] = await keysOf(lotId);
     expect(row.status === 'ASSIGNED' ? row.withdrawn_at : row.assignment_id).toBeNull();
   });
 
   it('BR-MF1-09: the database keeps a key in one of two states and a withdrawal fixed', async () => {
     const seat = await heldSeat(3);
-    const [, free, out] = await keysOf(seat.subscriptionId);
+    const [, free, out] = await keysOf(seat.lotId);
     await withdrawKey(out.id).expect(200);
 
     // ASSIGNED with no assignment, and a withdrawal of an assigned key, break the CHECKs.
@@ -283,7 +343,7 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     expect(
       await sqlState(`UPDATE license_keys SET withdrawn_at = NULL, withdrawal_reason = NULL WHERE id = $1`, [out.id]),
     ).toBe('55000');
-    const another = await legacySeat(seat.subscriptionId, `E-K4R-DB-${(counter += 1)}`);
+    const another = await seatWithoutKey(seat.planId, `E-K4R-DB-${(counter += 1)}`);
     expect(await sqlState(`UPDATE license_keys SET assignment_id = $2 WHERE id = $1`, [seat.keyId, another])).toBe(
       '55000',
     );
@@ -302,12 +362,12 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
       .expect(200);
 
     const lot = h.dataOf<{ updatedAt: string; assigned: number }>(
-      await request(h.server()).get(`/api/v1/license-lots/${seat.subscriptionId}`).set(h.as(h.it1)).expect(200),
+      await request(h.server()).get(`/api/v1/license-lots/${seat.lotId}`).set(h.as(h.it1)).expect(200),
     );
     expect(lot.assigned).toBe(0);
 
     const response = await request(h.server())
-      .patch(`/api/v1/license-lots/${seat.subscriptionId}`)
+      .patch(`/api/v1/license-lots/${seat.lotId}`)
       .set(h.as(h.it1))
       .send({ expectedUpdatedAt: lot.updatedAt, unitPrice: { amount: '7000000', currency: 'VND' } })
       .expect(409);
@@ -316,10 +376,9 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
   });
 
   it('T-5 (J-3): revoking a key on a 1-license K4 lot immediately frees the lot so re-granting the returned key same day succeeds', async () => {
-    const subscriptionId = await h.subscription(1, 'K4');
-    await importKeys(subscriptionId, 1);
-    const planId = await h.planOf(subscriptionId);
-    const [key] = await keysOf(subscriptionId);
+    const { lotId, planId } = await h.openingLot(1);
+    await importKeys(lotId, 1);
+    const [key] = await keysOf(lotId);
 
     const firstGrant: TaskWire = await h.granted(await person(), planId);
     await h.claim(firstGrant.id).expect(200);
@@ -336,7 +395,7 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
       .expect(200);
 
     const afterRevoke = h.dataOf<{ assigned: number; free: number; grantable: number | null }>(
-      await request(h.server()).get(`/api/v1/license-lots/${subscriptionId}`).set(h.as(h.it1)).expect(200),
+      await request(h.server()).get(`/api/v1/license-lots/${lotId}`).set(h.as(h.it1)).expect(200),
     );
     expect(afterRevoke).toMatchObject({ assigned: 0, free: 1, grantable: 1 });
 
@@ -345,7 +404,7 @@ describe('BR-MF1-09: a K4 key back to the store and withdrawn from it (integrati
     await h.complete(secondGrant.id, { evidence: 're-granted same day', licenseKeyId: key.id }).expect(200);
 
     const afterRegrant = h.dataOf<{ assigned: number; free: number; grantable: number | null }>(
-      await request(h.server()).get(`/api/v1/license-lots/${subscriptionId}`).set(h.as(h.it1)).expect(200),
+      await request(h.server()).get(`/api/v1/license-lots/${lotId}`).set(h.as(h.it1)).expect(200),
     );
     expect(afterRegrant).toMatchObject({ assigned: 1, free: 0, grantable: 0 });
   });

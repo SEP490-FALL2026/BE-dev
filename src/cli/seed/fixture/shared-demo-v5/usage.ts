@@ -32,11 +32,11 @@ const CHATGPT_TOKENS: DemoUsageSource['rows'][] = [
  * counted from its end (a row of N days ago is N - 1 days idle). Thresholds: 30, 60, 90 days. What each vendor can tell sets what its file can detect:
  *
  * - Microsoft 365 (`Exchange Last Activity Date`, activity and absence): every holder has a recent row except the two cases. G3 (never used): ITA2, a member
- *   with an empty date. G4 (idle for long): DESH, 79 days (Review); FIN1 40 days and CEO 44 days (Watch: only IT sees them and may push them early to the head). ENG3's seat is granted today, so it has no row and is too new to judge.
+ *   with an empty date. G4 (idle for long): DESH, 79 days (Review); FIN1 40 days and ITOH 44 days (Watch: IT may send them early). ENG3's seat is granted today, so it has no row and is too new to judge.
  * - Jira (`Last seen in Jira`): G3 ENG5 (the word "Never": a row the template cannot read as a date, left out of the import, so absent), G4 FIN1 65 days
  *   (Review, exempted for 90 days by the head); ENG2 holds a seat granted today, with an empty date: too new. The grant for DES2 failed in R45.
  * - Figma (activity log, an event on each line; assumption: the log is the full log of the workspace, a person with no event in the window did nothing):
- *   G4 FINH 95 days (Action, reclaimed with default 0-day grace); FIN1·Figma (a seat 5 days old) and CEO·Figma (the file names an identity nobody could tie)
+ *   G4 FINH 95 days (Action, reclaimed with default 0-day grace); FIN1·Figma (a seat 5 days old) and ITOH·Figma (the file names an identity nobody could tie)
  *   give nothing.
  * - GitHub (a roster exported 10 days ago): the source is stale, its seats are left out of
  *   the rules. ChatGPT pairs Members with Tokens Leaderboard reports for four windows; Tokens including Chat remains unverified.
@@ -91,8 +91,8 @@ const SOURCES: DemoUsageSource[] = [
         row('NV-FINH', 4),
         // Idle 40 days: between the Watch (30) and Review (60) thresholds, a MONITOR recommendation only the IT Admin sees, for the push early to the head.
         row('NV-FIN1', 41),
-        // Idle 44 days (Watch): a second case of the IT push early, to the queue of the head of Finance.
-        row('NV-CEO', 45),
+        // Idle 44 days (Watch): the ITO IT Admin can send it to ITOH's own queue.
+        row('NV-ITOH', 45),
         row('NV-ITA3', 6),
         row('NV-DESH', 80),
         row('NV-DES2', 93),
@@ -179,7 +179,7 @@ const PERSONNEL: DemoPersonnelEvent[] = [
   // Leaves suddenly today and nobody has handled it (MF-2): the record blocks access at once (BLOCK_NOW), the rights and the machine wait for IT. It comes after R51
   // and R52, which he sent, and the system closes R52 afterwards.
   { kind: 'OFFBOARDING', employee: 'NV-ENG6' },
-  // ITO -> ENG effective today (MF-3, `placedDaysAgo` of NV-ITO1): phase REVOKING immediately, R53 is closed.
+  // ITO -> ENG effective today (MF-3, NV-ITO1 is placed from his hire date): phase REVOKING immediately, R53 is closed.
   { kind: 'TRANSFER', employee: 'NV-ITO1', toDepartment: 'ENG', effectiveInDays: 0 },
   // Transfer DES -> FIN effective in 7 days (>= D0+3b demo window, FIX-1 D); he has no open Request.
   { kind: 'TRANSFER', employee: 'NV-DES4', toDepartment: 'FIN', effectiveInDays: 7 },

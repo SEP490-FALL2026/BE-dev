@@ -22,13 +22,13 @@ import { snapshotOf } from '../subscription.mapper';
 import {
   SubscriptionApplicationRetiredError,
   SubscriptionDuplicatePlanError,
-  SubscriptionPerpetualHasNoTermError,
   SubscriptionPlanNotFoundError,
   SubscriptionStillDraftError,
 } from '../subscription.errors';
 import {
   assertSubscriptionShape,
   declaredStateOf,
+  missingData,
   missingDataOf,
   resolveSubscriptionPrices,
 } from '../subscription.policy';
@@ -86,19 +86,18 @@ export class SubscriptionMultiLineService {
     input: DeclareSubscriptionInput,
     rawLines: readonly DeclareSubscriptionLineInput[],
   ): Promise<SubscriptionRecord> {
-    if (input.kind !== 'TERM') throw new SubscriptionPerpetualHasNoTermError(['lines']);
     if (rawLines.length > SUBSCRIPTION_LINES_MAX) throw new SubscriptionLinesLimitError(SUBSCRIPTION_LINES_MAX);
     const planIds = rawLines.map((line) => line.planId);
     if (new Set(planIds).size !== planIds.length) throw new SubscriptionDuplicatePlanError([]);
 
     const parsedLines: CreatePeriodLineInput[] = [];
     for (const line of rawLines) {
-      const read = await this.pricing.read(line.monthlyUnitPrice, 'monthlyUnitPrice');
+      const price = line.monthlyUnitPrice && (await this.pricing.read(line.monthlyUnitPrice, 'monthlyUnitPrice'));
       parsedLines.push({
         planId: line.planId,
-        monthlyUnitPriceMinor: read.amountMinor,
+        monthlyUnitPriceMinor: price ? price.amountMinor : 0n,
         minimumSeats: line.minimumSeats ?? null,
-        quantity: line.quantity,
+        quantity: line.quantity ?? null,
       });
     }
     const originalPrice = input.originalPrice ? await this.pricing.readOriginal(input.originalPrice) : null;
@@ -172,6 +171,7 @@ export class SubscriptionMultiLineService {
     organizationId: string,
   ): Promise<SubscriptionRecord> {
     const firstPlan = lockedById.get(lines[0].planId)!;
+    assertRequiredLineFields(input, lines, lockedById);
     const { state, priced, singleMonthlyMinor, complete } = await this.buildPeriodInsertState(
       tx,
       input,
@@ -234,25 +234,24 @@ export class SubscriptionMultiLineService {
       : lines.reduce((sum, line) => sum + (line.quantity ?? 0), 0);
     const commitmentTermMonths = input.commitmentTermMonths ?? firstPlan.referenceCommitmentMonths ?? undefined;
     const state = {
-      ...declaredStateOf({ ...input, purchasedQuantity: totalQuantity, commitmentTermMonths }),
+      ...declaredStateOf({
+        ...input,
+        purchasedQuantity: totalQuantity,
+        commitmentTermMonths,
+        vendorMinimumSeats: lines.length === 1 ? (lines[0].minimumSeats ?? undefined) : undefined,
+      }),
       responsibleItAdminEmployeeId,
     };
-    const singleResolved =
-      lines.length > 0
-        ? resolveSubscriptionPrices({
-            kind: 'TERM',
-            billingCycle: input.billingCycle ?? null,
-            cycleChanged: false,
-            sentMonthly: { amountMinor: lines[0].monthlyUnitPriceMinor, currency: 'VND' },
-            sentUnit: undefined,
-          })
-        : { unitMoney: null, monthlyUnitPriceMinor: null };
+    const firstMonthlyMinor = lines[0].monthlyUnitPriceMinor;
+    const singleResolved = resolveSubscriptionPrices({
+      kind: 'TERM',
+      billingCycle: input.billingCycle ?? null,
+      cycleChanged: false,
+      sentMonthly: firstMonthlyMinor > 0n ? { amountMinor: firstMonthlyMinor, currency: 'VND' } : undefined,
+      sentUnit: undefined,
+    });
     const priced = await this.pricing.priceToday(tx, singleResolved.unitMoney);
-    const checkState = {
-      ...state,
-      workspaceId,
-      ...fallbackCheckPrice(priced, lines[0].monthlyUnitPriceMinor),
-    };
+    const checkState = { ...state, workspaceId, ...priced };
     assertSubscriptionShape({
       planProvisioningType: firstPlan.provisioningType,
       planKeyBinding: firstPlan.keyBinding,
@@ -261,9 +260,6 @@ export class SubscriptionMultiLineService {
       ...checkState,
     });
     const missing = missingDataOf(firstPlan, 'TERM', checkState);
-    if (lines.some((line) => line.monthlyUnitPriceMinor <= 0n) && !missing.includes('UNIT_PRICE')) {
-      missing.push('UNIT_PRICE');
-    }
     const complete: 'DRAFT' | 'ACTIVE' = missing.length === 0 ? 'ACTIVE' : 'DRAFT';
     if (lines.length > 1 && complete === 'DRAFT') throw new SubscriptionStillDraftError(missing);
     this.poolRules.assert(firstPlan, 'TERM', checkState, complete === 'ACTIVE');
@@ -272,23 +268,24 @@ export class SubscriptionMultiLineService {
   }
 }
 
-function fallbackCheckPrice(
-  priced: Awaited<ReturnType<SubscriptionPricingService['priceToday']>>,
-  firstLineMonthlyMinor: bigint,
-) {
-  return {
-    unitPrice: priced.unitPrice ?? {
-      amountMinor: firstLineMonthlyMinor,
-      currency: 'VND',
-      recordedOn: '2026-01-01',
-    },
-    priceSnapshot: priced.priceSnapshot ?? {
-      rate: 1n,
-      rateDate: '2026-01-01',
-      rateSource: 'SAME_CURRENCY' as const,
-      reportingMinor: firstLineMonthlyMinor,
-      reportingCurrency: 'VND',
-      exchangeRateId: null,
-    },
-  };
+function assertRequiredLineFields(
+  input: DeclareSubscriptionInput,
+  lines: readonly CreatePeriodLineInput[],
+  plans: ReadonlyMap<string, LockedPlan>,
+): void {
+  const missing = new Set(
+    lines.flatMap((line) =>
+      missingData({
+        kind: 'TERM',
+        planPricingModel: plans.get(line.planId)!.pricingModel,
+        quantity: line.quantity,
+        startDate: input.startDate ?? null,
+        billingCycle: input.billingCycle ?? null,
+        hasPrice: line.monthlyUnitPriceMinor > 0n,
+      }),
+    ),
+  );
+  if ((lines.length > 1 && missing.size > 0) || missing.has('QUANTITY')) {
+    throw new SubscriptionStillDraftError([...missing]);
+  }
 }

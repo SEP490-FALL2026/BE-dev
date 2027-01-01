@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { fromDateColumn } from '../../../core/business-date';
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { requestPolicyJson } from '../access-request/access-request.json';
 import { hasSpendStep } from '../access-request/access-request.policy';
 import type { NeedStepState, ReadableNeedWaitingReason } from '../access-request/access-request.types';
 import { needStepOfGroup } from '../group-request/group-withdrawal.policy';
+import type { PersonalRequest } from '../public/requests.types';
 import { needStepOf } from './my-requests.policy';
 import type { MyRequestFilter, MyRequestRow, RequestedSoftware, RequestScope, SentState } from './my-requests.types';
 
@@ -137,6 +139,49 @@ export class MyRequestsRepo {
     });
 
     return new Map(rows.map((row) => [row.id, { planId: row.planId }]));
+  }
+
+  /** Submitted requests the employee sent or is a beneficiary of, for personal-data export (oldest first). */
+  async requestsConcerning(
+    employeeId: string,
+    tx?: DbTx,
+  ): Promise<Array<Omit<PersonalRequest, 'applicationName' | 'planName'> & { planId: string | null }>> {
+    const rows = await (tx ?? this.prisma).accessRequest.findMany({
+      where: {
+        AND: [sentByOrFor(employeeId)],
+        state: { not: 'DRAFT' },
+        submittedAt: { not: null },
+      },
+      select: {
+        id: true,
+        type: true,
+        state: true,
+        planId: true,
+        requesterEmployeeId: true,
+        businessReason: true,
+        submittedAt: true,
+        lines: {
+          where: { employeeId },
+          select: { state: true },
+          take: 1,
+        },
+      },
+      orderBy: [{ submittedAt: 'asc' }, { id: 'asc' }],
+    });
+
+    return rows.map((row) => {
+      const isRequester = row.requesterEmployeeId === employeeId;
+      const myLineState = row.type === 'GROUP_GRANT' ? row.lines[0]?.state : undefined;
+      return {
+        id: row.id,
+        type: row.type,
+        planId: row.planId,
+        state: myLineState ?? row.state,
+        submittedAt: row.submittedAt!.toISOString(),
+        myRole: isRequester ? 'REQUESTER' : 'BENEFICIARY',
+        businessReason: isRequester ? row.businessReason : null,
+      };
+    });
   }
 }
 

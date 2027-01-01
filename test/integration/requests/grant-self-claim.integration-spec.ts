@@ -77,7 +77,7 @@ describe('the grant that takes the work for the IT Admin who presses it (integra
     const { id } = await approved();
     const task = await taskOf(h.grant({ requestId: id }).expect(201));
 
-    await h.complete(task.id, { evidence: 'Added to the portal' }).expect(200);
+    await h.completeInternal(task.id, { evidence: 'Added to the portal' }).expect(200);
 
     expect(await tasksOf(id)).toBe(1);
   });

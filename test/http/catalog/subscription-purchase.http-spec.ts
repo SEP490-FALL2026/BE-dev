@@ -5,21 +5,12 @@ import {
   declareSubscriptionBodySchema,
   updateSubscriptionBodySchema,
 } from '../../../src/modules/catalog/subscription/subscription.dto';
-import { SubscriptionChangeService } from '../../../src/modules/catalog/subscription/subscription-change.service';
-import {
-  SubscriptionMidTermReductionNotAllowedError,
-  SubscriptionQuantityReasonRequiredError,
-  SubscriptionVersionRequiredError,
-} from '../../../src/modules/catalog/subscription/subscription.errors';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
 const ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11';
 const VALID_SUBSCRIPTION = {
-  planId: ID,
-  kind: 'TERM',
-  purchasedQuantity: 100,
-  unitPrice: { amount: '1200000', currency: 'VND' },
+  lines: [{ planId: ID, quantity: 100, monthlyUnitPrice: { amount: '100000', currency: 'VND' } }],
   billingCycle: 'ANNUAL',
   startDate: '2026-01-01',
   renewalDate: '2026-12-31',
@@ -113,18 +104,44 @@ describe('subscription routes (e2e, no database)', () => {
     });
 
     it.each([
-      ['a plan that is not a uuid', { ...VALID_SUBSCRIPTION, planId: 'P' }],
+      [
+        'a plan that is not a uuid',
+        { ...VALID_SUBSCRIPTION, lines: [{ ...VALID_SUBSCRIPTION.lines[0], planId: 'P' }] },
+      ],
       ['an owner department, which a subscription has none of', { ...VALID_SUBSCRIPTION, ownerDepartmentId: ID }],
       ['an owner department that is null', { ...VALID_SUBSCRIPTION, ownerDepartmentId: null }],
-      ['no kind', without(VALID_SUBSCRIPTION, 'kind')],
       ['a kind that is not one', { ...VALID_SUBSCRIPTION, kind: 'LEASE' }],
-      ['a negative quantity', { ...VALID_SUBSCRIPTION, purchasedQuantity: -1 }],
-      ['a quantity that is not whole', { ...VALID_SUBSCRIPTION, purchasedQuantity: 1.5 }],
-      ['a quantity over a billion', { ...VALID_SUBSCRIPTION, purchasedQuantity: 1_000_000_001 }],
-      ['a price that is a JSON number', { ...VALID_SUBSCRIPTION, unitPrice: 1200 }],
-      ['a price amount that is a JSON number', { ...VALID_SUBSCRIPTION, unitPrice: { amount: 1200, currency: 'USD' } }],
-      ['a price without a currency (US-04-05 AC-3)', { ...VALID_SUBSCRIPTION, unitPrice: { amount: '1200.00' } }],
-      ['a price currency in lower case', { ...VALID_SUBSCRIPTION, unitPrice: { amount: '1', currency: 'usd' } }],
+      ['a negative quantity', { ...VALID_SUBSCRIPTION, lines: [{ ...VALID_SUBSCRIPTION.lines[0], quantity: -1 }] }],
+      [
+        'a quantity that is not whole',
+        { ...VALID_SUBSCRIPTION, lines: [{ ...VALID_SUBSCRIPTION.lines[0], quantity: 1.5 }] },
+      ],
+      [
+        'a quantity over a million',
+        { ...VALID_SUBSCRIPTION, lines: [{ ...VALID_SUBSCRIPTION.lines[0], quantity: 1_000_001 }] },
+      ],
+      [
+        'a price that is a JSON number',
+        { ...VALID_SUBSCRIPTION, lines: [{ ...VALID_SUBSCRIPTION.lines[0], monthlyUnitPrice: 1200 }] },
+      ],
+      [
+        'a price amount that is a JSON number',
+        {
+          ...VALID_SUBSCRIPTION,
+          lines: [{ ...VALID_SUBSCRIPTION.lines[0], monthlyUnitPrice: { amount: 1200, currency: 'USD' } }],
+        },
+      ],
+      [
+        'a price without a currency (US-04-05 AC-3)',
+        { ...VALID_SUBSCRIPTION, lines: [{ ...VALID_SUBSCRIPTION.lines[0], monthlyUnitPrice: { amount: '1200.00' } }] },
+      ],
+      [
+        'a price currency in lower case',
+        {
+          ...VALID_SUBSCRIPTION,
+          lines: [{ ...VALID_SUBSCRIPTION.lines[0], monthlyUnitPrice: { amount: '1', currency: 'usd' } }],
+        },
+      ],
       ['an original price that is a JSON number', { ...VALID_SUBSCRIPTION, originalPrice: 48 }],
       ['an original price without a currency', { ...VALID_SUBSCRIPTION, originalPrice: { amount: '48.00' } }],
       ['an original price that is null', { ...VALID_SUBSCRIPTION, originalPrice: null }],
@@ -149,14 +166,14 @@ describe('subscription routes (e2e, no database)', () => {
       expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
     });
 
-    it('W3-15: refuses POST with neither planId nor lines as 422 SUBSCRIPTION.LINES_XOR_PLAN', async () => {
+    it('W3-15: refuses POST with without lines as 422 VALIDATION_ERROR', async () => {
       const response = await request(app.getHttpServer())
         .post('/api/v1/subscriptions')
         .set(asIt())
-        .send(without(VALID_SUBSCRIPTION, 'planId'))
+        .send(without(VALID_SUBSCRIPTION, 'lines'))
         .expect(422);
 
-      expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.LINES_XOR_PLAN');
+      expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
     });
 
     it.each([
@@ -214,66 +231,6 @@ describe('subscription routes (e2e, no database)', () => {
         .expect(404);
 
       expect(bodyOf(response).error.code).toBe('HTTP_NOT_FOUND');
-    });
-  });
-
-  describe('PATCH /subscriptions/:id quantity change HTTP error mapping', () => {
-    let mockedApp: INestApplication<App>;
-    const update = jest.fn();
-
-    beforeAll(async () => {
-      mockedApp = await createHttpContractApp({
-        overrides: [{ token: SubscriptionChangeService, useValue: { update } }],
-      });
-    });
-
-    afterAll(async () => {
-      await mockedApp?.close();
-    });
-
-    it('accepts quantityChangeReason up to 500 trimmed chars and rejects blank or >500 chars', () => {
-      expect(updateSubscriptionBodySchema.safeParse({ quantityChangeReason: '  New hires  ' })).toMatchObject({
-        success: true,
-        data: { quantityChangeReason: 'New hires' },
-      });
-      expect(updateSubscriptionBodySchema.safeParse({ quantityChangeReason: '   ' }).success).toBe(false);
-      expect(updateSubscriptionBodySchema.safeParse({ quantityChangeReason: 'a'.repeat(501) }).success).toBe(false);
-    });
-
-    it('maps SubscriptionVersionRequiredError to 422 SUBSCRIPTION.VERSION_REQUIRED', async () => {
-      update.mockRejectedValueOnce(new SubscriptionVersionRequiredError());
-
-      const response = await request(mockedApp.getHttpServer())
-        .patch(`/api/v1/subscriptions/${ID}`)
-        .set('Authorization', bearer(principal(['IT_ADMIN'])))
-        .send({ purchasedQuantity: 10 })
-        .expect(422);
-
-      expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.VERSION_REQUIRED');
-    });
-
-    it('maps SubscriptionQuantityReasonRequiredError to 422 SUBSCRIPTION.QUANTITY_REASON_REQUIRED', async () => {
-      update.mockRejectedValueOnce(new SubscriptionQuantityReasonRequiredError());
-
-      const response = await request(mockedApp.getHttpServer())
-        .patch(`/api/v1/subscriptions/${ID}`)
-        .set('Authorization', bearer(principal(['IT_ADMIN'])))
-        .send({ purchasedQuantity: 12, expectedUpdatedAt: '2026-11-10T00:00:00.000Z' })
-        .expect(422);
-
-      expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.QUANTITY_REASON_REQUIRED');
-    });
-
-    it('maps SubscriptionMidTermReductionNotAllowedError to 409 SUBSCRIPTION.MID_TERM_REDUCTION_NOT_ALLOWED', async () => {
-      update.mockRejectedValueOnce(new SubscriptionMidTermReductionNotAllowedError());
-
-      const response = await request(mockedApp.getHttpServer())
-        .patch(`/api/v1/subscriptions/${ID}`)
-        .set('Authorization', bearer(principal(['IT_ADMIN'])))
-        .send({ purchasedQuantity: 5, expectedUpdatedAt: '2026-11-10T00:00:00.000Z' })
-        .expect(409);
-
-      expect(bodyOf(response).error.code).toBe('SUBSCRIPTION.MID_TERM_REDUCTION_NOT_ALLOWED');
     });
   });
 });

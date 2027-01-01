@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
 import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
+import { CatalogApi } from '../../../src/modules/catalog/public/catalog.api';
 import { FinanceApi } from '../../../src/modules/finance/public/finance.api';
 import { IdentityAccessApi } from '../../../src/modules/identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
@@ -103,6 +104,7 @@ function makePurchaseRow(over: Partial<PurchaseInvoiceRow> = {}): PurchaseInvoic
     seatPurchaseId: null,
     subscriptionLineIds: [],
     licenseLotId: null,
+    sellerName: null,
     reconciliationSnapshot: null,
     reconciliationSnapshotAt: null,
     ...over,
@@ -153,6 +155,7 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
   const findDecisionRecord = jest.fn();
   const findExchangeRecord = jest.fn();
   const purchaseInvoiceInfo = jest.fn();
+  const listEvidence = jest.fn();
   const readableCase = jest.fn();
   const findCurrency = jest.fn();
   const getItAdminScope = jest.fn();
@@ -168,6 +171,7 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
         },
         { token: InvoiceDiscrepancyRepo, useValue: { readableBy: readableCase } },
         { token: BudgetsApi, useValue: { purchaseInvoiceInfo } },
+        { token: CatalogApi, useValue: { listEvidence } },
         { token: FinanceApi, useValue: { findCurrency } },
         {
           token: OrganizationReadApi,
@@ -208,6 +212,7 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
       },
     });
     readableInvoice.mockResolvedValue(makePurchaseRow());
+    listEvidence.mockResolvedValue([]);
     closeCase.mockResolvedValue(makeCaseRow());
     readableCase.mockResolvedValue(makeCaseRow());
   });
@@ -276,6 +281,86 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
     const body = response.body as PurchaseInvoiceDetailBody;
     expect(body.data.poolExpected).toBeNull();
     expect(body.data.poolVariance).toBeNull();
+  });
+
+  it('VD-H2d serializes all four flags including SELLER_NAME_DIFFERS on detail, reconciliation, and confirmation snapshot', async () => {
+    const fourFlagRow = makePurchaseRow({
+      state: 'CONFIRMED',
+      flags: ['OVER_APPROVED', 'OUTSIDE_TERM', 'SELLER_NAME_DIFFERS'],
+      sellerName: 'Figma, Inc.',
+      nonDeductibleTaxMinor: 100_000n,
+    });
+    const confirmedFourFlagRow = fourFlagRow;
+    readableInvoice.mockResolvedValueOnce(fourFlagRow);
+    purchaseInvoiceInfo.mockResolvedValueOnce({
+      subscriptionId: SUB_ID,
+      poolFigures: {
+        expectedMinor: null,
+        varianceMinor: 12_460_000n,
+        varianceMonth: '2026-11-01',
+        inReview: false,
+      },
+    });
+    confirm.mockResolvedValueOnce(confirmedFourFlagRow);
+
+    const detailRes = await request(app.getHttpServer())
+      .get(`/api/v1/purchase-invoices/${PI_ID}`)
+      .set('Authorization', bearer(principal(['FINANCE'], { employeeId: FINANCE_ID })))
+      .expect(200);
+    expect((detailRes.body as { data: { sellerName: string | null } }).data.sellerName).toBe('Figma, Inc.');
+
+    const { purchaseInvoiceReconciliationSnapshotSchema } =
+      await import('../../../src/modules/requests/public/requests-invoice-reconciliation.types');
+    const snapshot = purchaseInvoiceReconciliationSnapshotSchema.parse({
+      rows: [
+        'quantity',
+        'unitPriceOriginal',
+        'net',
+        'deductibleTax',
+        'nonDeductibleTax',
+        'issuedOn',
+        'serviceMonth',
+      ].map((field) => ({
+        field,
+        entered: null,
+        approved: null,
+        file: null,
+        mismatch: false,
+        fileMismatch: false,
+      })),
+      flags: ['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPECTED_AMOUNT', 'SELLER_NAME_DIFFERS'],
+      fileSource: 'MODEL',
+    });
+    expect(snapshot.flags).toHaveLength(4);
+
+    readableInvoice.mockResolvedValueOnce(confirmedFourFlagRow);
+    purchaseInvoiceInfo.mockResolvedValueOnce({
+      subscriptionId: SUB_ID,
+      poolFigures: {
+        expectedMinor: null,
+        varianceMinor: 12_460_000n,
+        varianceMonth: '2026-11-01',
+        inReview: false,
+      },
+    });
+    const confirmRes = await request(app.getHttpServer())
+      .post(`/api/v1/purchase-invoices/${PI_ID}/confirmation`)
+      .set('Authorization', bearer(principal(['FINANCE'], { employeeId: FINANCE_ID })))
+      .send({
+        challengeId: '99999999-9999-4999-8999-999999999999',
+        code: '123456',
+        statementVersion: 'PI-SIGN-1',
+        statementAccepted: true,
+      })
+      .expect(201);
+    const confirmBody = confirmRes.body as PurchaseInvoiceDetailBody & { data: { sellerName: string | null } };
+    expect(confirmBody.data.flags).toEqual([
+      'OVER_APPROVED',
+      'OUTSIDE_TERM',
+      'SELLER_NAME_DIFFERS',
+      'NO_EXPECTED_AMOUNT',
+    ]);
+    expect(confirmBody.data.sellerName).toBe('Figma, Inc.');
   });
 
   it('POST /invoice-discrepancies/:id/closure accepts EXCHANGE_RATE_LINE_PRICE_UPDATED with 0 difference and 3 mismatches', async () => {

@@ -20,6 +20,7 @@ import {
 
 type Day = string;
 type Basis = Pick<DemoFixture, 'applications' | 'subscriptions' | 'seats' | 'people' | 'requests' | 'budgets'> & {
+  budgetAdjustments?: DemoFixture['budgetAdjustments'];
   returns?: DemoFixture['returns'];
   personnel?: DemoFixture['personnel'];
 };
@@ -80,11 +81,9 @@ function spentThrough(fixture: Basis, today: Day, department: string, month: num
     const planKey = subscription ? subscriptionPrimaryPlan(subscription) : undefined;
     const plan = planKey ? planOf(fixture, planKey) : undefined;
     if (holder?.department !== department || !subscription || plan?.provisioningType !== 'K2') continue;
-    // A seat costs a department only on the days its holder is placed in it (`seat-month.policy.ts`), and a person the seed creates is placed from the
-    // day of the seed, never earlier (`employee-first-placement.policy.ts`; `POST /employees` places them that day): the days before cost nobody anything.
     const granted = grantedOnOf({ fixture: fixture as DemoFixture, today }, seat);
     const held = {
-      from: granted > today ? granted : today,
+      from: granted,
       until: seat.endInDays === undefined ? null : dayOffset(today, seat.endInDays),
     };
     for (let current = 1; current <= month; current++)
@@ -203,7 +202,11 @@ export function nextYearBaselineAmount(fixture: Basis, department: string): numb
 export function currentYearCeilingFor(fixture: Basis & Pick<DemoFixture, 'cycle'>, today: Day): number {
   const allocated = fixture.budgets.reduce((sum, entry) => {
     const tight = tightPlanFor(fixture, entry.department, today);
-    const base = tight?.base ?? baseFor(fixture, entry.department, today)?.base ?? Number(entry.base);
+    const base =
+      tight?.base ??
+      baseFor(fixture, entry.department, today)?.base ??
+      tightBaseFor(fixture, entry.department, today) ??
+      baseForFixedBudget(fixture, entry, today);
     const pct = tight?.reservePercent ?? entry.reserve?.percent ?? DEFAULT_RESERVE_PERCENT;
     return sum + base + Math.round((base * pct) / 100);
   }, 0);
@@ -552,6 +555,26 @@ export function checksOf(fixture: Basis, today: Day, department: string): Check[
   }
 
   return checks;
+}
+
+/** Keep the fixture's floor and cover its planned checks and outgoing transfers when the remaining year is longer. */
+export function baseForFixedBudget(fixture: Basis, entry: DemoFixture['budgets'][number], today: Day): number {
+  const { department, base } = entry;
+  const expected = expectedOf(fixture, department, today);
+  let held = 0;
+  let peak = 0;
+  for (const check of checksOf(fixture, today, department)) {
+    if (check.wanted === 'WITHIN') peak = Math.max(peak, held + check.cost);
+    held += check.stays;
+  }
+  const outgoing = (fixture.budgetAdjustments ?? [])
+    .filter((adjustment) => adjustment.from === department)
+    .reduce((sum, adjustment) => sum + Number(adjustment.amount), 0);
+  const forecast = expected.committed + expected.pending;
+  const required =
+    expected.spentThrough + expected.runningUncommitted + Math.max(peak, Math.max(held, forecast) + outgoing);
+
+  return Math.max(Number(base), roundUpTo(required, 1_000_000));
 }
 
 /**

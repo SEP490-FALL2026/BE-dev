@@ -1,5 +1,4 @@
 import { businessDateAt } from '../../core/business-date';
-import type { DemoRunContext } from './demo-run.types';
 
 export interface CalendarFacts {
   mode: 'plan' | 'apply';
@@ -28,19 +27,4 @@ export function calendarRefusal(facts: CalendarFacts): string | null {
   }
 
   return null;
-}
-
-/**
- * The business years the budgets are written for: the year of today and the next one, always. A Request of 2 to 12 months started
- * today can end in the next year, and the check of the budget reads every year the term touches, so without the budget of the next
- * year such a Request would wait for review instead of reaching the spending approver.
- */
-export function seedCalendar(today: string): { years: number[] } {
-  const year = Number(today.slice(0, 4));
-
-  return { years: [year, year + 1] };
-}
-
-export function calendarFor(ctx: DemoRunContext): ReturnType<typeof seedCalendar> {
-  return seedCalendar(ctx.today);
 }

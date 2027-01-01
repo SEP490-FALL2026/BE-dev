@@ -148,7 +148,7 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
     await this.group.report(tx, request, outcome, employeeId);
     const now = new Date();
     if (outcome === 'COMPLETED' && facts) {
-      await this.seats.afterGrant(tx, request.id, facts, now);
+      await this.seats.afterGrant(tx, request.id, employeeId, facts, now);
     }
     await this.settlement.settleOutcomeEffects(tx, request, outcome, employeeId, facts, now);
   }
@@ -237,6 +237,10 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
     return this.repo.findSwitchSourceById(tx, requestId);
   }
 
+  countGrantable(tx: DbTx, planId: string): Promise<number> {
+    return this.repo.countGrantableOfPlan(planId, tx);
+  }
+
   async lockForInPlaceCompletion(tx: DbTx, input: { requestId: string; source: RightChain }): Promise<string[]> {
     const scope = await this.seats.requestIdsCovering(tx, input.source);
     const ids = [...new Set([...scope, input.requestId])].sort();
@@ -274,7 +278,7 @@ export class AccessRequestGrantGate implements GrantRequestGate, OnModuleInit {
       await this.seats.lockInPlaceCommitments(tx, request.id, facts.inPlaceSwitch, now);
     }
     if (outcome === 'COMPLETED' && facts) {
-      await this.seats.afterGrant(tx, request.id, facts, now);
+      await this.seats.afterGrant(tx, request.id, employeeId ?? request.beneficiaryEmployeeIds[0] ?? null, facts, now);
     }
     await this.settlement.settleOutcomeEffects(tx, request, outcome, employeeId, facts, now);
     if (outcome === 'COMPLETED' && facts?.inPlaceSwitch) {

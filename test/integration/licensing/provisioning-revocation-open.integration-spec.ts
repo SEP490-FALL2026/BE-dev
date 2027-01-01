@@ -1,9 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import {
-  ProvisioningAnotherItAdminNeededError,
-  RevocationRefusedError,
-} from '../../../src/modules/licensing/public/licensing.errors';
+import { RevocationRefusedError } from '../../../src/modules/licensing/public/licensing.errors';
 import { REVOCATION_SOURCES } from '../../../src/modules/licensing/public/licensing.types';
 import type { ApiAccount } from '../../support/api-accounts';
 import { RevocationHarness, type RevocationTaskWire } from '../../support/revocation-harness';
@@ -18,7 +15,6 @@ const refusal = async (call: Promise<unknown>): Promise<string | null> => {
     return null;
   } catch (error) {
     if (error instanceof RevocationRefusedError) return error.problem;
-    if (error instanceof ProvisioningAnotherItAdminNeededError) return 'ANOTHER_IT_ADMIN_NEEDED';
 
     return (error as Error).name;
   }
@@ -362,9 +358,9 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(await h.revocationOf(today)).toMatchObject({ status: 'IN_PROGRESS' });
     });
 
-    it('US-10-07 AC-18 hoàn tất: a task in progress whose day not before moved back (a reason with none was withdrawn) is not completed before it', async () => {
+    it('VD-8c / US-10-07 AC-18 checks the restored end date before the route of a revocation in progress', async () => {
       const assignmentId = await h.seat({ subscriptionId: k2 }, code());
-      const notBefore = h.inDays(5);
+      const notBefore = h.inDays(1);
       const { taskId } = await h.open(assignmentId, 'GHOST_SEAT', {
         timing: { notBefore },
         decision: { referenceId: randomUUID(), referenceKind: 'REVIEW' },
@@ -379,6 +375,16 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       expect(h.detailsOf(refused)).toMatchObject({ notBefore });
       expect(await h.revocationOf(taskId)).toMatchObject({ status: 'IN_PROGRESS' });
       expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: null });
+
+      const wrongRoute = await h
+        .revoked(taskId, {
+          completion: 'KEY_DEACTIVATED',
+          keyDisposition: 'RETURN_TO_STORE',
+          evidence: 'Valid key completion input',
+        })
+        .expect(409);
+      expect(h.codeOf(wrongRoute)).toBe('PROVISIONING_TASK.NOT_BEFORE');
+      expect(h.detailsOf(wrongRoute)).toMatchObject({ notBefore });
     });
 
     it('R-J08: these sources are taken at once and nobody is told, including those with a deadline', async () => {

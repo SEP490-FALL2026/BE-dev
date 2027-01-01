@@ -16,7 +16,6 @@ import type { LineAmountRepo } from './line-amount.repo';
 import {
   checkLineWithdrawal,
   needStepOfGroup,
-  hasGrantTask,
   holdsMoney,
   releasedByYear,
   withdrawalAuditOf,
@@ -125,11 +124,10 @@ describe('withdrawing one person of a request for a group (US-05-08, US-05-17 AC
     },
   );
 
-  it('knows which lines hold a part of the commitment and which have a task of the grant', () => {
+  it('knows which lines hold a part of the commitment', () => {
     expect(
       ['AWAITING_NEED', 'NEED_CONFIRMED', 'APPROVED', 'EXECUTING'].map((state) => holdsMoney(state as never)),
     ).toEqual([false, false, true, true]);
-    expect(['APPROVED', 'EXECUTING'].map((state) => hasGrantTask(state as never))).toEqual([false, true]);
   });
 });
 
@@ -331,6 +329,7 @@ describe('GroupWithdrawalAftermath (F-18 lock tier 6a before reading invoiceActu
       {
         getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
       } as unknown as OrganizationReadApi,
+      { amountsOf: jest.fn() } as never,
     );
 
     await aftermath.after(

@@ -4,6 +4,7 @@ import {
   LicenseLotPlanNotK4Error,
   LicenseLotPriceLockedError,
   LicenseLotPurposeNotAvailableError,
+  LicenseLotRequestNotAllowedError,
   LicenseLotRequestRequiredError,
   LicenseLotVendorAdminsRequiredError,
 } from './license-lot.errors';
@@ -28,6 +29,7 @@ export function assertCreatable(input: {
   if (input.purpose === 'STOCK' && input.keyBinding !== 'ACCOUNT' && input.keyBinding !== 'DEVICE_KEY')
     throw new LicenseLotPurposeNotAvailableError();
   if (input.purpose === 'REQUEST' && !input.requestId) throw new LicenseLotRequestRequiredError();
+  if (input.purpose !== 'REQUEST' && input.requestId) throw new LicenseLotRequestNotAllowedError();
 }
 
 /**

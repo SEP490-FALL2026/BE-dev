@@ -328,14 +328,14 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     it('BR-MF1-09e: a K1 plan gets a commitment like a K2 plan; a key (K4) has none, whatever the subscription says', async () => {
       const u = await unit();
       const k1Subscription = await h.subscription(100, 'K1');
-      const keySubscription = await h.subscription(100, 'K4');
+      const { planId: keyPlan } = await h.openingLot(100);
       // A K1 plan takes a term when it is asked for; the request a right with no end of an older release left is made from one.
       const k1Request = await approved(u, await h.planOf(k1Subscription), 1);
       await h.ctx.sql.query(`UPDATE access_requests SET expected_end_date = NULL, term_months = NULL WHERE id = $1`, [
         k1Request,
       ]);
       await unkept(k1Request);
-      const keyRequest = await approved(u, await h.planOf(keySubscription));
+      const keyRequest = await approved(u, keyPlan);
 
       await passOn();
 
@@ -408,6 +408,9 @@ describe('the commitments of 01/01 over PostgreSQL (BR-MF1-09e, FR-5.8a, QĐ-109
     });
 
     it('BR-MF1-09e: a chain whose last record ended before 01/01 holds nothing', async () => {
+      const grantDay = `${h.year}-12-15`;
+      pretendBusinessToday(h.ctx.app, grantDay);
+      jest.spyOn(h, 'today').mockReturnValue(grantDay);
       const id = await approved(await unit());
       await granted(id);
       const next = await handedOver(id, null);

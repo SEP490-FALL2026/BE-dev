@@ -9,7 +9,6 @@ import {
   BudgetNotFinanceError,
   BudgetProposalOpenError,
   BudgetProposalStateError,
-  BudgetReasonRequiredError,
   BudgetVersionInFlightError,
   BudgetVersionNotAwaitingIssueError,
   BudgetVersionNumberTakenError,
@@ -176,11 +175,8 @@ describe('toBudgetApiException: the answers of the budget lifecycle (F27, F37, F
     });
   });
 
-  it('a refusal of an adjustment with no reason is the 422 BUDGET.ADJUSTMENT_REASON_REQUIRED; no reserve asks one any more (budget-lite H1)', () => {
-    expect(answer(new BudgetReasonRequiredError('ADJUSTMENT')).status).toBe(HttpStatus.UNPROCESSABLE_ENTITY);
-    expect((answer(new BudgetReasonRequiredError('ADJUSTMENT')).body as { code: string }).code).toBe(
-      'BUDGET.ADJUSTMENT_REASON_REQUIRED',
-    );
+  it('omits the retired budget reason error examples', () => {
+    expect(Object.keys(BUDGET_ERROR_EXAMPLES)).not.toContain('ADJUSTMENT_REASON_REQUIRED');
     expect(Object.keys(BUDGET_ERROR_EXAMPLES)).not.toContain('RESERVE_REASON_REQUIRED');
   });
 

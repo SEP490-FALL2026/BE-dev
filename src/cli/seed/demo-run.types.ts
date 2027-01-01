@@ -1,4 +1,5 @@
 import type { DemoAccountPlanItem, DemoAccountSpec } from '../../modules/installation/public/demo-accounts.types';
+import type { BusinessDate } from '../../core/business-date';
 import type { LocalDemoStockIdleTask as DemoStockIdleTask } from '../../modules/budgets/public/local-demo-stock-idle-task.api';
 import type { DemoApiClient } from './demo-api-client';
 import type { DemoFixture } from './fixture/demo-fixture.types';
@@ -48,12 +49,12 @@ export interface DemoAccountsPort {
   create(specs: readonly DemoAccountSpec[]): Promise<DemoAccountPlanItem[]>;
   /** Moves the submission deadline of the cycle of `year` to a day that has passed and leaves it there. */
   lockBudgetCycle(year: number, lockedDeadline: string): Promise<void>;
-  /** Moves the start of the only placement of a person of the dataset `days` (1) day(s) back, so that a transfer can take effect today. */
-  backdatePlacement(employeeCode: string, days: number): Promise<void>;
+  /** Moves a demo employee's only placement starting today to the fixture's historical start. */
+  backdatePlacement(employeeCode: string, startsOn: BusinessDate): Promise<void>;
   /** Moves `created_at` of a freshly seeded demo subscription back by `days` (SPEC S7.2). */
   backdateSubscription?(subscriptionId: string, days: number): Promise<void>;
-  /** Records idempotent `seat_month_runs` marks for closed months `1..upToMonth` before request spend checks. */
-  markClosedSeatMonths?(year: number, upToMonth: number, subscriptionIds: readonly string[]): Promise<number>;
+  /** Charges closed months `1..upToMonth` before request spend checks. */
+  chargeClosedSeatMonths?(year: number, upToMonth: number): Promise<number>;
   /** Writes a stock idle task of the dataset (budget-lite H5): the hourly pass of the API cannot be waited for, and one task is past its due day. */
   openStockIdleTask?: (task: DemoStockIdleTask) => Promise<boolean>;
   /** Opens an invoice submission task for a seeded period (HĐ-3); returns `false` if already opened by the API sweep. */

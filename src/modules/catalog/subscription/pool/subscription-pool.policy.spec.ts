@@ -15,8 +15,8 @@ import {
   assertResponsibleNamed,
   isLiveSubscription,
   isPooledPlan,
-  liveIdsByPlan,
-  liveSiblingsOf,
+  liveIdsByWorkspacePlan,
+  liveWorkspaceSiblingsOf,
   orderBySourcePreference,
   pickPriceSource,
   poolWarnings,
@@ -247,20 +247,22 @@ describe('the subscription that still holds the pool of its plan (R-E02, QĐ-104
     expect(isLiveSubscription(row({ renewed: true }), TODAY)).toBe(false);
   });
 
-  it('lists the live ones by plan and leaves out the subscription being written, a renewal included', () => {
-    const live = liveIdsByPlan(
+  it('lists the live periods by workspace and plan and excludes the period being written', () => {
+    const live = liveIdsByWorkspacePlan(
       [
         row({ id: 'a' }),
         row({ id: 'b', status: 'DRAFT' }),
         row({ id: 'c', endDate: '2025-01-01' }),
         row({ id: 'd', planId: 'p2' }),
+        row({ id: 'e', workspaceId: 'ws-2' }),
       ],
       TODAY,
     );
 
-    expect(liveSiblingsOf(live, 'p1', null)).toEqual(['a', 'b']);
-    expect(liveSiblingsOf(live, 'p1', 'b')).toEqual(['a']);
-    expect(liveSiblingsOf(live, 'p3', null)).toEqual([]);
+    expect(liveWorkspaceSiblingsOf(live, null, 'p1', null)).toEqual(['a', 'b']);
+    expect(liveWorkspaceSiblingsOf(live, null, 'p1', 'b')).toEqual(['a']);
+    expect(liveWorkspaceSiblingsOf(live, null, 'p3', null)).toEqual([]);
+    expect(liveWorkspaceSiblingsOf(live, 'ws-2', 'p1', null)).toEqual(['e']);
   });
 
   it('knows that only the K2 and K4 plans have the pool', () => {

@@ -8,13 +8,20 @@ import {
   VALIDATION_EXAMPLE,
 } from '../../../../infrastructure/http/decorators/api-error-responses.decorator';
 import { ApiSuccessResponse } from '../../../../infrastructure/http/decorators/api-success-response.decorator';
+import type { ErrorExample } from '../../../../infrastructure/http/openapi-error-examples';
 import { RequireRoles } from '../../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
-import { AccessCutBodyDto, RevocationCompletionBodyDto, TaskIdParamDto, TaskResponseDto } from '../provisioning.dto';
+import { AccessCutBodyDto, TaskIdParamDto, TaskResponseDto } from '../provisioning.dto';
 import { PROVISIONING_ERROR_EXAMPLES as EXAMPLES, toProvisioningApiException } from '../provisioning.http-errors';
 import { toWire } from '../provisioning-task.mapper';
 import { RevocationCompletionService } from './revocation-completion.service';
+import {
+  InternalRevocationBodyDto,
+  KeyRevocationBodyDto,
+  PersonalRevocationBodyDto,
+  SeatRevocationBodyDto,
+} from './revocation-completion.dto';
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const NOT_FOUND = {
@@ -25,40 +32,39 @@ const NOT_FOUND = {
 /** The role guard, and callers not acting in charge of the task department. */
 const WORKER_EXAMPLES = [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_IN_CHARGE] as const;
 
-const COMPLETE_REVOCATION_ERRORS = [
-  ...AUTH_ERRORS,
-  {
-    status: HttpStatus.FORBIDDEN,
-    description:
-      'Only an acting IT Admin (in charge or appointed substitute) for the task department may complete this revocation (PROVISIONING.NOT_IN_CHARGE).',
-    examples: WORKER_EXAMPLES,
-  },
-  NOT_FOUND,
-  {
-    status: HttpStatus.CONFLICT,
-    description:
-      'The task is not a revocation (PROVISIONING_TASK.NOT_REVOCATION), is not in progress or is completed already (NOT_IN_PROGRESS), is not for a person (NOT_MANUAL), is still in its grace (NOT_BEFORE, details.notBefore: the first day it can be completed), the beneficiary has not started working in a department yet (EMPLOYEE.NOT_STARTED), or the assignment is no longer open (LICENSE_ASSIGNMENT.NOT_OPEN): nothing changes.',
-    examples: [EXAMPLES.NOT_REVOCATION, EXAMPLES.NOT_IN_PROGRESS, EXAMPLES.NOT_BEFORE, EXAMPLES.EMPLOYEE_NOT_STARTED],
-  },
-  {
-    status: HttpStatus.UNPROCESSABLE_ENTITY,
-    description:
-      'The request is invalid (VALIDATION_ERROR), evidence files are invalid (PROVISIONING_TASK.EVIDENCE_FILE_INVALID, details.problem), or the completion is refused and nothing is stored: REVOCATION.COMPLETION_NOT_ALLOWED (the way does not fit the kind of grant), PAID_THROUGH_REQUIRED, ACCESS_STATE_REQUIRED, ACCESS_STATE_INVALID, KEY_DISPOSITION_REQUIRED (a K4 completion without keyDisposition), WITHDRAWAL_REASON_REQUIRED (a K4 key withdrawn with no reason; keyDisposition or withdrawalReason on another kind is COMPLETION_NOT_ALLOWED), missing evidence files (EVIDENCE_FILE_REQUIRED), or a K1 checklist that is not valid: a step missing, not ticked or ticked with no time, or no checklist (K1_CHECKLIST_INCOMPLETE), steps ticked out of their order, a step timed earlier than the one that comes before it in the list, such as the lock of the mailbox before the sign-out of the sessions (K1_CHECKLIST_OUT_OF_ORDER), or a step the variant does not have, sent twice or sent for a kind that has no checklist (COMPLETION_NOT_ALLOWED). A refusal of the checklist of a K1 task carries details { variant, codes }: the variant the server worked out and the steps it expects of this task, in order; MAILBOX_LOCKED is among them only when no other K1 revocation of the person is still to do.',
-    examples: [
-      VALIDATION_EXAMPLE,
-      EXAMPLES.COMPLETION_NOT_ALLOWED,
-      EXAMPLES.PAID_THROUGH_REQUIRED,
-      EXAMPLES.ACCESS_STATE_REQUIRED,
-      EXAMPLES.ACCESS_STATE_INVALID,
-      EXAMPLES.KEY_DISPOSITION_REQUIRED,
-      EXAMPLES.WITHDRAWAL_REASON_REQUIRED,
-      EXAMPLES.COMPLETION_FILES_REQUIRED,
-      EXAMPLES.EVIDENCE_FILE_INVALID,
-      EXAMPLES.K1_CHECKLIST_INCOMPLETE,
-      EXAMPLES.K1_CHECKLIST_OUT_OF_ORDER,
-    ],
-  },
-] as const;
+const completionResponse = {
+  message: 'PROVISIONING_TASK.REVOCATION_COMPLETED',
+  description: 'Record the end of the right with 1 to 3 attached PROVISIONING_EVIDENCE files.',
+};
+
+function revocationErrors(...invalid: ErrorExample[]) {
+  return ApiErrorResponses(
+    ...AUTH_ERRORS,
+    { status: HttpStatus.FORBIDDEN, examples: WORKER_EXAMPLES },
+    NOT_FOUND,
+    {
+      status: HttpStatus.CONFLICT,
+      examples: [
+        EXAMPLES.NOT_REVOCATION,
+        EXAMPLES.NOT_MANUAL,
+        EXAMPLES.NOT_IN_PROGRESS,
+        EXAMPLES.NOT_BEFORE,
+        EXAMPLES.EMPLOYEE_NOT_STARTED,
+        EXAMPLES.ASSIGNMENT_NOT_OPEN,
+      ],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.EVIDENCE_FILE_INVALID,
+        EXAMPLES.COMPLETION_FILES_REQUIRED,
+        EXAMPLES.COMPLETION_ROUTE_MISMATCH,
+        ...invalid,
+      ],
+    },
+  );
+}
 
 /**
  * The work an IT Admin does on a revocation: completing it, which is what gives the seat back, and cutting the access of a K1
@@ -70,25 +76,84 @@ const COMPLETE_REVOCATION_ERRORS = [
 export class RevocationTasksController {
   constructor(private readonly revocations: RevocationCompletionService) {}
 
-  @Post(':id/revocation-completion')
+  @Post(':id/personal-revocation')
   @RequireRoles('IT_ADMIN')
-  @ApiOperation({
-    operationId: 'provisioningTaskCompleteRevocation',
-    summary: 'Complete a revocation the way its kind of grant says',
-  })
-  @ApiSuccessResponse(TaskResponseDto, {
-    message: 'PROVISIONING_TASK.REVOCATION_COMPLETED',
-    description:
-      'Attach 1 to 3 uploaded PROVISIONING_EVIDENCE files to complete the revocation. Notes are optional. K2 uses ACCOUNT_REMOVED or ALREADY_GONE, K5 uses OFF_SYSTEM_REVOKED, and K4 uses KEY_DEACTIVATED, and the IT Admin must say where its key goes (keyDisposition, required for K4): back to the store (RETURN_TO_STORE) or back and withdrawn from it at once (WITHDRAW, with a withdrawalReason: a key that may not move to another device), with LICENSE_KEY.RETURNED_TO_STORE (and LICENSE_KEY.WITHDRAWN) in the audit trail; K1 as RENEWAL_CANCELLED with the day the paid period ends (paidThroughOn), what is known of the access (UNTIL_PAID_END, or CUT with the day accessCutOn and an optional accessEvidence note) and the checklist of the card (k1Checklist, required: the steps of the variant the card tells, DEPARTURE or STILL_EMPLOYED, each { code, done: true, doneAt } with doneAt not falling as the steps go (the same instant is in order; a step may be timed before the task was made), and an optional note in k1Checklist.evidence or evidence; k1Checklist is refused for any other kind of grant). The assignment ends the same day for K2, K4 and K5, and for K1 at the end of the paid period or the day the access was cut, whichever is earlier; a K1 seat whose access runs on is reported as terminating. The completion writes no saving, invoice, contract or budget.',
-  })
-  @ApiErrorResponses(...COMPLETE_REVOCATION_ERRORS)
-  async completeRevocation(
+  @ApiOperation({ operationId: 'provisioningTaskRevokePersonal', summary: 'Complete a personal account revocation' })
+  @ApiSuccessResponse(TaskResponseDto, completionResponse)
+  @revocationErrors(
+    EXAMPLES.ACCESS_STATE_REQUIRED,
+    EXAMPLES.ACCESS_STATE_INVALID,
+    EXAMPLES.K1_CHECKLIST_INCOMPLETE,
+    EXAMPLES.K1_CHECKLIST_OUT_OF_ORDER,
+    EXAMPLES.COMPLETION_NOT_ALLOWED,
+  )
+  personal(
     @CurrentPrincipal() actor: AuthenticatedPrincipal,
     @Param() params: TaskIdParamDto,
-    @Body() body: RevocationCompletionBodyDto,
+    @Body() body: PersonalRevocationBodyDto,
+  ) {
+    return this.complete(actor, params.id, {
+      ...body,
+      expected: 'personal-revocation',
+      completion: 'RENEWAL_CANCELLED',
+    });
+  }
+
+  @Post(':id/seat-revocation')
+  @RequireRoles('IT_ADMIN')
+  @ApiOperation({ operationId: 'provisioningTaskRevokeSeat', summary: 'Complete a workspace seat revocation' })
+  @ApiSuccessResponse(TaskResponseDto, completionResponse)
+  @revocationErrors()
+  seat(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: TaskIdParamDto,
+    @Body() body: SeatRevocationBodyDto,
+  ) {
+    const { outcome, ...fields } = body;
+    return this.complete(actor, params.id, { ...fields, expected: 'seat-revocation', completion: outcome });
+  }
+
+  @Post(':id/key-revocation')
+  @RequireRoles('IT_ADMIN')
+  @ApiOperation({ operationId: 'provisioningTaskRevokeKey', summary: 'Complete a license key revocation' })
+  @ApiSuccessResponse(TaskResponseDto, completionResponse)
+  @revocationErrors(
+    EXAMPLES.KEY_DISPOSITION_REQUIRED,
+    EXAMPLES.WITHDRAWAL_REASON_REQUIRED,
+    EXAMPLES.COMPLETION_NOT_ALLOWED,
+  )
+  key(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: TaskIdParamDto,
+    @Body() body: KeyRevocationBodyDto,
+  ) {
+    return this.complete(actor, params.id, { ...body, expected: 'key-revocation', completion: 'KEY_DEACTIVATED' });
+  }
+
+  @Post(':id/internal-revocation')
+  @RequireRoles('IT_ADMIN')
+  @ApiOperation({ operationId: 'provisioningTaskRevokeInternal', summary: 'Complete an internal software revocation' })
+  @ApiSuccessResponse(TaskResponseDto, completionResponse)
+  @revocationErrors()
+  internal(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: TaskIdParamDto,
+    @Body() body: InternalRevocationBodyDto,
+  ) {
+    return this.complete(actor, params.id, {
+      ...body,
+      expected: 'internal-revocation',
+      completion: 'OFF_SYSTEM_REVOKED',
+    });
+  }
+
+  private async complete(
+    actor: AuthenticatedPrincipal,
+    id: string,
+    input: Parameters<RevocationCompletionService['complete']>[2],
   ) {
     try {
-      return { task: toWire(await this.revocations.complete(actor, params.id, body)) };
+      return { task: toWire(await this.revocations.complete(actor, id, input)) };
     } catch (error) {
       throw toProvisioningApiException(error);
     }

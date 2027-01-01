@@ -5,6 +5,7 @@ import { toSaasIssueApiException } from './saas-issue.http-errors';
 import type { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditApi } from '../../audit/public/audit.api';
+import { SaasIssueActingService } from './acting/saas-issue-acting.service';
 import { SaasIssueEvidenceTrail } from './evidence/saas-issue-evidence.service';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -82,10 +83,12 @@ function createHarness() {
   const record = jest.fn<Promise<void>, [DbTx, RecordedAuditEvent]>().mockResolvedValue(undefined);
   const stateChanged = jest.fn().mockResolvedValue(undefined);
 
+  const organizationReads = { businessToday, workDepartmentsOf, itAdminsActingFor } as unknown as OrganizationReadApi;
+  const identity = { findUsableItAdminEmployeeIds } as unknown as IdentityAccessApi;
   const service = new SaasIssueHandlingService(
     runner,
-    { businessToday, workDepartmentsOf, itAdminsActingFor } as unknown as OrganizationReadApi,
-    { findUsableItAdminEmployeeIds } as unknown as IdentityAccessApi,
+    organizationReads,
+    new SaasIssueActingService(organizationReads, identity),
     { reopenUntil: jest.fn().mockResolvedValue('2026-11-09') } as unknown as SaasIssueCalendar,
     { lock, update, insertEntry } as unknown as SaasIssueRepo,
     { grantTaskExists } as unknown as SaasIssueFactsRepo,

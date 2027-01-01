@@ -1,5 +1,7 @@
 import { addDays, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
+import { fiscalYearOf } from '../../../core/fiscal-year';
 import { roundHalfAway } from '../../../core/seat-month-cost';
+import { calendarMonthsIn } from '../../../core/term-limit';
 
 export type PoolLineFlag = 'NO_PRICE' | 'NO_QUANTITY';
 
@@ -42,22 +44,6 @@ export function calendarDays(from: BusinessDate, to: BusinessDate): number {
   if (to <= from) return 0;
 
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
-}
-
-/**
- * Days in `month` during which the purchase period `[startDate, endExclusive)` was paid.
- * Unbounded ends fall to the month boundaries. Pure.
- */
-export function daysPaidOf(
-  startDate: BusinessDate | null,
-  endExclusive: BusinessDate | null,
-  month: BusinessDate,
-): number {
-  const { start, nextStart } = monthBoundsOf(month);
-  const from = startDate !== null && startDate > start ? startDate : start;
-  const until = endExclusive !== null && endExclusive < nextStart ? endExclusive : nextStart;
-
-  return calendarDays(from, until);
 }
 
 /**
@@ -248,6 +234,19 @@ export function isEligiblePoolPeriod(record: {
   );
 }
 
+export function unplacedOfSeat(input: {
+  heldDays: number;
+  chargedDays: number;
+  monthlyMinor: bigint | null;
+  daysInMonth: number;
+}): { minor: bigint; mismatch: boolean } {
+  const remaining = input.heldDays - input.chargedDays;
+  const mismatch = remaining < 0;
+  if (remaining <= 0 || input.monthlyMinor === null) return { minor: 0n, mismatch };
+
+  return { minor: roundHalfAway(BigInt(remaining) * input.monthlyMinor, BigInt(input.daysInMonth)), mismatch };
+}
+
 /**
  * Net shared-pool `unallocated` line of one subscription-month: idle seat cost (0n when price or quantity is missing)
  * plus invoice variances, device-lot purchases and replacement keys. Pure.
@@ -256,6 +255,7 @@ export function unallocatedMinorOf(input: {
   idleCostMinor: bigint | null;
   roleRightMinor: bigint | null;
   emergencySeatMinor?: bigint | null;
+  unplacedMinor?: bigint;
   invoicedMinor?: bigint;
   allocatedMinor?: bigint;
   invoiceVarianceMinor?: bigint;
@@ -267,6 +267,7 @@ export function unallocatedMinorOf(input: {
     (input.idleCostMinor ?? 0n) +
     (input.roleRightMinor ?? 0n) +
     (input.emergencySeatMinor ?? 0n) +
+    (input.unplacedMinor ?? 0n) +
     (input.invoiceVarianceMinor ?? 0n) +
     (input.invoiceVarianceInReviewMinor ?? 0n) +
     (input.deviceLotPurchasesMinor ?? 0n) +
@@ -274,7 +275,21 @@ export function unallocatedMinorOf(input: {
   );
 }
 
-/** Whether cumulative shared-pool spend exceeds the configured reserve strictly (`>`). Null when no reserve is set. */
-export function isPoolOverReserve(totalMinor: bigint, reserveMinor: bigint | null): boolean | null {
-  return reserveMinor === null ? null : totalMinor > reserveMinor;
+export function roleRightForecastMinor(input: {
+  monthlyMinor: bigint | null;
+  lastDay: BusinessDate | null;
+  today: BusinessDate;
+  year: number;
+}): bigint {
+  if (input.monthlyMinor === null || fiscalYearOf(input.today) !== input.year) return 0n;
+  const start = monthBoundsOf(input.today).start;
+  return input.monthlyMinor * BigInt(calendarMonthsIn({ start, lastHeldOn: input.lastDay, year: input.year }));
+}
+export function runningMonthEstimateMinor(
+  lines: readonly { bought: number; heldByDepartments: number; monthlyMinor: bigint | null }[],
+): bigint {
+  return lines.reduce(
+    (total, line) => total + BigInt(Math.max(0, line.bought - line.heldByDepartments)) * (line.monthlyMinor ?? 0n),
+    0n,
+  );
 }

@@ -98,6 +98,18 @@ export const ORG_TEXTS = {
         'The departure of {employeeId:name} was cancelled but {taskCount} revocation tasks are still in progress. Please check with the vendor and close the tasks according to what actually happened.',
     },
   },
+  DEPARTURE_CANCELLED_REOPEN_ACCOUNT: {
+    vi: {
+      title: 'Cần mở lại tài khoản công ty',
+      message:
+        'Việc nghỉ việc của {employeeId:name} đã bị hủy. Tài khoản công ty của người này đã bị khóa trước đó, vui lòng mở lại.',
+    },
+    en: {
+      title: 'Reopen the company account',
+      message:
+        'The departure of {employeeId:name} was cancelled. Their company account was previously locked. Please reopen it.',
+    },
+  },
   TRANSFER_RIGHTS_REVOKING: {
     vi: {
       title: 'Điều chuyển phòng: thu hồi quyền phòng cũ',
@@ -266,18 +278,6 @@ export const ORG_TEXTS = {
       title: 'Key role holder is leaving',
       message:
         '{employeeId:name} holds the role {roleFlag:enum} and leaves on {effectiveOn:date}. Someone needs to take over this role.',
-    },
-  },
-  VENDOR_ADMINS_BELOW_MINIMUM: {
-    vi: {
-      title: 'Gói phần mềm sắp không còn quản trị viên',
-      message:
-        'Người quản trị cuối cùng của gói {planId:name} ({applicationId:name}) tại nhà cung cấp đang nghỉ việc và không còn ai khác quản trị gói này. Vui lòng sắp xếp người quản trị mới.',
-    },
-    en: {
-      title: 'Plan is about to have no vendor admin',
-      message:
-        'The last vendor-side admin of plan {planId:name} ({applicationId:name}) is leaving and nobody else administers it. Please arrange a new admin.',
     },
   },
   IT_ADMIN_HANDOVER_PENDING: {

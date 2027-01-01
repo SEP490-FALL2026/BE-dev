@@ -18,38 +18,23 @@ describe('SharedPoolLineRepo', () => {
     return { repo: new SharedPoolLineRepo(prisma), tx, queryRaw, findManyRuns };
   };
 
-  it('aggregates invoice pool variances and in-review variances by month', async () => {
-    const { repo, tx, queryRaw } = build();
-    queryRaw.mockResolvedValueOnce([
-      { month: '2027-01-01', variance: '250000', variance_in_review: '100000' },
-      { month: '2027-02-01', variance: '-50000', variance_in_review: '0' },
-    ]);
-
-    const rows = await repo.invoiceVariancesByMonth(
-      { organizationId: 'org-1', from: '2027-01-01', until: '2027-04-01' },
-      tx,
-    );
-
-    expect(rows).toEqual([
-      { month: '2027-01-01', varianceMinor: 250_000n, varianceInReviewMinor: 100_000n },
-      { month: '2027-02-01', varianceMinor: -50_000n, varianceInReviewMinor: 0n },
-    ]);
-    const sql = queryRaw.mock.calls[0][0].join(' ');
-    expect(sql).toContain('invoice_pool_variance_resolutions');
-    expect(sql).toContain('FILTER (WHERE NOT (i.pool_variance_in_review AND r.invoice_id IS NULL))');
-    expect(queryRaw.mock.calls[0].slice(1)).toEqual(['org-1', '2027-01-01', '2027-04-01']);
-  });
-
   it('sums invoice pool variances across a range with zero fallback', async () => {
-    const { repo, queryRaw } = build();
+    const { repo, tx, queryRaw } = build();
     queryRaw.mockResolvedValueOnce([{ variance: '200000', variance_in_review: '-30000' }]);
 
     expect(
-      await repo.invoiceVariancesTotals({ organizationId: 'org-1', from: '2027-01-01', until: '2027-04-01' }),
+      await repo.invoiceVariancesTotals({ organizationId: 'org-1', from: '2027-01-01', until: '2027-04-01' }, tx),
     ).toEqual({
       varianceMinor: 200_000n,
       varianceInReviewMinor: -30_000n,
     });
+    const sql = queryRaw.mock.calls[0][0].join(' ');
+    expect(sql).toContain('invoice_pool_variance_resolutions');
+    expect(sql).toContain('FILTER (WHERE NOT (i.pool_variance_in_review AND r.invoice_id IS NULL))');
+    expect(queryRaw.mock.calls[0].slice(1)).toEqual(['org-1', '2027-01-01', '2027-04-01']);
+    await expect(
+      repo.invoiceVariancesTotals({ organizationId: 'org-1', from: '2027-01-01', until: '2027-04-01' }, tx),
+    ).resolves.toEqual({ varianceMinor: 0n, varianceInReviewMinor: 0n });
   });
 
   it('lists distinct subscriptionIds with seat_month_runs for one month or a range', async () => {

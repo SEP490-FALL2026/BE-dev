@@ -156,10 +156,10 @@ export const LICENSING_TEXTS = {
         by: 'audience',
         cases: {
           SUPER_ADMIN:
-            'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày) và ứng dụng chưa có IT Admin phụ trách đang làm việc. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
+            'Nguồn "{source}" của {applicationId:name}[ trong workspace "{workspaceName}"] chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày) và ứng dụng chưa có IT Admin phụ trách đang làm việc. Vui lòng đổi IT Admin phụ trách ứng dụng để người đó nhập báo cáo mới.',
         },
         otherwise:
-          'Nguồn "{source}" của {applicationId:name} chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày), nên chưa thể xác định seat nào không được dùng. Vui lòng nhập báo cáo mới.',
+          'Nguồn "{source}" của {applicationId:name}[ trong workspace "{workspaceName}"] chỉ có dữ liệu đến {coverageTo:date} (cũ {freshnessDays} ngày), nên chưa thể xác định seat nào không được dùng. Vui lòng nhập báo cáo mới.',
       },
     },
     en: {
@@ -168,10 +168,10 @@ export const LICENSING_TEXTS = {
         by: 'audience',
         cases: {
           SUPER_ADMIN:
-            'The source "{source}" for {applicationId:name} only covers data up to {coverageTo:date} ({freshnessDays} days old) and the application has no usable IT Admin in charge. Please change the IT Admin in charge of the application so they import a newer report.',
+            'The source "{source}" for {applicationId:name}[ in workspace "{workspaceName}"] only covers data up to {coverageTo:date} ({freshnessDays} days old) and the application has no usable IT Admin in charge. Please change the IT Admin in charge of the application so they import a newer report.',
         },
         otherwise:
-          'The source "{source}" for {applicationId:name} only covers data up to {coverageTo:date} ({freshnessDays} days old), so unused seats cannot be determined yet. Please import a newer report.',
+          'The source "{source}" for {applicationId:name}[ in workspace "{workspaceName}"] only covers data up to {coverageTo:date} ({freshnessDays} days old), so unused seats cannot be determined yet. Please import a newer report.',
       },
     },
   },

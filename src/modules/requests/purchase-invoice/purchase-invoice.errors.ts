@@ -33,7 +33,8 @@ export type PurchaseInvoiceRefusal =
   | 'SIGNING_CODE_RATE_LIMITED'
   | 'EXCHANGE_CURRENCY_MISMATCH'
   | 'EXCHANGE_RATE_AFTER_ISSUE'
-  | 'EXCHANGE_RATE_NOT_IN_TABLE';
+  | 'EXCHANGE_RATE_NOT_IN_TABLE'
+  | 'UNIT_PRICE_REQUIRED';
 
 export interface PurchaseInvoiceRefusalExtra {
   readonly seatPurchaseIds?: readonly string[];

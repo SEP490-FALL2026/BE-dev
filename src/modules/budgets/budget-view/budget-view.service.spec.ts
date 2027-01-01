@@ -73,6 +73,7 @@ function serviceOver(
       yearFigures: jest.fn().mockResolvedValue({
         idleCostMinor: 0n,
         roleRightMinor: 0n,
+        unplacedMinor: 0n,
         emergencySeatMinor: 0n,
         invoiceVarianceMinor: 0n,
         invoiceVarianceInReviewMinor: 0n,
@@ -82,6 +83,7 @@ function serviceOver(
       }),
     } as unknown as SharedPoolLineFactsService,
     { sharedPoolDeltaOfYear: () => Promise.resolve(0n) } as unknown as BudgetFactsRepo,
+    { ofYear: jest.fn().mockResolvedValue(0n) } as never,
   );
 }
 
@@ -211,6 +213,7 @@ describe('BR-MF4-05 BudgetTableViewService.summary', () => {
         yearFigures: jest.fn().mockResolvedValue({
           idleCostMinor: 0n,
           roleRightMinor: 0n,
+          unplacedMinor: 0n,
           emergencySeatMinor: 0n,
           invoiceVarianceMinor: 0n,
           invoiceVarianceInReviewMinor: 0n,
@@ -220,6 +223,7 @@ describe('BR-MF4-05 BudgetTableViewService.summary', () => {
         }),
       } as unknown as SharedPoolLineFactsService,
       { sharedPoolDeltaOfYear: () => Promise.resolve(0n) } as unknown as BudgetFactsRepo,
+      { ofYear: jest.fn().mockResolvedValue(0n) } as never,
     );
 
     const { totals } = await service.summary(2027);
@@ -338,6 +342,7 @@ describe('BR-MF4-05 BudgetTableViewService.summary', () => {
         yearFigures: jest.fn().mockResolvedValue({
           idleCostMinor: 0n,
           roleRightMinor: 0n,
+          unplacedMinor: 0n,
           emergencySeatMinor: 0n,
           invoiceVarianceMinor: 0n,
           invoiceVarianceInReviewMinor: 0n,
@@ -347,6 +352,7 @@ describe('BR-MF4-05 BudgetTableViewService.summary', () => {
         }),
       } as unknown as SharedPoolLineFactsService,
       { sharedPoolDeltaOfYear: () => Promise.resolve(0n) } as unknown as BudgetFactsRepo,
+      { ofYear: jest.fn().mockResolvedValue(0n) } as never,
     );
 
     const table = await service.table({ year: 2027, page: 1, pageSize: 20 });

@@ -88,4 +88,18 @@ export class NoticeRepo {
     return tx.$executeRaw`
       UPDATE device_registrations SET acknowledged_from = NULL WHERE id = ANY(${ids}::uuid[]) AND acknowledged_from IS NOT NULL`;
   }
+
+  /** Distinct holders of open registrations with collector installed and collection not stopped, sorted by employee id. */
+  async collectedHolderIds(tx: DbTx, organizationId: string): Promise<string[]> {
+    const rows = await tx.$queryRaw<{ holder_employee_id: string }[]>`
+      SELECT DISTINCT holder_employee_id
+        FROM device_registrations
+       WHERE organization_id = ${organizationId}::uuid
+         AND ended_at IS NULL
+         AND collector_installed
+         AND collection_stopped_at IS NULL
+       ORDER BY holder_employee_id`;
+
+    return rows.map((row) => row.holder_employee_id);
+  }
 }

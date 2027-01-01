@@ -119,7 +119,7 @@ function toEvent(row: EventRow): DeadlineEventRecord {
 export class SubscriptionRenewalRepo {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Writes the proposal; null when the period already has a live case (one per period, a STALE one does not count; the unique index decides a race). */
+  /** Writes a proposal. Returns null on a unique conflict, including concurrent proposals for the same period. */
   async insert(tx: DbTx, input: NewRenewal): Promise<RenewalRecord | null> {
     const inserted = await tx.$queryRaw<{ id: string }[]>`
       INSERT INTO subscription_renewals (id, organization_id, subscription_id, notice_basis, notice_base_date, proposed_choice,
@@ -129,7 +129,7 @@ export class SubscriptionRenewalRepo {
               ${input.noticeBasis}::"RenewalNoticeBasis", ${input.noticeBaseDate}::date,
               ${input.proposedChoice}::"RenewalChoice", ${input.proposedQuantity}::int, ${input.proposalNote},
               ${input.seatsNeeded}::int, ${input.proposedByEmployeeId}::uuid, ${input.proposedByAppUserId}::uuid, now())
-      ON CONFLICT (subscription_id, notice_base_date) WHERE state <> 'STALE' DO NOTHING
+      ON CONFLICT DO NOTHING
       RETURNING id`;
     if (inserted.length === 0) return null;
 
@@ -151,14 +151,14 @@ export class SubscriptionRenewalRepo {
   }
 
   /**
-   * Every live case of each of these ids, keyed by subscription id, the earliest period first: one per period (a monthly pack
-   * keeps one row for many months), so one id may map to several. An id with none (or only STALE ones) is absent.
+   * Every case for these subscription ids, keyed by subscription id, the earliest period first: one per period (a monthly pack
+   * keeps one row for many months), so one id may map to several. Subscriptions without a case are absent.
    */
   async ofSubscriptions(subscriptionIds: readonly string[], tx?: DbTx): Promise<Map<string, RenewalRecord[]>> {
     const bySubscription = new Map<string, RenewalRecord[]>();
     if (subscriptionIds.length === 0) return bySubscription;
     const rows = await (tx ?? this.prisma).subscriptionRenewal.findMany({
-      where: { subscriptionId: { in: [...subscriptionIds] }, state: { not: 'STALE' } },
+      where: { subscriptionId: { in: [...subscriptionIds] } },
       orderBy: [{ noticeBaseDate: 'asc' }, { id: 'asc' }],
     });
     for (const row of rows) {
@@ -176,16 +176,6 @@ export class SubscriptionRenewalRepo {
    */
   endingAmong(subscriptionIds: readonly string[], tx?: DbTx): Promise<Set<string>> {
     return endingAmongOf(tx ?? this.prisma, subscriptionIds);
-  }
-
-  /** Closes a proposal that waits as out of date: the period is free for a new one. False when it no longer waits. */
-  async closeStale(tx: DbTx, id: string): Promise<boolean> {
-    const { count } = await tx.subscriptionRenewal.updateMany({
-      where: { id, state: 'PROPOSED' },
-      data: { state: 'STALE' },
-    });
-
-    return count === 1;
   }
 
   async recordDecision(tx: DbTx, id: string, decision: DecisionWrite): Promise<RenewalRecord> {
@@ -209,18 +199,6 @@ export class SubscriptionRenewalRepo {
     });
 
     return toRecord(row);
-  }
-
-  async insertReleased(tx: DbTx, renewalId: string, seats: readonly ReleasedSeat[]): Promise<void> {
-    if (seats.length === 0) return;
-    await tx.subscriptionRenewalReleasedSeat.createMany({
-      data: seats.map((seat) => ({
-        renewalId,
-        assignmentId: seat.assignmentId,
-        rankGroup: seat.rankGroup,
-        position: seat.position,
-      })),
-    });
   }
 
   /** The seats chosen with the decision of the case, in the order of the ranking they were chosen from. */

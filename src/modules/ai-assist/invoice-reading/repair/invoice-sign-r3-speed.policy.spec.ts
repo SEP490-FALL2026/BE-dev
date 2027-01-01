@@ -44,6 +44,18 @@ const groups = Array.from({ length: 2900 }, (_, i) => String(100 + ((i * 37) % 9
 const REFUND = { total: { value: '-66', status: 'VERIFIED' }, signConflict: undefined };
 const CONFLICT = { total: { value: null, status: 'NEEDS_CHECK', reason: 'AMBIGUOUS' }, signConflict: true };
 
+function medianMapMs(raw: InvoiceParsedV2) {
+  const times: number[] = [];
+  let mapped: ReturnType<typeof mapInvoice> | undefined;
+  for (let i = 0; i < 5; i += 1) {
+    const start = performance.now();
+    mapped = mapInvoice(raw, 'en', '2026-12-15', 'PDF_TEXT');
+    times.push(performance.now() - start);
+  }
+  times.sort((a, b) => a - b);
+  return { medianMs: times[2], mapped: mapped! };
+}
+
 describe('invoice INV-90 rule 5 R3 long documents (VD-U1)', () => {
   it.each<[string, string, typeof REFUND | typeof CONFLICT]>([
     ['5900 spaces + x + 60.00', `${' '.repeat(5900)}x ${sixty(5900)}`, CONFLICT],
@@ -61,11 +73,9 @@ describe('invoice INV-90 rule 5 R3 long documents (VD-U1)', () => {
     // VD-T3 chỉ chặn nhờ phép bản quy đổi đã bỏ: giữ đầu vào cũ, không chữ hoàn tiền (GAP R5).
     const raw = refundWith(noise, _label.startsWith('VD-T3') ? '' : 'CREDIT NOTE');
     expect(raw.sourceText.length).toBeGreaterThan(11400);
-    const startedAt = Date.now();
-    const mapped = mapInvoice(raw, 'en', '2026-12-15', 'PDF_TEXT');
-    const elapsed = Date.now() - startedAt;
-    process.stdout.write(`VD-U1 ${_label}: ${elapsed}ms\n`);
-    expect(elapsed).toBeLessThan(1000);
+    const { medianMs, mapped } = medianMapMs(raw);
+    process.stdout.write(`VD-U1 ${_label}: median ${medianMs.toFixed(1)}ms\n`);
+    expect(medianMs).toBeLessThan(1_000);
     expect({ total: mapped.fields.total, signConflict: mapped.signConflict }).toEqual(expected);
   });
 
@@ -79,11 +89,9 @@ describe('invoice INV-90 rule 5 R3 long documents (VD-U1)', () => {
       .concat(['Subtotal (600.00)', 'Tax (6.00)', 'Total (606.00)'])
       .join('\n');
     expect(raw.sourceText.length).toBeGreaterThan(12000);
-    const startedAt = Date.now();
-    const mapped = mapInvoice(raw, 'en', '2026-12-15', 'PDF_TEXT');
-    const elapsed = Date.now() - startedAt;
-    process.stdout.write(`VD-U1 ten wrapped items: ${elapsed}ms\n`);
-    expect(elapsed).toBeLessThan(1000);
+    const { medianMs, mapped } = medianMapMs(raw);
+    process.stdout.write(`VD-U1 ten wrapped items: median ${medianMs.toFixed(1)}ms\n`);
+    expect(medianMs).toBeLessThan(1_000);
     expect(mapped.fields.total).toBeDefined();
   });
 });

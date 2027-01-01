@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import type { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import type { BudgetFactsService } from '../budget/budget-facts.service';
 import type { SeatMonthRepo } from '../seat-month/seat-month.repo';
@@ -25,6 +26,7 @@ function serviceOver({
   withoutCostCenter = 0n,
   pool = 0n,
   cycleCurrency = 'VND',
+  reportingCurrency = 'VND',
   enteredReserve = 0n,
   poolDelta = 0n,
 }: {
@@ -34,6 +36,7 @@ function serviceOver({
   withoutCostCenter?: bigint;
   pool?: bigint;
   cycleCurrency?: string | null;
+  reportingCurrency?: string;
   enteredReserve?: bigint;
   poolDelta?: bigint;
 } = {}) {
@@ -66,6 +69,7 @@ function serviceOver({
     } as unknown as BudgetViewNumbersService,
     {
       formatter: (currency: string) => Promise.resolve((minor: bigint) => ({ amount: minor.toString(), currency })),
+      reportingCurrency: jest.fn().mockResolvedValue(reportingCurrency),
     } as unknown as BudgetFactsService,
     {
       yearTotals: jest.fn().mockResolvedValue({ companyMinor: company, withoutCostCenterMinor: withoutCostCenter }),
@@ -74,6 +78,7 @@ function serviceOver({
       yearFigures: jest.fn().mockResolvedValue({
         idleCostMinor: 0n,
         roleRightMinor: 0n,
+        unplacedMinor: 0n,
         emergencySeatMinor: 0n,
         invoiceVarianceMinor: pool,
         invoiceVarianceInReviewMinor: 0n,
@@ -83,6 +88,7 @@ function serviceOver({
       }),
     } as unknown as SharedPoolLineFactsService,
     { sharedPoolDeltaOfYear: () => Promise.resolve(poolDelta) } as unknown as BudgetFactsRepo,
+    { ofYear: jest.fn().mockResolvedValue(0n) } as never,
   );
 }
 
@@ -150,5 +156,59 @@ describe('effective reserve in the budget summary', () => {
     expect(before.sharedPoolOverReserve).toBe(true);
     expect(after.sharedPoolOverReserve).toBe(false);
     expect(after.sharedPoolReserve).toEqual({ amount: '230000000', currency: 'VND' });
+  });
+});
+
+describe('BudgetTableViewService softwareSpendSplitOf (KPI-1)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('uses facts.reportingCurrency() when the year has no budget cycle', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    const usdSplit = await serviceOver({
+      rows: [row('department-a', 'USD')],
+      spent: [5_000_000n],
+      cycleCurrency: null,
+      reportingCurrency: 'USD',
+    }).softwareSpendSplitOf(2026);
+    expect(usdSplit).toEqual({ departmentMinor: 5_000_000n, withoutCostCenterMinor: 0n, poolMinor: 0n });
+    expect(warnSpy).not.toHaveBeenCalled();
+
+    const vndMismatch = await serviceOver({
+      rows: [row('department-a', 'VND')],
+      spent: [5_000_000n],
+      cycleCurrency: null,
+      reportingCurrency: 'USD',
+    }).softwareSpendSplitOf(2026);
+    expect(vndMismatch).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('expected USD'));
+  });
+
+  it('returns null and logs warn when a year with a VND cycle has a USD row', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    const split = await serviceOver({
+      rows: [row('department-a', 'USD')],
+      spent: [100_000n],
+      cycleCurrency: 'VND',
+    }).softwareSpendSplitOf(2026);
+
+    expect(split).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('non-reporting'));
+  });
+
+  it('returns null and logs warn when a year has both VND and USD rows', async () => {
+    const warnSpy = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+
+    const split = await serviceOver({
+      rows: [row('department-a', 'VND'), row('department-b', 'USD')],
+      spent: [200_000n, 100_000n],
+      cycleCurrency: 'VND',
+    }).softwareSpendSplitOf(2026);
+
+    expect(split).toBeNull();
+    expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('mixed'));
   });
 });

@@ -40,9 +40,10 @@ import { InvoiceReadingRepo, type InvoiceReadingRecord } from '../invocation/inv
 import { ProviderModeService } from '../invocation/provider-mode.service';
 import { InvoiceReadingInvocationService } from './invoice-reading-invocation.service';
 import { InvoiceSourceUnavailable } from './invoice-reading.errors';
-import { subscriptionOf } from './invoice-reading.types';
+import { signConflictOf, subscriptionOf } from './invoice-reading.types';
 import { emptyInvoice, mapInvoice, spanToValue, type MappedInvoice } from './invoice-span.policy';
 import { printsEnglishMoney } from './repair/invoice-repair.policy';
+import { sellerNameField } from './seller-name/invoice-seller-name.policy';
 
 const EN_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?(?!\d|[.,]\d)/u;
 const VI_THOUSANDS = /(?<![\d.,])[1-9]\d{0,2}(?:\.\d{3})+(?:,\d+)?(?!\d|[.,]\d)/u;
@@ -56,7 +57,7 @@ export function invoiceLocale(parsed: InvoiceParsedV2 | null): InvoiceExtraction
   return currency.status === 'VERIFIED' && currency.value !== 'VND' ? 'en' : 'vi';
 }
 
-type MoneyCell = { status: string; value: string | null } | undefined;
+type MoneyCell = { status: string; value: string | null; reason?: string } | undefined;
 
 function verifiedMoneyMatches(first: MoneyCell, second: MoneyCell): boolean {
   if (first?.status !== 'VERIFIED' || first.value === null) return true;
@@ -68,10 +69,8 @@ function verifiedFieldCompatible(first: MoneyCell, second: MoneyCell): boolean {
   return first.value === second.value;
 }
 
-export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice): boolean {
-  if (!verifiedFieldCompatible(first.fields.issuedOn, second.fields.issuedOn)) return false;
-  if (!verifiedFieldCompatible(first.fields.vendorInvoiceNumber, second.fields.vendorInvoiceNumber)) return false;
-  const pairs: Array<[MoneyCell, MoneyCell]> = [
+function moneyPairsOf(first: MappedInvoice, second: MappedInvoice): Array<[MoneyCell, MoneyCell]> {
+  return [
     [first.fields.subtotal, second.fields.subtotal],
     [first.fields.taxTotal, second.fields.taxTotal],
     [first.fields.total, second.fields.total],
@@ -81,7 +80,62 @@ export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice)
     ]),
     ...(first.taxLines ?? []).map((tax, i): [MoneyCell, MoneyCell] => [tax.amount, second.taxLines?.[i]?.amount]),
   ];
-  return pairs.every(([a, b]) => verifiedMoneyMatches(a, b));
+}
+
+function hasNegativeMoney(invoice: MappedInvoice): boolean {
+  const cells: MoneyCell[] = [
+    invoice.fields.subtotal,
+    invoice.fields.taxTotal,
+    invoice.fields.total,
+    ...invoice.lines.flatMap((line) => [line.unitPrice, line.amount]),
+    ...(invoice.taxLines ?? []).map((tax) => tax.amount),
+  ];
+  return cells.some((cell) => cell != null && cell.value !== null && new Prisma.Decimal(cell.value).lessThan(0));
+}
+
+/** Lượt hai gỡ được nghi ngờ dấu khi có ít nhất một ô tiền âm và điền được mọi ô lượt một bỏ trống vì AMBIGUOUS. */
+function settlesSignConflict(first: MappedInvoice, second: MappedInvoice): boolean {
+  if (!hasNegativeMoney(second)) return false;
+  return moneyPairsOf(first, second).every(
+    ([a, b]) => a == null || a.value !== null || a.reason !== 'AMBIGUOUS' || (b != null && b.value !== null),
+  );
+}
+
+export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice): boolean {
+  if (!verifiedFieldCompatible(first.fields.issuedOn, second.fields.issuedOn)) return false;
+  if (!verifiedFieldCompatible(first.fields.vendorInvoiceNumber, second.fields.vendorInvoiceNumber)) return false;
+  return moneyPairsOf(first, second).every(([a, b]) => verifiedMoneyMatches(a, b));
+}
+
+/** Lượt được chọn không có tên hãng chắc chắn thì lấy tên đã chắc chắn của lượt kia, khi hai lượt cùng nguồn chữ (D01-1, D01-5). */
+function withVerifiedSellerName(chosen: InvoiceCallResult, other: InvoiceCallResult): InvoiceCallResult {
+  const name = other.fields?.fields.sellerName;
+  if (!chosen.fields || chosen.textSource !== other.textSource || name?.status !== 'VERIFIED') return chosen;
+  if (chosen.fields.fields.sellerName?.status === 'VERIFIED') return chosen;
+  return { ...chosen, fields: { ...chosen.fields, fields: { ...chosen.fields.fields, sellerName: name } } };
+}
+
+function chooseSecondPassResult(
+  first: InvoiceExtractionResponseV2,
+  firstResult: InvoiceCallResult,
+  secondResult: InvoiceCallResult,
+  businessDate: BusinessDate,
+  document: InvoiceCallSource['document'],
+): InvoiceCallResult {
+  if (!firstResult.fields || !secondResult.fields) return firstResult;
+  const firstInEnglish = completedReading(first, 'en', businessDate, document);
+  if (
+    firstInEnglish.fields &&
+    signConflictOf(firstInEnglish) &&
+    !signConflictOf(secondResult) &&
+    !settlesSignConflict(firstInEnglish.fields, secondResult.fields)
+  ) {
+    return withVerifiedSellerName(firstInEnglish, secondResult);
+  }
+  if (!canPreferSecondPass(firstResult.fields, secondResult.fields)) {
+    return withVerifiedSellerName(firstResult, secondResult);
+  }
+  return withVerifiedSellerName(secondResult, firstResult);
 }
 
 function failure(code: string, state: 'FAILED' | 'NOT_READABLE' = 'FAILED'): InvoiceCallResult {
@@ -116,10 +170,14 @@ function completedReading(
 ): InvoiceCallResult {
   const textSource: InvoiceTextSource = response.textSource === 'OCR' ? 'OCR' : 'PDF_TEXT';
   const parsed = response.parseStatus === 'OK' ? response.parsed : null;
+  const fields = parsed ? mapInvoice(parsed, locale, businessDate, textSource) : emptyInvoice();
+  if (parsed) {
+    fields.fields.sellerName = sellerNameField(parsed.header.sellerName, parsed.sourceText, textSource);
+  }
   return {
     state: 'COMPLETED',
     textSource,
-    fields: parsed ? mapInvoice(parsed, locale, businessDate, textSource) : emptyInvoice(),
+    fields,
     outcome: {
       status: parsed ? 'COMPLETED' : 'NO_VALID_OUTPUT',
       errorCode: parsed ? null : 'AI.OUTPUT_INVALID',
@@ -316,6 +374,7 @@ export class InvoiceReadingRunService {
           stop,
           providerMode: row.providerMode,
           businessDate,
+          first,
           firstResult,
           breaker,
           permit,
@@ -339,19 +398,18 @@ export class InvoiceReadingRunService {
     stop: AbortSignal;
     providerMode: InvoiceReadingRecord['providerMode'];
     businessDate: BusinessDate;
+    first: InvoiceExtractionResponseV2;
     firstResult: InvoiceCallResult;
     breaker: ProviderBreaker | undefined;
     permit: BreakerGrantedPermit;
   }): Promise<InvoiceCallResult> {
-    const { client, input, signal, stop, providerMode, businessDate, firstResult, breaker, permit } = ctx;
+    const { client, input, signal, stop, providerMode, businessDate, first, firstResult, breaker, permit } = ctx;
     try {
       const second = await readInvoiceForDocument(client, { ...input, locale: 'en' }, signal);
       if (providerMode === 'MODEL') breaker?.recordSuccess(permit);
       if (second.parseStatus !== 'OK' || second.parsed === null || !firstResult.fields) return firstResult;
       const secondResult = completedReading(second, 'en', businessDate, input.document);
-      return secondResult.fields && canPreferSecondPass(firstResult.fields, secondResult.fields)
-        ? secondResult
-        : firstResult;
+      return chooseSecondPassResult(first, firstResult, secondResult, businessDate, input.document);
     } catch (error) {
       if (!stop.aborted && providerMode === 'MODEL') breaker?.recordCallError(error, Date.now(), permit);
       return firstResult;

@@ -95,6 +95,9 @@ const periodSchema = z.strictObject({
       sharedPoolLines: z
         .strictObject({
           idleCost: moneyView,
+          roleRight: moneyView.nullable(),
+          unplaced: moneyView.nullable(),
+          emergencySeat: moneyView.nullable(),
           invoiceVariance: moneyView,
           invoiceVarianceInReview: moneyView,
           deviceLotPurchases: moneyView,
@@ -106,7 +109,7 @@ const periodSchema = z.strictObject({
         .nullable()
         .meta({
           description:
-            'Snapshot breakdown of the shared-pool line into idle seat cost, confirmed variances, variances in review, device-lot purchases, and replacement keys; null when not recorded.',
+            'Snapshot breakdown of the shared-pool line. Role-right, unplaced and emergency seat costs are null for earlier snapshots.',
         }),
       annualCeiling: moneyView.nullable(),
     })

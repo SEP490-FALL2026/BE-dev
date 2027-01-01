@@ -18,25 +18,26 @@ operating-parameters, personnel, requests ([module-graph](../../../docs/generate
   - `OrganizationReadApi` ([public/organization-read.api.ts](public/organization-read.api.ts)), 38 phương thức đọc:
     - Chung: `businessToday` — hôm nay theo múi giờ của tổ chức; `getOrganization`, `getOrganizationShared` (`FOR SHARE`),
       `getCompanyEmailDomains`, `countUnmarkedChangesAsOf` (cho `ops:inspect`).
-    - Phòng ban: `getDepartmentBrief(s)`, `getActiveDepartmentIds`, `lockDepartmentShared`, `lockDepartmentForEntry`, `getDepartmentMemberIds`,
+    - Phòng ban: `getDepartmentBrief(s)`, `getActiveDepartmentIds`, `lockDepartmentShared`, `getDepartmentMemberIds`,
       `getMemberIdsOfDepartments` (thành viên của nhiều phòng trong một câu lệnh),
       `getDepartmentHeads`, `getHeadedDepartment(…, tx?)`, `isDepartmentHead(…, tx?)`, `departmentsWithoutHead`; IT Admin phụ trách và
-      phạm vi làm việc: `getItAdminInCharge`, `getItAdminInChargeOfDepartment`, `getItAdminScope` (phạm vi đọc),
-      `getItAdminActingScope` (phạm vi hành động, không có hàng chung), `getDepartmentIdsInChargeOf`, `itAdminsActingFor`,
+      phạm vi làm việc: `getItAdminInCharge`, `getItAdminScope` (phạm vi đọc),
+      `getItAdminActingScope` (phạm vi hành động, không có hàng chung), `itAdminsActingFor`,
       `itAdminsActingForUnplacedWork`, `findActiveUnplacedWorkIdsForDesignee`, `listActiveUnplacedWorkDesignations`,
       `getActiveDepartmentsForItCoverage`, `workDepartmentsOf`, `getEmployeeIdsOfWorkDepartments`.
     - Nhân viên: `getEmployee`, `getEmployeeByCode`, `getEmployeesByCodes`, `getEmployeesByWorkEmails` (theo email công việc đã chuẩn hóa, gồm
       người đã nghỉ; chỉ mã NV + email, không họ tên — usage nhà cung cấp khớp danh tính), `getEmployees`, `getEmployeePlacement`,
       `getEmployeeProfile`, `searchActiveEmployees`, `lockEmployeeForShare`, `isWorkEmailTaken`, `lookupForEmployeeImport`,
       `lockForEmployeeImport` (`FOR SHARE` trên phòng ban), `getProfileNotices`, `getOnboardingFacts`.
-    - Cost Center: `getCostCentersByCodes`, `costCentersByIds`, `lockCostCentersShared`, `getOwningUnits`,
+    - Cost Center: `costCentersByIds`, `lockCostCentersShared`, `getOwningUnits`,
       `requireUnitCostCenter` (kiểm thuần, không chạm CSDL).
-  - `OrganizationApi` ([public/organization.api.ts](public/organization.api.ts)), 9 phương thức ghi, khóa ghi và bộ đọc "đang dùng":
-    - Ghi: `createOrganization`, `createDepartment`, `createUnitCostCenter`,
-      `createEmployeeWithPlacement` (cách duy nhất tạo nhân viên), `updateEmployeeOfficialFields`, `emitChange` (báo thay đổi),
+  - `OrganizationApi` ([public/organization.api.ts](public/organization.api.ts)), ghi và khóa ghi:
+    - Ghi: `createOrganization`, `createDepartment`,
+      `createEmployeeWithPlacement` (cách duy nhất tạo nhân viên), `updateEmployeeOfficialFields`,
+      `cancelScheduledFirstPlacement`, `restoreFirstPlacement`,
       `endUnplacedWorkDesignations` (đóng chỉ định việc chưa xếp phòng khi việc gốc kết thúc, `WORK_CLOSED`).
     - Khóa ghi: `lockEmployeeForUpdate` (`FOR UPDATE`).
-    - Đang dùng: `getDepartmentUse`, `getCostCenterUse` (hỏi các extension point bên dưới).
+  - `DepartmentUseService` đọc công việc đang mở của phòng ban và Cost Center qua các extension point bên dưới.
 - `OrganizationHistoryApi` ([public/organization-history.api.ts](public/organization-history.api.ts)): ghi lịch sử cho
   personnel và licensing (ADR-0017) — `lockDepartments`, `scheduleStructureChange`, `scheduleHeadHandover`, …
 - `LocalDemoPlacementApi` (`public/local-demo-placement.api.ts`) — `backdateFirstPlacement` qua `OrganizationLocalSeedFacadeModule`, **chỉ đồ thị lệnh seed** (lùi một ngày placement duy nhất, bắt đầu hôm nay, của một người dataset; từ chối mọi trường hợp khác; SQL ở `employee/first-placement-correction/employee-placement-start.repo.ts`).

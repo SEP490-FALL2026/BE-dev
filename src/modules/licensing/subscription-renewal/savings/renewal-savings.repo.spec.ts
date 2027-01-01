@@ -1,4 +1,3 @@
-import type { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { RenewalSavingsRepo } from './renewal-savings.repo';
 
@@ -19,7 +18,6 @@ describe('RenewalSavingsRepo', () => {
   };
 
   const build = () => {
-    const findFirst = jest.fn().mockResolvedValue(row);
     const updateMany = jest.fn().mockResolvedValue({ count: 1 });
     const queryRaw = jest.fn().mockResolvedValue([
       {
@@ -37,16 +35,14 @@ describe('RenewalSavingsRepo', () => {
         realised_savings_invoice_id: null,
       },
     ]);
-    const prisma = { subscriptionRenewal: { findFirst, updateMany }, $queryRaw: queryRaw } as unknown as PrismaService;
-    const tx = { subscriptionRenewal: { findFirst, updateMany }, $queryRaw: queryRaw } as unknown as DbTx;
+    const tx = { subscriptionRenewal: { updateMany }, $queryRaw: queryRaw } as unknown as DbTx;
 
-    return { repo: new RenewalSavingsRepo(prisma), tx, findFirst, updateMany, queryRaw };
+    return { repo: new RenewalSavingsRepo(), tx, updateMany, queryRaw };
   };
 
-  it('finds and locks the renewal whose next_subscription_id matches', async () => {
+  it('locks the renewal whose next_subscription_id matches', async () => {
     const { repo, tx, queryRaw } = build();
 
-    expect(await repo.findByNextSubscriptionId('sub-new', tx)).toEqual(row);
     expect(await repo.lockByNextSubscriptionId(tx, 'sub-new')).toEqual(row);
 
     queryRaw.mockResolvedValueOnce([]);

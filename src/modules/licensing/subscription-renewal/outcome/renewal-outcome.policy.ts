@@ -1,5 +1,6 @@
+import type { BusinessDate } from '../../../../core/business-date';
 import type { RenewalProblem } from '../subscription-renewal.errors';
-import type { RenewalChoice, RenewalOutcomeKind } from '../subscription-renewal.types';
+import type { HeldSeat, RenewalChoice, RenewalOutcomeKind } from '../subscription-renewal.types';
 
 export const RENEWAL_EVIDENCE_SPEC = {
   field: 'evidenceDocumentIds',
@@ -57,4 +58,18 @@ export function validateOutcomeLineQuantities(
   }
 
   return mismatches.length > 0 ? mismatches : null;
+}
+
+/** Automatic renewal can leave a right on its old period while the only remaining work is revoking it. */
+export function groupRenewalSeats(seats: readonly HeldSeat[], startDate: BusinessDate, leaveRevoking: boolean) {
+  const carry: HeldSeat[] = [];
+  const left: HeldSeat[] = [];
+  for (const seat of seats) {
+    if (leaveRevoking && seat.openTaskKinds.revoking && !seat.openTaskKinds.other && seat.validFrom < startDate) {
+      left.push(seat);
+    } else {
+      carry.push(seat);
+    }
+  }
+  return { carry, left };
 }

@@ -49,6 +49,7 @@ import { MyDevicesController } from './my-devices/my-devices.controller';
 import { MyDevicesRepo } from './my-devices/my-devices.repo';
 import { MyDevicesService } from './my-devices/my-devices.service';
 import { NoticeController } from './notice/notice.controller';
+import { NoticePublicationNotifier } from './notice/notice-publication-notifier.service';
 import { NoticeRepo } from './notice/notice.repo';
 import { NoticeService } from './notice/notice.service';
 import { DevicesApi } from './public/devices.api';
@@ -116,6 +117,7 @@ import { StopRequestSweepService } from './stop-request/stop-request-sweep.servi
   ],
   providers: [
     NoticeRepo,
+    NoticePublicationNotifier,
     NoticeService,
     RegistryRepo,
     RegistryQueryRepo,

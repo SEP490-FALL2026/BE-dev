@@ -25,6 +25,7 @@ import type {
   ExistingAssignment,
   NewBaselineAssignment,
   SeatHolder,
+  SeatHolding,
   SystemActor,
 } from '../public/licensing.types';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
@@ -75,11 +76,7 @@ export class AssignmentService {
   }
 
   /** The seats of these subscriptions held as of `day`, by plan and holder (the person, or who answers for a service account), in one statement. */
-  countHoldingByHolder(
-    ids: readonly string[],
-    day: BusinessDate,
-    tx?: DbTx,
-  ): Promise<{ subscriptionId: string; planId: string; employeeId: string; seats: number }[]> {
+  countHoldingByHolder(ids: readonly string[], day: BusinessDate, tx?: DbTx): Promise<SeatHolding[]> {
     return this.repo.countHoldingByHolder(ids, day, tx);
   }
 
@@ -331,11 +328,6 @@ export class AssignmentService {
     return record;
   }
 
-  /** Reads a single assignment record by ID within an optional transaction. */
-  findRecord(id: string, tx?: DbTx): Promise<AssignmentRecord | null> {
-    return this.repo.find(id, tx);
-  }
-
   /**
    * Closes the assignment of a grant that failed for good: it becomes a failed assignment, the seat is free again on every day,
    * and the row stays as what was decided. Done in the caller transaction, under the lock of the subscription. Throws
@@ -379,6 +371,10 @@ export class AssignmentService {
   }
 
   /** Carries these seats of a subscription to its next period from the first day of it, and ends them that day (the renewal recorded); returns how many. */
+  endUncarriedOn(tx: DbTx, assignmentIds: readonly string[], day: BusinessDate): Promise<void> {
+    return this.carrying.endUncarriedOn(tx, assignmentIds, day);
+  }
+
   carry(
     tx: DbTx,
     input: {
@@ -412,7 +408,14 @@ export class AssignmentService {
     const [next] = await this.periods.getPeriods([period.renewedById], tx);
     const startDate = nextPeriodStart(next, input.today);
     const carried = seatsToCarry(
-      [{ validFrom: seat.effectiveFrom, validUntil: seat.validUntil, expectedEndDate: seat.expectedEndDate }],
+      [
+        {
+          validFrom: seat.effectiveFrom,
+          validUntil: seat.validUntil,
+          expectedEndDate: seat.expectedEndDate,
+          grantedOn: seat.grantedOn,
+        },
+      ],
       startDate ?? seat.effectiveFrom,
     );
     if (startDate === null || next === undefined || carried.length === 0) return;

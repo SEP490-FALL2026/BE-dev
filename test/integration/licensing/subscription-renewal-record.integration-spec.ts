@@ -133,9 +133,8 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
     expect(h.codeOf(wrong)).toBe('SUBSCRIPTION_RENEWAL.QUANTITY_NOT_SEATS_NEEDED');
     expect(detailsOf(wrong)).toMatchObject({ seatsNeeded: 2, target: 2, quantity: 5 });
 
-    const cancel = await record({
+    const cancel = await h.cancel({
       subscriptionId,
-      choice: 'CANCEL',
       outcome: 'AS_DECIDED',
       closure: { dataExported: true, adminsTransferred: true },
     });
@@ -211,7 +210,7 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
       const { subscriptionId } = await h.termWithSeats(unit, 20, { quantity: 10, ...year() });
       const before = await h.count('subscriptions');
 
-      const refused = await record({ subscriptionId, choice: 'CANCEL', ...outcome });
+      const refused = await h.cancel({ subscriptionId, ...outcome, evidenceDocumentIds: [await h.renewalEvidence()] });
 
       expect(refused.status).toBe(422);
       expect(h.codeOf(refused)).toBe('SUBSCRIPTION_RENEWAL.NEXT_PERIOD_REQUIRED');
@@ -228,11 +227,11 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
     const unit = await h.unit(0);
     const { subscriptionId } = await h.termWithSeats(unit, 20, { quantity: 10, ...year() });
 
-    const response = await record({
+    const response = await h.cancel({
       subscriptionId,
-      choice: 'CANCEL',
       outcome: 'VENDOR_REFUSED',
       outcomeNote: 'The vendor renewed it on its own.',
+      evidenceDocumentIds: [await h.renewalEvidence()],
       nextPeriod: nextYear(10),
     });
 
@@ -697,9 +696,8 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
         [subscriptionId],
       );
 
-    const written = await record({
+    const written = await h.cancel({
       subscriptionId,
-      choice: 'CANCEL',
       outcome: 'AS_DECIDED',
       closure: { dataExported: true, adminsTransferred: true },
     });
@@ -711,7 +709,7 @@ describe('the one-write renewal at the point of adjustment (integration, real Po
       expect(detailsOf(answer)).toEqual({ renewalId: legacy });
     }
     expect((await cases()).rows[0].n).toBe(1);
-    // The company still ends it: the sweep and the pool read the same set as before, and the IT Admin closes the case on its own route.
+    // The sweep and the pool still treat the subscription as ending.
     const repo = h.ctx.app.get(SubscriptionRenewalRepo, { strict: false });
     expect((await repo.endingAmong([subscriptionId])).has(subscriptionId)).toBe(true);
   });

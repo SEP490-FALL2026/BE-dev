@@ -25,7 +25,18 @@ const OFFERED_APPLICATION: Prisma.ApplicationWhereInput = {
  * A plan a person may ask for: bound to an account, or of a kind that has no binding. A plan bound to a machine (by a key, or bundled with it)
  * is not asked for: the IT Admin gives the machine its software, and the key goes on the machine, never to a person.
  */
-const REQUESTABLE_PLAN: Prisma.PlanWhereInput = { OR: [{ keyBinding: null }, { keyBinding: 'ACCOUNT' }] };
+const REQUESTABLE_PLAN: Prisma.PlanWhereInput = {
+  AND: [
+    { OR: [{ keyBinding: null }, { keyBinding: 'ACCOUNT' }] },
+    {
+      OR: [
+        { provisioningType: { not: 'K1' } },
+        { referenceCommitmentMonths: null },
+        { referenceCommitmentMonths: { not: 12 } },
+      ],
+    },
+  ],
+};
 
 const APPLICATION_ROW = {
   id: true,

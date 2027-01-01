@@ -3,7 +3,6 @@ import {
   leaverAccessAlert,
   leaverKeepsAccess,
   recipientsOf,
-  usableOrNull,
   type LicensingAlert,
 } from './licensing-alerts.policy';
 
@@ -16,12 +15,6 @@ describe('who an alert of a right goes to (US-12-15)', () => {
   it('tells each person once and nobody in the place of a role nobody holds', () => {
     expect(recipientsOf([E, null, undefined, E, P, ''])).toEqual([E, P]);
     expect(recipientsOf([null, null])).toEqual([]);
-  });
-
-  it('keeps an IT Admin only while they can act as one: a role that was taken away is told nothing', () => {
-    expect(usableOrNull(E, new Set([E]))).toBe(E);
-    expect(usableOrNull(E, new Set([P]))).toBeNull();
-    expect(usableOrNull(null, new Set([E]))).toBeNull();
   });
 });
 

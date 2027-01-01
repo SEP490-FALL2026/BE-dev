@@ -93,6 +93,30 @@ export const OPS_TEXTS = {
       },
     },
   },
+  SAAS_ISSUE_MESSAGE_ADDED: {
+    vi: {
+      title: 'Phiếu báo lỗi có lời nhắn mới',
+      message: {
+        by: 'authorRole',
+        cases: {
+          REPORTER: 'Người báo vừa nhắn trong phiếu {issueCode}. Mở phiếu để đọc.',
+          IT_ADMIN: 'IT Admin vừa nhắn trong phiếu {issueCode}. Mở phiếu để đọc.',
+        },
+        otherwise: 'Có lời nhắn mới trong phiếu {issueCode}. Mở phiếu để đọc.',
+      },
+    },
+    en: {
+      title: 'New message on an issue report',
+      message: {
+        by: 'authorRole',
+        cases: {
+          REPORTER: 'The reporter wrote on issue report {issueCode}. Open it to read.',
+          IT_ADMIN: 'The IT Admin wrote on issue report {issueCode}. Open it to read.',
+        },
+        otherwise: 'There is a new message on issue report {issueCode}. Open it to read.',
+      },
+    },
+  },
   // `applicationId` is null when the case has no application; the sentence then says "software" alone.
   OUT_OF_PROCESS_CASE_REPORTED: {
     vi: {
@@ -137,6 +161,18 @@ export const OPS_TEXTS = {
       title: 'Collection stop request overdue',
       message:
         'The collection stop request of {holderEmployeeId:name} passed its due date {dueOn:date} without being handled.',
+    },
+  },
+  COLLECTOR_DATA_CORRECTED: {
+    vi: {
+      title: 'Số liệu sử dụng AI trên máy đã được xóa',
+      message:
+        'IT Admin đã xóa số liệu {tool:enum} từ ngày {from:date} đến {to:date}. Lý do: {reason}. Số liệu có thể có trở lại nếu máy gửi lại dữ liệu.',
+    },
+    en: {
+      title: 'AI usage data cleared',
+      message:
+        'An IT Admin deleted {tool:enum} usage data from {from:date} to {to:date}. Reason: {reason}. Numbers may appear again if the device resends them.',
     },
   },
   DEPARTMENT_IT_SUBSTITUTE_APPOINTED: {
@@ -229,6 +265,44 @@ export const OPS_TEXTS = {
       title: 'Vendor account discrepancy about an IT Admin',
       message:
         'A new vendor account discrepancy concerns IT Admin {employeeId:person}[ for application {applicationId:name}]. Please review the discrepancy list.',
+    },
+  },
+  MONITORING_NOTICE_PUBLISHED: {
+    vi: {
+      title: {
+        by: 'requiresReacknowledgement',
+        cases: {
+          true: 'Thông báo theo dõi có bản mới',
+          false: 'Thông báo theo dõi đã cập nhật nội dung',
+        },
+        otherwise: 'Thông báo theo dõi có bản mới',
+      },
+      message: {
+        by: 'requiresReacknowledgement',
+        cases: {
+          true: 'Thông báo theo dõi có bản mới (số {versionNumber}). Bạn cần xác nhận; số liệu từ máy chưa được nhận cho tới khi bạn xác nhận.',
+          false: 'Thông báo theo dõi đã cập nhật nội dung (số {versionNumber}). Bạn không phải làm gì thêm.',
+        },
+        otherwise: 'Thông báo theo dõi có bản mới (số {versionNumber}).',
+      },
+    },
+    en: {
+      title: {
+        by: 'requiresReacknowledgement',
+        cases: {
+          true: 'New monitoring notice',
+          false: 'Monitoring notice updated',
+        },
+        otherwise: 'New monitoring notice',
+      },
+      message: {
+        by: 'requiresReacknowledgement',
+        cases: {
+          true: 'A new monitoring notice (version {versionNumber}) is in force. You need to acknowledge it; data from your device will not be accepted until you do.',
+          false: 'The monitoring notice was updated (version {versionNumber}). You do not need to do anything.',
+        },
+        otherwise: 'A new monitoring notice (version {versionNumber}) is in force.',
+      },
     },
   },
 } satisfies Partial<Record<InAppNotificationCode, NotificationTexts>>;

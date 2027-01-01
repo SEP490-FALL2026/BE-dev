@@ -17,7 +17,6 @@ import { LicenseLotAlreadyInvoicedError, LicenseLotReservedForRequestError } fro
 import {
   LicenseLotApplicationRetiredError,
   LicenseLotContractReasonRequiredError,
-  LicenseLotKeysExceedLicensesError,
   LicenseLotMismatchError,
   LicenseLotNotFoundError,
   LicenseLotNotResponsibleError,
@@ -25,6 +24,7 @@ import {
   LicenseLotPlanNotK4Error,
   LicenseLotPriceLockedError,
   LicenseLotPurposeNotAvailableError,
+  LicenseLotRequestNotAllowedError,
   LicenseLotRequestRequiredError,
   LicenseLotRequestTakenError,
   LicenseLotResponsibleNotItAdminError,
@@ -84,14 +84,11 @@ export function toLicenseLotApiException(error: unknown): unknown {
   if (error instanceof LicenseLotRequestRequiredError) {
     return refuse(UNPROCESSABLE, 'LICENSE_LOT.REQUEST_REQUIRED', error.message);
   }
+  if (error instanceof LicenseLotRequestNotAllowedError) {
+    return refuse(UNPROCESSABLE, 'LICENSE_LOT.REQUEST_NOT_ALLOWED', error.message);
+  }
   if (error instanceof LicenseLotResponsibleNotItAdminError) {
     return refuse(UNPROCESSABLE, 'LICENSE_LOT.RESPONSIBLE_NOT_IT_ADMIN', error.message);
-  }
-  if (error instanceof LicenseLotKeysExceedLicensesError) {
-    return refuse(UNPROCESSABLE, 'LICENSE_LOT.KEYS_EXCEED_LICENSES', error.message, {
-      licenseCount: error.licenseCount,
-      keysNotWithdrawn: error.keysNotWithdrawn,
-    });
   }
   if (error instanceof LicenseLotMismatchError) return ofMismatch(error);
   if (error instanceof WorkspaceRequiredError) {
@@ -139,10 +136,10 @@ export const LICENSE_LOT_ERROR_EXAMPLES = {
   PLAN_NOT_K4: example(new LicenseLotPlanNotK4Error()),
   PURPOSE_NOT_AVAILABLE: example(new LicenseLotPurposeNotAvailableError()),
   REQUEST_REQUIRED: example(new LicenseLotRequestRequiredError()),
+  REQUEST_NOT_ALLOWED: example(new LicenseLotRequestNotAllowedError()),
   WORKSPACE_REQUIRED: example(new WorkspaceRequiredError(['<workspace-id>', '<other-workspace-id>'])),
   WORKSPACE_VENDOR_MISMATCH: example(new WorkspaceVendorMismatchError()),
   RESPONSIBLE_NOT_IT_ADMIN: example(new LicenseLotResponsibleNotItAdminError()),
-  KEYS_EXCEED_LICENSES: example(new LicenseLotKeysExceedLicensesError(3, 3)),
   PRICE_NOT_VND: example(new LicenseLotPriceNotVndError('USD')),
   APPLICATION_RETIRED: example(new LicenseLotApplicationRetiredError()),
   VENDOR_ADMINS_REQUIRED: example(new LicenseLotVendorAdminsRequiredError('<plan-id>', 1, 2)),

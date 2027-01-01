@@ -51,7 +51,8 @@ export type RenewableProblem =
   /** The grant it was made for is not done. */
   | 'GRANT_NOT_COMPLETED'
   /** Its revocation is under way: a renewal would end the record the revocation has to end. */
-  | 'REVOCATION_PENDING';
+  | 'REVOCATION_PENDING'
+  | 'ROLE_RIGHT_ENDED';
 
 /** The first reason the right cannot be renewed, or null when it can. */
 export function checkRenewable(facts: {

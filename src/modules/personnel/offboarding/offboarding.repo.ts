@@ -91,6 +91,25 @@ export interface NewOffboarding {
 export class OffboardingRepo {
   constructor(private readonly prisma: PrismaService) {}
 
+  async openDepartureRevocationDueOf(employeeIds: readonly string[], tx?: DbTx): Promise<Map<string, BusinessDate>> {
+    if (employeeIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).offboardingCase.findMany({
+      where: {
+        employeeId: { in: [...employeeIds] },
+        closedAt: null,
+        state: { not: 'CANCELLED' },
+        revocationDueOn: { not: null },
+      },
+      select: { employeeId: true, revocationDueOn: true },
+    });
+
+    return new Map(
+      rows.flatMap(({ employeeId, revocationDueOn }) =>
+        revocationDueOn ? [[employeeId, fromDateColumn(revocationDueOn)] as const] : [],
+      ),
+    );
+  }
+
   async insert(
     tx: DbTx,
     input: NewOffboarding,
@@ -152,15 +171,6 @@ export class OffboardingRepo {
     >`SELECT id FROM offboarding_cases WHERE id = ${id}::uuid FOR UPDATE`;
 
     return rows.length === 0 ? null : this.find(id, tx);
-  }
-
-  /** The case of the person that is not cancelled: a handover under way or a departure (at most one: a partial unique index). */
-  async findLiveOf(tx: DbTx, employeeId: string): Promise<OffboardingRecord | null> {
-    const row = await tx.offboardingCase.findFirst({
-      where: { employeeId, state: { in: ['HANDING_OVER', 'LEFT'] } },
-    });
-
-    return row && toRecord(row);
   }
 
   /** The id of another waiting transfer that names the person to follow the head of its department (they cannot leave before it is settled), or null. */

@@ -370,13 +370,12 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
       expect(await sqlState(sql(), `UPDATE plans SET pricing_model = 'PER_SEAT' WHERE id = $1`, [plan])).toBe('23514');
     }, 60_000);
 
-    it('refuses to leave K4 while license keys are kept for its subscriptions', async () => {
-      const subscription = await h.subscription(5, 'K4');
-      const plan = await planOfSubscription(subscription);
+    it('refuses to leave K4 while license keys are kept for its lots', async () => {
+      const { lotId, planId: plan } = await h.openingLot(5);
       await request(h.server())
-        .post('/api/v1/license-keys/imports')
+        .post(`/api/v1/license-lots/${lotId}/keys`)
         .set(as())
-        .send({ subscriptionId: subscription, keys: ['KEY-WI-0001-ABCDE-12345'] })
+        .send({ keys: ['KEY-WI-0001-ABCDE-12345'] })
         .expect(201);
 
       const response = await patchPlan(plan, { provisioningType: 'K1', tier: null });
@@ -389,29 +388,27 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
       ).toBe('23514');
     }, 60_000);
 
-    it('B-5: a K4 plan is bought once, so a term cannot be declared for it (422 SUBSCRIPTION.K4_PERPETUAL_ONLY) and what is bought once is a lot of the lots route, not a subscription', async () => {
+    it('B-5: a K4 plan is bought once, so a term cannot be declared for it (422 SUBSCRIPTION_LINE.PLAN_NOT_K2) and what is bought once is a lot of the lots route, not a subscription', async () => {
       const k4 = await h.plan('K4');
       const declare = (body: object) =>
         request(h.server())
           .post('/api/v1/subscriptions')
           .set(as())
-          .send({ planId: k4, ...body });
+          .send({ lines: [{ planId: k4, quantity: 5 }], ...body });
       const before = (await sql().query<{ n: number }>(`SELECT count(*)::int AS n FROM subscriptions`)).rows[0].n;
 
       const term = await declare({
-        kind: 'TERM',
         billingCycle: 'MONTHLY',
         startDate: '2026-03-15',
-        purchasedQuantity: 5,
       });
 
       expect(term.status).toBe(422);
-      expect(h.codeOf(term)).toBe('SUBSCRIPTION.K4_PERPETUAL_ONLY');
+      expect(h.codeOf(term)).toBe('SUBSCRIPTION_LINE.PLAN_NOT_K2');
       expect((await sql().query<{ n: number }>(`SELECT count(*)::int AS n FROM subscriptions`)).rows[0].n).toBe(before);
       // Keys bought once are a lot since W3-24: the subscription route refuses a perpetual purchase and the route of the lots makes it.
-      const perpetual = await declare({ kind: 'PERPETUAL', startDate: '2026-03-15', purchasedQuantity: 5 });
+      const perpetual = await declare({ kind: 'PERPETUAL', startDate: '2026-03-15' });
       expect(perpetual.status).toBe(422);
-      expect(h.codeOf(perpetual)).toBe('SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT');
+      expect(h.codeOf(perpetual)).toBe('VALIDATION_ERROR');
       await request(h.server())
         .post('/api/v1/license-lots')
         .set(as())
@@ -536,8 +533,7 @@ describe('write integrity of catalog, finance and licensing (integration, DB-03,
       expect((await patchPlan(empty, { provisioningType: 'K4', tier: null })).status).toBe(200);
       expect((await kindOf(empty)).provisioning_type).toBe('K4');
 
-      const bought = await h.subscription(5, 'K4');
-      const plan = await planOfSubscription(bought);
+      const { planId: plan } = await h.openingLot(5);
       expect((await patchPlan(plan, { name: h.unique('Renamed bought once') })).status).toBe(200);
     }, 60_000);
   });

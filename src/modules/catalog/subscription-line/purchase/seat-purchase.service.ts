@@ -65,6 +65,10 @@ export class SeatPurchaseService {
     return this.repo.ofSubscriptionMonthNoInvoice(subscriptionId, from, untilExclusive, tx);
   }
 
+  replacedNotYetReducedOn(lineIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<Map<string, number>> {
+    return this.repo.replacedNotYetReducedOn(lineIds, day, tx);
+  }
+
   /** Sends `SUBSCRIPTION_SEATS_BOUGHT` per R1 (usable responsible IT Admin != actor, else usable Super Admin != actor). */
   async notifySeatsBought(tx: DbTx, input: NotifySeatsBoughtInput): Promise<number> {
     const responsible = input.responsibleItAdminEmployeeId;

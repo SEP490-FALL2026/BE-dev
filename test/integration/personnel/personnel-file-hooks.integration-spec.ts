@@ -115,10 +115,11 @@ describe('a hook of a personnel file and the transaction of the write (integrati
       'personnel.it-handover',
       'personnel.open-requests',
       'personnel.role-duties',
+      'optimization.leaver-recommendation',
     ]);
     expect(realHooks).toContain('personnel.device-registration');
     expect(hooks.names()).toEqual([...realHooks, 'test.switch']);
-    expect(spies.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1, 1, 1]);
+    expect(spies.map((spy) => spy.mock.calls.length)).toEqual([1, 1, 1, 1, 1, 1]);
     const order = spies.map((spy) => spy.mock.invocationCallOrder[0]);
     expect(order).toEqual([...order].sort((first, second) => first - second));
     expect(spies[0].mock.calls[0][1]).toEqual({

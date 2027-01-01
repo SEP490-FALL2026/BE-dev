@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
-import { isBusinessDate, type BusinessDate } from '../../../core/business-date';
+import type { BusinessDate } from '../../../core/business-date';
 import { parseDecimalAmount, type Money } from '../../../core/money/money';
 import { withMoneyPath } from '../../../core/money/money-path';
 import { CurrencyNotSupportedError } from '../../../core/money/money.errors';
-import { RATE_DECIMALS, type ScaledRate } from '../../../core/money/rate';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -12,7 +11,6 @@ import { ExchangeRateRepo } from '../exchange-rate/exchange-rate.repo';
 import { ExchangeRateSyncService, type NonWorkingDatesReader } from '../exchange-rate/exchange-rate-sync.service';
 export type { NonWorkingDatesReader };
 import type {
-  ConversionSnapshot,
   CurrencyRecord,
   ExchangeRateSource,
   ExchangeRateView,
@@ -23,11 +21,8 @@ import type {
 } from './finance.types';
 import { TaxProfileService } from '../tax-profile/tax-profile.service';
 
-const RATE_ONE: ScaledRate = 10n ** BigInt(RATE_DECIMALS);
-
 /**
- * The finance facade other modules use. Money is read and frozen here and nowhere else (ADR-0007): a caller hands
- * in text and gets minor units, and hands in minor units and gets a frozen snapshot — it never does the arithmetic.
+ * The finance facade for currency parsing, exchange rates and vendor tax profiles.
  */
 @Injectable()
 export class FinanceApi {
@@ -56,32 +51,6 @@ export class FinanceApi {
 
       return { amountMinor: parseDecimalAmount(input.amount, currency.minorUnit), currency: currency.code };
     });
-  }
-
-  /**
-   * What `money` is worth in the organization's reporting currency on `rateDate`, frozen for the caller to store. Every amount is in the
-   * reporting currency, dong (`QĐ-111an`, ADR-0007 as amended), so the snapshot is always the one of the same currency: rate 1,
-   * `SAME_CURRENCY`, no rate row. Nothing converts: money in any other currency is a programming error of the caller, not an answer.
-   */
-  async snapshotMoney(tx: DbTx, money: Money, rateDate: BusinessDate): Promise<ConversionSnapshot> {
-    if (!isBusinessDate(rateDate)) throw new RangeError('The rate date is not a business date');
-    // Held shared until the caller commits: the reporting currency read here is still the one when the snapshot is stored.
-    const organization = await this.organizationReads.getOrganizationShared(tx);
-    if (!organization) throw new Error('Money was frozen before installation');
-    if (money.currency !== organization.reportingCurrency) {
-      throw new Error(
-        `Money in ${money.currency} cannot be frozen: nothing converts, and the reporting currency ${organization.reportingCurrency} is the only one.`,
-      );
-    }
-
-    return {
-      rate: RATE_ONE,
-      rateDate,
-      rateSource: 'SAME_CURRENCY',
-      reportingAmountMinor: money.amountMinor,
-      reportingCurrency: money.currency,
-      exchangeRateId: null,
-    };
   }
 
   /**

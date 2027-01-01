@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { RequestPartyEligibilityApi } from '../../identity-access/public/request-party-eligibility.api';
 import { AssignmentNotFoundError } from '../../licensing/public/licensing.errors';
 import { LicensingRenewalApi } from '../../licensing/public/licensing-renewal.api';
@@ -25,6 +26,7 @@ export class RenewalSeatFactsService {
     private readonly parameters: OperatingParametersApi,
     private readonly licensing: LicensingApi,
     private readonly limitsRepo: RequestLimitsRepo,
+    private readonly identity: IdentityAccessApi,
   ) {}
 
   /** Returns the id of an open plan-switch GRANT request replacing any assignment in the chain of `assignmentId`, or null. */
@@ -55,8 +57,15 @@ export class RenewalSeatFactsService {
     // Only the holder asks (`QĐ-100t`): somebody else is told so before any row is locked, and learns nothing of who may not be a party.
     const seen = await this.readFacts(tx, assignmentId);
     if (seen.employeeId !== senderEmployeeId) throw new RenewalRequestRefusedError('NOT_HOLDER');
+    if (seen.roleRight) {
+      // The role sweep takes the employee and account locks before touching the assignment. The flag is immutable.
+      await this.organizationReads.lockEmployeeForShare(tx, senderEmployeeId);
+      if (!(await this.identity.lockSpendingApproverAmong(tx, [senderEmployeeId]))) {
+        throw new RenewalRequestRefusedError('ASSIGNMENT_NOT_RENEWABLE', 'ROLE_RIGHT_ENDED');
+      }
+    }
     const facts = await this.lockedFacts(tx, assignmentId);
-    await this.organizationReads.lockEmployeeForShare(tx, senderEmployeeId);
+    if (!seen.roleRight) await this.organizationReads.lockEmployeeForShare(tx, senderEmployeeId);
     await this.requestParties.assertEligible(tx, {
       requesterEmployeeId: senderEmployeeId,
       beneficiaryEmployeeIds: [facts.employeeId],

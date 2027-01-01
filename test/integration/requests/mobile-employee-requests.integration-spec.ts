@@ -182,7 +182,7 @@ describe('the Employee on the phone: own software, own requests, send and withdr
     it('lists on the phone the software granted from a request of the employee, to them alone and with no figure of money (AC-1)', async () => {
       const person = await employee();
       const { task } = await approvedAndGranted(person);
-      await h.complete(task.id, { evidence: 'Added to the portal by IT1' }).expect(200);
+      await h.completeInternal(task.id, { evidence: 'Added to the portal by IT1' }).expect(200);
 
       const mine = await get('/me/software-rights', person.account).expect(200);
       const theirs = await get('/me/software-rights', e2.account).expect(200);
@@ -200,7 +200,7 @@ describe('the Employee on the phone: own software, own requests, send and withdr
       const person = await employee();
       const waiting = await sent(person, internalPlan);
       const granted = await approvedAndGranted(person);
-      await h.complete(granted.task.id, { evidence: 'Done' }).expect(200);
+      await h.completeInternal(granted.task.id, { evidence: 'Done' }).expect(200);
       const refused = await sent(person, paidPlan, { termMonths: 1 });
       await h
         .decide(refused.id, { decision: 'REJECT', reason: 'The team already has seats' }, head.account)
@@ -323,7 +323,7 @@ describe('the Employee on the phone: own software, own requests, send and withdr
     it('blocks software the employee already holds, and shows the seat they hold (AC-5)', async () => {
       const person = await employee();
       const { task } = await approvedAndGranted(person);
-      await h.complete(task.id, { evidence: 'Done' }).expect(200);
+      await h.completeInternal(task.id, { evidence: 'Done' }).expect(200);
       const before = await h.requestRows();
 
       const preview = h.dataOf<{ preview: PreviewWire }>(
@@ -368,7 +368,7 @@ describe('the Employee on the phone: own software, own requests, send and withdr
       const running = await approvedAndGranted(person);
       const other = await employee();
       const done = await approvedAndGranted(other);
-      await h.complete(done.task.id, { evidence: 'Done' }).expect(200);
+      await h.completeInternal(done.task.id, { evidence: 'Done' }).expect(200);
 
       const whileRunning = await post(`/access-requests/${running.id}/withdraw`, person.account, {}).expect(409);
       const afterGrant = await post(`/access-requests/${done.id}/withdraw`, other.account, {}).expect(409);

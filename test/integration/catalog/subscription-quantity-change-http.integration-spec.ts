@@ -1,3 +1,4 @@
+import { subscriptionFixtureBody } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import request from 'supertest';
 import { SeatHarness } from '../../support/seat-baseline-harness';
@@ -27,12 +28,12 @@ describe('subscription quantity change rules (real PostgreSQL)', () => {
     await h.stop();
   });
 
-  it('W3-27: refuses PATCH /subscriptions/:id changing purchasedQuantity (even without expectedUpdatedAt) with 409 SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER', async () => {
+  it('C2 rejects seat quantity inputs on the subscription terms route', async () => {
     const id = await h.subscription(10, 'K2');
 
-    const res = await patch(id, { purchasedQuantity: 12, quantityChangeReason: 'Expansion' }).expect(409);
+    const res = await patch(id, { purchasedQuantity: 12, quantityChangeReason: 'Expansion' }).expect(422);
 
-    expect(h.codeOf(res)).toBe('SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER');
+    expect(h.codeOf(res)).toBe('VALIDATION_ERROR');
   });
 
   it('refuses a PATCH with stale expectedUpdatedAt after an earlier PATCH: 409 SUBSCRIPTION.STALE', async () => {
@@ -258,25 +259,24 @@ describe('subscription quantity change rules (real PostgreSQL)', () => {
     }
   });
 
-  it('R-5: K2 PER_SEAT draft created without purchasedQuantity returns status DRAFT and missing QUANTITY on POST and GET', async () => {
+  it('C1 refuses a seat-priced declaration without quantity and writes no draft', async () => {
     const planId = await h.plan('K2', 'PER_SEAT');
+    const before = await h.count('subscriptions');
     const createdRes = await request(h.server())
       .post('/api/v1/subscriptions')
       .set(h.as(h.it1))
-      .send({
-        planId,
-        kind: 'TERM',
-        monthlyUnitPrice: { amount: '500000', currency: 'VND' },
-        billingCycle: 'MONTHLY',
-        startDate: '2026-01-05',
-      })
-      .expect(201);
-    const created = h.dataOf<{ id: string; status: string; missing: string[] }>(createdRes);
-    expect(created).toMatchObject({ status: 'DRAFT', missing: ['QUANTITY'] });
-
-    const fetched = h.dataOf<{ id: string; status: string; missing: string[] }>(
-      await request(h.server()).get(`/api/v1/subscriptions/${created.id}`).set(h.as(h.it1)).expect(200),
-    );
-    expect(fetched).toMatchObject({ id: created.id, status: 'DRAFT', missing: ['QUANTITY'] });
+      .send(
+        subscriptionFixtureBody({
+          planId,
+          kind: 'TERM',
+          monthlyUnitPrice: { amount: '500000', currency: 'VND' },
+          billingCycle: 'MONTHLY',
+          startDate: '2026-01-05',
+        }),
+      )
+      .expect(422);
+    expect(h.codeOf(createdRes)).toBe('SUBSCRIPTION.STILL_DRAFT');
+    expect(h.detailsOf(createdRes)).toMatchObject({ missing: ['QUANTITY'] });
+    expect(await h.count('subscriptions')).toBe(before);
   });
 });

@@ -71,6 +71,11 @@ export interface GrantRequestGate {
     items: readonly { requestId: string; beneficiaryEmployeeId: string }[],
     expectedPlanId: string,
   ): Promise<Set<string>>;
+  /**
+   * Counts company-wide grantable waiting items for `planId` (approved GRANT, ACCEPTED SERVICE_ACCOUNT, and APPROVED
+   * GROUP_GRANT lines; excludes RENEWAL and already-claimed items).
+   */
+  countGrantable(tx: DbTx, planId: string): Promise<number>;
   /** Returns `(beneficiaries, chargedExcess)` per `REQUEST` lot id for `F11` seat reservation checks. */
   reservedForRequestLots(
     lotRequests: readonly { lotId: string; requestId: string }[],
@@ -188,6 +193,18 @@ export interface RenewalHold {
 export class RenewalHoldHook extends Hook<RenewalHold> {
   constructor() {
     super('licensing.renewal-hold');
+  }
+}
+
+/** The open departure cases that qualify for the case reminder on a working day. */
+export interface DepartureReminder {
+  remindedByCase(employeeIds: readonly string[], today: BusinessDate): Promise<ReadonlySet<string>>;
+}
+
+@Injectable()
+export class DepartureReminderHook extends Hook<DepartureReminder> {
+  constructor() {
+    super('licensing.departure-reminder');
   }
 }
 

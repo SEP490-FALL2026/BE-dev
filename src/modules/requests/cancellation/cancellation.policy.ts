@@ -1,6 +1,5 @@
 import {
   ENDED_STATES,
-  NOT_OPEN_FOR_LEAVER,
   type AccessRequestKind,
   type AccessRequestState,
   type CancellationRefusal,
@@ -13,11 +12,6 @@ export interface CancellationFacts {
   beneficiaryEmployeeIds: readonly string[];
   /** Whether each of them has left (`TERMINATED`); a person who is handing over has not. */
   beneficiaryLeft: ReadonlyMap<string, boolean>;
-}
-
-/** Whether a request is still open: not at an end of its own and not waiting for the IT Admin to close it as withdrawn. */
-export function isOpenForLeaver(state: AccessRequestState): boolean {
-  return !NOT_OPEN_FOR_LEAVER.includes(state);
 }
 
 /** Whether the request, not yet ended, may be closed because the person it is for left; null when it may. */

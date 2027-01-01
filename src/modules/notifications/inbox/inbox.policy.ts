@@ -48,7 +48,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   REQUEST_CANCELLED: ['requestId', 'reasonKind'],
   REQUEST_WAITING_CONTROLLED: STEP,
   REQUEST_WAITING_ENDED: STEP,
-  REQUEST_TERM_MONTHS_CLEARED: ['requestId', 'clearedMonths'],
   STEP_ASSIGNED: [
     'requestId',
     'stepKind',
@@ -234,7 +233,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ],
   SUBSCRIPTION_RENEWAL_KEPT: ['subscriptionId', 'renewalOn', 'purchasedQuantity', 'seatsNeeded', 'workspaceId'],
   SUBSCRIPTION_RENEWAL_DATA_QUALITY: ['subscriptionId', 'problem'],
-  SUBSCRIPTION_RENEWAL_LATE: ['renewalId', 'subscriptionId', 'baseDate'],
   // The result of the adjustment of a subscription (`SBF-20` §13): what the IT Admin chose and the vendor did, the seats and the new period; no figure of money.
   SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: [
     'renewalId',
@@ -249,6 +247,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ],
   // `renewalId` is the case that chose a smaller period when the vendor renewed more (`QĐ-106i`(4)); null when the sweep found it.
   SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+    'leftRevokingCount',
     'subscriptionId',
     'baseDate',
     'renewalId',
@@ -260,8 +259,11 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   // What the person is told before the usage of an application they hold is written (`US-08-05` AC-2): the application by id (the interface turns it into a name), what counts as activity,
   // the kinds of data, why, how long the usage is kept, and where to read it. Words and one number; never a name or a figure of money.
   USAGE_TRACKING_NOTICE: ['applicationId', 'activityDefinition', 'dataKinds', 'purpose', 'retentionMonths', 'viewPath'],
-  // The application by id (the interface turns it into a name: no key may be a name), the source by its label, the last day the source covers and how old it is: words and days, no person.
-  USAGE_SOURCE_STALE: ['applicationId', 'source', 'coverageTo', 'freshnessDays', 'audience'],
+  // The application by id (the interface turns it into a name), the source and workspace by label, and the date and age of the coverage. No person is named.
+  USAGE_SOURCE_STALE: ['applicationId', 'source', 'coverageTo', 'freshnessDays', 'audience', 'workspaceName'],
+  // Device usage correction (`SPEC-D6-I` I4): machine id (for routing), tool, inclusive date range, and IT Admin reason.
+  COLLECTOR_DATA_CORRECTED: ['deviceId', 'tool', 'from', 'to', 'reason'],
+  MONITORING_NOTICE_PUBLISHED: ['noticeId', 'versionNumber', 'requiresReacknowledgement'],
   // MF-2 (`QĐ-110b`–`QĐ-110e`): the people and the days of a departure, how many rights wait. `DEPARTURE_ACCESS_BLOCKED` is told at the block moment, once for
   // each `audience`: `SUPER_ADMIN` to mark the person as left; `IT_ADMIN` to **block** the company account (item 1a of `BM-08`: reset the password of the
   // mailbox and sign out every session; the mailbox is not locked yet, that is item 1b) and to open the revocation no later than `revocationDueOn`;
@@ -307,7 +309,6 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
     'reason',
   ],
   // The admins a plan keeps at the vendor (`QĐ-110k`): how many are left; and a subscription that gained seats (`QĐ-110v`).
-  VENDOR_ADMINS_BELOW_MINIMUM: ['planId', 'applicationId', 'adminCount'],
   WORKSPACE_ADMIN_NOT_WORKING: ['workspaceId', 'employeeId', 'workingAdminCount'],
   WORKSPACE_EMERGENCY_SEAT_ENDED: ['workspaceId', 'applicationId', 'planId', 'endOn', 'endReason'],
   DEPARTMENT_WITHOUT_HEAD: ['departmentId', 'waitingCount'],
@@ -345,6 +346,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   ],
   // A departure cancelled after the last working day: how many revocation tasks in progress the IT Admin closes by hand (`QĐ-110c`).
   DEPARTURE_REVOCATION_IT_CLOSE: ['caseId', 'employeeId', 'taskCount'],
+  DEPARTURE_CANCELLED_REOPEN_ACCOUNT: ['caseId', 'employeeId'],
   // A new version of a policy: which policy, which version, and whether the reader is asked to acknowledge it (`QĐ-111bi`).
   POLICY_PUBLISHED: ['policyCode', 'versionNumber', 'requiresReacknowledgement'],
   // A batch of spend requests sent to the spending approver: which batch, from which department, and how many steps it opened for them (`FR-3.21`).
@@ -354,6 +356,7 @@ export const PARAM_KEYS_BY_CODE: Readonly<Record<InAppNotificationCode, readonly
   SAAS_ISSUE_AWAITING_ASSIGNEE: ['issueId', 'issueCode', 'category', 'impact', 'applicationId', 'departmentId'],
   SAAS_ISSUE_RESPONSE_OVERDUE: ['issueId', 'issueCode', 'responseDueOn'],
   SAAS_ISSUE_STATE_CHANGED: ['issueId', 'issueCode', 'fromState', 'toState', 'trigger'],
+  SAAS_ISSUE_MESSAGE_ADDED: ['issueId', 'issueCode', 'authorRole'],
   // A case outside the process closed as a report only, and a difference with a vendor opened (`SBF-07a`, `SBF-08`): ids and the source, never the account's identifier or what it did.
   OUT_OF_PROCESS_CASE_REPORTED: ['caseId', 'applicationId', 'vendorId', 'employeeId'],
   VENDOR_ACCOUNT_DISCREPANCY_OPENED: ['applicationId', 'vendorId', 'source', 'newCount'],

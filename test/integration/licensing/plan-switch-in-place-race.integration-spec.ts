@@ -124,7 +124,6 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
         .post('/api/v1/subscriptions')
         .set(h.as(h.it1))
         .send({
-          kind: 'TERM',
           billingCycle: 'ANNUAL',
           commitmentTermMonths: 12,
           startDate: opts.startDate ?? '2026-01-01',
@@ -325,7 +324,7 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
       [f1.subId],
       () =>
         request(h.server())
-          .post(`/api/v1/provisioning-tasks/${f1.taskId}/complete`)
+          .post(`/api/v1/provisioning-tasks/${f1.taskId}/seat-completion`)
           .set(h.as(h.it1))
           .send({ evidence: 'Done', evidenceDocumentIds: [ev1] }),
       () =>
@@ -353,7 +352,7 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
           .send({ assignmentId: f2.asgLId, reason: 'Return' }),
       () =>
         request(h.server())
-          .post(`/api/v1/provisioning-tasks/${f2.taskId}/complete`)
+          .post(`/api/v1/provisioning-tasks/${f2.taskId}/seat-completion`)
           .set(h.as(h.it1))
           .send({ evidence: 'Done', evidenceDocumentIds: [ev2] }),
     );
@@ -380,7 +379,7 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
           .send({}),
       () =>
         request(h.server())
-          .post(`/api/v1/provisioning-tasks/${f1.taskId}/complete`)
+          .post(`/api/v1/provisioning-tasks/${f1.taskId}/seat-completion`)
           .set(h.as(h.it1))
           .send({ evidence: 'Done', evidenceDocumentIds: [ev1] }),
     );
@@ -400,7 +399,7 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
       [f2.taskId],
       () =>
         request(h.server())
-          .post(`/api/v1/provisioning-tasks/${f2.taskId}/complete`)
+          .post(`/api/v1/provisioning-tasks/${f2.taskId}/seat-completion`)
           .set(h.as(h.it1))
           .send({ evidence: 'Done', evidenceDocumentIds: [ev2] }),
       () =>
@@ -462,7 +461,7 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
       () => request(h.server()).post('/api/v1/ghost-seat-decisions').set(h.as(deptHead.account)).send(r1.batchBody),
       () =>
         request(h.server())
-          .post(`/api/v1/provisioning-tasks/${r1.f.taskId}/complete`)
+          .post(`/api/v1/provisioning-tasks/${r1.f.taskId}/seat-completion`)
           .set(h.as(h.it1))
           .send({ evidence: 'Done', evidenceDocumentIds: [ev1] }),
     );
@@ -486,7 +485,7 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
       () => request(h.server()).post('/api/v1/ghost-seat-decisions').set(h.as(deptHead.account)).send(r2.batchBody),
       () =>
         request(h.server())
-          .post(`/api/v1/provisioning-tasks/${r2.f.taskId}/complete`)
+          .post(`/api/v1/provisioning-tasks/${r2.f.taskId}/seat-completion`)
           .set(h.as(h.it1))
           .send({ evidence: 'Done', evidenceDocumentIds: [ev2] }),
     );
@@ -503,7 +502,7 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
       [r3.f.subId],
       () =>
         request(h.server())
-          .post(`/api/v1/provisioning-tasks/${r3.f.taskId}/complete`)
+          .post(`/api/v1/provisioning-tasks/${r3.f.taskId}/seat-completion`)
           .set(h.as(h.it1))
           .send({ evidence: 'Done', evidenceDocumentIds: [ev3] }),
       () => request(h.server()).post('/api/v1/ghost-seat-decisions').set(h.as(deptHead.account)).send(r3.batchBody),
@@ -605,7 +604,7 @@ describe('in-place plan switch two-connection concurrency races (SPEC-S 2.0 S4)'
 
       const sendDeadline = Date.now() + 2000;
       completePromise = request(h.server())
-        .post(`/api/v1/provisioning-tasks/${f.taskId}/complete`)
+        .post(`/api/v1/provisioning-tasks/${f.taskId}/seat-completion`)
         .set(h.as(h.it1))
         .send({ evidence: 'Done', evidenceDocumentIds: [ev] })
         .then((r) => r);

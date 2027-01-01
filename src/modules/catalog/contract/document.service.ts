@@ -325,6 +325,22 @@ export class DocumentService {
   }
 
   /**
+   * Read-only counterpart of attachPurchaseDocuments for invoice preview: checks uploader, purpose and attachable status
+   * without locking, writing or recording audit. Throws the same errors as attachPurchaseDocuments.
+   */
+  async assertPurchaseDocumentsAttachable(
+    actor: AuthenticatedPrincipal,
+    documentIds: readonly string[],
+  ): Promise<void> {
+    for (const id of documentIds) {
+      const document = await this.documents.find(id);
+      if (!document || document.uploadedByAppUserId !== actor.appUserId) throw new DocumentNotFoundError();
+      assertPurposeAttachesTo(document.purpose, 'PURCHASE_INVOICE');
+      assertAttachable(document.status);
+    }
+  }
+
+  /**
    * Attaches the purchase documents that come with a purchase invoice (`PI-1`) to it, in the transaction of the caller: only files of the
    * purpose `PURCHASE_DOCUMENT` that the person who submits it uploaded and that are uploaded and not yet attached; the rows are locked in order of id.
    * Throws DocumentNotFoundError, DocumentPurposeMismatchError, DocumentAlreadyAttachedError and DocumentNotReadyToAttachError.

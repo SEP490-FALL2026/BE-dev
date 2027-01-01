@@ -21,8 +21,6 @@ export type RenewalProblem =
   | 'CANCEL_NOT_ALLOWED'
   /** The proposed holder of the seats needed to meet the overall vendor minimum is missing or invalid. */
   | 'VENDOR_MINIMUM_EVIDENCE_REQUIRED'
-  /** The case is not waiting for its outcome (not decided yet, or recorded already). */
-  | 'NOT_AWAITING_OUTCOME'
   /** An outcome as decided does not match the decision: record it as different. */
   | 'OUTCOME_MISMATCH'
   /** More seats are still in use than the new period buys (`US-11-03` AC-5, `US-11-05` AC-9). */
@@ -31,6 +29,8 @@ export type RenewalProblem =
   | 'SEATS_HAVE_OPEN_TASKS'
   /** The new period cannot be recorded as the continuation of this one. */
   | 'PERIOD_REFUSED'
+  /** Another subscription already serves the plan in the same workspace. */
+  | 'PLAN_ALREADY_SERVED'
   /** A result with no new period leaves the period with no way to be recorded: a renewal, a reduction or an increase carries it (`A1C-03`). */
   | 'NEXT_PERIOD_REQUIRED'
   /** Per-line proposed quantity does not match the line target before deadline. */

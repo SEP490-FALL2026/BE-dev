@@ -218,7 +218,7 @@ describe('finding the request of a scenario whose requester can no longer sign i
       { method: 'POST', path: '/documents/grant-proof/complete', body: undefined },
       {
         method: 'POST',
-        path: '/provisioning-tasks/task-k4/complete',
+        path: '/provisioning-tasks/task-k4/key-completion',
         body: {
           evidenceDocumentIds: ['grant-proof'],
           evidence: '[W8-R62] Đã cấp quyền cho người dùng.',

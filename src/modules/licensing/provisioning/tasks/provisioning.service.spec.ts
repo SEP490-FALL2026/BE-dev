@@ -1,9 +1,10 @@
-import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import { TransientDatabaseError, type DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { ProvisioningTaskNotFoundError } from '../../public/licensing.errors';
 import { unplacedWorkKey } from '../../../organization/public/organization.types';
 import type { ProvisioningTaskRecord } from '../provisioning-task.types';
-import { ProvisioningService } from './provisioning.service';
+import { ProvisioningGrantService } from './provisioning-grant.service';
+import { ProvisioningService } from './provisioning-tasks.service';
 
 const ACTOR: AuthenticatedPrincipal = {
   subject: 'app-it',
@@ -208,7 +209,47 @@ describe('ProvisioningService.complete evidence audit', () => {
       { write: () => Promise.resolve([]) } as never,
       {} as never,
     );
-    await service.complete(ACTOR, 'task', { evidence: 'done' });
+    await service.complete(ACTOR, 'task', { expected: 'seat-completion', evidence: 'done' });
     expect(after).toMatchObject({ status: 'COMPLETED', evidenceDocumentIds: [] });
+  });
+});
+
+describe('grant deadlock retry', () => {
+  it('VD-G9d rebuilds the plan and uses the new IT Admin before the second transaction', async () => {
+    const first = { inCharge: { itAdminEmployeeId: 'original' }, plan: { provisioningType: 'K1' } };
+    const second = { inCharge: { itAdminEmployeeId: 'successor' }, plan: { provisioningType: 'K1' } };
+    const record = { id: 'task' };
+    const actor = {} as never;
+    const input = { requestId: 'request' };
+    const tx = {} as never;
+    const plan = jest.fn().mockResolvedValueOnce(first).mockResolvedValueOnce(second);
+    const write = jest
+      .fn()
+      .mockRejectedValueOnce(new TransientDatabaseError('40P01', new Error('deadlock detected')))
+      .mockResolvedValueOnce(record);
+    const run = jest.fn((work: (transaction: never) => Promise<unknown>) => work(tx));
+    const views = jest.fn().mockResolvedValue([record]);
+    const service = new ProvisioningGrantService(
+      { run } as never,
+      { plan } as never,
+      { write } as never,
+      { views } as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
+
+    await expect(service.grant(actor, input)).resolves.toEqual({ task: record, warnings: [], otherWorkspaces: [] });
+    expect(plan.mock.calls).toEqual([
+      [actor, input],
+      [actor, input],
+    ]);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(write.mock.calls).toEqual([
+      [tx, actor, input, first],
+      [tx, actor, input, second],
+    ]);
+    expect(views.mock.calls).toEqual([[[record]]]);
   });
 });

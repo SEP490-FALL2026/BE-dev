@@ -2,6 +2,8 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { SeatReleaseRepo } from './seat-release.repo';
 import { SeatReleaseService } from './seat-release.service';
 
+const noSettled = { releaseTermsOf: jest.fn().mockResolvedValue(() => undefined) } as never;
+
 const TX = {} as DbTx;
 const NOW = new Date('2027-03-10T03:00:00.000Z');
 
@@ -50,11 +52,13 @@ describe('SeatReleaseService (W3-07 monthly breakdown)', () => {
       organizationReads as never,
       repo as never,
       licensing as never,
+      noSettled,
     );
 
     await service.afterGrant(
       TX,
       'r1',
+      'e1',
       {
         assignmentId: 'a1',
         provisioningType: 'K2',
@@ -129,6 +133,7 @@ describe('SeatReleaseService (W3-07 monthly breakdown)', () => {
       organizationReads as never,
       repo as never,
       licensing as never,
+      noSettled,
     );
 
     await service.afterRevocation(
@@ -214,7 +219,13 @@ describe('SeatReleaseService (W3-07 monthly breakdown)', () => {
         },
       ]),
     };
-    const service = new SeatReleaseService(budgets as never, organizationReads as never, realRepo, licensing as never);
+    const service = new SeatReleaseService(
+      budgets as never,
+      organizationReads as never,
+      realRepo,
+      licensing as never,
+      noSettled,
+    );
     const expectedAmounts = [
       {
         year: 2027,
@@ -317,7 +328,13 @@ describe('SeatReleaseService (W3-07 monthly breakdown)', () => {
         },
       ]),
     };
-    const service = new SeatReleaseService(budgets as never, organizationReads as never, realRepo, licensing as never);
+    const service = new SeatReleaseService(
+      budgets as never,
+      organizationReads as never,
+      realRepo,
+      licensing as never,
+      noSettled,
+    );
 
     // Normal/MF-5 revocation (Case 7): releases nothing from paid commitment
     await service.afterRevocation(

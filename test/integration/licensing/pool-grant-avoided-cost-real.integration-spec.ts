@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { declareSubscription } from '../../support/builders/catalog.builder';
+import { insertOpeningLot } from '../../support/builders/catalog.builder';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { SpendHarness, type Unit } from '../../support/spend-harness';
 
@@ -176,48 +176,44 @@ describe('the cost a grant from the pool avoided, on requests that went through 
     /** A K4 lot priced at 5 000 000 a license, bought for 2 licenses, with `keys` keys in its store; the vendor has a tax profile as the requests of the plan ask. */
     const k4Pool = async (keys: number) => {
       const planId = await h.plan('K4');
-      const subscriptionId = await declareSubscription(h.ctx, h.it1.accessToken, {
+      const lotId = await insertOpeningLot(h.ctx, {
         planId,
-        kind: 'PERPETUAL',
-        purchasedQuantity: 2,
-        unitPrice: { amount: '5000000', currency: 'VND' },
-        startDate: '2026-01-05',
+        responsibleEmployeeId: h.it1.employeeId,
+        purchasedOn: '2026-01-05',
+        quantity: 2,
+        unitPriceMinor: 5_000_000n,
       });
       await h
         .declareTaxProfile((await h.vendorOf(planId)).id, [{ taxType: 'GTGT', ratePercent: '10', deductible: true }])
         .expect(200);
-      if (keys > 0) await importKeys(subscriptionId, keys);
+      if (keys > 0) await importKeys(lotId, keys);
 
-      return { subscriptionId, planId };
+      return { lotId, planId };
     };
-    const importKeys = async (subscriptionId: string, count: number) => {
+    const importKeys = async (lotId: string, count: number) => {
       batch += 1;
       const keys = Array.from(
         { length: count },
         (_, i) => `AVR-${batch}-${String(i + 1).padStart(3, '0')}-ABCDE-12345`,
       );
-      await request(h.server())
-        .post('/api/v1/license-keys/imports')
-        .set(h.as(h.it1))
-        .send({ subscriptionId, keys })
-        .expect(201);
+      await request(h.server()).post(`/api/v1/license-lots/${lotId}/keys`).set(h.as(h.it1)).send({ keys }).expect(201);
     };
-    const freeKey = async (subscriptionId: string): Promise<string> =>
+    const freeKey = async (lotId: string): Promise<string> =>
       (
         await h.ctx.sql.query<{ id: string }>(
-          `SELECT id FROM license_keys WHERE subscription_id = $1 AND status = 'IN_STORE' AND withdrawn_at IS NULL
+          `SELECT id FROM license_keys WHERE license_lot_id = $1 AND status = 'IN_STORE' AND withdrawn_at IS NULL
             ORDER BY imported_at, id LIMIT 1`,
-          [subscriptionId],
+          [lotId],
         )
       ).rows[0].id;
 
     it('BR-MF1-09c (QĐ-116as): a K4 key given from the stock of a lot that is not the request’s own records the amount of the request, once', async () => {
-      const { subscriptionId, planId } = await k4Pool(1);
+      const { lotId, planId } = await k4Pool(1);
       const id = await onBusinessDay(DAY, () => approved(planId, 5 * M));
-      const key = await freeKey(subscriptionId);
+      const key = await freeKey(lotId);
 
       const task = await onBusinessDay(DAY, async () => {
-        const taskId = await taskOf(id, { subscriptionId });
+        const taskId = await taskOf(id, { subscriptionId: lotId });
         await completed(taskId, { evidence: 'Key activated', licenseKeyId: key });
 
         return taskId;
@@ -229,19 +225,19 @@ describe('the cost a grant from the pool avoided, on requests that went through 
     });
 
     it('BR-MF1-09c: a K4 key the grant bought for the request itself records nothing', async () => {
-      const { subscriptionId, planId } = await k4Pool(1);
+      const { lotId, planId } = await k4Pool(1);
       const [first, second] = await onBusinessDay(DAY, async () => [
         await approved(planId, 5 * M),
         await approved(planId, 5 * M),
       ]);
 
       const { stock, bought } = await onBusinessDay(DAY, async () => {
-        const stockTask = await taskOf(first, { subscriptionId });
-        await completed(stockTask, { evidence: 'Key activated', licenseKeyId: await freeKey(subscriptionId) });
+        const stockTask = await taskOf(first, { subscriptionId: lotId });
+        await completed(stockTask, { evidence: 'Key activated', licenseKeyId: await freeKey(lotId) });
         // The store is empty now: the second request buys its key, imports it and gives it.
-        const boughtTask = await taskOf(second, { subscriptionId, purchase: { reason: 'Pool empty' } });
-        await importKeys(subscriptionId, 1);
-        await completed(boughtTask, { evidence: 'Bought and activated', licenseKeyId: await freeKey(subscriptionId) });
+        const boughtTask = await taskOf(second, { subscriptionId: lotId, purchase: { reason: 'Pool empty' } });
+        await importKeys(lotId, 1);
+        await completed(boughtTask, { evidence: 'Bought and activated', licenseKeyId: await freeKey(lotId) });
 
         return { stock: stockTask, bought: boughtTask };
       });

@@ -46,6 +46,7 @@ import { VendorImportConfirmationService } from './confirmation/vendor-import-co
 import { VendorImportQueryService } from './vendor-import-query.service';
 import { VendorImportService } from './vendor-import.service';
 import { MAX_REPORT_BYTES, type ImportListItem, type ImportView, type StoredRow } from './vendor-import.types';
+import { ImportWorkspaceService } from './workspace/import-workspace.service';
 
 /** One file and three short fields, nothing else, of no more than the size of a report (`SEC-06`). */
 // Busboy reaches its part limit at the closing boundary. Allow four fields and one file.
@@ -134,6 +135,8 @@ const UPLOAD_ERRORS = [
       EXAMPLES.ROSTER_REQUIRED,
       EXAMPLES.ROSTER_NOT_ALLOWED,
       EXAMPLES.ROSTER_INVALID,
+      EXAMPLES.WORKSPACE_REQUIRED,
+      EXAMPLES.WORKSPACE_MISMATCH,
       EXAMPLES.WINDOW_REQUIRED,
       EXAMPLES.WINDOW_INVALID,
     ],
@@ -166,10 +169,16 @@ const CONFIRM_ERRORS = [
   },
 ] as const;
 
-export function importToWire(view: ImportView) {
+const workspaceToWire = (id: string | null, names: ReadonlyMap<string, string>) => {
+  const name = id === null ? undefined : names.get(id);
+  return id !== null && name !== undefined ? { id, name } : null;
+};
+
+export function importToWire(view: ImportView, names: ReadonlyMap<string, string>) {
   return {
     id: view.id,
     sourceId: view.sourceId,
+    workspace: workspaceToWire(view.workspaceId, names),
     rosterImportId: view.rosterImportId,
     format: view.format,
     status: view.status,
@@ -184,9 +193,10 @@ export function importToWire(view: ImportView) {
   };
 }
 
-const listItemToWire = (item: ImportListItem) => ({
+const listItemToWire = (item: ImportListItem, names: ReadonlyMap<string, string>) => ({
   id: item.id,
   source: { id: item.sourceId, name: item.sourceName },
+  workspace: workspaceToWire(item.workspaceId, names),
   application: item.application,
   status: item.status,
   format: item.format,
@@ -221,6 +231,7 @@ export class VendorImportController {
     private readonly imports: VendorImportService,
     private readonly queries: VendorImportQueryService,
     private readonly confirmations: VendorImportConfirmationService,
+    private readonly workspaces: ImportWorkspaceService,
   ) {}
 
   @Post()
@@ -234,6 +245,7 @@ export class VendorImportController {
       properties: {
         file: { type: 'string', format: 'binary' },
         sourceId: { type: 'string', format: 'uuid' },
+        workspaceId: { type: 'string', format: 'uuid' },
         rosterImportId: { type: 'string', format: 'uuid' },
         coverageFrom: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
         coverageTo: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$' },
@@ -255,10 +267,11 @@ export class VendorImportController {
     try {
       if (!file) throw new UsageImportFileError('FILE_REQUIRED');
 
-      return importToWire(
+      return await this.viewToWire(
         await this.imports.upload(actor, {
           sourceId: body.sourceId,
           bytes: file.buffer,
+          ...(body.workspaceId ? { workspaceId: body.workspaceId } : {}),
           ...(body.rosterImportId ? { rosterImportId: body.rosterImportId } : {}),
           ...(body.coverageFrom ? { coverageFrom: body.coverageFrom } : {}),
           ...(body.coverageTo ? { coverageTo: body.coverageTo } : {}),
@@ -280,8 +293,10 @@ export class VendorImportController {
   async list(@Query() query: ListUsageImportsQueryDto) {
     try {
       const page = await this.queries.list(query);
+      const ids = page.items.flatMap((item) => (item.workspaceId ? [item.workspaceId] : []));
+      const names = ids.length ? await this.workspaces.namesOf([...new Set(ids)]) : new Map<string, string>();
 
-      return { items: page.items.map(listItemToWire), pagination: page.pagination };
+      return { items: page.items.map((item) => listItemToWire(item, names)), pagination: page.pagination };
     } catch (error) {
       throw toUsageImportApiException(error);
     }
@@ -296,7 +311,7 @@ export class VendorImportController {
   @ApiErrorResponses(...COMMON_ERRORS, NOT_FOUND, INVALID_ID)
   async get(@Param() params: UsageImportIdParamDto) {
     try {
-      return importToWire(await this.queries.view(params.id));
+      return await this.viewToWire(await this.queries.view(params.id));
     } catch (error) {
       throw toUsageImportApiException(error);
     }
@@ -359,7 +374,7 @@ export class VendorImportController {
         ...(body.notice ? { notice: body.notice } : {}),
       });
 
-      return { import: importToWire(view), replayed };
+      return { import: await this.viewToWire(view), replayed };
     } catch (error) {
       throw toUsageImportApiException(error);
     }
@@ -379,9 +394,14 @@ export class VendorImportController {
   })
   async cancel(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: UsageImportIdParamDto) {
     try {
-      return importToWire(await this.imports.cancel(actor, params.id));
+      return await this.viewToWire(await this.imports.cancel(actor, params.id));
     } catch (error) {
       throw toUsageImportApiException(error);
     }
+  }
+
+  private async viewToWire(view: ImportView) {
+    const names = view.workspaceId ? await this.workspaces.namesOf([view.workspaceId]) : new Map<string, string>();
+    return importToWire(view, names);
   }
 }

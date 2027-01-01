@@ -123,7 +123,7 @@ describe('the queue of approved requests, person by person (integration, real Po
         },
       });
 
-      await h.complete(task.id, { evidence: 'Added to the portal' }).expect(200);
+      await h.completeInternal(task.id, { evidence: 'Added to the portal' }).expect(200);
 
       expect(await rowOf(h.it1, id)).toMatchObject({
         state: 'DONE',

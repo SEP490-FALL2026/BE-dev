@@ -54,7 +54,6 @@ const ANSWERS: Readonly<Record<RenewalProblem, { status: HttpStatus; message: st
     message:
       'The quantity does not fit the choice: a renewal names the seats bought, a reduction fewer, an increase more, and a cancellation none.',
   },
-  NOT_AWAITING_OUTCOME: { status: HttpStatus.CONFLICT, message: 'The renewal is not waiting for its outcome.' },
   OUTCOME_MISMATCH: {
     status: HttpStatus.UNPROCESSABLE_ENTITY,
     message: 'This outcome is not the decision: record what the vendor did as a different outcome.',
@@ -66,6 +65,10 @@ const ANSWERS: Readonly<Record<RenewalProblem, { status: HttpStatus; message: st
   SEATS_HAVE_OPEN_TASKS: {
     status: HttpStatus.CONFLICT,
     message: 'A seat to carry to the new period still has an open task of the provisioning queue.',
+  },
+  PLAN_ALREADY_SERVED: {
+    status: HttpStatus.CONFLICT,
+    message: 'Another subscription already serves this plan in the workspace.',
   },
   PERIOD_REFUSED: {
     status: HttpStatus.CONFLICT,
@@ -148,11 +151,14 @@ export const RENEWAL_ERROR_EXAMPLES = {
     vendorMinimumSeats: 5,
   }),
   QUANTITY_INVALID: renewal('QUANTITY_INVALID'),
-  NOT_AWAITING_OUTCOME: renewal('NOT_AWAITING_OUTCOME'),
   OUTCOME_MISMATCH: renewal('OUTCOME_MISMATCH'),
   EXCESS_NOT_REVOKED: renewal('EXCESS_NOT_REVOKED', { seatsInUse: 89, quantity: 88 }),
   SEATS_HAVE_OPEN_TASKS: renewal('SEATS_HAVE_OPEN_TASKS', { seats: 1 }),
   PERIOD_REFUSED: renewal('PERIOD_REFUSED', { reason: 'ALREADY_RENEWED' }),
+  PLAN_ALREADY_SERVED: renewal('PLAN_ALREADY_SERVED', {
+    planId: '<plan-id>',
+    subscriptionId: '<subscription-id>',
+  }),
   NEXT_PERIOD_REQUIRED: renewal('NEXT_PERIOD_REQUIRED'),
   LINE_QUANTITY_NOT_TARGET: renewal('LINE_QUANTITY_NOT_TARGET', {
     lines: [{ subscriptionLineId: '<line-id>', target: 11, quantity: 12 }],

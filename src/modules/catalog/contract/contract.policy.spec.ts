@@ -37,6 +37,7 @@ const itEvidencePurposes = [
   'LICENSE_KEY_EVIDENCE',
   'SEAT_CHANGE_EVIDENCE',
   'ROLE_RIGHT_EVIDENCE',
+  'INVOICE_DISCREPANCY_EVIDENCE',
 ] as const;
 const pdf = { fileName: 'hop-dong-k1.pdf', contentType: 'application/pdf', sizeBytes: 2 * MB, maxBytes: 10 * MB };
 
@@ -99,17 +100,18 @@ describe('the purposes a new file may be declared with', () => {
 
 describe('the purposes that have somewhere to be attached today', () => {
   it.each(itEvidencePurposes)(
-    'allows IT to upload PDFs and images for %s and protects attached evidence',
+    'allows the permitted role to upload PDFs and images for %s and protects attached evidence',
     (purpose) => {
-      expect(() => assertMayChoosePurpose(purpose, ['IT_ADMIN'])).not.toThrow();
-      for (const role of ['SUPER_ADMIN', 'FINANCE', 'EMPLOYEE']) {
+      const allowed = purpose === 'INVOICE_DISCREPANCY_EVIDENCE' ? 'FINANCE' : 'IT_ADMIN';
+      expect(() => assertMayChoosePurpose(purpose, [allowed])).not.toThrow();
+      for (const role of ['IT_ADMIN', 'SUPER_ADMIN', 'FINANCE', 'EMPLOYEE'].filter((r) => r !== allowed)) {
         expect(() => assertMayChoosePurpose(purpose, [role])).toThrow(DocumentPurposeForbiddenError);
       }
       expect(() => assertPurposeAvailable(purpose)).not.toThrow();
       expect(() => assertFileAllowed({ ...pdf, purpose, fileName: 'a.webp', contentType: 'image/webp' })).not.toThrow();
-      expect(
-        mayOpen({ purpose, status: 'READY', uploaderAppUserId: 'u', actorAppUserId: 'u', roles: ['IT_ADMIN'] }),
-      ).toBe('HIDDEN');
+      expect(mayOpen({ purpose, status: 'READY', uploaderAppUserId: 'u', actorAppUserId: 'u', roles: [allowed] })).toBe(
+        'HIDDEN',
+      );
     },
   );
 

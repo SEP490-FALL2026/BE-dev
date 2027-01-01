@@ -31,6 +31,7 @@ export const GATE_THAT_KNOWS_NO_REQUEST: GrantRequestGate = {
   reportExtended: () => Promise.resolve(),
   reportExtensionFailed: () => Promise.resolve(),
   checkSeatPurchaseItems: () => Promise.resolve(new Set()),
+  countGrantable: () => Promise.resolve(0),
   reservedForRequestLots: () => Promise.resolve(new Map()),
   hasLotCharges: () => Promise.resolve(false),
   switchSourceOf: () => Promise.resolve(null),
@@ -125,6 +126,15 @@ export class FakeGrantGate implements GrantRequestGate {
     }
 
     return Promise.resolve(valid);
+  }
+
+  countGrantable(_tx: DbTx, planId: string): Promise<number> {
+    let count = 0;
+    for (const answer of this.answers.values()) {
+      if (answer.status === 'GRANTABLE' && answer.planId === planId) count += 1;
+    }
+
+    return Promise.resolve(count);
   }
 
   reservedForRequestLots(): Promise<Map<string, { beneficiaries: number; chargedExcess: number }>> {

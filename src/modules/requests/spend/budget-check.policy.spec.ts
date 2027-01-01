@@ -12,10 +12,9 @@ const budget = (over: Partial<YearBudget> = {}): YearBudget => ({
   ...over,
 });
 
-const check = (costMinor: bigint, slice: Partial<YearSlice> = {}, priceExpired = false) =>
+const check = (costMinor: bigint, slice: Partial<YearSlice> = {}) =>
   checkBudget({
     slice: { year: 2026, costMinor, budget: budget(), pendingMinor: 15n, ...slice },
-    priceExpired,
     applyReserveCap: false,
   });
 
@@ -76,15 +75,8 @@ describe('the check of the budget of a request (BR-MF1-06e..g)', () => {
     });
   });
 
-  describe('BR-MF1-06g(3)(iv), US-06-12 AC-9: the quote is no longer valid', () => {
-    it('is blocked with PRICE_EXPIRED even when the money is there', () => {
-      expect(check(10n, {}, true)).toMatchObject({ outcome: 'BLOCKED', blockReasons: ['PRICE_EXPIRED'] });
-    });
-
-    it('keeps every reason, the data first: the quote, then the budget', () => {
-      expect(check(36n, {}, true).blockReasons).toEqual(['PRICE_EXPIRED', 'OVER_RESERVE']);
-      expect(check(1n, { budget: null }, true).blockReasons).toEqual(['PRICE_EXPIRED', 'NO_APPROVED_BUDGET']);
-    });
+  it('reports fresh cost evidence on a new budget check', () => {
+    expect(check(10n)).toMatchObject({ outcome: 'WITHIN_BASE', staleCostEvidence: false });
   });
 
   describe('BR-MF1-07f: what is left may be negative', () => {
@@ -110,9 +102,8 @@ describe('the check of the budget of a request (BR-MF1-06e..g)', () => {
       expect(result.route).toBe('SPEND_APPROVAL');
     });
 
-    it('is still blocked when the year has no approved version, or the quote is no longer valid', () => {
+    it('is still blocked when the year has no approved version', () => {
       expect(check(0n, { budget: null }).blockReasons).toEqual(['NO_APPROVED_BUDGET']);
-      expect(check(0n, {}, true).blockReasons).toEqual(['PRICE_EXPIRED']);
     });
   });
 
@@ -132,8 +123,8 @@ describe('the check of the budget of a request (BR-MF1-06e..g)', () => {
         },
       };
 
-      const onSubmission = checkBudget({ slice, priceExpired: false, applyReserveCap: false });
-      const onApproval = checkBudget({ slice, priceExpired: false, applyReserveCap: false });
+      const onSubmission = checkBudget({ slice, applyReserveCap: false });
+      const onApproval = checkBudget({ slice, applyReserveCap: false });
 
       expect(onSubmission.years[0].remainingBaseMinor).toBe(7_500_000n);
       expect(onSubmission.years[0].remainingWithReserveMinor).toBe(7_500_000n);
@@ -142,7 +133,7 @@ describe('the check of the budget of a request (BR-MF1-06e..g)', () => {
 
       const overByOne = checkBudget({
         slice: { ...slice, costMinor: 7_500_001n },
-        priceExpired: false,
+
         applyReserveCap: false,
       });
       expect(overByOne.outcome).toBe('BLOCKED');
@@ -164,7 +155,8 @@ describe('the check of the budget of a request (BR-MF1-06e..g)', () => {
 
   describe('the codes a check carries', () => {
     it('gives the data first, then the code of the year', () => {
-      expect(codesOf(check(36n, {}, true))).toEqual(['STALE_COST_EVIDENCE', 'INSUFFICIENT_BUDGET']);
+      const historical = { ...check(36n), staleCostEvidence: true };
+      expect(codesOf(historical)).toEqual(['STALE_COST_EVIDENCE', 'INSUFFICIENT_BUDGET']);
       expect(codesOf(check(1n))).toEqual(['BUDGET_OK']);
     });
   });
@@ -176,7 +168,7 @@ describe('budget-lite H2 (Owner 03/12, Q-9 = B): on its first check a request ta
   const first = (
     used: bigint,
     costMinor: bigint,
-    over: Partial<{ reserve: bigint; earlier: bigint; quote: boolean; judged: boolean }> = {},
+    over: Partial<{ reserve: bigint; earlier: bigint; judged: boolean }> = {},
   ) =>
     checkBudget({
       slice: {
@@ -185,7 +177,6 @@ describe('budget-lite H2 (Owner 03/12, Q-9 = B): on its first check a request ta
         pendingMinor: 0n,
         budget: budget({ baseMinor: 200n * M, reserveMinor: over.reserve ?? 20n * M, spentMinor: used, heldMinor: 0n }),
       },
-      priceExpired: over.quote ?? false,
       applyReserveCap: over.judged ?? true,
       earlierTicketCostMinor: over.earlier,
     });
@@ -206,8 +197,6 @@ describe('budget-lite H2 (Owner 03/12, Q-9 = B): on its first check a request ta
     ['a reserve of nothing', 190n * M, 11n * M, { reserve: 0n }, 'BLOCKED', OVER, null],
     ['the whole cap, odd reserve', 200n * M, 4n * M, { reserve: 20_000_003n }, 'USES_RESERVE', [], 4n * M],
     ['one over the cap, odd reserve', 200n * M, 4_000_001n, { reserve: 20_000_003n }, 'BLOCKED', CAP, 4_000_001n],
-    ['quote and cap', 190n * M, 15n * M, { quote: true }, 'BLOCKED', ['PRICE_EXPIRED', ...CAP], 5n * M],
-    ['quote only keeps no draw', 190n * M, 12n * M, { quote: true }, 'BLOCKED', ['PRICE_EXPIRED'], null],
     ['a cost of nothing', 250n * M, 0n, {}, 'WITHIN_BASE', [], null],
   ] as const)('%s', (_, used, cost, over, outcome, blockReasons, reserveDrawMinor) => {
     expect(first(used, cost, over)).toMatchObject({ outcome, blockReasons, reserveDrawMinor });

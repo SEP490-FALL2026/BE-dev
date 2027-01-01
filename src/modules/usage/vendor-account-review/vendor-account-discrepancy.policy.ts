@@ -43,13 +43,16 @@ export function valuesOfUnmatchedIdentity(input: {
 /** The count and the price of one the invoice says against the ones that were approved or bought; `null` for a side nobody knew. */
 export function valuesOfInvoiceDifference(input: {
   quantity: { invoice: number; expected: number | null };
-  unitPrice: { invoice: string; expected: string | null };
+  unitPrice: { invoice: string | null; expected: string | null };
 }): DiscrepancyValues {
   const known = input.quantity.expected !== null && input.unitPrice.expected !== null;
 
   return {
     internalValue: known ? `${input.quantity.expected} at ${input.unitPrice.expected}` : 'Not known',
-    vendorValue: `${input.quantity.invoice} at ${input.unitPrice.invoice}`,
+    vendorValue:
+      input.unitPrice.invoice !== null
+        ? `${input.quantity.invoice} at ${input.unitPrice.invoice}`
+        : `${input.quantity.invoice}`,
   };
 }
 

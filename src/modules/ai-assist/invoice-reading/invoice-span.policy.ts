@@ -70,7 +70,7 @@ export const fieldSchema = z.strictObject({
   value: z.string().nullable(),
   reason: fieldReasonSchema.optional(),
 });
-type Field = z.output<typeof fieldSchema>;
+export type Field = z.output<typeof fieldSchema>;
 const missing: Field = { status: 'NOT_FOUND', value: null };
 const manualOf = (reason: FieldReason): Field => ({ status: 'MANUAL_ONLY', value: null, reason });
 const checkOf = (reason: FieldReason, value: string | null = null): Field => ({ status: 'NEEDS_CHECK', value, reason });
@@ -153,6 +153,7 @@ const taxLineSchema = z.strictObject({
 export const invoiceFieldsSchema = z.strictObject({
   fields: z.strictObject({
     vendorInvoiceNumber: fieldSchema,
+    sellerName: fieldSchema.optional(),
     issuedOn: fieldSchema,
     servicePeriodMonth: fieldSchema,
     quantity: fieldSchema,

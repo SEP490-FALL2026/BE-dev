@@ -6,6 +6,7 @@ import { OrganizationReadApi } from '../../organization/public/organization-read
 import { byUser, devicesEvent } from '../devices-audit-event.mapper';
 import { MonitoringNoticeNotPublishedError, MonitoringNoticeReacknowledgementRequiredError } from './notice.errors';
 import { needsReacknowledgement } from './notice.policy';
+import { NoticePublicationNotifier } from './notice-publication-notifier.service';
 import { NoticeRepo, type NoticeRecord } from './notice.repo';
 
 export interface NoticeInput {
@@ -27,6 +28,7 @@ export class NoticeService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly audit: AuditApi,
     private readonly runner: TransactionRunner,
+    private readonly notifier: NoticePublicationNotifier,
   ) {}
 
   /** Throws MonitoringNoticeNotPublishedError. */
@@ -57,6 +59,12 @@ export class NoticeService {
         publishedByAppUserId: actor.appUserId,
       });
       const reset = input.requiresReacknowledgement ? await this.repo.clearAcknowledgements(tx, organization.id) : 0;
+      await this.notifier.tellHolders(tx, {
+        organizationId: organization.id,
+        noticeId: notice.id,
+        versionNumber: notice.versionNumber,
+        requiresReacknowledgement: notice.requiresReacknowledgement,
+      });
       await this.audit.record(
         tx,
         devicesEvent(

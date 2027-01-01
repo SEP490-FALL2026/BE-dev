@@ -243,6 +243,13 @@ describe('W3-23 P13b: K1 annual allocations, 01/01 pairing, and F9 concurrency (
     });
   }
 
+  const appliedOf = async (invoiceId: string, year: number, costCenterId: string): Promise<bigint> => {
+    const rows = await h.ctx.app.get(InvoiceYearApplicationRepo).ofInvoice(invoiceId);
+    return rows
+      .filter((row) => row.year === year && row.costCenterId === costCenterId)
+      .reduce((sum, row) => sum + row.appliedMinor, 0n);
+  };
+
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
@@ -270,15 +277,14 @@ describe('W3-23 P13b: K1 annual allocations, 01/01 pairing, and F9 concurrency (
     const inv2 = await confirmK1Invoice(s2.requestId, s2.assignmentId, s2.purchaseInvoiceId, uAfter.department.unitId);
 
     const allocRepo = h.ctx.app.get(InvoiceAllocationRepo);
-    const appRepo = h.ctx.app.get(InvoiceYearApplicationRepo);
     const invRepo = h.ctx.app.get(InvoiceRepo);
 
     expect(await allocRepo.ofInvoice(inv1)).toHaveLength(12);
     expect(await allocRepo.ofInvoice(inv2)).toHaveLength(12);
-    expect(await appRepo.appliedOf(inv1, Y1, uBefore.department.unitId)).toBe(900_000n);
-    expect(await appRepo.appliedOf(inv1, Y2, uBefore.department.unitId)).toBe(4_500_000n);
-    expect(await appRepo.appliedOf(inv2, Y1, uAfter.department.unitId)).toBe(900_000n);
-    expect(await appRepo.appliedOf(inv2, Y2, uAfter.department.unitId)).toBe(4_500_000n);
+    expect(await appliedOf(inv1, Y1, uBefore.department.unitId)).toBe(900_000n);
+    expect(await appliedOf(inv1, Y2, uBefore.department.unitId)).toBe(4_500_000n);
+    expect(await appliedOf(inv2, Y1, uAfter.department.unitId)).toBe(900_000n);
+    expect(await appliedOf(inv2, Y2, uAfter.department.unitId)).toBe(4_500_000n);
 
     const spent = await invRepo.spentOf([
       { costCenterId: uBefore.department.unitId, year: Y1 },
@@ -350,8 +356,7 @@ describe('W3-23 P13b: K1 annual allocations, 01/01 pairing, and F9 concurrency (
     expect(allocs2[11]?.month).toBe('2028-10-01');
 
     // F9(c) + N3: revoked seat still receives 2027 commitment (4.500k); inv1 takes 4.500k -> EXPENSED; inv2 takes 0 + taxVar 90k
-    const appRepo = h.ctx.app.get(InvoiceYearApplicationRepo);
-    expect(await appRepo.appliedOf(invId, Y2, unit.department.unitId)).toBe(4_500_000n);
+    expect(await appliedOf(invId, Y2, unit.department.unitId)).toBe(4_500_000n);
     const { rows: cRows } = await h.ctx.sql.query<{ state: string; applied_minor: string }>(
       `SELECT state::text, applied_minor::text FROM budget_commitments WHERE request_id = $1 AND year = $2`,
       [s.requestId, Y2],
@@ -428,7 +433,6 @@ describe('W3-23 P13b: K1 annual allocations, 01/01 pairing, and F9 concurrency (
   });
 
   it('F9(a) concurrency barrier ×20: simultaneous confirm || 01/01 hits 0 SQL deadlocks (40P01) and yields exact applied 4.500.000', async () => {
-    const appRepo = h.ctx.app.get(InvoiceYearApplicationRepo);
     for (let i = 0; i < 20; i += 1) {
       const unit = await h.departmentWithHead(nextTag(`K1-CONC-${i}`));
       const s = await createApprovedK1AnnualScenario({ unit });
@@ -437,7 +441,7 @@ describe('W3-23 P13b: K1 annual allocations, 01/01 pairing, and F9 concurrency (
         runYearStartFor(s.requestId, Y2).then(() => 'ok'),
       ]);
 
-      expect(await appRepo.appliedOf(invId, Y2, unit.department.unitId)).toBe(4_500_000n);
+      expect(await appliedOf(invId, Y2, unit.department.unitId)).toBe(4_500_000n);
       const { rows } = await h.ctx.sql.query<{ state: string; applied_minor: string }>(
         `SELECT state::text, applied_minor::text FROM budget_commitments WHERE request_id = $1 AND year = $2`,
         [s.requestId, Y2],

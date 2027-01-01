@@ -35,6 +35,7 @@ export const SUCCESS_MESSAGES_DEVICES: Readonly<Record<string, string>> = {
   deviceToolStatusList: 'DEVICE_TOOL_STATUS.LISTED',
   deviceUpdate: 'DEVICE.UPDATED',
   deviceUsageList: 'DEVICE_USAGE.LISTED',
+  deviceUsageCorrectionCreate: 'USAGE_CORRECTION.APPLIED',
   deviceVoid: 'DEVICE.VOIDED',
   meDeviceSoftwareList: 'ME.DEVICE_SOFTWARE_LISTED',
   monitoringNoticeCurrentGet: 'MONITORING_NOTICE.FETCHED',

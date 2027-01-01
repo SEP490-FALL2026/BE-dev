@@ -450,7 +450,7 @@ describe('KPI-2 GET /api/v1/access-request-timing-summary (integration, real Pos
       )
     ).rows[0].id;
     await h.claim(extTask).expect(200);
-    await h.complete(extTask, { evidence: 'Extended on vendor portal' }).expect(200);
+    await h.completeExtension(extTask, { evidence: 'Extended on vendor portal' }).expect(200);
 
     const inWin = await getSummary(`from=${today}&to=${today}&departmentId=${u.department.id}`);
     expect(inWin.counted).toBe(0);

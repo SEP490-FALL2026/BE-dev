@@ -1,4 +1,3 @@
-import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
@@ -34,9 +33,6 @@ function makeDeps() {
     requestIdsOfDepartments: jest.fn().mockResolvedValue([]),
     distinctLotSubjectIds: jest.fn().mockResolvedValue([]),
   };
-  const catalog = {
-    getSubscriptionResponsibleItAdmin: jest.fn().mockResolvedValue(null),
-  };
   const subscriptionPeriods = {
     getResponsibleSubscriptionIds: jest.fn().mockResolvedValue([]),
     getPurchaseFacts: jest.fn().mockResolvedValue([]),
@@ -58,24 +54,24 @@ function makeDeps() {
 
   const service = new InvoiceTaskRecipientService(
     repo as unknown as InvoiceTaskRepo,
-    catalog as unknown as CatalogApi,
     subscriptionPeriods as unknown as SubscriptionPeriodApi,
     lots as unknown as LicenseLotApi,
     organization as unknown as OrganizationReadApi,
     identity as unknown as IdentityAccessApi,
   );
 
-  return { service, repo, catalog, subscriptionPeriods, lots, organization, identity };
+  return { service, repo, subscriptionPeriods, lots, organization, identity };
 }
 
 describe('InvoiceTaskRecipientService', () => {
   describe('recipientsOf', () => {
-    it('resolves K2 subscription responsible IT Admin (usable vs unusable vs missing)', async () => {
-      const { service, catalog } = makeDeps();
-      catalog.getSubscriptionResponsibleItAdmin
-        .mockResolvedValueOnce(IT_A)
-        .mockResolvedValueOnce(IT_DEAD)
-        .mockResolvedValueOnce(null);
+    it('resolves K2 subscription responsible IT Admin in one batch call (usable vs unusable vs missing)', async () => {
+      const { service, subscriptionPeriods } = makeDeps();
+      subscriptionPeriods.getPurchaseFacts.mockResolvedValue([
+        { subscriptionId: 'sub-1', responsibleItAdminEmployeeId: IT_A },
+        { subscriptionId: 'sub-2', responsibleItAdminEmployeeId: IT_DEAD },
+        { subscriptionId: 'sub-3', responsibleItAdminEmployeeId: null },
+      ]);
 
       const result = await service.recipientsOf([
         makeTask('t1', 'SUBSCRIPTION', 'sub-1'),
@@ -83,6 +79,7 @@ describe('InvoiceTaskRecipientService', () => {
         makeTask('t3', 'SUBSCRIPTION', 'sub-3'),
       ]);
 
+      expect(subscriptionPeriods.getPurchaseFacts).toHaveBeenCalledTimes(1);
       expect(result.get('t1')).toBe(IT_A);
       expect(result.get('t2')).toBeNull();
       expect(result.get('t3')).toBeNull();

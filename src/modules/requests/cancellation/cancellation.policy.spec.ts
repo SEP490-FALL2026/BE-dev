@@ -1,9 +1,4 @@
-import {
-  checkCancellation,
-  checkTransferCancellation,
-  isOpenForLeaver,
-  wasTransferredFrom,
-} from './cancellation.policy';
+import { checkCancellation, checkTransferCancellation, wasTransferredFrom } from './cancellation.policy';
 import type { AccessRequestKind, AccessRequestState } from '../access-request/access-request.types';
 
 const LEAVER = 'e-leaver';
@@ -18,12 +13,16 @@ const facts = (
 });
 
 describe('which request the IT Admin closes because its beneficiary left (US-03-04 AC-25)', () => {
-  it.each(['PENDING', 'WAITING_CONTROLLED', 'AWAITING_EXECUTION', 'AWAITING_SPEND_DECISION', 'EXECUTING'] as const)(
-    'closes a request that is %s once the person has left',
-    (state) => {
-      expect(checkCancellation(facts(state))).toBeNull();
-    },
-  );
+  it.each([
+    'PENDING',
+    'WAITING_CONTROLLED',
+    'AWAITING_EXECUTION',
+    'AWAITING_SPEND_SUBMISSION',
+    'AWAITING_SPEND_DECISION',
+    'EXECUTING',
+  ] as const)('closes a request that is %s once the person has left', (state) => {
+    expect(checkCancellation(facts(state))).toBeNull();
+  });
 
   it.each(['REJECTED', 'COMPLETED', 'FAILED', 'WITHDRAWN', 'CANCELLED'] as const)(
     'has nothing to close once the request is %s',
@@ -51,14 +50,6 @@ describe('which request the IT Admin closes because its beneficiary left (US-03-
   it('judges the end before the person, so a request that is over has one answer', () => {
     expect(checkCancellation(facts('WITHDRAWN', { left: { [LEAVER]: false } }))).toBe('ALREADY_ENDED');
   });
-
-  it('counts a request as open for the leaver unless it ended or waits to be closed as withdrawn', () => {
-    expect(isOpenForLeaver('AWAITING_SPEND_SUBMISSION')).toBe(true);
-    expect(isOpenForLeaver('EXECUTING')).toBe(true);
-    expect(isOpenForLeaver('AWAITING_IT_CLOSE')).toBe(false);
-    expect(isOpenForLeaver('CANCELLED')).toBe(false);
-    expect(isOpenForLeaver('COMPLETED')).toBe(false);
-  });
 });
 
 const PERSON = 'e-transferred';
@@ -73,7 +64,14 @@ const transferred = (
 });
 
 describe('which request the IT Admin closes because its beneficiary was transferred (F29, QĐ-90b)', () => {
-  it.each(['PENDING', 'WAITING_CONTROLLED', 'AWAITING_EXECUTION', 'AWAITING_SPEND_DECISION', 'EXECUTING'] as const)(
+  it.each([
+    'PENDING',
+    'WAITING_CONTROLLED',
+    'AWAITING_EXECUTION',
+    'AWAITING_SPEND_SUBMISSION',
+    'AWAITING_SPEND_DECISION',
+    'EXECUTING',
+  ] as const)(
     'closes the part not yet granted of a request that is %s once the person sits in another department',
     (state) => {
       expect(checkTransferCancellation(transferred(state))).toBeNull();

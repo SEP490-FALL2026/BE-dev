@@ -81,6 +81,54 @@ describe('purchase invoice reconciliation HTTP contract', () => {
     });
   });
 
+  it('VD-H2d returns all four flags including SELLER_NAME_DIFFERS on both CURRENT and AT_CONFIRMATION reconciliation', async () => {
+    const fourFlags = ['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPECTED_AMOUNT', 'SELLER_NAME_DIFFERS'];
+    const zero = { amount: '0', currency: 'VND' };
+    reconciliationSource.mockResolvedValueOnce({
+      quantity: 3,
+      expectedQuantity: 2,
+      unitPriceOriginal: { amount: '15.00', currency: 'USD' },
+      expectedUnitPriceOriginal: null,
+      net: { amount: '3840000', currency: 'VND' },
+      committed: null,
+      deductibleTax: zero,
+      nonDeductibleTax: zero,
+      issuedOn: '2026-11-02',
+      serviceMonth: '2026-11',
+      flags: fourFlags,
+      quantityMismatch: true,
+      unitPriceMismatch: false,
+      netMismatch: false,
+      documents: [],
+    });
+    const current = await get(['FINANCE']).expect(200);
+    expect(bodyOf(current).data).toMatchObject({
+      reconciliation: { basis: 'CURRENT', flags: fourFlags },
+    });
+
+    const rows = [
+      'quantity',
+      'unitPriceOriginal',
+      'net',
+      'deductibleTax',
+      'nonDeductibleTax',
+      'issuedOn',
+      'serviceMonth',
+    ].map((field) => ({
+      field,
+      entered: 'captured',
+      approved: null,
+      file: null,
+      mismatch: false,
+      fileMismatch: false,
+    }));
+    reconciliationSource.mockResolvedValueOnce({ snapshot: { rows, flags: fourFlags, fileSource: 'MODEL' } });
+    const confirmed = await get(['FINANCE']).expect(200);
+    expect(bodyOf(confirmed).data).toEqual({
+      reconciliation: { rows, flags: fourFlags, fileSource: 'MODEL', basis: 'AT_CONFIRMATION' },
+    });
+  });
+
   it('returns only the recorded rows and flags when reconciliation was captured at confirmation', async () => {
     const rows = [
       'quantity',

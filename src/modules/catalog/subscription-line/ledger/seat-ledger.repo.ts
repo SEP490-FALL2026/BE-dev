@@ -128,26 +128,6 @@ export class SeatLedgerRepo {
     return sum._sum.delta ?? 0;
   }
 
-  /** The top-up an item of a request already took, if it did (one per item). */
-  async findItemGrant(requestId: string, beneficiaryEmployeeId: string, tx?: DbTx): Promise<SeatChangeRecord | null> {
-    const row = await (tx ?? this.prisma).seatChange.findFirst({
-      where: { requestId, beneficiaryEmployeeId, reason: 'TOP_UP', source: 'GRANT' },
-    });
-
-    return row ? toRecord(row) : null;
-  }
-
-  /** The rows of these requests, oldest first (what the request detail shows of the seats bought for it). */
-  async ofRequests(requestIds: readonly string[], tx?: DbTx): Promise<SeatChangeRecord[]> {
-    if (requestIds.length === 0) return [];
-    const rows = await (tx ?? this.prisma).seatChange.findMany({
-      where: { requestId: { in: [...requestIds] } },
-      orderBy: ORDER,
-    });
-
-    return rows.map(toRecord);
-  }
-
   /** All rows of these lines taking effect on or before `until`, ordered chronologically. */
   async ofLinesUpTo(lineIds: readonly string[], until: BusinessDate, tx?: DbTx): Promise<SeatChangeRecord[]> {
     if (lineIds.length === 0) return [];

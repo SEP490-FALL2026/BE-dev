@@ -73,6 +73,7 @@ export class RenewalRequestWriter {
       now,
       settings: input.settings,
       lockDepartment: true,
+      continuesHeldGrant: true,
     });
     if (assessed.termRefusal !== null) {
       throw new AccessRequestTermRefusedError(
@@ -103,8 +104,6 @@ export class RenewalRequestWriter {
       consecutiveMonths,
     });
     await this.spendRouting.start(tx, actor, created.id, new Date());
-    const record = await this.requests.findById(created.id, tx);
-    if (!record) throw new Error(`The request ${created.id} was not found after it was written.`);
     const final = await this.requests.findById(created.id, tx);
     if (!final) throw new Error(`The request ${created.id} was not found after it was written.`);
 

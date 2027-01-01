@@ -121,6 +121,7 @@ describe('B10 exchange validation & detail mapping', () => {
       provisioningTaskId: null,
       seatPurchaseId: null,
       licenseLotId: null,
+      sellerName: null,
       vendorId: '00000000-0000-4000-8000-000000000004',
       number: 'INV-1',
       issuedOn: new Date(Date.UTC(2026, 11, 1)),

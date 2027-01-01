@@ -1,3 +1,4 @@
+import { subscriptionFixtureBody } from '../../support/builders/catalog.builder';
 import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subscription-period.api';
@@ -111,13 +112,21 @@ describe('the vendor admins gate and the renewal of a period (integration, real 
       purchasedQuantity: 3,
     };
 
-    const declared = await request(h.server()).post('/api/v1/subscriptions').set(h.as(h.it1)).send(body).expect(422);
+    const declared = await request(h.server())
+      .post('/api/v1/subscriptions')
+      .set(h.as(h.it1))
+      .send(subscriptionFixtureBody(body))
+      .expect(422);
     expect(h.codeOf(declared)).toBe('SUBSCRIPTION.VENDOR_ADMINS_REQUIRED');
 
     // The same data as a draft (no price), completed once the price is given: the completion is the activation of a new subscription.
     const { unitPrice, ...noPrice } = body;
     const draft = h.dataOf<{ id: string; status: string }>(
-      await request(h.server()).post('/api/v1/subscriptions').set(h.as(h.it1)).send(noPrice).expect(201),
+      await request(h.server())
+        .post('/api/v1/subscriptions')
+        .set(h.as(h.it1))
+        .send(subscriptionFixtureBody(noPrice))
+        .expect(201),
     );
     expect(draft.status).toBe('DRAFT');
     await request(h.server())

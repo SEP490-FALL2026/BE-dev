@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { ObjectStorageModule } from '../../infrastructure/object-storage/object-storage.module';
 import { AuditModule } from '../audit/audit.module';
+import { CatalogPricingFacadeModule } from '../catalog/catalog-pricing-facade.module';
 import { CatalogModule } from '../catalog/catalog.module';
 import { FinanceModule } from '../finance/finance.module';
 import { LicensingModule } from '../licensing/licensing.module';
@@ -30,6 +31,7 @@ import { BudgetViewNumbersService } from './budget-view/budget-view-numbers.serv
 import { BudgetTableViewService } from './budget-view/budget-table-view.service';
 import { BudgetViewService } from './budget-view/budget-view.service';
 import { BudgetsController } from './budget-view/budgets.controller';
+import { BudgetsDashboardApi } from './public/budgets-dashboard.api';
 import { BudgetsApi } from './public/budgets.api';
 import { BaselineCatalogFacts } from './cycle/baseline-catalog-facts.service';
 import { BaselineFlags } from './cycle/baseline-flags.service';
@@ -55,7 +57,9 @@ import { StockSubjectService } from './stock-idle-task/stock-subject.service';
 import { StockReviewController } from './stock-review/stock-review.controller';
 import { StockReviewLotRowsService } from './stock-review/stock-review-lot-rows.service';
 import { StockReviewService } from './stock-review/stock-review.service';
+import { RoleRightForecastService } from './shared-pool-line/role-right-forecast.service';
 import { SharedPoolLineFactsService } from './shared-pool-line/shared-pool-line-facts.service';
+import { RunningMonthPoolEstimateService } from './shared-pool-line/running-month-pool-estimate.service';
 import { LicenseLotChargeRepo } from './shared-pool-line/license-lot-charge.repo';
 import { LicenseLotCostService } from './shared-pool-line/license-lot-cost.service';
 import { LicenseLotInvoiceLedgerService } from './invoice/license-lot-invoice-ledger.service';
@@ -173,6 +177,7 @@ import { PoliciesTemplateFacadeModule } from '../policies/policies-template-faca
 import { BudgetProposalTemplateListener } from './proposal/budget-proposal-template.listener';
 import { CarriedOverController } from './carried-over/carried-over.controller';
 import { CarriedOverService } from './carried-over/carried-over.service';
+import { CarriedOverCommitmentRepo } from './carried-over/carried-over-commitment.repo';
 
 /**
  * The budgets context (C5, ADR-0016): the proposals the heads of department send for a Cost Center and a fiscal year, and
@@ -194,6 +199,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     IdentityAccessFacadeModule,
     IdentityAccessConfirmationFacadeModule,
     FinanceModule,
+    CatalogPricingFacadeModule,
     CatalogModule,
     LicensingModule,
     NotificationsModule,
@@ -301,6 +307,7 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     PendingSpendContributions,
     CarriedOverContributions,
     CarriedOverService,
+    CarriedOverCommitmentRepo,
     BaselineFlags,
     BaselineCatalogFacts,
     SeatMonthRepo,
@@ -361,6 +368,8 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     InvoiceYearApplicationRepo,
     K1YearStartApplicationService,
     SharedPoolLineFactsService,
+    RunningMonthPoolEstimateService,
+    RoleRightForecastService,
     SharedPoolLineAlertService,
     StockReviewLotRowsService,
     StockReviewService,
@@ -372,9 +381,11 @@ import { CarriedOverService } from './carried-over/carried-over.service';
     PurchaseInvoiceRecorderService,
     OutOfProcessSpendRecorderService,
     BudgetsApi,
+    BudgetsDashboardApi,
   ],
   exports: [
     BudgetsApi,
+    BudgetsDashboardApi,
     PendingSpendContributions,
     CarriedOverContributions,
     CommitmentReleaseGuardHook,

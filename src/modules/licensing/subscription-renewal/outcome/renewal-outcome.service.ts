@@ -5,6 +5,7 @@ import type { AuthenticatedPrincipal } from '../../../../infrastructure/security
 import { SubscriptionPeriodApi } from '../../../catalog/public/subscription-period.api';
 import {
   EmergencySeatCarryRefusedError,
+  PlanAlreadyServedError,
   SubscriptionPeriodRefusedError,
 } from '../../../catalog/public/subscription-period.errors';
 import type {
@@ -14,13 +15,10 @@ import type {
   RenewalPeriodFacts,
 } from '../../../catalog/public/subscription-period.types';
 import type { AuditValue } from '../../../audit/public/audit.types';
-import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { carriedPast, carryStartOf, seatsToCarry } from '../../assignment/assignment.policy';
 import { AssignmentService } from '../../assignment/assignment.service';
 import { isSystemActor, type SystemActor } from '../../public/licensing.types';
 import { RenewalError } from '../subscription-renewal.errors';
-import { RenewalPeopleLock } from '../people-lock/renewal-people-lock.service';
-import { RenewalPartiesService } from '../subscription-renewal-parties.service';
 import { SubscriptionRenewalSeatRepo } from '../subscription-renewal-seat.repo';
 import { SubscriptionRenewalRepo } from '../subscription-renewal.repo';
 import type {
@@ -29,7 +27,12 @@ import type {
   RenewalOutcomeKind,
   RenewalRecord,
 } from '../subscription-renewal.types';
-import { checkOutcome, requiresOutcomeEvidence, validateOutcomeLineQuantities } from './renewal-outcome.policy';
+import {
+  groupRenewalSeats,
+  checkOutcome,
+  requiresOutcomeEvidence,
+  validateOutcomeLineQuantities,
+} from './renewal-outcome.policy';
 import { RenewalOutcomeTrail } from './renewal-outcome-trail.service';
 
 const SYSTEM_ACTOR_ID = '00000000-0000-0000-0000-000000000000';
@@ -82,6 +85,8 @@ export interface OutcomeExtras {
    * seats needed leaves it out. Without it the seats held on the first day of the new period are carried, as they always were.
    */
   endingBy?: BusinessDate;
+  /** Only the automatic renewal may leave rights with live revocations behind. */
+  leaveRevoking?: boolean;
   /** What the audit event of the outcome says besides what it always says. */
   audit?: { [key: string]: AuditValue };
 }
@@ -91,6 +96,7 @@ export interface RecordedOutcome {
   recorded: RenewalRecord;
   next: RenewalPeriodFacts | null;
   carried: number;
+  leftRevoking: number;
 }
 
 /** What the outcome writes: who and when, the follow-up left open unless as decided, and the new period (savings deferred to first invoice confirm). */
@@ -134,37 +140,8 @@ export class RenewalOutcomeService {
     private readonly seats: SubscriptionRenewalSeatRepo,
     private readonly assignments: AssignmentService,
     private readonly periods: SubscriptionPeriodApi,
-    private readonly parties: RenewalPartiesService,
-    private readonly organizationReads: OrganizationReadApi,
     private readonly trail: RenewalOutcomeTrail,
-    private readonly peopleLock: RenewalPeopleLock,
   ) {}
-
-  /** Throws RenewalError; nothing is written then. For a case of before the one-write renewal, left `DECIDED` and waiting for its outcome. */
-  async record(
-    actor: AuthenticatedPrincipal,
-    id: string,
-    input: RecordOutcomeInput,
-    now = new Date(),
-  ): Promise<RenewalRecord> {
-    return this.peopleLock.run(
-      {
-        subscriptionIdOf: async (tx) => (await this.repo.find(id, tx))?.subscriptionId ?? null,
-        nextStartOf: () => input.nextPeriod?.startDate ?? null,
-        recorderEmployeeId: actor.employeeId,
-        now,
-      },
-      async (tx, confirm) => {
-        const found = await this.awaitingOutcome(tx, id);
-        await confirm(found.period);
-        const access = await this.parties.recordingAccessOf(actor, found.period, tx);
-        if (!access.allowed) throw new RenewalError('NOT_RESPONSIBLE');
-        const today = await this.organizationReads.businessToday(now, tx);
-
-        return (await this.recordIn(tx, actor, found, input, { today, now })).recorded;
-      },
-    );
-  }
 
   /**
    * The core of the outcome, in the transaction of the caller, which holds the case and its period locked: the outcome checked against the
@@ -192,16 +169,12 @@ export class RenewalOutcomeService {
         );
     await this.closeLinesIfCancelled(tx, decision, period, input.outcome, when.today);
     const next = input.nextPeriod
-      ? await this.continueInto(tx, actor, period, input.nextPeriod, extras.endingBy)
-      : null;
-    const recorded = await this.repo.recordOutcome(
-      tx,
-      record.id,
-      outcomeWriteOf(actor, input, when.now, next?.period ?? null),
-    );
-    await this.trail.record(tx, actor, record, recorded, next?.carried ?? 0, extras.audit, evidenceDocumentIds);
+      ? await this.continueInto(tx, actor, period, input.nextPeriod, extras)
+      : { period: null, carried: 0, leftRevoking: 0 };
+    const recorded = await this.repo.recordOutcome(tx, record.id, outcomeWriteOf(actor, input, when.now, next.period));
+    await this.trail.record(tx, actor, record, recorded, next.carried, extras.audit, evidenceDocumentIds);
 
-    return { recorded, next: next?.period ?? null, carried: next?.carried ?? 0 };
+    return { recorded, next: next.period, carried: next.carried, leftRevoking: next.leftRevoking };
   }
 
   private async closeLinesIfCancelled(
@@ -257,21 +230,6 @@ export class RenewalOutcomeService {
     if (mismatches) throw new RenewalError('QUANTITY_INVALID', { lines: mismatches });
   }
 
-  /**
-   * The case locked and waiting for its outcome, with its decision and its period locked as the seats of it are: a revocation that
-   * completes meanwhile waits, so the count holds.
-   */
-  private async awaitingOutcome(tx: DbTx, id: string): Promise<OutcomeCase> {
-    const record = await this.repo.lock(tx, id);
-    if (!record) throw new RenewalError('NOT_FOUND');
-    const decision = record.decision;
-    if (record.state !== 'DECIDED' || !decision) throw new RenewalError('NOT_AWAITING_OUTCOME');
-    const period = await this.periods.lockPeriod(tx, record.subscriptionId);
-    if (!period) throw new RenewalError('NOT_FOUND');
-
-    return { record, decision, period };
-  }
-
   /** A cancellation is carried out only once no seat of the subscription is held any more (`MF-4`: every right taken back first). */
   private async assertAllTakenBack(tx: DbTx, period: RenewalPeriodFacts, today: BusinessDate): Promise<void> {
     const held = await this.seats.notEndedBy(period.subscriptionId, today, tx);
@@ -325,13 +283,14 @@ export class RenewalOutcomeService {
     actor: AuthenticatedPrincipal | SystemActor,
     period: RenewalPeriodFacts,
     nextPeriod: RecordOutcomeNextPeriodInput,
-    endingBy?: BusinessDate,
-  ): Promise<{ period: RenewalPeriodFacts; carried: number }> {
+    { endingBy, leaveRevoking = false }: OutcomeExtras,
+  ): Promise<{ period: RenewalPeriodFacts; carried: number; leftRevoking: number }> {
     const held = seatsToCarry(
       await this.seats.notEndedBy(period.subscriptionId, nextPeriod.startDate, tx),
       nextPeriod.startDate,
     );
-    const carry = endingBy === undefined ? held : carriedPast(held, endingBy);
+    const eligible = endingBy === undefined ? held : carriedPast(held, endingBy);
+    const { carry, left } = groupRenewalSeats(eligible, nextPeriod.startDate, leaveRevoking);
     const carrySeats = carry.map((seat) => ({
       planId: seat.planId,
       from: carryStartOf(seat, nextPeriod.startDate),
@@ -367,7 +326,14 @@ export class RenewalOutcomeService {
       actorAppUserId: isSystemActor(actor) ? SYSTEM_ACTOR_ID : actor.appUserId,
     });
 
-    return { period: next, carried };
+    if (left.length > 0) {
+      await this.assignments.endUncarriedOn(
+        tx,
+        left.map((seat) => seat.assignmentId),
+        nextPeriod.startDate,
+      );
+    }
+    return { period: next, carried, leftRevoking: left.length };
   }
 
   private async recordPeriod(tx: DbTx, actor: PeriodAuditActor, input: NextPeriodInput): Promise<RenewalPeriodFacts> {
@@ -381,6 +347,9 @@ export class RenewalOutcomeService {
           quantity: error.quantity,
           emergencySeats: error.emergencySeats,
         });
+      }
+      if (error instanceof PlanAlreadyServedError) {
+        throw new RenewalError('PLAN_ALREADY_SERVED', { planId: error.planId, subscriptionId: error.subscriptionId });
       }
       if (error instanceof SubscriptionPeriodRefusedError) {
         throw new RenewalError('PERIOD_REFUSED', {

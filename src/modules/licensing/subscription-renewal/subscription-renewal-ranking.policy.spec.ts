@@ -13,6 +13,7 @@ const seat = (id: string, validFrom: string, extra: Partial<HeldSeat> = {}): Hel
   expectedEndDate: null,
   liveRevocationSources: [],
   hasOpenTask: false,
+  openTaskKinds: { revoking: false, other: false },
   ...extra,
 });
 const input = (s: HeldSeat, extra: Partial<RankInput> = {}): RankInput => ({

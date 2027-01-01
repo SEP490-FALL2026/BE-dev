@@ -1,12 +1,5 @@
-import {
-  STALE_AFTER_DAYS,
-  ageDaysOf,
-  canConcludeAbsence,
-  detectableGroupsOf,
-  distinctSorted,
-  isStale,
-  weakestMethod,
-} from './usage-evidence.policy';
+import { canConcludeAbsence, detectableGroupsOf, distinctSorted, weakestMethod } from './usage-evidence.policy';
+import { STALE_AFTER_DAYS, ageDaysOf, isStale } from '../public/evidence-freshness.policy';
 
 describe('DA6-09: the freshness of a source is a constant of its kind (QĐ-101b)', () => {
   it('a vendor is stale after 7 days and a collector after 14', () => {

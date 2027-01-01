@@ -74,7 +74,6 @@ export interface YearSlice {
 export interface CheckInput {
   slice: YearSlice;
   /** The quote the cost is taken from is no longer valid. */
-  priceExpired: boolean;
   /** The first check of a request (trigger SUBMISSION) judges the cap of the reserve; a check made again never does (Owner 03/12, Q-9 = B). */
   applyReserveCap: boolean;
   /** What the earlier items of the same ticket that passed cost in the year; 0 outside a ticket. */
@@ -176,7 +175,7 @@ function judgeYear(slice: YearSlice, budget: YearBudget): YearResult {
 /**
  * The result of the check. A request that costs nothing this year (a request to go on using whose new period begins next year, `QĐ-109b`)
  * is never over anything: it is within the base whatever is left, even when that is negative (`A5-2`), and is blocked only when the year has
- * no approved version or the quote is no longer valid.
+ * no approved version.
  */
 export function checkBudget(input: CheckInput): CheckResult {
   const { slice } = input;
@@ -184,7 +183,7 @@ export function checkBudget(input: CheckInput): CheckResult {
   // A cost of nothing is over nothing, whatever is left.
   const overBase = over(slice.costMinor, year.remainingBaseMinor);
   const { draw, overCap } = judgeReserveCap(input, year, overBase);
-  const blockReasons = blockReasonsOf(year, input.priceExpired, overCap);
+  const blockReasons = blockReasonsOf(year, overCap);
   const outcome: BudgetOutcome =
     blockReasons.length > 0 ? 'BLOCKED' : overBase !== null ? 'USES_RESERVE' : 'WITHIN_BASE';
 
@@ -195,7 +194,7 @@ export function checkBudget(input: CheckInput): CheckResult {
     overBaseByMinor: overBase,
     overByMinor: blockReasons.includes('OVER_RESERVE') ? over(slice.costMinor, year.remainingWithReserveMinor) : null,
     reserveDrawMinor: outcome === 'USES_RESERVE' || overCap ? draw : null,
-    staleCostEvidence: input.priceExpired,
+    staleCostEvidence: false,
     route: outcome === 'BLOCKED' ? 'BLOCKED' : 'SPEND_APPROVAL',
   };
 }
@@ -213,10 +212,9 @@ function over(cost: bigint, left: bigint | null): bigint | null {
   return cost > 0n && left !== null && cost > left ? cost - left : null;
 }
 
-/** Every reason the request is blocked, the data (the quote) first, then the budget. */
-function blockReasonsOf(year: YearResult, priceExpired: boolean, overCap: boolean): BlockReason[] {
+/** The budget reasons the request is blocked. */
+function blockReasonsOf(year: YearResult, overCap: boolean): BlockReason[] {
   const reasons: BlockReason[] = [];
-  if (priceExpired) reasons.push('PRICE_EXPIRED');
   if (year.code === 'NO_ACTIVE_BUDGET') reasons.push('NO_APPROVED_BUDGET');
   if (year.code === 'INSUFFICIENT_BUDGET') reasons.push('OVER_RESERVE');
   else if (overCap) reasons.push('RESERVE_DRAW_OVER_CAP');

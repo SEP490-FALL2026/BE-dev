@@ -440,6 +440,7 @@ enum DocumentPurpose {
   LICENSE_KEY_EVIDENCE
   SEAT_CHANGE_EVIDENCE
   ROLE_RIGHT_EVIDENCE
+  INVOICE_DISCREPANCY_EVIDENCE
 }
 
 enum EvidenceOwnerKind {
@@ -451,6 +452,7 @@ enum EvidenceOwnerKind {
   LICENSE_KEY
   SUBSCRIPTION_LINE
   LICENSE_ASSIGNMENT
+  INVOICE_DISCREPANCY
 }
 
 enum DocumentStatus {
@@ -584,6 +586,7 @@ model Workspace {
   subscriptions      Subscription[]
   subscriptionLines  SubscriptionLine[]
   emergencySeats     WorkspaceEmergencySeat[]
+  usageImports       UsageImport[]
   licenseLots        LicenseLot[]
 
   @@unique([organizationId, vendorId, normalizedName])
@@ -664,7 +667,8 @@ model SubscriptionLine {
   plan                 Plan                     @relation(fields: [planId], references: [id], onDelete: Restrict)
   renewedFromLine      SubscriptionLine?        @relation("SubscriptionLineRenewal", fields: [renewedFromLineId], references: [id], onDelete: Restrict)
   renewedByLine        SubscriptionLine?        @relation("SubscriptionLineRenewal")
-  seatPurchases        SeatPurchase[]
+  seatPurchases        SeatPurchase[]           @relation("SeatPurchaseLine")
+  replacedByPurchases  SeatPurchase[]           @relation("SeatPurchaseReplacesLine")
   seatChanges          SeatChange[]
   emergencySeats       WorkspaceEmergencySeat[]
   targets              SubscriptionLineTarget[]
@@ -681,6 +685,7 @@ model SeatPurchase {
   id                   String    @id @default(uuid(7)) @db.Uuid
   organizationId       String    @map("organization_id") @db.Uuid
   subscriptionLineId   String    @map("subscription_line_id") @db.Uuid
+  replacesLineId       String?   @map("replaces_line_id") @db.Uuid
   // MUA- and six digits, drawn from the sequence seat_purchase_code_seq.
   code                 String
   kind                 String
@@ -691,14 +696,16 @@ model SeatPurchase {
   recordedByEmployeeId String    @map("recorded_by_employee_id") @db.Uuid
   recordedAt           DateTime  @default(now()) @map("recorded_at") @db.Timestamptz(3)
 
-  organization Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  line         SubscriptionLine  @relation(fields: [subscriptionLineId], references: [id], onDelete: Restrict)
-  recordedBy   Employee          @relation("SeatPurchaseRecordedBy", fields: [recordedByEmployeeId], references: [id], onDelete: Restrict)
-  changes      SeatChange[]
+  organization     Organization      @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  line             SubscriptionLine  @relation("SeatPurchaseLine", fields: [subscriptionLineId], references: [id], onDelete: Restrict)
+  replacesLine     SubscriptionLine? @relation("SeatPurchaseReplacesLine", fields: [replacesLineId], references: [id], onDelete: Restrict)
+  recordedBy       Employee          @relation("SeatPurchaseRecordedBy", fields: [recordedByEmployeeId], references: [id], onDelete: Restrict)
+  changes          SeatChange[]
   purchaseInvoices PurchaseInvoice[]
 
   @@unique([organizationId, code])
   @@index([subscriptionLineId])
+  @@index([replacesLineId])
   @@map("seat_purchases")
 }
 

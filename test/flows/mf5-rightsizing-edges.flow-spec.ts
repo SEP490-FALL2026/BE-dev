@@ -39,6 +39,12 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
     ).adjustment;
   const record = (body: Record<string, unknown>, code = 'NV-ITA2') =>
     call().post(code, '/subscription-renewals', { subscriptionId: figma, outcome: 'AS_DECIDED', ...body });
+  const cancel = (body: Record<string, unknown>) =>
+    call().post('NV-ITA2', '/subscription-renewals/cancellations', {
+      subscriptionId: figma,
+      outcome: 'AS_DECIDED',
+      ...body,
+    });
   /** The year the vendor confirmed, starting on the renewal day (A1C-03, A1C-04). */
   const nextYear = (renewalOn: string, quantity: number) => ({
     purchasedQuantity: quantity,
@@ -68,10 +74,8 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       const bought = (await adjustmentOf(figma)).purchasedQuantity;
       const written = await cases();
 
-      const cancelWithQuantity = await record({
-        choice: 'CANCEL',
+      const cancelWithQuantity = await cancel({
         proposedQuantity: 0,
-        outcome: 'AS_DECIDED',
         closure: { dataExported: true, adminsTransferred: true },
       });
       const reduceWithoutQuantity = await record({ choice: 'REDUCE' });
@@ -79,7 +83,8 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       const increaseBelowBought = await record({ choice: 'INCREASE', proposedQuantity: bought });
       const renewWithOther = await record({ choice: 'RENEW', proposedQuantity: bought - 1 });
 
-      for (const response of [cancelWithQuantity, increaseBelowBought, reduceAboveBought, renewWithOther]) {
+      expect([cancelWithQuantity.status, call().codeOf(cancelWithQuantity)]).toEqual([422, 'VALIDATION_ERROR']);
+      for (const response of [increaseBelowBought, reduceAboveBought, renewWithOther]) {
         expect([response.status, call().codeOf(response)]).toEqual([422, 'SUBSCRIPTION_RENEWAL.QUANTITY_INVALID']);
       }
       expect([reduceWithoutQuantity.status, call().codeOf(reduceWithoutQuantity)]).toEqual([
@@ -95,10 +100,17 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       for (const body of [
         { choice: 'REDUCE', proposedQuantity: 1, releasedAssignmentIds: [randomUUID()] },
         { choice: 'RENEW', closure: { dataExported: true, adminsTransferred: true } },
-        { choice: 'CANCEL', outcome: 'AS_DECIDED' },
-        { choice: 'CANCEL', outcome: 'AS_DECIDED', closure: { dataExported: true, adminsTransferred: false } },
+        { choice: 'CANCEL' },
       ]) {
         const response = await record(body);
+        expect([JSON.stringify(body), response.status, call().codeOf(response)]).toEqual([
+          JSON.stringify(body),
+          422,
+          'VALIDATION_ERROR',
+        ]);
+      }
+      for (const body of [{}, { closure: { dataExported: true, adminsTransferred: false } }]) {
+        const response = await cancel(body);
         expect([JSON.stringify(body), response.status, call().codeOf(response)]).toEqual([
           JSON.stringify(body),
           422,
@@ -139,14 +151,12 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       expect(seen).toMatchObject({ canCancel: false, recordedRenewalId: null });
       const written = await cases();
 
-      const cancel = await record({
-        choice: 'CANCEL',
-        outcome: 'AS_DECIDED',
+      const cancelled = await cancel({
         closure: { dataExported: true, adminsTransferred: true },
       });
 
-      expect([cancel.status, call().codeOf(cancel)]).toEqual([409, 'SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED']);
-      expect(call().detailsOf(cancel)).toMatchObject({
+      expect([cancelled.status, call().codeOf(cancelled)]).toEqual([409, 'SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED']);
+      expect(call().detailsOf(cancelled)).toMatchObject({
         seatsNeeded: seen.seatsNeeded.total,
         heldPastRenewal: seen.seatsNeeded.heldPastRenewal,
         activeSeatsToday: seen.activeSeatsToday,
@@ -238,9 +248,9 @@ describe('MF-5 ghi kết quả điều chỉnh: các biên của F5-02 @MF5 @D1'
       for (const code of ['NV-ITA1', 'NV-ITA2']) await world.actors.signIn(code);
       for (const task of tasks) {
         expect((await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
-        const done = await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/revocation-completion`, {
+        const done = await call().post('NV-ITA2', `/provisioning-tasks/${task.id}/seat-revocation`, {
           evidenceDocumentIds: [await world.evidence('NV-ITA2', 'PROVISIONING_EVIDENCE')],
-          completion: 'ACCOUNT_REMOVED',
+          outcome: 'ACCOUNT_REMOVED',
           evidence: 'đã gỡ tài khoản',
         });
         expect(done.status).toBe(200);

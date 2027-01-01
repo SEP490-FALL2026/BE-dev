@@ -5,6 +5,7 @@ const completedRoster = {
   sourceRowMeaning: 'MEMBER_LIST' as const,
   sourceRetired: false,
   applicationId: 'app',
+  workspaceId: null,
   coverageTo: '2026-12-03',
 };
 const windowImport = {
@@ -12,6 +13,8 @@ const windowImport = {
   rosterImportIdGiven: true,
   roster: completedRoster,
   applicationId: 'app',
+  workspaceId: null,
+  serving: [],
   coverageTo: '2026-12-03',
 };
 
@@ -28,6 +31,15 @@ describe('judgeRoster', () => {
 
   it('accepts a completed roster of the same application with the same end date', () => {
     expect(judgeRoster(windowImport)).toBeNull();
+  });
+
+  it('accepts a historical roster only in the single serving workspace', () => {
+    const input = { ...windowImport, workspaceId: 'standard', serving: [{ id: 'standard' }] };
+    expect(judgeRoster(input)).toBeNull();
+    expect(judgeRoster({ ...input, serving: [...input.serving, { id: 'premium' }] })).toEqual({
+      code: 'ROSTER_INVALID',
+      reason: 'WORKSPACE',
+    });
   });
 
   it.each([

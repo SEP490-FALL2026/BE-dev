@@ -44,6 +44,10 @@ import { assembleRequestLinkFacts } from './purchase-invoice-lot.policy';
 
 export type { PoolExpectationFacts };
 
+function exchangeInvoiceCurrency(exCurrency: string, unitPriceOriginal: PurchaseInvoiceFormInput['unitPriceOriginal']) {
+  return unitPriceOriginal ? unitPriceOriginal.currency.toUpperCase() : exCurrency;
+}
+
 function linkScopeOf(link: LinkFacts['link']) {
   if (link.kind === 'REQUEST') return { requestId: link.requestId };
   if (link.kind === 'LICENSE_LOT') return { licenseLotId: link.licenseLotId };
@@ -94,8 +98,8 @@ export class PurchaseInvoicePlanService {
   } | null> {
     const ex = form.exchange;
     if (!ex) return null;
-    const invoiceCurrency = form.unitPriceOriginal.currency.toUpperCase();
     const exCurrency = ex.currency.toUpperCase();
+    const invoiceCurrency = exchangeInvoiceCurrency(exCurrency, form.unitPriceOriginal);
     if (exCurrency === 'VND' || exCurrency !== invoiceCurrency) {
       throw new PurchaseInvoiceRefusedError('EXCHANGE_CURRENCY_MISMATCH', undefined, {
         currency: exCurrency,
@@ -191,6 +195,9 @@ export class PurchaseInvoicePlanService {
     grant?: ResubmissionGrant,
   ): Promise<PurchaseInvoicePlan> {
     const facts = await this.factsOf(actor, form, tx, grant);
+    if (!form.unitPriceOriginal && !facts.unitPriceOptional) {
+      throw new PurchaseInvoiceRefusedError('UNIT_PRICE_REQUIRED');
+    }
     const today = await this.organizationReads.businessToday(new Date(), tx);
     const dateRefusal = invoiceDatesRefusal({
       issuedOn: form.issuedOn,
@@ -299,18 +306,6 @@ export class PurchaseInvoicePlanService {
     return pool.subscriptionId;
   }
 
-  /**
-   * The subscription of the pool a request's invoice is a line of when Finance signs it: that of a `K2` plan, null for any other kind (booked to the
-   * commitment or the Cost Center that bears it). Throws PurchaseInvoiceRefusedError('NO_PLACE') for a `K2` plan with no pool to book to.
-   */
-  async poolSubscriptionOfRequest(requestId: string, tx?: DbTx): Promise<string | null> {
-    const request = await this.invoices.requestFacts(requestId, tx);
-    if (!request || request.planId === null) return null;
-    const [target] = await this.catalog.findPlanSeatTargets([request.planId], tx);
-
-    return target?.provisioningType === 'K2' ? this.poolSubscriptionOfPlan(request.planId, tx) : null;
-  }
-
   /** Reads K2 pool expectation inputs for a submitted invoice being confirmed. */
   async poolExpectationFactsOf(
     link: {
@@ -372,14 +367,18 @@ export class PurchaseInvoicePlanService {
       if (floor === 'POSITIVE' ? amountMinor <= 0n : amountMinor < 0n) throw new MoneyOutOfRangeError(path);
       return amountMinor;
     };
-    const original = await this.finance.parseMoney(form.unitPriceOriginal, 'unitPriceOriginal', tx);
-    if (original.amountMinor <= 0n) throw new MoneyOutOfRangeError('unitPriceOriginal');
+    const original = form.unitPriceOriginal
+      ? await this.finance.parseMoney(form.unitPriceOriginal, 'unitPriceOriginal', tx)
+      : null;
+    if (original !== null && original.amountMinor <= 0n) throw new MoneyOutOfRangeError('unitPriceOriginal');
+    const invoiceCurrency = original?.currency ?? form.exchange?.currency.toUpperCase() ?? 'VND';
 
     return {
       netMinor: await dong(form.netAmount, 'netAmount', 'POSITIVE'),
       deductibleTaxMinor: await dong(form.deductibleTax, 'deductibleTax', 'NON_NEGATIVE'),
       nonDeductibleTaxMinor: await dong(form.nonDeductibleTax, 'nonDeductibleTax', 'NON_NEGATIVE'),
       unitPriceOriginal: original,
+      invoiceCurrency,
     };
   }
 

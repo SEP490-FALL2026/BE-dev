@@ -86,6 +86,7 @@ function build(opts: {
   const normalReclaims = {
     revocationTaskStatus: jest.fn().mockResolvedValue(opts.taskStatus ?? 'CLOSED_FAILED'),
     revocationTiming,
+    departureTiming: jest.fn().mockResolvedValue({ dueOn: '2026-12-10' }),
   } as unknown as DecisionReclaimService;
 
   const service = new BoardReclaimService(
@@ -170,6 +171,7 @@ describe('BoardReclaimService', () => {
     expect(openRevocation).toHaveBeenCalledWith(TX, actor, {
       assignmentId: 'asg-1',
       source: 'ABRUPT_DEPARTURE',
+      timing: { dueOn: '2026-12-10' },
       decision: {
         decidedByEmployeeId: 'emp-it',
         decidedRole: RECLAIM_DECIDED_ROLE,

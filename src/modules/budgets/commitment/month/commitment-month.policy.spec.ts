@@ -1,5 +1,5 @@
+import { allocationOf } from '../../../../../test/support/commitment-month-allocation';
 import {
-  applyToMonth,
   monthRowsOf,
   spreadBySeatMonthly,
   spreadRemainder,
@@ -75,19 +75,19 @@ describe('commitment-month policy (W3-07)', () => {
     });
   });
 
-  describe('applyToMonth (including Ca E mutation killer against dropping min)', () => {
+  describe('allocationOf (including Ca E mutation killer against dropping min)', () => {
     it('caps applied at remaining share of the month and puts excess in unallocatedMinor (Ca E: 550k vs 500k)', () => {
       expect(
-        applyToMonth({ amountMinor: 550_000n, shareMinor: 500_000n, appliedMinor: 0n, releasedMinor: 0n }),
+        allocationOf({ amountMinor: 550_000n, shareMinor: 500_000n, appliedMinor: 0n, releasedMinor: 0n }),
       ).toEqual({ appliedMinor: 500_000n, unallocatedMinor: 50_000n });
     });
 
     it('applies full amount when remaining share covers it and never crosses negative when already exhausted', () => {
       expect(
-        applyToMonth({ amountMinor: 450_000n, shareMinor: 500_000n, appliedMinor: 0n, releasedMinor: 0n }),
+        allocationOf({ amountMinor: 450_000n, shareMinor: 500_000n, appliedMinor: 0n, releasedMinor: 0n }),
       ).toEqual({ appliedMinor: 450_000n, unallocatedMinor: 0n });
       expect(
-        applyToMonth({ amountMinor: 100_000n, shareMinor: 500_000n, appliedMinor: 300_000n, releasedMinor: 200_000n }),
+        allocationOf({ amountMinor: 100_000n, shareMinor: 500_000n, appliedMinor: 300_000n, releasedMinor: 200_000n }),
       ).toEqual({ appliedMinor: 0n, unallocatedMinor: 100_000n });
     });
   });

@@ -1,6 +1,8 @@
 import { Prisma } from '../../../../generated/prisma/client';
 import { JsonColumnShapeError } from '../../../../infrastructure/database/json-column.errors';
-import { proposalFormLinesJson } from './proposal-form-lines.json';
+import { createProposalFormLinesCodec } from './proposal-form-lines.json';
+
+const proposalFormLinesJson = createProposalFormLinesCodec('budget_proposals', 'form_lines');
 
 const example = {
   attachmentId: '8b87d8dd-a379-44c8-b4d6-2b07f9e44635',

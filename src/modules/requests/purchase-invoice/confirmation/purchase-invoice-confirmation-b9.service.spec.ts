@@ -92,6 +92,7 @@ function makeRow(over: Partial<PurchaseInvoiceRow> = {}): PurchaseInvoiceRow {
     seatPurchaseId: null,
     subscriptionLineIds: [],
     licenseLotId: null,
+    sellerName: null,
     reconciliationSnapshot: null,
     reconciliationSnapshotAt: null,
     ...over,
@@ -249,12 +250,14 @@ async function build(
     { recordPurchaseInvoice } as unknown as BudgetsApi,
     { record: auditRecord } as unknown as AuditApi,
     new ConfirmationSettlementService(
-      { open: jest.fn().mockResolvedValue('case-1') } as unknown as InvoiceDiscrepancyOpeningService,
+      {
+        open: jest.fn().mockResolvedValue('case-1'),
+        hasOtherOpenCase: jest.fn().mockResolvedValue(false),
+      } as unknown as InvoiceDiscrepancyOpeningService,
       { recordRealisedSaving: jest.fn().mockResolvedValue({ recorded: false }) } as unknown as LicensingApi,
     ),
     {
       poolExpectationFactsOf: jest.fn().mockResolvedValue({ isK2: false }),
-      poolSubscriptionOfRequest: jest.fn(),
       k1AnnualAllocationFactsOf: jest.fn().mockResolvedValue(null),
       lotConfirmationContextOf: jest.fn().mockResolvedValue(null),
       recipientsOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve([r.submittedByEmployeeId])),

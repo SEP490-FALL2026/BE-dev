@@ -13,6 +13,7 @@ import {
 import { DocumentService } from '../contract/document.service';
 import { ProvisioningEvidenceDocumentService } from '../contract/provisioning-evidence-document.service';
 import { EvidenceDocumentService } from '../contract/contract-evidence.service';
+import { EvidenceExpiryService } from '../contract/evidence/evidence-expiry.service';
 import { PlanFactsService } from '../plan/plan-facts.service';
 import { SeatTargetService } from '../subscription/seat-target.service';
 import { SubscriptionFactsService } from '../subscription/subscription-facts.service';
@@ -51,6 +52,8 @@ import type {
 export class CatalogApi {
   @Inject(EvidenceDocumentService)
   private readonly ownerEvidence!: EvidenceDocumentService;
+  @Inject(EvidenceExpiryService)
+  private readonly evidenceExpiry!: EvidenceExpiryService;
 
   constructor(
     private readonly seatTargets: SeatTargetService,
@@ -149,7 +152,7 @@ export class CatalogApi {
   }
 
   /**
-   * One application of the catalog with its plans, for a proposal that names it (case B, short: `QĐ-111a`); `planName` finds the plan of that name, if the
+   * One application of the catalog with its plans, for a new application proposal that names it (`QĐ-111a`); `planName` finds the plan of that name, if the
    * application has it. Null when the application does not exist.
    */
   async getCatalogEntry(tx: DbTx, applicationId: string, planName?: string): Promise<CatalogEntry | null> {
@@ -232,6 +235,25 @@ export class CatalogApi {
    */
   getStockPlans(filter: StockPlanFilter): Promise<StockPlanPage> {
     return this.subscriptions.stockPlansPage(filter);
+  }
+
+  /**
+   * Read-only check matching attachPurchaseDocuments (uploader, purpose, status) for invoice preview.
+   * Throws DocumentAttachRefusedError.
+   */
+  async assertPurchaseDocumentsAttachable(
+    actor: AuthenticatedPrincipal,
+    documentIds: readonly string[],
+  ): Promise<void> {
+    try {
+      await this.documents.assertPurchaseDocumentsAttachable(actor, documentIds);
+    } catch (error) {
+      if (error instanceof DocumentNotFoundError) throw new DocumentAttachRefusedError('NOT_FOUND');
+      if (error instanceof DocumentAlreadyAttachedError) throw new DocumentAttachRefusedError('ALREADY_ATTACHED');
+      if (error instanceof DocumentNotReadyToAttachError) throw new DocumentAttachRefusedError('NOT_READY_TO_ATTACH');
+      if (error instanceof DocumentPurposeMismatchError) throw new DocumentAttachRefusedError('PURPOSE_MISMATCH');
+      throw error;
+    }
   }
 
   /**
@@ -354,11 +376,6 @@ export class CatalogApi {
     return this.applicationLookup.responsibleItAdminIdOf(applicationId, tx);
   }
 
-  /** The IT Admin responsible for the application of the plan now (`QĐ-111g`), or null when there is none or the plan does not exist. */
-  getPlanResponsibleItAdminId(planId: string, tx?: DbTx): Promise<string | null> {
-    return this.plans.responsibleItAdminIdOf(planId, tx);
-  }
-
   /** The name of the vendor, or null when there is none: for the assessment of software that is not in the catalog. */
   async getVendorName(id: string, tx?: DbTx): Promise<string | null> {
     return this.vendors.nameOf(id, tx);
@@ -467,6 +484,21 @@ export class CatalogApi {
 
   issueEvidenceLink(actor: AuthenticatedPrincipal, input: { owner: EvidenceOwner; documentId: string }) {
     return this.ownerEvidence.issueLink(actor, input);
+  }
+
+  /** Expires READY evidence files of `owner` in storage and DB (`QĐ-108g`). */
+  expireEvidence(input: { owner: { kind: 'SAAS_ISSUE'; id: string }; now: Date }): Promise<number> {
+    return this.evidenceExpiry.expireEvidence(input);
+  }
+
+  /** Returns up to `limit` SAAS_ISSUE owner ids that still hold READY files attached on or before `attachedBefore`. */
+  evidenceOwnersWithFiles(input: {
+    kind: 'SAAS_ISSUE';
+    attachedBefore: Date;
+    afterOwnerId?: string;
+    limit: number;
+  }): Promise<string[]> {
+    return this.evidenceExpiry.ownersWithFiles(input);
   }
 
   issueProvisioningEvidenceLink(

@@ -44,11 +44,21 @@ export class ConfirmationSettlementService {
     }
     if (row.linkKind !== 'SUBSCRIPTION' || row.subscriptionId === null) return;
     if (row.label !== 'RENEWAL' && row.label !== 'PERIOD') return;
+    const serviceMonth = fromDateColumn(row.serviceMonth);
+    if (
+      await this.discrepancies.hasOtherOpenCase(tx, {
+        subscriptionId: row.subscriptionId,
+        serviceMonth,
+        exceptPurchaseInvoiceId: row.id,
+      })
+    ) {
+      return;
+    }
 
     await this.licensing.recordRealisedSaving(tx, {
       newPeriodId: row.subscriptionId,
       invoiceId,
-      serviceMonth: fromDateColumn(row.serviceMonth),
+      serviceMonth,
       now,
     });
   }

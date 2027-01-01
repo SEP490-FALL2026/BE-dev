@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { CatalogApi } from '../../catalog/public/catalog.api';
 import type { SystemActor } from '../../licensing/public/licensing.types';
 import { OpenRequestService } from '../access-request/open-request/open-request.service';
 import { BeneficiaryGoneCancellation } from '../cancellation/beneficiary-gone-cancellation.service';
 import { SeatReleaseService } from '../grant/seat-release.service';
+import { MyRequestsRepo } from '../my-requests/my-requests.repo';
 import type { BusinessDate } from '../../../core/business-date';
 import type {
   BeneficiaryGoneInput,
@@ -12,6 +14,7 @@ import type {
   GrantRequestOnItsWay,
   GrantRequestQuestion,
   OpenRequestOfBeneficiary,
+  PersonalRequest,
   TransferReleaseInput,
   TransferReleasePreviewInput,
   TransferReleaseResult,
@@ -28,6 +31,8 @@ export class RequestsApi {
     private readonly open: OpenRequestService,
     private readonly gone: BeneficiaryGoneCancellation,
     private readonly seats: SeatReleaseService,
+    private readonly myRequests: MyRequestsRepo,
+    private readonly catalog: CatalogApi,
   ) {}
 
   /**
@@ -105,5 +110,22 @@ export class RequestsApi {
   /** `openGrantRequestOf` for many questions at once, the answers in the order of the questions; two statements however many there are. */
   openGrantRequestsOf(questions: readonly GrantRequestQuestion[], tx?: DbTx): Promise<(GrantRequestOnItsWay | null)[]> {
     return this.open.grantsOnItsWay(questions, tx);
+  }
+
+  /** Submitted requests concerning `employeeId` for personal-data export. */
+  async requestsConcerning(employeeId: string, tx?: DbTx): Promise<PersonalRequest[]> {
+    const rows = await this.myRequests.requestsConcerning(employeeId, tx);
+    const planIds = [...new Set(rows.map((r) => r.planId).filter((id): id is string => id !== null))];
+    const plans = planIds.length > 0 ? await this.catalog.getPlanSummariesWithLogo(planIds, tx) : [];
+    const byPlan = new Map(plans.map((p) => [p.planId, p]));
+
+    return rows.map(({ planId, ...rest }) => {
+      const plan = planId ? byPlan.get(planId) : undefined;
+      return {
+        ...rest,
+        applicationName: plan?.applicationName ?? '',
+        planName: plan?.planName ?? '',
+      };
+    });
   }
 }

@@ -1,8 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { Hook } from '../../../core/extension/hook';
+import { Contributions } from '../../../core/extension/contributions';
 import { Listeners } from '../../../core/extension/listeners';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { PurchaseInvoiceReconciliationSnapshot } from './requests-invoice-reconciliation.types';
+import type { TransferReleaseInput } from './requests.types';
+
+export interface InvoiceSellerNameProvider {
+  sellerNameOf(documents: readonly { documentId: string; position: number }[], tx?: DbTx): Promise<string | null>;
+}
+
+@Injectable()
+export class InvoiceSellerNameHook extends Hook<InvoiceSellerNameProvider> {
+  constructor() {
+    super('requests.purchase-invoice-seller-name');
+  }
+}
 
 export interface PurchaseInvoiceReconciliationSnapshotProvider {
   snapshotOf(tx: DbTx, invoiceId: string): Promise<PurchaseInvoiceReconciliationSnapshot>;
@@ -65,9 +79,9 @@ export interface InvoiceDiscrepancyReferral {
   mismatches: Array<'QUANTITY' | 'UNIT_PRICE' | 'EXPECTED_AMOUNT'>;
   /** The count the invoice states and the count that was approved or bought; null for a side nobody knew. */
   quantity: { invoice: number; expected: number | null };
-  /** The price of one the invoice states and the one of the plan or subscription, in the currency each is stated in, in minor units. */
+  /** The price of one the invoice states (null when omitted on a mixed-price period invoice) and the one of the plan or subscription, in minor units. */
   unitPrice: {
-    invoice: { amountMinor: bigint; currency: string };
+    invoice: { amountMinor: bigint; currency: string } | null;
     expected: { amountMinor: bigint; currency: string } | null;
   };
   /** What Finance could not account for, in dong. */
@@ -100,5 +114,22 @@ export interface YearStartPassCompleted {
 export class YearStartPassCompletedListeners extends Listeners<YearStartPassCompleted, DbTx> {
   constructor() {
     super('requests.year-start-pass-completed');
+  }
+}
+
+export interface YearStartTransferSource {
+  appliedFrom(tx: DbTx, organizationId: string, fromDate: BusinessDate): Promise<TransferReleaseInput[]>;
+}
+
+@Injectable()
+export class YearStartTransferReader extends Contributions<YearStartTransferSource> {
+  constructor() {
+    super('requests.year-start-transfers');
+  }
+
+  async appliedFrom(tx: DbTx, organizationId: string, fromDate: BusinessDate): Promise<TransferReleaseInput[]> {
+    const rows: TransferReleaseInput[] = [];
+    for (const source of this.all()) rows.push(...(await source.appliedFrom(tx, organizationId, fromDate)));
+    return rows;
   }
 }

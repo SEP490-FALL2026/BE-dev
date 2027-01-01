@@ -56,7 +56,7 @@ export class SeatPurchaseItemNotPendingError extends Error {
   }
 }
 
-/** Requested seat count exceeds remaining need `pending - free` (`SEAT_PURCHASE.STOCK_AVAILABLE`). */
+/** Requested seat count exceeds remaining need `pending - free` in this workspace (`SEAT_PURCHASE.STOCK_AVAILABLE`). */
 export class SeatPurchaseStockAvailableError extends Error {
   constructor(readonly free: number) {
     super(`Cannot buy more seats than needed beyond the ${free} free seat(s) already available in the pool.`);
@@ -93,5 +93,15 @@ export class SeatPurchaseReplacementSameLineError extends Error {
   constructor() {
     super('replacesFromLineId must differ from the target subscription line.');
     this.name = 'SeatPurchaseReplacementSameLineError';
+  }
+}
+
+/** Upgrade purchase source line does not match a lower-priced line currently held by the beneficiary on the same subscription (`SEAT_PURCHASE.REPLACEMENT_NOT_MATCHING`). */
+export class SeatPurchaseReplacementNotMatchingError extends Error {
+  constructor() {
+    super(
+      'The replaced line does not match a lower-priced seat currently held by the beneficiary on this subscription.',
+    );
+    this.name = 'SeatPurchaseReplacementNotMatchingError';
   }
 }

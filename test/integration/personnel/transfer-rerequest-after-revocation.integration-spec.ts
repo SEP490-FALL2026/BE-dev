@@ -79,7 +79,7 @@ describe('transfer re-request after revocation (VD A-16, integration, real Postg
     // 2) IT DES completes the TRANSFER revocation task
     await h.claim(revokeTaskId, it2).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${revokeTaskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${revokeTaskId}/seat-revocation`)
       .set(h.as(it2))
       .send({
         evidenceDocumentIds: [
@@ -89,7 +89,7 @@ describe('transfer re-request after revocation (VD A-16, integration, real Postg
             purpose: 'PROVISIONING_EVIDENCE',
           }),
         ],
-        completion: 'ACCOUNT_REMOVED',
+        outcome: 'ACCOUNT_REMOVED',
         evidence: 'Removed old ENG Figma access',
       })
       .expect(200);

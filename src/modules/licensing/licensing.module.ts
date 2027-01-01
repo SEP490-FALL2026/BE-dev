@@ -86,6 +86,7 @@ import { MySoftwareService } from './my-software/my-software.service';
 import {
   GrantRequestGateHook,
   RenewalFinancialContributions,
+  DepartureReminderHook,
   RenewalHoldHook,
   RenewalUsageContributions,
   RevocationListeners,
@@ -95,7 +96,6 @@ import { LicensingApi } from './public/licensing.api';
 import { LicensingDashboardApi } from './public/licensing-dashboard.api';
 import { LicensingGhostSeatApi } from './public/licensing-ghost-seat.api';
 import { LicensingUsageApi } from './public/licensing-usage.api';
-import { LicensingDepartmentToolsApi } from './public/licensing-department-tools.api';
 import { LicensingOpenGrantsApi } from './public/licensing-open-grants.api';
 import { LicensingPoolStockApi } from './public/licensing-pool-stock.api';
 import { LicensingRenewalApi } from './public/licensing-renewal.api';
@@ -110,31 +110,38 @@ import { ProvisioningDecisionService } from './provisioning/tasks/provisioning-d
 import { ProvisioningFailureService } from './provisioning/provisioning-failure.service';
 import { ProvisioningHolderService } from './provisioning/tasks/provisioning-holder.service';
 import { ProvisioningGrantPlanner } from './provisioning/tasks/provisioning-grant-planner.service';
+import { ProvisioningGrantBatchService } from './provisioning/provisioning-grant-batch.service';
+import { GrantBatchTasksService } from './provisioning/tasks/grant-batch-tasks.service';
 import { ProvisioningGrantService } from './provisioning/tasks/provisioning-grant.service';
 import { ProvisioningPurchaseRefusal } from './provisioning/tasks/provisioning-purchase-refusal.service';
 import { ProvisioningGrantWriter } from './provisioning/tasks/provisioning-grant-writer.service';
 import { ProvisioningGrantTaskService } from './provisioning/tasks/provisioning-grant-task.service';
 import { ProvisioningReplacementService } from './provisioning/tasks/provisioning-replacement.service';
-import { ProvisioningService } from './provisioning/tasks/provisioning.service';
+import { ProvisioningService } from './provisioning/tasks/provisioning-tasks.service';
 import { GhostSeatRevocationOverdueJob } from './provisioning/revocation-due/ghost-seat-revocation-overdue.job';
 import { GhostSeatRevocationOverdueRepo } from './provisioning/revocation-due/ghost-seat-revocation-overdue.repo';
 import { GhostSeatRevocationOverdueService } from './provisioning/revocation-due/ghost-seat-revocation-overdue.service';
-import { InPlaceSwitchCompletion } from './provisioning/tasks/in-place-switch-completion.service';
-import { ProvisioningGrantCompletion } from './provisioning/tasks/provisioning-grant-completion.service';
+import { RevocationOverduePeopleService } from './provisioning/revocation-due/revocation-overdue-people.service';
+import { InPlaceSwitchCompletion } from './provisioning/grant-completion/in-place-switch-completion.service';
+import { ProvisioningGrantCompletion } from './provisioning/grant-completion/provisioning-grant-completion.service';
 import { ProvisioningTaskFrame } from './provisioning/provisioning-task-frame.service';
 import { ProvisioningTaskViewService } from './provisioning/provisioning-task-view.service';
 import { ProvisioningTaskRepo } from './provisioning/provisioning-task.repo';
 import { ProvisioningTasksController } from './provisioning/tasks/provisioning-tasks.controller';
+import { GrantCompletionTasksController } from './provisioning/grant-completion/grant-completion-tasks.controller';
 import { RevocationTasksController } from './provisioning/revocation-completion/revocation-tasks.controller';
 import { DepartmentOpenWorkReader } from './provisioning/department-use/department-open-work.listener';
 import { ProvisioningDepartmentUseRepo } from './provisioning/department-use/provisioning-department-use.repo';
 import { ProvisioningK1ChecklistRepo } from './provisioning/k1-checklist/provisioning-k1-checklist.repo';
 import { ProvisioningK1Checklist } from './provisioning/k1-checklist/provisioning-k1-checklist.service';
+import { RevocationEndingService } from './provisioning/revocation-completion/revocation-ending.service';
 import { RevocationCompletionService } from './provisioning/revocation-completion/revocation-completion.service';
 import { RevocationLeaverAlert } from './provisioning/revocation-completion/revocation-leaver-alert.service';
 import { RevocationAftermath } from './provisioning/revocation-completion/revocation-aftermath.service';
+import { RecordedRevocationCompletionService } from './provisioning/revocation-completion/recorded-revocation-completion.service';
 import { OpenGrantTaskRepo } from './provisioning/open-grants/open-grant-task.repo';
 import { OpenGrantTaskService } from './provisioning/open-grants/open-grant-task.service';
+import { OrdinaryCompletedTasksRepo } from './provisioning/open-grants/ordinary-completed-tasks.repo';
 import { RevocationReadRepo } from './provisioning/revocation-read.repo';
 import { RevocationViewService } from './provisioning/revocation-view.service';
 import { RevocationRecorder } from './provisioning/revocation-recorder.service';
@@ -150,17 +157,23 @@ import { SaasIssueFactsRepo } from './saas-issue/saas-issue-facts.repo';
 import { SaasIssueHandlingService } from './saas-issue/saas-issue-handling.service';
 import { SaasIssueEvidenceTrail } from './saas-issue/evidence/saas-issue-evidence.service';
 import { SaasIssueEvidenceReadListener } from './saas-issue/evidence/saas-issue-evidence-read.listener';
+import { SaasIssueActingService } from './saas-issue/acting/saas-issue-acting.service';
 import { SaasIssueNotifier } from './saas-issue/saas-issue-notifier.service';
 import { SaasIssueRepo } from './saas-issue/saas-issue.repo';
 import { SaasIssueService } from './saas-issue/saas-issue.service';
 import { SaasIssueSweepService } from './saas-issue/saas-issue-sweep.service';
 import { SaasIssueSweeper } from './saas-issue/saas-issue.job';
 import { SaasIssueViewService } from './saas-issue/saas-issue-view.service';
+import { SaasIssueEvidenceRetentionJob } from './saas-issue/evidence-retention/saas-issue-evidence-retention.job';
+import { SaasIssueEvidenceRetentionService } from './saas-issue/evidence-retention/saas-issue-evidence-retention.service';
 import { SaasIssuesController } from './saas-issue/saas-issues.controller';
 import { SeatBaselineController } from './seat-baseline/seat-baseline.controller';
 import { SeatBaselinePhaseListener } from './seat-baseline/seat-baseline-phase.listener';
 import { SharedPoolAvoidedCostRepo } from './shared-pool/shared-pool-avoided-cost.repo';
+import { OtherWorkspaceSeatsRepo } from './shared-pool/other-workspace-seats.repo';
+import { OtherWorkspaceSeatsService } from './shared-pool/other-workspace-seats.service';
 import { SharedPoolCapacityRepo } from './shared-pool/shared-pool-capacity.repo';
+import { SharedPoolPendingRepo } from './shared-pool/shared-pool-pending.repo';
 import { SharedPoolService } from './shared-pool/shared-pool.service';
 import { SeatBaselineRepo } from './seat-baseline/seat-baseline.repo';
 import { SeatBaselineService } from './seat-baseline/seat-baseline.service';
@@ -193,6 +206,7 @@ import { SubscriptionRenewalAutoRepo } from './subscription-renewal/subscription
 import { SubscriptionRenewalsController } from './subscription-renewal/subscription-renewals.controller';
 import { SeatPurchaseInvoiceDueService } from './shared-pool/seat-purchase-invoice-due.service';
 import { SeatPurchaseRouteService } from './seat-purchase/seat-purchase-route.service';
+import { SeatUpgradeService } from './seat-purchase/upgrade/seat-upgrade.service';
 import { SeatPurchasesController } from './seat-purchase/seat-purchases.controller';
 import { PoliciesTemplateFacadeModule } from '../policies/policies-template-facade.module';
 import { LicenseKeyTemplateListener } from './license-key/license-key-template.listener';
@@ -228,6 +242,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     DepartmentSoftwareProposalsController,
     SeatBaselineController,
     ProvisioningTasksController,
+    GrantCompletionTasksController,
     RevocationTasksController,
     LicenseKeysController,
     LicenseLotCreateController,
@@ -255,6 +270,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     AssignmentCarryRepo,
     AssignmentFactsRepo,
     AssignmentRenewalService,
+    DepartureReminderHook,
     RenewalHoldHook,
     MachineAccountService,
     AssignmentListService,
@@ -274,10 +290,14 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SeatBaselineService,
     SeatBaselinePhaseListener,
     SeatBaselineClosedListeners,
+    OtherWorkspaceSeatsRepo,
+    OtherWorkspaceSeatsService,
     SharedPoolCapacityRepo,
+    SharedPoolPendingRepo,
     SharedPoolAvoidedCostRepo,
     SharedPoolService,
     SeatPurchaseRouteService,
+    SeatUpgradeService,
     SeatPurchaseInvoiceDueService,
     StockSummaryQueryService,
     ProvisioningTaskRepo,
@@ -285,6 +305,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     ProvisioningHolderService,
     ProvisioningTaskViewService,
     ProvisioningGrantPlanner,
+    ProvisioningGrantBatchService,
+    GrantBatchTasksService,
     ProvisioningGrantWriter,
     ProvisioningGrantTaskService,
     ProvisioningReplacementService,
@@ -306,14 +328,17 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     RevocationWithdrawalService,
     ForRevocationWithdrawalService,
     RevocationCompletionService,
+    RevocationEndingService,
     ProvisioningK1ChecklistRepo,
     ProvisioningK1Checklist,
     RevocationLeaverAlert,
     RevocationAftermath,
+    RecordedRevocationCompletionService,
     RevocationReadRepo,
     RevocationViewService,
     OpenGrantTaskRepo,
     OpenGrantTaskService,
+    OrdinaryCompletedTasksRepo,
     ExpiryReminderRepo,
     ExpiryReminderService,
     ExpiryReminderSweeper,
@@ -332,6 +357,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SaasIssueOpenWorkReader,
     SaasIssueFactsRepo,
     SaasIssueCalendar,
+    SaasIssueActingService,
     SaasIssueNotifier,
     SaasIssueService,
     SaasIssueHandlingService,
@@ -340,6 +366,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SaasIssueViewService,
     SaasIssueSweepService,
     SaasIssueSweeper,
+    SaasIssueEvidenceRetentionService,
+    SaasIssueEvidenceRetentionJob,
     MySoftwareRepo,
     MySoftwareService,
     SubscriptionRenewalLinesFactsService,
@@ -408,7 +436,6 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     SharedPoolVacancyService,
     LicensingOpenGrantsApi,
     LicensingPoolStockApi,
-    LicensingDepartmentToolsApi,
     LicensingRenewalApi,
     LicensingSeatBaselineApi,
     DeviceActivationRepo,
@@ -418,6 +445,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     LicensingDeviceActivationApi,
     GhostSeatRevocationOverdueRepo,
     GhostSeatRevocationOverdueService,
+    RevocationOverduePeopleService,
     GhostSeatRevocationOverdueJob,
   ],
   // Other modules read through the facade and bind the extension points; the capability services and the repos stay private.
@@ -429,12 +457,12 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     LicensingOpenGrantsApi,
     LicensingPoolStockApi,
     LicensingSeatMonthFacadeModule,
-    LicensingDepartmentToolsApi,
     LicensingRenewalApi,
     LicensingSeatBaselineApi,
     LicensingDeviceActivationApi,
     GrantRequestGateHook,
     RevocationListeners,
+    DepartureReminderHook,
     RenewalHoldHook,
     SeatBaselineClosedListeners,
     RenewalFinancialContributions,

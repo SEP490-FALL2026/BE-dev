@@ -45,6 +45,23 @@ export function createFailFastRedisClient(
 }
 
 const connectionFailures = new WeakMap<Redis, (error?: Error) => void>();
+const closingClients = new WeakMap<Redis, Promise<void>>();
+
+export function closeRedisClient(client: Redis): Promise<void> {
+  const existing = closingClients.get(client);
+  if (existing) return existing;
+  const close = Promise.resolve().then(async () => {
+    try {
+      if (client.status === 'ready') await client.quit();
+    } catch {
+      // Finish shutting down the local connection if the server no longer answers QUIT.
+    } finally {
+      client.disconnect();
+    }
+  });
+  closingClients.set(client, close);
+  return close;
+}
 
 export function logRedisQueueError(logger: Pick<LoggerService, 'warn'>, error: Error): void {
   // BullMQ forwards connection errors that the client watcher has already reported.
@@ -63,11 +80,14 @@ export function watchConnection(client: Redis, logger: LoggerService, name: stri
   };
 
   connectionFailures.set(client, lost);
+  const lostTransport = (): void => {
+    if (!closingClients.has(client)) lost();
+  };
   client.on('error', lost);
-  client.on('close', lost);
-  client.on('end', lost);
+  client.on('close', lostTransport);
+  client.on('end', lostTransport);
   client.on('ready', () => {
-    if (!disconnected) return;
+    if (!disconnected || closingClients.has(client)) return;
     disconnected = false;
     logger.log(`Redis connection ${name} restored`);
   });

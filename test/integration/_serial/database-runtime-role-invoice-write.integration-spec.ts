@@ -67,10 +67,10 @@ describe('signing a purchase invoice runs as the runtime role (integration, Post
       });
     } else {
       const submitted = await request(h.server())
-        .post('/api/v1/purchase-invoices')
+        .post('/api/v1/purchase-invoices/request')
         .set(h.as(h.it1))
         .send({
-          link: { requestId },
+          requestId,
           vendorInvoiceNumber: number,
           issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-11`,

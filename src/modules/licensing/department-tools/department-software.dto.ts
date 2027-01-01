@@ -1,3 +1,5 @@
+import { normalizeDisplayName } from '../../../core/display-name';
+import { searchKey } from '../../../core/search-key';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
@@ -94,7 +96,12 @@ export const catalogProposalBodySchema = z.strictObject({
 
 export const newApplicationProposalBodySchema = z.strictObject({
   kind: z.literal('NEW_APPLICATION'),
-  softwareName: boundedText(200),
+  softwareName: z
+    .string()
+    .transform(normalizeDisplayName)
+    .pipe(boundedText(200))
+    .refine((name) => searchKey(name).length > 0, 'The normalized software name is empty.')
+    .refine((name) => searchKey(name).length <= 200, 'The normalized software name is too long.'),
   homepageUrl: httpsUrlSchema,
   vendorName: boundedText(200),
   purpose: boundedText(2000),
@@ -105,7 +112,7 @@ export const newApplicationProposalBodySchema = z.strictObject({
   alternativesConsidered: boundedText(2000),
   internalSoftware: z.boolean(),
   expectedPlanNote: optionalBoundedText(500),
-  referenceUrl: httpsUrlSchema.nullish(),
+  referenceUrl: z.union([httpsUrlSchema, z.literal('').transform(() => undefined)]).nullish(),
   reason: reasonSchema,
 });
 
@@ -135,6 +142,25 @@ export const newApplicationAcceptanceOpenApiSchema = (() => {
 
   return schema;
 })();
+
+export const departmentSoftwareAcceptanceExamples = {
+  CATALOG: { summary: 'Chấp nhận đề xuất từ danh mục', value: {} },
+  NEW_APPLICATION: {
+    summary: 'Chấp nhận đề xuất phần mềm mới',
+    value: {
+      applicationId: '37f4cd09-277b-45aa-832f-af1991d5a3bf',
+      planId: '486977bb-649b-44be-9c74-a2b4a26afc52',
+      review: {
+        adminConsole: true,
+        sso: true,
+        memberExport: true,
+        controlLevel: 'FULL',
+        securityEvidence: 'SOC2',
+        dataLocation: 'Singapore',
+      },
+    } satisfies z.input<typeof newApplicationAcceptanceBodySchema>,
+  },
+};
 
 /** The rejection of a proposal: the reason is required (`QĐ-110t`). */
 export const softwareProposalRejectionBodySchema = z.strictObject({ reason: reasonSchema });
@@ -219,7 +245,6 @@ export type SoftwareEntryWire = z.output<typeof softwareEntrySchema>;
 export type SoftwareProposalWire = z.output<typeof softwareProposalSchema>;
 
 export type SoftwareProposalBodyInput = z.output<typeof softwareProposalBodySchema>;
-export type NewApplicationAcceptanceBodyInput = z.output<typeof newApplicationAcceptanceBodySchema>;
 
 function namedZodDto<T extends z.ZodType>(name: string, schema: T) {
   const dto = createZodDto(schema);

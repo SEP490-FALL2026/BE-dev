@@ -44,11 +44,12 @@ export function mailboxLockedByTask(checklist: K1ChecklistFacts | null): boolean
  */
 export function systemMailboxLockDue(facts: {
   ticked: boolean;
+  blocked: boolean;
   accountLocked: boolean;
   mailboxLocked: boolean;
   k1RightsOpen: number;
 }): boolean {
-  return facts.ticked && facts.accountLocked && !facts.mailboxLocked && facts.k1RightsOpen === 0;
+  return facts.ticked && facts.blocked && facts.accountLocked && !facts.mailboxLocked && facts.k1RightsOpen === 0;
 }
 
 /**

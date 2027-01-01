@@ -1,13 +1,7 @@
+import { allocationOf } from '../../../../../test/support/commitment-month-allocation';
 import { monthCostBefore, releaseOnLateGrant } from '../../../../core/seat-month-cost';
 import { roundHalfAway } from '../../seat-month/seat-month.policy';
-import {
-  applyToMonth,
-  monthRowsOf,
-  settlementOf,
-  spreadRelease,
-  stateOf,
-  type MonthlySliceState,
-} from './commitment-month.policy';
+import { monthRowsOf, settlementOf, spreadRelease, stateOf, type MonthlySliceState } from './commitment-month.policy';
 
 const STANDARD = 500_000n;
 const C_ID = 'c-1';
@@ -53,7 +47,7 @@ describe('commitment-month policy cases A..G (W3-07)', () => {
         const rel = spreadRelease(rows, [{ month: '2026-11-01', amountMinor: late }]);
         rows[0].releasedMinor += rel.allocations[0].takeMinor;
         const seat11 = roundHalfAway(STANDARD * 10n, 30n);
-        const app11 = applyToMonth({ amountMinor: seat11, ...rows[0] });
+        const app11 = allocationOf({ amountMinor: seat11, ...rows[0] });
         rows[0].appliedMinor += app11.appliedMinor;
         const settle11 = settlementOf(rows[0]);
         const before12 = sumSlices([rows[0], { ...rows[1], releasedMinor: 0n }]);
@@ -91,7 +85,7 @@ describe('commitment-month policy cases A..G (W3-07)', () => {
           rows[i].releasedMinor += a.takeMinor;
         });
         const seat1 = roundHalfAway(STANDARD * 14n, 31n);
-        const app1 = applyToMonth({ amountMinor: seat1, ...rows[0] });
+        const app1 = allocationOf({ amountMinor: seat1, ...rows[0] });
         rows[0].appliedMinor += app1.appliedMinor;
         const settle1 = settlementOf(rows[0]);
         const sums = sumSlices(rows);
@@ -140,7 +134,7 @@ describe('commitment-month policy cases A..G (W3-07)', () => {
         const rel = spreadRelease(rows, [{ month: '2027-01-01', amountMinor: late1 }]);
         rows[0].releasedMinor += rel.allocations[0].takeMinor;
         const seat1 = roundHalfAway(STANDARD * 22n, 31n);
-        const app1 = applyToMonth({ amountMinor: seat1, ...rows[0] });
+        const app1 = allocationOf({ amountMinor: seat1, ...rows[0] });
         rows[0].appliedMinor += app1.appliedMinor;
         return { late1: rel.totalTakenMinor, applied1: app1.appliedMinor, settle1: settlementOf(rows[0]) };
       },
@@ -151,7 +145,7 @@ describe('commitment-month policy cases A..G (W3-07)', () => {
       () => {
         const m2 = slice(2027, 2, STANDARD, 500_000n);
         const m3 = slice(2027, 3, STANDARD);
-        const app3 = applyToMonth({ amountMinor: 450_000n, ...m3 });
+        const app3 = allocationOf({ amountMinor: 450_000n, ...m3 });
         m3.appliedMinor += app3.appliedMinor;
         const settle3 = settlementOf(m3);
         return { applied2: m2.appliedMinor, applied3: app3.appliedMinor, settle3 };
@@ -173,7 +167,7 @@ describe('commitment-month policy cases A..G (W3-07)', () => {
         const rows = monthsRange(2027, 1, 12).map((_, idx) => {
           const cost = idx < 6 ? 500_000n : 550_000n;
           const s = slice(2027, idx + 1);
-          const app = applyToMonth({ amountMinor: cost, ...s });
+          const app = allocationOf({ amountMinor: cost, ...s });
           return { ...s, appliedMinor: app.appliedMinor, unallocated: app.unallocatedMinor, cost };
         });
         return {
@@ -213,7 +207,7 @@ describe('commitment-month policy cases A..G (W3-07)', () => {
           rows[i + 2].releasedMinor += a.takeMinor;
         });
         const seat3 = roundHalfAway(STANDARD * 25n, 31n);
-        const app3 = applyToMonth({ amountMinor: seat3, ...rows[2] });
+        const app3 = allocationOf({ amountMinor: seat3, ...rows[2] });
         rows[2].appliedMinor += app3.appliedMinor;
         const sums = sumSlices(rows);
         return {

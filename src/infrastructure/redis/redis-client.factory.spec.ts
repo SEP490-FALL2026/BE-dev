@@ -81,7 +81,7 @@ describe('Redis client connections', () => {
     }
   });
 
-  it('logs once per lost and restored connection and omits the raw error', () => {
+  it('VD-23 logs once per lost and restored connection and omits the raw error', () => {
     const client = new Redis({ lazyConnect: true });
     const logger = loggerForTest();
     factory.watchConnection(client, logger, 'relay');
@@ -113,5 +113,38 @@ describe('Redis client connections', () => {
     expect(logger.warn).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('retryable=true'));
     client.disconnect();
+  });
+
+  it('VD-23 suppresses transport warnings during intentional close and closes once for concurrent callers', async () => {
+    const client = new Redis({ lazyConnect: true });
+    const logger = loggerForTest();
+    factory.watchConnection(client, logger, 'closed-on-purpose');
+    const disconnect = jest.spyOn(client, 'disconnect').mockImplementation(() => {
+      client.emit('close');
+      client.emit('end');
+    });
+    const quit = jest.spyOn(client, 'quit');
+    const close = factory.closeRedisClient(client);
+
+    expect(factory.closeRedisClient(client)).toBe(close);
+    await close;
+
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    expect(quit).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalled();
+    disconnect.mockRestore();
+    client.disconnect();
+  });
+
+  it('disconnects even when a ready client cannot quit', async () => {
+    const client = new Redis({ lazyConnect: true });
+    Object.defineProperty(client, 'status', { value: 'ready', configurable: true });
+    const quit = jest.spyOn(client, 'quit').mockRejectedValueOnce(new Error('server gone'));
+    const disconnect = jest.spyOn(client, 'disconnect').mockImplementation(() => undefined);
+
+    await expect(factory.closeRedisClient(client)).resolves.toBeUndefined();
+
+    expect(quit).toHaveBeenCalledTimes(1);
+    expect(disconnect).toHaveBeenCalledTimes(1);
   });
 });

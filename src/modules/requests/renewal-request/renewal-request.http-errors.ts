@@ -7,6 +7,7 @@ import {
   AccessRequestApplicationRetiredError,
   AccessRequestOpenRequestExistsError,
   AccessRequestNoDepartmentError,
+  AccessRequestPlanNotOfferedError,
   AccessRequestSuperAdminCannotRequestError,
 } from '../access-request/access-request.errors';
 import { RequestPartyIneligibleError } from '../../identity-access/public/request-party.errors';
@@ -64,6 +65,7 @@ export const RENEWAL_ERROR_EXAMPLES = {
   SWITCH_PENDING: example(new RenewalRequestRefusedError('SWITCH_PENDING', null, '<request-id>')),
   WINDOW_NOT_OPEN: example(new RenewalWindowNotOpenError('2026-12-01', 30)),
   APPLICATION_RETIRED: example(new AccessRequestApplicationRetiredError()),
+  PLAN_NOT_OFFERED: example(new AccessRequestPlanNotOfferedError()),
   ALREADY_HOLDS_ACCESS: example(
     new AccessRequestAlreadyHoldsAccessError({
       assignmentId: '<assignment-id>',

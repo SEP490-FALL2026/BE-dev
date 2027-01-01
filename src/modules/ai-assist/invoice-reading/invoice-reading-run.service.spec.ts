@@ -371,4 +371,23 @@ describe('invoice reading worker', () => {
     expect(readInvoice).toHaveBeenCalledTimes(1);
     expect(readInvoice).toHaveBeenCalledWith(expect.objectContaining({ locale: 'vi' }), expect.any(AbortSignal));
   });
+
+  it('H2 populates fields.sellerName after mapInvoice in completedReading', async () => {
+    if (fixture.schemaVersion !== 'inv-schema-v1' || !fixture.parsed) throw new Error('expected v1 fixture');
+    const sourceText = 'Seller: Figma, Inc.\nTotal: 1.000.000 VND';
+    const { service, finish } = setup({
+      ...fixture,
+      parsed: {
+        ...fixture.parsed,
+        sourceText,
+        header: { ...fixture.parsed.header, sellerName: { text: 'Figma, Inc.' } },
+        lines: [],
+      },
+    });
+    await expect(service.runOnce(new AbortController().signal)).resolves.toBe(true);
+    expect(finish.mock.calls[0][3].fields?.fields.sellerName).toEqual({
+      status: 'VERIFIED',
+      value: 'Figma, Inc.',
+    });
+  });
 });

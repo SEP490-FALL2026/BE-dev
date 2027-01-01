@@ -13,6 +13,7 @@ import type {
   CommitmentFlag,
 } from '../public/budgets.types';
 import { BudgetCommitmentNotHoldableError } from '../public/budgets.errors';
+import { commitmentPage, heldRequestIdsOf, type CommitmentPageFilter } from './commitment-release-list.repo';
 import { BudgetYearLockRepo } from './budget-year-lock.repo';
 import { InvoiceRepo } from './invoice.repo';
 import {
@@ -378,47 +379,6 @@ export class CommitmentRepo {
     if (changed.count !== 1) throw new Error(`The commitment ${row.id} changed while a seat-month gave back to it.`);
   }
 
-  /**
-   * Reflects an unreflected K1 transfer return on an `EXPENSED` commitment (`D-16`): shifts `transferMinor` from
-   * `applied_minor` to `released_minor` and increments `transfer_returned_minor` while keeping `state = 'EXPENSED'`,
-   * then records a `TRANSFER_EFFECTIVE` release ledger entry. `budget_commitments_guard()` rejects any mismatched sum.
-   */
-  async releaseExpensedTransfer(
-    tx: DbTx,
-    row: CommitmentRow & { transferReturnedMinor?: bigint },
-    input: { transferMinor: bigint; reference: string; now: Date },
-  ): Promise<void> {
-    if (input.transferMinor <= 0n) return;
-    const prevReturned = row.transferReturnedMinor ?? 0n;
-    const changed = await tx.budgetCommitment.updateMany({
-      where: {
-        id: row.id,
-        state: 'EXPENSED',
-        appliedMinor: row.appliedMinor,
-        releasedMinor: row.releasedMinor,
-        transferReturnedMinor: prevReturned,
-      },
-      data: {
-        appliedMinor: row.appliedMinor - input.transferMinor,
-        releasedMinor: row.releasedMinor + input.transferMinor,
-        transferReturnedMinor: prevReturned + input.transferMinor,
-      },
-    });
-    if (changed.count !== 1) {
-      throw new Error(`The EXPENSED commitment ${row.id} changed while recording a D-16 transfer return.`);
-    }
-    await tx.budgetCommitmentRelease.create({
-      data: {
-        commitmentId: row.id,
-        amountMinor: input.transferMinor,
-        reason: 'TRANSFER_EFFECTIVE',
-        reasonText: input.reference,
-        releasedByEmployeeId: null,
-        releasedAt: input.now,
-      },
-    });
-  }
-
   /** The commitments of the request, the oldest year first, with what is left of each to be invoiced against; locks nothing. */
   async ofRequest(requestId: string, tx?: DbTx): Promise<RequestCommitment[]> {
     const rows = await (tx ?? this.prisma).budgetCommitment.findMany({
@@ -505,32 +465,12 @@ export class CommitmentRepo {
   }
 
   /** One page of the commitments, the newest first; `attached` narrows to the ones attached to a budget or waiting for one. */
-  async page(filter: {
-    id?: string;
-    attached?: boolean;
-    year?: number;
-    costCenterId?: string;
-    /** Only the commitments of these Cost Centers (a head reads those of the department they head); an empty list is none. */
-    costCenterIds?: readonly string[];
-    /** Only what is still held: the long-term commitments of the quarterly review (`QĐ-111aj`), of the `year` asked for. */
-    heldOnly?: boolean;
-    requestId?: string;
-    state?: 'HELD' | 'RELEASED' | 'EXPENSED';
-    skip: number;
-    take: number;
-  }) {
-    const where = { AND: [commitmentPageWhere(filter), filter.heldOnly ? { state: 'HELD' as const } : {}] };
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.budgetCommitment.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-        skip: filter.skip,
-        take: filter.take,
-      }),
-      this.prisma.budgetCommitment.count({ where }),
-    ]);
+  page(filter: CommitmentPageFilter) {
+    return commitmentPage(this.prisma, filter);
+  }
 
-    return { rows, total };
+  heldRequestIdsOf(filter: Parameters<typeof commitmentPageWhere>[0]): Promise<string[]> {
+    return heldRequestIdsOf(this.prisma, filter);
   }
 
   /**

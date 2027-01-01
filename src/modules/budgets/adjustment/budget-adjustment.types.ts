@@ -44,9 +44,15 @@ export interface CostCenterPosition {
   forecastMinor: bigint;
 }
 
+export interface SharedPoolPosition {
+  remainingMinor: bigint;
+  spentMinor: bigint;
+  runningMonthEstimateMinor: bigint;
+}
+
 export type AdjustmentVerdict =
   | { kind: 'OK' }
-  | { kind: 'OVER_POOL_REMAINING'; remainingMinor: bigint; spentMinor: bigint }
+  | ({ kind: 'OVER_POOL_REMAINING' } & SharedPoolPosition)
   | { kind: 'BELOW_FORECAST_FLOOR'; costCenterId: string; floorMinor: bigint; afterMinor: bigint }
   | { kind: 'OVER_BASE'; costCenterId: string; baseMinor: bigint }
   | { kind: 'OVER_REMAINING'; costCenterId: string; remainingMinor: bigint; usedMinor: bigint }

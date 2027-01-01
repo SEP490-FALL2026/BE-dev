@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ApiAccount } from '../../support/api-accounts';
 import { addDays } from '../../../src/core/business-date';
-import { effectiveEndOf } from '../../../src/core/term-limit';
+import { termEndOf } from '../../../src/core/term-limit';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { declarePlan } from '../../support/builders/catalog.builder';
 import { ProvisioningHarness } from '../../support/provisioning-harness';
@@ -290,13 +290,16 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
   });
 
   it('S-1: refuses 422 SUBSCRIPTION_PLAN_MISMATCH a K4 grant that names the lot of another plan, and keeps no assignment or task', async () => {
-    const lot = await h.subscription(3, 'K4');
+    const { lotId } = await h.openingLot(3);
     const otherPlan = await h.plan('K4');
+    const requestId = h.gate.grantable(e5, otherPlan);
+    const before = await assignmentsOf(e5);
 
-    const refused = await h.grant({ requestId: h.gate.grantable(e5, otherPlan), subscriptionId: lot }).expect(422);
+    const refused = await h.grant({ requestId, subscriptionId: lotId }).expect(422);
 
     expect(h.codeOf(refused)).toBe('PROVISIONING.SUBSCRIPTION_PLAN_MISMATCH');
-    expect(await tasksOf(lot)).toBe(0);
+    expect(await count('SELECT count(*) AS n FROM provisioning_tasks WHERE request_id = $1', [requestId])).toBe(0);
+    expect(await assignmentsOf(e5)).toBe(before);
   });
 
   // Rewritten for BR-MF1-09 / QĐ-103d: K4 is granted from the key pool (k4-key-pool-grant.integration-spec.ts); K3 stays refused.
@@ -407,7 +410,7 @@ describe('the grant of a seat over HTTP (integration, real PostgreSQL)', () => {
         )
       ).rows.map((row) => row.expected_end_date);
     /** The last day of the term the request asked for (6 months in `grantable`): never cut at the end of the calendar year (`QĐ-104a`). */
-    const termEnd = () => effectiveEndOf({ start: h.today(), months: 6 });
+    const termEnd = () => termEndOf(h.today(), 6);
 
     it.each([
       ['a contractor', 'CONTRACTOR'],

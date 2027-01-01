@@ -459,11 +459,6 @@ export class ProvisioningTaskRepo {
     return this.find(locked[0].id, tx);
   }
 
-  /** Whether a task of revocation is working the assignment (not closed as failed, not cancelled), read without a lock. */
-  async hasLiveRevocation(tx: DbTx, assignmentId: string): Promise<boolean> {
-    return (await this.findLiveRevocationId(tx, assignmentId)) !== null;
-  }
-
   /** Lowest id of a live revocation task (including COMPLETED, excluding CLOSED_FAILED/CANCELLED), read without a lock. */
   async findLiveRevocationId(tx: DbTx, assignmentId: string): Promise<string | null> {
     const row = await tx.provisioningTask.findFirst({
@@ -581,14 +576,14 @@ export class ProvisioningTaskRepo {
 
   /** Finds open (`QUEUED`/`IN_PROGRESS`) `GRANT` tasks matching any `(requestId, beneficiaryEmployeeId)` for `planId`. */
   async findOpenGrantTasksForItems(
-    tx: DbTx,
+    tx: DbTx | undefined,
     items: readonly { requestId: string; beneficiaryEmployeeId: string }[],
     planId: string,
   ): Promise<Array<{ taskId: string; requestId: string; employeeId: string; status: 'QUEUED' | 'IN_PROGRESS' }>> {
     if (items.length === 0) return [];
     const requestIds = [...new Set(items.map((item) => item.requestId))];
     const employeeIds = [...new Set(items.map((item) => item.beneficiaryEmployeeId))];
-    const rows = await tx.provisioningTask.findMany({
+    const rows = await (tx ?? this.prisma).provisioningTask.findMany({
       where: {
         kind: 'GRANT',
         status: { in: ['QUEUED', 'IN_PROGRESS'] },
@@ -616,12 +611,5 @@ export class ProvisioningTaskRepo {
             },
           ],
     );
-  }
-
-  /** Counts all open (`QUEUED`/`IN_PROGRESS`) `GRANT` tasks for `planId`. */
-  countPendingGrantTasksOfPlan(tx: DbTx, planId: string): Promise<number> {
-    return tx.provisioningTask.count({
-      where: { kind: 'GRANT', status: { in: ['QUEUED', 'IN_PROGRESS'] }, assignment: { planId } },
-    });
   }
 }

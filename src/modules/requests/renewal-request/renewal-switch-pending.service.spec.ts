@@ -24,6 +24,7 @@ describe('T7 (AC-10): RenewalRequest SWITCH_PENDING', () => {
       {} as never,
       licensing as never,
       limitsRepo as never,
+      {} as never,
     );
 
     await expect(service.findPendingSwitchRequestId(tx, 'asg-2')).resolves.toBe('req-switch-1');

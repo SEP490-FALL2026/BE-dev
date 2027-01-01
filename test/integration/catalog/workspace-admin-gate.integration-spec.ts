@@ -8,7 +8,7 @@ import { OrganizationReadApi } from '../../../src/modules/organization/public/or
 import { ItHandoverMilestoneService } from '../../../src/modules/personnel/it-handover/it-handover-milestone.service';
 import type { ApiAccount } from '../../support/api-accounts';
 import { buildActivatedAccount, principalOf } from '../../support/builders/account.builder';
-import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
+import { subscriptionFixtureBody, declareApplication, declarePlan } from '../../support/builders/catalog.builder';
 import { SeatHarness } from '../../support/seat-baseline-harness';
 
 const h = new SeatHarness();
@@ -66,17 +66,19 @@ describe('workspace >= 2 working admin gate and WORKSPACE_ADMIN_NOT_WORKING aler
     request(h.server())
       .post('/api/v1/subscriptions')
       .set(h.as(khoa))
-      .send({
-        planId,
-        workspaceId,
-        kind: 'TERM',
-        purchasedQuantity: 10,
-        unitPrice: { amount: '1000000', currency: 'VND' },
-        billingCycle: 'MONTHLY',
-        commitmentTermMonths: 1,
-        startDate: '2026-01-05',
-        ...extra,
-      });
+      .send(
+        subscriptionFixtureBody({
+          planId,
+          workspaceId,
+          kind: 'TERM',
+          purchasedQuantity: 10,
+          unitPrice: { amount: '1000000', currency: 'VND' },
+          billingCycle: 'MONTHLY',
+          commitmentTermMonths: 1,
+          startDate: '2026-01-05',
+          ...extra,
+        }),
+      );
 
   const setAccountStatus = async (account: ApiAccount, status: 'ACTIVE' | 'LOCKED') => {
     if (status === 'LOCKED') {

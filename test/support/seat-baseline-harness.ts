@@ -4,7 +4,7 @@ import { TransactionRunner } from '../../src/infrastructure/database/transaction
 import { OrganizationApi } from '../../src/modules/organization/public/organization.api';
 import type { ApiAccount } from './api-accounts';
 import { buildActivatedAccount, signIn } from './builders/account.builder';
-import { declareApplication, declarePlan, declareSubscription } from './builders/catalog.builder';
+import { declareApplication, declarePlan, declareSubscription, insertOpeningLot } from './builders/catalog.builder';
 import { createCostCenter } from './builders/organization.builder';
 import { changeSeatsFixture } from './seat-ledger-calls';
 import {
@@ -244,6 +244,20 @@ export class SeatHarness {
       ...(options.endDate ? { endDate: options.endDate } : {}),
       ...(quantity === null ? {} : { purchasedQuantity: quantity }),
     });
+  }
+
+  /** A purchased K4 lot and its plan. */
+  async openingLot(quantity: number): Promise<{ lotId: string; planId: string }> {
+    const planId = await this.plan('K4');
+    const lotId = await insertOpeningLot(this.ctx, {
+      planId,
+      responsibleEmployeeId: this.it1.employeeId,
+      purchasedOn: '2026-01-05',
+      quantity,
+      unitPriceMinor: 1_000_000n,
+    });
+
+    return { lotId, planId };
   }
 
   /** A subscription that still lacks data (no price, start, cycle): a draft, which takes no seat (US-04-03 AC-6). */

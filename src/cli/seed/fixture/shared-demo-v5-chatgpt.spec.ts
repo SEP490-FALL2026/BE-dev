@@ -53,7 +53,7 @@ describe('ChatGPT Business roster and Tokens fixture', () => {
     };
     for (const department of ['DES', 'FIN']) {
       expect(nextYearBaselineAmount(F, department) - nextYearBaselineAmount(beforeChatgpt, department)).toBe(
-        625000 * 12,
+        649000 * 12,
       );
     }
     expect(baseFor(F, 'ITO', '2026-12-07')).toMatchObject({ light: 'GREEN', reachable: true });
@@ -69,7 +69,7 @@ describe('ChatGPT Business roster and Tokens fixture', () => {
       } else {
         expect(forecast).toBeLessThanOrEqual(plan!.base);
         expect(forecast * 100).toBeGreaterThanOrEqual(70 * plan!.base); // GREEN, not UNDER.
-        expect(expected.spentThrough).toBe(0); // No elapsed placement days at this seed close, hence no pace warning.
+        expect(expected.spentThrough).toBe(5_961_000); // Through November after moving the CEO's three seats to ITO.
       }
     }
   });

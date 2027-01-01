@@ -103,7 +103,13 @@ function build(
   } as unknown as TransactionRunner;
   const service = new InvoiceDiscrepancyClosureService(
     runner,
-    { lock, markClosed, find, findInvoiceMeta } as unknown as InvoiceDiscrepancyRepo,
+    {
+      lock,
+      markClosed,
+      find,
+      findInvoiceMeta,
+      hasOtherOpenCase: jest.fn().mockResolvedValue(false),
+    } as unknown as InvoiceDiscrepancyRepo,
     {
       parseMoney: jest.fn(({ amount }: { amount: string }) => Promise.resolve({ amountMinor: BigInt(amount) })),
     } as unknown as FinanceApi,
@@ -113,6 +119,7 @@ function build(
     notifier,
     { recordRealisedSaving } as unknown as LicensingApi,
   );
+  Object.assign(service, { periods: { lockPeriod: jest.fn().mockResolvedValue(null) } });
 
   return { service, markClosed, markPoolVarianceResolved, emit, notifyInApp, recordRealisedSaving };
 }

@@ -20,20 +20,18 @@ export interface UnpaidInvoicePeriod extends InvoicePeriodKey {
   dueDate: BusinessDate;
 }
 
-export interface InvoicePeriodLotSummary {
-  id: string;
+export interface UnpaidLot {
+  lotId: string;
   planId: string;
-  purpose: string;
-  requestId: string | null;
-  responsibleItAdminEmployeeId: string | null;
   purchasedOn: BusinessDate;
+  dueOn: BusinessDate;
 }
 
 export interface InvoicePeriodSource {
   unpaidPeriods(tx?: DbTx): Promise<UnpaidInvoicePeriod[]>;
   /** Key format: `${kind}:${subjectId}:${paymentDate}`. */
   periodStates(keys: readonly InvoicePeriodKey[], tx?: DbTx): Promise<Map<string, InvoicePeriodState>>;
-  listLotsPurchasedSince(since: BusinessDate, tx?: DbTx): Promise<InvoicePeriodLotSummary[]>;
+  unpaidLots(today: BusinessDate, tx?: DbTx): Promise<UnpaidLot[]>;
 }
 
 export const INVOICE_PERIOD_SOURCE = Symbol('INVOICE_PERIOD_SOURCE');

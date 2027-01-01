@@ -90,6 +90,12 @@ export class S3CompatibleObjectStorageAdapter implements ObjectStoragePort, OnMo
     };
   }
 
+  async readObject(key: string): Promise<Uint8Array> {
+    const result = await this.guarded(() => this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: key })));
+
+    return this.guarded(async () => (result.Body ? await result.Body.transformToByteArray() : new Uint8Array()));
+  }
+
   async readPrefix(key: string, length: number, ifMatchEtag?: string): Promise<Uint8Array> {
     const result = await this.guarded(() =>
       this.client.send(

@@ -54,7 +54,6 @@ import {
   BudgetProposalNotFoundError,
   BudgetProposalOpenError,
   BudgetProposalStateError,
-  BudgetReasonRequiredError,
   BudgetVersionInFlightError,
   BudgetVersionNotAwaitingIssueError,
   BudgetVersionNotEditableError,
@@ -252,9 +251,6 @@ export function toBudgetApiException(error: unknown): unknown {
       reporting: error.reporting,
     });
   }
-  if (error instanceof BudgetReasonRequiredError) {
-    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, `BUDGET.${error.what}_REASON_REQUIRED`, error.message);
-  }
   if (error instanceof BudgetProposalOpenError) {
     return refuse(
       HttpStatus.CONFLICT,
@@ -422,7 +418,6 @@ export const BUDGET_ERROR_EXAMPLES = {
   VERSION_NOT_AWAITING_ISSUE: example(new BudgetVersionNotAwaitingIssueError('<version-id>', 'SENT')),
   VERSION_IN_FLIGHT: example(new BudgetVersionInFlightError('<version-id>')),
   CURRENT_EXISTS: example(new BudgetCurrentExistsError('<version-id>')),
-  ADJUSTMENT_REASON_REQUIRED: example(new BudgetReasonRequiredError('ADJUSTMENT')),
   MONEY_SCALE_EXCEEDED: example(new MoneyScaleExceededError(2, 'requestedAmount')),
   MONEY_OUT_OF_RANGE: example(new MoneyOutOfRangeError('requestedAmount')),
   CURRENCY_NOT_SUPPORTED: example(new CurrencyNotSupportedError('XYZ', 'requestedAmount')),

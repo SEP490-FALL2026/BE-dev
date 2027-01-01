@@ -5,6 +5,7 @@ import { LicensingApi } from '../../licensing/public/licensing.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { FinanceSetupIncompleteError } from '../../organization/public/organization.errors';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { AccessRequestPlanNotOfferedError } from '../access-request/access-request.errors';
 import { RequestFactsService, type AssessmentInput } from '../access-request/request-facts.service';
 import { RoutingFactsService } from '../access-request/routing-facts.service';
 
@@ -31,6 +32,7 @@ describe('RequestFactsService.assess (P13a W3-17 K1 annual)', () => {
     now: new Date('2026-11-05T03:00:00Z'),
     settings: { slaWorkingDays: 2 },
     lockDepartment: true,
+    continuesHeldGrant: true,
     ...over,
   });
 
@@ -98,5 +100,11 @@ describe('RequestFactsService.assess (P13a W3-17 K1 annual)', () => {
     const renewed = await service.assess(tx, input({ termStart: '2027-11-05', termMonths: undefined }));
     expect(renewed.termRefusal).toBeNull();
     expect(renewed.term.end).toBe('2028-11-04');
+  });
+
+  it('rejects K1 annual when continuesHeldGrant is false (H3)', async () => {
+    await expect(service.assess(tx, input({ continuesHeldGrant: false, termMonths: 12 }))).rejects.toBeInstanceOf(
+      AccessRequestPlanNotOfferedError,
+    );
   });
 });

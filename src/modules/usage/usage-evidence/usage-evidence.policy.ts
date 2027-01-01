@@ -7,24 +7,6 @@ import {
 import type { EvidenceDirection } from '../vendor-source/vendor-source.types';
 
 /**
- * How old a source may be before its silence says nothing (`QĐ-101b`, `QT A.4`): a constant of the kind of source, not a setting of one
- * source (`DA6-09`). A report of a vendor is judged at 7 days, what a collector sent at 14.
- */
-export const STALE_AFTER_DAYS: Readonly<Record<EvidenceSourceKind, number>> = { VENDOR: 7, COLLECTOR: 14 };
-
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-/** The days from the end of the coverage to the day of the request (negative when the coverage ends after it). */
-export function ageDaysOf(coverageTo: BusinessDate, asOf: BusinessDate): number {
-  return Math.round((Date.parse(`${asOf}T00:00:00Z`) - Date.parse(`${coverageTo}T00:00:00Z`)) / MS_PER_DAY);
-}
-
-/** Whether a source of this kind is too old to conclude anything from its silence: more days than the kind allows (`US-10-02` AC-14). */
-export function isStale(kind: EvidenceSourceKind, ageDays: number): boolean {
-  return ageDays > STALE_AFTER_DAYS[kind];
-}
-
-/**
  * Whether the absence of activity in a source may be read as not used (`DA6-14`, `FR-4.14a`): never for a collector; for a vendor only if it
  * tells the negative as well as the positive and can tell the days (the last activity or the detail of events).
  */

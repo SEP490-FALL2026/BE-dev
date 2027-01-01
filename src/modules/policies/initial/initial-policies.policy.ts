@@ -10,7 +10,7 @@ import { POL_USAGE } from './pol-usage.types';
 
 /**
  * The fixed set of eight policies (`QĐ-112b`, R-42: the Super Admin publishes new versions of these and never makes or deletes one). Each
- * carries the steps whose decision asks a checklist (`QĐ-111ap`): seven steps in all, every one in the policy of its flow.
+ * carries the steps whose decision asks a checklist (`QĐ-111ap`): six steps in all, every one in the policy of its flow.
  */
 export const INITIAL_POLICIES: readonly InitialPolicy[] = [
   POL_GEN,

@@ -1,9 +1,10 @@
 import { BudgetFactsRepo } from '../budget/budget-facts.repo';
 import { effectiveReserveOf } from '../budget/budget.policy';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { pageOf } from '../../../core/application/pagination';
 import { BudgetFactsService, type MoneyView } from '../budget/budget-facts.service';
 import { SeatMonthRepo } from '../seat-month/seat-month.repo';
+import { RoleRightForecastService } from '../shared-pool-line/role-right-forecast.service';
 import { SharedPoolLineFactsService } from '../shared-pool-line/shared-pool-line-facts.service';
 import type { BudgetSummaryWire, TableRowWire } from '../budget/budget.dto';
 import { BudgetViewNumbersService, type BudgetViewNumbers } from './budget-view-numbers.service';
@@ -27,6 +28,8 @@ interface SummarySums {
 /** Finance and the spending approver read the same table and totals, including commitment-only years. */
 @Injectable()
 export class BudgetTableViewService {
+  private readonly logger = new Logger(BudgetTableViewService.name);
+
   constructor(
     private readonly repo: BudgetViewRepo,
     private readonly numbers: BudgetViewNumbersService,
@@ -34,6 +37,7 @@ export class BudgetTableViewService {
     private readonly seatMonths: SeatMonthRepo,
     private readonly poolFacts: SharedPoolLineFactsService,
     private readonly budgets: BudgetFactsRepo,
+    private readonly roleRights: RoleRightForecastService,
   ) {}
 
   async table(query: { year?: number; page: number; pageSize: number }) {
@@ -70,17 +74,9 @@ export class BudgetTableViewService {
   }
 
   async summary(year: number): Promise<BudgetSummaryWire> {
-    const rows = await this.repo.rows(year);
-    const numbers = await this.numbers.totals(rows);
-    const sums = new Map<string, SummarySums>();
-    for (const row of rows) {
-      const sum = sums.get(row.currency) ?? emptySums();
-      addToSummary(sum, row, numbers.get(`${row.costCenterId}:${row.year}`)!);
-      sums.set(row.currency, sum);
-    }
+    const { sums, cycle, company, lines } = await this.loadYearFigures(year);
     const totals: BudgetSummaryWire['totals'] = {};
     for (const [currency, sum] of sums) totals[currency] = await this.summaryTotal(currency, sum);
-    const cycle = await this.numbers.cycle(year);
     const money = cycle ? await this.facts.formatter(cycle.currency) : null;
     const reserve = cycle
       ? effectiveReserveOf(
@@ -89,7 +85,7 @@ export class BudgetTableViewService {
         )
       : null;
     const spent = spendInCycle(sums, cycle);
-    const pool = await this.poolFigures(year, reserve, money, spent);
+    const pool = await this.poolFigures(year, reserve, money, spent, company, lines);
     return {
       year,
       totals,
@@ -100,12 +96,55 @@ export class BudgetTableViewService {
     };
   }
 
+  /** Annual software spend split (P, C, K) shared between Finance budget summary and Super Admin KPI-1 (`SPEC-D6-I` I6). Returns null (and logs) on mixed/non-reporting currency. */
+  async softwareSpendSplitOf(year: number): Promise<{
+    departmentMinor: bigint;
+    withoutCostCenterMinor: bigint;
+    poolMinor: bigint;
+  } | null> {
+    const { sums, cycle, company, lines } = await this.loadYearFigures(year);
+    const reportingCurrency = cycle?.currency ?? (await this.facts.reportingCurrency());
+    if (sums.size > 1 || (sums.size === 1 && !sums.has(reportingCurrency))) {
+      this.logger.warn(
+        `KPI-1 unavailable for budget year ${year}: mixed or non-reporting currency (${[...sums.keys()].join(', ')}; expected ${reportingCurrency}).`,
+      );
+      return null;
+    }
+    const departmentMinor = sums.size === 0 ? 0n : [...sums.values()][0].spent;
+
+    return {
+      departmentMinor,
+      withoutCostCenterMinor: company.withoutCostCenterMinor,
+      poolMinor: lines.unallocatedMinor,
+    };
+  }
+
+  private async loadYearFigures(year: number) {
+    const rows = await this.repo.rows(year);
+    const numbers = await this.numbers.totals(rows);
+    const sums = new Map<string, SummarySums>();
+    for (const row of rows) {
+      const sum = sums.get(row.currency) ?? emptySums();
+      addToSummary(sum, row, numbers.get(`${row.costCenterId}:${row.year}`)!);
+      sums.set(row.currency, sum);
+    }
+    const [cycle, company, lines] = await Promise.all([
+      this.numbers.cycle(year),
+      this.seatMonths.yearTotals(year),
+      this.poolFacts.yearFigures(year),
+    ]);
+
+    return { sums, cycle, company, lines };
+  }
+
   /** What the year cost the company, with the pool in it, and the line of the pool against the reserve of the cycle (`MG-03`, `QĐ-104i`). */
   private async poolFigures(
     year: number,
     reserveMinor: bigint | null,
     money: ((minor: bigint) => MoneyView) | null,
     spent: bigint | null,
+    company: Awaited<ReturnType<SeatMonthRepo['yearTotals']>>,
+    lines: Awaited<ReturnType<SharedPoolLineFactsService['yearFigures']>>,
   ): Promise<
     Pick<
       BudgetSummaryWire,
@@ -117,8 +156,7 @@ export class BudgetTableViewService {
       | 'spendTimingDifference'
     >
   > {
-    const company = await this.seatMonths.yearTotals(year);
-    const lines = await this.poolFacts.yearFigures(year);
+    const roleRightForecast = money ? await this.roleRights.ofYear(year) : 0n;
     const overReserve = reserveMinor === null ? null : lines.unallocatedMinor > reserveMinor;
 
     return {
@@ -134,6 +172,8 @@ export class BudgetTableViewService {
         ? {
             idleCost: money(lines.idleCostMinor),
             roleRight: money(lines.roleRightMinor),
+            roleRightForecast: money(roleRightForecast),
+            unplaced: money(lines.unplacedMinor),
             emergencySeat: money(lines.emergencySeatMinor),
             invoiceVariance: money(lines.invoiceVarianceMinor),
             invoiceVarianceInReview: money(lines.invoiceVarianceInReviewMinor),

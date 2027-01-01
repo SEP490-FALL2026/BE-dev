@@ -28,6 +28,7 @@ import { BlockMomentRepo } from './departure-deadline/block-moment.repo';
 import { DepartureDeadlineRepo } from './departure-deadline/departure-deadline.repo';
 import { DepartureDeadlineService } from './departure-deadline/departure-deadline.service';
 import { DepartureImpactService } from './departure-deadline/departure-impact.service';
+import { DepartureReminderListener } from './departure-deadline/departure-reminder.listener';
 import { RevocationOverdueSweeper } from './departure-deadline/revocation-overdue.job';
 import { RevocationOverdueService } from './departure-deadline/revocation-overdue.service';
 import { DepartmentMemberQueryService } from './department-member/department-member-query.service';
@@ -114,6 +115,7 @@ import { TransferPreviewController } from './impact-preview/transfer-preview.con
 import { TransferPreviewService } from './impact-preview/transfer-preview.service';
 import { TransferOldRightsService } from './transfer-effect/transfer-old-rights.service';
 import { TransferRevocationService } from './transfer-effect/transfer-revocation.service';
+import { YearStartTransfersListener } from './transfer-effect/year-start-transfers.listener';
 import { TransferTellingService } from './transfer-effect/transfer-telling.service';
 import { TransferChangeWriter } from './transfer/transfer-change-writer.service';
 import { TransferChangeService } from './transfer/transfer-change.service';
@@ -228,9 +230,11 @@ import { ItHandoverViewService } from './it-handover/it-handover-view.service';
     TransferClosureListener,
     TransferTellingService,
     TransferRevocationService,
+    YearStartTransfersListener,
     TransferOldRightsService,
     MyTransferService,
     RevocationOverdueService,
+    DepartureReminderListener,
     RevocationOverdueSweeper,
     PersonnelFileHookContributions,
     PersonnelFileHooks,

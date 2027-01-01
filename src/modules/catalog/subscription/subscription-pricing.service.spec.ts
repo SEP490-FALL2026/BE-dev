@@ -19,7 +19,6 @@ describe('QĐ-111an: the pricing of a subscription reads dong and no exchange ra
     Promise.resolve({ amountMinor: BigInt(amount.replace('.', '')), currency }),
   );
   const businessToday = jest.fn(() => Promise.resolve('2026-11-14'));
-  // `snapshotMoney` is not given on purpose: the service must not call it, or the test fails by a TypeError.
   const finance = { parseMoney } as unknown as FinanceApi;
   const organization = { businessToday } as unknown as OrganizationReadApi;
   const service = new SubscriptionPricingService(finance, organization);
@@ -188,7 +187,7 @@ describe('W3-02 #4: resolveSubscriptionPrices & write DTO billingCycle', () => {
   it.each(['QUARTERLY', 'OTHER'] as const)(
     'rejects %s in write DTOs (422 VALIDATION_ERROR at HTTP boundary) while accepting MONTHLY and ANNUAL',
     (badCycle) => {
-      const baseCreate = { planId: '00000000-0000-4000-8000-000000000001', kind: 'TERM' as const };
+      const baseCreate = { lines: [{ planId: '00000000-0000-4000-8000-000000000001' }] };
       expect(declareSubscriptionBodySchema.safeParse({ ...baseCreate, billingCycle: badCycle }).success).toBe(false);
       expect(updateSubscriptionBodySchema.safeParse({ billingCycle: badCycle }).success).toBe(false);
       expect(declareSubscriptionBodySchema.safeParse({ ...baseCreate, billingCycle: 'ANNUAL' }).success).toBe(true);

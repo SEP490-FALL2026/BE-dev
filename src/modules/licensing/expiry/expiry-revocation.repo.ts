@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
-import { SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
+import { SQL_NOT_PENDING_IN_PLACE } from '../seat-history/in-place-switch-pending.policy';
 
 /** A right that ended and for which the system has not yet asked a revocation. */
 export interface RightToAsk {

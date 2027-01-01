@@ -28,6 +28,7 @@ describe('UsageStaleNoticeService (notify-clarity T11 F4)', () => {
       identity as never,
       { notifyInApp } as never,
       catalog as never,
+      { namesOf: jest.fn().mockResolvedValue(new Map()) } as never,
     );
     return { service, catalog, identity, notifyInApp };
   }

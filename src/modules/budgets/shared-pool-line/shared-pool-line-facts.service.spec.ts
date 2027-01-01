@@ -50,6 +50,7 @@ describe('SharedPoolLineFactsService', () => {
   const build = () => {
     const poolRepo = {
       invoiceVariancesBySubscriptionMonth: jest.fn().mockResolvedValue([]),
+      subscriptionIdsWithRunsForMonth: jest.fn().mockResolvedValue([]),
       invoiceVariancesTotals: jest.fn().mockResolvedValue({ varianceMinor: 0n, varianceInReviewMinor: 0n }),
       seatMonthTotalsBySubscriptionMonth: jest.fn().mockResolvedValue([]),
       monthlyFigures: jest.fn().mockResolvedValue([]),
@@ -253,12 +254,13 @@ describe('SharedPoolLineFactsService', () => {
                 idleCostMinor: 8_100_000n,
                 roleRightMinor: 500_000n,
                 emergencySeatMinor: 0n,
+                unplacedMinor: 100_000n,
                 idleCostByLabel: { missedAdjustmentMinor: 0n, reducibleMinor: 0n, lockedUntil: {} },
                 invoiceVarianceMinor: 0n,
                 invoiceVarianceInReviewMinor: 0n,
                 deviceLotPurchasesMinor: 0n,
                 replacementKeysMinor: 0n,
-                unallocatedMinor: 8_600_000n,
+                unallocatedMinor: 8_700_000n,
                 flags: [],
                 ratioPercent: '0.00',
                 exceedsIdleRatioThreshold: false,
@@ -276,11 +278,12 @@ describe('SharedPoolLineFactsService', () => {
       idleCostMinor: 8_100_000n,
       roleRightMinor: 500_000n,
       emergencySeatMinor: 0n,
+      unplacedMinor: 100_000n,
       invoiceVarianceMinor: 3_500_000n,
       invoiceVarianceInReviewMinor: 500_000n,
       deviceLotPurchasesMinor: 0n,
       replacementKeysMinor: 0n,
-      unallocatedMinor: 12_600_000n,
+      unallocatedMinor: 12_700_000n,
     });
   });
 

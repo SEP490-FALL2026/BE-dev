@@ -54,7 +54,7 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
   các ứng dụng của hợp đồng đó (đọc ứng dụng qua `CatalogContractApi`, tên ứng dụng qua `CatalogApi`), mỗi nguồn chỉ `id`, `name`, `application`, `status`
   (`ACTIVE`, hoặc `RETIRED` khi nguồn đã ngừng); Finance không đọc route nguồn nào khác (`QĐ-101i`).
   `rowMeaning` phân biệt dữ liệu theo ngày, cửa sổ Leaderboard và roster Members. Nguồn Leaderboard dùng để kết luận vắng hoạt động cần roster đã xác nhận cùng ngày.
-- `identity/` — hàng đợi chưa khớp (lọc `importId`: định danh mà dòng của lần import đó không khớp hoặc khớp hai người, kể cả lần đầu/lần cuối gặp; gán hoặc bỏ qua vẫn qua route theo id của mục), ánh xạ (`Resolve` = ánh xạ `MANUAL` kèm chuỗi gốc; `Dismiss` ở lại hàng đợi; `MappingEnd` sửa ánh xạ sai) và
+- `identity/` — hàng đợi chưa khớp (lọc `importId`: định danh mà dòng của lần import đó không khớp hoặc khớp hai người, kể cả lần đầu/lần cuối gặp; gán hoặc bỏ qua vẫn qua route theo id của mục), ánh xạ (`Resolve` = ánh xạ `MANUAL` kèm chuỗi gốc; `Dismiss` ở lại hàng đợi; `MappingEnd` sửa ánh xạ sai; cấm IT Admin tự gán hoặc tự kết thúc ánh xạ của chính mình ⟹ `403 USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN`) và
   phát hiện sai lệch.
 - `vendor-import/` — lịch sử `GET /usage-imports` (lọc nguồn, ứng dụng, trạng thái; `duplicateOfImportId`) và cảnh báo `DUPLICATE_FILE` khi xem trước đúng tệp (`content_hash`) mà một lần import đã xác nhận của cùng nguồn đang giữ (cảnh báo, không chặn); `parse/` (CSV theo mẫu / JSON `saas-sentry.vendor-usage-report/0.1-proposal`, cửa sổ bao phủ, phân loại sự kiện),
   `match/` (khớp danh tính lúc đọc: ánh xạ → email/tài khoản chính xác → quy tắc bí danh; mơ hồ không đoán), `preview/` (xem trước, không ghi
@@ -85,16 +85,17 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
   Policy thuần: `vendor-account-discrepancy.policy.ts` (hai giá trị, mốc 24 tháng), `out-of-process-case.policy.ts` (đóng ca), `out-of-process-revocation.policy.ts` (thu hồi).
 - `vendor-account-review-queue/` — L3: `GET /vendor-account-discrepancies` + `POST …/{id}/decision` (IT Admin), `GET /out-of-process-cases` +
   `POST …/{id}/closure` (Finance, IT Admin), mỗi ca kèm `revocation { required, waitingRequestId, waitUntil, due }`; tên ứng dụng của một trang đọc một lần (`CatalogApi.getCollectorApplications`).
+  Hồ sơ ngoài quy trình được giữ trong mã theo QĐ-145a, nằm ngoài phạm vi sản phẩm hiện tại và được ẩn khỏi menu.
 - `usage-evidence/` — L0: repo đọc (nối ánh xạ còn hiệu lực **lúc đọc**), policy (độ mới 7/14 ngày theo loại nguồn, năng lực), service.
 
 ## Luồng và khóa
 
 Collector: một lô = một transaction: `DevicesApi.getIntakeContext` khóa đăng ký `FOR SHARE` → cổng trạng thái → kiểm mốc thu
-(`acknowledged_from > acceptFromAt` ⟹ 409 `DEVICE.ACCEPT_WINDOW_CHANGED`, rollback không ghi gì) → allowlist theo ngày → upsert giữ mức lớn
+(`acknowledged_from > acceptFromAt` ⟹ 409 `DEVICE.ACCEPT_WINDOW_CHANGED`, rollback không ghi gì) → allowlist theo ngày → kiểm trần từng ngày (`responses > 50_000` hoặc `totalTokens > 20_000_000_000` ⟹ từ chối riêng ngày đó với `VALUE_OUT_OF_RANGE`, các ngày khác vẫn nhận) → upsert giữ mức lớn
 nhất từng nhận theo `(registration, tool, day)` (tăng một hoặc hai trường lấy mức bao phủ bản gửi; bằng nhau lấy mức mạnh hơn
 `COVERED > PARTIAL > NOT_OBSERVABLE`; một trường lớn hơn một trường nhỏ hơn lấy lớn nhất từng trường với `PARTIAL`; thấp hơn giữ nguyên;
 `generated_at` luôn lấy giờ lớn hơn) → từ chối → `recordAccepted`; từ chối ở cổng trạng thái được ghi và commit trước khi ném 403; token
-không vào log hay audit.
+không vào log hay audit. IT Admin xóa dữ liệu collector sai trên máy trong phạm vi phụ trách (`POST /devices/{id}/usage-corrections`, `UsageCorrectionService`): chặn tự xóa nếu IT Admin từng giữ máy trong khoảng ngày (`403 USAGE_CORRECTION.SELF_CHANGE_FORBIDDEN`), xóa `ai_usage_days` (cascade `ai_usage_account_days`), ghi audit `COLLECTOR_DATA.CORRECTED` và báo người giữ `COLLECTOR_DATA_CORRECTED`.
 
 Nhà cung cấp: tải lên chỉ ghi `PREVIEW` (24 giờ) và dòng tạm. Xác nhận (`Idempotency-Key`): khóa **nguồn** `FOR UPDATE` rồi import `FOR
 UPDATE` (hai lần nhập của một nguồn xếp hàng), tính lại phán đoán từng dòng — lệch ⟹ 409 `PREVIEW_STALE`; cùng key ⟹ kết quả cũ, khác key ⟹ 409

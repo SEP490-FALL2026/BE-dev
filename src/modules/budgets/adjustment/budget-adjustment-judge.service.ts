@@ -1,4 +1,5 @@
 import { SharedPoolLineFactsService } from '../shared-pool-line/shared-pool-line-facts.service';
+import { RunningMonthPoolEstimateService } from '../shared-pool-line/running-month-pool-estimate.service';
 import { effectiveReserveOf } from '../budget/budget.policy';
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
@@ -37,6 +38,7 @@ export class BudgetAdjustmentJudgeService {
     private readonly versions: VersionRepo,
     private readonly proposals: ProposalRepo,
     private readonly poolFacts: SharedPoolLineFactsService,
+    private readonly runningMonth: RunningMonthPoolEstimateService,
   ) {}
 
   /**
@@ -51,7 +53,7 @@ export class BudgetAdjustmentJudgeService {
     const verdict = judgeAdjustment({
       shape,
       from: await this.positionOf(tx, cycle.year, shape.fromCostCenterId, today),
-      pool: shape.kind === 'FROM_SHARED_POOL' ? await this.poolPositionOf(tx, cycle) : null,
+      pool: shape.kind === 'FROM_SHARED_POOL' ? await this.poolPositionOf(tx, cycle, today) : null,
     });
     switch (verdict.kind) {
       case 'OK':
@@ -63,19 +65,23 @@ export class BudgetAdjustmentJudgeService {
       case 'OVER_REMAINING':
         throw new BudgetAdjustmentOverRemainingError(verdict.costCenterId, verdict.remainingMinor, verdict.usedMinor);
       case 'OVER_POOL_REMAINING':
-        throw new BudgetAdjustmentOverPoolRemainingError(verdict.remainingMinor, verdict.spentMinor);
+        throw new BudgetAdjustmentOverPoolRemainingError(
+          verdict.remainingMinor,
+          verdict.spentMinor,
+          verdict.runningMonthEstimateMinor,
+        );
       case 'NO_BUDGET':
         throw new BudgetAdjustmentNoBudgetError(verdict.costCenterId);
     }
   }
 
-  private async poolPositionOf(tx: DbTx, cycle: CycleRecord) {
+  private async poolPositionOf(tx: DbTx, cycle: CycleRecord, today: BusinessDate) {
     const delta = await this.budgets.sharedPoolDeltaOfYear(cycle.organizationId, cycle.year, tx);
     const reserve = effectiveReserveOf(cycle.sharedPoolReserveMinor, delta) ?? 0n;
-    // shortcut: spending includes ended months only; include the running month when pool facts support it.
     const spentMinor = (await this.poolFacts.yearFigures(cycle.year, 12, undefined, tx)).unallocatedMinor;
-    const remaining = reserve - spentMinor;
-    return { remainingMinor: remaining > 0n ? remaining : 0n, spentMinor };
+    const runningMonthEstimateMinor = await this.runningMonth.ofYear(cycle.year, today, tx);
+    const remaining = reserve - spentMinor - runningMonthEstimateMinor;
+    return { remainingMinor: remaining > 0n ? remaining : 0n, spentMinor, runningMonthEstimateMinor };
   }
 
   /**

@@ -324,6 +324,7 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   spendBatchSubmit: 'SPEND_BATCH.SUBMITTED',
   spendQueueList: 'SPEND_QUEUE.LISTED',
   spendReserveConfirm: 'SPEND.RESERVE_CONFIRMED',
+  spendingApproverDashboardGet: 'DASHBOARD.SPENDING_APPROVER_RETRIEVED',
   stepCongestionIncidentList: 'STEP_CONGESTION.INCIDENTS_LISTED',
   stepCongestionIncidentRecord: 'STEP_CONGESTION.INCIDENT_RECORDED',
   stepCongestionList: 'STEP_CONGESTION.LISTED',
@@ -338,10 +339,11 @@ export const SUCCESS_MESSAGES: Readonly<Record<string, string>> = {
   subscriptionRenewalGet: 'SUBSCRIPTION_RENEWAL.FOUND',
   subscriptionRenewalList: 'SUBSCRIPTION_RENEWAL.LISTED',
   subscriptionRenewalMissedAdjustmentKpiGet: 'SUBSCRIPTION_RENEWAL.KPI4_RETRIEVED',
+  subscriptionRenewalCancel: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
   subscriptionRenewalPropose: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
-  subscriptionRenewalRecordOutcome: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
   subscriptionRenewalSeatRanking: 'SUBSCRIPTION_RENEWAL.SEATS_RANKED',
   subscriptionSeatUsage: 'SUBSCRIPTION_SEAT_USAGE.FETCHED',
+  subscriptionWorkspaceChange: 'SUBSCRIPTION.UPDATED',
   subscriptionUpdate: 'SUBSCRIPTION.UPDATED',
   superAdminDashboardGet: 'DASHBOARD.SUPER_ADMIN_RETRIEVED',
   superAdminWatchGet: 'SUPER_ADMIN_WATCH.RETRIEVED',
@@ -366,6 +368,7 @@ export const BODYLESS_RESPONSES: Readonly<Record<string, string>> = {
   'budgetVersionFormTemplate 200': 'A BM-12 workbook sent as raw xlsx bytes (@RawResponse).',
   'budgetCycleFormTemplate 200': 'A combined BM-12 workbook sent as raw xlsx bytes (@RawResponse).',
   'budgetCycleCeilingTemplate 200': 'A BM-13 workbook sent as raw xlsx bytes (@RawResponse).',
+  'personalDataExport 200': 'Personal data exported as a downloadable JSON file (@RawResponse).',
   ...BODYLESS_RESPONSES_REDESIGN_W6,
 };
 export const NO_EXAMPLE_RESPONSES: Readonly<Record<string, string>> = {};

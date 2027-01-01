@@ -132,6 +132,7 @@ export interface SeatHolding {
   planId: string;
   employeeId: string;
   seats: number;
+  roleRight: boolean;
 }
 
 export interface SeatUsage {
@@ -527,6 +528,7 @@ export interface GrantOutcomeFacts {
  */
 export interface RightChain {
   assignmentId: string;
+  employeeId?: string;
   grantRequestId: string | null;
   chainAssignmentIds: string[];
   /** Top-most ancestor across `predecessor_id`, used for Tier 0 `k1-allocation` locking. */
@@ -632,8 +634,18 @@ export interface CompletedInPlaceSwitch {
   endedOn: BusinessDate;
   newAssignment: {
     id: string;
+    employeeId: string;
     grantedOn: BusinessDate;
     effectiveFrom: BusinessDate;
     expectedEndDate: BusinessDate | null;
   };
+}
+
+/** An open K4 activation bound to a device currently held by the caller, without exposing key codes (`QĐ-116p`). */
+export interface PersonalDeviceRight {
+  deviceId: string;
+  applicationName: string;
+  planName: string;
+  bindingKind: 'DEVICE_KEY' | 'DEVICE_BUNDLED';
+  activatedOn: BusinessDate;
 }

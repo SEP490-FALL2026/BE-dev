@@ -72,29 +72,17 @@ describe('CommitmentMonthRepo', () => {
     expect(key).toBe('commitment-month:org-1:2027-03-01');
   });
 
-  it('deduplicates and sorts (commitmentId, month) pairs before locking rows FOR UPDATE', async () => {
+  it('locks the commitment slices in month order', async () => {
     const { repo, tx, queryRawCalls } = buildTx();
 
-    expect(await repo.lockByCommitmentAndMonths(tx, [])).toEqual([]);
-    expect(queryRawCalls).toHaveLength(0);
-
-    await repo.lockByCommitmentAndMonths(tx, [
-      { commitmentId: 'c-2', month: '2027-02-01' },
-      { commitmentId: 'c-1', month: '2027-04-01' },
-      { commitmentId: 'c-1', month: '2027-03-01' },
-      { commitmentId: 'c-1', month: '2027-04-01' },
-    ]);
-
+    await expect(repo.lockOfCommitment(tx, 'c-1')).resolves.toEqual([]);
     expect(queryRawCalls).toHaveLength(1);
-    expect(queryRawCalls[0].sql).toContain('ORDER BY m.commitment_id ASC, m.month ASC');
+    expect(queryRawCalls[0].sql).toContain('ORDER BY month ASC');
     expect(queryRawCalls[0].sql).toContain('FOR UPDATE');
-    expect(queryRawCalls[0].values).toEqual([
-      ['c-1', 'c-1', 'c-2'],
-      ['2027-03-01', '2027-04-01', '2027-02-01'],
-    ]);
+    expect(queryRawCalls[0].values).toEqual(['c-1']);
   });
 
-  it('applies, reverses, releases, marks settled, and clears settled_at cleanly', async () => {
+  it('applies, reverses, releases, and marks settled', async () => {
     const { repo, tx, update } = buildTx();
     const settledAt = new Date('2027-04-02T00:00:00.000Z');
     const where = { commitmentId_month: { commitmentId: 'c-1', month: new Date('2027-03-01T00:00:00.000Z') } };
@@ -119,30 +107,25 @@ describe('CommitmentMonthRepo', () => {
 
     await repo.markSettled(tx, 'c-1', '2027-03-01', settledAt);
     expect(update).toHaveBeenLastCalledWith({ where, data: { settledAt } });
-
-    await repo.clearSettled(tx, 'c-1', '2027-03-01');
-    expect(update).toHaveBeenLastCalledWith({ where, data: { settledAt: null } });
   });
 
-  it('lists unsettled commitments for a month and counts held commitments/months by year', async () => {
+  it('lists unsettled commitments for a month', async () => {
     const { repo, tx, queryRaw, queryRawCalls } = buildTx();
-    queryRaw
-      .mockResolvedValueOnce([
-        {
-          commitment_id: 'c-1',
-          request_id: 'r-1',
-          cost_center_id: 'cc-1',
-          year: 2027,
-          currency: 'VND',
-          month: '2027-03-01',
-          seat_count: 2,
-          share_minor: '200000',
-          applied_minor: '150000',
-          released_minor: '0',
-          settled_at: null,
-        },
-      ])
-      .mockResolvedValueOnce([{ commitments: '2', months: '6', unsettled_months: '3' }]);
+    queryRaw.mockResolvedValueOnce([
+      {
+        commitment_id: 'c-1',
+        request_id: 'r-1',
+        cost_center_id: 'cc-1',
+        year: 2027,
+        currency: 'VND',
+        month: '2027-03-01',
+        seat_count: 2,
+        share_minor: '200000',
+        applied_minor: '150000',
+        released_minor: '0',
+        settled_at: null,
+      },
+    ]);
 
     const unsettled = await repo.listUnsettledForMonth('org-1', '2027-03-01', tx);
     expect(unsettled).toEqual([
@@ -161,8 +144,5 @@ describe('CommitmentMonthRepo', () => {
       },
     ]);
     expect(queryRawCalls).toHaveLength(0);
-
-    const counts = await repo.countHeldByYear('org-1', 2027, tx);
-    expect(counts).toEqual({ commitments: 2, months: 6, unsettledMonths: 3 });
   });
 });

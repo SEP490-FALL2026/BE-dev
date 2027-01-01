@@ -33,7 +33,10 @@ const APPLICATIONS: DemoApplication[] = [
     }),
     k2('figma-professional-dev', 'Professional (Dev seat)', { tier: 'Professional' }),
   ]), // P05
-  app('canva', 'Canva', 'Canva', 'Thiết kế & sáng tạo', [k2('canva-teams', 'Business', { tier: 'Business' })]), // P06
+  app('canva', 'Canva', 'Canva', 'Thiết kế & sáng tạo', [
+    k2('canva-teams', 'Business', { tier: 'Business' }),
+    k2('canva-business-annual', 'Business (annual)', { tier: 'Business' }),
+  ]), // P06
   app('github', 'GitHub', 'GitHub', 'Lập trình & kỹ thuật', [k2('github-team', 'Team')], 'HIGH'), // P07
   app('jira', 'Jira', 'Atlassian', 'Lập trình & kỹ thuật', [k2('jira-standard', 'Standard', { tier: 'Standard' })]), // P08
   app('antigravity', 'Google Antigravity', 'Google', 'Trợ lý AI', [
@@ -73,7 +76,12 @@ const APPLICATIONS: DemoApplication[] = [
     'OpenAI',
     'Trợ lý AI',
     [
-      k2('chatgpt-team', 'Business', { tier: 'Business' }), // P09
+      k2('chatgpt-team', 'Business (Standard seat)', { tier: 'Business' }), // P09
+      k2('chatgpt-team-premium', 'Business (Premium seat)', {
+        tier: 'Business',
+        referencePrice: '2595000',
+        referenceCommitmentMonths: 1,
+      }),
       {
         key: 'chatgpt-plus',
         name: 'Plus',
@@ -120,12 +128,26 @@ const SUBSCRIPTIONS: DemoSubscription[] = [
   },
   { ...monthly('canva', 'canva-teams', '625000', 'NV-ITA2', 3), renewalInDays: 5 },
   {
+    key: 'canva-annual',
+    plan: 'canva-business-annual',
+    kind: 'TERM',
+    billingCycle: 'ANNUAL',
+    termMonths: 12,
+    quantity: 1,
+    freeAfterBaseline: 0,
+    unitPrice: { amount: '7500000', currency: 'VND' },
+    renewalInDays: 365,
+    responsible: 'NV-ITA2',
+    autoRenew: false,
+  },
+  {
     ...monthly('github', 'github-team', '100000', 'NV-ITA1', 2),
+    startMonthsAgo: 3,
     originalPrice: { amount: '4.00', currency: 'USD' },
     renewalInDays: 5,
   },
-  { ...monthly('jira', 'jira-standard', '212000', 'NV-ITA1', 3), renewalInDays: 20 },
-  { ...monthly('chatgpt', 'chatgpt-team', '625000', 'NV-ITA1', 2), renewalInDays: 20 },
+  { ...monthly('jira', 'jira-standard', '212000', 'NV-ITA1', 3), renewalInDays: 20, startMonthsAgo: 3 },
+  { ...monthly('chatgpt', 'chatgpt-team', '649000', 'NV-ITA1', 2), renewalInDays: 20 },
   {
     key: 'claude',
     lines: [

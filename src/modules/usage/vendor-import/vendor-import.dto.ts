@@ -6,10 +6,12 @@ import { importSummarySchema } from './vendor-import-summary.json';
 import { ACTIVITY_BASES, MAX_DAYS_PER_ROW, MAX_ROW_ERRORS } from './vendor-import.types';
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const workspace = z.strictObject({ id: z.uuid(), name: z.string() }).nullable();
 
 /** The window is optional here and judged by the report: the import answers `WINDOW_REQUIRED` or `WINDOW_INVALID` with a code. */
 export const uploadUsageImportBodySchema = z.strictObject({
   sourceId: z.uuid(),
+  workspaceId: z.uuid().optional(),
   rosterImportId: z.uuid().optional(),
   coverageFrom: date.optional(),
   coverageTo: date.optional(),
@@ -37,6 +39,7 @@ export const listUsageImportsQuerySchema = z.strictObject({
 const importSchema = z.strictObject({
   id: z.uuid(),
   sourceId: z.uuid(),
+  workspace,
   rosterImportId: z.uuid().nullable(),
   format: z.enum(['JSON', 'CSV']),
   status: z.enum(['PREVIEW', 'COMPLETED', 'CANCELLED']),
@@ -53,6 +56,7 @@ const importSchema = z.strictObject({
 const importListItemSchema = z.strictObject({
   id: z.uuid(),
   source: z.strictObject({ id: z.uuid(), name: z.string() }),
+  workspace,
   application: z.strictObject({ id: z.uuid(), name: z.string(), logoUrl: z.string().nullable() }),
   status: z.enum(['PREVIEW', 'COMPLETED', 'CANCELLED']),
   format: z.enum(['JSON', 'CSV']),

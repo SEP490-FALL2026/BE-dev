@@ -54,6 +54,8 @@ export const RUNTIME_TABLE_EXCEPTIONS: Readonly<Record<string, readonly string[]
   confirmation_uses: ['INSERT', 'SELECT'],
   // Append-only durable trace of completed in-place plan switches (case (i)).
   license_assignment_in_place_switches: ['INSERT', 'SELECT'],
+  // Append-only year-start seat hold records (QĐ-155a / F14; trigger refuses UPDATE/DELETE/TRUNCATE).
+  year_start_seat_holds: ['INSERT', 'SELECT'],
 };
 
 /** Sequence privileges the runtime role holds on every sequence of `public`: drawing numbers (`nextval`) and `currval`. */

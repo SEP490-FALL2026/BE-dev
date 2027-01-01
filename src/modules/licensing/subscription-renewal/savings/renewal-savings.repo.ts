@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { RenewalChoice, RenewalOutcome, RenewalState } from '../../../../generated/prisma/client';
-import { PrismaService } from '../../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 
 export interface RenewalSavingsCandidate {
@@ -41,21 +40,6 @@ interface RawCandidateRow {
   realised_savings_invoice_id: string | null;
 }
 
-const candidateSelect = {
-  id: true,
-  organizationId: true,
-  subscriptionId: true,
-  nextSubscriptionId: true,
-  state: true,
-  outcome: true,
-  decidedChoice: true,
-  decidedQuantity: true,
-  realisedSavingsMinor: true,
-  realisedSavingsCurrency: true,
-  realisedSavingsRecordedAt: true,
-  realisedSavingsInvoiceId: true,
-} as const;
-
 const mapRawCandidate = (row: RawCandidateRow): RenewalSavingsCandidate => ({
   id: row.id,
   organizationId: row.organization_id,
@@ -77,15 +61,6 @@ const mapRawCandidate = (row: RawCandidateRow): RenewalSavingsCandidate => ({
  */
 @Injectable()
 export class RenewalSavingsRepo {
-  constructor(private readonly prisma: PrismaService) {}
-
-  findByNextSubscriptionId(nextSubscriptionId: string, tx?: DbTx): Promise<RenewalSavingsCandidate | null> {
-    return (tx ?? this.prisma).subscriptionRenewal.findFirst({
-      where: { nextSubscriptionId },
-      select: candidateSelect,
-    });
-  }
-
   async lockByNextSubscriptionId(tx: DbTx, nextSubscriptionId: string): Promise<RenewalSavingsCandidate | null> {
     const rows = await tx.$queryRaw<RawCandidateRow[]>`
       SELECT id, organization_id, subscription_id, next_subscription_id, state, outcome,

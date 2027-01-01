@@ -84,7 +84,7 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
           }).expect(422),
         ),
         // QĐ-115n: a perpetual purchase is a license lot, never a subscription: the kind is judged before the commitment.
-      ).toBe('SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT');
+      ).toBe('VALIDATION_ERROR');
     });
 
     it('refuses a term that becomes active with no commitment, and a month paid by the year; a draft may wait', async () => {
@@ -100,7 +100,13 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
       expect(codeOf(longer)).toBe('SUBSCRIPTION.BILLING_LONGER_THAN_COMMITMENT');
       expect(await n('subscriptions')).toBe(before);
       const draft = dataOf<PoolWire>(
-        await create({ planId, kind: 'TERM', billingCycle: 'ANNUAL', commitmentTermMonths: undefined }).expect(201),
+        await create({
+          planId,
+          kind: 'TERM',
+          purchasedQuantity: 1,
+          billingCycle: 'ANNUAL',
+          commitmentTermMonths: undefined,
+        }).expect(201),
       );
       expect(draft).toMatchObject({ status: 'DRAFT', commitmentTermMonths: null });
     });
@@ -114,9 +120,7 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
         { billingCycle: 'ANNUAL' },
         { billingCycle: 'MONTHLY' },
       ]) {
-        expect(codeOf(await create({ ...BASE, planId, ...body }).expect(422))).toBe(
-          'SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION',
-        );
+        expect(codeOf(await create({ ...BASE, planId, ...body }).expect(422))).toBe('SUBSCRIPTION_LINE.PLAN_NOT_K2');
       }
       expect(await n('subscriptions')).toBe(before);
     });
@@ -191,7 +195,9 @@ describe('the shared-pool fields of a subscription over HTTP (integration, real 
 
       // A draft has the declarer too, whoever the application names.
       await setApplicationResponsible(null);
-      const draft = dataOf<PoolWire>(await create({ kind: 'TERM', planId: (await plan()).planId }).expect(201));
+      const draft = dataOf<PoolWire>(
+        await create({ lines: [{ planId: (await plan()).planId, quantity: 1 }] }).expect(201),
+      );
       expect(await stored(draft.id)).toMatchObject({ responsible: h.it1.employeeId });
 
       // Only a declaration is judged: a subscription that exists keeps its person when the application changes hands.

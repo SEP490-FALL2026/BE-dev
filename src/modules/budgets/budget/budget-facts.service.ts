@@ -6,7 +6,6 @@ import { CurrencyNotSupportedError, MoneyOutOfRangeError } from '../../../core/m
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { AuditEventInput, AuditValue } from '../../audit/public/audit.types';
-import { CatalogApi } from '../../catalog/public/catalog.api';
 import { FinanceApi } from '../../finance/public/finance.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
@@ -80,7 +79,6 @@ export class BudgetFactsService {
     private readonly finance: FinanceApi,
     private readonly parameters: OperatingParametersApi,
     private readonly identity: IdentityAccessApi,
-    private readonly catalog: CatalogApi,
   ) {}
 
   /** Whether the person holds the role of the spending approver now: who decides the versions of a budget. */
@@ -257,6 +255,30 @@ export class BudgetFactsService {
   }
 
   /**
+   * Like `requireHeadOfAnyUnit`, also accepting an upcoming head period for an active department with an active Cost Center (#113),
+   * strictly for declaring and completing draft `PROPOSAL` attachments.
+   */
+  async requireHeadOrFutureHeadOfAnyUnit(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<void> {
+    const units = await this.headedUnitsFor(employeeId, today, undefined, tx);
+    if (units.some((unit) => unit.costCenter?.inUse)) return;
+    const upcoming = (await this.organizationReads.headPeriodsFrom(employeeId, today, tx)).filter(
+      (period) => period.timing === 'UPCOMING',
+    );
+    const briefs =
+      upcoming.length > 0
+        ? (
+            await this.organizationReads.getDepartmentBriefs(
+              [...new Set(upcoming.map((period) => period.departmentId))],
+              tx,
+            )
+          ).filter((dept) => dept.active)
+        : [];
+    if (units.length === 0 && briefs.length === 0) throw new BudgetNotYourCostCenterError();
+    if (briefs.some((dept) => dept.costCenterActive)) return;
+    throw new FinanceSetupIncompleteError(units[0]?.departmentId ?? briefs[0].id);
+  }
+
+  /**
    * Whether the person heads a department that has no Cost Center in use and the Cost Center is one that department had: the head
    * still owns what was sent for it, and `send` tells them the setup is incomplete instead of that the proposal does not exist.
    */
@@ -345,19 +367,6 @@ export class BudgetFactsService {
     if (parsed.amountMinor < 0n) throw new MoneyOutOfRangeError(path);
 
     return parsed.amountMinor;
-  }
-
-  /** `money` for a threshold: it must be more than nothing, since a threshold of nothing would flag every line. */
-  async positiveMoney(
-    input: { amount: string; currency?: string },
-    reporting: string,
-    path: string,
-    tx?: DbTx,
-  ): Promise<bigint> {
-    const minor = await this.money(input, reporting, path, tx);
-    if (minor <= 0n) throw new MoneyOutOfRangeError(path);
-
-    return minor;
   }
 
   /** Reads amounts in whole minor units of one currency, the minor unit read once: a cycle keeps the currency it was opened in. */

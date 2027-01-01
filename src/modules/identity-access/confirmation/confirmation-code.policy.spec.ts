@@ -1,10 +1,5 @@
 import { createHmac } from 'node:crypto';
-import {
-  generateConfirmationCode,
-  hashConfirmationCode,
-  maskEmail,
-  verifyConfirmationCode,
-} from './confirmation-code.policy';
+import { generateConfirmationCode, hashConfirmationCode, maskEmail } from './confirmation-code.policy';
 
 const PEPPER = 'test-pepper';
 const binding = {
@@ -33,13 +28,6 @@ describe('confirmation-code.policy', () => {
     const hash = hashConfirmationCode(PEPPER, binding);
 
     expect(hashConfirmationCode(PEPPER, { ...binding, ...change })).not.toBe(hash);
-    expect(verifyConfirmationCode(PEPPER, { ...binding, ...change }, hash)).toBe(false);
-  });
-
-  // `timingSafeEqual` throws on buffers of different lengths: a stored value of another shape is a wrong code, not an error.
-  it('verifies the right code and answers false, without throwing, for a stored hash of another length (AC-2)', () => {
-    expect(verifyConfirmationCode(PEPPER, binding, hashConfirmationCode(PEPPER, binding))).toBe(true);
-    expect(verifyConfirmationCode(PEPPER, binding, 'short')).toBe(false);
   });
 
   it('generates 6-digit zero-padded codes', () => {

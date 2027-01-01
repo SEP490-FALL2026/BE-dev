@@ -100,7 +100,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     numbers += 1;
 
     return {
-      link: { requestId },
+      requestId,
       vendorInvoiceNumber: `PI-${numbers}`,
       issuedOn: h.today(),
       servicePeriodMonth: `${h.year}-11`,
@@ -112,7 +112,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     };
   };
   const submit = async (requestId: string, over: Record<string, unknown> = {}, account: ApiAccount = h.it1) =>
-    api('post', '', account).send({ ...form(requestId, over), documentIds: [await document(account)] });
+    api('post', '/request', account).send({ ...form(requestId, over), documentIds: [await document(account)] });
   const wire = (response: request.Response) => h.dataOf<Wire>(response);
   const rows = async (id: string) =>
     (
@@ -126,7 +126,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     const { unit, requestId } = await approved();
     expect(await h.state(requestId)).toBe('AWAITING_EXECUTION');
 
-    const preview = h.dataOf<Preview>(await api('post', '/preview', h.it1).send(form(requestId)).expect(200));
+    const preview = h.dataOf<Preview>(await api('post', '/request/preview', h.it1).send(form(requestId)).expect(200));
 
     expect(preview).toMatchObject({
       label: 'NEW_PURCHASE',
@@ -151,7 +151,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     const files = [await document(), await document()];
 
     const kept = wire(
-      await api('post', '', h.it1)
+      await api('post', '/request', h.it1)
         .send({ ...form(requestId), documentIds: files })
         .expect(201),
     );
@@ -232,7 +232,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
   it("refuses a number the vendor has taken, files that are not the person's purchase documents, and a request or subscription that is not theirs", async () => {
     const { requestId } = await approved();
     const taken = form(requestId, { vendorInvoiceNumber: 'DUP-1' });
-    await api('post', '', h.it1)
+    await api('post', '/request', h.it1)
       .send({ ...taken, documentIds: [await document()] })
       .expect(201);
 
@@ -241,9 +241,14 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
       documentIds: [await document()],
       ...over,
     });
-    const refused = async (status: number, over: Record<string, unknown>, account: ApiAccount = h.it1) =>
+    const refused = async (
+      status: number,
+      over: Record<string, unknown>,
+      account: ApiAccount = h.it1,
+      path = '/request',
+    ) =>
       bodyCode(
-        await api('post', '', account)
+        await api('post', path, account)
           .send(await body(over))
           .expect(status),
       );
@@ -256,13 +261,15 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     );
     expect(await refused(422, { documentIds: [randomUUID()] })).toBe('PURCHASE_INVOICE.DOCUMENT_INVALID');
     const reused = await document();
-    await api('post', '', h.it1)
+    await api('post', '/request', h.it1)
       .send({ ...form(requestId), documentIds: [reused] })
       .expect(201);
     expect(await refused(422, { documentIds: [reused] })).toBe('PURCHASE_INVOICE.DOCUMENT_INVALID');
-    expect(await refused(404, { link: { requestId: randomUUID() } })).toBe('PURCHASE_INVOICE.LINK_NOT_FOUND');
+    expect(await refused(404, { requestId: randomUUID() })).toBe('PURCHASE_INVOICE.LINK_NOT_FOUND');
     expect(await refused(404, {}, it2)).toBe('PURCHASE_INVOICE.LINK_NOT_FOUND');
-    expect(await refused(404, { link: { subscriptionId: randomUUID() } })).toBe('PURCHASE_INVOICE.LINK_NOT_FOUND');
+    expect(await refused(404, { requestId: undefined, subscriptionId: randomUUID() }, h.it1, '/subscription')).toBe(
+      'PURCHASE_INVOICE.LINK_NOT_FOUND',
+    );
     // Nothing of a refused attempt stays: the files that were attached before the refusal are still unattached.
     const stray = await h.ctx.sql.query(
       `SELECT 1 FROM purchase_invoice_documents d JOIN purchase_invoices p ON p.id = d.purchase_invoice_id WHERE p.number = 'DUP-1'`,
@@ -273,7 +280,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
   it('compares the number of the vendor by its lower case without white space, keeps the number as written, and lets a returned invoice free its number', async () => {
     const { requestId } = await approved();
     const submit = async (number: string) =>
-      api('post', '', h.it1).send({
+      api('post', '/request', h.it1).send({
         ...form(requestId, { vendorInvoiceNumber: number }),
         documentIds: [await document()],
       });
@@ -310,7 +317,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
   it('the database itself refuses a second open invoice whose number has the same lower case without white space, and lets the number back once the first is returned', async () => {
     const { requestId } = await approved();
     const first = wire(
-      await api('post', '', h.it1)
+      await api('post', '/request', h.it1)
         .send({ ...form(requestId, { vendorInvoiceNumber: 'IDX 001' }), documentIds: [await document()] })
         .expect(201),
     );
@@ -356,7 +363,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     const internal = await h.plan('K5');
     await h.ctx.sql.query(`UPDATE access_requests SET plan_id = $2 WHERE id = $1`, [requestId, internal]);
 
-    const response = await api('post', '', h.it1)
+    const response = await api('post', '/request', h.it1)
       .send({ ...form(requestId, { vendorInvoiceNumber: 'NOVENDOR-1' }), documentIds: [await document()] })
       .expect(422);
 
@@ -373,10 +380,13 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
       [owned],
     );
 
+    const { requestId: _ownedReq, ...ownedBody } = form(randomUUID(), { quantity: 10 });
+    void _ownedReq;
     const kept = wire(
-      await api('post', '', h.it1)
+      await api('post', '/subscription', h.it1)
         .send({
-          ...form(randomUUID(), { link: { subscriptionId: owned }, quantity: 10 }),
+          ...ownedBody,
+          subscriptionId: owned,
           documentIds: [await document()],
         })
         .expect(201),
@@ -408,13 +418,18 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
       status: number,
       over: Record<string, unknown> = {},
       link: Record<string, unknown> = {},
-    ): Promise<request.Response> =>
-      api('post', '', account)
+    ): Promise<request.Response> => {
+      const { requestId: _req, ...rest } = form(randomUUID(), { quantity: 10, ...over });
+      void _req;
+      return api('post', 'seatPurchaseId' in link ? '/seat-purchase' : '/subscription', account)
         .send({
-          ...form(randomUUID(), { link: { subscriptionId: subscription, ...link }, quantity: 10, ...over }),
+          ...rest,
+          subscriptionId: subscription,
+          ...link,
           documentIds: [await document(account)],
         })
         .expect(status);
+    };
     const codeOf = (response: request.Response) => (response.body as { error: { code: string } }).error.code;
     const k2 = await pool('K2');
     const k4 = await pool('K4');
@@ -459,10 +474,11 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     // A subscription the first IT Admin declared is not the second one's, as it was before this rule, when any IT Admin submitted it.
     const owned = await h.subscription(10, 'K2');
     expect(codeOf(await submitFor(owned, it2, 403))).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
-    const previewOf = (account: ApiAccount) =>
-      api('post', '/preview', account).send(
-        form(randomUUID(), { link: { subscriptionId: k2 }, servicePeriodMonth: `${h.year}-10`, quantity: 10 }),
-      );
+    const previewOf = (account: ApiAccount) => {
+      const { requestId: _req, ...rest } = form(randomUUID(), { servicePeriodMonth: `${h.year}-10`, quantity: 10 });
+      void _req;
+      return api('post', '/subscription/preview', account).send({ ...rest, subscriptionId: k2 });
+    };
     expect(codeOf(await previewOf(it2).expect(403))).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
     expect(h.dataOf<Preview>(await previewOf(h.it1).expect(200))).toMatchObject({
       label: 'RENEWAL',
@@ -485,17 +501,57 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
        VALUES ($1, $2, $3, '2026-11-01', 3, 1000000, 'STOCK', $4, now())`,
       [lot, h.seed.organizationId, plan4, h.it1.employeeId],
     );
-    const send = async (account: ApiAccount) =>
-      api('post', '', account).send({
-        ...form(randomUUID(), { link: { licenseLotId: lot }, quantity: 3 }),
+    const send = async (account: ApiAccount) => {
+      const { requestId: _req, ...rest } = form(randomUUID(), { quantity: 3 });
+      void _req;
+      return api('post', '/license-lot', account).send({
+        ...rest,
+        licenseLotId: lot,
         documentIds: [await document(account)],
       });
+    };
 
     const refused = await send(it2);
     expect(refused.status).toBe(403);
     expect((refused.body as { error: { code: string } }).error.code).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
     const kept = await send(h.it1);
     expect(kept.status).toBe(201);
+  });
+
+  it('VD-12d: license-lot preview & submit enforce responsible IT Admin (200/201 vs 403) and reject duplicate open submit (409)', async () => {
+    const plan4 = await h.plan('K4');
+    const lot = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO license_lots (id, organization_id, plan_id, purchased_on, license_count, unit_price_minor, purpose,
+         responsible_it_admin_employee_id, updated_at)
+       VALUES ($1, $2, $3, '2026-11-01', 3, 1000000, 'STOCK', $4, now())`,
+      [lot, h.seed.organizationId, plan4, h.it1.employeeId],
+    );
+    const bodyOf = (extra: Record<string, unknown> = {}) => {
+      const { requestId: _req, ...rest } = form(randomUUID(), { quantity: 3 });
+      void _req;
+      return { ...rest, licenseLotId: lot, ...extra };
+    };
+
+    await api('post', '/license-lot/preview', h.it1).send(bodyOf()).expect(200);
+    const bPreview = await api('post', '/license-lot/preview', it2).send(bodyOf()).expect(403);
+    expect((bPreview.body as { error: { code: string } }).error.code).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
+
+    const bSubmit = await api('post', '/license-lot', it2)
+      .send(bodyOf({ documentIds: [await document(it2)] }))
+      .expect(403);
+    expect((bSubmit.body as { error: { code: string } }).error.code).toBe('PURCHASE_INVOICE.NOT_RESPONSIBLE');
+
+    await api('post', '/license-lot', h.it1)
+      .send(bodyOf({ documentIds: [await document(h.it1)] }))
+      .expect(201);
+
+    const dup = await api('post', '/license-lot', h.it1)
+      .send(
+        bodyOf({ vendorInvoiceNumber: `VD12D-DUP-${randomUUID().slice(0, 8)}`, documentIds: [await document(h.it1)] }),
+      )
+      .expect(409);
+    expect((dup.body as { error: { code: string } }).error.code).toBe('PURCHASE_INVOICE.LOT_ALREADY_INVOICED');
   });
 
   it('marks over an invoice of the shared pool, linked to the pool or renewal, and refuses a K2 request link (B3B-06, QĐ-103w(3), QĐ-104c(3), QĐ-104d)', async () => {
@@ -505,19 +561,19 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
       `UPDATE subscriptions SET renewal_date = $2, original_unit_price_minor = 1500, original_currency = 'USD' WHERE id = $1`,
       [pool, `${h.year}-12-05`],
     );
-    const flagsOf = async (link: object, month: string, net: string, quantity = 10) =>
-      h.dataOf<Preview>(
-        await api('post', '/preview', h.it1)
-          .send(
-            form(randomUUID(), {
-              link,
-              quantity,
-              servicePeriodMonth: `${h.year}-${month}`,
-              netAmount: { amount: net },
-            }),
-          )
+    const flagsOf = async (link: object, month: string, net: string, quantity = 10) => {
+      const { requestId: _req, ...rest } = form(randomUUID(), {
+        quantity,
+        servicePeriodMonth: `${h.year}-${month}`,
+        netAmount: { amount: net },
+      });
+      void _req;
+      return h.dataOf<Preview>(
+        await api('post', '/subscription/preview', h.it1)
+          .send({ ...rest, ...link })
           .expect(200),
       );
+    };
     const onPool = { subscriptionId: pool };
 
     expect(await flagsOf(onPool, '09', '45000000')).toMatchObject({ flags: ['OVER_APPROVED'], matchResult: 'MATCHED' });
@@ -532,7 +588,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     const k2Request = await h.waitingForApprover(unit, await h.planOf(pool), { amount: 3 * M });
     await h.decideSpend(k2Request, { decision: 'APPROVE' }, h.boss.account).expect(200);
 
-    const refused = await api('post', '/preview', h.it1)
+    const refused = await api('post', '/request/preview', h.it1)
       .send(form(k2Request, { quantity: 1, servicePeriodMonth: `${h.year}-09`, netAmount: { amount: '3000000' } }))
       .expect(422);
     expect((refused.body as { error: unknown }).error).toMatchObject({
@@ -546,7 +602,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
     const original = wire(await submit(requestId, { vendorInvoiceNumber: 'RET-1' }));
     const resend = async (account: ApiAccount = h.it1) => {
       const rest: Record<string, unknown> = form(requestId, { vendorInvoiceNumber: 'RET-1' });
-      delete rest.link;
+      delete rest.requestId;
 
       return api('post', `/${original.id}/resubmission`, account).send({
         ...rest,
@@ -608,7 +664,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
       }
     };
 
-    answered(await api('post', '/preview', h.it1).send(form(requestId, over)));
+    answered(await api('post', '/request/preview', h.it1).send(form(requestId, over)));
     answered(await submit(requestId, over));
     const sent = await submit(requestId, { vendorInvoiceNumber: `ONCE-${requestId}` });
     expect(sent.status).toBe(201);
@@ -618,7 +674,7 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
       [kept.id, h.finance.employeeId],
     );
     const rest: Record<string, unknown> = form(requestId, { vendorInvoiceNumber: `ONCE-${requestId}`, ...over });
-    delete rest.link;
+    delete rest.requestId;
     answered(
       await api('post', `/${kept.id}/resubmission`, h.it1).send({ ...rest, documentIds: [await document(h.it1)] }),
     );
@@ -661,24 +717,28 @@ describe('purchase invoices over PostgreSQL (integration; PI-1.4, T-PI)', () => 
       [sub],
     );
     const month = `${h.year}-07`;
-    await api('post', '', h.it1)
+    const { requestId: _subReq, ...subBody } = form(randomUUID(), { servicePeriodMonth: month, quantity: 10 });
+    void _subReq;
+    await api('post', '/subscription', h.it1)
       .send({
-        ...form(randomUUID(), { link: { subscriptionId: sub }, servicePeriodMonth: month, quantity: 10 }),
+        ...subBody,
+        subscriptionId: sub,
         documentIds: [await document(h.it1)],
       })
       .expect(201);
 
-    const previewRes = await api('post', '/preview', h.it1)
-      .send(form(randomUUID(), { link: { subscriptionId: sub }, servicePeriodMonth: month, quantity: 10 }))
+    const previewRes = await api('post', '/subscription/preview', h.it1)
+      .send({ ...subBody, subscriptionId: sub })
       .expect(422);
     expect((previewRes.body as { error: { code: string; details?: unknown } }).error).toMatchObject({
       code: 'PURCHASE_INVOICE.LINE_ALREADY_INVOICED',
       details: { lineIds: [] },
     });
 
-    const submitRes = await api('post', '', h.it1)
+    const submitRes = await api('post', '/subscription', h.it1)
       .send({
-        ...form(randomUUID(), { link: { subscriptionId: sub }, servicePeriodMonth: month, quantity: 10 }),
+        ...subBody,
+        subscriptionId: sub,
         documentIds: [await document(h.it1)],
       })
       .expect(422);

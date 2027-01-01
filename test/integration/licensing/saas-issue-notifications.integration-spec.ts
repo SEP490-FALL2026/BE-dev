@@ -334,12 +334,21 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
       });
     });
 
-    it('does not tell of a message that changes no state, nor the IT Admin of what they did to their own report', async () => {
+    // SPEC M4: không báo ⟹ báo bên kia khi lời nhắn không đổi trạng thái.
+    it('VD-M4d tells the other party of each message that changes no state, never copies the text, and tells nobody of their own report', async () => {
       restoreToday = h.pretendToday(MONDAY);
       const { member, assignmentId } = await reporter();
       const issue = await h.reported(member.account, assignmentId);
-      await h.addIssueMessage(issue.id, { body: 'Any news?' }, member.account).expect(201);
-      await h.addIssueMessage(issue.id, { body: 'Looking' }, h.it1).expect(201);
+      await h.addIssueMessage(issue.id, { body: 'gio van loi' }, member.account).expect(201);
+      await h.addIssueMessage(issue.id, { body: 'dang xem' }, h.it1).expect(201);
+      const msgs = await noticesAbout(issue.id, 'SAAS_ISSUE_MESSAGE_ADDED');
+      expect(msgs).toHaveLength(2);
+      expect(msgs.map((r) => [r.recipient_employee_id, r.params.authorRole])).toEqual([
+        [it1.employeeId, 'REPORTER'],
+        [member.employeeId, 'IT_ADMIN'],
+      ]);
+      expect(JSON.stringify(msgs)).not.toContain('gio van loi');
+      expect(JSON.stringify(msgs)).not.toContain('dang xem');
       expect(await changes(issue.id)).toEqual([]);
 
       seq += 1;
@@ -354,6 +363,189 @@ describe('the notices of the reports of SaaS errors, over PostgreSQL (FX-T4a, FX
       await h.reopenIssue(own.id, { reason: 'Not fixed' }, self.account).expect(200);
 
       expect(await changes(own.id)).toEqual([]);
+      expect(await noticesAbout(own.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toEqual([]);
+    });
+
+    it('VD-M4 restricts IT messages to acting IT Admin, records substitute, and notifies current IT side', async () => {
+      restoreToday = h.pretendToday(MONDAY);
+      seq += 1;
+      const dept = await h.departmentWithUnit(`P-M4A${seq}`);
+      const itQuan = await h.staff(dept, `M4-Q${seq}`, 'IT_ADMIN');
+      await h.setItAdminInCharge(dept, itQuan);
+      const { department, member, assignmentId } = await reporter();
+      const issue = await h.reported(member.account, assignmentId);
+
+      // VD-M4: IT phòng khác bị 403 NOT_IN_CHARGE, không thêm entry nào.
+      const entriesBefore = (
+        await h.ctx.sql.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM saas_issue_entries WHERE issue_id = $1`,
+          [issue.id],
+        )
+      ).rows[0].count;
+      expect(h.codeOf(await h.addIssueMessage(issue.id, { body: 'wrong dept' }, itQuan.account).expect(403))).toBe(
+        'SAAS_ISSUE.NOT_IN_CHARGE',
+      );
+      const entriesAfter = (
+        await h.ctx.sql.query<{ count: string }>(
+          `SELECT count(*)::text AS count FROM saas_issue_entries WHERE issue_id = $1`,
+          [issue.id],
+        )
+      ).rows[0].count;
+      expect(entriesAfter).toBe(entriesBefore);
+      expect(await noticesAbout(issue.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toEqual([]);
+
+      // VD-M4b: chuyển phụ trách sang Quân -> Hà 403, Quân 201.
+      await h.setItAdminInCharge(department, itQuan);
+      expect(h.codeOf(await h.addIssueMessage(issue.id, { body: 'old IT' }, h.it1).expect(403))).toBe(
+        'SAAS_ISSUE.NOT_IN_CHARGE',
+      );
+      await h.addIssueMessage(issue.id, { body: 'new IT' }, itQuan.account).expect(201);
+
+      // VD-M4f: Lan nhắn khi đang IN_PROGRESS, trả lời WAITING_REPORTER, mở lại RESOLVED -> cả ba báo Quân, không báo Hà.
+      await h.addIssueMessage(issue.id, { body: 'msg1' }, member.account).expect(201);
+      await h.moveIssue(issue.id, { to: 'IN_PROGRESS' }, itQuan.account).expect(200);
+      await h.moveIssue(issue.id, { to: 'WAITING_REPORTER', message: 'q?' }, itQuan.account).expect(200);
+      await h.addIssueMessage(issue.id, { body: 'a!' }, member.account).expect(201);
+      await h.moveIssue(issue.id, { to: 'RESOLVED', resolution: 'ok' }, itQuan.account).expect(200);
+      await h.reopenIssue(issue.id, { reason: 'again' }, member.account).expect(200);
+
+      const toQuanMsg = (await noticesAbout(issue.id, 'SAAS_ISSUE_MESSAGE_ADDED')).filter(
+        (r) => r.recipient_employee_id === itQuan.employeeId,
+      );
+      expect(toQuanMsg).toHaveLength(1);
+      const toQuanChange = (await changes(issue.id)).filter(
+        (r) => r.recipient_employee_id === itQuan.employeeId && r.params.trigger !== 'IT_ACTION',
+      );
+      expect(toQuanChange.map((r) => r.params.trigger)).toEqual(['REPORTER_REPLY', 'REPORTER_REOPEN']);
+      expect(
+        (await noticesAbout(issue.id, 'SAAS_ISSUE_MESSAGE_ADDED')).filter(
+          (r) => r.recipient_employee_id === it1.employeeId,
+        ),
+      ).toEqual([]);
+      expect((await changes(issue.id)).filter((r) => r.recipient_employee_id === it1.employeeId)).toEqual([]);
+    });
+
+    it('VD-M4c lets newly assigned or substitute IT message an unassigned issue and records onBehalfOf', async () => {
+      restoreToday = h.pretendToday(MONDAY);
+      const { department, member, assignmentId } = await reporter(null);
+      const issue = await h.reported(member.account, assignmentId);
+      expect(issue.assignedItAdmin).toBeNull();
+
+      await h.setItAdminInCharge(department, it1);
+      await h.addIssueMessage(issue.id, { body: 'assigned IT' }, h.it1).expect(201);
+
+      seq += 1;
+      const itSub = await h.staff(department, `M4-SUB${seq}`, 'IT_ADMIN');
+      await withSubstitute(h, department.id, itSub.employeeId, 'Cover', async () => {
+        await h.addIssueMessage(issue.id, { body: 'sub IT' }, itSub.account).expect(201);
+      });
+      const subEntry = (
+        await h.ctx.sql.query<{ on_behalf_of_employee_id: string | null }>(
+          `SELECT on_behalf_of_employee_id FROM saas_issue_entries WHERE issue_id = $1 ORDER BY created_at DESC, id DESC LIMIT 1`,
+          [issue.id],
+        )
+      ).rows[0];
+      expect(subEntry.on_behalf_of_employee_id).toBe(it1.employeeId);
+    });
+
+    it('VD-M4e sends only SAAS_ISSUE_STATE_CHANGED when reporter replies from WAITING_REPORTER', async () => {
+      restoreToday = h.pretendToday(MONDAY);
+      const { member, assignmentId } = await reporter();
+      const issue = await h.reported(member.account, assignmentId);
+      await h.moveIssue(issue.id, { to: 'IN_PROGRESS' }).expect(200);
+      await h.moveIssue(issue.id, { to: 'WAITING_REPORTER', message: 'Which?' }).expect(200);
+
+      await h.addIssueMessage(issue.id, { body: 'This' }, member.account).expect(201);
+
+      expect(await noticesAbout(issue.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toEqual([]);
+      expect(
+        (await changes(issue.id))
+          .filter((r) => r.recipient_employee_id === it1.employeeId)
+          .map((r) => r.params.trigger),
+      ).toEqual(['REPORTER_REPLY']);
+    });
+
+    it('VD-M4g falls back to assigned IT when no one acts, and skips when unassigned', async () => {
+      restoreToday = h.pretendToday(MONDAY);
+      const assigned = await reporter();
+      const issue1 = await h.reported(assigned.member.account, assigned.assignmentId);
+      await h.ctx.sql.query(`UPDATE departments SET it_admin_employee_id = NULL WHERE id = $1`, [
+        assigned.department.id,
+      ]);
+      await h.addIssueMessage(issue1.id, { body: 'still here' }, assigned.member.account).expect(201);
+      expect((await noticesAbout(issue1.id, 'SAAS_ISSUE_MESSAGE_ADDED')).map((r) => r.recipient_employee_id)).toEqual([
+        it1.employeeId,
+      ]);
+
+      const unassigned = await reporter(null);
+      const issue2 = await h.reported(unassigned.member.account, unassigned.assignmentId);
+      await h.addIssueMessage(issue2.id, { body: 'anyone?' }, unassigned.member.account).expect(201);
+      expect(await noticesAbout(issue2.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toEqual([]);
+    });
+
+    it('VD-M4h, VD-M4i, VD-M4j handle reporter who is in-charge or substitute IT without notifying self', async () => {
+      restoreToday = h.pretendToday(MONDAY);
+      // VD-M4h: Hà phụ trách, không ai làm thay, Hà gửi và nhắn -> không gửi.
+      seq += 1;
+      const d1 = await h.departmentWithUnit(`P-M4H${seq}`);
+      const ha = await h.staff(d1, `M4-HA${seq}`, 'IT_ADMIN');
+      await h.setItAdminInCharge(d1, ha);
+      const own1 = await h.reported(ha.account, await h.seatOf(ha, figma));
+      await h.addIssueMessage(own1.id, { body: 'self note' }, ha.account).expect(201);
+      expect(await noticesAbout(own1.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toEqual([]);
+
+      // VD-M4i: Tú làm thay phòng chính mình, Hà vẫn phụ trách -> Tú nhắn -> báo Hà.
+      seq += 1;
+      const tu = await h.staff(d1, `M4-TU${seq}`, 'IT_ADMIN');
+      const own2 = await h.reported(tu.account, await h.seatOf(tu, figma));
+      await withSubstitute(h, d1.id, tu.employeeId, 'Self cover', async () => {
+        await h.addIssueMessage(own2.id, { body: 'need ha' }, tu.account).expect(201);
+      });
+      expect((await noticesAbout(own2.id, 'SAAS_ISSUE_MESSAGE_ADDED')).map((r) => r.recipient_employee_id)).toEqual([
+        ha.employeeId,
+      ]);
+
+      // VD-M4j: phiếu của Hà giao cho Quân, sau chuyển Hà phụ trách, không ai làm thay -> Hà nhắn -> không ai nhận.
+      seq += 1;
+      const d2 = await h.departmentWithUnit(`P-M4J${seq}`);
+      const ha2 = await h.staff(d2, `M4-HAJ${seq}`, 'IT_ADMIN');
+      const quan = await h.staff(d2, `M4-QJ${seq}`, 'IT_ADMIN');
+      await h.setItAdminInCharge(d2, quan);
+      const own3 = await h.reported(ha2.account, await h.seatOf(ha2, figma));
+      await h.setItAdminInCharge(d2, ha2);
+      await h.addIssueMessage(own3.id, { body: 'update' }, ha2.account).expect(201);
+      expect(await noticesAbout(own3.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toEqual([]);
+    });
+
+    it('extra checks: 3 consecutive messages notify 3 times; resolved message does not reopen; self in-charge notifies substitute', async () => {
+      restoreToday = h.pretendToday(MONDAY);
+      const { department, member, assignmentId } = await reporter();
+      const issue = await h.reported(member.account, assignmentId);
+      await h.moveIssue(issue.id, { to: 'IN_PROGRESS' }).expect(200);
+      await h.addIssueMessage(issue.id, { body: 'one' }, member.account).expect(201);
+      await h.addIssueMessage(issue.id, { body: 'two' }, member.account).expect(201);
+      await h.addIssueMessage(issue.id, { body: 'three' }, member.account).expect(201);
+      expect(await noticesAbout(issue.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toHaveLength(3);
+
+      await h.moveIssue(issue.id, { to: 'RESOLVED', resolution: 'done' }).expect(200);
+      await h.addIssueMessage(issue.id, { body: 'thanks' }, member.account).expect(201);
+      expect(
+        (await h.ctx.sql.query<{ state: string }>(`SELECT state FROM saas_issues WHERE id = $1`, [issue.id])).rows[0]
+          .state,
+      ).toBe('RESOLVED');
+      expect(await noticesAbout(issue.id, 'SAAS_ISSUE_MESSAGE_ADDED')).toHaveLength(4);
+
+      seq += 1;
+      const ha = await h.staff(department, `M4-ES${seq}`, 'IT_ADMIN');
+      const sub = await h.staff(department, `M4-EU${seq}`, 'IT_ADMIN');
+      await h.setItAdminInCharge(department, ha);
+      const own = await h.reported(ha.account, await h.seatOf(ha, figma));
+      await withSubstitute(h, department.id, sub.employeeId, 'Cover ha', async () => {
+        await h.addIssueMessage(own.id, { body: 'ping sub' }, ha.account).expect(201);
+      });
+      expect((await noticesAbout(own.id, 'SAAS_ISSUE_MESSAGE_ADDED')).map((r) => r.recipient_employee_id)).toEqual([
+        sub.employeeId,
+      ]);
     });
 
     it('tells a reporter who is an IT Admin when another IT Admin handles their report', async () => {

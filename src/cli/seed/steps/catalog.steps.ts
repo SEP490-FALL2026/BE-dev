@@ -251,12 +251,12 @@ interface SubscriptionRow {
 }
 
 /** Seats the baseline files put in the subscription, counted from the fixture. */
-export function baselineSeatsOf(ctx: DemoRunContext, subscriptionKey: string): number {
+export function baselineSeatsOf(ctx: Pick<DemoRunContext, 'fixture'>, subscriptionKey: string): number {
   return ctx.fixture.seats.filter((seat) => seat.subscription === subscriptionKey).length;
 }
 
 function lineQuantityOf(
-  ctx: DemoRunContext,
+  ctx: Pick<DemoRunContext, 'fixture'>,
   subscriptionKey: string,
   line: DemoSubscriptionLine,
   index: number,
@@ -267,7 +267,7 @@ function lineQuantityOf(
 }
 
 /** What is bought: the baseline seats and the free ones, the sum of `lines[]`, or the number the fixture names for a plan with no baseline file. */
-export function purchasedQuantityOf(ctx: DemoRunContext, subscription: DemoSubscription): number {
+export function purchasedQuantityOf(ctx: Pick<DemoRunContext, 'fixture'>, subscription: DemoSubscription): number {
   if (subscription.lines) {
     return subscription.lines.reduce(
       (total, line, index) => total + lineQuantityOf(ctx, subscription.key, line, index),
@@ -297,16 +297,17 @@ function endFloorOf(ctx: DatedContext): string {
 }
 
 /**
- * The days of a monthly plan: the calendar year (or until the floor above when the seed is made late in the year), and a payment day `renewalInDays`
- * from today that stretches the year when it falls in the next one.
+ * Monthly plans keep the same history across January. The payment day can extend the period beyond the end of the current year.
  */
 function monthlyDates(ctx: DatedContext, subscription: DemoSubscription): Dates {
   const { year, lastDay } = yearOf(ctx);
   const floor = endFloorOf(ctx);
-  // Start at the first day of the month ~95 days before D0 (clamped to Jan 1) so 3 ended months fit within the 20-OTP/hr signing cap while keeping MF-5 >= 90d.
+  // Keep enough paid history for the prior-month stock review and the 90-day usage cases, including after a year change.
   const shifted = `${dayOffset(ctx.today, -95).slice(0, 7)}-01`;
-  const yearStart = `${year}-01-01`;
-  const startDate = shifted < yearStart ? yearStart : shifted;
+  const startDate =
+    subscription.startMonthsAgo === undefined
+      ? shifted
+      : addMonths(`${ctx.today.slice(0, 7)}-01`, -subscription.startMonthsAgo);
   const dates = { startDate, endDate: lastDay < floor ? floor : lastDay };
   if (subscription.renewalInDays === undefined) return dates;
   const renewalDate = dayOffset(ctx.today, subscription.renewalInDays);
@@ -346,7 +347,6 @@ function subscriptionSharedTerms(ctx: DemoRunContext, subscription: DemoSubscrip
     ...(subscription.seatCounting ? { seatCounting: subscription.seatCounting } : {}),
     ...(subscription.invoicedLater !== undefined ? { invoicedLater: subscription.invoicedLater } : {}),
     ...(subscription.minimumSeatsTotal !== undefined ? { minimumSeatsTotal: subscription.minimumSeatsTotal } : {}),
-    ...(subscription.minimumSeats !== undefined ? { vendorMinimumSeats: subscription.minimumSeats } : {}),
   };
   const cycle = { billingCycle: subscription.billingCycle, commitmentTermMonths: subscription.termMonths };
   // A plan with no date to alert from: no end, no renewal, no notice (the warning `NO_ALERT_ANCHOR`, the refusal `CONTRACT_DATA_INCOMPLETE`).
@@ -376,29 +376,33 @@ function subscriptionSharedTerms(ctx: DemoRunContext, subscription: DemoSubscrip
 export function subscriptionPatchTerms(ctx: DemoRunContext, subscription: DemoSubscription): Record<string, unknown> {
   return {
     ...(!subscription.lines && subscription.unitPrice ? termOrPerpetualPriceFields(subscription) : {}),
+    ...(subscription.minimumSeats !== undefined ? { vendorMinimumSeats: subscription.minimumSeats } : {}),
     ...subscriptionSharedTerms(ctx, subscription),
   };
 }
 
-/** The terms of a subscription (everything but top-level `planId` and `kind`), as `POST /subscriptions` takes them. */
-export function subscriptionTerms(ctx: DemoRunContext, subscription: DemoSubscription): Record<string, unknown> {
-  if (subscription.lines) {
-    return {
-      lines: subscription.lines.map((line, index) => ({
+/** The K2 lines and terms accepted when declaring a subscription. */
+export function subscriptionTerms(
+  ctx: DemoRunContext,
+  subscription: DemoSubscription,
+  planId = ctx.ids.plans.get(subscriptionPrimaryPlan(subscription)) ?? '',
+): Record<string, unknown> {
+  const lines = subscription.lines
+    ? subscription.lines.map((line, index) => ({
         planId: ctx.ids.plans.get(line.plan) ?? '',
         monthlyUnitPrice: line.monthlyUnitPrice,
         quantity: lineQuantityOf(ctx, subscription.key, line, index),
         ...(line.minimumSeats !== undefined ? { minimumSeats: line.minimumSeats } : {}),
-      })),
-      ...subscriptionSharedTerms(ctx, subscription),
-    };
-  }
-
-  return {
-    purchasedQuantity: purchasedQuantityOf(ctx, subscription),
-    ...termOrPerpetualPriceFields(subscription),
-    ...subscriptionSharedTerms(ctx, subscription),
-  };
+      }))
+    : [
+        {
+          planId,
+          monthlyUnitPrice: termOrPerpetualPriceFields(subscription).monthlyUnitPrice,
+          quantity: purchasedQuantityOf(ctx, subscription),
+          ...(subscription.minimumSeats !== undefined ? { minimumSeats: subscription.minimumSeats } : {}),
+        },
+      ];
+  return { lines, ...subscriptionSharedTerms(ctx, subscription) };
 }
 
 export function subscriptionBody(
@@ -406,11 +410,7 @@ export function subscriptionBody(
   subscription: DemoSubscription,
   planId: string,
 ): Record<string, unknown> {
-  return {
-    ...(subscription.lines ? {} : { planId }),
-    kind: subscription.kind,
-    ...subscriptionTerms(ctx, subscription),
-  };
+  return subscriptionTerms(ctx, subscription, planId);
 }
 
 function termOrPerpetualPriceFields(subscription: DemoSubscription): Record<string, unknown> {

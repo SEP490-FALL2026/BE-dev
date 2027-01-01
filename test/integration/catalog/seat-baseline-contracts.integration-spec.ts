@@ -1,10 +1,9 @@
 import request from 'supertest';
 import { CatalogApi } from '../../../src/modules/catalog/public/catalog.api';
-import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
-import { ensureVendorAdmins } from '../../support/builders/catalog.builder';
+import { subscriptionFixtureBody, ensureVendorAdmins } from '../../support/builders/catalog.builder';
 import {
   HttpTestApp,
   SeededInstallation,
@@ -22,7 +21,6 @@ describe('what licensing reads of catalog and organization (integration, real Po
   let seed: SeededInstallation;
   let it1: ApiAccount;
   let catalog: CatalogApi;
-  let organization: OrganizationApi;
   let organizationReads: OrganizationReadApi;
   let runner: TransactionRunner;
   let counter = 0;
@@ -38,7 +36,6 @@ describe('what licensing reads of catalog and organization (integration, real Po
     it1 = await createActivatedAccount(ctx, seed, { code: 'E-IT1', email: 'it1@acme.vn', role: 'IT_ADMIN', admin });
     await insertEmployeeFixture(ctx.app, seed, { code: 'E-OWN', email: 'owner@acme.vn' });
     catalog = ctx.app.get(CatalogApi, { strict: false });
-    organization = ctx.app.get(OrganizationApi, { strict: false });
     organizationReads = ctx.app.get(OrganizationReadApi, { strict: false });
     runner = ctx.app.get(TransactionRunner, { strict: false });
   }, 120000);
@@ -88,13 +85,15 @@ describe('what licensing reads of catalog and organization (integration, real Po
       await request(server())
         .post('/api/v1/subscriptions')
         .set(as(it1))
-        .send({
-          planId,
-          kind: 'TERM',
-          // A subscription that becomes active names the months it commits to and the IT Admin who answers for it.
-          commitmentTermMonths: 1,
-          ...extra,
-        })
+        .send(
+          subscriptionFixtureBody({
+            planId,
+            kind: 'TERM',
+            // A subscription that becomes active names the months it commits to and the IT Admin who answers for it.
+            commitmentTermMonths: 1,
+            ...extra,
+          }),
+        )
         .expect(201),
     ).id;
 
@@ -156,9 +155,10 @@ describe('what licensing reads of catalog and organization (integration, real Po
 
     it('says the seats bought are not known while the subscription has no quantity', async () => {
       const app = await application('SAAS');
-      // A K1 plan has no subscription (QĐ-115m): the facade reads the seats bought from a draft of a K2 plan with none named.
       const p = await plan(app.id, 'K2', 'PER_SEAT');
-      const id = await subscription(p.id);
+      const id = await subscription(p.id, { purchasedQuantity: 1 });
+      // Earlier versions could store a seat-priced draft without a quantity.
+      await ctx.sql.query('UPDATE subscriptions SET purchased_quantity = NULL WHERE id = $1', [id]);
 
       expect(await catalog.findSeatTarget({ subscriptionId: id })).toMatchObject({
         provisioningType: 'K2',
@@ -257,40 +257,6 @@ describe('what licensing reads of catalog and organization (integration, real Po
       expect(found.map((employee) => employee.employeeCode).sort()).toEqual(['E-IT1', 'E-OWN']);
       expect(found[0]).toEqual(expect.objectContaining({ employmentType: 'STAFF', status: 'ACTIVE' }));
       expect(await organizationReads.getEmployeesByCodes([])).toEqual([]);
-    });
-
-    it('finds Cost Centers by code with their kind and status', async () => {
-      const code = `CC-LOOKUP-${(counter += 1)}`;
-      const bareDepartmentId = async (): Promise<string> =>
-        (
-          await runner.run((tx) =>
-            organization.createDepartment(tx, {
-              organizationId: seed.organizationId,
-              code: `P-LOOKUP-${counter}`,
-              name: 'Lookup',
-            }),
-          )
-        ).id;
-      await request(server())
-        .post('/api/v1/cost-centers')
-        .set(
-          as(
-            await createActivatedAccount(ctx, seed, {
-              code: 'E-FIN',
-              email: 'fin@acme.vn',
-              role: 'FINANCE',
-              admin: await adminToken(ctx, seed),
-            }),
-          ),
-        )
-        // A Cost Center is created for a department that exists (`QĐ-87d(1)`).
-        .send({ code, name: 'Corporate', kind: 'UNIT', departmentId: await bareDepartmentId() })
-        .expect(201);
-
-      const found = await organizationReads.getCostCentersByCodes([code, 'CC-MISSING']);
-
-      expect(found).toEqual([expect.objectContaining({ code, kind: 'UNIT', status: 'ACTIVE' })]);
-      expect(await organizationReads.getCostCentersByCodes([])).toEqual([]);
     });
 
     it('reads the company email domains from the work emails of its people, lower case, without repeats', async () => {

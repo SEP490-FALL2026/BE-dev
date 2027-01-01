@@ -118,10 +118,11 @@ export class ApplicationRepo {
       functionalGroup: { id: string; name: string };
     }[]
   > {
+    const storedHosts = [...new Set(hosts.flatMap((host) => [host, `www.${host}`]))];
     const rows = await tx.application.findMany({
       where: {
         catalogStatus: 'APPROVED',
-        OR: [{ normalizedName }, ...(hosts.length > 0 ? [{ domains: { hasSome: [...hosts] } }] : [])],
+        OR: [{ normalizedName }, ...(storedHosts.length > 0 ? [{ domains: { hasSome: storedHosts } }] : [])],
       },
       select: {
         id: true,

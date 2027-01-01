@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../infrastructure/database/database.module';
 import { CatalogPricingFacadeModule } from '../catalog/catalog-pricing-facade.module';
 import { AssignmentChainRepo } from './seat-history/assignment-chain.repo';
+import { AssignmentRequestTermRepo } from './seat-history/assignment-request-term.repo';
 import { AssignmentSeatMonthRepo } from './seat-history/assignment-seat-month.repo';
 import { LicensingSeatMonthApi } from './public/licensing-seat-month.api';
 import { SubscriptionLineTargetRepo } from './subscription-renewal/lines/subscription-line-target.repo';
@@ -12,6 +13,7 @@ import { SubscriptionRenewalRepo } from './subscription-renewal/subscription-ren
   imports: [DatabaseModule, CatalogPricingFacadeModule],
   providers: [
     AssignmentChainRepo,
+    AssignmentRequestTermRepo,
     AssignmentSeatMonthRepo,
     SubscriptionRenewalRepo,
     SubscriptionLineTargetRepo,

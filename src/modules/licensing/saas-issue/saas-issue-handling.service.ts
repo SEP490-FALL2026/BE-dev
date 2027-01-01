@@ -3,9 +3,9 @@ import type { BusinessDate } from '../../../core/business-date';
 import { EvidenceFileInvalidError } from '../../../core/evidence/evidence.errors';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
-import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
+import { SaasIssueActingService } from './acting/saas-issue-acting.service';
 import { SaasIssueError } from './saas-issue.errors';
 import {
   canMove,
@@ -44,7 +44,7 @@ export class SaasIssueHandlingService {
   constructor(
     private readonly runner: TransactionRunner,
     private readonly organizationReads: OrganizationReadApi,
-    private readonly identity: IdentityAccessApi,
+    private readonly acting: SaasIssueActingService,
     private readonly calendar: SaasIssueCalendar,
     private readonly issues: SaasIssueRepo,
     private readonly facts: SaasIssueFactsRepo,
@@ -137,7 +137,7 @@ export class SaasIssueHandlingService {
         );
       }
 
-      await this.notifier.stateChanged(tx, issue, entry, 'IT_ACTION', actor.employeeId);
+      await this.notifier.stateChanged(tx, issue, entry, 'IT_ACTION', issue.reporterEmployeeId, actor.employeeId);
 
       return updated;
     });
@@ -197,7 +197,7 @@ export class SaasIssueHandlingService {
         ),
       );
 
-      await this.notifier.stateChanged(tx, issue, entry, 'IT_ACTION', actor.employeeId);
+      await this.notifier.stateChanged(tx, issue, entry, 'IT_ACTION', issue.reporterEmployeeId, actor.employeeId);
 
       return updated;
     });
@@ -210,29 +210,8 @@ export class SaasIssueHandlingService {
     today: BusinessDate,
   ): Promise<{ bySubstitute: boolean; onBehalfOf: string | null }> {
     if (issue.assignedItAdminEmployeeId === null) throw new SaasIssueError('NOT_IN_CHARGE');
-    const departmentId =
-      (await this.organizationReads.workDepartmentsOf([issue.reporterEmployeeId], today, tx)).get(
-        issue.reporterEmployeeId,
-      ) ?? null;
-    if (departmentId === null) throw new SaasIssueError('NOT_IN_CHARGE');
-    const acting = (
-      await this.organizationReads.itAdminsActingFor(
-        [departmentId],
-        (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
-        tx,
-      )
-    ).get(departmentId);
-    if (!acting || !acting.actors.includes(actor.employeeId)) throw new SaasIssueError('NOT_IN_CHARGE');
 
-    const bySubstitute = acting.substitute === actor.employeeId;
-    const onBehalfOf = bySubstitute
-      ? (acting.inCharge ??
-        (issue.assignedItAdminEmployeeId !== actor.employeeId ? issue.assignedItAdminEmployeeId : null))
-      : actor.employeeId === issue.assignedItAdminEmployeeId
-        ? null
-        : issue.assignedItAdminEmployeeId;
-
-    return { bySubstitute, onBehalfOf };
+    return this.acting.requireActing(tx, actor, issue, today);
   }
 
   private async lockPair(

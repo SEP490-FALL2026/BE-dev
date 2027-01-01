@@ -1,7 +1,19 @@
-import { choosePoolLine, judgePurchase, type PoolStock } from './shared-pool.policy';
+import {
+  choosePoolLine,
+  judgePurchase,
+  stockOfWorkspace,
+  workspaceChoicesOf,
+  type PoolStock,
+} from './shared-pool.policy';
 import { PurchaseNotAllowedError, PurchaseNotApplicableError, PurchaseReasonRequiredError } from './shared-pool.errors';
 
-const EMPTY: PoolStock = { free: 0, inRevocation: 0, freeSubscriptionIds: [], freeBySubscription: new Map() };
+const EMPTY: PoolStock = {
+  free: 0,
+  inRevocation: 0,
+  freeSubscriptionIds: [],
+  freeBySubscription: new Map(),
+  inRevocationBySubscription: new Map(),
+};
 
 describe('judgePurchase', () => {
   it('BR-MF1-09a: a grant with no purchase is not judged', () => {
@@ -10,6 +22,7 @@ describe('judgePurchase', () => {
 
   it('BR-MF1-09a: refuses a purchase while the pool still has a free seat of the plan', () => {
     const stock: PoolStock = {
+      ...EMPTY,
       free: 2,
       inRevocation: 0,
       freeSubscriptionIds: ['s1'],
@@ -68,6 +81,7 @@ describe('choosePoolLine', () => {
   it('prefers lines with free seats, then orders by lineCreatedAt and subscriptionLineId', () => {
     const olderFull = {
       subscriptionId: 'sub-1',
+      workspaceId: null,
       subscriptionLineId: 'line-1',
       lineCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
       purchasedQuantity: 2,
@@ -75,6 +89,7 @@ describe('choosePoolLine', () => {
     };
     const newerFreeB = {
       subscriptionId: 'sub-2',
+      workspaceId: null,
       subscriptionLineId: 'line-b',
       lineCreatedAt: new Date('2026-02-01T00:00:00.000Z'),
       purchasedQuantity: 2,
@@ -82,12 +97,14 @@ describe('choosePoolLine', () => {
     };
     const newerFreeA = {
       subscriptionId: 'sub-3',
+      workspaceId: null,
       subscriptionLineId: 'line-a',
       lineCreatedAt: new Date('2026-02-01T00:00:00.000Z'),
       purchasedQuantity: 1,
       isPrimaryForPlan: false,
     };
     const stock: PoolStock = {
+      ...EMPTY,
       free: 2,
       inRevocation: 0,
       freeSubscriptionIds: ['sub-2', 'sub-3'],
@@ -104,6 +121,7 @@ describe('choosePoolLine', () => {
   it('when all lines are full, picks oldest lineCreatedAt then subscriptionLineId', () => {
     const lineB = {
       subscriptionId: 'sub-2',
+      workspaceId: null,
       subscriptionLineId: 'line-b',
       lineCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
       purchasedQuantity: 1,
@@ -111,12 +129,14 @@ describe('choosePoolLine', () => {
     };
     const lineA = {
       subscriptionId: 'sub-1',
+      workspaceId: null,
       subscriptionLineId: 'line-a',
       lineCreatedAt: new Date('2026-01-01T00:00:00.000Z'),
       purchasedQuantity: 1,
       isPrimaryForPlan: true,
     };
     const stock: PoolStock = {
+      ...EMPTY,
       free: 0,
       inRevocation: 0,
       freeSubscriptionIds: [],
@@ -127,5 +147,65 @@ describe('choosePoolLine', () => {
     };
 
     expect(choosePoolLine([lineB, lineA], stock)?.subscriptionLineId).toBe('line-a');
+  });
+});
+
+describe('workspaceChoicesOf', () => {
+  const line = (subscriptionId: string, workspaceId: string | null, day: number) => ({
+    subscriptionId,
+    workspaceId,
+    purchasedQuantity: 2,
+    isPrimaryForPlan: false,
+    lineCreatedAt: new Date(Date.UTC(2026, 0, day)),
+  });
+
+  it.each([null, 'workspace-a'])('lets the grant choose within one workspace (%s)', (workspaceId) => {
+    expect(workspaceChoicesOf([line('older', workspaceId, 1), line('newer', workspaceId, 2)], EMPTY)).toBeNull();
+  });
+
+  it('groups null separately, ranks by oldest line and chooses the line with space within each group', () => {
+    const choices = workspaceChoicesOf(
+      [line('b', null, 2), line('a-open', 'workspace-a', 3), line('a-full', 'workspace-a', 1)],
+      {
+        ...EMPTY,
+        freeBySubscription: new Map([
+          ['b', 1],
+          ['a-open', 2],
+        ]),
+      },
+    );
+    expect(choices).toEqual([
+      { workspaceId: 'workspace-a', subscriptionId: 'a-open', freeSeats: 2 },
+      { workspaceId: null, subscriptionId: 'b', freeSeats: 1 },
+    ]);
+  });
+});
+
+it('VD-I1d: stock for purchasing counts free and revoking seats only in the selected workspace', () => {
+  const stock = {
+    ...EMPTY,
+    freeBySubscription: new Map([
+      ['full', 0],
+      ['local', 1],
+      ['other', 7],
+      ['legacy', 2],
+    ]),
+    inRevocationBySubscription: new Map([
+      ['full', 1],
+      ['other', 5],
+    ]),
+  };
+  const workspaces = new Map([
+    ['full', 'a'],
+    ['local', 'a'],
+    ['other', 'b'],
+    ['legacy', null],
+  ]);
+  const local = stockOfWorkspace(stock, workspaces, 'a');
+  expect(local).toMatchObject({ free: 1, inRevocation: 1, freeSubscriptionIds: ['local'] });
+  expect(stockOfWorkspace(stock, workspaces, null)).toMatchObject({
+    free: 2,
+    inRevocation: 0,
+    freeSubscriptionIds: ['legacy'],
   });
 });

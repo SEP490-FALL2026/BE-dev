@@ -7,6 +7,7 @@ import {
   ClearedHeadSuccessor,
   CostedOwningUnit,
   CreateDepartmentInput,
+  DepartmentEntryLock,
   EmployeeStatus,
   OwningUnit,
   UsableItAdmins,
@@ -45,7 +46,7 @@ export class DepartmentRecordService {
     organizationId: string,
     code: string,
     onDay?: BusinessDate,
-  ): Promise<{ id: string; code: string; name: string; active: boolean } | null> {
+  ): Promise<DepartmentEntryLock | null> {
     return this.departments.lockByCode(tx, organizationId, code, onDay);
   }
 

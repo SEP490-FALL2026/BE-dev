@@ -14,6 +14,7 @@ import { NeedDecisionController } from './need-decision/need-decision.controller
 import { SimilarSeatsController } from './need-decision/similar-seats.controller';
 import { PurchaseInvoiceDecisionsController } from './purchase-invoice/purchase-invoice-decisions.controller';
 import { PurchaseInvoicesController } from './purchase-invoice/purchase-invoices.controller';
+import { PurchaseInvoiceSubmissionsController } from './purchase-invoice/submission/purchase-invoice-submissions.controller';
 import { ControlledWaitController } from './reassignment/controlled-wait.controller';
 import { RenewalRequestsController } from './renewal-request/renewal-requests.controller';
 import { AccessRequestEventsController } from './request-history/access-request-events.controller';
@@ -60,6 +61,7 @@ import { TicketWithdrawalsController } from './withdraw/ticket-withdrawals.contr
     GrantQueueController,
     ReturnRequestsController,
     RenewalRequestsController,
+    PurchaseInvoiceSubmissionsController,
     PurchaseInvoicesController,
     PurchaseInvoiceDecisionsController,
     InvoiceDiscrepanciesController,

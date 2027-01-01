@@ -17,6 +17,7 @@ function setup(overrides: { find?: jest.Mock; reportingCurrency?: jest.Mock } = 
     { reportingCurrency: overrides.reportingCurrency ?? jest.fn().mockResolvedValue('VND') } as never,
     undefined as never,
     {
+      readObject: jest.fn(),
       readPrefix,
       putObject: jest.fn(),
       createUploadUrl: jest.fn(),

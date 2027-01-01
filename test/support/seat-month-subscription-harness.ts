@@ -1,6 +1,6 @@
 import type { DbTx } from '../../src/infrastructure/database/transaction-runner';
 import type { AuditApi } from '../../src/modules/audit/public/audit.api';
-import type { SubscriptionPeriodApi } from '../../src/modules/catalog/public/subscription-period.api';
+import type { CatalogPricingApi } from '../../src/modules/catalog/public/catalog-pricing.api';
 import type { LicensingSeatMonthApi } from '../../src/modules/licensing/public/licensing-seat-month.api';
 import type { SeatOfMonth } from '../../src/modules/licensing/public/licensing-seat-month.types';
 import type { OrganizationHistoryApi } from '../../src/modules/organization/public/organization-history.api';
@@ -156,14 +156,16 @@ function build(
         getPlacementsBetween: () =>
           Promise.resolve([{ employeeId: 'e-1', departmentId: 'd-1', validFrom: '2025-01-01', validTo: null }]),
       } as unknown as OrganizationHistoryApi,
+      { pricesOfMonth: jest.fn().mockResolvedValue(new Map()) } as never,
     ),
     {
       getOrganization: () => Promise.resolve({ id: 'org' }),
       getUnitCostCenterIds: () => Promise.resolve(new Map([['d-1', 'cc-1']])),
     } as unknown as OrganizationReadApi,
     {
+      linesOfSubscriptions: () => Promise.resolve(new Map()),
       getPurchaseFacts: () => Promise.resolve([{ monthlyPriceMinor: options.monthlyPriceMinor ?? 3_000_000n }]),
-    } as unknown as SubscriptionPeriodApi,
+    } as unknown as CatalogPricingApi,
     commitments as unknown as CommitmentRepo,
     commitmentMonths as unknown as CommitmentMonthFacadeService,
     { record: () => Promise.resolve() } as unknown as AuditApi,

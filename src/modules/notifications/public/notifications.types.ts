@@ -70,7 +70,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'REQUEST_CANCELLED',
   'REQUEST_WAITING_CONTROLLED',
   'REQUEST_WAITING_ENDED',
-  'REQUEST_TERM_MONTHS_CLEARED',
   'STEP_ASSIGNED',
   'STEP_CLOSED_BY_WITHDRAWAL',
   'WITHDRAWAL_AWAITING_IT_CLOSE',
@@ -184,7 +183,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'SUBSCRIPTION_RENEWAL_KEPT',
   'SUBSCRIPTION_RENEWAL_DATA_QUALITY',
   // Read only — nothing writes this any more (`QĐ-113g`, `QĐ-94c`).
-  'SUBSCRIPTION_RENEWAL_LATE',
   // The result of the adjustment of a subscription recorded by the IT Admin (`QĐ-106i`(3), `SBF-20`): told to Finance, and to the IT Admin in charge when another recorded it.
   'SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED',
   'SUBSCRIPTION_AUTO_RENEWAL_INCIDENT',
@@ -193,6 +191,9 @@ export const IN_APP_NOTIFICATION_CODES = [
   'USAGE_TRACKING_NOTICE',
   // Every vendor report of an application is older than a week, so no seat of it can be judged unused (`qd103-ghost-seat-g3-g4`, `Q-91`): told once to the IT Admin.
   'USAGE_SOURCE_STALE',
+  // An IT Admin removed erroneous collector usage days on a device; told to each affected holder (`SPEC-D6-I` I4).
+  'COLLECTOR_DATA_CORRECTED',
+  'MONITORING_NOTICE_PUBLISHED',
   // MF-2 and MF-3 and what goes with them (`QĐ-110`, `QĐ-111`): a revocation past its day, a person blocked and the account not locked in
   // time, the grace of a transfer (begun, ending, the rights being taken back), a request cancelled because its beneficiary is gone, the
   // list of software of a department, the vendor admins of a plan below the minimum, a department nobody heads, seats added to a pool
@@ -212,7 +213,6 @@ export const IN_APP_NOTIFICATION_CODES = [
   'DEPARTMENT_SOFTWARE_PROPOSED',
   'DEPARTMENT_SOFTWARE_PROPOSAL_DECIDED',
   // Read only — nothing writes it any more.
-  'VENDOR_ADMINS_BELOW_MINIMUM',
   'WORKSPACE_ADMIN_NOT_WORKING',
   'WORKSPACE_EMERGENCY_SEAT_ENDED',
   'DEPARTMENT_WITHOUT_HEAD',
@@ -228,6 +228,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   // A handover cancelled after its last working day left revocation tasks in progress with no reason of the departure: the IT Admin closes
   // them by what happened at the provider (`QĐ-110c`, MF2-C).
   'DEPARTURE_REVOCATION_IT_CLOSE',
+  'DEPARTURE_CANCELLED_REOPEN_ACCOUNT',
   // A new version of a policy is in force (`QĐ-111bi`): told once to each account of a role it applies to, with the code, the number and whether it asks to be acknowledged again.
   'POLICY_PUBLISHED',
   // A batch of spend requests that opened at least one step for the spending approver: one notice for each batch and each approver (`FR-3.21`, `Q-5A-1`).
@@ -237,6 +238,7 @@ export const IN_APP_NOTIFICATION_CODES = [
   'SAAS_ISSUE_AWAITING_ASSIGNEE',
   'SAAS_ISSUE_RESPONSE_OVERDUE',
   'SAAS_ISSUE_STATE_CHANGED',
+  'SAAS_ISSUE_MESSAGE_ADDED',
   // A case outside the process closed as a report only: the person it is about and the head of their department are told (`SBF-07a`, `QĐ-103m`).
   'OUT_OF_PROCESS_CASE_REPORTED',
   // A difference with a vendor was opened (`SBF-08`): the IT Admin in charge of the application, or the usable Super Admin fallback, is told once for each report, invoice or batch of the collector.

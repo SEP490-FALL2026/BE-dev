@@ -117,26 +117,4 @@ export class InvoiceAllocationRepo {
 
     return rows.map(toRecord);
   }
-
-  /** Which of these invoices have lines, in one read: the ones every sum of what was spent reads by line and not by invoice. */
-  async idsWithLines(invoiceIds: readonly string[], tx?: DbTx): Promise<ReadonlySet<string>> {
-    if (invoiceIds.length === 0) return new Set();
-    const rows = await (tx ?? this.prisma).invoiceAllocation.findMany({
-      where: { invoiceId: { in: [...invoiceIds] } },
-      distinct: ['invoiceId'],
-      select: { invoiceId: true },
-    });
-
-    return new Set(rows.map((row) => row.invoiceId));
-  }
-
-  /** What the lines of an invoice add up to, to compare with what the invoice cost. */
-  async totalOfInvoice(invoiceId: string, tx?: DbTx): Promise<bigint> {
-    const sum = await (tx ?? this.prisma).invoiceAllocation.aggregate({
-      where: { invoiceId },
-      _sum: { amountMinor: true },
-    });
-
-    return sum._sum.amountMinor ?? 0n;
-  }
 }

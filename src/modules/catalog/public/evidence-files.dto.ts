@@ -3,7 +3,7 @@ import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { IT_EVIDENCE_PURPOSES } from './catalog.types';
 
-const evidenceFile = z.strictObject({
+export const evidenceFileSchema = z.strictObject({
   id: z.uuid(),
   purpose: z.enum(IT_EVIDENCE_PURPOSES),
   fileName: z.string(),
@@ -15,7 +15,7 @@ const evidenceFile = z.strictObject({
 export class EvidenceFilePageResponseDto extends createZodDto(
   successEnvelopeSchema(
     z.strictObject({
-      items: z.array(evidenceFile).max(100),
+      items: z.array(evidenceFileSchema).max(100),
       pagination: z.strictObject({
         page: z.number().int().positive(),
         pageSize: z.number().int().positive(),

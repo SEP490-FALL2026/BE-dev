@@ -1,5 +1,3 @@
-import { searchKey } from '../../../core/search-key';
-
 /** The two groups the system itself relies on: they are never renamed or switched off, and an application with no group goes to `OTHER`. */
 export type FunctionalGroupSystemKey = 'COMMUNICATION' | 'OTHER';
 
@@ -29,11 +27,4 @@ export const STANDARD_FUNCTIONAL_GROUPS: readonly StandardFunctionalGroup[] = [
 /** A group is fixed when the system relies on it: it cannot be renamed or switched off. */
 export function isFixedGroup(group: { systemKey: FunctionalGroupSystemKey | null }): boolean {
   return group.systemKey !== null;
-}
-
-/** The system key a name stands for when compared by its search key (an older group called _Khác_ is the fixed one), or null. */
-export function systemKeyOfStandardName(name: string): FunctionalGroupSystemKey | null {
-  const key = searchKey(name);
-
-  return STANDARD_FUNCTIONAL_GROUPS.find((group) => searchKey(group.name) === key)?.systemKey ?? null;
 }

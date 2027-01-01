@@ -1,4 +1,5 @@
 import { policyContentJson } from '../library/library.json';
+import { DECISION_STEP_CODES } from '../public/policy-checklist.types';
 import { INITIAL_CHANGE_NOTE, INITIAL_POLICIES } from './initial-policies.policy';
 
 const byCode = (code: string) => {
@@ -25,30 +26,37 @@ describe('the initial set of policies (QĐ-112b, POLICY-SEED-DRAFT)', () => {
     },
   );
 
-  it('has the seven decision steps of QĐ-111ap and no others, each in the policy of its flow', () => {
+  it('has the six decision steps of QĐ-111ap and no others, each in the policy of its flow', () => {
     const steps = INITIAL_POLICIES.flatMap((policy) =>
       policy.content.steps.map((step) => `${policy.code}:${step.code}`),
     );
 
     expect(steps.sort()).toEqual(
-      [
-        'POL-MF1:1.2',
-        'POL-MF1:1.6',
-        'POL-MF1:1.7',
-        'POL-MF4:4.7',
-        'POL-MF5:5.4',
-        'POL-SAAS:1.3',
-        'POL-USAGE:5.3',
-      ].sort(),
+      ['POL-MF1:1.2', 'POL-MF1:1.6', 'POL-MF1:1.7', 'POL-MF4:4.7', 'POL-MF5:5.4', 'POL-USAGE:5.3'].sort(),
     );
+    expect(DECISION_STEP_CODES).toEqual(['1.2', '1.6', '1.7', '4.7', '5.3', '5.4']);
   });
 
   it('gives POL-MF4 no default share of the reserve: Finance types it as an amount (budget-lite H1)', () => {
     expect(JSON.stringify(byCode('POL-MF4').content)).not.toContain('mặc định 10');
   });
 
-  it('asks nothing of a person in the three policies that are only read', () => {
-    for (const code of ['POL-GEN', 'POL-MF2', 'POL-MF3']) expect(byCode(code).content.steps).toEqual([]);
+  it('asks nothing of a person in the four policies that are only read', () => {
+    for (const code of ['POL-GEN', 'POL-MF2', 'POL-MF3', 'POL-SAAS']) expect(byCode(code).content.steps).toEqual([]);
+  });
+
+  it('VD-27 reads the checklist retained in a previously published POL-SAAS version', () => {
+    const previous = {
+      ...byCode('POL-SAAS').content,
+      steps: [
+        {
+          code: '1.3',
+          title: 'Software assessment',
+          checklist: [{ code: '1.3-01', text: 'The head approved the need', check: 'SYSTEM' as const }],
+        },
+      ],
+    };
+    expect(policyContentJson.decode(policyContentJson.encode(previous))).toEqual(previous);
   });
 
   it('names the roles of the approved table', () => {

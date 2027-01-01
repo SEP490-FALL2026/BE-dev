@@ -83,22 +83,19 @@ export class LicenseLotRequestRequiredError extends Error {
   }
 }
 
+/** A lot not bought for a request must not name a request. */
+export class LicenseLotRequestNotAllowedError extends Error {
+  constructor() {
+    super('Only a lot bought for a request may name a request.');
+    this.name = 'LicenseLotRequestNotAllowedError';
+  }
+}
+
 /** The person named is not an IT Admin who works now. */
 export class LicenseLotResponsibleNotItAdminError extends Error {
   constructor() {
     super('The person named is not an IT Admin who works now.');
     this.name = 'LicenseLotResponsibleNotItAdminError';
-  }
-}
-
-/** The keys of a lot of a plan bound to an account would pass its licenses. */
-export class LicenseLotKeysExceedLicensesError extends Error {
-  constructor(
-    readonly licenseCount: number,
-    readonly keysNotWithdrawn: number,
-  ) {
-    super('The keys of the lot would pass its licenses: withdraw a key or add licenses first.');
-    this.name = 'LicenseLotKeysExceedLicensesError';
   }
 }
 

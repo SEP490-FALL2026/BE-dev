@@ -127,7 +127,12 @@ export class RevocationWithdrawalService {
         'ProvisioningTask',
         task.id,
         { status: task.status },
-        { status: 'CANCELLED', taskKind: 'REVOKE', closeReason: NO_LONGER_APPLIES, assignmentStillOpen: true },
+        {
+          status: 'CANCELLED',
+          taskKind: 'REVOKE',
+          closeReason: NO_LONGER_APPLIES,
+          assignmentStillOpen: task.assignment.validUntil === null,
+        },
         input.operator,
       ),
     );

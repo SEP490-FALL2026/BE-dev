@@ -4,6 +4,7 @@ import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import type { DemoFixture } from '../fixture/demo-fixture.types';
 import {
   baseFor,
+  baseForFixedBudget,
   currentYearCeilingFor,
   expectedOf,
   lastClosedMonth,
@@ -90,19 +91,19 @@ describe('the month the latest review closes (T9b)', () => {
   });
 });
 
-/**
- * What the first real seed showed (CP1, 18/11): a person the seed creates is placed from the day of the seed, so no seat has cost any department a month that
- * already ended and the review lines show spent = 0. What a department has is what its requests hold and wait for.
- */
 describe('what a department is expected to have spent, held and waiting (expectedOf)', () => {
   it('counts the seats of the pool through the month before the day of the seed', () => {
     expect(expectedOf(F, 'FIN', '2026-11-17')).toMatchObject({ month: 10 });
     expect(expectedOf(F, 'FIN', '2026-10-01')).toMatchObject({ month: 9 });
   });
 
-  it('charges no seat for a month that ended before the day of the seed: its holder was placed in the department that day', () => {
-    for (const department of ['ENG', 'ITO', 'DES', 'FIN']) {
-      for (const today of DAYS) expect(expectedOf(F, department, today).spentThrough).toBe(0);
+  it.each([
+    ['2026-11-17', { ENG: 6_471_000, ITO: 14_493_097, DES: 5_700_000, FIN: 5_961_000 }],
+    ['2026-10-01', { ENG: 7_704_000, ITO: 18_945_290, DES: 7_600_000, FIN: 7_819_333 }],
+    ['2026-12-31', { ENG: 6_471_000, ITO: 14_272_667, DES: 5_700_000, FIN: 5_961_000 }],
+  ])('charges the actual days from the grant through the last closed month at %s', (today, spent) => {
+    for (const [department, total] of Object.entries(spent)) {
+      expect(expectedOf(F, department, today).spentThrough).toBe(total);
     }
   });
 
@@ -280,6 +281,12 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
   });
 });
 
+it('keeps the ENG fixture floor in December and covers the full year’s request checks in January', () => {
+  const eng = F.budgets.find(({ department }) => department === 'ENG')!;
+  expect(baseForFixedBudget(F, eng, '2026-12-28')).toBe(Number(eng.base));
+  expect(baseForFixedBudget(F, eng, '2027-01-02')).toBe(173_000_000);
+});
+
 describe('the rules the copy of the policy stands for', () => {
   const source = readFileSync(join(__dirname, '../../../modules/budgets/review/budget-review.policy.ts'), 'utf8');
 
@@ -295,10 +302,10 @@ describe('the rules the copy of the policy stands for', () => {
 
 describe('the budget of next year of a department (FIX-1 A, VD-2: all active K1+K2 seats at D0 + 10%)', () => {
   it.each([
-    ['ENG', 82_764_000, 91_041_000],
-    ['DES', 49_512_000, 54_464_000],
-    ['FIN', 44_352_000, 48_788_000],
-    ['ITO', 44_880_000, 49_368_000],
+    ['ENG', 83_052_000, 91_358_000],
+    ['DES', 49_800_000, 54_780_000],
+    ['FIN', 29_844_000, 32_829_000],
+    ['ITO', 59_964_000, 65_961_000],
     ['HCN', 9_756_000, 10_732_000],
   ])('VD-2: counts all active K1+K2 seats at D0 for %s (annual=%i, proposed=%i)', (department, annual, proposed) => {
     expect(nextYearBaselineAmount(F, department)).toBe(annual);

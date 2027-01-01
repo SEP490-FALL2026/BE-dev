@@ -441,7 +441,7 @@ describe('UsageEvidenceService per-account collector evidence (B9, real PostgreS
       sourceId: randomUUID(),
       name: 'Vendor',
       coverage: { from: d9, to: d19 },
-      windows: [{ from: d9, to: d19 }],
+      windows: [{ from: d9, to: d19, workspaceId: null }],
       ageDays: 1,
       stale: false,
       strictness: 'STRICT' as const,

@@ -1,5 +1,12 @@
 import type { AiToolKey } from '../allowlist/allowlist.policy';
-import { contentHashOf, evaluateDays, type DayEvaluationInput, type UsageDayInput } from './ai-usage-day.policy';
+import {
+  MAX_RESPONSES_PER_TOOL_DAY,
+  MAX_TOKENS_PER_TOOL_DAY,
+  contentHashOf,
+  evaluateDays,
+  type DayEvaluationInput,
+  type UsageDayInput,
+} from './ai-usage-day.policy';
 
 const zone = 'Asia/Ho_Chi_Minh';
 // The holder acknowledged at 10:00 local on 2026-11-03 (03:00 UTC); the batch was built at 09:00 local on 2026-11-06.
@@ -178,6 +185,31 @@ describe('evaluateDays', () => {
     const verdicts = evaluateDays(input([day('2026-11-04', 'PARTIAL')], { acceptFromAt: null }));
 
     expect(verdicts.map((verdict) => verdict.reason)).toEqual(['OUTSIDE_WINDOW']);
+  });
+
+  it('VD-I4c: accepts exact daily ceilings (50,000 responses, 20,000,000,000 tokens) and rejects 50,001 or +1 token with VALUE_OUT_OF_RANGE', () => {
+    const verdicts = evaluateDays(
+      input([
+        day('2026-11-04', 'COVERED', {
+          responses: MAX_RESPONSES_PER_TOOL_DAY,
+          totalTokens: MAX_TOKENS_PER_TOOL_DAY,
+        }),
+        day('2026-11-05', 'COVERED', {
+          responses: MAX_RESPONSES_PER_TOOL_DAY + 1,
+          totalTokens: 100,
+        }),
+        day('2026-11-03', 'PARTIAL', {
+          responses: 1,
+          totalTokens: MAX_TOKENS_PER_TOOL_DAY + 1,
+        }),
+      ]),
+    );
+
+    expect(verdicts.map((verdict) => [verdict.date, verdict.reason])).toEqual([
+      ['2026-11-04', null],
+      ['2026-11-05', 'VALUE_OUT_OF_RANGE'],
+      ['2026-11-03', 'VALUE_OUT_OF_RANGE'],
+    ]);
   });
 });
 

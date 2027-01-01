@@ -19,7 +19,7 @@ const systemItemsOf = (content: PolicyContent): Set<string> =>
 
 /**
  * What a new text of a policy may not do to the one in force (`QĐ-112a`, `QĐ-111ap`, `US-01-13` AC-6): a policy states what is read, it never
- * turns a rule of the system on or off. So (a) the steps are the same set: each of the seven decision steps belongs to one policy, and the
+ * turns a rule of the system on or off. So (a) the steps are the same set: each of the six decision steps belongs to one policy, and the
  * decision that asks its checklist finds it there; (b) a question answered by the system (`SYSTEM`, shown as _Có_ and never changed by the
  * person) stays one that the version in force already had as such: a question a person answered cannot become one the screen ticks for
  * them, and a new question always asks the person. Reserved cross-check questions keep their canonical text and PERSON check whenever

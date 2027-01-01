@@ -119,8 +119,9 @@ describe('the allocation of an invoice by month and bucket (integration, real Po
     // What was spent before April is what the lines of March say.
     expect(await spentBy(first, `${YEAR}-04-01`)).toBe(300n);
     expect(await spentBy(second, `${YEAR}-04-01`)).toBe(0n);
-    expect(await repos().lines.idsWithLines([invoice, randomUUID()])).toEqual(new Set([invoice]));
-    expect(await repos().lines.totalOfInvoice(invoice)).toBe(900n);
+    const writtenLines = await lines.ofInvoices([invoice, randomUUID()]);
+    expect(new Set(writtenLines.map((line) => line.invoiceId))).toEqual(new Set([invoice]));
+    expect(writtenLines.reduce((sum, line) => sum + line.amountMinor, 0n)).toBe(900n);
   });
 
   it('adds the company year from the lines of the invoices that have some, whatever their bucket, in the year of each line', async () => {
@@ -214,7 +215,7 @@ describe('the allocation of an invoice by month and bucket (integration, real Po
     ).rejects.toThrow();
     expect(await spentBy(first)).toBeGreaterThan(0n);
     // The refused pair left nothing behind (one transaction): the original less what was taken away.
-    expect(await repos().lines.totalOfInvoice(invoice)).toBe(300n);
+    expect((await repos().lines.ofInvoice(invoice)).reduce((sum, line) => sum + line.amountMinor, 0n)).toBe(300n);
   });
 
   it('keeps the year an invoice was applied to a Cost Center as rows that are added, and sums them', async () => {
@@ -238,9 +239,11 @@ describe('the allocation of an invoice by month and bucket (integration, real Po
       });
     });
 
-    expect(await years.appliedOf(invoice, YEAR, first.department.unitId)).toBe(250n);
-    expect(await years.appliedOf(invoice, YEAR + 1, first.department.unitId)).toBe(0n);
-    expect((await years.ofInvoice(invoice)).map((row) => row.source)).toEqual(['CONFIRMATION', 'WITHDRAWAL']);
+    const applications = await years.ofInvoice(invoice);
+    const ofCostCenter = applications.filter((row) => row.costCenterId === first.department.unitId);
+    expect(ofCostCenter.filter((row) => row.year === YEAR).reduce((sum, row) => sum + row.appliedMinor, 0n)).toBe(250n);
+    expect(ofCostCenter.some((row) => row.year === YEAR + 1)).toBe(false);
+    expect(applications.map((row) => row.source)).toEqual(['CONFIRMATION', 'WITHDRAWAL']);
     await expect(
       h.ctx.sql.query(`UPDATE invoice_year_applications SET applied_minor = 0 WHERE invoice_id = $1`, [invoice]),
     ).rejects.toMatchObject({ constraint: 'invoice_allocations_immutable' });

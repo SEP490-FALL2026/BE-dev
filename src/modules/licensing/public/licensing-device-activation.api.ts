@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { CatalogApi } from '../../catalog/public/catalog.api';
 import { DeviceActivationCloseService } from '../device-activation/device-activation-close.service';
 import { DeviceActivationQueryService } from '../device-activation/device-activation-query.service';
 import { DeviceActivationRepo } from '../device-activation/device-activation.repo';
@@ -15,6 +16,7 @@ import type {
   OpenActivationInput,
   OpenedActivation,
 } from '../device-activation/device-activation.types';
+import type { PersonalDeviceRight } from './licensing.types';
 
 /**
  * Public facade for machine software activations (`DEVICE_KEY` and `DEVICE_BUNDLED`), callable by `devices`.
@@ -27,6 +29,7 @@ export class LicensingDeviceActivationApi {
     private readonly closer: DeviceActivationCloseService,
     private readonly queries: DeviceActivationQueryService,
     private readonly repo: DeviceActivationRepo,
+    private readonly catalog: CatalogApi,
   ) {}
 
   open(tx: DbTx, input: OpenActivationInput): Promise<OpenedActivation> {
@@ -79,5 +82,24 @@ export class LicensingDeviceActivationApi {
 
   openPlansOfDevices(deviceIds: readonly string[], tx?: DbTx): Promise<Map<string, string[]>> {
     return this.repo.openPlansOfDevices(deviceIds, tx);
+  }
+
+  /** Open machine rights on `deviceIds` for personal-data export (`QĐ-116p`). */
+  async openRightsOfDevices(deviceIds: readonly string[], tx?: DbTx): Promise<PersonalDeviceRight[]> {
+    const rows = await this.repo.openRightsOfDevices(deviceIds, tx);
+    if (rows.length === 0) return [];
+    const plans = await this.catalog.getPlanSummariesWithLogo([...new Set(rows.map((r) => r.planId))], tx);
+    const byPlan = new Map(plans.map((p) => [p.planId, p]));
+
+    return rows.map((row) => {
+      const plan = byPlan.get(row.planId);
+      return {
+        deviceId: row.deviceId,
+        applicationName: plan?.applicationName ?? '',
+        planName: plan?.planName ?? '',
+        bindingKind: row.bindingKind,
+        activatedOn: row.activatedOn,
+      };
+    });
   }
 }

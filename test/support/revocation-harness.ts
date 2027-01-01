@@ -1,3 +1,4 @@
+import { revocationRequest } from './provisioning-completion';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { TransactionRunner } from '../../src/infrastructure/database/transaction-runner';
@@ -142,11 +143,13 @@ export class RevocationHarness extends ProvisioningHarness {
     return grantedSeat(this, target, code, grantedOn);
   }
 
-  revoked = (id: string, body: object, account: ApiAccount = this.it1) =>
-    request(this.server())
-      .post(`/api/v1/provisioning-tasks/${id}/revocation-completion`)
+  revoked = (id: string, body: object, account: ApiAccount = this.it1) => {
+    const call = revocationRequest(id, body);
+    return request(this.server())
+      .post(call.path)
       .set(this.as(account))
-      .send(this.evidencePool.withFiles(body, account, 'PROVISIONING_EVIDENCE'));
+      .send(this.evidencePool.withFiles(call.body, account, 'PROVISIONING_EVIDENCE'));
+  };
   accessCut = (id: string, body: object, account: ApiAccount = this.it1) =>
     request(this.server())
       .post(`/api/v1/provisioning-tasks/${id}/access-cut`)

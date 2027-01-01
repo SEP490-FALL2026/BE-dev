@@ -13,20 +13,12 @@ describe('cancelRefundOf (SPEC 1.7 §4.1.2, VD-1b, VD-7e, MUT-4, MUT-22)', () =>
     expect(result).toEqual([{ requestId: 'req-1', currency: 'VND', heldMinor: 500_000n }]);
   });
 
-  it('VD-1b (MUT-4): returns held, unreleased shares for an APPROVED group line and ignores unheld next-year rows', () => {
+  it('VD-1b (MUT-4): returns the planned held share for an APPROVED group line', () => {
     const result = cancelRefundOf(
       { requestId: 'req-group', line: true, state: 'APPROVED' },
       {
         heldByRequest: new Map(),
-        lineAmountsByRequest: new Map([
-          [
-            'req-group',
-            [
-              { budgetYear: 2026, amountMinor: 300_000n, currency: 'VND', held: true, releasedAt: null },
-              { budgetYear: 2027, amountMinor: 600_000n, currency: 'VND', held: false, releasedAt: null },
-            ],
-          ],
-        ]),
+        lineAmountsByRequest: new Map([['req-group', [{ amountMinor: 300_000n, currency: 'VND' }]]]),
       },
     );
 
@@ -38,9 +30,7 @@ describe('cancelRefundOf (SPEC 1.7 §4.1.2, VD-1b, VD-7e, MUT-4, MUT-22)', () =>
       { requestId: 'req-group', line: true, state: 'AWAITING_NEED' },
       {
         heldByRequest: new Map(),
-        lineAmountsByRequest: new Map([
-          ['req-group', [{ budgetYear: 2026, amountMinor: 300_000n, currency: 'VND', held: true, releasedAt: null }]],
-        ]),
+        lineAmountsByRequest: new Map([['req-group', [{ amountMinor: 300_000n, currency: 'VND' }]]]),
       },
     );
 

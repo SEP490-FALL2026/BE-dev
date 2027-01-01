@@ -1,19 +1,20 @@
 import { z } from 'zod';
+import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
-import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
+import { PURCHASE_INVOICE_FLAGS } from '../public/requests-invoice-reconciliation.types';
 
 /** The most files that come with one purchase invoice (`D9`). */
 export const PURCHASE_INVOICE_DOCUMENTS_MAX = 20;
 /** The most subscription lines covered by one split period invoice. */
 export const PURCHASE_INVOICE_LINES_MAX = 20;
-/** The most marks laid on one invoice: over what was approved, outside the term, or missing expected pool amount. */
-export const PURCHASE_INVOICE_FLAGS_MAX = 3;
+/** The most marks laid on one invoice: over what was approved, outside the term, missing expected pool amount, or seller name differs. */
+export const PURCHASE_INVOICE_FLAGS_MAX = PURCHASE_INVOICE_FLAGS.length;
 
 const label = z.enum(['NEW_PURCHASE', 'PERIOD', 'RENEWAL', 'SEAT_PURCHASE']);
 const state = z.enum(['SUBMITTED', 'CONFIRMED', 'RETURNED']);
 const matchResult = z.enum(['MATCHED', 'PRICE_QUANTITY_EXCEPTION']);
-const flag = z.enum(['OVER_APPROVED', 'OUTSIDE_TERM', 'NO_EXPECTED_AMOUNT']);
+const flag = z.enum(PURCHASE_INVOICE_FLAGS);
 const paymentSource = z.enum(['COMPANY_CARD', 'IT_ADVANCE']);
 
 /** An amount in dong, as typed: what the card took out of the company, fees and exchange loss included. */
@@ -25,51 +26,8 @@ const serviceMonth = z
   .refine((value) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value), { message: 'Must be a month as YYYY-MM.' })
   .meta({ description: 'A calendar month as YYYY-MM.' });
 
-const link = z
-  .strictObject({
-    requestId: z.uuid().optional().meta({ description: 'The request the purchase was approved for.' }),
-    provisioningTaskId: z
-      .uuid()
-      .optional()
-      .meta({ description: 'The task of the grant the purchase belongs to; only with a request.' }),
-    subscriptionId: z
-      .uuid()
-      .optional()
-      .meta({ description: 'The subscription the invoice renews; instead of a request or a license lot.' }),
-    licenseLotId: z
-      .uuid()
-      .optional()
-      .meta({ description: 'The license lot the invoice pays for; instead of a request or a subscription.' }),
-    seatPurchaseId: z
-      .uuid()
-      .optional()
-      .meta({ description: 'The seat purchase recorded on this subscription; only with a subscription.' }),
-    subscriptionLineIds: z
-      .array(z.uuid())
-      .min(1)
-      .max(PURCHASE_INVOICE_LINES_MAX)
-      .refine((ids) => new Set(ids).size === ids.length, { message: 'Each subscription line may appear only once.' })
-      .meta({
-        uniqueItems: true,
-        description: 'Selected subscription lines covered by a split period invoice; only with a subscription.',
-      })
-      .optional(),
-  })
-  .refine(
-    (value) =>
-      [value.requestId, value.subscriptionId, value.licenseLotId].filter((v) => v !== undefined).length === 1 &&
-      (value.provisioningTaskId === undefined || value.requestId !== undefined) &&
-      (value.seatPurchaseId === undefined || value.subscriptionId !== undefined) &&
-      (value.subscriptionLineIds === undefined || value.subscriptionId !== undefined) &&
-      !(value.seatPurchaseId !== undefined && value.subscriptionLineIds !== undefined),
-    {
-      message:
-        'Name exactly one of a request (with optional task), a subscription (with optional seatPurchaseId or subscriptionLineIds), or a license lot.',
-    },
-  );
-
-/** What the invoice says and how it was paid, the same for a preview, a submission and a new submission of a returned one. */
-const invoiceFields = {
+/** What the invoice says and how it was paid, shared across submission, preview and resubmission (`B1`). */
+export const invoiceFields = {
   vendorInvoiceNumber: z
     .string()
     .trim()
@@ -113,19 +71,10 @@ const invoiceFields = {
     .optional(),
 };
 
-/** The form without files: what the preview reads. */
-export const purchaseInvoicePreviewSchema = z.strictObject({ link, ...invoiceFields });
-
-/** The submission: the form with one to twenty files, each a finished upload of purpose `PURCHASE_DOCUMENT` of the person who submits. */
-export const purchaseInvoiceSubmitSchema = z.strictObject({
-  link,
-  ...invoiceFields,
-  documentIds: z.array(z.uuid()).min(1).max(PURCHASE_INVOICE_DOCUMENTS_MAX),
-});
-
 /** A new submission of a returned invoice: it keeps the link, and says the rest again with its own files. */
 export const purchaseInvoiceResubmitSchema = z.strictObject({
   ...invoiceFields,
+  unitPriceOriginal: invoiceFields.unitPriceOriginal.optional(),
   documentIds: z.array(z.uuid()).min(1).max(PURCHASE_INVOICE_DOCUMENTS_MAX),
 });
 
@@ -154,7 +103,7 @@ const planView = z.strictObject({
   matchResult,
   flags: z.array(flag).max(PURCHASE_INVOICE_FLAGS_MAX).meta({
     description:
-      'Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT.',
+      'Non-blocking warning flags: OVER_APPROVED, OUTSIDE_TERM (request month outside grant term, or subscription period month outside subscription term; never set on SEAT_PURCHASE), NO_EXPECTED_AMOUNT, SELLER_NAME_DIFFERS.',
   }),
 });
 
@@ -209,7 +158,10 @@ const detailSchema = summarySchema.extend({
   provisioningTaskId: z.uuid().nullable(),
   seatPurchaseId: z.uuid().nullable(),
   licenseLotId: z.uuid().nullable(),
-  unitPriceOriginal: moneyView,
+  sellerName: z.string().nullable().meta({
+    description: 'Verified seller name read from the selected invoice file at submission time; null when unavailable.',
+  }),
+  unitPriceOriginal: moneyView.nullable(),
   deductibleTax: moneyView,
   nonDeductibleTax: moneyView,
   chargedCostCenterId: z.uuid().nullable().meta({
@@ -250,9 +202,10 @@ const detailSchema = summarySchema.extend({
 
 /** A period of a right paid by the month or the year whose invoice has not come past its due day. */
 const missingPeriodSchema = z.strictObject({
-  linkKind: z.enum(['REQUEST', 'SUBSCRIPTION']),
+  linkKind: z.enum(['REQUEST', 'SUBSCRIPTION', 'LICENSE_LOT']),
   requestId: z.uuid().nullable(),
   subscriptionId: z.uuid().nullable(),
+  licenseLotId: z.uuid().nullable(),
   label,
   servicePeriodMonth: serviceMonth,
   periodIndex: z.number().int().positive().nullable(),
@@ -277,6 +230,9 @@ const missingPeriodSchema = z.strictObject({
 const previewSchema = planView.extend({
   chargedCostCenter: z.strictObject({ id: z.uuid() }).nullable(),
   commitment: z.strictObject({ id: z.uuid(), remaining: moneyView }).nullable(),
+  sellerName: z.string().nullable().meta({
+    description: 'Verified seller name read from the selected invoice file during preview; null when unavailable.',
+  }),
 });
 
 const pagination = z.strictObject({
@@ -287,8 +243,6 @@ const pagination = z.strictObject({
 });
 
 export class PurchaseInvoiceIdParamDto extends createZodDto(z.strictObject({ id: z.uuid() })) {}
-export class PurchaseInvoicePreviewBodyDto extends createZodDto(purchaseInvoicePreviewSchema) {}
-export class PurchaseInvoiceSubmitBodyDto extends createZodDto(purchaseInvoiceSubmitSchema) {}
 export class PurchaseInvoiceResubmitBodyDto extends createZodDto(purchaseInvoiceResubmitSchema) {}
 export class PurchaseInvoiceListQueryDto extends createZodDto(purchaseInvoiceListQuerySchema) {}
 export class PurchaseInvoiceMissingPeriodQueryDto extends createZodDto(purchaseInvoiceMissingPeriodQuerySchema) {}
@@ -297,7 +251,6 @@ export class PurchaseInvoiceResponseDto extends createZodDto(successEnvelopeSche
 export class PurchaseInvoiceListResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(summarySchema), pagination })),
 ) {}
-
 export class PurchaseInvoiceMissingPeriodListResponseDto extends createZodDto(
   successEnvelopeSchema(z.strictObject({ items: z.array(missingPeriodSchema), pagination })),
 ) {}
@@ -306,5 +259,22 @@ export type PurchaseInvoiceSummaryWire = z.infer<typeof summarySchema>;
 export type PurchaseInvoiceMissingPeriodWire = z.infer<typeof missingPeriodSchema>;
 export type PurchaseInvoiceDetailWire = z.infer<typeof detailSchema>;
 export type PurchaseInvoicePreviewWire = z.infer<typeof previewSchema>;
-export type PurchaseInvoiceFormInput = z.infer<typeof purchaseInvoicePreviewSchema>;
-export type PurchaseInvoiceSubmitInput = z.infer<typeof purchaseInvoiceSubmitSchema>;
+
+/** Resolved link sent by each split submission/preview controller to PurchaseInvoiceSubmissionService. */
+export interface PurchaseInvoiceLinkInput {
+  requestId?: string;
+  provisioningTaskId?: string;
+  subscriptionId?: string;
+  licenseLotId?: string;
+  seatPurchaseId?: string;
+  subscriptionLineIds?: string[];
+}
+
+export type PurchaseInvoiceFormInput = Omit<z.infer<typeof purchaseInvoiceResubmitSchema>, 'documentIds'> & {
+  link: PurchaseInvoiceLinkInput;
+  documentIds?: string[];
+};
+
+export type PurchaseInvoiceSubmitInput = PurchaseInvoiceFormInput & {
+  documentIds: string[];
+};

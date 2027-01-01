@@ -190,15 +190,14 @@ describe('the checklist of a K1 revocation, over HTTP (integration, real Postgre
           items: sent.items.map((item) => (item.code === 'MAILBOX_LOCKED' ? { code: item.code, done: true } : item)),
         }),
       ],
-    ])('refuses %s: K1_CHECKLIST_INCOMPLETE, and nothing changes', async (_label, mutate) => {
+    ])('refuses %s and preserves the task', async (_label, mutate) => {
       const { assignmentId, taskId } = await taken('DEPARTURE');
       const sent = mutate(k1Checklist('DEPARTURE', 'đã khóa'));
 
       const refused = await complete(taskId, sent).expect(422);
 
-      expect(h.codeOf(refused)).toBe('REVOCATION.K1_CHECKLIST_INCOMPLETE');
-      // The refusal tells the variant the server worked out and the steps it expects.
-      expect(detailsOf(refused)).toEqual({ variant: 'DEPARTURE', codes: [...K1_CODES.DEPARTURE] });
+      expect(h.codeOf(refused)).toBe(sent ? 'REVOCATION.K1_CHECKLIST_INCOMPLETE' : 'VALIDATION_ERROR');
+      if (sent) expect(detailsOf(refused)).toEqual({ variant: 'DEPARTURE', codes: [...K1_CODES.DEPARTURE] });
       await unchanged(assignmentId, taskId);
     });
 
@@ -312,7 +311,7 @@ describe('the checklist of a K1 revocation, over HTTP (integration, real Postgre
       await h.claim(k2Task).expect(200);
 
       expect(h.codeOf(await h.revoked(k1.taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }).expect(422))).toBe(
-        'REVOCATION.COMPLETION_NOT_ALLOWED',
+        'PROVISIONING.COMPLETION_ROUTE_MISMATCH',
       );
       const refusedK2 = await h
         .revoked(k2Task, {
@@ -321,9 +320,7 @@ describe('the checklist of a K1 revocation, over HTTP (integration, real Postgre
           k1Checklist: k1Checklist('STILL_EMPLOYED', 'x'),
         })
         .expect(422);
-      expect(h.codeOf(refusedK2)).toBe('REVOCATION.COMPLETION_NOT_ALLOWED');
-      // A kind of grant that has no checklist has no variant to tell.
-      expect(detailsOf(refusedK2)).toBeUndefined();
+      expect(h.codeOf(refusedK2)).toBe('VALIDATION_ERROR');
       expect(await storedOf(k2Task)).toBeNull();
       await h.revoked(k2Task, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }).expect(200);
       expect(await storedOf(k2Task)).toBeNull();

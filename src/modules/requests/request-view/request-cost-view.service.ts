@@ -1,8 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
+import { businessDateAt, type BusinessDate } from '../../../core/business-date';
+import { termRunWithFlagOf } from '../../../core/term-limit';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
+import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { AccessRequestRecord, PricingRecord } from '../access-request/access-request.types';
+import { SettledNextYearService } from '../late-grant/settled-next-year.service';
+import { SpendDecisionRepo } from '../spend/spend-decision.repo';
+import { YEAR_START_REQUEST_STATES } from '../year-start-commitments/year-start-commitments.policy';
 import { PricingViewService, type CostTerm, type CostView } from './pricing-view.service';
 
 const CYCLE_MONTHS: Readonly<Record<'MONTHLY' | 'QUARTERLY' | 'ANNUAL', bigint>> = {
@@ -10,6 +15,9 @@ const CYCLE_MONTHS: Readonly<Record<'MONTHLY' | 'QUARTERLY' | 'ANNUAL', bigint>>
   QUARTERLY: 3n,
   ANNUAL: 12n,
 };
+
+type CostRequest = Pick<AccessRequestRecord, 'type' | 'termMonths' | 'expectedEndDate' | 'beneficiaryEmployeeIds'> &
+  Partial<Pick<AccessRequestRecord, 'id' | 'state' | 'planId' | 'termUntilYearEnd' | 'submittedAt'>>;
 
 const ceilDiv = (numerator: bigint, denominator: bigint): bigint => (numerator + denominator - 1n) / denominator;
 
@@ -47,14 +55,15 @@ export class RequestCostViewService {
   constructor(
     private readonly organizationReads: OrganizationReadApi,
     private readonly pricing: PricingViewService,
+    private readonly settled: SettledNextYearService,
+    private readonly licensing: LicensingSeatMonthApi,
+    private readonly spendDecisions: SpendDecisionRepo,
   ) {}
 
-  async of(
-    request: Pick<AccessRequestRecord, 'type' | 'termMonths' | 'expectedEndDate' | 'beneficiaryEmployeeIds'>,
-    pricing: PricingRecord,
-    tx?: DbTx,
-  ): Promise<CostView | null> {
+  async of(request: CostRequest, pricing: PricingRecord, tx?: DbTx): Promise<CostView | null> {
     if (pricing.status !== 'PRICED' || pricing.kind !== 'RECURRING') return this.pricing.costView(pricing, null);
+    const adjusted = await this.adjustedPricingOf(request, pricing, tx);
+    pricing = adjusted ?? pricing;
     const none = { currentMonths: null, nextMonths: null, startedMonths: null, cutAt: null };
     if (request.type === 'GROUP_GRANT') return this.pricing.costView(pricing, none);
     if (request.expectedEndDate !== null) {
@@ -64,12 +73,29 @@ export class RequestCostViewService {
     return this.pricing.costView(pricing, await this.termOf(request, pricing, tx));
   }
 
-  /** The months of one person's request from what it keeps; a right with no end has twelve months of the year after and no count of the term. */
-  private async termOf(
-    request: Pick<AccessRequestRecord, 'termMonths' | 'beneficiaryEmployeeIds'>,
+  private async adjustedPricingOf(
+    request: CostRequest,
     pricing: PricingRecord,
     tx?: DbTx,
-  ): Promise<CostTerm> {
+  ): Promise<PricingRecord | null> {
+    if (
+      !request.id ||
+      !request.state ||
+      !YEAR_START_REQUEST_STATES.some((state) => state === request.state) ||
+      pricing.budgetYear === null ||
+      pricing.amount === null
+    )
+      return null;
+    const transferred = await this.settled.adjustedCostOf(
+      settlementFactsOf(request, request.id, pricing),
+      pricing.budgetYear + 1,
+      tx,
+    );
+    return transferred === null ? null : applyCarriedMonths(pricing, pricing.amount, transferred);
+  }
+
+  /** The months of one person's request from what it keeps; a right with no end has twelve months of the year after and no count of the term. */
+  private async termOf(request: CostRequest, pricing: PricingRecord, tx?: DbTx): Promise<CostTerm> {
     const currentMonths = pricing.amountMonths;
     if (request.termMonths === null) {
       return {
@@ -82,14 +108,62 @@ export class RequestCostViewService {
     const nextMonths = nextMonthsOf(pricing);
     const totalMonths = nextMonths === null || currentMonths === null ? null : currentMonths + nextMonths;
     const startedMonths = totalMonths === null ? null : Math.min(totalMonths, request.termMonths);
-    const cut = totalMonths !== null && totalMonths < request.termMonths;
+    const contractEndDate = await this.contractEndOf(request.beneficiaryEmployeeIds[0], tx);
+    const cutAt = await this.termCutAtOf(request, totalMonths, contractEndDate, tx);
 
-    return {
-      currentMonths,
-      nextMonths,
-      startedMonths,
-      cutAt: cut ? await this.contractEndOf(request.beneficiaryEmployeeIds[0], tx) : null,
-    };
+    return { currentMonths, nextMonths, startedMonths, cutAt };
+  }
+
+  private async termCutAtOf(
+    request: CostRequest,
+    totalMonths: number | null,
+    contractEndDate: BusinessDate | null,
+    tx?: DbTx,
+  ): Promise<BusinessDate | null> {
+    if (contractEndDate === null || request.termMonths === null) return null;
+    if (request.id === undefined && request.submittedAt === undefined) {
+      return totalMonths !== null && totalMonths < request.termMonths ? contractEndDate : null;
+    }
+    const { start, submittedOn } = await this.startAndSubmittedOn(request, tx);
+    if (start === null) return null;
+
+    return termRunWithFlagOf({
+      start,
+      months: request.termMonths,
+      contractEndDate,
+      termUntilYearEnd: request.termUntilYearEnd,
+      submittedOn,
+    }).cutAt;
+  }
+
+  private async startAndSubmittedOn(
+    request: CostRequest,
+    tx?: DbTx,
+  ): Promise<{ start: BusinessDate | null; submittedOn: BusinessDate | undefined }> {
+    const grantedOn = await this.grantedOnOf(request, tx);
+    const needsTimeZone = grantedOn === null || request.submittedAt !== undefined;
+    const timeZone = needsTimeZone
+      ? ((await this.organizationReads.getOrganization(tx))?.timeZone ?? 'Asia/Ho_Chi_Minh')
+      : 'Asia/Ho_Chi_Minh';
+    const submittedOn = request.submittedAt ? businessDateAt(request.submittedAt, timeZone) : undefined;
+    const start = grantedOn ?? (await this.approvedOnOf(request.id, timeZone, tx)) ?? submittedOn ?? null;
+
+    return { start, submittedOn };
+  }
+
+  private async grantedOnOf(request: CostRequest, tx?: DbTx): Promise<BusinessDate | null> {
+    if (request.id === undefined) return null;
+    const terms = await this.licensing.listSeatTermsOfRequests([request.id], tx);
+    const match = terms.find((term) => term.employeeId === request.beneficiaryEmployeeIds[0]) ?? terms[0];
+
+    return match?.grantedOn ?? null;
+  }
+
+  private async approvedOnOf(requestId: string | undefined, timeZone: string, tx?: DbTx): Promise<BusinessDate | null> {
+    if (requestId === undefined) return null;
+    const spend = await this.spendDecisions.latest(requestId, tx);
+
+    return spend?.decision === 'APPROVED' ? businessDateAt(spend.decidedAt, timeZone) : null;
   }
 
   private async contractEndOf(employeeId: string | undefined, tx?: DbTx): Promise<BusinessDate | null> {
@@ -97,4 +171,37 @@ export class RequestCostViewService {
 
     return (await this.organizationReads.getEmployee(employeeId, tx))?.contractEndDate ?? null;
   }
+}
+
+function settlementFactsOf(request: CostRequest, id: string, pricing: PricingRecord) {
+  return {
+    ...request,
+    id,
+    planId: request.planId ?? null,
+    budgetYear: pricing.budgetYear,
+    amountMonths: pricing.amountMonths,
+    amountCurrency: pricing.amount?.currency ?? null,
+    nextYearAmountMinor: pricing.nextYearAmount?.amountMinor ?? null,
+    monthlyPriceMinor: pricing.monthlyPriceMinor,
+  };
+}
+
+function applyCarriedMonths(
+  pricing: PricingRecord,
+  amount: NonNullable<PricingRecord['amount']>,
+  transferred: { amountMinor: bigint; months: number },
+): PricingRecord | null {
+  const total = amount.amountMinor + (pricing.nextYearAmount?.amountMinor ?? 0n);
+  if (transferred.amountMinor > total) return null;
+  const previousNextMonths = nextMonthsOf(pricing);
+  const { currency } = amount;
+  return {
+    ...pricing,
+    amount: { currency, amountMinor: total - transferred.amountMinor },
+    nextYearAmount: { currency, amountMinor: transferred.amountMinor },
+    amountMonths:
+      pricing.amountMonths === null || previousNextMonths === null
+        ? null
+        : Math.max(0, pricing.amountMonths + previousNextMonths - transferred.months),
+  };
 }

@@ -12,7 +12,8 @@ export type RejectionReason =
   | 'FUTURE_GENERATED_AT'
   | 'FUTURE_OBSERVED_AT'
   | 'INVALID_COVERAGE'
-  | 'INVALID_QUOTA';
+  | 'INVALID_QUOTA'
+  | 'VALUE_OUT_OF_RANGE';
 
 export interface NewRejection {
   organizationId: string;

@@ -384,7 +384,7 @@ describe('K2 monthly commitment settlement & year-end sweep (integration; W3-07 
     );
     const k2 = await newK2Pool(STD);
     const k1Plan = await h.planOf(await h.subscription(10, 'K1'));
-    const k4Plan = await h.planOf(await h.subscription(10, 'K4'));
+    const { planId: k4Plan } = await h.openingLot(10);
 
     const cC = await createHeldK2({
       unit,

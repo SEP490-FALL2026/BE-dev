@@ -4,6 +4,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { DevicesApi } from '../../devices/public/devices.api';
 import { accountGroupOf, type AccountFacts } from '../account-usage/account-group.policy';
 import { AccountOwnershipService } from '../account-usage/account-ownership.service';
+import { ageDaysOf, isStale, vendorFreshnessOf } from '../public/evidence-freshness.policy';
 import type {
   ApplicationUsageEvidence,
   EmployeeEvidence,
@@ -11,14 +12,7 @@ import type {
   EvidenceSource,
   RowMeaning,
 } from '../public/usage-evidence.types';
-import {
-  ageDaysOf,
-  canConcludeAbsence,
-  detectableGroupsOf,
-  distinctSorted,
-  isStale,
-  weakestMethod,
-} from './usage-evidence.policy';
+import { canConcludeAbsence, detectableGroupsOf, distinctSorted, weakestMethod } from './usage-evidence.policy';
 import {
   UsageEvidenceRepo,
   type CollectorAccountRow,
@@ -26,6 +20,7 @@ import {
   type VendorDay,
   type VendorSourceFacts,
 } from './usage-evidence.repo';
+import { ServingWorkspaceService } from './serving-workspace.service';
 
 type RegistrationHolder = {
   registrationId: string;
@@ -69,6 +64,7 @@ export class UsageEvidenceService {
     private readonly repo: UsageEvidenceRepo,
     private readonly devices: DevicesApi,
     private readonly ownership: AccountOwnershipService,
+    private readonly workspaces: ServingWorkspaceService,
   ) {}
 
   async evidenceFor(request: EvidenceRequest, tx?: DbTx): Promise<ApplicationUsageEvidence> {
@@ -79,6 +75,7 @@ export class UsageEvidenceService {
     const days = await this.repo.vendorDays(applicationId, employeeIds, asOf, tx);
     const changes = await this.repo.mappingChanges(applicationId, employeeIds, tx);
     const unmatched = await this.repo.unmatched(applicationId, tx);
+    const serving = await this.workspaces.ofApplication(applicationId, asOf, tx);
     const evidence: EvidenceSource[] = sources.map((source) => this.vendor(source, days, employeeIds, changes, asOf));
     const collector = await this.collector(applicationId, employeeIds, asOf, tx);
     if (collector) evidence.push(collector);
@@ -86,6 +83,7 @@ export class UsageEvidenceService {
     return {
       applicationId,
       asOf,
+      servingWorkspaceIds: serving.map(({ id }) => id),
       sources: evidence,
       unmatchedIdentities: unmatched.map((item) => ({
         status: item.status,
@@ -107,7 +105,6 @@ export class UsageEvidenceService {
     changes: ReadonlyMap<string, BusinessDate>,
     asOf: BusinessDate,
   ): EvidenceSource {
-    const ageDays = ageDaysOf(source.coverageTo, asOf);
     const mine = days.filter((day) => day.sourceId === source.id);
 
     return {
@@ -115,10 +112,8 @@ export class UsageEvidenceService {
       rowMeaning: source.rowMeaning,
       sourceId: source.id,
       name: source.name,
-      coverage: { from: source.coverageFrom, to: source.coverageTo },
       windows: source.windows,
-      ageDays,
-      stale: isStale('VENDOR', ageDays),
+      ...vendorFreshnessOf(source.windows, asOf),
       strictness: source.strictness,
       activityDefinition: source.activityDefinition,
       canConcludeAbsence: canConcludeAbsence('VENDOR', source),
@@ -209,7 +204,7 @@ export class UsageEvidenceService {
       sourceId: null,
       name: 'collector',
       coverage,
-      windows: [coverage],
+      windows: [{ ...coverage, workspaceId: null }],
       ageDays,
       stale: isStale('COLLECTOR', ageDays),
       strictness: null,
