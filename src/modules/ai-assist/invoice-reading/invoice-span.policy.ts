@@ -371,12 +371,6 @@ function buildMoneyReader(
   };
 }
 
-function isPositiveMoney(span: { text: string }, f: Field, locale: InvoiceLocale, allowNegative: boolean): boolean {
-  const value =
-    f.value ?? (f.reason === 'AMBIGUOUS' ? numberOf(span.text, locale === 'vi' ? 'en' : 'vi', allowNegative) : null);
-  return value !== null && new Prisma.Decimal(value).greaterThan(0);
-}
-
 function createMoneyReader(
   sourceText: string,
   locale: InvoiceLocale,
@@ -396,7 +390,8 @@ function createMoneyReader(
     const f = grouped !== null ? checkOf('AMBIGUOUS', grouped) : raw;
     if (
       span &&
-      isPositiveMoney(span, f, locale, allowNegative) &&
+      f.value !== null &&
+      new Prisma.Decimal(f.value).greaterThan(0) &&
       hasNegativeOccurrence(span.text, sourceText, numberIndex)
     ) {
       onSignConflict();
