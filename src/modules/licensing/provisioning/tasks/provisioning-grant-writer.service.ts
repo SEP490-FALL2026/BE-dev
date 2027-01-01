@@ -176,7 +176,7 @@ export class ProvisioningGrantWriter {
     },
   ): Promise<{ inPlaceSourceId: string | null; earlyHolder: GrantHolder | null }> {
     const { input, planned, claimed, target } = facts;
-    const { answer, plan, serviceIdentifier, today } = planned;
+    const { answer, plan, today } = planned;
     const source = await this.replacements.resolveInPlaceSwitchSource(
       tx,
       claimed,
@@ -189,6 +189,7 @@ export class ProvisioningGrantWriter {
         requestId: input.requestId,
         employeeId: answer.employeeId,
         accountIdentifier: undefined,
+        provisioningType: plan.provisioningType,
         today,
         inheritedAccountIdentifier: source.accountIdentifier,
       });
@@ -200,7 +201,7 @@ export class ProvisioningGrantWriter {
       return { inPlaceSourceId: source.id, earlyHolder };
     }
     if (claimed.seat === 'PERSONAL' && plan.provisioningType === 'K2' && target.subscriptionId !== null) {
-      const earlyHolder = await this.holderOf(tx, actor, { input, answer, claimed, serviceIdentifier, today });
+      const earlyHolder = await this.holderOf(tx, actor, input, planned, claimed);
       await this.replacements.assertNoPendingInPlaceConflict(tx, {
         subscriptionId: target.subscriptionId,
         employeeId: earlyHolder.employeeId,
@@ -245,9 +246,8 @@ export class ProvisioningGrantWriter {
     },
   ) {
     const { input, planned, claimed, target, earlyHolder, switchSourceAssignmentId } = facts;
-    const { answer, serviceIdentifier, organization, today, holderContractEnd, holderHasTerm } = planned;
-    const holder =
-      earlyHolder ?? (await this.holderOf(tx, actor, { input, answer, claimed, serviceIdentifier, today }));
+    const { answer, organization, today, holderContractEnd, holderHasTerm } = planned;
+    const holder = earlyHolder ?? (await this.holderOf(tx, actor, input, planned, claimed));
     const k1Terms = this.k1GrantFields(
       target,
       today,
@@ -487,15 +487,11 @@ export class ProvisioningGrantWriter {
   private holderOf(
     tx: DbTx,
     actor: AuthenticatedPrincipal,
-    facts: {
-      input: GrantInput;
-      answer: Planned['answer'];
-      claimed: Extract<GrantRequestAnswer, { status: 'GRANTABLE' }>;
-      serviceIdentifier: string | null;
-      today: string;
-    },
+    input: GrantInput,
+    planned: Planned,
+    claimed: Extract<GrantRequestAnswer, { status: 'GRANTABLE' }>,
   ) {
-    const { input, answer, claimed, serviceIdentifier, today } = facts;
+    const { answer, plan, serviceIdentifier, today } = planned;
 
     return claimed.seat === 'SERVICE' && serviceIdentifier !== null
       ? this.holders.service(tx, actor, {
@@ -508,6 +504,7 @@ export class ProvisioningGrantWriter {
           requestId: input.requestId,
           employeeId: answer.employeeId,
           accountIdentifier: input.accountIdentifier,
+          provisioningType: plan.provisioningType,
           today,
         });
   }

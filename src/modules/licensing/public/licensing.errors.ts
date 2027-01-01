@@ -218,6 +218,14 @@ export class ProvisioningPersonalAccountError extends Error {
   }
 }
 
+/** The company email entered for a K1 personal grant belongs to another employee (`QĐ-114x`). */
+export class ProvisioningAccountOfOtherEmployeeError extends Error {
+  constructor(readonly email: string) {
+    super(`The company account ${email} belongs to another employee.`);
+    this.name = 'ProvisioningAccountOfOtherEmployeeError';
+  }
+}
+
 /** A service account is granted to the identifier the IT Admin enters, never to one taken from the request (`US-05-21` AC-4). */
 export class ProvisioningAccountIdentifierRequiredError extends Error {
   constructor() {

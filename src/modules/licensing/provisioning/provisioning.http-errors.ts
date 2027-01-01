@@ -15,6 +15,7 @@ import {
   AssignmentNotOpenError,
   GrantRequestRefusedError,
   ProvisioningAccountIdentifierRequiredError,
+  ProvisioningAccountOfOtherEmployeeError,
   ProvisioningBeneficiaryDepartedError,
   ProvisioningBeneficiaryNotStartedError,
   ProvisioningContractEndedError,
@@ -146,6 +147,9 @@ export function toProvisioningApiException(error: unknown): unknown {
   }
   if (error instanceof ProvisioningPersonalAccountError) {
     return refuse(UNPROCESSABLE, 'PROVISIONING.PERSONAL_ACCOUNT', error.message);
+  }
+  if (error instanceof ProvisioningAccountOfOtherEmployeeError) {
+    return refuse(UNPROCESSABLE, 'PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE', error.message, { email: error.email });
   }
   if (error instanceof ProvisioningAccountIdentifierRequiredError) {
     return refuse(UNPROCESSABLE, 'PROVISIONING.ACCOUNT_IDENTIFIER_REQUIRED', error.message);
@@ -403,5 +407,6 @@ export const PROVISIONING_GRANT_EXAMPLES = {
     example(new AssignmentConflictError('EXPECTED_END_REQUIRED', 0)),
     example(new PurchaseNotApplicableError()),
     example(new PurchaseReasonRequiredError()),
+    example(new ProvisioningAccountOfOtherEmployeeError('<account-email>')),
   ],
 } as const;

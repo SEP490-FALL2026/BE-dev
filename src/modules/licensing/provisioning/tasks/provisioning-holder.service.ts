@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
+import { InvalidEmailError, normalizeEmail } from '../../../../core/email';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
 import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
@@ -8,13 +9,15 @@ import { EmployeeNotFoundError } from '../../../organization/public/organization
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { beneficiaryGrantRefusal } from '../../assignment/assignment.policy';
 import {
+  ProvisioningAccountOfOtherEmployeeError,
   ProvisioningBeneficiaryDepartedError,
   ProvisioningBeneficiaryNotStartedError,
   ProvisioningContractEndedError,
+  ProvisioningPersonalAccountError,
   ProvisioningResponsibleInvalidError,
   ProvisioningResponsibleNotInDepartmentError,
 } from '../../public/licensing.errors';
-import type { AssignmentHolder, ServiceAccountGrant } from '../../public/licensing.types';
+import type { AssignmentHolder, ProvisioningKind, ServiceAccountGrant } from '../../public/licensing.types';
 import { GrantRequestGateHook } from '../../public/licensing.extension-points';
 import { AssignmentChainRepo } from '../../seat-history/assignment-chain.repo';
 import { chooseAccount } from '../provisioning.policy';
@@ -131,6 +134,7 @@ export class ProvisioningHolderService {
       requestId: string;
       employeeId: string;
       accountIdentifier: string | undefined;
+      provisioningType: ProvisioningKind;
       today: BusinessDate;
       /** Inherited account of the source seat for an in-place plan switch: bypasses company-domain re-check (`QĐ-127e`). */
       inheritedAccountIdentifier?: string;
@@ -158,6 +162,7 @@ export class ProvisioningHolderService {
             requested: input.accountIdentifier,
             companyDomains: await this.organizationReads.getCompanyEmailDomains(tx),
           });
+    await this.assertAccountNotOtherEmployee(tx, input, accountIdentifier);
 
     return {
       employeeId: input.employeeId,
@@ -169,6 +174,25 @@ export class ProvisioningHolderService {
       // Only an IT Admin who grants their own request is marked; for anybody else the rule does not apply.
       selfExecuted: actor.employeeId === input.employeeId ? mode === 'ALLOW_SELF_EXECUTED' : null,
     };
+  }
+
+  private async assertAccountNotOtherEmployee(
+    tx: DbTx,
+    input: { employeeId: string; provisioningType: ProvisioningKind; inheritedAccountIdentifier?: string },
+    accountIdentifier: string,
+  ): Promise<void> {
+    if (input.provisioningType !== 'K1' || input.inheritedAccountIdentifier !== undefined) return;
+    let normalized: string;
+    try {
+      normalized = normalizeEmail(accountIdentifier);
+    } catch (error) {
+      if (error instanceof InvalidEmailError) throw new ProvisioningPersonalAccountError();
+      throw error;
+    }
+    const owners = await this.organizationReads.getEmployeesByWorkEmails([normalized], tx);
+    if (owners.some((owner) => owner.id !== input.employeeId)) {
+      throw new ProvisioningAccountOfOtherEmployeeError(accountIdentifier);
+    }
   }
 
   /**
