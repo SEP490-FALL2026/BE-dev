@@ -8,11 +8,22 @@ import type { BuiltFile } from './file-builders';
 
 /** Fictitious Vietnamese software reseller used on all demo VAT invoices (never impersonates the vendor). */
 export const DEMO_RESELLER = {
-  name: 'Công ty TNHH Giải pháp Phần mềm Nova Việt (Nhà phân phối giả định — dữ liệu demo)',
+  name: 'Công ty TNHH Nova Việt (giả định, dữ liệu demo)',
   taxCode: '0109998881',
   address: 'Tầng 8, Tòa nhà Demo Nova, 123 Đường Giải Phóng, Hai Bà Trưng, Hà Nội',
-  serial: '1C26TNV',
 } as const;
+
+/** Fictitious unrelated seller used to demonstrate the SELLER_NAME_DIFFERS warning (invalid check-digit tax code). */
+export const UNRELATED_DEMO_SELLER = {
+  name: 'Công ty TNHH Thương mại Bình Minh (giả định, dữ liệu demo)',
+  taxCode: '0109998873',
+  address: 'Số 5, Phố Demo Bình Minh, Long Biên, Hà Nội',
+} as const;
+
+/** Standard Nova Việt reseller line naming the vendor so both simulated and model AI match the vendor name (SPEC A13). */
+export function demoSellerName(vendorName: string): string {
+  return `Công ty TNHH Nova Việt, đại lý ${vendorName} (giả định, dữ liệu demo)`;
+}
 
 export const DEMO_BUYER = {
   name: 'Công ty Cổ phần Công nghệ Sao Việt',
@@ -264,6 +275,8 @@ export interface InvoiceSpec {
   vatPercent?: number;
   /** Currency label for the table (default `VND`). */
   currency?: string;
+  /** Optional seller override (defaults to Nova Việt naming `demoSellerName(vendorName)`). */
+  seller?: { name: string; taxCode: string; address: string };
   /** What the simulated reader finds, and any extra rows the simulated reader checks. */
   marker?: SimInvoicePayload;
   pageRows?: readonly (readonly [label: string, value: string])[] | null;
@@ -272,13 +285,22 @@ export interface InvoiceSpec {
 const formatAmount = (amount: string | number, currency: string): string =>
   currency === 'VND' ? `${grouped(amount)} VND` : `${amount} ${currency}`;
 
+function taxTotals(netAmount: string, vatPercent: number, currency: string): { vat: string; grand: string } {
+  const netNumeric = Number(currency === 'VND' ? String(netAmount).replace(/\./g, '') : String(netAmount));
+  if (!Number.isFinite(netNumeric)) return { vat: '0', grand: '0' };
+  if (currency === 'VND') {
+    const vat = Math.round((netNumeric * vatPercent) / 100);
+    return { vat: String(vat), grand: String(netNumeric + vat) };
+  }
+  const vat = (netNumeric * vatPercent) / 100;
+  return { vat: vat.toFixed(2), grand: (netNumeric + vat).toFixed(2) };
+}
+
 /** A Vietnamese VAT purchase invoice issued by the fictitious reseller with intact Unicode text layer. */
 export function invoicePdf(spec: InvoiceSpec): Promise<BuiltPdf> {
   const currency = spec.currency ?? 'VND';
   const vatPercent = spec.vatPercent ?? 10;
-  const netNumeric = Number(String(spec.netAmount).replace(/\./g, ''));
-  const vatAmount = Number.isFinite(netNumeric) ? Math.round((netNumeric * vatPercent) / 100) : 0;
-  const grandTotal = Number.isFinite(netNumeric) ? netNumeric + vatAmount : 0;
+  const { vat: vatAmount, grand: grandTotal } = taxTotals(spec.netAmount, vatPercent, currency);
   const productLabel = spec.productName ?? spec.vendorName;
   const items: readonly InvoiceLineItem[] =
     spec.items && spec.items.length > 0
@@ -297,6 +319,12 @@ export function invoicePdf(spec: InvoiceSpec): Promise<BuiltPdf> {
     `${item.description} (Kỳ ${item.period}) | SL: ${item.quantity} | Đơn giá: ${formatAmount(item.unitPrice, currency)} | Thành tiền: ${formatAmount(item.amount, currency)}`,
   ]);
   const noteRow = spec.pageRows?.find(([label]) => label === 'Ghi chú');
+  const seller = spec.seller ?? {
+    name: demoSellerName(spec.vendorName),
+    taxCode: DEMO_RESELLER.taxCode,
+    address: DEMO_RESELLER.address,
+  };
+  const serial = `1C${spec.issuedOn.slice(2, 4)}TNV`;
 
   return render({
     date: spec.issuedOn,
@@ -305,11 +333,11 @@ export function invoicePdf(spec: InvoiceSpec): Promise<BuiltPdf> {
     heading: `Hóa đơn giá trị gia tăng — ${spec.vendorInvoiceNumber}`,
     ...(spec.marker ? { marker: spec.marker } : {}),
     rows: [
-      ['Ký hiệu / Số hóa đơn', `${DEMO_RESELLER.serial} · ${spec.vendorInvoiceNumber}`],
+      ['Ký hiệu / Số hóa đơn', `${serial} · ${spec.vendorInvoiceNumber}`],
       ['Ngày phát hành', spec.issuedOn],
-      ['Đơn vị bán hàng', DEMO_RESELLER.name],
-      ['Mã số thuế (Bên bán)', DEMO_RESELLER.taxCode],
-      ['Địa chỉ (Bên bán)', DEMO_RESELLER.address],
+      ['Đơn vị bán hàng', seller.name],
+      ['Mã số thuế (Bên bán)', seller.taxCode],
+      ['Địa chỉ (Bên bán)', seller.address],
       ['Đơn vị mua hàng', DEMO_BUYER.name],
       ['Mã số thuế (Bên mua)', DEMO_BUYER.taxCode],
       ['Địa chỉ (Bên mua)', DEMO_BUYER.address],
@@ -318,8 +346,8 @@ export function invoicePdf(spec: InvoiceSpec): Promise<BuiltPdf> {
       ...itemRows,
       ['Tổng số lượng', String(spec.quantity)],
       ['Cộng tiền hàng', formatAmount(spec.netAmount, currency)],
-      [`Thuế GTGT (${vatPercent}%)`, formatAmount(String(vatAmount), currency)],
-      ['Tổng cộng tiền thanh toán', formatAmount(String(grandTotal), currency)],
+      [`Thuế GTGT (${vatPercent}%)`, formatAmount(vatAmount, currency)],
+      ['Tổng cộng tiền thanh toán', formatAmount(grandTotal, currency)],
       ...(noteRow ? [noteRow] : []),
     ],
     footer: `${DEMO_NOTE} Bên bán là nhà phân phối giả định (dữ liệu demo), không đại diện cho hãng sản xuất.`,

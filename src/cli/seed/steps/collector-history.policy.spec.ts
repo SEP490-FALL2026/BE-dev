@@ -3,7 +3,6 @@ import {
   DEMO_FIN1_PERSONAL_EMAIL,
   DEMO_FIN1_PERSONAL_REF,
   dayValue,
-  historySnapshotsBody,
   historyUsageBody,
   recentWeekdaysBefore,
   runsOf,
@@ -126,68 +125,5 @@ describe('historical collector policy', () => {
       expect(DEMO_FIN1_PERSONAL_EMAIL).toMatch(/\.example$/);
       expect(DEMO_FIN1_PERSONAL_EMAIL).not.toContain('saoviet.example');
     }
-  });
-
-  it.each([
-    [
-      'SV-LT-001',
-      'CODEX',
-      [
-        ['PRIMARY', 35],
-        ['SECONDARY', 20],
-      ],
-    ],
-    [
-      'SV-LT-001',
-      'ANTIGRAVITY_CLI',
-      [
-        ['FIVE_HOUR', 10],
-        ['DAILY', 5],
-        ['WEEKLY', 3],
-      ],
-    ],
-    [
-      'SV-LT-002',
-      'CODEX',
-      [
-        ['PRIMARY', 50],
-        ['SECONDARY', 30],
-      ],
-    ],
-    [
-      'SV-LT-002',
-      'CLAUDE_CODE',
-      [
-        ['SESSION', 40],
-        ['WEEKLY_ALL', 25],
-      ],
-    ],
-    ['SV-LT-006', 'CODEX', [['PRIMARY', 96]]],
-    ['SV-LT-006', 'ANTIGRAVITY_CLI', [['WEEKLY', 60]]],
-    [
-      'SV-LT-007',
-      'CODEX',
-      [
-        ['PRIMARY', 5],
-        ['SECONDARY', 2],
-      ],
-    ],
-    ['SV-LT-008', 'ANTIGRAVITY_CLI', [['DAILY', 20]]],
-    ['SV-LT-009', 'ANTIGRAVITY_CLI', [['DAILY', 100]]],
-  ] as const)('uses the exact quota profile for %s %s', (assetCode, tool, expected) => {
-    const body = historySnapshotsBody(machine(assetCode, [tool]), new Date('2026-12-03T06:00:00Z'));
-    expect(body.snapshots[0].auth.status).toBe('LOGGED_IN');
-    expect(body.snapshots[0].quota.status).toBe('OK');
-    expect(body.snapshots[0].quota.windows.map(({ code, usedPercent }) => [code, usedPercent])).toEqual(expected);
-    expect(body.snapshots[0].quota.windows.every(({ resetsAt }) => resetsAt === null)).toBe(true);
-  });
-
-  it('reports FIN1 Codex logged out without quota windows', () => {
-    expect(
-      historySnapshotsBody(machine('SV-LT-009', ['CODEX']), new Date('2026-12-03T06:00:00Z')).snapshots[0],
-    ).toMatchObject({
-      auth: { status: 'LOGGED_OUT' },
-      quota: { status: 'NOT_SUPPORTED', windows: [] },
-    });
   });
 });

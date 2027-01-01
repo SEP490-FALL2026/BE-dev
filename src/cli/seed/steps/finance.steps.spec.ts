@@ -1,7 +1,9 @@
-import type { DemoRunContext } from '../demo-run.types';
+import { DemoApiError } from '../demo-api-client';
+import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import type { DemoFixture } from '../fixture/demo-fixture.types';
 import { SHARED_DEMO_V5 } from '../fixture/shared-demo-v5';
 import { FINANCE_STEPS } from './finance.steps';
+import { poolReserveFor } from './pool-reserve.policy';
 
 describe('the tax profiles of the vendors (T9, S09; none in v5, Owner 02/12/2026)', () => {
   const step = FINANCE_STEPS.find((candidate) => candidate.key === 'finance.tax-profile')!;
@@ -73,5 +75,40 @@ describe('the tax profiles of the vendors (T9, S09; none in v5, Owner 02/12/2026
 
     await expect(outcome).resolves.toMatchObject({ status: 'planned' });
     expect(writes(call)).toHaveLength(0);
+  });
+});
+
+describe('budget.cycles shared pool reserve wiring (A6, U6, U7)', () => {
+  const step = FINANCE_STEPS.find((candidate) => candidate.key === 'budget.cycles')!;
+
+  it('sends poolReserveFor for the current year at 2027-02-15 and keeps 27M for next year', async () => {
+    const today = '2027-02-15';
+    const expectedCurrentReserve = poolReserveFor({ fixture: SHARED_DEMO_V5, today });
+    expect(expectedCurrentReserve).not.toBe(Number(SHARED_DEMO_V5.cycle.sharedPoolReserve));
+
+    const posted: Array<{ year: number; sharedPoolReserve: { amount: string } }> = [];
+    const call = jest.fn((...[, method, path, body]: [string, string, string, unknown?]): Promise<unknown> => {
+      if (method === 'GET' && path.startsWith('/budget-cycles/')) {
+        return Promise.reject(new DemoApiError('GET', path, 404, 'BUDGET.CYCLE_NOT_FOUND'));
+      }
+      if (method === 'POST' && path === '/budget-cycles') {
+        posted.push(body as { year: number; sharedPoolReserve: { amount: string } });
+      }
+      return Promise.resolve({});
+    });
+    const ctx = {
+      fixture: SHARED_DEMO_V5,
+      today,
+      mode: 'apply',
+      api: { call, signIn: () => Promise.resolve() },
+      ids: emptyIds(),
+      demoPassword: 'x',
+    } as unknown as DemoRunContext;
+
+    await expect(step.run(ctx)).resolves.toMatchObject({ status: 'done' });
+    expect(posted.find((row) => row.year === 2027)?.sharedPoolReserve).toEqual({
+      amount: String(expectedCurrentReserve),
+    });
+    expect(posted.find((row) => row.year === 2028)?.sharedPoolReserve).toEqual({ amount: '27000000' });
   });
 });

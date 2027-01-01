@@ -325,6 +325,8 @@ export interface DemoInvoice {
     unitPriceAmount: string;
     netOriginalAmount: string;
   };
+  /** When true, prints an unrelated fictitious reseller (Bình Minh) to trigger SELLER_NAME_DIFFERS. */
+  unrelatedSeller?: true;
   /** What the reader finds: none ⟹ the PDF is read by nobody (no reading is asked). */
   reading?: DemoInvoiceReading;
 }
