@@ -31,6 +31,7 @@ import { snapshotOf } from '../subscription.mapper';
 import { toSubscriptionPurchaseFacts } from './subscription-purchase-facts.mapper';
 import {
   assertSubscriptionShape,
+  carriedOriginalPrice,
   declaredStateOf,
   derivedMonthlyUnitPriceMinor,
   deriveNotice,
@@ -271,6 +272,16 @@ export class SubscriptionPeriodService {
 
     const status = subscriptionStatusOf(plan, 'TERM', linePricing.statusState(state));
     const priced = linePricing.priced;
+    const keptLines = linePricing.resolved.filter((line) => line.quantity > 0);
+    const originalPrice = carriedOriginalPrice(
+      previous,
+      input.billingCycle,
+      keptLines.map(({ oldLine, monthlyUnitPriceMinor }) => ({
+        oldMonthlyMinor: oldLine.monthlyUnitPriceMinor,
+        newMonthlyMinor: monthlyUnitPriceMinor,
+      })),
+      keptLines.length === oldLines.length,
+    );
     const takesPrimary = status === 'ACTIVE' && previous.isPrimaryForPlan;
     if (takesPrimary) await this.pool.releasePrimary(tx, actor, organization.id, previous.id);
     if (oldLines.length > 0)
@@ -286,7 +297,7 @@ export class SubscriptionPeriodService {
       ...priced,
       monthlyUnitPriceMinor:
         status === 'ACTIVE' ? linePricing.activeMonthlyUnitPriceMinor : linePricing.monthlyUnitPriceMinor,
-      originalPrice: null,
+      originalPrice,
       isPrimaryForPlan: takesPrimary,
       status,
     });

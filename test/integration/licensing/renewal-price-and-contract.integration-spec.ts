@@ -1,0 +1,378 @@
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { addDays, monthBoundsOf } from '../../../src/core/business-date';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
+import { ContractSubscriptionRepo } from '../../../src/modules/catalog/contract/contract-subscription.repo';
+import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subscription-period.api';
+import type { NextPeriodInput } from '../../../src/modules/catalog/public/subscription-period.types';
+import { declareSubscription } from '../../support/builders/catalog.builder';
+import { insertLegacySubscription } from '../../support/builders/legacy-subscription.builder';
+import { Barrier } from '../../support/concurrency-harness';
+import { insertPendingEvidence } from '../../support/evidence-file';
+import { waitForLockWaiters } from '../../support/lock-wait';
+import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
+import { RenewalHarness } from '../../support/renewal-harness';
+
+const h = new RenewalHarness();
+const nextStart = '2027-01-01';
+const oldEnd = '2026-12-31';
+
+describe('renewal original price and contract carry (integration, real PostgreSQL)', () => {
+  beforeAll(async () => {
+    await h.start();
+    await h.withApprover();
+  }, 120_000);
+  afterAll(async () => h.stop());
+
+  async function term({ commitmentTermMonths = 1, autoRenew = false } = {}) {
+    const planId = await h.plan('K2');
+    return declareSubscription(h.ctx, h.it1.accessToken, {
+      startDate: commitmentTermMonths === 12 ? '2026-01-01' : '2026-12-01',
+      endDate: oldEnd,
+      commitmentTermMonths,
+      billingCycle: 'MONTHLY',
+      autoRenew,
+      originalPrice: { amount: '4', currency: 'USD' },
+      lines: [{ planId, quantity: 8, monthlyUnitPrice: { amount: '100000', currency: 'VND' } }],
+    });
+  }
+
+  async function occupiedAutoTerm() {
+    const unit = await h.unit();
+    const [holder] = unit.members;
+    await h.ctx.sql.query("UPDATE employees SET hire_date = '2026-12-01' WHERE id = $1", [holder.employeeId]);
+    await h.ctx.sql.query("UPDATE employee_placements SET valid_from = '2026-12-01' WHERE employee_id = $1", [
+      holder.employeeId,
+    ]);
+    const subscriptionId = await term({ autoRenew: true });
+    await h.seatOf(holder, { subscriptionId }, { grantedOn: '2026-12-01' });
+    return subscriptionId;
+  }
+
+  async function autoSuccessorOf(previousSubscriptionId: string, startDate: string) {
+    const {
+      rows: [row],
+    } = await h.ctx.sql.query<{ id: string; start_date: string }>(
+      `SELECT s.id, s.start_date::text FROM subscriptions s
+        JOIN subscription_renewals r ON r.next_subscription_id = s.id AND r.auto_recorded
+        WHERE s.renewed_from_id = $1`,
+      [previousSubscriptionId],
+    );
+    expect(row?.start_date).toBe(startDate);
+
+    return row.id;
+  }
+
+  const lineOf = async (subscriptionId: string) =>
+    (
+      await h.ctx.sql.query<{ id: string; updated_at: Date }>(
+        'SELECT id, updated_at FROM subscription_lines WHERE subscription_id = $1',
+        [subscriptionId],
+      )
+    ).rows[0];
+
+  async function continuePeriod(previousSubscriptionId: string, options: Partial<NextPeriodInput> = {}) {
+    const startDate = options.startDate ?? nextStart;
+    const line = await lineOf(previousSubscriptionId);
+    const input: NextPeriodInput = {
+      previousSubscriptionId,
+      startDate,
+      endDate: addDays(monthBoundsOf(startDate).nextStart, -1),
+      billingCycle: 'MONTHLY',
+      carrySeats: [],
+      lines: [{ previousLineId: line.id, quantity: 8 }],
+      autoRenew: false,
+      allowsMidTermReduction: false,
+      ...options,
+    };
+    const periods = h.ctx.app.get(SubscriptionPeriodApi, { strict: false });
+    const next = await h.ctx.app
+      .get(TransactionRunner)
+      .run((tx) => periods.recordNextPeriod(tx, h.principal(h.it1, ['IT_ADMIN']), input));
+
+    return next.subscriptionId;
+  }
+
+  const originalPrice = async (subscriptionId: string) =>
+    (
+      await h.ctx.sql.query<{ minor: string | null; currency: string | null }>(
+        `SELECT original_unit_price_minor::text AS minor, original_currency AS currency FROM subscriptions WHERE id = $1`,
+        [subscriptionId],
+      )
+    ).rows[0];
+
+  async function submitAndSign(subscriptionId: string, amount: string, netAmount = '800000') {
+    const documentId = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'PURCHASE_DOCUMENT',
+    });
+    const invoice = await request(h.server())
+      .post('/api/v1/purchase-invoices/subscription')
+      .set(h.as(h.it1))
+      .send({
+        subscriptionId,
+        vendorInvoiceNumber: `N11-${randomUUID()}`,
+        issuedOn: nextStart,
+        servicePeriodMonth: nextStart.slice(0, 7),
+        quantity: 8,
+        unitPriceOriginal: { amount, currency: 'USD' },
+        netAmount: { amount: netAmount },
+        paymentSource: 'COMPANY_CARD',
+        documentIds: [documentId],
+      })
+      .expect(201);
+    const { id } = h.dataOf<{ id: string }>(invoice);
+    expect((await signPurchaseInvoice(h, id, h.finance)).status).toBe(201);
+
+    return (
+      await h.ctx.sql.query<{ mismatches: string[] }>(
+        'SELECT mismatches FROM invoice_discrepancy_cases WHERE purchase_invoice_id = $1',
+        [id],
+      )
+    ).rows.flatMap((row) => row.mismatches);
+  }
+
+  it('VD-N11a keeps the 4 USD price on the automatically recorded period and opens a UNIT_PRICE discrepancy at 4.2 USD', async () => {
+    const previous = await occupiedAutoTerm();
+    await h.sweepOn('2027-01-02');
+    const next = await autoSuccessorOf(previous, nextStart);
+
+    expect(await submitAndSign(next, '4.20')).toEqual(['UNIT_PRICE']);
+    expect(await originalPrice(next)).toEqual({ minor: '400', currency: 'USD' });
+  });
+
+  it('VD-N11b clears original price when IT records a different monthly price', async () => {
+    const previous = await term();
+    const { id } = await lineOf(previous);
+    const next = await continuePeriod(previous, {
+      lines: [{ previousLineId: id, quantity: 8, monthlyUnitPrice: { amount: '105000', currency: 'VND' } }],
+    });
+
+    expect(await originalPrice(next)).toEqual({ minor: null, currency: null });
+    expect(await submitAndSign(next, '4.20', '840000')).not.toContain('UNIT_PRICE');
+  });
+
+  it('VD-N11c clears original price and audits before and after when IT edits the monthly line price', async () => {
+    const subscriptionId = await term();
+    const line = await lineOf(subscriptionId);
+    await request(h.server())
+      .patch(`/api/v1/subscription-lines/${line.id}`)
+      .set(h.as(h.it1))
+      .send({ monthlyUnitPrice: { amount: '105000', currency: 'VND' }, expectedUpdatedAt: line.updated_at })
+      .expect(200);
+
+    expect(await originalPrice(subscriptionId)).toEqual({ minor: null, currency: null });
+    expect(
+      (
+        await h.ctx.sql.query(
+          `SELECT "before"->>'originalPrice' AS before, "after"->'originalPrice' AS after,
+                  "after" ? 'originalPrice' AS has_after
+             FROM audit_events WHERE action = 'SUBSCRIPTION_LINE.UPDATED' AND resource_id = $1`,
+          [line.id],
+        )
+      ).rows,
+    ).toEqual([{ before: '400 USD', after: null, has_after: true }]);
+  });
+
+  it('VD-N11d keeps the 4 USD price when IT edits fields other than price', async () => {
+    const subscriptionId = await term();
+    await request(h.server())
+      .patch(`/api/v1/subscriptions/${subscriptionId}`)
+      .set(h.as(h.it1))
+      .send({ autoRenew: true })
+      .expect(200);
+
+    expect(await originalPrice(subscriptionId)).toEqual({ minor: '400', currency: 'USD' });
+  });
+
+  it('VD-N11e does not carry a monthly foreign price into annual payments on a twelve-month commitment', async () => {
+    const next = await continuePeriod(await term({ commitmentTermMonths: 12 }), {
+      billingCycle: 'ANNUAL',
+      endDate: '2027-12-31',
+    });
+
+    expect(await originalPrice(next)).toEqual({ minor: null, currency: null });
+    expect(await submitAndSign(next, '48', '9600000')).not.toContain('UNIT_PRICE');
+  });
+
+  it('GAP-1 clears the foreign price when the payment cycle changes at the same VND amount per payment', async () => {
+    const subscriptionId = await insertLegacySubscription(
+      h.ctx,
+      {
+        planId: await h.plan('K2'),
+        kind: 'TERM',
+        billingCycle: 'MONTHLY',
+        commitmentTermMonths: 12,
+        purchasedQuantity: 8,
+        startDate: '2026-01-01',
+        endDate: oldEnd,
+        unitPrice: { amount: '120000', currency: 'VND' },
+      },
+      h.it1.employeeId,
+    );
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET original_unit_price_minor = 400, original_currency = 'USD' WHERE id = $1`,
+      [subscriptionId],
+    );
+    await request(h.server())
+      .patch(`/api/v1/subscriptions/${subscriptionId}`)
+      .set(h.as(h.it1))
+      .send({ billingCycle: 'ANNUAL', unitPrice: { amount: '120000', currency: 'VND' } })
+      .expect(200);
+
+    expect(await originalPrice(subscriptionId)).toEqual({ minor: null, currency: null });
+  });
+
+  const linksOf = async (subscriptionId: string) =>
+    (
+      await h.ctx.sql.query<{ contract_id: string; linked_by_app_user_id: string }>(
+        'SELECT contract_id, linked_by_app_user_id FROM contract_subscriptions WHERE subscription_id = $1',
+        [subscriptionId],
+      )
+    ).rows;
+
+  const link = (contractId: string, subscriptionId: string) =>
+    request(h.server())
+      .post(`/api/v1/contracts/${contractId}/subscriptions`)
+      .set(h.as(h.it1))
+      .send({ subscriptionId })
+      .expect(201);
+
+  async function contractOf(subscriptionId: string, effectiveTo = '2028-12-31') {
+    const {
+      rows: [vendor],
+    } = await h.ctx.sql.query<{ vendor_id: string }>(
+      `SELECT a.vendor_id FROM subscriptions s JOIN plans p ON p.id = s.plan_id
+        JOIN applications a ON a.id = p.application_id WHERE s.id = $1`,
+      [subscriptionId],
+    );
+    const response = await request(h.server())
+      .post('/api/v1/contracts')
+      .set(h.as(h.it1))
+      .send({ name: 'Renewal contract', vendorId: vendor.vendor_id, effectiveFrom: '2026-01-01', effectiveTo })
+      .expect(201);
+    return h.dataOf<{ contract: { id: string } }>(response).contract.id;
+  }
+
+  it('VD-N12a carries an active contract through three automatic periods and audits each as SYSTEM', async () => {
+    const original = await occupiedAutoTerm();
+    const contractId = await contractOf(original);
+    await link(contractId, original);
+    let previous = original;
+    const chain: string[] = [];
+    for (const startDate of [nextStart, '2027-02-01', '2027-03-01']) {
+      await h.sweepOn(addDays(startDate, 1));
+      const next = await autoSuccessorOf(previous, startDate);
+      chain.push(next);
+      previous = next;
+    }
+
+    for (const period of [original, ...chain]) {
+      expect(await linksOf(period)).toEqual([{ contract_id: contractId, linked_by_app_user_id: h.it1.appUserId }]);
+    }
+    const rows = (
+      await h.ctx.sql.query(
+        `SELECT actor_kind, "after" FROM audit_events WHERE action = 'CONTRACT.SUBSCRIPTION_LINKED'
+        AND resource_id = $1 AND actor_kind = 'SYSTEM'`,
+        [contractId],
+      )
+    ).rows;
+    expect(rows).toHaveLength(3);
+    expect(rows).toEqual(
+      expect.arrayContaining(
+        chain.map((subscriptionId, index) => ({
+          actor_kind: 'SYSTEM',
+          after: { subscriptionId, carriedFromSubscriptionId: [original, ...chain][index] },
+        })),
+      ),
+    );
+  });
+
+  it('VD-N12b keeps the old link and skips the new one after the last effective day', async () => {
+    const previous = await term();
+    const contractId = await contractOf(previous, oldEnd);
+    await link(contractId, previous);
+    const next = await continuePeriod(previous);
+
+    expect(await linksOf(previous)).toEqual([{ contract_id: contractId, linked_by_app_user_id: h.it1.appUserId }]);
+    expect(await linksOf(next)).toEqual([]);
+  });
+
+  it.each(['link', 'edit'] as const)(
+    'VD-N12c records a successor alongside a contract %s without a deadlock',
+    async (operation) => {
+      const previous = await term();
+      const contractId = await contractOf(previous);
+      if (operation === 'edit') await link(contractId, previous);
+      const both = new Barrier(2);
+      const change = async () => {
+        await both.wait();
+        if (operation === 'link') return link(contractId, previous);
+        return request(h.server())
+          .patch(`/api/v1/contracts/${contractId}`)
+          .set(h.as(h.it1))
+          .send({ note: 'Contract reviewed', reason: 'Annual review' })
+          .expect(200);
+      };
+      const renew = async () => {
+        await both.wait();
+        return continuePeriod(previous);
+      };
+
+      const [next] = await Promise.all([renew(), change()]);
+
+      expect(await linksOf(previous)).toEqual([{ contract_id: contractId, linked_by_app_user_id: h.it1.appUserId }]);
+      if (operation === 'edit') {
+        expect(await linksOf(next)).toEqual([{ contract_id: contractId, linked_by_app_user_id: h.it1.appUserId }]);
+      }
+    },
+  );
+
+  it('VD-N12c re-reads the old link after waiting for unlink to commit', async () => {
+    const previous = await term();
+    const contractId = await contractOf(previous);
+    await link(contractId, previous);
+    const links = h.ctx.app.get(ContractSubscriptionRepo, { strict: false });
+    const remove = links.remove.bind(links);
+    let markEntered!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      markEntered = resolve;
+    });
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const held = jest.spyOn(links, 'remove').mockImplementationOnce(async (...args) => {
+      markEntered();
+      await released;
+      return remove(...args);
+    });
+    const unlinking = request(h.server())
+      .delete(`/api/v1/contracts/${contractId}/subscriptions/${previous}`)
+      .set(h.as(h.it1))
+      .then((response) => response);
+    let recording: Promise<string> | undefined;
+    try {
+      await Promise.race([
+        entered,
+        unlinking.then((res) => {
+          throw new Error(`Unlink stopped before acquiring its lock (${res.status})`);
+        }),
+      ]);
+      recording = continuePeriod(previous);
+      await waitForLockWaiters(h.ctx.sql, 1, 4_000, [
+        recording.then(() => ({ code: 0, stderr: 'Renewal finished while unlink still held the contract lock.' })),
+      ]);
+      release();
+
+      expect((await unlinking).status).toBe(200);
+      const next = await recording;
+      expect(await linksOf(next)).toEqual([]);
+    } finally {
+      release();
+      await Promise.allSettled([unlinking, recording]);
+      held.mockRestore();
+    }
+  });
+});

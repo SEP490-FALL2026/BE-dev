@@ -309,7 +309,7 @@ export class SubscriptionLineService {
   ) {
     const probe = await this.lines.find(lineId, tx);
     if (!probe) throw new SubscriptionLineNotFoundError();
-    const period = await this.lines.lockPeriod(tx, probe.subscriptionId, 'SHARE');
+    const period = await this.lines.lockPeriod(tx, probe.subscriptionId, 'NO KEY UPDATE');
     if (!period) throw new SubscriptionLinePeriodNotFoundError();
     const current = await this.lines.lock(tx, lineId);
     if (!current) throw new SubscriptionLineNotFoundError();
@@ -322,7 +322,12 @@ export class SubscriptionLineService {
       throw new SubscriptionLineStaleError(current.updatedAt);
     }
 
-    const effectiveMonth = await this.recordChangedPrice(tx, current, period, monthlyUnitPriceMinor);
+    const { effectiveMonth, originalPrice, nextOriginalPrice } = await this.recordPriceEdit(
+      tx,
+      current,
+      period,
+      monthlyUnitPriceMinor,
+    );
     const saved = await this.lines.update(tx, lineId, {
       ...(monthlyUnitPriceMinor !== undefined ? { monthlyUnitPriceMinor } : {}),
       ...(input.minimumSeats !== undefined ? { minimumSeats: input.minimumSeats } : {}),
@@ -335,10 +340,15 @@ export class SubscriptionLineService {
         'SUBSCRIPTION_LINE.UPDATED',
         'SUBSCRIPTION_LINE',
         lineId,
-        { monthlyUnitPriceMinor: current.monthlyUnitPriceMinor.toString(), minimumSeats: current.minimumSeats },
+        {
+          monthlyUnitPriceMinor: current.monthlyUnitPriceMinor.toString(),
+          minimumSeats: current.minimumSeats,
+          originalPrice,
+        },
         {
           monthlyUnitPriceMinor: saved.monthlyUnitPriceMinor.toString(),
           minimumSeats: saved.minimumSeats,
+          originalPrice: nextOriginalPrice,
           ...(effectiveMonth === null ? {} : { effectiveMonth }),
         },
       ),
@@ -347,13 +357,31 @@ export class SubscriptionLineService {
     return saved;
   }
 
-  private async recordChangedPrice(
+  private async recordPriceEdit(
     tx: DbTx,
     current: SubscriptionLineRecord,
     period: PeriodLockRecord,
     price: bigint | undefined,
-  ): Promise<BusinessDate | null> {
-    if (period.status !== 'ACTIVE' || price === undefined || price === current.monthlyUnitPriceMinor) return null;
+  ) {
+    const originalPrice = period.originalPrice
+      ? `${period.originalPrice.amountMinor} ${period.originalPrice.currency}`
+      : null;
+    if (price === undefined || price === current.monthlyUnitPriceMinor) {
+      return { effectiveMonth: null, originalPrice, nextOriginalPrice: originalPrice };
+    }
+    const effectiveMonth =
+      period.status === 'ACTIVE' ? await this.recordChangedPrice(tx, current, period, price) : null;
+    if (originalPrice !== null) await this.lines.clearOriginalPrice(tx, period.id);
+
+    return { effectiveMonth, originalPrice, nextOriginalPrice: null };
+  }
+
+  private async recordChangedPrice(
+    tx: DbTx,
+    current: SubscriptionLineRecord,
+    period: PeriodLockRecord,
+    price: bigint,
+  ): Promise<BusinessDate> {
     const effectiveMonth = monthBoundsOf(await this.seatLedger.businessToday(new Date(), tx)).start;
     const openedOn = current.ledgerOpenedOn ?? (await this.seatLedger.businessToday(current.createdAt, tx));
     const baselineMonth = [period.startDate ?? openedOn, openedOn, effectiveMonth]

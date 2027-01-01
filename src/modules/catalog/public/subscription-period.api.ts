@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { ApplicationFactsService } from '../catalog-entry/application-facts.service';
+import { ContractSubscriptionService } from '../contract/contract-subscription.service';
 import { isLineServingOn } from '../line-serving/line-serving.policy';
 import { SubscriptionPeriodService } from '../subscription/period/subscription-period.service';
 import type {
@@ -23,6 +24,7 @@ export class SubscriptionPeriodApi {
   constructor(
     private readonly periods: SubscriptionPeriodService,
     private readonly applications: ApplicationFactsService,
+    private readonly contracts: ContractSubscriptionService,
   ) {}
 
   /** The periods with these ids, in one read; an id that does not exist is absent. */
@@ -81,8 +83,15 @@ export class SubscriptionPeriodApi {
    * Records the period the vendor confirmed as the continuation of an old one, in the caller's transaction, chained once (`QĐ-16`).
    * Throws SubscriptionPeriodRefusedError with nothing written.
    */
-  recordNextPeriod(tx: DbTx, actor: PeriodAuditActor, input: NextPeriodInput): Promise<RenewalPeriodFacts> {
-    return this.periods.recordNext(tx, actor, input);
+  async recordNextPeriod(tx: DbTx, actor: PeriodAuditActor, input: NextPeriodInput): Promise<RenewalPeriodFacts> {
+    const next = await this.periods.recordNext(tx, actor, input);
+    await this.contracts.carryTo(tx, actor, {
+      previousSubscriptionId: input.previousSubscriptionId,
+      nextSubscriptionId: next.subscriptionId,
+      startDate: input.startDate,
+    });
+
+    return next;
   }
 
   /** Closes all still-live lines of `subscriptionId` as `ENDED` on `closedOn` when a term expires without renewal. */

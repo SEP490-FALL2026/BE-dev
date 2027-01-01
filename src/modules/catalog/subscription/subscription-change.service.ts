@@ -34,6 +34,7 @@ import {
   isStaleEdit,
   missingDataOf,
   nextStateOf,
+  originalPriceAfterChange,
   noticeInputOf,
   resolveSubscriptionPrices,
   sameUnitPrice,
@@ -139,10 +140,11 @@ export class SubscriptionChangeService {
       ...next,
     });
 
+    const cycleChanged = next.billingCycle !== current.billingCycle;
     const resolvedPrice = resolveSubscriptionPrices({
       kind: current.kind,
       billingCycle: next.billingCycle,
-      cycleChanged: input.billingCycle !== undefined && input.billingCycle !== current.billingCycle,
+      cycleChanged,
       sentMonthly,
       sentUnit,
       currentMonthlyMinor: current.monthlyUnitPriceMinor,
@@ -158,7 +160,7 @@ export class SubscriptionChangeService {
       ...next,
       ...priced,
       monthlyUnitPriceMinor: resolvedPrice.monthlyUnitPriceMinor,
-      originalPrice: originalPrice === undefined ? current.originalPrice : originalPrice,
+      originalPrice: originalPriceAfterChange(current.originalPrice, originalPrice, samePrice, cycleChanged),
       status: this.statusAfter(plan, current, { ...next, ...priced }),
     };
     await this.guard.judgePool(tx, { plan, current, state, input, organizationId });

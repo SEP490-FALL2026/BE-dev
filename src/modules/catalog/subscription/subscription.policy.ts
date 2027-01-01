@@ -13,11 +13,13 @@ import type {
   BillingCycle,
   MissingItem,
   NoticeSource,
+  OriginalPriceRecord,
   PlanKeyBinding,
   PlanPricingModel,
   ProvisioningType,
   SeatCounting,
   SubscriptionKind,
+  SubscriptionRecord,
   SubscriptionWarning,
 } from './subscription.types';
 
@@ -238,6 +240,32 @@ export function sameUnitPrice(
     given === null ||
     (recorded !== null && recorded.amountMinor === given.amountMinor && recorded.currency === given.currency)
   );
+}
+
+/** A foreign quote is for one payment cycle and only carries when all the old lines keep their monthly prices. */
+export function carriedOriginalPrice(
+  previous: SubscriptionRecord,
+  nextBillingCycle: BillingCycle,
+  pairs: readonly { oldMonthlyMinor: bigint; newMonthlyMinor: bigint }[],
+  sameLineCount: boolean,
+): OriginalPriceRecord | null {
+  if (previous.billingCycle !== nextBillingCycle || !sameLineCount || pairs.length === 0) return null;
+
+  return pairs.every(({ oldMonthlyMinor, newMonthlyMinor }) => oldMonthlyMinor === newMonthlyMinor)
+    ? previous.originalPrice
+    : null;
+}
+
+/** An omitted foreign price survives an edit only while both the unit price and its payment cycle stay the same. */
+export function originalPriceAfterChange(
+  previous: OriginalPriceRecord | null,
+  given: OriginalPriceRecord | null | undefined,
+  samePrice: boolean,
+  cycleChanged: boolean,
+): OriginalPriceRecord | null {
+  if (given !== undefined) return given;
+
+  return samePrice && !cycleChanged ? previous : null;
 }
 
 /** What keeps a state a draft (`missingData`), read from the fields of a subscription: a price that is not in dong is no price. */

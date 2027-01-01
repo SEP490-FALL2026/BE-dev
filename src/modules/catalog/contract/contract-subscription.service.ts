@@ -1,11 +1,13 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import { isUniqueViolation } from '../../../infrastructure/database/unique-violation';
-import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { catalogAuditEvent } from '../catalog-audit-event.mapper';
-import { assertSubscriptionLinkable } from './contract-fields.policy';
+import type { PeriodAuditActor } from '../public/subscription-period.types';
+import { assertSubscriptionLinkable, contractStatusOf } from './contract-fields.policy';
 import { ContractSubscriptionRepo, type ContractSubscriptionBrief } from './contract-subscription.repo';
 import {
   ContractNotFoundError,
@@ -44,6 +46,7 @@ export class ContractSubscriptionService {
 
     try {
       return await this.runner.run(async (tx) => {
+        await this.links.lockSubscriptionForLink(tx, subscriptionId);
         const contract = await this.contracts.lock(tx, contractId);
         if (!contract) throw new ContractNotFoundError();
         const facts = await this.links.linkFacts(subscriptionId, tx);
@@ -75,6 +78,45 @@ export class ContractSubscriptionService {
       }
       throw error;
     }
+  }
+
+  /** Carries the old link after the caller has recorded the successor and taken the earlier locks. */
+  async carryTo(
+    tx: DbTx,
+    actor: PeriodAuditActor,
+    {
+      previousSubscriptionId,
+      nextSubscriptionId,
+      startDate,
+    }: {
+      previousSubscriptionId: string;
+      nextSubscriptionId: string;
+      startDate: BusinessDate;
+    },
+  ): Promise<boolean> {
+    const contractId = await this.links.currentContractOf(previousSubscriptionId, tx);
+    if (contractId === null) return false;
+    const contract = await this.contracts.lock(tx, contractId);
+    if (!contract) return false;
+    const link = await this.links.linkOf(previousSubscriptionId, tx);
+    if (!link || link.contractId !== contractId || contractStatusOf(contract, startDate) !== 'ACTIVE') return false;
+
+    const organization = await this.organizationReads.getOrganization(tx);
+    if (!organization) throw new Error('A subscription contract was carried before installation');
+    await this.links.insert(tx, {
+      contractId,
+      subscriptionId: nextSubscriptionId,
+      linkedByAppUserId: 'systemCorrelationId' in actor ? link.linkedByAppUserId : actor.appUserId,
+    });
+    await this.audit.record(
+      tx,
+      catalogAuditEvent(actor, organization.id, 'CONTRACT.SUBSCRIPTION_LINKED', 'Contract', contractId, null, {
+        subscriptionId: nextSubscriptionId,
+        carriedFromSubscriptionId: previousSubscriptionId,
+      }),
+    );
+
+    return true;
   }
 
   /** Throws ContractNotFoundError and ContractSubscriptionNotLinkedError. Answers with what was unlinked. */

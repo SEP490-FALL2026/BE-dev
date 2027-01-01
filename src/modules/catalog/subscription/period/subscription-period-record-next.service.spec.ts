@@ -6,6 +6,7 @@ import type { OperatingParametersApi } from '../../../operating-parameters/publi
 import type { PlanFactsService } from '../../plan/plan-facts.service';
 import type { SubscriptionPeriodLinesService } from '../../subscription-line/subscription-period-lines.service';
 import type { SubscriptionPoolService } from '../pool/subscription-pool.service';
+import { carriedOriginalPrice } from '../subscription.policy';
 import { SubscriptionPricingService } from '../subscription-pricing.service';
 import type { SubscriptionRepo } from '../subscription.repo';
 import type { SubscriptionRecord } from '../subscription.types';
@@ -56,6 +57,12 @@ function prevRecord(): SubscriptionRecord {
     updatedAt: new Date('2026-01-01T00:00:00Z'),
   };
 }
+
+it('MUT-N11 does not carry the foreign price from a period without lines', () => {
+  const previous = { ...prevRecord(), originalPrice: { amountMinor: 400n, currency: 'USD' } };
+
+  expect(carriedOriginalPrice(previous, 'ANNUAL', [], true)).toBeNull();
+});
 
 describe('SubscriptionPeriodService.recordNext multi-line ACTIVE pricing', () => {
   /** Renews the two-line period with the lines in the order given and returns what was inserted. */
