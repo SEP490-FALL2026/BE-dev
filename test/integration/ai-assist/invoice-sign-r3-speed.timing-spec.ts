@@ -1,5 +1,5 @@
-import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
-import { mapInvoice } from '../invoice-span.policy';
+import type { InvoiceParsedV2 } from '../../../src/modules/ai-assist/ai-service/ai-contract-v2.types';
+import { mapInvoice } from '../../../src/modules/ai-assist/invoice-reading/invoice-span.policy';
 
 const span = (text: string) => ({ text });
 const fill = (unit: string, length: number) => unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
@@ -56,7 +56,8 @@ function medianMapMs(raw: InvoiceParsedV2) {
   return { medianMs: times[2], mapped: mapped! };
 }
 
-describe('invoice INV-90 rule 5 R3 long documents (VD-U1)', () => {
+// Đo giờ thực nên nằm ở nhóm chạy tuần tự: cạnh worker khác, số đo là tải của máy, không phải của mã.
+describe('invoice INV-90 rule 5 R3 long documents (VD-U1, timing)', () => {
   it.each<[string, string, typeof REFUND | typeof CONFLICT]>([
     ['5900 spaces + x + 60.00', `${' '.repeat(5900)}x ${sixty(5900)}`, CONFLICT],
     ['9000 spaces + 60.00', `x${' '.repeat(9000)}${sixty(2800)}`, CONFLICT],
