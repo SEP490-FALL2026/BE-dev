@@ -754,5 +754,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D31-52 | Hạn mức gọi AI thật (`D31-23`: khoảng 1.260 lần, 15 USD thì dừng hỏi) | **Bỏ hạn mức**: Owner đồng ý chi để kiểm thử trọn và sửa tới khi AI hoàn thành. Vẫn báo số lần gọi và số tiền sau mỗi đợt. Bộ kín vẫn chỉ chấm một lần cho mỗi bản cuối |
 | D01-1 | (01/01/2027) AI đọc hóa đơn tiếng Anh hai lượt, ra hai tên hãng khác nhau và cả hai đều in trên hóa đơn | **Theo lượt được chọn**, cùng nguồn với số tiền. Lượt được chọn không có tên chắc chắn thì giữ tên đã chắc chắn của lượt một |
 | D01-2 | (01/01/2027) PR chỉ sửa tệp `.md` trong thư mục dữ liệu demo (`src/cli/seed/fixture/`) | **Chạy đủ test**, vì test nạp dữ liệu đọc các tệp này để so. Các tệp `.md` khác giữ `D31-7` |
+| D01-3 | Cách giữ nghi ngờ dấu âm dương khi AI đọc hóa đơn hai lượt (thay Phương án 1 ở `GAP-A3`) | **Đổi cách:** so lượt hai với câu trả lời lượt một đọc theo kiểu số tiếng Anh; lượt hai không gỡ được nghi ngờ thì giữ bản đọc đó và để trống tiền |
+| D01-4 | Hóa đơn có thuế âm, AI không đọc ra tạm tính: đang điền tổng làm tiền hàng | **Để trống, IT tự nhập**, lý do `AMBIGUOUS` |
+| D01-5 | Giữ lượt một, lượt một không có tên hãng chắc chắn, lượt hai có | **Lấy tên của lượt hai**. Cùng luật với `D01-1`, áp hai chiều |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
