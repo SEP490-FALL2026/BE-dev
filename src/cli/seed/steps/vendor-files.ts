@@ -1,7 +1,8 @@
 import { dayOffset } from '../demo-dates';
 import type { DemoRunContext } from '../demo-run.types';
 import { emailOf } from '../demo-step-kit';
-import type { DemoUsageSource } from '../fixture/demo-fixture.types';
+import type { DemoSeat, DemoUsageSource } from '../fixture/demo-fixture.types';
+import { grantedOnOf } from './baseline.steps';
 import { csvCell, USAGE_REPORT_COLUMNS } from './file-builders';
 
 /**
@@ -42,7 +43,7 @@ const nameOf = (ctx: DemoRunContext, identifier: string): string =>
 const dayOf = (ctx: DemoRunContext, daysAgo: number): string => dayOffset(ctx.today, -daysAgo);
 const lines = (header: string, rows: readonly string[]): string => [header, ...rows].join('\n');
 
-const hasBaselineSeatOnApp = (ctx: DemoRunContext, applicationKey: string, employeeCode: string): boolean => {
+const baselineSeatOnApp = (ctx: DemoRunContext, applicationKey: string, employeeCode: string): DemoSeat | undefined => {
   const appPlans = new Set(
     ctx.fixture.applications.find((app) => app.key === applicationKey)?.plans.map((plan) => plan.key) ?? [],
   );
@@ -55,7 +56,20 @@ const hasBaselineSeatOnApp = (ctx: DemoRunContext, applicationKey: string, emplo
       .map((sub) => sub.key),
   );
 
-  return ctx.fixture.seats.some((seat) => seat.holder === employeeCode && appSubs.has(seat.subscription));
+  return ctx.fixture.seats.find((seat) => seat.holder === employeeCode && appSubs.has(seat.subscription));
+};
+
+const hasBaselineSeatOnApp = (ctx: DemoRunContext, applicationKey: string, employeeCode: string): boolean =>
+  baselineSeatOnApp(ctx, applicationKey, employeeCode) !== undefined;
+
+/** Never date a baseline seat holder's activity before their seat's valid_from (early-month startMonthsAgo < 93d). */
+const activityDayOf = (ctx: DemoRunContext, spec: DemoUsageSource, identifier: string, daysAgo: number): string => {
+  const day = dayOf(ctx, daysAgo);
+  const person = personOf(ctx, identifier);
+  const seat = person ? baselineSeatOnApp(ctx, spec.application, person.code) : undefined;
+  if (!seat) return day;
+  const granted = grantedOnOf(ctx, seat);
+  return day < granted ? granted : day;
 };
 
 /** Debt 97 (`SPEC-DOT-5 §10`): seat holders keep fixture email; non-seat holders use `emailOf` so overrides match `work_email`. */
@@ -70,7 +84,7 @@ const reportEmailOf = (ctx: DemoRunContext, spec: DemoUsageSource, identifier: s
 function generic(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   const rows = spec.rows.map(
     (row) =>
-      `${reportEmailOf(ctx, spec, row.identifier)},${row.lastActivityDaysAgo === null ? '' : dayOf(ctx, row.lastActivityDaysAgo)}`,
+      `${reportEmailOf(ctx, spec, row.identifier)},${row.lastActivityDaysAgo === null ? '' : activityDayOf(ctx, spec, row.identifier, row.lastActivityDaysAgo)}`,
   );
 
   return {
@@ -98,8 +112,12 @@ function m365(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   const assigned = dayOf(ctx, 130);
   const rows = spec.rows.map((row) => {
     const email = reportEmailOf(ctx, spec, row.identifier);
-    const last = row.lastActivityDaysAgo === null ? '' : dayOf(ctx, row.lastActivityDaysAgo);
-    const teams = row.lastActivityDaysAgo === null ? '' : dayOf(ctx, Math.max(0, row.lastActivityDaysAgo - 1));
+    const last =
+      row.lastActivityDaysAgo === null ? '' : activityDayOf(ctx, spec, row.identifier, row.lastActivityDaysAgo);
+    const teams =
+      row.lastActivityDaysAgo === null
+        ? ''
+        : activityDayOf(ctx, spec, row.identifier, Math.max(0, row.lastActivityDaysAgo - 1));
     const cells = [
       dayOf(ctx, spec.windowToDaysAgo),
       email,
@@ -153,7 +171,11 @@ const JIRA_COLUMN = 'Last seen in Jira - saas-sentry-demo';
 function jira(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
   const rows = spec.rows.map((row, index) => {
     const email = reportEmailOf(ctx, spec, row.identifier);
-    const seen = row.never ? 'Never' : row.lastActivityDaysAgo === null ? '' : dayOf(ctx, row.lastActivityDaysAgo);
+    const seen = row.never
+      ? 'Never'
+      : row.lastActivityDaysAgo === null
+        ? ''
+        : activityDayOf(ctx, spec, row.identifier, row.lastActivityDaysAgo);
     const cells = [
       `712020:0000demo-${String(index + 1).padStart(4, '0')}`,
       nameOf(ctx, row.identifier),
@@ -198,7 +220,7 @@ function figma(ctx: DemoRunContext, spec: DemoUsageSource): VendorFile {
         type,
         nameOf(ctx, row.identifier),
         reportEmailOf(ctx, spec, row.identifier),
-        `${dayOf(ctx, daysAgo)} ${time}`,
+        `${activityDayOf(ctx, spec, row.identifier, daysAgo)} ${time}`,
         type === 'Signed in' ? '' : 'Figma Design',
         type === 'Signed in' ? '' : 'Design Team',
       ]
