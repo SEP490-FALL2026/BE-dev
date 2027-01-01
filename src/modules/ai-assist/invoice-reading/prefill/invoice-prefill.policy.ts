@@ -132,6 +132,18 @@ function resolveSimpleField(
   return makeCell('READ', field.status === 'NEEDS_CHECK' ? 'CHECK' : 'OK', reason ? [reason] : []);
 }
 
+function prorationPeriodOf(layout: LayoutResult): string | null {
+  const periods = [
+    ...new Set(
+      layout.classified
+        .filter((c) => c.kind === 'PRORATION')
+        .map((c) => c.line.period.value)
+        .filter((p): p is string => p !== null),
+    ),
+  ];
+  return periods.length === 1 ? periods[0] : null;
+}
+
 function resolveServicePeriod(
   target: InvoiceReadingTarget,
   layout: LayoutResult,
@@ -149,6 +161,11 @@ function resolveServicePeriod(
   if (periods.length > 1) {
     missing.push('servicePeriodMonth');
     return makeCell('NONE', 'CHECK', ['MIXED_PERIODS']);
+  }
+  const prorationPeriod = planLines.length === 0 ? prorationPeriodOf(layout) : null;
+  if (prorationPeriod !== null) {
+    body.servicePeriodMonth = prorationPeriod;
+    return makeCell('READ', 'CHECK');
   }
   if (target.kind !== 'LICENSE_LOT' && earliestDuePeriod) {
     body.servicePeriodMonth = earliestDuePeriod;
@@ -245,6 +262,13 @@ function applyZeroTaxCells(
   cells.nonDeductibleTax = makeCell(origin, review, reasons);
 }
 
+function boundedTaxLines(taxSrc: ResolvedTaxSource) {
+  if (taxSrc.rawLines.length > 4 && taxSrc.taxTotalOriginal !== null) {
+    return [{ label: null, ratePercent: null, amountOriginal: taxSrc.taxTotalOriginal.toFixed() }];
+  }
+  return taxSrc.rawLines;
+}
+
 function applyTaxCells(
   input: BuildInvoicePrefillInput,
   taxSrc: ResolvedTaxSource,
@@ -253,7 +277,7 @@ function applyTaxCells(
   body: Record<string, unknown>,
   cells: Record<PrefillField, PrefillCell>,
 ): PrefillTax[] {
-  const rawTaxes: RawTaxLineInput[] = taxSrc.rawLines.slice(0, 4).map((t) => ({
+  const rawTaxes: RawTaxLineInput[] = boundedTaxLines(taxSrc).map((t) => ({
     ...t,
     amountVnd:
       isForeign && exchange
@@ -310,7 +334,7 @@ function resolveAmountsAndTaxes(
     cells.exchange = makeCell('NONE', 'CHECK', ['EXCHANGE_RATE_MISSING']);
     cells.deductibleTax = makeCell('NONE', 'CHECK', ['EXCHANGE_RATE_MISSING']);
     cells.nonDeductibleTax = makeCell('NONE', 'CHECK', ['EXCHANGE_RATE_MISSING']);
-    return { taxes: classifyTaxes(taxSrc.rawLines.map((t) => ({ ...t, amountVnd: null }))), exchange: null };
+    return { taxes: classifyTaxes(boundedTaxLines(taxSrc).map((t) => ({ ...t, amountVnd: null }))), exchange: null };
   }
   const exchange: PrefillExchange | null =
     isForeign && input.exchangeRate

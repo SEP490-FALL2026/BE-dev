@@ -88,13 +88,14 @@ export function periodOf(value: string): string | null {
   return month && named ? monthOnly(named[2], month) : null;
 }
 
-const PARTIAL_ISO_RANGE_RE = /(\d{4}-\d{2}-\d{2})\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{4}-\d{2}-\d{2})/iu;
+const PARTIAL_ISO_RANGE_RE =
+  /(?<![\d/.-])(\d{4}-\d{2}-\d{2})\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{4}-\d{2}-\d{2})(?![/.-]?\d)/iu;
 const PARTIAL_SLASH_RANGE_RE =
-  /(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?/iu;
+  /(?<![\d/.-])(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?(?![/.-]?\d)/iu;
 const PARTIAL_DOT_RANGE_RE =
-  /(\d{1,2})\.(\d{1,2})\.(\d{4})\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{1,2})\.(\d{1,2})\.(\d{4})/iu;
+  /(?<![\d/.-])(\d{1,2})\.(\d{1,2})\.(\d{4})\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{1,2})\.(\d{1,2})\.(\d{4})(?![/.-]?\d)/iu;
 const PARTIAL_MON_RANGE_RE =
-  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?\s*(?:[-–—]|\.\.|to)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?/iu;
+  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?\s*(?:[-–—]|\.\.|to)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:,?\s*(\d{4}))?(?![,.\s/-]?\d)/iu;
 
 function inclusiveDaysBetween(startIso: string | null, endIso: string | null): number | null {
   if (!startIso || !endIso || endIso < startIso) return null;

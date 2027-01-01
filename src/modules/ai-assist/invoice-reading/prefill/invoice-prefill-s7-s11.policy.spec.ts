@@ -158,6 +158,27 @@ describe('S7 double-counted tax deduplication (VD-S7a..l)', () => {
     expect(p.body.nonDeductibleTax).toEqual({ amount: '30000' });
     expect(p.cells.nonDeductibleTax.reasons).toContain('TAX_MISMATCH');
   });
+
+  it('VD-S7m collapses >4 tax lines into one line equal to taxTotalOriginal for both two-source and single-source invoices', () => {
+    const fiveLineTax = taxReading({
+      taxLines: Array.from({ length: 3 }, () => ({ label: 'VAT 10%', amount: '10000' })),
+      lines: Array.from({ length: 5 }, () => ({ desc: 'VAT 10%', amount: '10000' })),
+      taxTotal: '50000',
+      total: '550000',
+    });
+    expect(fiveLineTax.body.nonDeductibleTax).toEqual({ amount: '50000' });
+    expect(fiveLineTax.cells.nonDeductibleTax.reasons).not.toContain('TAX_MISMATCH');
+    expect(fiveLineTax.taxes).toHaveLength(1);
+
+    const sixTableTax = taxReading({
+      taxLines: Array.from({ length: 6 }, () => ({ label: 'VAT', amount: '10000' })),
+      lines: [],
+      subtotal: '600000',
+      total: '660000',
+    });
+    expect(sixTableTax.body.nonDeductibleTax).toEqual({ amount: '60000' });
+    expect(sixTableTax.taxes).toHaveLength(1);
+  });
 });
 
 describe('S11 mid-period seat purchase lines (VD-S11a..h)', () => {
@@ -325,5 +346,24 @@ describe('S11 mid-period seat purchase lines (VD-S11a..h)', () => {
     expect(p.lines.map((l) => l.kind)).toEqual(['PRORATION', 'PLAN']);
     expect(p.body.quantity).toBe(2);
     expect(p.body.unitPriceOriginal).toEqual({ amount: '100000', currency: 'VND' });
+  });
+
+  it('VD-S11i uses shared PRORATION month (READ, CHECK) over earliestDuePeriod and ignores 2-digit year ranges', () => {
+    expect(isPartialPeriodText('1/1/27 – 1/31/27')).toBe(false);
+    expect(isPartialPeriodText('03/01/26 – 02/02/26')).toBe(false);
+
+    const mapped = mkParsed('VND\nFigma Pro 2 100.000 100.000 01/01/2027 – 15/01/2027', [
+      { desc: 'Figma Pro', qty: '2', unit: '100.000', amt: '100.000', period: '01/01/2027 – 15/01/2027' },
+    ]);
+    const p = buildInvoicePrefill({
+      result: mapped,
+      textSource: 'PDF_TEXT',
+      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000001' },
+      earliestDuePeriod: '2026-12',
+      cardFeeBp: 0,
+    });
+    expect(p.lines.map((l) => l.kind)).toEqual(['PRORATION']);
+    expect(p.body.servicePeriodMonth).toBe('2027-01');
+    expect(p.cells.servicePeriodMonth).toMatchObject({ origin: 'READ', review: 'CHECK' });
   });
 });
