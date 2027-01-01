@@ -20,8 +20,10 @@ import { toDetail, toSummary } from './purchase-invoice.mapper';
 import { PurchaseInvoiceRepo, type PurchaseInvoiceRow, type PurchaseInvoiceScope } from './purchase-invoice.repo';
 
 /**
- * Reads of purchase invoices (`PI-1`). Finance reads every one; the IT Admin reads what they submitted, the invoices of the subscriptions and lots they answer for now (`QĐ-118f`) and the invoices of the requests of the
- * departments they work (`D8`): a filter that names nothing of theirs is an empty page and an id that is not theirs is not found.
+ * Reads of purchase invoices (`PI-1`). Finance reads every one; the IT Admin reads what they submitted, the invoices of
+ * the subscriptions and lots they answer for now (`QĐ-118f`), the invoices of the requests of the departments they work
+ * (`D8`), and the invoices of license lots bought for requests of those departments (`D01-12`): a filter that names
+ * nothing of theirs is an empty page and an id that is not theirs is not found.
  */
 @Injectable()
 export class PurchaseInvoiceQueryService {
@@ -163,15 +165,27 @@ export class PurchaseInvoiceQueryService {
     const departmentIds = await this.organizationReads.getItAdminScope(actor.employeeId, (ids) =>
       this.identity.findUsableItAdminEmployeeIds(ids),
     );
-    const departmentRequestIds = await this.invoices.requestIdsInDepartments(departmentIds);
+    const requestLicenseLotIds = await this.requestLotIdsInDepartments(departmentIds);
 
     return {
       kind: 'IT_ADMIN',
       employeeId: actor.employeeId,
       subscriptionIds: await this.subscriptions.getResponsibleSubscriptionIds(actor.employeeId),
       licenseLotIds: await this.lots.getResponsibleLotIds(actor.employeeId),
-      requestLicenseLotIds: await this.lots.getLotIdsForRequests(departmentRequestIds),
+      requestLicenseLotIds,
       departmentIds,
     };
+  }
+
+  private async requestLotIdsInDepartments(departmentIds: readonly string[]): Promise<string[]> {
+    if (departmentIds.length === 0) return [];
+    const requestLots = await this.lots.getRequestPurposeLots();
+    if (requestLots.length === 0) return [];
+    const allowedRequestIds = await this.invoices.filterRequestIdsInDepartments(
+      requestLots.map((lot) => lot.requestId),
+      departmentIds,
+    );
+
+    return requestLots.filter((lot) => allowedRequestIds.has(lot.requestId)).map((lot) => lot.id);
   }
 }

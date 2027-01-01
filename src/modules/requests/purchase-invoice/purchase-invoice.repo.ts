@@ -88,9 +88,10 @@ export interface PurchaseInvoiceFilter {
 }
 
 /**
- * Whom a list is for: Finance reads every invoice; the IT Admin reads their own submissions, the ones of the requests they work (D8), and the
- * ones of the subscription and of the lots not bought for a request they answer for now (QĐ-118f: the one who answers reads, and submits again, what
- * another submitted).
+ * Whom a list is for: Finance reads every purchase invoice; the IT Admin reads their own submissions, the ones of the
+ * requests they work (D8), the ones of the subscription and of the lots not bought for a request they answer for now
+ * (QĐ-118f: the one who answers reads, and submits again, what another submitted), and the ones of the license lots
+ * bought specifically for requests of the org units they work (`D01-12`).
  */
 export type PurchaseInvoiceScope =
   | { kind: 'ALL' }
@@ -121,15 +122,19 @@ const scopeWhere = (scope: PurchaseInvoiceScope): Prisma.PurchaseInvoiceWhereInp
 export class PurchaseInvoiceRepo {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Request ids under these org units, for scoping request-linked lot purchase_invoices (`D01-12`). */
-  async requestIdsInDepartments(departmentIds: readonly string[], tx?: DbTx): Promise<string[]> {
-    if (departmentIds.length === 0) return [];
+  /** Filters candidate request ids to those belonging to these org units, for request-lot purchase_invoices (`D01-12`). */
+  async filterRequestIdsInDepartments(
+    requestIds: readonly string[],
+    departmentIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<Set<string>> {
+    if (requestIds.length === 0 || departmentIds.length === 0) return new Set();
     const rows = await (tx ?? this.prisma).accessRequest.findMany({
-      where: { departmentId: { in: [...departmentIds] } },
+      where: { id: { in: [...requestIds] }, departmentId: { in: [...departmentIds] } },
       select: { id: true },
     });
 
-    return rows.map((row) => row.id);
+    return new Set(rows.map((row) => row.id));
   }
 
   async requestFacts(requestId: string, tx?: DbTx): Promise<RequestPurchaseFacts | null> {

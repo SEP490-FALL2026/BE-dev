@@ -296,6 +296,19 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
         role: 'IT_ADMIN',
         admin: h.admin,
       });
+      const itSub = await createActivatedAccount(h.ctx, h.seed, {
+        code: 'NV-S16I-SUB',
+        email: 'it-s16i-sub@acme.vn',
+        role: 'IT_ADMIN',
+        admin: h.admin,
+      });
+      counter += 1;
+      const otherUnit = await h.departmentWithHead(`P-S16I-OTH${counter}`);
+      await h.setItAdminInCharge(otherUnit.department, { employeeId: itOther.employeeId, account: itOther });
+      await h.budgetFor(otherUnit, { total: 100 * M });
+      const otherRequestId = await h.waitingForApprover(otherUnit, plan4, { amount: 10 * M });
+      await h.decideSpend(otherRequestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+
       await h.setItAdminInCharge(unit.department, { employeeId: itHa.employeeId, account: itHa });
       await h.budgetFor(unit, { total: 100 * M });
       const requestId = await h.waitingForApprover(unit, plan4, { amount: 10 * M });
@@ -324,6 +337,22 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
       expect(await notices(lotInv.id, it2.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(1);
       expect(await readable(lotInv.id, it2, 200)).toBe(true);
       expect(await readable(lotInv.id, itOther, 404)).toBe(false);
+      // Substitute IT Admin of the request's department can also read the REQUEST lot invoice.
+      const subAppointed = (
+        await request(h.server())
+          .post(`/api/v1/departments/${unit.department.id}/it-substitutes`)
+          .set('Authorization', `Bearer ${h.admin}`)
+          .send({ substituteEmployeeId: itSub.employeeId, reason: 'Cover department during leave' })
+          .expect(201)
+      ).body as { data: { substitute: { id: string } } };
+      try {
+        expect(await readable(lotInv.id, itSub, 200)).toBe(true);
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${subAppointed.data.substitute.id}/end`)
+          .set('Authorization', `Bearer ${h.admin}`)
+          .expect(201);
+      }
       // requireToResubmit is unchanged: only original submitter may resubmit; replacement submits a new invoice instead.
       expect(codeOf(await resend(lotInv.id, 'S16I-LOT', it2))).toBe('PURCHASE_INVOICE.NOT_FOUND');
     });

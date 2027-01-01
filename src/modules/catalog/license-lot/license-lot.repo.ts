@@ -76,16 +76,15 @@ export class LicenseLotRepo {
     return rows.map((row) => row.id);
   }
 
-  /** The ids of lots bought specifically for any of the given requests (`D01-12`). */
-  async idsForRequests(requestIds: readonly string[], tx?: DbTx): Promise<string[]> {
-    if (requestIds.length === 0) return [];
+  /** All lots bought specifically for a request (`purpose = 'REQUEST'`), for request-department scoping (`D01-12`). */
+  async requestPurposeLotRefs(tx?: DbTx): Promise<Array<{ id: string; requestId: string }>> {
     const rows = await (tx ?? this.prisma).licenseLot.findMany({
-      where: { purpose: 'REQUEST', requestId: { in: [...requestIds] } },
-      select: { id: true },
+      where: { purpose: 'REQUEST', requestId: { not: null } },
+      select: { id: true, requestId: true },
       orderBy: { id: 'asc' },
     });
 
-    return rows.map((row) => row.id);
+    return rows.flatMap((row) => (row.requestId ? [{ id: row.id, requestId: row.requestId }] : []));
   }
 
   /** The lots with these ids in one read; an id that does not exist is absent. */

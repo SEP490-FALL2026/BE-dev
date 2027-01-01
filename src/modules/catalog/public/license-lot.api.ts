@@ -54,9 +54,9 @@ export class LicenseLotApi {
     return this.locks.responsibleLotIds(employeeId, tx);
   }
 
-  /** The ids of lots bought specifically for any of the given requests (`D01-12`). */
-  getLotIdsForRequests(requestIds: readonly string[], tx?: DbTx): Promise<string[]> {
-    return this.locks.lotIdsForRequests(requestIds, tx);
+  /** All lots bought specifically for a request (`purpose = 'REQUEST'`), with their linked `requestId` (`D01-12`). */
+  getRequestPurposeLots(tx?: DbTx): Promise<Array<{ id: string; requestId: string }>> {
+    return this.locks.requestPurposeLotRefs(tx);
   }
 
   /** The lot with its plan and application, without a lock; null when it does not exist. */
