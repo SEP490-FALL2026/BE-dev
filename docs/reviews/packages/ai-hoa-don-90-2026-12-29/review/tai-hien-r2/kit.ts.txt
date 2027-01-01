@@ -1,0 +1,10 @@
+process.env.NODE_PATH="D:/FPT/FALL2026/worktrees/rv-ai/node_modules";require("node:module")._initPaths();
+export function kit(W:string){
+const {mapInvoice}=require(W+'invoice-reading/invoice-span.policy');const {buildInvoicePrefill}=require(W+'invoice-reading/prefill/invoice-prefill.policy');
+const T=(t:any)=>t==null?null:{text:t};
+const inv=(src:string,o:any)=>({sourceText:src,pageCount:1,textTruncated:false,header:{vendorInvoiceNumber:T(o.no),issuedOn:null,sellerName:null,currency:T(o.cur),subtotal:T(o.sub),taxTotal:T(o.tax),total:T(o.tot),taxLines:(o.tl??[]).map((t:any)=>({label:T(t[0]),rate:T(t[1]),amount:T(t[2])}))},lines:o.lines.map((l:any)=>({description:T(l[0]),quantity:T(l[1]),unitPrice:T(l[2]),amount:T(l[3]),period:T(l[4])}))});
+const run=(src:string,o:any,loc='en')=>{const m=mapInvoice(inv(src,o),loc,'2026-12-30','PDF_TEXT');const c=m.fields.currency.value;
+ const p=buildInvoicePrefill({result:m,textSource:'PDF_TEXT',target:{kind:'SUBSCRIPTION',subscriptionId:'s'},liveSubscriptionLineIds:[],exchangeRate:c&&c!=='VND'?{currency:c,rate:c==='JPY'?'165':'25000',rateDate:'2026-12-01'}:null,cardFeeBp:0,signConflict:m.signConflict});return {m,p};};
+const S=(f:any)=>f?`${f.value}${f.status==='VERIFIED'?'✔':f.status==='NEEDS_CHECK'?'?'+(f.reason??''):f.status}`:'-';
+const show=({m,p}:any)=>`sub ${S(m.fields.subtotal)} tax ${S(m.fields.taxTotal)} tot ${S(m.fields.total)} | ${m.lines.map((l:any)=>S(l.unitPrice)+' '+S(l.amount)).join(' ; ')} | conf=${!!m.signConflict} chk=${m.checks} | net=${p.body.netAmount?.amount??'-'}(${p.cells.netAmount.review},${p.cells.netAmount.reasons}) tax=${p.body.nonDeductibleTax?.amount??'-'} price=${p.body.unitPriceOriginal?.amount??'-'}`;
+return {run,show,mapInvoice,inv};}

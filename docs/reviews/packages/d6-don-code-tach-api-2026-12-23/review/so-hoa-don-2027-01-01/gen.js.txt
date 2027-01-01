@@ -1,0 +1,46 @@
+const fs=require('fs');const {run,P}=require('./h.js');
+let s=Number(process.argv[2]||1);const N=Number(process.argv[3]||6000);const out=process.argv[4];
+const rnd=()=>{s=(s*1664525+1013904223)>>>0;return s/4294967296};for(let i=0;i<9;i++)rnd();const pick=a=>a[Math.floor(rnd()*a.length)];
+function group(n,sep){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g,sep)}
+function fmt(v,f,dec){v=Math.abs(v);const i=Math.floor(v/100),c=String(v%100).padStart(2,'0');
+ if(f==='en')return group(i,',')+(dec?'.'+c:'');if(f==='vi')return group(i,'.')+(dec?','+c:'');if(f==='sp')return group(i,' ')+(dec?','+c:'');if(f==='plain')return String(i)+(dec?'.'+c:'');}
+const L={en:{no:'Invoice number',cur:'Currency:',sub:'Subtotal',tax:'Tax',total:'Total',disc:'Discount',seller:'From:',bill:'Bill to:'},vi:{no:'Số hóa đơn',cur:'Đơn vị tiền tệ:',sub:'Cộng tiền hàng',tax:'Thuế GTGT',total:'Tổng cộng',disc:'Giảm giá',seller:'Đơn vị bán hàng:',bill:'Người mua:'}};
+function mk(){
+ const lang=pick(['en','en','vi']);const cur=pick(['USD','USD','EUR','VND','JPY']);
+ const f=pick(lang==='en'?['en','en','en','plain','vi','sp']:['vi','vi','vi','sp','en']);
+ const dec=cur==='VND'||cur==='JPY'?rnd()<0.1:rnd()<0.9;const k=cur==='VND'?1e6:1;
+ const l=L[lang];const scen=pick(['plain','discount','discount','negtax','credit','creditplain','refundnowords','converted','parentotal','decor','credline','freeline','credit2']);
+ const style=pick(['paren','paren','paren','dash','dash','trail','CR','parensym']);
+ const sym={USD:'$',EUR:'€',VND:'đ',JPY:'¥'}[cur];const symMode=pick(['none','none','pre','code']);
+ const q=pick([1,5,10,12]);const up=pick([20000,120000,1250,250000,4550])*(k===1?1:100)*(dec?1:1);const up2=dec?up:Math.round(up/100)*100||100;
+ const am=q*up2;let lines=[{d:pick(['Figma Seat','Slack Pro','Zoom Business']),q,u:up2,a:am}];
+ let sign=1;let sub=am;
+ if(['discount','credline'].includes(scen)){const dv=Math.max(100,Math.round(am/4/100)*100);lines.push({d:scen==='discount'?l.disc:'Unused time credit',q:1,u:-dv,a:-dv});sub=am-dv;}
+ if(scen==='freeline'){lines.push({d:'Starter promo',q:1,u:0,a:0});}
+ let tax=Math.round(sub/1000)*100;if(rnd()<0.2)tax=0;if(scen==='negtax')tax=-(Math.round(sub/1000)*100||100);
+ if(['credit','refundnowords','credit2'].includes(scen)){sign=-1}
+ const total=sub+tax;
+ const sg=v=>v*sign;
+ const pr=(v,forceStyle)=>{let t=fmt(v,f,dec);const w=x=>symMode==='pre'?sym+x:symMode==='code'?x+' '+cur:x;
+  if(v<0||forceStyle){const st=forceStyle||style;if(st==='paren')return '('+(symMode==='pre'?sym:'')+t+')'+(symMode==='code'?' '+cur:'');if(st==='parensym')return '('+w(t)+')';if(st==='dash')return '-'+w(t);if(st==='trail')return w(t)+'-';if(st==='CR')return w(t)+' CR';if(st==='decor')return '- '+w(t);}
+  return w(t)};
+ const rows=[];const conv=v=>scen==='converted'?' ('+group(Math.round(Math.abs(v)/100*26000),lang==='en'?',':'.')+' VND)':'';
+ rows.push(scen==='credit'||scen==='creditplain'?(lang==='en'?'CREDIT NOTE':'HÓA ĐƠN ĐIỀU CHỈNH GIẢM'):scen==='credit2'?(lang==='en'?'REFUND':'HOÀN TIỀN'):(lang==='en'?'INVOICE':'HÓA ĐƠN'));
+ const no='INV-'+(100+Math.floor(rnd()*900));rows.push(l.no+' '+no);const sellers=['Figma, Inc.','Acme Corp'];rows.push(l.seller+' '+sellers[0]);rows.push(l.bill+' '+sellers[1]);
+ if(rnd()<0.85)rows.push(l.cur+' '+cur);if(rnd()<0.2)rows.push('-----------------');if(rnd()<0.15)rows.push('| - | - |');
+ for(const x of lines)rows.push([x.d,x.q,pr(sg(x.u))+conv(x.u),pr(sg(x.a))+conv(x.a)].join(pick([' ',' | '])));
+ rows.push(l.sub+' '+pr(sg(sub))+conv(sub));rows.push(l.tax+' '+pr(sg(tax))+conv(tax));
+ rows.push(l.total+' '+(scen==='parentotal'?pr(total,pick(['paren','dash','parensym'])):scen==='decor'?pr(total,'decor'):pr(sg(total)))+conv(total));
+ const src=rows.join('\n');
+ // AI answer
+ const ai=(mode)=>{const tx=(v)=>{const t=fmt(v,f,dec);if(v<0&&mode.signed){if(style.startsWith('paren'))return '('+t+')';return '-'+t}return t};
+  const h={no,cur,sub:tx(sg(sub)),tax:tx(sg(tax)),total:tx(sg(total)),seller:mode.seller};
+  let ls=lines.map(x=>[x.d,String(x.q),tx(sg(x.u)),tx(sg(x.a))]);
+  if(mode.drop)h[mode.drop]=null;if(mode.dropLine&&ls.length>1)ls=ls.slice(0,-1);if(mode.noLines)ls=[];if(mode.swap)h.total=h.sub;if(mode.noNo)h.no=null;if(mode.nullPrice)ls.forEach(z=>z[2]=null);
+  return P(src,h,ls)};
+ const modeOf=()=>({signed:rnd()<0.4,seller:pick([sellers[0],sellers[0],null,'Nobody Ltd',sellers[1]]),drop:rnd()<0.2?pick(['sub','tax','total']):null,dropLine:rnd()<0.1,noLines:rnd()<0.05,swap:rnd()<0.05,noNo:rnd()<0.1,nullPrice:rnd()<0.07});
+ const m1=modeOf();const same=rnd()<0.45;const m2=same?m1:modeOf();
+ return{meta:{lang,cur,f,dec,scen,style,symMode,same,m1,m2},truth:{sub:sg(sub)/100,tax:sg(tax)/100,total:sg(total)/100,no,u:up2/100,q},src,a:ai(m1),b:ai(m2)};
+}
+(async()=>{const res=[];for(let i=0;i<N;i++){const c=mk();const r=await run(c.a,c.b);res.push({i,meta:c.meta,truth:c.truth,src:c.src,a:c.a,b:c.b,r});}
+fs.writeFileSync(out,res.map(x=>JSON.stringify(x)).join('\n'));console.log('done',N);})().catch(e=>{console.error(e);process.exit(1)});

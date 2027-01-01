@@ -353,4 +353,30 @@ describe('ceiling-span.policy (SPEC 1.5 C-37)', () => {
     }
     expect(documentNumberSpans('Ngày 1/2/2027')).toEqual([]);
   });
+
+  it('VD-C4a keeps signedOn reference-prefix check median under 500ms on repeated "so " and dates', () => {
+    const sourceText = `${'so '.repeat(2_000)}${'1/1/2027 '.repeat(660)}`.slice(0, 12_000);
+    const times: number[] = [];
+    for (let i = 0; i < 5; i += 1) {
+      const start = performance.now();
+      verifyCeilingSpans({ year: null, ceilingAmount: null, signedOn: { text: '1/1/2027' } }, sourceText);
+      times.push(performance.now() - start);
+    }
+    times.sort((a, b) => a - b);
+    expect(times[2]).toBeLessThan(500);
+  }, 60_000);
+
+  it('VD-C4b keeps ceilingAmount window expansion median under 200ms on 2,400 repeated "1 tỷ "', () => {
+    const sourceText = '1 tỷ '.repeat(2_400);
+    const times: number[] = [];
+    let lastResult: ReturnType<typeof verifyCeilingSpans> | undefined;
+    for (let i = 0; i < 5; i += 1) {
+      const start = performance.now();
+      lastResult = verifyCeilingSpans({ year: null, ceilingAmount: { text: '1' }, signedOn: null }, sourceText);
+      times.push(performance.now() - start);
+    }
+    times.sort((a, b) => a - b);
+    expect(times[2]).toBeLessThan(200);
+    expect(lastResult?.ceilingAmountMinor).toEqual({ value: null, status: 'NEEDS_CHECK' });
+  }, 60_000);
 });

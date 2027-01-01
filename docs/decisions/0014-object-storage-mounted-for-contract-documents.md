@@ -2,7 +2,11 @@
 
 ## Trạng thái
 
-**Proposed** — 20/10/2026, do người phụ trách G3/G4 (AI theo giao việc Owner) đề xuất khi làm
+**Accepted — Owner chấp nhận ngày 31/12/2026** (`D31-47`). Đây là chấp nhận quyết định thiết kế đang chạy trong mã, không thay cho review hay nghiệm thu.
+
+**Đã đổi so với bản gốc:** kho đối tượng nay do bốn module của API mount (`catalog`, `budgets`, `identity-access`, `organization`), không chỉ cho tệp hợp đồng. Vẫn chỉ API mount, worker không mount. Câu _`QueueInfrastructureModule` không đồ thị nào mount_ đã bị [ADR-0020](0020-redis-bullmq-outbox-relay-and-rate-limit.md) thay: worker mount khi chạy BullMQ.
+
+Lịch sử: Proposed — 20/10/2026, do người phụ trách G3/G4 (AI theo giao việc Owner) đề xuất khi làm
 [`g3-contract-documents`](../workspace/items/g3-contract-documents/spec.md). Chờ Owner review; Proposed chưa phải Accepted.
 
 ## Bối cảnh

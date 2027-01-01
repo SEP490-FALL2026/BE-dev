@@ -1,0 +1,252 @@
+/* eslint-disable */
+// @ts-nocheck
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { emptyInvoice } from '../../../src/modules/ai-assist/invoice-reading/invoice-span.policy';
+import { sellerNameField } from '../../../src/modules/ai-assist/invoice-reading/seller-name/invoice-seller-name.policy';
+import type {
+  PurchaseInvoiceDetailWire,
+  PurchaseInvoicePreviewWire,
+} from '../../../src/modules/requests/purchase-invoice/purchase-invoice.dto';
+import { declareApplication, declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
+import { insertPendingEvidence } from '../../support/evidence-file';
+import { InvoiceHarness } from '../../support/invoice-harness';
+import { putOperatingParameter } from '../../support/operating-parameter-http';
+import { dayOfTestYear, pretendBusinessToday } from '../../support/pretend-today';
+import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
+
+const h = new InvoiceHarness();
+
+describe('purchase invoice seller name warning (integration; SPEC H2)', () => {
+  let seq = 0;
+
+  beforeAll(async () => {
+    await h.start();
+    await h.withApprover();
+    pretendBusinessToday(h.ctx.app, dayOfTestYear('12-15'));
+    await putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, 'AI_ENABLED', 'ON').expect(200);
+    await putOperatingParameter(
+      h.server(),
+      { Authorization: 'Bearer ' + h.admin },
+      'AI_FINANCE_RECONCILIATION_ENABLED',
+      'ON',
+    ).expect(200);
+    await putOperatingParameter(
+      h.server(),
+      { Authorization: 'Bearer ' + h.admin },
+      'AI_PROVIDER_MODE',
+      'SIMULATED',
+    ).expect(200);
+  }, 240000);
+
+  afterEach(async () => {
+    await putOperatingParameter(
+      h.server(),
+      { Authorization: 'Bearer ' + h.admin },
+      'AI_FINANCE_RECONCILIATION_ENABLED',
+      'ON',
+    ).expect(200);
+  });
+
+  afterAll(async () => {
+    jest.restoreAllMocks();
+    await h.stop();
+  });
+
+  const nextNum = (prefix: string) => `${prefix}-${(seq += 1)}-${randomUUID().slice(0, 6)}`;
+  const month = dayOfTestYear('06-01').slice(0, 7);
+  const issuedOn = dayOfTestYear('06-05');
+
+  const docId = (appUserId = h.it1.appUserId) =>
+    insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId,
+      purpose: 'PURCHASE_DOCUMENT',
+    });
+
+  async function seedReading(
+    documentId: string,
+    opts: {
+      sellerName?: ReturnType<typeof sellerNameField>;
+      omitSellerName?: boolean;
+      textSource?: 'PDF_TEXT' | 'OCR';
+      quantity?: string;
+    },
+  ) {
+    const base = emptyInvoice();
+    if (opts.quantity) base.fields.quantity = { status: 'VERIFIED', value: opts.quantity };
+    if (!opts.omitSellerName && opts.sellerName !== undefined) {
+      base.fields.sellerName = opts.sellerName;
+    }
+    const stored = {
+      ...base,
+      textSource: opts.textSource ?? 'PDF_TEXT',
+    };
+    await h.ctx.sql.query(
+      `INSERT INTO purchase_invoice_readings (id, organization_id, document_id, requested_by_app_user_id, kind, provider_mode, status, fields, finished_at)
+       VALUES ($1, $2, $3, $4, 'SUBSCRIPTION', 'MODEL', 'COMPLETED', $5::jsonb, now())`,
+      [randomUUID(), h.seed.organizationId, documentId, h.it1.appUserId, JSON.stringify(stored)],
+    );
+  }
+
+  async function createVendorSub(vendorName: string) {
+    const appId = await declareApplication(h.ctx, h.it1.accessToken, {
+      name: nextNum('H2App'),
+      kind: 'SAAS',
+      vendorName,
+      dataSensitivity: 'LOW',
+      communication: { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false },
+    });
+    const planId = await declarePlan(h.ctx, h.it1.accessToken, {
+      applicationId: appId,
+      name: 'Standard',
+      provisioningType: 'K2',
+      pricingModel: 'PER_SEAT',
+      controlLevel: 'FULL',
+    });
+    const subscriptionId = await declareSubscription(h.ctx, h.it1.accessToken, {
+      kind: 'TERM',
+      billingCycle: 'MONTHLY',
+      commitmentTermMonths: 1,
+      startDate: dayOfTestYear('01-01'),
+      endDate: dayOfTestYear('12-31'),
+      lines: [{ planId, monthlyUnitPrice: { amount: '500000', currency: 'VND' }, quantity: 2 }],
+    });
+    const { rows } = await h.ctx.sql.query<{ vendor_id: string }>(
+      `SELECT vendor_id::text FROM applications WHERE id = $1::uuid`,
+      [appId],
+    );
+    return { subscriptionId, vendorId: rows[0].vendor_id };
+  }
+
+  const formBody = (subscriptionId: string, over: Record<string, unknown> = {}) => ({
+    subscriptionId,
+    vendorInvoiceNumber: nextNum('INV-H2'),
+    issuedOn,
+    servicePeriodMonth: month,
+    quantity: 2,
+    unitPriceOriginal: { amount: '500000', currency: 'VND' },
+    netAmount: { amount: '1000000' },
+    paymentSource: 'COMPANY_CARD',
+    ...over,
+  });
+
+  const api = (method: 'post' | 'get', suffix: string, account: any) =>
+    (request(h.server()) as any)[method](`/api/v1/purchase-invoices${suffix}`).set(h.as(account));
+  const seller = (text: string) => sellerNameField({ text }, `Seller: ${text}`, 'PDF_TEXT');
+  const casesOf = async (id: string) =>
+    (await h.ctx.sql.query(`SELECT id FROM invoice_discrepancy_cases WHERE purchase_invoice_id = $1::uuid`, [id])).rows.length;
+
+  it('P1 resubmission recomputes both ways; returned invoice keeps its own', async () => {
+    const vendor = nextNum('Canva');
+    const { subscriptionId } = await createVendorSub(vendor);
+    const f1 = await docId();
+    await seedReading(f1, { sellerName: seller('Figma, Inc.') });
+    const first = h.dataOf<any>(await api('post', '/subscription', h.it1).send(formBody(subscriptionId, { documentIds: [f1] })).expect(201));
+    expect(first.flags).toEqual(['SELLER_NAME_DIFFERS']);
+    expect(first.matchResult).toBe('MATCHED');
+    await api('post', `/${first.id}/return`, h.finance).send({ reason: 'Sai hoa don roi' }).expect(201);
+    const f2 = await docId();
+    await seedReading(f2, { sellerName: seller(vendor + ' Pty Ltd') });
+    const { subscriptionId: _s, ...rest } = formBody(subscriptionId, { documentIds: [f2] }) as any;
+    const second = h.dataOf<any>(await api('post', `/${first.id}/resubmission`, h.it1).send(rest).expect(201));
+    console.log('P1 resubmit', second.flags, second.sellerName);
+    expect(second.flags).toEqual([]);
+    expect(second.sellerName).toBe(vendor + ' Pty Ltd');
+    await api('post', `/${second.id}/return`, h.finance).send({ reason: 'Sai hoa don roi' }).expect(201);
+    const f3 = await docId();
+    await seedReading(f3, { sellerName: seller('FPT Software') });
+    const third = h.dataOf<any>(await api('post', `/${second.id}/resubmission`, h.it1).send({ ...rest, vendorInvoiceNumber: nextNum('R'), documentIds: [f3] }).expect(201));
+    expect(third.flags).toEqual(['SELLER_NAME_DIFFERS']);
+    const old = h.dataOf<any>(await api('get', `/${first.id}`, h.finance).expect(200));
+    expect(old.sellerName).toBe('Figma, Inc.');
+    const signed = await signPurchaseInvoice(h, third.id, h.finance);
+    expect(signed.status).toBe(201);
+    expect(await casesOf(third.id)).toBe(0);
+    const list = h.dataOf<any>(await api('get', '', h.finance).query({ pageSize: 100 }).expect(200));
+    expect(list.items.find((i: any) => i.id === third.id).flags).toEqual(['SELLER_NAME_DIFFERS']);
+  });
+
+  it('P2 client cannot send sellerName or flags', async () => {
+    const { subscriptionId } = await createVendorSub(nextNum('Canva'));
+    const f = await docId();
+    for (const extra of [{ sellerName: 'Canva' }, { flags: [] }])
+      for (const path of ['/subscription/preview', '/subscription'])
+        await api('post', path, h.it1).send(formBody(subscriptionId, { documentIds: [f], ...extra })).expect(422);
+  });
+
+  it('P3 four stored flags: detail, reconciliation, real signature, snapshot', async () => {
+    const { subscriptionId } = await createVendorSub(nextNum('Canva'));
+    const f = await docId();
+    await seedReading(f, { sellerName: seller('Figma, Inc.') });
+    const inv = h.dataOf<any>(await api('post', '/subscription', h.it1).send(formBody(subscriptionId, { documentIds: [f] })).expect(201));
+    await h.ctx.sql.query('ALTER TABLE purchase_invoices DISABLE TRIGGER USER');
+    await h.ctx.sql.query(`UPDATE purchase_invoices SET flags = ARRAY['OVER_APPROVED','OUTSIDE_TERM','NO_EXPECTED_AMOUNT','SELLER_NAME_DIFFERS'] WHERE id = $1::uuid`, [inv.id]);
+    await h.ctx.sql.query('ALTER TABLE purchase_invoices ENABLE TRIGGER USER');
+    expect(h.dataOf<any>(await api('get', `/${inv.id}`, h.finance).expect(200)).flags).toHaveLength(4);
+    expect(h.dataOf<any>(await api('get', `/${inv.id}/reconciliation`, h.finance).expect(200)).reconciliation.flags).toHaveLength(4);
+    const signed = await signPurchaseInvoice(h, inv.id, h.finance);
+    expect(signed.status).toBe(201);
+    const { rows } = await h.ctx.sql.query<any>('SELECT reconciliation_snapshot s FROM purchase_invoices WHERE id = $1::uuid', [inv.id]);
+    expect(rows[0].s.flags).toHaveLength(4);
+    expect(await casesOf(inv.id)).toBe(0);
+  });
+
+  it('P4 files on preview: duplicate, empty, already attached, wrong purpose', async () => {
+    const { subscriptionId } = await createVendorSub(nextNum('Canva'));
+    const f = await docId();
+    await seedReading(f, { sellerName: seller('Figma, Inc.') });
+    const pv = (documentIds: string[], st: number) => api('post', '/subscription/preview', h.it1).send(formBody(subscriptionId, { documentIds })).expect(st);
+    expect(((await pv([f, f], 422)).body as any).error.details.reason).toBe('DUPLICATE');
+    expect(h.dataOf<any>(await pv([], 200)).sellerName).toBeNull();
+    await api('post', '/subscription', h.it1).send(formBody(subscriptionId, { documentIds: [f] })).expect(201);
+    expect(((await pv([f], 422)).body as any).error.details.reason).toBe('ALREADY_ATTACHED');
+    expect(((await pv([randomUUID()], 422)).body as any).error.details.reason).toBe('NOT_FOUND');
+    const { rows } = await h.ctx.sql.query<any>(`SELECT count(*)::int n FROM document_attachments WHERE id = $1::uuid AND status = 'READY'`, [f]);
+    expect(rows[0].n).toBe(1);
+  });
+
+  it('P5 license lot and seat purchase and request routes carry the flag alike', async () => {
+    const { subscriptionId } = await createVendorSub(nextNum('Canva'));
+    const { rows: line } = await h.ctx.sql.query<any>(`SELECT id, plan_id FROM subscription_lines WHERE subscription_id = $1::uuid`, [subscriptionId]);
+    const sp = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO seat_purchases (id, organization_id, subscription_line_id, code, kind, purchased_on, quantity, invoice_obligation, invoice_due_on, recorded_by_employee_id)
+       VALUES ($1,$2,$3,'MUA-009991','TOP_UP',$4::date,2,'WORKING_DAYS',$4::date+9,$5)`,
+      [sp, h.seed.organizationId, line[0].id, dayOfTestYear('06-01'), h.it1.employeeId]);
+    const k4 = await h.plan('K4');
+    const lot = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO license_lots (id, organization_id, plan_id, purchased_on, license_count, unit_price_minor, purpose, responsible_it_admin_employee_id)
+       VALUES ($1,$2,$3,$4::date,2,500000,'STOCK',$5)`, [lot, h.seed.organizationId, k4, dayOfTestYear('06-01'), h.it1.employeeId]);
+    for (const [path, link] of [['/seat-purchase', { subscriptionId, seatPurchaseId: sp }], ['/license-lot', { licenseLotId: lot }]] as const) {
+      const f = await docId();
+      await seedReading(f, { sellerName: seller('Zzz Reseller Global') });
+      const { subscriptionId: _x, ...form } = formBody(subscriptionId) as any;
+      const body = { ...form, ...link, documentIds: [f] };
+      const p = await api('post', path + '/preview', h.it1).send(body);
+      console.log('P5', path, p.status, JSON.stringify(p.body).slice(0, 400));
+      expect(p.status).toBe(200);
+      const s = await api('post', path, h.it1).send(body).expect(201);
+      expect(h.dataOf<any>(p).flags).toContain('SELLER_NAME_DIFFERS');
+      expect(h.dataOf<any>(s).flags).toEqual(h.dataOf<any>(p).flags);
+      expect(h.dataOf<any>(s).sellerName).toBe('Zzz Reseller Global');
+      const signed = await signPurchaseInvoice(h, h.dataOf<any>(s).id, h.finance);
+      expect(signed.status).toBe(201);
+    }
+  });
+
+  it('P6 AI_ENABLED OFF, simulated reading in MODEL mode, foreign file on submit', async () => {
+    const { subscriptionId } = await createVendorSub(nextNum('Canva'));
+    const f = await docId(h.finance.appUserId);
+    await seedReading(f, { sellerName: seller('Secret Reseller') });
+    const r = await api('post', '/subscription', h.it1).send(formBody(subscriptionId, { documentIds: [f] })).expect(422);
+    expect(r.text).not.toContain('Secret');
+    const own = await docId();
+    await seedReading(own, { sellerName: seller('Figma') });
+    await putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, 'AI_ENABLED', 'OFF').expect(200);
+    const off = h.dataOf<any>(await api('post', '/subscription/preview', h.it1).send(formBody(subscriptionId, { documentIds: [own] })).expect(200));
+    await putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, 'AI_ENABLED', 'ON').expect(200);
+    expect(off.sellerName).toBeNull();
+  });
+});

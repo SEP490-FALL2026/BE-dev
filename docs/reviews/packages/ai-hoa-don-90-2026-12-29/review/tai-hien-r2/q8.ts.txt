@@ -1,0 +1,9 @@
+export {};
+const {kit}=require('./kit');const P='D:/FPT/FALL2026/.dev/docs/review-d6-sua-r2-2026-12-31/ai/';const N=kit(P+'new/src/modules/ai-assist/'),O=kit(P+'old/src/modules/ai-assist/');
+const go=(n:string,src:string,o:any,loc:string)=>{const a=N.show(N.run(src,o,loc)),b=O.show(O.run(src,o,loc));console.log(`# ${n} ${a===b?'[GIONG]':'[KHAC]'}\n   moi: ${a}${a===b?'':'\n   cu : '+b}`);};
+const L=(h:string,t:string)=>`${h}\nMô tả SL Đơn giá Thành tiền (JPY)\nZentrix Pro 1 5000 5000\nQuy đổi (850.000) (850.000)\nCộng tiền hàng 5000\nQuy đổi (850.000)\n${t}\nTổng cộng 5000\nQuy đổi (850.000)`;
+go('SL 1, thue 0, tien VND',L('Quy đổi ra VND','Thuế 0'),{cur:'VND',sub:'850.000',tax:'0',tot:'850.000',lines:[['Zentrix Pro','1','850.000','850.000']]},'vi');
+go('Hoan that SL 1, thue 0','HÓA ĐƠN ĐIỀU CHỈNH GIẢM\nĐơn vị tiền: VND\nPhí tư vấn 1 (850.000) (850.000)\nCộng tiền hàng (850.000)\nThuế GTGT 0\nTổng cộng (850.000)',{cur:'VND',sub:'850.000',tax:'0',tot:'850.000',lines:[['Phí tư vấn','1','850.000','850.000']]},'vi');
+go('o gach dai trong bang khong vach: "Figma Pro 2 – 30.00 60.00"','INVOICE\nCurrency: USD\nItem Qty Disc Price Amount\nFigma Pro 2 – 30.00 60.00\nSubtotal 60.00\nTax 6.00\nTotal 66.00',{cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Figma Pro','2','30.00','60.00']]},'en');
+go('hoan tien n xuong dong dong','HÓA ĐƠN ĐIỀU CHỈNH GIẢM\nĐơn vị tiền: VND\nPhí 1 (3.000.000 VND) (3.000.000\nVND)\nCộng (3.000.000 VND)\nThuế (300.000 VND)\nTổng (3.300.000\nVND)',{cur:'VND',sub:'3.000.000',tax:'300.000',tot:'3.300.000',lines:[['Phí','1','3.000.000','3.000.000']]},'vi');
+go('credit note EN, chi TONG xuong dong (66.00\\nUSD)','CREDIT NOTE\nCurrency: USD\nFigma Pro 2 (30.00 USD) (60.00 USD)\nSubtotal (60.00 USD)\nTax (6.00 USD)\nTotal (66.00\nUSD)',{cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Figma Pro','2','30.00','60.00']]},'en');

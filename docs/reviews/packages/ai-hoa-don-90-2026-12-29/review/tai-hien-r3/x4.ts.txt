@@ -1,0 +1,13 @@
+export {};
+const {kit}=require('../../opus/ai/kit');const k=kit((process.env.W??'D:/FPT/FALL2026/worktrees/rv-main')+'/src/modules/ai-assist/');
+const S=(f:any)=>`${f.value}${f.status==='VERIFIED'?'V':'?'}`;const go=(n:string,s:string,o:any)=>{const r=k.run(s,o,'vi');console.log(n,'| tot',S(r.m.fields.total),'sub',S(r.m.fields.subtotal),'net',r.p.body.netAmount?.amount??'-')};
+const h='Đơn vị tiền: VND\n';const G={cur:'VND',sub:'2.500.000',tax:'250.000',tot:'2.750.000',lines:[['Slack Enterprise Grid','2','1.250.000','2.500.000']]};
+const c='\nQuy đổi (1.250.000) (2.500.000)\nCộng (2.500.000)\nThuế GTGT 10% (250.000)\nTổng (2.750.000)';
+go('duong: mo ta ngat, so o dong duoi',h+'Slack Enterprise\nGrid 2 50 100'+c,G);
+go('duong: mo ta ngat, so o dong tren',h+'Slack Enterprise 2 50 100\nGrid'+c,G);
+go('duong: mo ta ngat ba dong, so o giua',h+'Slack\nEnterprise 2 50 100\nGrid'+c,G);
+go('hoan that: mo ta ngat duoi',h+'Slack Enterprise\nGrid 2 (1.250.000) (2.500.000)\nCộng (2.500.000)\nThuế GTGT 10% (250.000)\nTổng (2.750.000)',G);
+go('hoan that: mo ta ngat tren',h+'Slack Enterprise 2 (1.250.000) (2.500.000)\nGrid\nCộng (2.500.000)\nThuế GTGT 10% (250.000)\nTổng (2.750.000)',G);
+go('hoan that: cot thue suat 10 tren dong hang',h+'Slack 2 (1.250.000) (2.500.000) 10 (250.000)\nCộng (2.500.000)\nThuế (250.000)\nTổng (2.750.000)',{...G,tl:[['VAT','10','250.000']],lines:[['Slack','2','1.250.000','2.500.000']]});
+go('hoan that: cot thue 10%',h+'Slack 2 (1.250.000) (2.500.000) 10% (250.000)\nCộng (2.500.000)\nThuế (250.000)\nTổng (2.750.000)',{...G,tl:[['VAT','10%','250.000']],lines:[['Slack','2','1.250.000','2.500.000']]});
+go('duong: gia 10, thue suat 10, SL 1',h+'Slack 1 10 10 10\nQuy đổi (250.000) (250.000)\nCộng (250.000)\nThuế (25.000)\nTổng (275.000)',{cur:'VND',sub:'250.000',tax:'25.000',tot:'275.000',tl:[['VAT','10','25.000']],lines:[['Slack','1','250.000','250.000']]});

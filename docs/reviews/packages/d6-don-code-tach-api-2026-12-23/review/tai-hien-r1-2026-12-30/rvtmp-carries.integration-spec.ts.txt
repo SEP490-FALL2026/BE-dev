@@ -1,0 +1,101 @@
+import request from 'supertest';
+import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
+import { pretendBusinessToday } from '../../support/pretend-today';
+import { yearStartSettlementHarness } from '../../support/year-start-settlement-harness';
+
+const { h, resetRuns, unit, planAt, people, approvedOn, groupApprovedOn, passOn, openGrant, finishGrant, carries } =
+  yearStartSettlementHarness();
+const log = (name: string, value: unknown) => console.log('RVRESULT', name, JSON.stringify(value));
+const money = async (id: string) =>
+  (
+    await h.ctx.sql.query(
+      `SELECT c.year, c.cost_center_id AS cc, c.amount_minor::text AS amount, (c.amount_minor - c.released_minor - c.applied_minor)::text AS held, c.state::text, r.state::text AS request
+         FROM budget_commitments c JOIN access_requests r ON r.id = c.request_id WHERE c.request_id = $1 ORDER BY 1`,
+      [id],
+    )
+  ).rows;
+
+describe('RV lateGrantCarries after 01/01', () => {
+  beforeAll(async () => {
+    await h.start();
+    await h.withApprover();
+  }, 240000);
+  beforeEach(resetRuns);
+  afterEach(() => jest.restoreAllMocks());
+  afterAll(() => h.stop());
+
+  it('P1 single request cancelled by a departure', async () => {
+    const u = await unit();
+    const { plan } = await planAt('K2', 300_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-01`);
+    await passOn();
+    log('P1 before', { ...(await carries(u, id)), money: await money(id) });
+    const day = `${h.next}-01-05`;
+    pretendBusinessToday(h.ctx.app, day);
+    await request(h.server())
+      .post('/api/v1/offboarding-cases')
+      .set('Authorization', `Bearer ${h.admin}`)
+      .send({ employeeId: u.member.employeeId, lastWorkingDay: day, accessBlockMode: 'BLOCK_NOW', groundsNote: 'Nghi viec' })
+      .expect(201);
+    await h.ctx.app.get(BlockAnnouncementService, { strict: false }).announce();
+    pretendBusinessToday(h.ctx.app, `${h.next}-01-06`);
+    const after = await carries(u, id);
+    log('P1 after', { ...after, money: await money(id) });
+    expect(after.extra).toEqual([]);
+  });
+
+  it('P1g one line of a group cancelled by a departure', async () => {
+    const u = await unit();
+    const { plan } = await planAt('K2', 300_000);
+    const group = await people(u, 2);
+    const id = await groupApprovedOn(u, plan, group, `${h.year}-11-01`, 3);
+    await passOn();
+    const day = `${h.next}-01-05`;
+    pretendBusinessToday(h.ctx.app, day);
+    await request(h.server())
+      .post('/api/v1/offboarding-cases')
+      .set('Authorization', `Bearer ${h.admin}`)
+      .send({ employeeId: group[0].employeeId, lastWorkingDay: day, accessBlockMode: 'BLOCK_NOW', groundsNote: 'Nghi viec' })
+      .expect(201);
+    await h.ctx.app.get(BlockAnnouncementService, { strict: false }).announce();
+    const after = await carries(u, id);
+    log('P1g after', { ...after, money: await money(id) });
+    expect(after.extra.map((row) => row.employeeId)).toEqual([group[1].employeeId]);
+  });
+
+  it('P2 holder transferred after the pass', async () => {
+    const u = await unit();
+    const to = await unit();
+    const { subscription, plan } = await planAt('K2', 300_000);
+    const id = await approvedOn(u, plan, 3, `${h.year}-11-01`);
+    const granted = `${h.year}-12-10`;
+    await finishGrant(await openGrant(id, subscription, granted), granted);
+    await passOn();
+    const day = `${h.next}-01-15`;
+    pretendBusinessToday(h.ctx.app, day);
+    await request(h.server())
+      .post('/api/v1/department-transfers')
+      .set('Authorization', `Bearer ${h.admin}`)
+      .send({ employeeId: u.member.employeeId, toDepartmentId: to.department.id, effectiveOn: day, groundsNote: 'Chuyen phong' })
+      .expect(201);
+    pretendBusinessToday(h.ctx.app, `${h.next}-01-16`);
+    const after = await carries(u, id);
+    log('P2 after', { ...after, to: await carries(to, id), money: await money(id) });
+    expect(after.extra).toEqual([]);
+  });
+
+  it('P3g one grant of a group fails after the pass', async () => {
+    const u = await unit();
+    const { subscription, plan } = await planAt('K2', 300_000);
+    const group = await people(u, 2);
+    const id = await groupApprovedOn(u, plan, group, `${h.year}-11-01`, 3);
+    await passOn();
+    const task = await openGrant(id, subscription, `${h.next}-01-05`, group[0].employeeId);
+    await h.fail(task, { reason: 'Hang tu choi' }).expect(200);
+    await h.closeFailed(task, { reason: 'Hang tu choi' }).expect(200);
+    const lines = (await h.ctx.sql.query('SELECT employee_id, state::text FROM access_request_lines WHERE request_id = $1', [id])).rows;
+    const after = await carries(u, id);
+    log('P3g after', { failed: group[0].employeeId, lines, ...after, money: await money(id) });
+    expect(after.extra.map((row) => row.employeeId)).toEqual([group[1].employeeId]);
+  });
+});

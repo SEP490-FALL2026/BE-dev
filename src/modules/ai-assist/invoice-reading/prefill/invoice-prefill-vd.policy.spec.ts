@@ -216,7 +216,7 @@ describe('second-pass signConflict guard (A3)', () => {
       },
     };
 
-    expect(mapInvoice(first.parsed!, 'vi', '2026-12-18', 'PDF_TEXT').signConflict).toBe(true);
+    expect(mapInvoice(first.parsed!, 'en', '2026-12-18', 'PDF_TEXT').signConflict).toBe(true);
     const result = await runA3Passes(first, second);
     const signConflict = signConflictOf({ fields: result.fields });
     const creditPaper = creditPaperOf({ fields: result.fields });
@@ -295,7 +295,7 @@ describe('second-pass signConflict guard (A3)', () => {
       },
     };
 
-    expect(mapInvoice(first.parsed!, 'vi', '2026-12-18', 'PDF_TEXT').signConflict).toBe(true);
+    expect(mapInvoice(first.parsed!, 'en', '2026-12-18', 'PDF_TEXT').signConflict).toBe(true);
     const result = await runA3Passes(first, second);
     const signConflict = signConflictOf({ fields: result.fields });
     const creditPaper = creditPaperOf({ fields: result.fields });

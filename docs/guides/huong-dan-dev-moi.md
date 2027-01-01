@@ -267,8 +267,7 @@ build), rồi `pnpm test:http`, rồi integration của module bạn đụng, v�
 - **Không sửa migration đã áp dụng.** Thêm migration mới; test cả sự tồn tại lẫn hành vi của ràng buộc.
 - **Comment nói lý do, không nói mã nội bộ.** Giữ mã yêu cầu (`US-xx-yy`, `AC-n`, `QĐ-n`, `SoD-n`, `ADR-n`), bỏ mã finding hay lát
   làm việc; `node scripts/arch/comment-codes.mjs` in danh sách để người đọc, không phải gate.
-- **ADR "Accepted" là lựa chọn thiết kế**, không phải bằng chứng code đã làm đúng như vậy: kiểm source trước khi gọi một facade hay
-  helper; ADR-0019 vẫn ở trạng thái Proposed.
+- **ADR-0019 đã Accepted.** ADR ghi lựa chọn thiết kế. Kiểm source trước khi gọi facade hay helper để biết code hiện hành hỗ trợ gì.
 
 ## Dataset demo
 

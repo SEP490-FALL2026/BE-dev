@@ -1,0 +1,19 @@
+const path=require('path');const root=process.cwd();
+const R=p=>require(path.join(root,'src/modules/ai-assist/invoice-reading',p));
+const {InvoiceReadingRunService,invoiceLocale}=R('invoice-reading-run.service.ts');
+const {buildInvoicePrefill}=R('prefill/invoice-prefill.policy.ts');
+const sp=R('invoice-span.policy.ts');
+function svc(a,b,calls){let n=0;
+ const client={warmup:async()=>{},readInvoice:async()=>{n++;calls.n=n;const r=n===1?a:b;return r}};
+ return new InvoiceReadingRunService({}, {}, {today:async()=>'2026-12-18',getValue:async()=>'ON'},{current:async()=>'MODEL'},{}, {forMode:()=>client,timeoutMs:()=>1e5},{}, {});}
+const resp=(p,ts='PDF_TEXT')=>({parseStatus:'OK',parsed:p,textSource:ts,modelId:'m',modelRevision:'r',promptVersion:'p',schemaVersion:'inv-schema-v2',latencyMs:1,usage:{promptTokens:1,completionTokens:1}});
+async function run(p1,p2,o={}){const calls={n:0};const s=svc(resp(p1,o.ts1),resp(p2,o.ts2),calls);
+ const r=await s.call({providerMode:'MODEL',id:'x'},'id',{mediaType:'application/pdf',contentBase64:''},new AbortController().signal);
+ const f=r.fields; if(!f) return {err:r.outcome.errorCode};
+ const cur=f.fields.currency.value;
+ const pf=buildInvoicePrefill({result:JSON.parse(JSON.stringify(f)),textSource:r.textSource,target:{kind:'REQUEST',requestId:'00000000-0000-4000-8000-000000000020'},exchangeRate:cur&&cur!=='VND'?{currency:cur,rate:'26000',rateDate:'2026-12-01'}:null,cardFeeBp:0,signConflict:f.signConflict===true,creditPaper:f.creditPaper===true});
+ return {passes:calls.n,f,pf,textSource:r.textSource};}
+const t=x=>x==null?null:{text:x};
+function P(src,h={},lines=[]){return{sourceText:src,pageCount:1,textTruncated:false,header:{vendorInvoiceNumber:t(h.no),issuedOn:t(h.date),sellerName:t(h.seller),currency:t(h.cur),subtotal:t(h.sub),taxTotal:t(h.tax),total:t(h.total),taxLines:(h.taxLines||[]).map(x=>({label:t(x[0]),rate:t(x[1]),amount:t(x[2])}))},lines:lines.map(l=>({description:t(l[0]),quantity:t(l[1]),unitPrice:t(l[2]),amount:t(l[3]),period:t(l[4])}))}}
+const show=r=>r.err||JSON.stringify({passes:r.passes,sc:!!r.f.signConflict,cp:!!r.f.creditPaper,sub:r.f.fields.subtotal,tax:r.f.fields.taxTotal,total:r.f.fields.total,no:r.f.fields.vendorInvoiceNumber,seller:r.f.fields.sellerName,lines:r.f.lines.map(l=>[l.unitPrice.value,l.amount.value]),body:r.pf.body,netR:r.pf.cells.netAmount.reasons,upR:r.pf.cells.unitPriceOriginal.reasons,missing:r.pf.missing});
+module.exports={run,P,show,resp,sp,invoiceLocale,R};

@@ -1,0 +1,95 @@
+"""Phep thu doi khang R4 (Opus)."""
+try:
+    import tests._profile_guard  # noqa
+except ImportError:
+    import _profile_guard  # noqa
+import json, tempfile, unittest, os, ctypes
+from pathlib import Path
+from unittest.mock import patch
+from ai_collector import desktop_cleanup as dc, tool_data, desktop_agents
+from tests.gate_fixture import setup_gate
+from tests.test_tool_data import _fake_app, _seed_all_tools
+
+def seed(f, n=3):
+    root = Path(f)/'app'; rt = root/'.runtime'; setup_gate(rt, Path(f)/'state')
+    desktop_agents.save_agents(root, ['codex','agy','claude']); _seed_all_tools(rt)
+    names = ['usage-report-desktop-'+str(i)*32+'.html' for i in range(4, 4+n)]
+    for x in names:
+        rel = f'{rt.name}/reports/{x}'
+        assert dc.reserve_generated_report(rt, rel); (rt/'reports'/x).write_text('<html>lan@congty.vn</html>', encoding='utf-8'); assert dc.record_generated_report(rt, rel)
+    return root, rt, names
+html = lambda rt: sorted(p.name[21:25] for p in (rt/'reports').glob('usage-report-desktop-*.html') )
+
+class O(unittest.TestCase):
+    def _kill(self, target):
+        with tempfile.TemporaryDirectory() as f:
+            root, rt, names = seed(f); real = Path.unlink
+            def u(s, *a, **k):
+                if s.name == target: 
+                    real(s, *a, **k) if target.endswith('.db') else None
+                    raise KeyboardInterrupt
+                return real(s, *a, **k)
+            with _fake_app(root) as app:
+                app._select_agents(['codex','agy']); p = app._tool_purge_prompt
+                with patch.object(Path, 'unlink', u):
+                    try: app._handle_tool_purge_action({'prompt_id': p['id'], 'confirm': True})
+                    except KeyboardInterrupt: pass
+            left = html(rt)
+            print(f'KILL@{target}: chon={desktop_agents.load_agent_selection(root)} html={left} con_sot={tool_data.has_leftover_reports(rt)}')
+            r = tool_data.purge_unselected(root)
+            print('   mo lai: purge ->', r, 'html=', html(rt), 'con_sot=', tool_data.has_leftover_reports(rt), 'claude db=', tool_data.has_data(rt,'claude'))
+            return html(rt)
+    def test_a_kill_after_db_delete_before_reports(self):
+        self.assertEqual(self._kill('claude-account-usage.db'), [])
+    def test_b_kill_while_waiting_state_lock(self):
+        from ai_collector import collection_policy as cp
+        with tempfile.TemporaryDirectory() as f:
+            root, rt, names = seed(f)
+            real = cp.state_lock
+            def sl(*a, **k):
+                if k.get('timeout') == 1: raise KeyboardInterrupt
+                return real(*a, **k)
+            with _fake_app(root) as app:
+                app._select_agents(['codex','agy']); p = app._tool_purge_prompt
+                with patch('ai_collector.collection_policy.state_lock', side_effect=sl):
+                    try: app._handle_tool_purge_action({'prompt_id': p['id'], 'confirm': True})
+                    except KeyboardInterrupt: pass
+            tool_data.purge_unselected(root)
+            print('KILL@state_lock html=', html(rt), 'con_sot=', tool_data.has_leftover_reports(rt))
+            self.assertEqual(html(rt), [])
+    def test_c_really_open_by_other_program(self):
+        with tempfile.TemporaryDirectory() as f:
+            root, rt, names = seed(f)
+            k = ctypes.WinDLL('kernel32', use_last_error=True); k.CreateFileW.restype = ctypes.c_void_p
+            h = k.CreateFileW(str(rt/'reports'/names[1]), 0x80000000, 1, None, 3, 0, None)
+            l1 = tool_data.purge_tools(rt, ('claude',), reports=True); l2 = tool_data.purge_tools(rt, ('claude',), reports=True)
+            self.assertEqual(l1, [names[1]]); self.assertEqual(l2, [names[1]]); self.assertTrue(tool_data.has_leftover_reports(rt))
+            desktop_agents.save_agents(root, ['codex','agy'])
+            k.CloseHandle(ctypes.c_void_p(h)); self.assertEqual(tool_data.purge_unselected(root), []); self.assertEqual(html(rt), [])
+    def test_d_real_user_edit(self):
+        with tempfile.TemporaryDirectory() as f:
+            root, rt, names = seed(f); (rt/'reports'/names[0]).write_text('ghi chu cua Lan', encoding='utf-8')
+            self.assertEqual(tool_data.purge_tools(rt, (), reports=True), []); self.assertEqual(len(html(rt)), 1)
+            self.assertFalse(tool_data.has_leftover_reports(rt))
+    def test_e_user_edit_after_mark_then_reopen(self):
+        with tempfile.TemporaryDirectory() as f:
+            root, rt, names = seed(f); tool_data.mark_reports_for_purge(rt)
+            (rt/'reports'/names[0]).write_text('ghi chu cua Lan', encoding='utf-8')
+            self.assertEqual(tool_data.purge_unselected(root), []); self.assertEqual(html(rt), ['4444'])
+            self.assertFalse(tool_data.has_leftover_reports(rt))
+    def test_f_book_corrupt(self):
+        with tempfile.TemporaryDirectory() as f:
+            root, rt, names = seed(f); (rt/dc._REPORT_OWNED).write_bytes(b'{"files": {')
+            l = tool_data.purge_tools(rt, ('claude',), reports=True); print('SO HONG', l, len(html(rt)), tool_data.has_leftover_reports(rt))
+            self.assertEqual(l, [dc._REPORT_OWNED]); self.assertTrue(tool_data.has_leftover_reports(rt))
+    def test_g_final_write_fails_only(self):
+        with tempfile.TemporaryDirectory() as f:
+            root, rt, names = seed(f); real = dc._write_object; c = [0]
+            def w(*a):
+                c[0] += 1
+                return real(*a) if c[0] == 1 else False
+            with patch('ai_collector.desktop_cleanup._write_object', w): l = tool_data.purge_tools(rt, (), reports=True)
+            self.assertEqual(l, [dc._REPORT_OWNED]); self.assertEqual(html(rt), []); self.assertFalse(tool_data.has_leftover_reports(rt))
+            # so con dau cua tep da mat: lan tao bao cao moi van dung duoc so
+            rel = f'{rt.name}/reports/usage-report-desktop-'+'9'*32+'.html'; self.assertTrue(dc.reserve_generated_report(rt, rel))
+if __name__ == '__main__': unittest.main()

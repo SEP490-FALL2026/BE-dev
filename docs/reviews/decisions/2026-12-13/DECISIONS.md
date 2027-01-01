@@ -678,5 +678,88 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D30-2 | #122: số hóa đơn có khoảng trắng cùng hình dạng với tháng, số đơn hàng | _Đã xác minh_ chỉ khi đứng ngay sau nhãn số hóa đơn có sẵn; còn lại vẫn điền, _cần kiểm_ |
 | D30-3 | Chặn câu chèn lệnh khi có dấu `;` | Chỉ ghép hai vế khi vế trước có động từ ra lệnh **và kết thúc bằng tên ô**; thay khoản 4 mục 3.6 `SPEC-ARA-V5` |
 | D30-4 | `lateGrantCarries` sau 01/01 | Chỉ gồm người còn đang được giữ tiền; bỏ người đã thu hồi hoặc đã hủy phần |
+| D30-5 | Đợt 7, nạp seed trong tháng 1: chưa khép tháng nào nên thực chi và Dự phòng kho đã dùng bằng 0 (GAP-L-02) | **Chấp nhận số 0**, kịch bản tháng 1 bỏ đoạn _kho sắp hết_ |
+| D30-6 | Đợt 7, ba quyền ChatGPT Plus mua ba tháng hết 01/04 làm phép đo đỏ (GAP-L-01) | **Sửa phép đo, giữ dữ liệu** |
+| D30-7 | Đợt 7, người để diễn trực tiếp nghỉ việc và điều chuyển | **Đỗ Thị Lan** (`NV-DES1`) nghỉ việc, **Hoàng Văn Em** (`NV-ENG2`) điều chuyển; không thêm dữ liệu |
+| D30-8 | Đợt 7, dữ liệu năm cũ (thay `D27-16`) | **Đủ cả hai năm trước, gồm ngân sách**: ngân sách đã duyệt từng phòng, thực chi từng tháng, hóa đơn đã ký. Request, hồ sơ nghỉ việc, điều chuyển cũ không có vì hệ thống không ghi lùi ngày được |
+| D30-9 | Đợt 7, thứ tự làm (sửa `D27-12`) | **Soạn PLAN phần seed ngay** trong lúc chờ ba chat Đợt 6; phần B (CI nhanh hơn) làm sau buổi bảo vệ |
+| D30-10 | Luật review có áp cho subagent không | **Áp như nhau** cho chat chính và mọi subagent: đủ bước và checklist, kèm sổ tệp đã đọc; chat chính vẫn tự đọc trọn mã tiền, quyền, thu hồi, khóa DB, migration (`AGENTS.md` bước 6f). Lượt review sửa Đợt 6 ngày 30/12 được dùng tối đa **ba** subagent Opus |
+| D30-11 | Tài liệu tách nhiều PR khó theo dõi | **Gom một PR** cho mỗi chat điều phối: SPEC, PLAN, prompt, báo cáo review, quyết định. PR mã vẫn tách riêng |
+| D30-12 | GAP-B1: thuê bao trả tháng, tự gia hạn, trễ quá 60 ngày thì đứng yên | **Bỏ giới hạn 60 ngày** cho thuê bao trả tháng tự gia hạn; mỗi lượt quét bắt kịp một kỳ. Thuê bao năm và thuê bao không tự gia hạn giữ 60 ngày |
+| D30-13 | GAP-B2: Request tiếp tục cho quyền theo vai | **Giữ `QĐ-126h`**: người còn vai nhận 422 `REQUEST_PARTY.INELIGIBLE`, người thôi vai nhận 409 (`D30-1`). Sửa VD-S5c từ 201 thành 422. IT cấp quyền theo vai thì để trống ngày hết |
+| D30-14 | Chặn câu chèn lệnh có dấu `;` (siết `D30-3`) | Chỉ xóa khi vế sau **chỉ** gồm một giá trị nội bộ, như khoản 6 mục 3.6 |
+| D30-15 | H2: đuôi pháp nhân khi so tên hãng | **Thêm** `corporation`, `incorporated`, `limited`, `company`, `joint stock company`, `jsc`, `pty`, `pbc`, `plc`, `trách nhiệm hữu hạn`, `một thành viên`, `mtv` |
+| D30-16 | Dữ liệu demo: số ghế năm cũ đủ như hiện nay từ lúc nào | **Từ ngày 1 của tháng liền trước ngày nạp**, trước đó tăng dần theo số người giữ. Để diễn được việc rà kho khi nạp trong tháng 1 |
+| D30-17 | Dữ liệu demo: Dự phòng kho năm hiện hành viết cứng 34 triệu | **Tính theo ngày nạp** để kho luôn dùng khoảng 90 % từ tháng 2; tháng 1 giữ 34 triệu, đã dùng 0 đ (`D30-5`) |
+| D30-18 | Dữ liệu demo: Claude có dữ liệu cũ không | **Không**, bắt đầu từ tháng nạp: chưa ai giữ ghế Claude trước đó |
+| D30-19 | Dữ liệu demo: ký 117 hóa đơn cũ khi mỗi người chỉ xin được 20 mã một giờ | **Lệnh nạp tự lấy mã, không gửi thư**, không tính vào hạn 20 mã; ký vẫn qua API thật; API sản phẩm giữ nguyên hạn. Chấp nhận hồ sơ ký ghi _xác thực qua email_ |
+| D30-20 | Dữ liệu demo: gộp phần cần cho bảo vệ khi nào | **Khi 02/01, 08/01, 31/01/2027 xanh**; 28/02, 30/06, 31/12 phải xanh trước khi đóng Đợt 7 |
+| D30-21 | Báo cáo tiết kiệm (`US-12-04`), treo ở `Q-160` từ 09/11 | **Làm bản gọn trước bảo vệ:** một API theo năm, ba con số (có thể tiết kiệm, đã tránh mua, thực giảm) kèm tỷ lệ ghế có người dùng (`KPI-3`); FE thêm một màn. Dự báo chi phí: ghi rõ là số _dự kiến cuối năm_ đang có. Chi phí theo ứng dụng từng tháng: chưa làm |
+| D30-22 | Đợt 7 gói 7C, vá nợ máy chủ (rà việc bị quên) | **Làm trước bảo vệ:** xóa số liệu dùng quá hạn; chặn cấp `K1` bằng email người khác (`QĐ-114x`); so mã người không phân biệt hoa thường; nhật ký đổi, đặt lại mật khẩu (kiểm lại cùng ngày: **đã có sẵn**, bỏ khỏi gói); test trọn luồng `MF-3` và nghỉ đột ngột; chữ nhắc ngân sách; hai ô trống ở trang tổng quan; nhãn tạm ngưng (`QĐ-114ac`); chuyển việc rà kho khi bàn giao IT; mã lỗi nhập khóa; câu báo gói tháng không tự gia hạn; **thêm sau khi kiểm:** kỳ gia hạn giữ giá gốc ngoại tệ và liên kết hợp đồng. Các việc nhỏ còn lại ghi sổ nợ |
+| D30-23 | Báo cáo tiết kiệm: gói cá nhân `K1` đã hủy | **Chỉ hiện số gói đã hủy**, ghi rõ chưa tính vào tiền |
+| D30-24 | Dòng tệp nhập nhân viên giữ bao lâu | **30 ngày** sau khi xác nhận, hủy hoặc hết hạn xem trước |
+| D30-25 | Việc để _sau bảo vệ_ | **Bỏ hết, sau bảo vệ không làm gì nữa** vì môn học kết thúc. Gồm nợ 30, 58, 151, 165, 168 → 174 và nạp thử seed ở 28/02, 30/06, 31/12 (thay vế sau của `D30-20`). Gói CI nhanh hơn: chưa chốt, điều phối đề xuất không làm |
+| D30-26 | E2 và cách đưa Đợt 6 lên máy chủ | Owner dự định **drop database rồi deploy và nạp lại**. Khi đó E2 không phải chờ E1 chạy ổn trên máy chủ và không cần đếm dữ liệu cũ: đi cùng một lượt phát hành với Đợt 6. `seed.sh` tự sao lưu trước khi DROP |
+| D31-1 | Gói 7B, CI nhanh hơn (chốt vế còn mở của `D30-25`) | **Làm, làm sớm:** chia nhóm theo thời gian và dùng đủ bốn nhân; vẫn chạy đủ mọi test và luồng, không bỏ, không gộp test nào |
+| D31-2 | Cập nhật thư mục mô tả API cho FE (`Docs/Figma UI-UX/API-Integration/`) khi nào | **Ngay khi Đợt 6 đạt review**, không đợi Đợt 7; phần API của Đợt 7 bổ sung sau |
+| D31-3 | AI hóa đơn: khi nào coi **cả hóa đơn** in trong ngoặc là số âm (sửa `D29-15` phần luật 5, ngoại lệ của `D24-36`) | **Chỉ khi hóa đơn ghi rõ là hoàn tiền** (_Credit note_, _Credit memo_, _Refund_, _Hoàn tiền_, _Hoàn trả_, _Hoàn phí_, _Điều chỉnh giảm_). Không ghi thì để trống, người nhập tự gõ. Bỏ cách đoán bằng so các con số |
+| D31-4 | Rà việc bị quên: tài liệu từ tháng 11 trở về trước (82 lô) | **Bỏ**, chỉ đọc hết nhóm quan trọng (`coordinator`, quyết định, sổ nợ, audit, gói tháng 12) |
+| D31-5 | Code do subagent viết (Sonnet, Opus) | Review kỹ như code của Neon, Bảo: đủ 16 dòng, đột biến tự chạy, phản biện độc lập khi chạm tiền, quyền, dữ liệu cá nhân |
+| D31-6 | Duyệt thiết kế ba gói Đợt 7 (7A chặng 2, 7B, 7C) | **Duyệt**, chạy EGM |
+| D31-7 | 7B: PR chỉ sửa tài liệu | Như nay: chỉ chạy `quality`, HTTP, E2E, không chạy trọn bộ |
+| D31-8 | 7B: test trọn năm luồng và test đầu-cuối | **Đưa cả hai vào mọi PR**, chạy song song |
+| D31-9 | 7B: bốn luồng chạy thật không ổn định | Coder dừng, báo số đo; không tự hạ |
+| D31-10 | 7C, N13: lịch sử Request thiếu lý do từ chối chi | **Sửa** |
+| D31-11 | 7C, N14: AI đọc tần suất thành thời hạn | **Sửa**, dùng danh sách từ ngắn chỉ sự lặp lại (ngoại lệ thứ hai của `D24-36`) |
+| D31-12 | 7C, N15: kỳ gia hạn còn nháp làm số liệu nền bỏ sót | **Sửa** |
+| D31-13 | AI hóa đơn: giấy hoàn tiền in số trơn (không ngoặc, không dấu trừ) đang tự điền số dương | **Không tự điền.** Có _Credit note_, _Credit memo_ hoặc _Điều chỉnh giảm_ mà tổng dương thì ô tiền để trống, lý do `CREDIT_NOTE`, IT tự nhập. Chỉ ba chữ này; _Refund_, _Hoàn tiền_ hay gặp ở chân trang nên không tính |
+| D31-14 | AI hóa đơn: AI tự trả số âm cho hóa đơn không có chữ hoàn tiền | **Không sửa** (chỉ hiển thị, không tự điền, chưa gặp trong 95 mẫu). Ghi vào giới hạn đã chấp nhận |
+| D31-15 | 7B: test năm luồng đỏ ở `main` | **Chặn phát hành**: thêm `flows` vào `deploy.needs` |
+| D31-16 | Nợ 104, ý còn sót: mã dòng và tên phần mềm trong tệp ngân sách không khớp | **Thêm cảnh báo**, không chặn; làm trong 7C |
+| D31-17 | Nợ 45, `QĐ-155p`: tệp _dữ liệu của tôi_ thiếu số liệu dùng do hãng báo | **Thêm vào tệp**; làm trong 7C cùng N1 |
+| D31-18 | Nợ 57, `QĐ-131m`: đề nghị tạm dừng của người nghỉ dài bị ghi nghỉ việc | **Giữ mã**: đóng khi hồ sơ sang _đã nghỉ_. Sửa chữ ở `Docs` |
+| D31-19 | 7C, N1: dùng lần cuối trước mốc 6 tháng, ngày đó đã xóa | Ghi **_không dùng trong 6 tháng gần nhất_**, không ghi _chưa từng dùng_ |
+| D31-20 | 7C, R1: _có thể tiết kiệm_ có tính bậc _theo dõi_ không | **Không**, chỉ tính bậc _xem xét_ và _nên thu hồi_ |
+| D31-21 | 7C, N8: việc rà kho của thuê bao đã đổi người phụ trách từ trước | Chuyển cho **người đang phụ trách** thuê bao |
+| D31-22 | Buổi bảo vệ chạy AI thật hay giả lập (seed luôn để `AI_PROVIDER_MODE=SIMULATED`, lộ trình thiếu bước đổi) | **Luôn AI thật.** Nạp seed xong phải đổi sang `MODEL` và gọi thử từng tính năng trước khi tập demo |
+| D31-23 | Gọi AI thật để đo hai ứng viên Phân tích v5 | **Cho phép**, nhiều nhất khoảng 1.260 lần, trên app Modal tạm. Giữ 12 USD cho hôm demo; tới 15 USD thì dừng, hỏi Owner |
+| D31-24 | Tới 05/01/2027 Phân tích chưa đạt 90 % (sửa `D21-5`, `D29-15`) | **Vẫn đưa bản tốt nhất lên.** Ngưỡng 90 % không còn chặn deploy vì Phân tích; AI chỉ gợi ý, người duyệt vẫn quyết |
+| D31-25 | E2: bỏ bốn giá trị cũ khỏi mã và database (`QUARTERLY`, `PERPETUAL`, `K3`, `STALE`), thay phần E2 của `D30-26` | **Bỏ, không làm.** Sửa 152 tệp mã sát ngày bảo vệ mà người dùng không thấy khác; giá trị cũ để nguyên, không ai chọn được |
+| D31-26 | Việc máy chủ rà ra ngày 31/12, chọn việc làm trước bảo vệ | **Làm 14 việc:** Finance sửa thuế khi ký; màn đối chiếu xét dấu hiệu hoàn tiền; cờ hóa đơn sau khi hủy thuê bao; không đếm phòng đã có ngân sách; câu _ngoài Canva_; trần 20 % khi trình tách lần; thuế điền gấp đôi; đọc lại hóa đơn khi bản cũ rỗng; hóa đơn kỳ cũ so theo giá của kỳ đó; câu _ghế đã bị thu hồi_; dòng mua ghế giữa kỳ; sửa ngày vào làm đã qua; hạn trong thông báo đổi gói; chữ của thông báo theo dõi mẫu. Các việc còn lại trong bảng: **bỏ** |
+| D31-27 | Thêm vào dữ liệu demo (7A) | Kiểm dấu tiếng Việt trên PDF hóa đơn mẫu; một hóa đơn khác tên hãng; thử trước _đóng quý, giải trình, ký_; hướng dẫn nạp đủ bốn hộp thư |
+| D31-28 | S1, Finance sửa phân loại thuế khi ký: database đang cấm sửa hai cột thuế của hóa đơn đã nộp | **Nút riêng, có một migration.** Chỉ chuyển giữa hai ô, tổng thuế giữ nguyên, chỉ khi hóa đơn còn chờ ký, có nhật ký |
+| D31-29 | S6, trần 20 % dự phòng của phiếu nhiều mục: còn cách lách thứ hai là trình cùng lúc rồi xác nhận sau | **Bịt cả hai.** Khi xét trần thì cộng mọi mục còn hiệu lực của phiếu, kể cả mục chưa xác nhận. Sửa `QĐ-117k`(1) và ca _j_ của gói `budget-lite`, chỉ cho phép xét trần; cách tính số còn lại giữ nguyên |
+| D31-30 | S12, Super Admin sửa ngày vào làm đã qua | **Thao tác riêng, một ô lý do bắt buộc** ghi cả lý do và căn cứ. Ngày mới không sau hôm nay, không sau ngày đầu được xếp phòng. Làm rõ `QĐ-121c` |
+| D31-31 | S2, màn đối chiếu thấy tệp là giấy hoàn tiền hoặc dấu âm dương không chắc | **Cảnh báo, vẫn ký được** |
+| D31-32 | Hóa đơn mẫu của dữ liệu demo in người bán _Nova Việt_: AI thật đọc ra thì hóa đơn nào cũng bị cảnh báo khác tên hãng | **Thêm tên hãng vào người bán:** _Công ty TNHH Nova Việt, đại lý Figma (giả định, dữ liệu demo)_. Một hóa đơn riêng in công ty không liên quan để diễn cảnh báo |
+| D31-33 | S6, cách lách thứ ba của trần 20 %: mục 1 đã qua, đang bổ sung hồ sơ hoặc bị trả về, trong lúc đó trình mục 2 rồi trình lại mục 1 | **Bịt luôn.** Xét trần thì tính cả mục từng qua đang chờ trình lại, theo số tiền hiện tại. Chấp nhận: mục 2 có thể bị chặn vì mục 1 đang sửa, muốn đi tiếp thì rút mục 1. Giữ Q-10 = B |
+| D31-34 | S7, hóa đơn có bảng thuế tách nhiều dòng và một dòng thuế gộp trong bảng hàng | **Theo thứ tự:** tổng thuế in sẵn trên hóa đơn; không có hoặc không khớp thì lấy hiệu tổng tiền trừ tiền hàng; vẫn không khớp thì ghép từng cặp dòng bằng nhau. Chỉ áp khi thuế có ở cả hai bảng (Owner xác nhận thứ tự 31/12) |
+| D31-35 | Nợ 77, phần còn hở: _Chuyển_ quỹ kho sang phòng chưa trừ lô khóa, khóa thay thế, chênh lệch hóa đơn của tháng đang chạy | **Làm**, trừ cả các khoản đã ghi nhận trong tháng. Bổ sung `D24-26`; gói 7D, S14 |
+| D31-36 | Nợ 101, phần còn hở: quyết thu hồi và trả ghế chưa tự chạy lại khi khóa chéo | **Làm**; gói 7D, S15 |
+| D31-37 | Nợ 92, ý (2) → (4): hóa đơn tổng 0 đồng không nộp được, giá OpenAI đã gồm VAT chưa, bộ hóa đơn thật | **Bỏ**, ghi là giới hạn đã chấp nhận |
+| D31-38 | AI Phân tích bản T vòng 2 (`673a948`): `tune-2/` 27/29, thiếu một mục; các bộ khác đủ, sai chiều 0 | **Nhận làm bản cuối**, không chỉnh thêm. Xong S5, S10 (7D Task 1) thì chấm `holdout-3/` một lần |
+| D31-39 | Rà soát quý 3/2026 của dữ liệu demo: mọi phòng đèn xanh nên không có gì để giải trình | **Phòng Kỹ thuật năm 2026 vượt số cơ sở khoảng 5 %**, vẫn trong dự phòng; đèn vàng, diễn đủ đóng quý, giải trình, ký |
+| D31-40 | Cờ `includesToolStatus` của thông báo theo dõi mẫu | **Tắt**; bộ dữ liệu thôi gửi trạng thái đăng nhập và hạn mức; câu 17:00 thêm _khi bạn bật tự gửi_ |
+| D31-41 | Nợ 14: hóa đơn mua thêm ghế không có số dự kiến khi thuê bao thiếu cả ngày gia hạn lẫn ngày kết thúc, nên cả hóa đơn thành chênh lệch kho | **Làm**, vào S9 của gói 7D: lấy ngày bắt đầu làm mốc |
+| D31-42 | Nợ 110b: người nộp hóa đơn đã nghỉ vẫn là người duy nhất nhận thông báo | **Làm**, S16 của gói 7D: báo IT phụ trách phòng |
+| D31-43 | Nút IT mở thu hồi quyền hết hạn chưa tự chạy lại khi khóa chéo | **Làm**, vào S15 của gói 7D |
+| D31-44 | S16: người nộp hóa đơn còn làm ở công ty nhưng không còn làm IT, hoặc bị khóa tài khoản | **Xử lý như người đã nghỉ**: báo IT phụ trách phòng của Request, không dùng được thì báo người làm thay |
+| D31-45 | Thư biên nhận khi Finance ký vẫn gửi tới email người nộp đã nghỉ | **Gửi cho IT nhận thay**, không gửi cho người đó nữa |
+| D31-46 | Màn Request không hiện ước tính tiền mua ghế khi thuê bao thiếu cả hai ngày | **Sửa cùng S9**, cùng mốc ngày bắt đầu |
+| D31-47 | Chín ADR 0011 → 0018, 0020 còn ghi _Proposed_ dù mã đã chạy theo | **Owner chấp nhận.** Ghi kèm chỗ mã đã đổi so với bản gốc ở 0014 → 0017 |
+| D31-48 | Bảng `BANG-CHON-CHAT-50.md` phần B, C | **Theo đề xuất**, sau khi kiểm lại trên mã. Hai chỗ đổi: không sửa chữ `Asus` trong repo Tool (tên hãng máy, không lộ ai); FE chỉ thêm một màn nhật ký hệ thống nếu kịp, bỏ màn lịch ngày nghỉ. B2 (nhận vai Người duyệt chi khi đang giữ phần mềm), B5, B6 và các câu hứa quá của C sửa chữ trong `Docs` ở H9 |
+| D31-49 | Phần C: X5, X10 → X16, X18 → X29, nợ 11, 42, 109, 137, 143 | **Bỏ** |
+| D31-50 | Khi nào gửi FE bộ mô tả API mới (Đợt 6 bỏ 5 API FE đang gọi, đổi 32 API) | **Một lần, sau khi Đợt 7 vào `dev`**, sinh từ nhánh `dev`. `FE-HANDOFF.md` và `TIN-GUI-FE-2.md` gộp vào đó. `TIN-GUI-FE.md` đã gửi vẫn làm ngay |
+| D31-51 | Prompt 4+6 | **Bản đầy đủ**, đọc từng tệp, chạy sau Đợt 7 |
+| D31-52 | Hạn mức gọi AI thật (`D31-23`: khoảng 1.260 lần, 15 USD thì dừng hỏi) | **Bỏ hạn mức**: Owner đồng ý chi để kiểm thử trọn và sửa tới khi AI hoàn thành. Vẫn báo số lần gọi và số tiền sau mỗi đợt. Bộ kín vẫn chỉ chấm một lần cho mỗi bản cuối |
+| D01-1 | (01/01/2027) AI đọc hóa đơn tiếng Anh hai lượt, ra hai tên hãng khác nhau và cả hai đều in trên hóa đơn | **Theo lượt được chọn**, cùng nguồn với số tiền. Lượt được chọn không có tên chắc chắn thì giữ tên đã chắc chắn của lượt một |
+| D01-2 | (01/01/2027) PR chỉ sửa tệp `.md` trong thư mục dữ liệu demo (`src/cli/seed/fixture/`) | **Chạy đủ test**, vì test nạp dữ liệu đọc các tệp này để so. Các tệp `.md` khác giữ `D31-7` |
+| D01-3 | Cách giữ nghi ngờ dấu âm dương khi AI đọc hóa đơn hai lượt (thay Phương án 1 ở `GAP-A3`) | **Đổi cách:** so lượt hai với câu trả lời lượt một đọc theo kiểu số tiếng Anh; lượt hai không gỡ được nghi ngờ thì giữ bản đọc đó và để trống tiền |
+| D01-4 | Hóa đơn có thuế âm, AI không đọc ra tạm tính: đang điền tổng làm tiền hàng | **Để trống, IT tự nhập**, lý do `AMBIGUOUS` |
+| D01-5 | Giữ lượt một, lượt một không có tên hãng chắc chắn, lượt hai có | **Lấy tên của lượt hai**. Cùng luật với `D01-1`, áp hai chiều |
+| D01-6 | (01/01/2027) Gộp `merge/d7-dev-vao-d6` `6a3656d59` vào `int/d6` | **Gộp**, `int/d6` `84b58fa2a`. Xong phần mã Đợt 6 |
+| D01-7 | Năm ca test còn thiếu của AI đọc hóa đơn | **Làm kèm gói AI của Đợt 7**, nhánh `fix/d7-ai-tan-suat` |
+| D01-8 | (01/01/2027) Đợt 6 vào `dev` | **Gộp ngay** (PR #352 `231f37fb0`, #353 `7fc1d9931`), để Neon và Bảo làm Đợt 7 từ `dev`. Thay thứ tự cũ _Đợt 7 vào `int/d6` rồi mới lên `dev`_. Gửi FE mô tả API vẫn một lần sau Đợt 7 (`D31-50`); `main` chưa đổi |
+| D01-9 | Nhánh Đợt 6 đã gộp trên GitHub | **Giữ lại**, không xóa |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

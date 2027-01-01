@@ -1,0 +1,11 @@
+export {};
+const {kit}=require('../../opus/ai/kit');const W=process.env.W??'rv-main';const k=kit(`D:/FPT/FALL2026/worktrees/${W}/src/modules/ai-assist/`);
+const S=(f:any)=>`${f.value}${f.status==='VERIFIED'?'V':'?'}`;const go=(n:string,s:string,o:any,l='en')=>{const r=k.run(s,o,l);console.log(n,'| tot',S(r.m.fields.total),'tax',S(r.m.fields.taxTotal),'conf',r.m.signConflict??'-','| dien',r.p.body.netAmount?.amount??'-',r.p.body.nonDeductibleTax?.amount??'-',r.p.cells.netAmount.review,JSON.stringify(r.p.cells.netAmount.reasons))};
+go('R1 Zoom - 3 350.000 1.050.000','HÓA ĐƠN\nĐơn vị tiền: VND\nZoom Pro - 3 350.000 1.050.000\nCộng 1.050.000\nThuế 105.000\nTổng 1.155.000',{cur:'VND',sub:'1.050.000',tax:'105.000',tot:'1.155.000',lines:[['Zoom Pro','3','350.000','1.050.000']]},'vi');
+go('R1b USD - 2 300.00 600.00','INVOICE\nCurrency: USD\nZoom - 2 300.00 600.00\nSubtotal 600.00\nTax 60.00\nTotal 660.00',{cur:'USD',sub:'600.00',tax:'60.00',tot:'660.00',lines:[['Zoom','2','300.00','600.00']]});
+const u={cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Seat','2','30.00','60.00']]};const P=(w:(n:string)=>string,h:string,f='')=>`${h}\nCurrency: USD\nSeat 2 ${w('30.00')} ${w('60.00')}\nSubtotal ${w('60.00')}\nTax ${w('6.00')}\nTotal ${w('66.00')}\n${f}`;
+go('Q1 credit note in tron',P(n=>n,'CREDIT NOTE'),u);go('Q1 credit note (n USD) + nhac so goc',P(n=>`(${n} USD)`,'CREDIT NOTE','Original invoice: 30.00 60.00 6.00 66.00'),u);
+const v={cur:'VND',sub:'2.500.000',tax:'250.000',tot:'2.750.000',lines:[['Slack','2','1.250.000','2.500.000']]};const neg=(o:any,w:(s:string)=>string)=>({...o,sub:w(o.sub),tax:w(o.tax),tot:w(o.tot),lines:o.lines.map((l:string[])=>[l[0],l[1],w(l[2]),w(l[3])])});
+const D='HÓA ĐƠN GTGT\nĐơn vị tiền: VND\nSlack 2 50 100\nQuy đổi (1.250.000) (2.500.000)\nCộng (2.500.000)\nThuế 10% (250.000)\nTổng (2.750.000)';
+go('Q2 duong, AI tra -n',D,neg(v,s=>'-'+s),'vi');go('Q2 duong, AI tra (n)',D,neg(v,s=>`(${s})`),'vi');
+go('Q2 in dau tru that, khong chu hoan',P(n=>`-${n}`,'INVOICE'),neg(u,s=>'-'+s));
