@@ -14,6 +14,7 @@ import { InvoiceReadingRepo, type InvoiceReadingRecord } from '../../invocation/
 import type { ProviderModeService } from '../../invocation/provider-mode.service';
 import type { InvoiceReadingInvocationService } from '../invoice-reading-invocation.service';
 import { InvoiceReadingRunService } from '../invoice-reading-run.service';
+import { signConflictOf } from '../invoice-reading.types';
 import { sellerNameField } from './invoice-seller-name.policy';
 
 describe('sellerNameField (H2)', () => {
@@ -185,6 +186,62 @@ describe('second-pass sellerName preservation (A2)', () => {
       textSource: 'OCR',
     });
     const result = await runTwoPasses(first, second);
+    expect(result.fields?.fields.sellerName).toEqual({ status: 'NOT_FOUND', value: null });
+    expect(result.fields?.fields.vendorInvoiceNumber).toEqual({
+      status: 'NEEDS_CHECK',
+      value: 'INV-EN-42',
+      reason: 'OCR',
+    });
+  });
+
+  it('VD-C2a takes VERIFIED sellerName from pass 2 when pass 1 is kept for signConflict without a sellerName', async () => {
+    const sourceText = 'From: Figma, Inc.\nCurrency: USD\nSubtotal 2,000.00\nTotal (2,200.00)';
+    const first: InvoiceExtractionResponseV2 = {
+      ...baseResponse,
+      schemaVersion: 'inv-schema-v2',
+      textSource: 'PDF_TEXT',
+      parsed: {
+        sourceText,
+        pageCount: 1,
+        textTruncated: false,
+        header: {
+          vendorInvoiceNumber: null,
+          issuedOn: null,
+          sellerName: null,
+          currency: { text: 'USD' },
+          subtotal: { text: '2,000.00' },
+          taxTotal: null,
+          total: { text: '2,200.00' },
+          taxLines: [],
+        },
+        lines: [],
+      },
+    };
+    const second: InvoiceExtractionResponseV2 = {
+      ...first,
+      parsed: {
+        ...first.parsed!,
+        header: { ...first.parsed!.header, sellerName: { text: 'Figma, Inc.' }, total: null },
+      },
+    };
+    const result = await runTwoPasses(first, second);
+    expect(signConflictOf({ fields: result.fields })).toBe(true);
+    expect(result.fields?.fields.sellerName).toEqual({ status: 'VERIFIED', value: 'Figma, Inc.' });
+  });
+
+  it('VD-C2b does not copy pass-1 PDF_TEXT VERIFIED sellerName when pass 2 OCR without sellerName is chosen', async () => {
+    const first = makePassResponse({
+      sellerName: { text: 'Figma, Inc.' },
+      vendorInvoiceNumber: null,
+      textSource: 'PDF_TEXT',
+    });
+    const second = makePassResponse({
+      sellerName: null,
+      vendorInvoiceNumber: { text: 'INV-EN-42' },
+      textSource: 'OCR',
+    });
+    const result = await runTwoPasses(first, second);
+    expect(result.textSource).toBe('OCR');
     expect(result.fields?.fields.sellerName).toEqual({ status: 'NOT_FOUND', value: null });
     expect(result.fields?.fields.vendorInvoiceNumber).toEqual({
       status: 'NEEDS_CHECK',

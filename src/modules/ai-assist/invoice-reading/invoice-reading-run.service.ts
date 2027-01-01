@@ -107,10 +107,12 @@ export function canPreferSecondPass(first: MappedInvoice, second: MappedInvoice)
   return moneyPairsOf(first, second).every(([a, b]) => verifiedMoneyMatches(a, b));
 }
 
-function preserveVerifiedSellerName(first: MappedInvoice, second: MappedInvoice): void {
-  if (second.fields.sellerName?.status !== 'VERIFIED' && first.fields.sellerName?.status === 'VERIFIED') {
-    second.fields.sellerName = first.fields.sellerName;
-  }
+/** Lượt được chọn không có tên hãng chắc chắn thì lấy tên đã chắc chắn của lượt kia, khi hai lượt cùng nguồn chữ (D01-1, D01-5). */
+function withVerifiedSellerName(chosen: InvoiceCallResult, other: InvoiceCallResult): InvoiceCallResult {
+  const name = other.fields?.fields.sellerName;
+  if (!chosen.fields || chosen.textSource !== other.textSource || name?.status !== 'VERIFIED') return chosen;
+  if (chosen.fields.fields.sellerName?.status === 'VERIFIED') return chosen;
+  return { ...chosen, fields: { ...chosen.fields, fields: { ...chosen.fields.fields, sellerName: name } } };
 }
 
 function chooseSecondPassResult(
@@ -128,11 +130,12 @@ function chooseSecondPassResult(
     !signConflictOf(secondResult) &&
     !settlesSignConflict(firstInEnglish.fields, secondResult.fields)
   ) {
-    return firstInEnglish;
+    return withVerifiedSellerName(firstInEnglish, secondResult);
   }
-  if (!canPreferSecondPass(firstResult.fields, secondResult.fields)) return firstResult;
-  preserveVerifiedSellerName(firstResult.fields, secondResult.fields);
-  return secondResult;
+  if (!canPreferSecondPass(firstResult.fields, secondResult.fields)) {
+    return withVerifiedSellerName(firstResult, secondResult);
+  }
+  return withVerifiedSellerName(secondResult, firstResult);
 }
 
 function failure(code: string, state: 'FAILED' | 'NOT_READABLE' = 'FAILED'): InvoiceCallResult {
