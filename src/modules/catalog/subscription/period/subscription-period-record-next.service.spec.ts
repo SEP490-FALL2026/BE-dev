@@ -66,10 +66,13 @@ it('MUT-N11 does not carry the foreign price from a period without lines', () =>
 
 describe('SubscriptionPeriodService.recordNext multi-line ACTIVE pricing', () => {
   /** Renews the two-line period with the lines in the order given and returns what was inserted. */
-  async function renewWith(lines: { previousLineId: string; quantity: number }[]) {
+  async function renewWith(
+    lines: { previousLineId: string; quantity: number }[],
+    originalPrice: SubscriptionRecord['originalPrice'] = null,
+  ) {
     const subscriptions = {
       findMany: jest.fn(),
-      find: jest.fn().mockResolvedValue(prevRecord()),
+      find: jest.fn().mockResolvedValue({ ...prevRecord(), originalPrice }),
       lock: jest.fn(),
       successorsOf: jest.fn().mockResolvedValue(new Map()),
       insert: jest.fn((_tx: DbTx, created: Partial<SubscriptionRecord>) =>
@@ -152,12 +155,7 @@ describe('SubscriptionPeriodService.recordNext multi-line ACTIVE pricing', () =>
       },
     );
 
-    return (subscriptions.insert.mock.calls as unknown[][])[0][1] as {
-      status?: string;
-      unitPrice?: { amountMinor: bigint; currency: string; recordedOn: string } | null;
-      priceSnapshot?: { reportingMinor: bigint; rate: bigint; rateSource: string } | null;
-      monthlyUnitPriceMinor?: bigint | null;
-    };
+    return subscriptions.insert.mock.calls[0][1];
   }
 
   const RATE_ONE = 10n ** 10n;
@@ -165,6 +163,15 @@ describe('SubscriptionPeriodService.recordNext multi-line ACTIVE pricing', () =>
     { previousLineId: 'line-std', quantity: 12 },
     { previousLineId: 'line-prm', quantity: 2 },
   ];
+
+  it('VD-N11f carries the foreign price only when both unchanged lines keep seats', async () => {
+    const originalPrice = { amountMinor: 400n, currency: 'USD' };
+    const fewer = await renewWith([{ ...bothLines[0], quantity: 0 }, bothLines[1]], originalPrice);
+    expect(fewer.originalPrice).toBeNull();
+
+    const all = await renewWith(bothLines, originalPrice);
+    expect(all.originalPrice).toEqual(originalPrice);
+  });
 
   it('prices a two-line ANNUAL period at 12 times the monthly price of its first line, with the snapshot of the same currency (RATE_ONE)', async () => {
     const inserted = await renewWith(bothLines);

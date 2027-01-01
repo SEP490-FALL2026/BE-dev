@@ -196,7 +196,16 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
     expect(await submitAndSign(next, '48', '9600000')).not.toContain('UNIT_PRICE');
   });
 
-  it('GAP-1 clears the foreign price when the payment cycle changes at the same VND amount per payment', async () => {
+  it.each([
+    [
+      'VD-N11g clears the foreign price when the VND price changes',
+      { unitPrice: { amount: '130000', currency: 'VND' } },
+    ],
+    [
+      'VD-N11h clears the foreign price when the payment cycle changes at the same VND amount per payment',
+      { billingCycle: 'ANNUAL', unitPrice: { amount: '120000', currency: 'VND' } },
+    ],
+  ])('%s', async (_name, change) => {
     const subscriptionId = await insertLegacySubscription(
       h.ctx,
       {
@@ -218,7 +227,7 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
     await request(h.server())
       .patch(`/api/v1/subscriptions/${subscriptionId}`)
       .set(h.as(h.it1))
-      .send({ billingCycle: 'ANNUAL', unitPrice: { amount: '120000', currency: 'VND' } })
+      .send(change)
       .expect(200);
 
     expect(await originalPrice(subscriptionId)).toEqual({ minor: null, currency: null });
