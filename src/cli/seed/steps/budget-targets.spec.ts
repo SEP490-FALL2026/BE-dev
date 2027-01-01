@@ -18,6 +18,7 @@ import {
   tightBaseFor,
   tightPlanFor,
 } from './budget-targets';
+import { poolReserveFor } from './pool-reserve.policy';
 
 /*
  * The rules of the light, copied from `budget-review.policy.ts` (the seed cannot import a module: arch:check). The copy in this file judges what the copy of
@@ -289,8 +290,9 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
 
         return sum + BigInt(chosen) + (BigInt(chosen) * BigInt(Math.round(pct * 100))) / 10_000n;
       }, 0n);
-      const ceiling = BigInt(Math.max(Number(F.cycle.annualCeiling), currentYearCeilingFor(F, today)));
-      expect(totalWithReserve).toBeLessThanOrEqual(ceiling - BigInt(F.cycle.sharedPoolReserve));
+      const poolReserve = poolReserveFor({ fixture: F, today });
+      const ceiling = BigInt(Math.max(Number(F.cycle.annualCeiling), currentYearCeilingFor(F, today, poolReserve)));
+      expect(totalWithReserve).toBeLessThanOrEqual(ceiling - BigInt(poolReserve));
     }
   });
 

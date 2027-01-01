@@ -199,7 +199,11 @@ export function nextYearBaselineAmount(fixture: Basis, department: string): numb
 }
 
 /** Realistic current-year annual ceiling: ceil_million((sum(dept base + reserve) + sharedPoolReserve) * 1.15) (FIX-1 B, VD-12). */
-export function currentYearCeilingFor(fixture: Basis & Pick<DemoFixture, 'cycle'>, today: Day): number {
+export function currentYearCeilingFor(
+  fixture: Basis & Pick<DemoFixture, 'cycle'>,
+  today: Day,
+  poolReserve: number,
+): number {
   const allocated = fixture.budgets.reduce((sum, entry) => {
     const tight = tightPlanFor(fixture, entry.department, today);
     const base =
@@ -210,7 +214,6 @@ export function currentYearCeilingFor(fixture: Basis & Pick<DemoFixture, 'cycle'
     const pct = tight?.reservePercent ?? entry.reserve?.percent ?? DEFAULT_RESERVE_PERCENT;
     return sum + base + Math.round((base * pct) / 100);
   }, 0);
-  const poolReserve = Number(fixture.cycle.sharedPoolReserve);
   return roundUpTo(Math.ceil((allocated + poolReserve) * 1.15), 1_000_000);
 }
 /** Baseline seats annual cost plus a reserve buffer (default 10%), rounded up to whole thousands of dong (VD-2). */

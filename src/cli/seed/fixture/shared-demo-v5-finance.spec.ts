@@ -7,6 +7,7 @@ import {
   nextYearProposedAmount,
   tightPlanFor,
 } from '../steps/budget-targets';
+import { poolReserveFor } from '../steps/pool-reserve.policy';
 
 describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
   it('VD-12: sets realistic annualCeiling and sharedPoolReserve for D0 and Y+1 (1.15x rounded up to million)', () => {
@@ -17,8 +18,8 @@ describe('shared dataset v5: the budget (SEED-TABLE §2, §3.9)', () => {
       const pct = tight?.reservePercent ?? entry.reserve?.percent ?? DEFAULT_RESERVE_PERCENT;
       return sum + base + Math.round((base * pct) / 100);
     }, 0);
-    const d0Ceiling = Math.max(Number(F.cycle.annualCeiling), currentYearCeilingFor(SHARED_DEMO_V5, today));
-    const d0Reserve = Number(F.cycle.sharedPoolReserve);
+    const d0Reserve = poolReserveFor({ fixture: SHARED_DEMO_V5, today });
+    const d0Ceiling = Math.max(Number(F.cycle.annualCeiling), currentYearCeilingFor(SHARED_DEMO_V5, today, d0Reserve));
     expect(Number(F.cycle.annualCeiling)).toBe(150_000_000);
     expect(d0Ceiling).toBeGreaterThanOrEqual(allocatedD0 + d0Reserve);
     expect(d0Ceiling).toBeLessThanOrEqual((allocatedD0 + d0Reserve) * 1.2);
