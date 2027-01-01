@@ -1,5 +1,6 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
 import { REASON_MAX_LENGTH, withdrawBodySchema } from '../access-request/access-request.dto';
 import { CANCEL_CAUSES, closingFields, transferNeedsReason } from '../request-end/cancellation-fields.dto';
@@ -8,7 +9,7 @@ import { GROUP_HEAD_MAX } from './group-request.policy';
 const reason = z.string().trim().min(1).max(REASON_MAX_LENGTH);
 
 const groupConfirmationSchema = z.strictObject({
-  employeeId: z.uuid(),
+  employeeId: personId(),
   questionCode: z.string().trim().min(1).max(30),
   note: z.string().trim().min(1).max(500).optional(),
 });
@@ -27,7 +28,7 @@ export interface GroupDecisionMetadata {
  */
 const needVerdictSchema = z
   .strictObject({
-    employeeId: z.uuid(),
+    employeeId: personId(),
     decision: z.enum(['APPROVE', 'REJECT', 'RETURN']),
     reason: reason.optional(),
   })
@@ -103,4 +104,4 @@ export class LineNeedDecisionBodyDto extends createZodDto(lineNeedDecisionBodySc
 export class LineSpendDecisionBodyDto extends createZodDto(lineSpendDecisionBodySchema) {}
 export class LineWithdrawBodyDto extends createZodDto(withdrawBodySchema) {}
 export class LineClosureBodyDto extends createZodDto(lineClosureBodySchema) {}
-export class LineParamsDto extends createZodDto(z.strictObject({ id: z.uuid(), employeeId: z.uuid() })) {}
+export class LineParamsDto extends createZodDto(z.strictObject({ id: z.uuid(), employeeId: personId() })) {}

@@ -1,11 +1,12 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
 const idParamSchema = z.strictObject({ id: z.uuid() });
 
 /** The IT Admin who takes everything the one who leaves answers for: the only thing the caller knows (SPEC P5). */
-const handoverBodySchema = z.strictObject({ toItAdminEmployeeId: z.uuid() });
+const handoverBodySchema = z.strictObject({ toItAdminEmployeeId: personId() });
 
 /** What the hand-over moved, and to whom (the file is read again for the rest). */
 const handoverResultSchema = z.strictObject({

@@ -535,4 +535,15 @@ describe('the vault of license keys over HTTP (integration, real PostgreSQL)', (
     }
     expect(h.codeOf(await listKeys('').expect(422))).toBe('VALIDATION_ERROR');
   });
+
+  it('VD-N3d: importing a license key formatted as an uppercase UUID preserves exact uppercase case on reveal', async () => {
+    const { lotId } = await h.openingLot(5);
+    const uppercaseUuidKey = 'ABCDEF01-2345-4678-9ABC-DEF012345678';
+    const result = await imported(lotId, [uppercaseUuidKey]);
+
+    expect(result.imported).toBe(1);
+    const id = await idOfLine(lotId, `••••${uppercaseUuidKey.slice(-4)}`);
+    const revealed = await reveal(id).expect(200);
+    expect(h.dataOf<{ id: string; value: string }>(revealed)).toEqual({ id, value: uppercaseUuidKey });
+  });
 });

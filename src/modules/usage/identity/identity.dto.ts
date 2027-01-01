@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { IDENTIFIER_TYPES } from '../vendor-source/vendor-source.types';
@@ -16,11 +17,11 @@ export const unmatchedListQuerySchema = z.strictObject({
   status: z.enum(['OPEN', 'DISMISSED', 'RESOLVED']).optional(),
   ...page,
 });
-export const resolveBodySchema = z.strictObject({ employeeId: z.uuid() });
+export const resolveBodySchema = z.strictObject({ employeeId: personId() });
 export const dismissBodySchema = z.strictObject({ note: z.string().trim().min(1).max(500) });
 export const mappingListQuerySchema = z.strictObject({
   applicationId: z.uuid().optional(),
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
   inForceOnly: z
     .enum(['true', 'false'])
     .default('true')

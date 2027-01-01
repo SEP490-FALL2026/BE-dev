@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
@@ -14,7 +15,7 @@ export const softwareRemovalSchema = z.strictObject({
 });
 
 export const holderChangeBodySchema = z.strictObject({
-  holderEmployeeId: z.uuid(),
+  holderEmployeeId: personId(),
   collectorInstalled: z.boolean(),
   softwareRemoval: softwareRemovalSchema.optional(),
   evidenceDocumentIds: evidenceDocumentIdsField('DEVICE_EVIDENCE', 3),

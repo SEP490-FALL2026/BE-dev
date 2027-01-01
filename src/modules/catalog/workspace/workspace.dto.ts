@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -30,7 +31,7 @@ const email = z
 const emergencyAccount = z.strictObject({
   identity: z.string().max(1000),
   occupiesSeat: z.boolean(),
-  holderEmployeeId: z.uuid(),
+  holderEmployeeId: personId(),
   lastReviewedOn: businessDate,
   subscriptionLineId: z.uuid().nullable().optional().meta({
     description: 'Omit to keep the selected line, send null to unselect it, or send a line UUID to select it.',
@@ -70,20 +71,20 @@ export const updateWorkspaceBodySchema = z
 
 export const setWorkspaceAdminsBodySchema = z.strictObject({
   admins: z
-    .array(z.strictObject({ employeeId: z.uuid(), role }))
+    .array(z.strictObject({ employeeId: personId(), role }))
     .min(1)
     .max(WORKSPACE_ADMINS_MAX)
     .refine((admins) => new Set(admins.map((admin) => admin.employeeId)).size === admins.length, {
       message: 'A person is named once.',
     }),
-  primaryOwnerEmployeeId: z
-    .uuid()
-    .meta({ description: 'The primary owner: one of the administrators, with the role OWNER.' }),
+  primaryOwnerEmployeeId: personId().meta({
+    description: 'The primary owner: one of the administrators, with the role OWNER.',
+  }),
   expectedUpdatedAt: version,
 });
 
 export const changeWorkspaceResponsibleBodySchema = z.strictObject({
-  employeeId: z.uuid().meta({ description: 'The IT Admin who is to answer for the workspace; one who works now.' }),
+  employeeId: personId().meta({ description: 'The IT Admin who is to answer for the workspace; one who works now.' }),
   reason: z
     .string()
     .trim()

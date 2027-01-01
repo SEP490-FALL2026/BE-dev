@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { ROW_MEANINGS } from '../vendor-source/vendor-source.types';
@@ -22,8 +23,8 @@ export const usageSoftwareListQuerySchema = z.strictObject({
   pageSize: z.coerce.number().int().min(1).max(100).default(50),
 });
 export const usageSoftwareDetailQuerySchema = z.strictObject(rangeQuery);
-export const usageEmployeeParamSchema = z.strictObject({ id: z.uuid() });
-export const usageSoftwareParamSchema = z.strictObject({ id: z.uuid(), applicationId: z.uuid() });
+export const usageEmployeeParamSchema = z.strictObject({ id: personId() });
+export const usageSoftwareParamSchema = z.strictObject({ id: personId(), applicationId: z.uuid() });
 
 /** The person by the code the company gave them: never a name, never a photo. */
 const employeeSchema = z.strictObject({ id: z.uuid(), employeeCode: z.string() });

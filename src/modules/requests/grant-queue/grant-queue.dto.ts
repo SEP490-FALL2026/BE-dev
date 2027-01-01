@@ -1,5 +1,6 @@
 import { planSwitchBriefSchema } from '../plan-switch/plan-switch-brief.dto';
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -10,7 +11,7 @@ export const GRANT_EXECUTION_ACTIONS_MAX = 7;
 const queueState = z.enum(['WAITING', 'EXECUTING', 'DONE']);
 
 export const grantQueueQuerySchema = z.strictObject({
-  beneficiaryEmployeeId: z.uuid().optional(),
+  beneficiaryEmployeeId: personId().optional(),
   planId: z
     .uuid()
     .optional()

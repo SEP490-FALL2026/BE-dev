@@ -1,5 +1,6 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { REVOCATION_SOURCES } from '../../licensing/public/licensing.types';
@@ -11,7 +12,7 @@ import { itHandoverSchema } from '../it-handover/it-handover.dto';
 const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 const successorBodySchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('EMPLOYEE'), employeeId: z.uuid() }),
+  z.strictObject({ kind: z.literal('EMPLOYEE'), employeeId: personId() }),
   z.strictObject({ kind: z.literal('NONE') }),
 ]);
 
@@ -21,7 +22,7 @@ const accountLockBodySchema = z.strictObject({
 });
 
 const recordBodySchema = z.strictObject({
-  employeeId: z.uuid(),
+  employeeId: personId(),
   // The mode is always given: the Super Admin chooses it on purpose, there is no default (`QĐ-96c`). The last working day is required
   // for a planned handover; a departure blocked now works to the end of the day it is recorded, so it is left out or is today (`QĐ-110b`).
   lastWorkingDay: businessDay.optional(),
@@ -60,7 +61,7 @@ const pageQuery = {
 };
 
 const listQuerySchema = z.strictObject({
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
   state: z.enum(['HANDING_OVER', 'LEFT', 'CANCELLED']).optional(),
   pastLastDay: flag.optional(),
   accountLockMissing: flag.optional(),

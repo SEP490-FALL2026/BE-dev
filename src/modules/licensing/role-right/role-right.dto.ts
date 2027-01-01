@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { normalizeAccountIdentifier } from '../public/account-identifier.policy';
@@ -7,7 +8,7 @@ import { normalizeAccountIdentifier } from '../public/account-identifier.policy'
 const lotSource = z.strictObject({ kind: z.literal('LICENSE_LOT'), licenseLotId: z.uuid().toLowerCase() });
 
 export const roleRightGrantSchema = z.strictObject({
-  beneficiaryEmployeeId: z.uuid().toLowerCase(),
+  beneficiaryEmployeeId: personId(),
   source: z.discriminatedUnion('kind', [
     z.strictObject({ kind: z.literal('SUBSCRIPTION_LINE'), subscriptionLineId: z.uuid().toLowerCase() }),
     lotSource,

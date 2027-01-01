@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { DATA_STATUSES, GRANULARITIES, GROUPINGS, SOURCE_KINDS, RANGE_BOUND_DESCRIPTION } from './usage-overview.types';
@@ -10,7 +11,7 @@ export const usageOverviewQuerySchema = z.strictObject({
   granularity: z.enum(GRANULARITIES).default('DAY'),
   groupBy: z.enum(GROUPINGS).default('APPLICATION'),
   departmentId: z.uuid().optional(),
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
   applicationId: z.uuid().optional(),
   sourceKind: z.enum(SOURCE_KINDS).optional(),
   sourceId: z.uuid().optional(),

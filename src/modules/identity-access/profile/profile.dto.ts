@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -15,10 +16,10 @@ const workPhoneSchema = z.string().trim().max(40).nullable().meta({
 export const workPhoneBodySchema = z.strictObject({ workPhone: workPhoneSchema });
 
 export const employeeProfileLookupBodySchema = z.strictObject({
-  employeeIds: z.array(z.uuid()).min(1).max(100),
+  employeeIds: z.array(personId()).min(1).max(100),
 });
 
-export const appUserIdParamSchema = z.strictObject({ id: z.uuid() });
+export const appUserIdParamSchema = z.strictObject({ id: personId() });
 
 export const removeAvatarBodySchema = z.strictObject({
   reason: z

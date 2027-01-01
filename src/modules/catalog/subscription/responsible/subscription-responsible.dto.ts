@@ -1,8 +1,11 @@
 import { z } from 'zod';
+import { personId } from '../../../../infrastructure/http/dto/person-id.dto';
 import { createZodDto } from '../../../../infrastructure/http/dto/zod-dto';
 
 export const changeResponsibleBodySchema = z.strictObject({
-  employeeId: z.uuid().meta({ description: 'The IT Admin who is to answer for the subscription; one who works now.' }),
+  employeeId: personId().meta({
+    description: 'The IT Admin who is to answer for the subscription; one who works now.',
+  }),
   reason: z
     .string()
     .trim()

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -10,8 +11,8 @@ const unplacedWorkTargetSchema = z.strictObject({
 });
 
 export const appointUnplacedWorkDesignationBodySchema = z.strictObject({
-  employeeId: z.uuid(),
-  designeeEmployeeId: z.uuid(),
+  employeeId: personId(),
+  designeeEmployeeId: personId(),
   reason: z.string().normalize('NFC').trim().min(1).max(500),
   works: z
     .array(unplacedWorkTargetSchema)
@@ -27,7 +28,7 @@ export const unplacedWorkDesignationIdParamSchema = z.strictObject({ id: z.uuid(
 export const listUnplacedWorkDesignationsQuerySchema = z.strictObject({
   state: z.enum(['ACTIVE', 'ENDED', 'ALL']).default('ACTIVE'),
   workKind: unplacedWorkKindSchema.optional(),
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),
 });

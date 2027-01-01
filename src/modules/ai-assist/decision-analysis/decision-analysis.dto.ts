@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { ANALYSIS_LEVELS, FINDING_CODES } from './decision-analysis.types';
@@ -101,7 +102,7 @@ const levels = z
   .pipe(z.array(level).min(1).max(3));
 
 export class DecisionAnalysisIdDto extends createZodDto(z.strictObject({ id: z.uuid() })) {}
-export class DecisionAnalysisLineQueryDto extends createZodDto(z.strictObject({ employeeId: z.uuid().optional() })) {}
+export class DecisionAnalysisLineQueryDto extends createZodDto(z.strictObject({ employeeId: personId().optional() })) {}
 export class DecisionAnalysisQueryDto extends createZodDto(
   z.strictObject({
     page: z.coerce.number().int().min(1).max(1_000_000).default(1),

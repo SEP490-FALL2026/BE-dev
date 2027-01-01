@@ -1,5 +1,6 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { businessDay } from '../../../infrastructure/http/dto/business-date.dto';
 import { groundsNoteBodySchema } from '../personnel-grounds.dto';
@@ -8,7 +9,7 @@ const flag = z.enum(['true', 'false']).transform((value) => value === 'true');
 
 /** Strict: a field the route does not know, such as the reason for the leave, is refused and never kept. */
 const startBodySchema = z.strictObject({
-  employeeId: z.uuid(),
+  employeeId: personId(),
   startedOn: businessDay,
   approvedReturnOn: businessDay,
   groundsNote: groundsNoteBodySchema,
@@ -27,7 +28,7 @@ const confirmReturnBodySchema = z.strictObject({
 
 const listQuerySchema = z.strictObject({
   status: z.enum(['ACTIVE', 'ENDED']).optional(),
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
   overdueReturn: flag.optional(),
   page: z.coerce.number().int().positive().default(1),
   pageSize: z.coerce.number().int().positive().max(100).default(20),

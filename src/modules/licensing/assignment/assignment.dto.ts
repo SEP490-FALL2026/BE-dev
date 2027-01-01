@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -18,7 +19,7 @@ const assignmentSource = z.enum([
 export const listAssignmentsQuerySchema = z.strictObject({
   subscriptionId: z.uuid().optional(),
   planId: z.uuid().optional(),
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
   source: assignmentSource.optional(),
   kind: z.enum(['PERSONAL', 'SERVICE']).optional(),
   activeOnly: queryFlag.optional().meta({

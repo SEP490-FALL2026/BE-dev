@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../infrastructure/http/dto/zod-dto';
 
@@ -32,7 +33,7 @@ export const listAuditEventsQuerySchema = z
       .max(200)
       .meta({ description: 'Needs resourceType: an id is only meaningful for one type of resource.' })
       .optional(),
-    actorAppUserId: z.uuid().optional(),
+    actorAppUserId: personId().optional(),
     action: actionList
       .meta({
         description:

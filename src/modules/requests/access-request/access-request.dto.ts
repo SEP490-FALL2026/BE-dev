@@ -1,6 +1,7 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { READABLE_CANCEL_CAUSES } from './group-request.types';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
@@ -79,7 +80,7 @@ const pageQuery = {
 export const similarSeatsQuerySchema = z.strictObject({
   ...pageQuery,
   /** The person of a request for a group whose seats are read; a request for one person has only one. */
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
 });
 export const requestIdParamSchema = z.strictObject({ id: z.uuid() });
 

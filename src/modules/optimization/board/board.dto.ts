@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import {
@@ -61,7 +62,9 @@ export const recommendationListQuerySchema = z.strictObject({
     description:
       'Only the recommendations of this department: the department that owned the seat when it was recommended, not where the holder is placed now. A department outside the scope reads an empty page.',
   }),
-  employeeId: z.uuid().optional().meta({ description: 'Only this holder; one outside the scope reads an empty page.' }),
+  employeeId: personId()
+    .optional()
+    .meta({ description: 'Only this holder; one outside the scope reads an empty page.' }),
   ...pageQuery,
 });
 
@@ -76,7 +79,9 @@ export const seatStateListQuerySchema = z.strictObject({
     description:
       'Only the seats whose holder is placed in this department today, not the department of a recommendation. A department outside the scope reads an empty page.',
   }),
-  employeeId: z.uuid().optional().meta({ description: 'Only this holder; one outside the scope reads an empty page.' }),
+  employeeId: personId()
+    .optional()
+    .meta({ description: 'Only this holder; one outside the scope reads an empty page.' }),
   ...pageQuery,
 });
 

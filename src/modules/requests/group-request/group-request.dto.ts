@@ -1,5 +1,6 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import {
   REASON_MAX_LENGTH,
@@ -27,7 +28,7 @@ const reason = z.string().trim().min(1).max(REASON_MAX_LENGTH);
 export const groupBodySchema = z.strictObject({
   planId: z.uuid(),
   lines: z
-    .array(z.strictObject({ employeeId: z.uuid() }))
+    .array(z.strictObject({ employeeId: personId() }))
     .min(1)
     .max(GROUP_BODY_LINES_MAX),
   businessReason: reason,

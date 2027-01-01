@@ -1,5 +1,6 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { businessDay } from '../../../infrastructure/http/dto/business-date.dto';
 import { groundsNoteBodySchema } from '../personnel-grounds.dto';
@@ -14,13 +15,13 @@ import {
 import { transferHistoryMoneyBackSchema } from '../transfer-money/transfer-money.dto';
 
 const successorBodySchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('EMPLOYEE'), employeeId: z.uuid() }),
+  z.strictObject({ kind: z.literal('EMPLOYEE'), employeeId: personId() }),
   z.strictObject({ kind: z.literal('NONE') }),
 ]);
 
 /** A transfer changes the department only (`QĐ-87e`): a body that names a job title is a malformed body. */
 const recordBodySchema = z.strictObject({
-  employeeId: z.uuid(),
+  employeeId: personId(),
   toDepartmentId: z.uuid(),
   effectiveOn: businessDay,
   groundsNote: groundsNoteBodySchema,
@@ -40,7 +41,7 @@ const cancelBodySchema = z.strictObject({
 });
 
 const listQuerySchema = z.strictObject({
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
   status: z.enum(['PENDING', 'EFFECTIVE', 'CANCELLED']).optional(),
   effectiveFrom: businessDay.optional(),
   effectiveTo: businessDay.optional(),

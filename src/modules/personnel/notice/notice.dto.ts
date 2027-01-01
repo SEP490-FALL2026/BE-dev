@@ -1,5 +1,6 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { NOTICE_KINDS, SENDABLE_NOTICE_KINDS, VERIFICATION_METHODS } from '../personnel-notice.types';
 import { businessDay } from '../../../infrastructure/http/dto/business-date.dto';
@@ -16,7 +17,7 @@ const verificationBodySchema = z.strictObject({
 
 /** Strict: a field the route does not know, such as a reason for leaving, is refused and never kept. */
 const sendBodySchema = z.strictObject({
-  employeeId: z.uuid(),
+  employeeId: personId(),
   /** A change of job title is not told any more: that kind is refused as a malformed body (`QĐ-87e`). */
   kind: z.enum(SENDABLE_NOTICE_KINDS),
   proposedOn: businessDay,
@@ -25,7 +26,7 @@ const sendBodySchema = z.strictObject({
 });
 
 const successorSchema = z.discriminatedUnion('kind', [
-  z.strictObject({ kind: z.literal('EMPLOYEE'), employeeId: z.uuid() }),
+  z.strictObject({ kind: z.literal('EMPLOYEE'), employeeId: personId() }),
   z.strictObject({ kind: z.literal('NONE') }),
 ]);
 
@@ -52,7 +53,7 @@ const linkBodySchema = z.strictObject({ eventId: z.uuid(), verification: verific
 const listQuerySchema = z.strictObject({
   status: statusSchema.optional(),
   kind: kindSchema.optional(),
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
   overdue: flag.optional(),
   priority: flag.optional(),
   page: z.coerce.number().int().positive().default(1),

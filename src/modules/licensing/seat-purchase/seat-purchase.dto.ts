@@ -1,6 +1,7 @@
 import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -13,7 +14,7 @@ const money = z.strictObject({
 
 const seatPurchaseItemSchema = z.strictObject({
   requestId: z.uuid().meta({ description: 'Approved request identifier waiting for a seat purchase.' }),
-  beneficiaryEmployeeId: z.uuid().meta({ description: 'Beneficiary employee identifier for that request item.' }),
+  beneficiaryEmployeeId: personId().meta({ description: 'Beneficiary employee identifier for that request item.' }),
   taskId: z
     .uuid()
     .optional()

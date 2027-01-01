@@ -1,11 +1,12 @@
 import { z } from 'zod';
 import { businessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
 const params = z.strictObject({ id: z.uuid().describe('Department whose head may need a successor.') });
 const query = z.strictObject({
-  leavingEmployeeId: z.uuid().describe('Employee who will leave the department.'),
+  leavingEmployeeId: personId().describe('Employee who will leave the department.'),
   on: businessDate.describe(
     'Calendar date (YYYY-MM-DD) for checking the head and the candidates’ department memberships. The date must exist.',
   ),

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
 import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { K1_CHECKLIST_CODES, K1_CHECKLIST_VARIANTS, REVOCATION_SOURCES } from '../public/licensing.types';
@@ -25,9 +26,9 @@ export const grantBodySchema = z.strictObject({
       'Bỏ trống: cấp thường dùng email công việc; đổi tại chỗ dùng tài khoản của quyền cũ. Gửi kèm khi đổi tại chỗ phải trùng tài khoản của quyền cũ; gửi chuỗi rỗng khi đổi tại chỗ bị từ chối.',
   }),
   /** Only for the request of a service account: the person of its department who answers for it, in the place of the one it names. */
-  responsibleEmployeeId: z.uuid().optional(),
+  responsibleEmployeeId: personId().optional(),
   /** Only for a request for a group, which is granted one person at a time: the person of the request this grant is for. */
-  beneficiaryEmployeeId: z.uuid().optional(),
+  beneficiaryEmployeeId: personId().optional(),
   /** Record a purchase with the grant when the pool has nothing free; the kind of purchase follows from the plan (`BR-MF1-09b`). */
   purchase: purchaseBodySchema.optional(),
 });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { InvalidEmailError, normalizeEmail } from '../../../core/email';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { businessDateSchema } from '../../../infrastructure/http/dto/business-date.dto';
@@ -92,7 +93,7 @@ export const updateEmployeeBodySchema = z.strictObject({
     .optional(),
   jobTitle: z.string().max(1000).nullable().optional(),
 });
-export const employeeIdParamSchema = z.strictObject({ id: z.uuid() });
+export const employeeIdParamSchema = z.strictObject({ id: personId() });
 
 const employeeWorkState = z.enum(['WORKING', 'ON_LONG_LEAVE', 'HANDING_OVER', 'LEFT']);
 
