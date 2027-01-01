@@ -245,7 +245,7 @@ describe('operating parameter labels and groups (QĐ93-PARAM-LABEL)', () => {
       SEAT_PURCHASE_LATE_INVOICE_DAYS:
         'Số ngày lịch tính từ ngày mua thêm seat để nộp hóa đơn xuất sau cho thuê bao không trả theo tháng. Với hóa đơn xuất sau của kỳ thuê bao năm, tính từ ngày thanh toán của kỳ.',
       DETECTION_THRESHOLD_DAYS:
-        'Ba mốc số ngày không dùng, tăng dần, để đánh dấu một seat: theo dõi, xem xét, thu hồi.',
+        'Ba mốc số ngày không dùng, tăng dần, để đánh dấu một seat: theo dõi, xem xét, thu hồi. Dữ liệu sử dụng chỉ lưu 6 tháng nên ngưỡng trên 180 ngày không đạt được.',
       GHOST_SEAT_NEW_ASSIGNMENT_GRACE_DAYS:
         'Số ngày tính từ ngày seat bắt đầu dùng được mà quy tắc phát hiện seat ít dùng bỏ qua seat đó, để người dùng có thời gian bắt đầu.',
       GHOST_SEAT_DECISION_WORKING_DAYS:
