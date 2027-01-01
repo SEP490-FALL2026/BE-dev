@@ -281,12 +281,12 @@ describe('demo seed with two-year history (A3, A15, Task 9-10, VD-7H1..VD-7H12)'
 
     // VD-7H3: 138 periods (55 in 2025, 83 in 2026, 117 HIST-), zero history discrepancies, GitHub/Jira period invoices MATCHED (6, 6, 5)
     const { rows: invCounts } = await ctx.sql.query<{ yr: string; total: number; hist: number }>(
-      `SELECT left(service_period_month, 4) AS yr,
+      `SELECT to_char(service_month, 'YYYY') AS yr,
               count(*)::int AS total,
               count(*) FILTER (WHERE number LIKE 'HIST-%')::int AS hist
          FROM purchase_invoices
         WHERE subscription_id IS NOT NULL
-          AND left(service_period_month, 4) IN ('2025', '2026')
+          AND extract(year FROM service_month)::int IN (2025, 2026)
           AND state = 'CONFIRMED'
         GROUP BY 1
         ORDER BY 1`,
@@ -297,11 +297,11 @@ describe('demo seed with two-year history (A3, A15, Task 9-10, VD-7H1..VD-7H12)'
     ]);
 
     const { rows: openDiscrepancies } = await ctx.sql.query<{ number: string; month: string }>(
-      `SELECT i.number, i.service_period_month AS month
+      `SELECT i.number, to_char(i.service_month, 'YYYY-MM') AS month
          FROM invoice_discrepancy_cases d
          JOIN purchase_invoices i ON i.id = d.purchase_invoice_id
         WHERE d.state = 'OPEN'
-          AND left(i.service_period_month, 4) IN ('2025', '2026')
+          AND extract(year FROM i.service_month)::int IN (2025, 2026)
         ORDER BY i.number`,
     );
     expect(openDiscrepancies).toEqual([
