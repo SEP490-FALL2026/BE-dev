@@ -234,6 +234,7 @@ async function build(
       findLoginEmailOfEmployee: jest
         .fn()
         .mockResolvedValue(opts.submitterEmail === undefined ? 'it@acme.vn' : opts.submitterEmail),
+      findUsableItAdminEmployeeIds: jest.fn((ids: readonly string[]) => Promise.resolve(new Set(ids))),
     } as unknown as IdentityAccessApi,
     { notifyInApp: jest.fn().mockResolvedValue(true), enqueueEmail } as unknown as NotificationsApi,
     { getVendorName: jest.fn().mockResolvedValue('Vendor Demo') } as unknown as CatalogApi,

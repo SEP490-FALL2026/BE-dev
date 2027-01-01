@@ -235,5 +235,42 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
       await api('get', `/${first.id}`, it2).expect(404);
       expect(codeOf(await resend(first.id, 'RESP-4', it2))).toBe('PURCHASE_INVOICE.NOT_FOUND');
     });
+
+    it('VD-S16a, VD-S16b, VD-S16d notify department IT Admin when submitter left, keep usable submitter, and allow new invoice with same number', async () => {
+      const { unit, requestId } = await approved();
+      const itHa = await createActivatedAccount(h.ctx, h.seed, {
+        code: 'NV-S16HA',
+        email: 'it-ha-s16@acme.vn',
+        role: 'IT_ADMIN',
+        admin: h.admin,
+      });
+      await h.setItAdminInCharge(unit.department, { employeeId: itHa.employeeId, account: itHa });
+
+      // VD-S16b: while Ha is still active, returning notifies only Ha.
+      const invActive = wire(await submit(requestId, { vendorInvoiceNumber: 'S16-ACTIVE' }, itHa));
+      await giveBack(invActive.id);
+      expect(await notices(invActive.id, itHa.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(1);
+      expect(await notices(invActive.id, it2.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(0);
+
+      // Ha submits two invoices, then leaves and it2 takes charge of the department.
+      const invToReturn = wire(await submit(requestId, { vendorInvoiceNumber: 'S16-RET' }, itHa));
+      const invToSign = wire(await submit(requestId, { vendorInvoiceNumber: 'S16-SIGN' }, itHa));
+      await h.setItAdminInCharge(unit.department, { employeeId: it2.employeeId, account: it2 });
+      await h.ctx.sql.query(`UPDATE employees SET status = 'TERMINATED' WHERE id = $1`, [itHa.employeeId]);
+
+      // VD-S16a: returning notifies Minh (it2), not Ha.
+      await giveBack(invToReturn.id);
+      expect(await notices(invToReturn.id, it2.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(1);
+      expect(await notices(invToReturn.id, itHa.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(0);
+
+      // VD-S16a: signing notifies Minh (it2), not Ha.
+      expect((await signPurchaseInvoice(h, invToSign.id, h.finance)).status).toBe(201);
+      expect(await notices(invToSign.id, it2.employeeId, 'PURCHASE_INVOICE_CONFIRMED')).toBe(1);
+      expect(await notices(invToSign.id, itHa.employeeId, 'PURCHASE_INVOICE_CONFIRMED')).toBe(0);
+
+      // VD-S16d: Minh submits a brand new invoice for the same request reusing the returned invoice number.
+      const replacement = await submit(requestId, { vendorInvoiceNumber: 'S16-RET' }, it2);
+      expect(replacement.status).toBe(201);
+    });
   });
 });

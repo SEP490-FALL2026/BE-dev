@@ -86,7 +86,9 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
         findLot: jest.fn().mockResolvedValue(over.lot ?? null),
       } as never,
       { getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }) } as never,
-      { findUsableItAdminEmployeeIds: jest.fn() } as never,
+      {
+        findUsableItAdminEmployeeIds: jest.fn((ids: readonly string[]) => Promise.resolve(new Set(ids))),
+      } as never,
     );
 
     return { service, invoicedLinesForMonth };
@@ -273,6 +275,7 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       submittedByEmployeeId: 'it-1',
       subscriptionId: 'sub-1',
       licenseLotId: null,
+      requestId: null,
     };
     const lot = {
       linkKind: 'LICENSE_LOT',
@@ -281,6 +284,7 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       submittedByEmployeeId: 'it-1',
       subscriptionId: null,
       licenseLotId: 'lot-1',
+      requestId: null,
     };
     const request = {
       linkKind: 'REQUEST',
@@ -289,6 +293,7 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       submittedByEmployeeId: 'it-1',
       subscriptionId: null,
       licenseLotId: null,
+      requestId: 'req-1',
     };
 
     it('lets the IT Admin who answers now submit again an invoice of a subscription they did not submit', async () => {
@@ -333,6 +338,7 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       submittedByEmployeeId: 'it-1',
       subscriptionId: 'sub-1',
       licenseLotId: null,
+      requestId: null,
     };
 
     it('tells the IT Admin who answers for the subscription now, and the one who submitted it when none is named', async () => {
@@ -348,6 +354,7 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
         submittedByEmployeeId: 'it-1',
         subscriptionId: null,
         licenseLotId: 'lot-1',
+        requestId: null,
       };
       const stock = build({ lot: { purpose: 'STOCK', responsibleItAdminEmployeeId: 'it-2' } }).service;
       const forRequest = build({ lot: { purpose: 'REQUEST', responsibleItAdminEmployeeId: 'it-2' } }).service;
@@ -363,6 +370,7 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
             submittedByEmployeeId: 'it-1',
             subscriptionId: null,
             licenseLotId: null,
+            requestId: 'req-1',
           },
           tx,
         ),

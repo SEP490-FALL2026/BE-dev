@@ -202,7 +202,10 @@ function build(
       getEmployee,
       getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
     } as unknown as OrganizationReadApi,
-    { findLoginEmailOfEmployee } as unknown as IdentityAccessApi,
+    {
+      findLoginEmailOfEmployee,
+      findUsableItAdminEmployeeIds: jest.fn((ids: readonly string[]) => Promise.resolve(new Set(ids))),
+    } as unknown as IdentityAccessApi,
     { notifyInApp: jest.fn().mockResolvedValue(true), enqueueEmail } as unknown as NotificationsApi,
     {
       getVendorName: jest.fn().mockResolvedValue('Vendor Demo'),

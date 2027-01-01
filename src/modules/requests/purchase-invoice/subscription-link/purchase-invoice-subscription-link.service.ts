@@ -42,6 +42,7 @@ interface InvoiceLink {
   submittedByEmployeeId: string;
   subscriptionId: string | null;
   licenseLotId: string | null;
+  requestId: string | null;
 }
 
 /**
@@ -156,13 +157,35 @@ export class PurchaseInvoiceSubscriptionLinkService {
     }
   }
 
-  /** Who is told what became of the invoice: the IT Admin who answers for it now, the one who submitted it for an invoice of a request or when none is named. */
+  /** Who is told what became of the invoice: the IT Admin who answers for it now, the one who submitted it for an invoice of a request (or the department's acting IT Admin when the submitter is no longer a usable IT Admin), or when none is named. */
   async recipientsOf(row: InvoiceLink, tx: DbTx): Promise<string[]> {
     const responsible = await this.responsibleOf(row, tx);
     if (row.linkKind === 'SUBSCRIPTION' && row.seatPurchaseId !== null && responsible) {
       return [...new Set([responsible, row.submittedByEmployeeId])];
     }
-    return [responsible ?? row.submittedByEmployeeId];
+    if (responsible !== undefined) return [responsible ?? row.submittedByEmployeeId];
+    return [await this.requestInvoiceRecipientOf(row, tx)];
+  }
+
+  private async requestInvoiceRecipientOf(row: InvoiceLink, tx: DbTx): Promise<string> {
+    const usable = await this.identity.findUsableItAdminEmployeeIds([row.submittedByEmployeeId], tx);
+    if (usable.has(row.submittedByEmployeeId)) return row.submittedByEmployeeId;
+    const requestId = await this.requestIdOf(row, tx);
+    const request = requestId === null ? null : await this.invoices.requestFacts(requestId, tx);
+    if (!request) return row.submittedByEmployeeId;
+    const acting = await this.organizationReads.itAdminsActingFor(
+      [request.departmentId],
+      (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
+      tx,
+    );
+    const dept = acting.get(request.departmentId);
+    return dept?.inCharge ?? dept?.substitute ?? row.submittedByEmployeeId;
+  }
+
+  private async requestIdOf(row: InvoiceLink, tx: DbTx): Promise<string | null> {
+    if (row.requestId !== null) return row.requestId;
+    if (row.linkKind !== 'LICENSE_LOT' || row.licenseLotId === null) return null;
+    return (await this.pool.findLot(row.licenseLotId, tx))?.requestId ?? null;
   }
 
   /** The IT Admin who answers for the subscription or lot of the invoice (null when it names none); undefined for an invoice of a request. */
