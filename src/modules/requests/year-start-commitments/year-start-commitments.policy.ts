@@ -10,8 +10,8 @@ import type { NewSeatHold, SettledYearStartSeat } from '../late-grant/settled-ne
 /**
  * What the commitment made on 01/01 holds (`FR-5.8`(6), `BR-MF1-09`, `QĐ-109a`, `QĐ-111ak`), as pure decisions. A request whose right goes on
  * into the new year, or that was approved as spend and not yet granted, holds one commitment for that year: for each seat it stands for that
- * still stands after 31/12, what its approval kept of the year after (a request for months of use), or twelve months of the price of a month
- * on 01/01 (a right with no end). Nothing is judged against the budget; the commitment is made, and waits for a budget when the year has none yet. A right that is not a request's (a seat of the
+ * still stands after 31/12, what its approval kept of the year after (a request for months of use), or twelve months of the approval price
+ * (a right with no end; only a seat with no saved amount falls back to the price of a month on 01/01). Nothing is judged against the budget; the commitment is made, and waits for a budget when the year has none yet. A right that is not a request's (a seat of the
  * baseline, a seat of a role) has no commitment (`QĐ-109a`).
  */
 

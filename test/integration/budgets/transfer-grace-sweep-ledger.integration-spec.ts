@@ -226,6 +226,7 @@ describe('the revocation the sweep opens and the commitment of the old right (in
   }, 240_000);
 
   it('D-87 end to end: a transfer from before the release (no release the day of the transfer) gives the commitment back once, from the day the sweep ends the right', async () => {
+    pinToday(`${h.year}-06-15`);
     const { requestId, assignmentId } = await transferFromBeforeRelease();
 
     const task = await swept(assignmentId);

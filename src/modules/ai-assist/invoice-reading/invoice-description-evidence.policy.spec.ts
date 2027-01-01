@@ -1,3 +1,4 @@
+import { verifyVendorInvoiceNumberText } from './invoice-description-evidence.policy';
 import { mapInvoice } from './invoice-span.policy';
 import { readFileSync } from 'node:fs';
 import { invoiceExtractionResponseV2Schema } from '../ai-service/ai-contract-v2.types';
@@ -365,5 +366,18 @@ describe('invoice span evidence guards', () => {
           : { status: 'VERIFIED', value: 'Product' },
       );
     }
+  });
+
+  it.each([
+    ['INV 001', 'INV 001'],
+    ['INV 00 1', null],
+    ['Số 12 ngày 5', null],
+    ['Trang 1', null],
+    ['TRANG 1', null],
+    ['PAGE 1', null],
+    ['ngày 5', null],
+    ['tháng 11', null],
+  ] as const)('VD-K7 verifies invoice number with single space: %s -> %s', (raw, expected) => {
+    expect(verifyVendorInvoiceNumberText(raw)).toBe(expected);
   });
 });

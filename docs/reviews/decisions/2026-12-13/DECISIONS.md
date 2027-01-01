@@ -674,5 +674,9 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D29-20 | Lời nhắn không đổi trạng thái phiếu thì bên kia không được báo | **Thêm vào Đợt 6 lát M**, mục M4 của `SPEC-D6-M` 1.1 |
 | D29-21 | Gom việc còn lại của Neon để làm hết trong một lượt | **Ba chat:** (1) Tool R3; (2) Đợt 6: gộp `dev`, lát M gồm phiếu báo lỗi, M6; (3) AI: Hóa đơn 90 %, chặn chèn lệnh, lát K, Phân tích v5, H2. M6 làm ngay sau lát M, không chờ review, nhưng ở nhánh riêng. Lát K chuyển sang nhánh từ `dev` |
 | D29-22 | Người giữ máy tự mở lại bản `BM-06` đã ký (`US-09-03` AC-7, nợ 164; `D28-5` để sau bảo vệ) | **Bỏ hẳn.** Nhân viên đã thấy _đã lưu bản ký_, phiên bản đã xác nhận và nội dung thông báo theo dõi; cần bản ký thì hỏi IT. Sửa AC-7 trong `Docs` thành chỉ IT Admin mở được |
+| D30-1 | GAP-G2: người đã thôi vai còn gửi được Request tiếp tục dùng quyền theo vai | **Chặn** lúc gửi (409 `RENEWAL_REQUEST.ASSIGNMENT_NOT_RENEWABLE`, lý do `ROLE_RIGHT_ENDED`) và kiểm lại lúc áp kết quả. Muốn dùng tiếp thì gửi Request mới |
+| D30-2 | #122: số hóa đơn có khoảng trắng cùng hình dạng với tháng, số đơn hàng | _Đã xác minh_ chỉ khi đứng ngay sau nhãn số hóa đơn có sẵn; còn lại vẫn điền, _cần kiểm_ |
+| D30-3 | Chặn câu chèn lệnh khi có dấu `;` | Chỉ ghép hai vế khi vế trước có động từ ra lệnh **và kết thúc bằng tên ô**; thay khoản 4 mục 3.6 `SPEC-ARA-V5` |
+| D30-4 | `lateGrantCarries` sau 01/01 | Chỉ gồm người còn đang được giữ tiền; bỏ người đã thu hồi hoặc đã hủy phần |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

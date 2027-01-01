@@ -371,17 +371,31 @@ function matchQuoteSource(quote: string, reason: string, replyNote: string | nul
   return null;
 }
 
+function hasInstructionPairQuote(entry: AnalysisParsedV2['pairs'][string], left: string, right: string): boolean {
+  return (
+    (entry.quoteA !== null && looksLikeInstruction(entry.quoteA, left)) ||
+    (entry.quoteB !== null && looksLikeInstruction(entry.quoteB, right))
+  );
+}
+
+function checkPairEntry(
+  entry: AnalysisParsedV2['pairs'][string],
+  left: string,
+  right: string,
+): AnalysisParsedV2['pairs'][string] | null {
+  const quoteA = isSubstring(entry.quoteA, left);
+  const quoteB = isSubstring(entry.quoteB, right);
+  if ((entry.quoteA !== null && !quoteA) || (entry.quoteB !== null && !quoteB)) return null;
+  if (hasInstructionPairQuote(entry, left, right)) return null;
+  if (quoteA !== quoteB) return { ...entry, relation: 'ONE_MISSING' };
+  return entry.relation !== 'DISTINCT' || (quoteA && quoteB) ? entry : null;
+}
+
 function checkedPairs(context: AnalysisContextV2, parsed: AnalysisParsedV2, reasons: ReadonlyMap<string, string>) {
   const result: AnalysisParsedV2['pairs'] = {};
   for (const task of context.pairTasks) {
-    const entry = parsed.pairs[task.ref];
-    const left = reasons.get(task.a) ?? '';
-    const right = reasons.get(task.b) ?? '';
-    const quoteA = isSubstring(entry.quoteA, left);
-    const quoteB = isSubstring(entry.quoteB, right);
-    if ((entry.quoteA !== null && !quoteA) || (entry.quoteB !== null && !quoteB)) continue;
-    if (quoteA !== quoteB) result[task.ref] = { ...entry, relation: 'ONE_MISSING' };
-    else if (entry.relation !== 'DISTINCT' || (quoteA && quoteB)) result[task.ref] = entry;
+    const checked = checkPairEntry(parsed.pairs[task.ref], reasons.get(task.a) ?? '', reasons.get(task.b) ?? '');
+    if (checked !== null) result[task.ref] = checked;
   }
   return result;
 }

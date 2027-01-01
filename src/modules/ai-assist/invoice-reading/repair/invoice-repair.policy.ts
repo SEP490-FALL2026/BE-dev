@@ -20,12 +20,17 @@ import {
   isVietnameseInvoice,
   printsEnglishMoney,
 } from './invoice-source-format.policy';
+import type { MoneyText, RepairMarks } from './invoice-repair.types';
+import { isPlainCreditPaper, repairParenthesizedAmounts } from './invoice-sign.policy';
+import { repairLineStructure } from './invoice-structure.policy';
 import { repairTaxHeader, shouldDowngradeTaxTotal } from './invoice-tax-repair.policy';
 
 export interface RepairedInvoice {
   parsed: InvoiceParsedV2;
   repaired: ReadonlyMap<string, string | null>;
   doubted: ReadonlySet<string>;
+  cleaned: ReadonlyMap<string, string>;
+  signed: ReadonlySet<string>;
 }
 
 const DATE_LABEL_PREFIX = /^(?:ngay|ngay lap|ngay xuat|ngay ky|date|issue date|issued on|invoice date)\s*:?\s*$/u;
@@ -251,7 +256,7 @@ function isFollowedByValueOrEnd(rawLine: string, desc: string): boolean | null {
     if (foldedTail === '' || AFTER_DESC_NUM_OR_CUR.test(foldedTail)) continue;
     const rawTail = normRaw.length === foldedLine.length ? normRaw.slice(end).replace(/^[\s|]+/u, '') : '';
     const iso = LEADING_ISO_CURRENCY.exec(rawTail);
-    if (iso && currencyCodes.has(iso[1].toLowerCase())) continue;
+    if (iso && currencyCodes.has(iso[1].toUpperCase())) continue;
     return false;
   }
   return found ? true : null;
@@ -284,10 +289,15 @@ function repairDescUnitInArbitraryTables(
   }
 }
 
-export function repairInvoice(parsed: InvoiceParsedV2): RepairedInvoice {
+export function repairInvoice(parsed: InvoiceParsedV2, readMoney?: MoneyText): RepairedInvoice {
   const copy = cloneParsed(parsed);
-  const repaired = new Map<string, string | null>();
-  const doubted = new Set<string>();
+  const rawLines = parsed.lines.map((l) => ({ ...l }));
+  const marks: RepairMarks = {
+    repaired: new Map<string, string | null>(),
+    doubted: new Set<string>(),
+    cleaned: new Map<string, string>(),
+    signed: new Set<string>(),
+  };
 
   if (copy.header.issuedOn?.text) {
     const stripped = stripDateLabel(copy.header.issuedOn.text);
@@ -302,13 +312,15 @@ export function repairInvoice(parsed: InvoiceParsedV2): RepairedInvoice {
     matchRowsPass(copy.lines, rows, usedRows, matchedLines, false);
     const sourceFolded = fold(copy.sourceText, true);
     for (const [lineIdx, candidate] of matchedLines) {
-      applyRowToLine(copy.lines[lineIdx], lineIdx, candidate, rows, sourceFolded, repaired, doubted);
+      applyRowToLine(copy.lines[lineIdx], lineIdx, candidate, rows, sourceFolded, marks.repaired, marks.doubted);
     }
   }
 
-  repairDescUnitInArbitraryTables(copy.lines, copy.sourceText, repaired, doubted);
-  repairTaxHeader(copy.header, copy.sourceText, repaired);
-  return { parsed: copy, repaired, doubted };
+  repairDescUnitInArbitraryTables(copy.lines, copy.sourceText, marks.repaired, marks.doubted);
+  repairTaxHeader(copy.header, copy.sourceText, marks.repaired);
+  repairLineStructure(copy.lines, copy.sourceText, marks, rawLines);
+  if (readMoney) repairParenthesizedAmounts(copy, rawLines, readMoney, marks);
+  return { parsed: copy, ...marks };
 }
 
 export {
@@ -322,6 +334,7 @@ export {
   hasDateSpan,
   hasDeclaredNonVndCurrency,
   inferredCurrencyOf,
+  isPlainCreditPaper,
   isUsdDollarSource,
   isVietnameseInvoice,
   periodOf,

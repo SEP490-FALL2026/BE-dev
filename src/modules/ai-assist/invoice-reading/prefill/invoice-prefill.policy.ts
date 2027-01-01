@@ -31,6 +31,7 @@ export interface BuildInvoicePrefillInput {
   exchangeRate?: { currency: string; rate: string; rateDate: string } | null;
   cardFeeBp: number;
   signConflict?: boolean;
+  creditPaper?: boolean;
 }
 
 const ALL_FIELDS: readonly PrefillField[] = [
@@ -210,9 +211,14 @@ function resolveTaxesSource(result: InvoiceFields, layout: LayoutResult): Resolv
   return { rawLines: [], taxTotalOriginal: null, mismatch: false, legacy };
 }
 
-function resolveNetOriginal(fields: InvoiceFields['fields'], taxTotalOriginal: Prisma.Decimal | null) {
+function resolveNetOriginal(
+  fields: InvoiceFields['fields'],
+  taxTotalOriginal: Prisma.Decimal | null,
+  negativeTax: boolean,
+) {
   const sub = decOf(fields.subtotal?.value ?? fields.netAmount.value);
   if (sub !== null) return { netOrig: sub, origin: 'READ' as const, reasons: [] as PrefillReason[] };
+  if (negativeTax) return { netOrig: null, origin: 'NONE' as const, reasons: ['AMBIGUOUS'] as PrefillReason[] };
   const tot = decOf(fields.total?.value);
   if (tot !== null && taxTotalOriginal !== null) {
     return {
@@ -236,7 +242,7 @@ function applyNetAmount(
   const { fields } = input.result;
   if (netInfo.netOrig === null) {
     missing.push('netAmount');
-    return makeCell('NONE', 'CHECK');
+    return makeCell('NONE', 'CHECK', netInfo.reasons);
   }
   if (netInfo.netOrig.lessThanOrEqualTo(0)) {
     missing.push('netAmount');
@@ -328,12 +334,13 @@ function resolveAmountsAndTaxes(
   cells: Record<PrefillField, PrefillCell>,
   missing: PrefillField[],
 ): { taxes: PrefillTax[]; exchange: PrefillExchange | null } {
-  if (input.signConflict) {
+  const blocked: PrefillReason | null = input.signConflict ? 'AMBIGUOUS' : input.creditPaper ? 'CREDIT_NOTE' : null;
+  if (blocked) {
     missing.push('netAmount');
-    cells.netAmount = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    cells.netAmount = makeCell('NONE', 'CHECK', [blocked]);
     cells.exchange = makeCell('NONE', 'OK');
-    cells.deductibleTax = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
-    cells.nonDeductibleTax = makeCell('NONE', 'CHECK', ['AMBIGUOUS']);
+    cells.deductibleTax = makeCell('NONE', 'CHECK', [blocked]);
+    cells.nonDeductibleTax = makeCell('NONE', 'CHECK', [blocked]);
     return { taxes: [], exchange: null };
   }
   const currency = input.result.fields.currency.value;
@@ -362,7 +369,10 @@ function resolveAmountsAndTaxes(
     ? makeCell('CONVERTED', 'CHECK', input.cardFeeBp > 0 ? ['FX_CONVERTED', 'FX_CARD_FEE'] : ['FX_CONVERTED'])
     : makeCell('NONE', 'OK');
 
-  const netInfo = resolveNetOriginal(input.result.fields, taxSrc.taxTotalOriginal);
+  const negativeTax = [decOf(input.result.fields.taxTotal?.value), taxSrc.taxTotalOriginal].some(
+    (t) => t?.lessThan(0) === true,
+  );
+  const netInfo = resolveNetOriginal(input.result.fields, taxSrc.taxTotalOriginal, negativeTax);
   cells.netAmount = applyNetAmount(input, netInfo, exchange, isForeign, body, missing);
   const taxes = applyTaxCells(input, taxSrc, exchange, isForeign, body, cells);
   return { taxes, exchange };
@@ -479,6 +489,15 @@ export function buildInvoicePrefill(input: BuildInvoicePrefillInput): InvoicePre
     missing,
   );
   resolveQtyAndPriceCells(layout, fields.currency, body, cells, missing);
+  if (input.creditPaper) {
+    if (body.unitPriceOriginal) {
+      delete body.unitPriceOriginal;
+      missing.push('unitPriceOriginal');
+      cells.unitPriceOriginal = makeCell('NONE', 'CHECK', ['CREDIT_NOTE']);
+    } else {
+      addReason(cells.unitPriceOriginal, 'CREDIT_NOTE');
+    }
+  }
 
   const taxSrc = resolveTaxesSource(input.result, layout);
   const { taxes, exchange } = resolveAmountsAndTaxes(input, taxSrc, body, cells, missing);

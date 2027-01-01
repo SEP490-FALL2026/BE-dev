@@ -36,11 +36,19 @@ describe('CeilingDocumentReadingService', () => {
     aiEnabled?: 'ON' | 'OFF';
     providerMode?: 'MODEL' | 'SIMULATED';
     isRunning?: boolean;
+    configured?: boolean;
+    quotaAllowed?: boolean;
   }) {
     const readCeilingDecision = overrides?.readCeilingDecision ?? jest.fn();
-    const recordCeilingDocumentPdf = jest.fn((_y: number, _id: string, part: CeilingDocumentPdf) =>
-      Promise.resolve({ status: 'OK' as const, part }),
-    );
+    const recordCeilingDocumentPdf = jest.fn<
+      ReturnType<BudgetsApi['recordCeilingDocumentPdf']>,
+      [number, string, CeilingDocumentPdf]
+    >((_y, _id, part) => Promise.resolve({ status: 'OK', part }));
+    const finish = jest.fn().mockResolvedValue(true);
+    const consume = jest.fn().mockResolvedValue({
+      allowed: overrides?.quotaAllowed ?? true,
+      retryAfterMs: overrides?.quotaAllowed === false ? 5_000 : 0,
+    });
     const defaultLookup: CeilingDocumentPdfLookup = {
       status: 'OK',
       handle: {
@@ -70,13 +78,13 @@ describe('CeilingDocumentReadingService', () => {
         },
         {
           provide: AiServiceClients,
-          useValue: { forMode: () => ({ configured: () => true, readCeilingDecision }) },
+          useValue: { forMode: () => ({ configured: () => overrides?.configured ?? true, readCeilingDecision }) },
         },
         {
           provide: AiInvocationRepo,
           useValue: {
             insertRunning: jest.fn().mockResolvedValue({ id: '40000000-0000-4000-8000-000000000001' }),
-            finish: jest.fn().mockResolvedValue(true),
+            finish,
             isRunning: jest.fn().mockResolvedValue(overrides?.isRunning ?? true),
           },
         },
@@ -90,7 +98,7 @@ describe('CeilingDocumentReadingService', () => {
         { provide: TransactionRunner, useValue: { run: (fn: (tx: unknown) => Promise<unknown>) => fn({}) } },
         {
           provide: AccountRateLimiter,
-          useValue: { consume: jest.fn().mockResolvedValue({ allowed: true, retryAfterMs: 0 }) },
+          useValue: { consume },
         },
         { provide: AuditApi, useValue: { record: jest.fn().mockResolvedValue(undefined) } },
       ],
@@ -101,6 +109,8 @@ describe('CeilingDocumentReadingService', () => {
       budgets,
       recordCeilingDocumentPdf,
       readCeilingDecision,
+      finish,
+      consume,
     };
   }
 
@@ -229,5 +239,55 @@ describe('CeilingDocumentReadingService', () => {
     } finally {
       nowSpy.mockRestore();
     }
+  });
+
+  it('VD-K4 checks cycle existence before AI availability and rate limit without consuming quota', async () => {
+    const { service, consume } = await setup({
+      lookup: { status: 'CYCLE_NOT_FOUND' },
+      configured: false,
+      quotaAllowed: false,
+    });
+    await expect(service.check(actor, 2099)).resolves.toEqual({ status: 'CYCLE_NOT_FOUND' });
+    expect(consume).not.toHaveBeenCalled();
+  });
+
+  it('VD-K9 records BUDGET.CYCLE_YEAR_PAST in invocation history when year expires mid-read (both ok and unreadable)', async () => {
+    const okResponse = {
+      contractVersion: '2',
+      invocationId: '40000000-0000-4000-8000-000000000001',
+      modelId: 'm',
+      modelRevision: 'r',
+      promptVersion: 'p',
+      schemaVersion: 'ceil-schema-v1',
+      promptText: 'prompt',
+      rawResponse: '{}',
+      parseStatus: 'OK',
+      usage: { promptTokens: 1, completionTokens: 1 },
+      latencyMs: 10,
+      textSource: 'PDF_TEXT',
+      sourceText: 'Trần ngân sách năm 2027 là 1,2 tỷ đồng',
+      parsed: { year: { text: '2027' }, ceilingAmount: { text: '1,2 tỷ' }, signedOn: null },
+    };
+    const okRun = await setup({ readCeilingDecision: jest.fn().mockResolvedValue(okResponse) });
+    okRun.recordCeilingDocumentPdf.mockResolvedValueOnce({ status: 'YEAR_PAST' });
+    await expect(okRun.service.check(actor, 2027)).resolves.toEqual({ status: 'YEAR_PAST' });
+    expect(okRun.finish).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({ status: 'FAILED', errorCode: 'BUDGET.CYCLE_YEAR_PAST' }),
+      expect.any(Date),
+    );
+
+    const badRun = await setup({
+      readCeilingDecision: jest.fn().mockRejectedValue(new AiServiceDocumentUnreadableError()),
+    });
+    badRun.recordCeilingDocumentPdf.mockResolvedValueOnce({ status: 'YEAR_PAST' });
+    await expect(badRun.service.check(actor, 2027)).resolves.toEqual({ status: 'YEAR_PAST' });
+    expect(badRun.finish).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      expect.objectContaining({ status: 'FAILED', errorCode: 'BUDGET.CYCLE_YEAR_PAST' }),
+      expect.any(Date),
+    );
   });
 });

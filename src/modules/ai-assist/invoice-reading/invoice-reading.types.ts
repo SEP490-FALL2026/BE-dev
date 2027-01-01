@@ -80,6 +80,10 @@ export function signConflictOf(row: Pick<InvoiceReadingRecord, 'fields'>): boole
   return row.fields?.signConflict === true;
 }
 
+export function creditPaperOf(row: Pick<InvoiceReadingRecord, 'fields'>): boolean {
+  return row.fields?.creditPaper === true;
+}
+
 export function repairsOf(
   row: Pick<InvoiceReadingRecord, 'fields'>,
 ): Array<{ path: string; text: string | null }> | undefined {
@@ -103,6 +107,7 @@ export function fieldsOf(row: Pick<InvoiceReadingRecord, 'fields'>): ReturnType<
   delete fields.licenseLotId;
   delete fields.textSource;
   delete fields.signConflict;
+  delete fields.creditPaper;
   delete fields.repairs;
   const checked = invoiceFieldsSchema.safeParse(fields);
   return checked.success ? checked.data : null;

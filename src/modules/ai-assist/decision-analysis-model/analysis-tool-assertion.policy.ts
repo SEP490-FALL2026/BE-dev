@@ -1,13 +1,31 @@
 import { stripNegationExceptions } from './analysis-negation.policy';
 
-export function allowsHeldConsistency(source: string, start: number, end: number): boolean {
+const NEGATION_WORDS = new Set(['chua', 'khong', 'chang', 'dau', 'not', 'no', 'never']);
+const TRUE_MARKED_NEGATIONS = new Set(['chưa', 'không', 'chẳng', 'đâu']);
+
+function maskFalseNegations(source: string, accented: string | null): string {
+  if (!accented || accented.length !== source.length) return source;
+  return source.replace(/[\p{L}\p{N}]+/gu, (word, index: number) => {
+    if (!NEGATION_WORDS.has(word)) return word;
+    const marked = accented.slice(index, index + word.length);
+    return marked === word || TRUE_MARKED_NEGATIONS.has(marked) ? word : 'x'.repeat(word.length);
+  });
+}
+
+export function allowsHeldConsistency(
+  source: string,
+  start: number,
+  end: number,
+  accented: string | null = null,
+): boolean {
+  const masked = maskFalseNegations(source, accented);
   const before =
-    source
+    masked
       .slice(0, start)
       .split(/[.!?;,]/u)
       .at(-1)
       ?.trim() ?? '';
-  const after = source.slice(end);
+  const after = masked.slice(end);
   const otherSpeaker =
     /^(?:(?:khach hang|doi tac|ho) (?:(?:da|dang) )?(?:co|dung|su dung|giu)|(?:the )?(?:customer|partner|they) (?:has|have|uses?|holds?))\b/u;
   const denialBefore = /\b(?:chua|khong|chang|never|not|no)(?: [\p{L}\p{N}]+){0,2}$/u;

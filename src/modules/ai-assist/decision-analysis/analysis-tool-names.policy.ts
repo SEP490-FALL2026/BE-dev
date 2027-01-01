@@ -49,7 +49,7 @@ export function quotesTool(
   reason: string,
   quote: string,
   names: readonly string[],
-  allowsAnchor: (source: string, start: number, end: number) => boolean = () => true,
+  allowsAnchor: (source: string, start: number, end: number, accented: string | null) => boolean = () => true,
 ): boolean {
   const source = normalizedToolName(reason);
   const marked = fold(reason, true)
@@ -70,7 +70,11 @@ export function quotesTool(
     if (
       anchors.some((name) => {
         const end = name.index + name[0].length;
-        return name.index >= at && end <= at + quoted.length && allowsAnchor(source, name.index, end);
+        return (
+          name.index >= at &&
+          end <= at + quoted.length &&
+          allowsAnchor(source, name.index, end, aligned ? marked : null)
+        );
       })
     )
       return true;
