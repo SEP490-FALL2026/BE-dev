@@ -647,12 +647,12 @@
                     }
                   },
                   "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
-                    "summary": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                    "summary": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
-                        "message": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                        "message": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                         "requestId": "req_example"
                       }
                     }
@@ -990,12 +990,12 @@
                     }
                   },
                   "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
-                    "summary": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                    "summary": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
-                        "message": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                        "message": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                         "requestId": "req_example"
                       }
                     }
@@ -1174,12 +1174,12 @@
                     }
                   },
                   "EMPLOYEE.UPDATE_EMPTY": {
-                    "summary": "Name at least one official field to change.",
+                    "summary": "There are no changes to apply.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.UPDATE_EMPTY",
-                        "message": "Name at least one official field to change.",
+                        "message": "There are no changes to apply.",
                         "requestId": "req_example"
                       }
                     }
@@ -1969,12 +1969,12 @@
                     }
                   },
                   "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
-                    "summary": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                    "summary": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
-                        "message": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                        "message": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                         "requestId": "req_example"
                       }
                     }
@@ -2077,12 +2077,12 @@
                     }
                   },
                   "EMPLOYEE.UPDATE_EMPTY": {
-                    "summary": "Name at least one official field to change.",
+                    "summary": "There are no changes to apply.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.UPDATE_EMPTY",
-                        "message": "Name at least one official field to change.",
+                        "message": "There are no changes to apply.",
                         "requestId": "req_example"
                       }
                     }
@@ -2245,12 +2245,12 @@
                     }
                   },
                   "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
-                    "summary": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                    "summary": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
-                        "message": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                        "message": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                         "requestId": "req_example"
                       }
                     }
@@ -2353,12 +2353,12 @@
                     }
                   },
                   "EMPLOYEE.UPDATE_EMPTY": {
-                    "summary": "Name at least one official field to change.",
+                    "summary": "There are no changes to apply.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.UPDATE_EMPTY",
-                        "message": "Name at least one official field to change.",
+                        "message": "There are no changes to apply.",
                         "requestId": "req_example"
                       }
                     }
@@ -112935,7 +112935,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The newest submitted first. Finance reads every invoice; the IT Admin reads the ones they submitted and the ones of the requests of the departments they work. Filter by state, label, vendor, subscription, request or the month of the period.",
+            "description": "The newest submitted first. Finance reads every invoice; the IT Admin reads the ones they submitted, the ones of the subscriptions and lots they answer for, the ones of the requests of the departments they work, and the ones of the license lots bought for requests of those departments. Filter by state, label, vendor, subscription, request or the month of the period.",
             "content": {
               "application/json": {
                 "schema": {
@@ -113260,7 +113260,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The invoice with everything it says, its files, the reason it was returned and what was written when Finance signed it.",
+            "description": "The invoice with everything it says, its files, the reason it was returned and what was written when Finance signed it. Finance reads every invoice; the IT Admin reads the ones they submitted, the ones of the subscriptions and lots they answer for, and the ones of the requests and request-linked license lots of the departments they work.",
             "content": {
               "application/json": {
                 "schema": {
@@ -164638,6 +164638,7 @@
                               "additionalProperties": false
                             },
                             "partialPeriod": { "type": "boolean", "enum": [true] },
+                            "partialPeriodMonth": { "type": "string" },
                             "subscriptionLineId": { "type": "string", "format": "uuid" }
                           },
                           "required": ["description", "quantity", "unitPrice", "amount", "period"],
