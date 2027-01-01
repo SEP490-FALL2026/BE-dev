@@ -38,7 +38,14 @@ import {
   queryVd16DemoMapMismatches,
   queryVd1718TierNaming,
 } from '../../support/seed-v6-queries';
+import { lastClosedMonth } from '../../../src/cli/seed/steps/budget-targets';
 import { queryB14Fin1DemoIssues, queryVdA27TransferPhases } from '../../support/seed-d2-queries';
+import {
+  EXPECTED_GHOST_RECOMMENDATIONS,
+  expectedEndDatesBeforeFloor,
+  expectedPoolRatio,
+  K1_REQUEST_GRANTS_EXCLUDED_SQL,
+} from '../../support/seed-year-start';
 /** SEED-TABLE §6 (01/12/2026). A-04 uses the slow relay and production timeout to catch unbounded transactions. */
 const EXPECTED_COUNTS = {
   departments: 6,
@@ -104,29 +111,10 @@ const EXPECTED_COUNTS = {
   policyMf1WithTheTwoCrossCheckQuestions: 1,
   repliesToR06: 1,
   peopleOverTheWeeklyCap: 0,
-  // The 16 year-end grants fall below the floor when D0 + 45 crosses into the next year.
-  endDatesBeforeTheFloor: (() => {
-    const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
-    const floor = [`${today.slice(0, 4)}-12-30`, dayOffset(today, 45)].sort().pop()!;
-    return `${today.slice(0, 4)}-12-31` < floor ? 16 : 0;
-  })(),
-  // E7 keeps the recommendation counts with the two WAITING_FOR_HEAD cases in HCN.
+  endDatesBeforeTheFloor: expectedEndDatesBeforeFloor(businessDateAt(new Date(), 'Asia/Ho_Chi_Minh')),
   usageSources: 6,
   usageImports: { COMPLETED: 12 },
-  ghostRecommendations: {
-    // FIX-1 C: +1 G1 vacant-seat recommendation from Figma Professional Dev seat line (8 -> 9).
-    'G1:OPEN': 10,
-    'G2:RECLAIM_DECIDED': 3,
-    'G2:OPEN': 2,
-    'G3:AWAITING_DECISION': 2,
-    'G3:WAITING_FOR_HEAD': 1,
-    'G4:AWAITING_DECISION': 1,
-    'G4:CLOSED': 2,
-    // PR #188, #190: four Watch-tier seats for the IT push early (FIN1·M365, CEO·M365, ENGH·Jira, ENGH·M365), OPEN and seen only by IT.
-    'G4:OPEN': 4,
-    'G4:RECLAIM_DECIDED': 1,
-    'G4:WAITING_FOR_HEAD': 1,
-  },
+  ghostRecommendations: EXPECTED_GHOST_RECOMMENDATIONS,
   // The same four seats move from ACTIVE to INACTIVE (8 -> 4, 8 -> 12); +1 EXCLUDED from NV-ENG8 GitHub seat, and +1 NO_DATA -> EXCLUDED from NV-ITO1 open TRANSFER revocation.
   seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 2, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 28 },
   vendorAccountReview: { 'NO_ASSIGNMENT:OPEN': 2, 'UNMATCHED_IDENTITY:OPEN': 1 },
@@ -365,7 +353,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       collectedUsageByTool: await grouped(`SELECT tool::text AS k, count(*) AS n FROM ai_usage_days GROUP BY 1`),
       endDatesBeforeTheFloor: await one(
         `SELECT (SELECT count(*) FROM subscriptions WHERE end_date < $1::date)
-              + (SELECT count(*) FROM license_assignments WHERE expected_end_date < $1::date) AS n`,
+              + (SELECT count(*) FROM license_assignments la WHERE la.expected_end_date < $1::date AND ${K1_REQUEST_GRANTS_EXCLUDED_SQL}) AS n`,
         [floor],
       ),
     };
@@ -569,7 +557,8 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
   describe('seed-demo-v6 business assertions (VD-1 to VD-11)', () => {
     let financeToken: string;
-    const year = Number(businessDateAt(new Date(), 'Asia/Ho_Chi_Minh').slice(0, 4));
+    const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
+    const year = Number(today.slice(0, 4));
 
     const getJson = async <T>(path: string): Promise<T> => {
       const res = await fetch(`${baseUrl}/api/v1${path}`, {
@@ -607,15 +596,20 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       }
     });
 
-    it('VD-3: keeps company spendTimingDifference within 5% of companySpent', async () => {
+    it('VD-7A8 / VD-3: keeps company spendTimingDifference within 5% of companySpent (or 0 in January)', async () => {
       const summary = await getJson<{
         companySpent: { amount: string } | null;
         spendTimingDifference: { amount: string } | null;
       }>(`/budgets/summary?year=${year}`);
       const spent = Number(summary.companySpent?.amount ?? 0);
       const diff = Number(summary.spendTimingDifference?.amount ?? 0);
-      expect(spent).toBeGreaterThan(0);
-      expect(Math.abs(diff)).toBeLessThanOrEqual(spent * 0.05);
+      if (lastClosedMonth(today) < 1) {
+        expect(spent).toBe(0);
+        expect(diff).toBe(0);
+      } else {
+        expect(spent).toBeGreaterThan(0);
+        expect(Math.abs(diff)).toBeLessThanOrEqual(spent * 0.05);
+      }
     });
 
     it('L #98 records the historical seat charges and paid invoices', async () => {
@@ -623,7 +617,8 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(actual).toEqual(expected);
     });
 
-    it('VD-12: keeps realistic annual ceilings (<= 1.2x allocated + sharedPoolReserve) and D0 shared pool near-exhausted [85%-95%]', async () => {
+    it('VD-7A8 / VD-12: keeps realistic annual ceilings (<= 1.2x allocated + sharedPoolReserve) and expected D0 shared pool ratio', async () => {
+      const poolRange = expectedPoolRatio(today);
       for (const row of await queryVd12Ceilings(ctx, getJson, year)) {
         expect(row.ceiling).toBeGreaterThanOrEqual(row.allocated + row.poolReserve);
         expect(row.ceiling).toBeLessThanOrEqual((row.allocated + row.poolReserve) * 1.2);
@@ -632,8 +627,8 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         } else {
           expect(row.poolReserve).toBeLessThanOrEqual(row.ceiling * 0.25);
           const ratio = (row.poolSpent ?? 0) / row.poolReserve;
-          expect(ratio).toBeGreaterThanOrEqual(0.85);
-          expect(ratio).toBeLessThanOrEqual(0.95);
+          expect(ratio).toBeGreaterThanOrEqual(poolRange.min);
+          expect(ratio).toBeLessThanOrEqual(poolRange.max);
         }
       }
     });
