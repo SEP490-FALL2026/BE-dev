@@ -183,6 +183,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // budget-review-v2: where the code of a confirmation the seed asks for was queued, declared only in the seed graph.
   'IdentityAccessLocalSeedFacadeModule: LocalDemoConfirmationChallengeApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
+  'BudgetsLocalSeedFacadeModule: LocalDemoPastBudgetApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoStockIdleTaskApi',
   'NotificationsInAppFacadeModule: InAppNotificationsApi',
   'RequestsLocalSeedFacadeModule: LocalDemoSigningChallengeApi',
@@ -191,6 +192,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // The placement of the demo dataset: the start of one person's only placement moved one day back, declared only in the seed graph.
   'OrganizationLocalSeedFacadeModule: LocalDemoPlacementApi',
   'CatalogLocalSeedFacadeModule: LocalDemoSubscriptionApi',
+  'CatalogLocalSeedFacadeModule: LocalDemoSeatHistoryApi',
   'IdentityAccessModule: Symbol(ACCESS_TOKEN_VERIFIER)', // port of src/infrastructure/security
   'InstallationModule: InstallationApi',
   // H6.2: the entry service of `pnpm ops:seed`.

@@ -281,6 +281,72 @@ const invoiceTaskWriter =
   (task: DemoInvoiceTaskInput): Promise<boolean> =>
     writer.open(organizationId, task);
 
+function quietSigningCodeIssuer(
+  input: DemoRunInput,
+  organizationId: string,
+): NonNullable<DemoRunContext['accounts']['issueQuietSigningCode']> {
+  return async (invoiceId, signer) => {
+    if (input.signingChallenges && input.confirmationChallenges) {
+      const binding = input.signingChallenges.bindingOf(invoiceId);
+      const issued = await input.confirmationChallenges.issueQuietly({
+        organizationId,
+        actorEmployeeId: signer.employeeId,
+        actorAppUserId: signer.appUserId,
+        sentTo: signer.sentTo,
+        ...binding,
+      });
+      return { ...issued, statementVersion: binding.statementVersion };
+    }
+    return input.accounts.issueQuietSigningCode(organizationId, invoiceId, signer);
+  };
+}
+
+function accountsPort(
+  input: DemoRunInput,
+  organizationId: string,
+  attribution: { operatorReference: string; environment: SeedCommandArguments['environment'] },
+): DemoRunContext['accounts'] {
+  return {
+    findEmployees: (codes) => input.accounts.findEmployees(codes),
+    describe: (specs) => input.accounts.describe(organizationId, specs),
+    create: (specs) => input.accounts.create(organizationId, specs, input.secrets.demoAccountPassword, attribution),
+    lockBudgetCycle: (year, lockedDeadline) =>
+      input.accounts.lockBudgetCycle(organizationId, year, lockedDeadline, attribution),
+    backdatePlacement: (employeeCode, startsOn) =>
+      input.accounts.backdatePlacement(organizationId, employeeCode, startsOn, attribution),
+    backdateSubscription: (subscriptionId, days) =>
+      input.accounts.backdateSubscription(organizationId, subscriptionId, days, attribution),
+    chargeClosedSeatMonths: (year, upToMonth) => input.accounts.chargeClosedSeatMonths(year, upToMonth),
+    ...(input.stockTasks ? { openStockIdleTask: stockTaskWriter(input.stockTasks, organizationId) } : {}),
+    ...(input.invoiceTasks ? { openInvoiceTask: invoiceTaskWriter(input.invoiceTasks, organizationId) } : {}),
+    readSigningCode: async (challengeId) => {
+      if (input.signingChallenges && input.outboxReader) {
+        const outboxId = await input.signingChallenges.findOutboxId(challengeId);
+        if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
+        return input.outboxReader.readSigningCode(outboxId);
+      }
+      return input.accounts.readSigningCode(challengeId);
+    },
+    readConfirmationCode: confirmationCodeReader(input),
+    recordExchangeRates: (rows) =>
+      input.finance
+        ? input.finance.recordRates(
+            rows.map((r) => ({
+              organizationId,
+              currency: r.currency,
+              rateDate: r.rateDate,
+              rate: r.rate,
+            })),
+            'MANUAL',
+          )
+        : input.accounts.recordExchangeRates(organizationId, rows),
+    recordSeatHistory: (seatInput) => input.accounts.recordSeatHistory(organizationId, seatInput, attribution),
+    recordClosedBudgetYear: (budgetInput) =>
+      input.accounts.recordClosedBudgetYear(organizationId, budgetInput, attribution),
+    issueQuietSigningCode: quietSigningCodeIssuer(input, organizationId),
+  };
+}
+
 function context(
   input: DemoRunInput,
   fixture: DemoFixture,
@@ -303,42 +369,7 @@ function context(
     ids: emptyIds(),
     ...(input.allowlistSeed ? { allowlistSeed: allowlistWriter(input.allowlistSeed, facts.organizationId) } : {}),
     ...(input.collectorSeed ? { collectorSeed: input.collectorSeed } : {}),
-    accounts: {
-      findEmployees: (codes) => input.accounts.findEmployees(codes),
-      describe: (specs) => input.accounts.describe(facts.organizationId, specs),
-      create: (specs) =>
-        input.accounts.create(facts.organizationId, specs, input.secrets.demoAccountPassword, attribution),
-      lockBudgetCycle: (year, lockedDeadline) =>
-        input.accounts.lockBudgetCycle(facts.organizationId, year, lockedDeadline, attribution),
-      backdatePlacement: (employeeCode, startsOn) =>
-        input.accounts.backdatePlacement(facts.organizationId, employeeCode, startsOn, attribution),
-      backdateSubscription: (subscriptionId, days) =>
-        input.accounts.backdateSubscription(facts.organizationId, subscriptionId, days, attribution),
-      chargeClosedSeatMonths: (year, upToMonth) => input.accounts.chargeClosedSeatMonths(year, upToMonth),
-      ...(input.stockTasks ? { openStockIdleTask: stockTaskWriter(input.stockTasks, facts.organizationId) } : {}),
-      ...(input.invoiceTasks ? { openInvoiceTask: invoiceTaskWriter(input.invoiceTasks, facts.organizationId) } : {}),
-      readSigningCode: async (challengeId) => {
-        if (input.signingChallenges && input.outboxReader) {
-          const outboxId = await input.signingChallenges.findOutboxId(challengeId);
-          if (!outboxId) throw new Error(`Signing challenge ${challengeId} was not found.`);
-          return input.outboxReader.readSigningCode(outboxId);
-        }
-        return input.accounts.readSigningCode(challengeId);
-      },
-      readConfirmationCode: confirmationCodeReader(input),
-      recordExchangeRates: (rows) =>
-        input.finance
-          ? input.finance.recordRates(
-              rows.map((r) => ({
-                organizationId: facts.organizationId,
-                currency: r.currency,
-                rateDate: r.rateDate,
-                rate: r.rate,
-              })),
-              'MANUAL',
-            )
-          : input.accounts.recordExchangeRates(facts.organizationId, rows),
-    },
+    accounts: accountsPort(input, facts.organizationId, attribution),
   };
 }
 
