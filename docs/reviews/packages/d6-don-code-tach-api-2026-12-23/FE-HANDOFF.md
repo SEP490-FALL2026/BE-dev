@@ -102,14 +102,14 @@ Khi nhận `PROVISIONING.COMPLETION_ROUTE_MISMATCH`, đọc `details.expected` �
 - **Việc FE phải làm:** Hiển thị nút _Sửa phân loại thuế_ trên màn ký khi hóa đơn đang ở trạng thái `SUBMITTED` và Finance hiện tại khác người nộp. Sau khi lưu phân loại thuế thành công và **ngay trước khi gửi mã xác nhận ký (`POST /api/v1/purchase-invoices/{id}/confirmation`)**, tải lại chi tiết hóa đơn (`GET /api/v1/purchase-invoices/{id}`) để bảo đảm số thuế hiển thị khớp dữ liệu mới nhất.
 - **Bảng mã lỗi & câu hiển thị:**
 
-| HTTP | Mã lỗi                                                           | Câu hiển thị / xử lý FE                                                                  |
-| ---- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 403  | `AUTHORIZATION.FORBIDDEN`                                        | Chỉ Finance mới được sửa phân loại thuế hóa đơn.                                         |
-| 404  | `PURCHASE_INVOICE.NOT_FOUND`                                     | Không tìm thấy hóa đơn.                                                                  |
-| 409  | `PURCHASE_INVOICE.NOT_SUBMITTED`                                 | Hóa đơn đã được ký hoặc trả lại, không thể sửa phân loại thuế. Tải lại chi tiết hóa đơn. |
-| 409  | `PURCHASE_INVOICE.SAME_PERSON`                                   | Người nộp hóa đơn không thể tự sửa phân loại thuế của chính hóa đơn mình nộp.            |
-| 422  | `PURCHASE_INVOICE.TAX_TOTAL_CHANGED`                             | _"Tổng thuế khấu trừ và thuế không khấu trừ phải bằng tổng thuế ban đầu trên hóa đơn."_  |
-| 422  | `MONEY_OUT_OF_RANGE`, `MONEY_SCALE_EXCEEDED`, `VALIDATION_ERROR` | Số tiền thuế không hợp lệ hoặc âm; kiểm tra lại hai ô nhập thuế (VND, không âm).         |
+| HTTP | Mã lỗi                                                                                      | Câu hiển thị / xử lý FE                                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 403  | `AUTHORIZATION.FORBIDDEN`                                                                   | Chỉ Finance mới được sửa phân loại thuế hóa đơn.                                                                                           |
+| 404  | `PURCHASE_INVOICE.NOT_FOUND`                                                                | Không tìm thấy hóa đơn.                                                                                                                    |
+| 409  | `PURCHASE_INVOICE.NOT_SUBMITTED`                                                            | Hóa đơn đã được ký hoặc trả lại, không thể sửa phân loại thuế. Tải lại chi tiết hóa đơn.                                                   |
+| 409  | `PURCHASE_INVOICE.SAME_PERSON`                                                              | Người nộp hóa đơn không thể tự sửa phân loại thuế của chính hóa đơn mình nộp.                                                              |
+| 422  | `PURCHASE_INVOICE.TAX_TOTAL_CHANGED` (`details.expectedTotal: { amount, currency: "VND" }`) | _"Tổng thuế khấu trừ và thuế không khấu trừ phải bằng tổng thuế ban đầu trên hóa đơn."_ (kèm tổng thuế đúng trong `details.expectedTotal`) |
+| 422  | `MONEY_OUT_OF_RANGE`, `MONEY_SCALE_EXCEEDED`, `VALIDATION_ERROR`                            | Số tiền thuế không hợp lệ hoặc âm; kiểm tra lại hai ô nhập thuế (VND, không âm).                                                           |
 
 ### 2. Form sửa ngày vào làm đã qua (`S12`)
 
@@ -161,10 +161,17 @@ Khi nhận `PROVISIONING.COMPLETION_ROUTE_MISMATCH`, đọc `details.expected` �
 - **Việc FE phải làm:** Khi người dùng bấm đọc lại tệp hóa đơn, luôn gán state theo `readingId` mới trả về từ `POST /purchase-invoice-readings` và chuyển vòng polling `GET /purchase-invoice-readings/{id}` sang `readingId` mới đó (không tiếp tục poll `readingId` cũ đã thành `FAILED`).
 - **Bảng mã lỗi & câu hiển thị:**
 
-| HTTP | Mã lỗi                                   | Câu hiển thị / xử lý FE                                                                                                              |
-| ---- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
-| 404  | `INVOICE_READING.DOCUMENT_NOT_FOUND`     | Không tìm thấy tệp hóa đơn thuộc tài khoản hiện tại.                                                                                 |
-| 422  | `INVOICE_READING.FILE_TOO_LARGE`         | Tệp hóa đơn vượt quá dung lượng cho phép để đọc bằng AI.                                                                             |
-| 422  | `VALIDATION_ERROR`                       | Thiếu `documentId`, sai `kind` hoặc sai định dạng UUID đích.                                                                         |
-| 429  | `AI.RATE_LIMITED`                        | _"Tài khoản đã đạt giới hạn đọc tài liệu bằng AI theo giờ (hóa đơn, văn bản giao Trần)."_ (Bản đọc cũ vẫn giữ nguyên, không bị xóa.) |
-| 503  | `AI.DISABLED`, `AI.PROVIDER_UNAVAILABLE` | _"Dịch vụ AI hiện không khả dụng."_ Cho phép người dùng nhập tay tiếp tục bình thường.                                               |
+| HTTP | Mã lỗi                               | Câu hiển thị / xử lý FE                                                                                                              |
+| ---- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 403  | `AUTHORIZATION.FORBIDDEN`            | Không có quyền đọc hóa đơn bằng AI.                                                                                                  |
+| 403  | `AI.DISABLED`                        | _"Tính năng AI đang tắt."_ Cho phép người dùng nhập tay tiếp tục bình thường.                                                        |
+| 404  | `INVOICE_READING.DOCUMENT_NOT_FOUND` | Không tìm thấy tệp hóa đơn thuộc tài khoản hiện tại.                                                                                 |
+| 422  | `INVOICE_READING.FILE_TOO_LARGE`     | Tệp hóa đơn vượt quá dung lượng cho phép để đọc bằng AI.                                                                             |
+| 422  | `VALIDATION_ERROR`                   | Thiếu `documentId`, sai `kind` hoặc sai định dạng UUID đích.                                                                         |
+| 429  | `AI.RATE_LIMITED`                    | _"Tài khoản đã đạt giới hạn đọc tài liệu bằng AI theo giờ (hóa đơn, văn bản giao Trần)."_ (Bản đọc cũ vẫn giữ nguyên, không bị xóa.) |
+| 503  | `AI.PROVIDER_UNAVAILABLE`            | _"Dịch vụ AI hiện không khả dụng."_ Cho phép người dùng nhập tay tiếp tục bình thường.                                               |
+
+### 5. Quyền xem hóa đơn lô khóa mua cho Request (`S16`)
+
+- **Route đọc:** `GET /api/v1/purchase-invoices` và `GET /api/v1/purchase-invoices/{id}` (giữ nguyên hợp đồng).
+- **Đổi ở BE (`D01-12`):** IT Admin đang phụ trách phòng của Request xem được hóa đơn của lô khóa mua cho Request đó (cả trong danh sách và ở chi tiết), cùng phạm vi phòng như hóa đơn Request. IT phòng khác vẫn nhận `404` và không thấy trong danh sách. Quyền nộp lại (`POST /api/v1/purchase-invoices/{id}/resubmission`) không đổi (chỉ chính người nộp); IT thay nộp hóa đơn mới cùng số cho lô đó.
