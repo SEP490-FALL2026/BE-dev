@@ -98,25 +98,25 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
   it('links each invoice to what it pays for, and writes the amounts IT enters from the price of the subscription, the lot or the plan', () => {
     const by = (number: string) => fixture.invoices.find((invoice) => invoice.number === number)!;
     expect(invoiceBody(context(), by('W8-INV-01'), 'doc')).toMatchObject({
-      link: { subscriptionId: 'subscription-m365' },
+      subscriptionId: 'subscription-m365',
       quantity: 12,
       netAmount: { amount: String(12 * 313000) },
     });
     expect(invoiceBody(context(), by('W8-INV-03'), 'doc')).toMatchObject({
-      link: { licenseLotId: 'lot-m365-visio-stock' },
+      licenseLotId: 'lot-m365-visio-stock',
       quantity: 3,
       netAmount: { amount: String(3 * 7750000) },
     });
     expect(invoiceBody(context(), by('W8-INV-09'), 'doc')).toMatchObject({
-      link: { requestId: 'request-R39' },
+      requestId: 'request-R39',
       netAmount: { amount: '500000' },
     });
     expect(invoiceBody(context(), by('W9-INV-11'), 'doc')).toMatchObject({
-      link: { subscriptionId: 'subscription-m365' },
+      subscriptionId: 'subscription-m365',
       nonDeductibleTax: { amount: '375600' },
     });
     expect(invoiceBody(context(), by('W9-INV-12'), 'doc')).toMatchObject({
-      link: { subscriptionId: 'subscription-github' },
+      subscriptionId: 'subscription-github',
       unitPriceOriginal: { amount: '4.00', currency: 'USD' },
       exchange: {
         currency: 'USD',

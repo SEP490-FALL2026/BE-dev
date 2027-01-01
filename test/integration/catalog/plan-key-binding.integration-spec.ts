@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { ApiAccount, adminToken, createActivatedAccount } from '../../support/api-accounts';
 import { HttpTestApp, SeededInstallation, createHttpTestApp, seedInstallation } from '../../support/http-test-app';
-import { declareApplication } from '../../support/builders/catalog.builder';
+import { subscriptionFixtureBody, declareApplication } from '../../support/builders/catalog.builder';
 
 interface PlanWire {
   id: string;
@@ -280,16 +280,18 @@ describe('the key binding of a plan over HTTP (integration, real PostgreSQL)', (
       const refused = await request(server())
         .post('/api/v1/subscriptions')
         .set(as(it1))
-        .send({
-          planId: bundled.id,
-          kind: 'TERM',
-          purchasedQuantity: 3,
-          unitPrice: { amount: '2000000', currency: 'VND' },
-          startDate: '2026-03-15',
-        })
+        .send(
+          subscriptionFixtureBody({
+            planId: bundled.id,
+            kind: 'TERM',
+            purchasedQuantity: 3,
+            unitPrice: { amount: '2000000', currency: 'VND' },
+            startDate: '2026-03-15',
+          }),
+        )
         .expect(422);
 
-      expect(codeOf(refused)).toBe('SUBSCRIPTION.PLAN_HAS_NO_SUBSCRIPTION');
+      expect(codeOf(refused)).toBe('SUBSCRIPTION_LINE.PLAN_NOT_K2');
     });
   });
 });

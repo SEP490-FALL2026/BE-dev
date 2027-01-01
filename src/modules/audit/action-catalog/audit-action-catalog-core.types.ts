@@ -38,6 +38,13 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'ai-assist',
     resourceTypes: ['AiInvocation'],
   },
+  // dashboards
+  {
+    action: 'PERSONAL_DATA.EXPORTED',
+    label: 'Nhân viên tải tệp dữ liệu cá nhân của mình',
+    module: 'dashboards',
+    resourceTypes: ['Employee'],
+  },
   // data-import
   {
     action: 'EMPLOYEE_IMPORT.CANCELLED',
@@ -296,6 +303,12 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     label: 'Xóa dữ liệu collector hết hạn lưu trữ',
     module: 'usage',
     resourceTypes: ['Organization'],
+  },
+  {
+    action: 'COLLECTOR_DATA.CORRECTED',
+    label: 'Xóa dữ liệu collector sai do IT Admin hiệu chỉnh',
+    module: 'usage',
+    resourceTypes: ['Device'],
   },
   {
     action: 'DEMO_DATASET.ALLOWLIST_PUBLISHED_AS_OF',

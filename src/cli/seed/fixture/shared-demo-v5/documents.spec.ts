@@ -46,10 +46,12 @@ describe('one-touch invoices of shared demo v5', () => {
       expect(
         matchPurchaseInvoice({
           quantity: body.quantity,
-          unitPriceOriginal: {
-            amountMinor: minor(body.unitPriceOriginal.amount, body.unitPriceOriginal.currency),
-            currency: body.unitPriceOriginal.currency,
-          },
+          unitPriceOriginal: body.unitPriceOriginal
+            ? {
+                amountMinor: minor(body.unitPriceOriginal.amount, body.unitPriceOriginal.currency),
+                currency: body.unitPriceOriginal.currency,
+              }
+            : null,
           expectedQuantity: purchased,
           expectedUnitPrice: {
             amountMinor: minor(originalPrice.amount, originalPrice.currency),

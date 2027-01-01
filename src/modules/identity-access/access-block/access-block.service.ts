@@ -23,11 +23,6 @@ export class AccessBlockService {
     return this.blocks.findMany(employeeIds, tx);
   }
 
-  /** Whether a block refuses the employee on `today` (whether the employee has left is the status's to say). */
-  async isBlockedOn(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<boolean> {
-    return isBlockInForce(await this.blocks.find(employeeId, tx), today);
-  }
-
   /** Whether a block is in force for the employee now, on the organization's business day (the day is asked only when a block exists). */
   async isBlockedNow(employeeId: string, tx?: DbTx): Promise<boolean> {
     const block = await this.blocks.find(employeeId, tx);

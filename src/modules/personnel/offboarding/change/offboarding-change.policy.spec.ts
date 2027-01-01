@@ -4,13 +4,14 @@ describe('what moving the last working day of a handover is judged on (US-03-04 
   it('judges the new day against the day it is, the day the person came, the day the placement began and the day it was', () => {
     expect(
       changeFactsOf(
-        { state: 'HANDING_OVER', accessBlockMode: 'WITH_LAST_DAY', lastWorkingDay: '2026-11-10' },
+        { state: 'HANDING_OVER', accessBlockMode: 'WITH_LAST_DAY', lastWorkingDay: '2026-11-10', accountLockAt: null },
         {
           today: '2026-11-03',
           hireDate: '2026-01-05',
           placementFrom: '2026-02-01',
           newLastWorkingDay: '2026-11-12',
           reason: 'Bàn giao thêm',
+          revocationCount: 0,
         },
       ),
     ).toEqual({
@@ -22,12 +23,14 @@ describe('what moving the last working day of a handover is judged on (US-03-04 
       currentLastWorkingDay: '2026-11-10',
       newLastWorkingDay: '2026-11-12',
       reason: 'Bàn giao thêm',
+      accountLocked: false,
+      revocationCount: 0,
     });
   });
 });
 
 describe('what cancelling a handover does to the tasks and the machines (MF2-C, QĐ-110c, R-41)', () => {
-  it('takes its effect on tasks and machines only when the block had already taken effect (cancelTakesBackEffects)', () => {
+  it('keeps the login and machine effects tied to the applied block (cancelTakesBackEffects)', () => {
     expect(cancelTakesBackEffects('IN_FORCE')).toBe(true);
     expect(cancelTakesBackEffects('CLEARED')).toBe(false);
     expect(cancelTakesBackEffects('NONE')).toBe(false);

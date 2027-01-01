@@ -3,11 +3,11 @@ import {
   coverageEndOf,
   firstMonthOf,
   lastMonthOf,
-  lateGrantShare,
+  lateGrantBreakdown,
   givenAtTransfer,
   lastMonthBeginsOf,
   releasesBeforeGrant,
-  revocationEndsOn,
+  k1RevocationOutcome,
   revocationShare,
   transferReleaseEndsOn,
   transferReleaseReference,
@@ -188,58 +188,69 @@ describe('seat-release policy (RV-07, M-06, M-10)', () => {
     });
   });
 
-  describe('revocationEndsOn', () => {
+  describe('revocation cutoff', () => {
     it('K2 ends on the day the right ends; K1 on the day after the last day paid for', () => {
-      expect(revocationEndsOn({ provisioningType: 'K2', endedOn: '2026-11-16', paidThroughOn: null })).toBe(
+      expect(k1RevocationOutcome({ provisioningType: 'K2', endedOn: '2026-11-16', paidThroughOn: null }).endsOn).toBe(
         '2026-11-16',
       );
-      expect(revocationEndsOn({ provisioningType: 'K1', endedOn: '2026-09-10', paidThroughOn: '2026-09-30' })).toBe(
-        '2026-10-01',
-      );
-      expect(revocationEndsOn({ provisioningType: 'K1', endedOn: '2026-09-10', paidThroughOn: null })).toBe(
+      expect(
+        k1RevocationOutcome({ provisioningType: 'K1', endedOn: '2026-09-10', paidThroughOn: '2026-09-30' }).endsOn,
+      ).toBe('2026-10-01');
+      expect(k1RevocationOutcome({ provisioningType: 'K1', endedOn: '2026-09-10', paidThroughOn: null }).endsOn).toBe(
         '2026-09-10',
       );
     });
 
     it('a one-time price (K4) and the other kinds never go back by day', () => {
-      expect(revocationEndsOn({ provisioningType: 'K4', endedOn: '2026-11-16', paidThroughOn: null })).toBeNull();
-      expect(revocationEndsOn({ provisioningType: 'K5', endedOn: '2026-11-16', paidThroughOn: null })).toBeNull();
-      expect(revocationEndsOn({ provisioningType: 'K3', endedOn: '2026-11-16', paidThroughOn: null })).toBeNull();
+      expect(
+        k1RevocationOutcome({ provisioningType: 'K4', endedOn: '2026-11-16', paidThroughOn: null }).endsOn,
+      ).toBeNull();
+      expect(
+        k1RevocationOutcome({ provisioningType: 'K5', endedOn: '2026-11-16', paidThroughOn: null }).endsOn,
+      ).toBeNull();
+      expect(
+        k1RevocationOutcome({ provisioningType: 'K3', endedOn: '2026-11-16', paidThroughOn: null }).endsOn,
+      ).toBeNull();
     });
   });
 
-  describe('lateGrantShare', () => {
+  describe('release before a late grant', () => {
     // Approved for March to December (10 months) at 1 000 000 a month.
     const approved = coverage({ amountMonths: 10 });
     const held = commitment({ seatMonthlyMinor: 1_000_000n, heldMinor: 10_000_000n });
 
     it('gives back the months before the month of the grant and the days of that month before it (granted 20/05)', () => {
       // March and April, and 19 of 31 days of May (612 903.2 → 612 903).
-      expect(lateGrantShare({ commitment: held, coverage: approved, grantedOn: '2026-05-20', currentYear: 2026 })).toBe(
-        2_000_000n + 612_903n,
-      );
+      expect(
+        lateGrantBreakdown({ commitment: held, coverage: approved, grantedOn: '2026-05-20', currentYear: 2026 })
+          .amountMinor,
+      ).toBe(2_000_000n + 612_903n);
     });
 
     it('a grant on day 1 of the first month gives nothing back', () => {
-      expect(lateGrantShare({ commitment: held, coverage: approved, grantedOn: '2026-03-01', currentYear: 2026 })).toBe(
-        0n,
-      );
+      expect(
+        lateGrantBreakdown({ commitment: held, coverage: approved, grantedOn: '2026-03-01', currentYear: 2026 })
+          .amountMinor,
+      ).toBe(0n);
     });
 
     it('the commitment of 01/01 counts from January', () => {
       const yearStart = commitment({ year: 2027, origin: 'YEAR_START', seatMonthlyMinor: 3100n, heldMinor: 37_200n });
       expect(
-        lateGrantShare({ commitment: yearStart, coverage: approved, grantedOn: '2027-01-15', currentYear: 2027 }),
+        lateGrantBreakdown({ commitment: yearStart, coverage: approved, grantedOn: '2027-01-15', currentYear: 2027 })
+          .amountMinor,
       ).toBe(1400n);
     });
 
     it('a commitment of another year than the grant, or of a closed year, is left as it is', () => {
-      expect(lateGrantShare({ commitment: held, coverage: approved, grantedOn: '2027-01-15', currentYear: 2027 })).toBe(
-        0n,
-      );
-      expect(lateGrantShare({ commitment: held, coverage: approved, grantedOn: '2026-05-20', currentYear: 2027 })).toBe(
-        0n,
-      );
+      expect(
+        lateGrantBreakdown({ commitment: held, coverage: approved, grantedOn: '2027-01-15', currentYear: 2027 })
+          .amountMinor,
+      ).toBe(0n);
+      expect(
+        lateGrantBreakdown({ commitment: held, coverage: approved, grantedOn: '2026-05-20', currentYear: 2027 })
+          .amountMinor,
+      ).toBe(0n);
     });
 
     it('only a K2 grant gives back the days before it', () => {
@@ -317,9 +328,9 @@ describe('seat-release policy (RV-07, M-06, M-10)', () => {
 
     it('K1 ignores the last day paid for: the old department stops paying the day the person moves, what was spent stays spent', () => {
       expect(transferReleaseEndsOn('K1', '2026-11-16')).toBe('2026-11-16');
-      expect(revocationEndsOn({ provisioningType: 'K1', endedOn: '2026-11-20', paidThroughOn: '2026-11-30' })).toBe(
-        '2026-12-01',
-      );
+      expect(
+        k1RevocationOutcome({ provisioningType: 'K1', endedOn: '2026-11-20', paidThroughOn: '2026-11-30' }).endsOn,
+      ).toBe('2026-12-01');
     });
 
     it.each(['K3', 'K4', 'K5'] as const)('a %s right has no price a month: nothing goes back by the day', (kind) => {

@@ -22,7 +22,7 @@ type Amount = { amount: string; currency: string };
 export interface PurchaseInvoiceReconciliationSource {
   quantity: number;
   expectedQuantity: number | null;
-  unitPriceOriginal: Amount;
+  unitPriceOriginal: Amount | null;
   expectedUnitPriceOriginal: Amount | null;
   net: Amount;
   committed: Amount | null;
@@ -158,11 +158,10 @@ export class RequestsPurchaseInvoiceReadApi {
 
     const serviceDate = fromDateColumn(invoice.serviceMonth);
     const documents = await this.invoices.documentsOf([id], tx);
-    const unitPriceOriginal = await this.originalPrice(
-      invoice.unitPriceOriginalMinor,
-      invoice.unitPriceOriginalCurrency,
-      tx,
-    );
+    const unitPriceOriginal =
+      invoice.unitPriceOriginalMinor !== null
+        ? await this.originalPrice(invoice.unitPriceOriginalMinor, invoice.unitPriceOriginalCurrency, tx)
+        : null;
     const expectedUnitPriceOriginal =
       invoice.expectedUnitPriceOriginalMinor !== null && invoice.expectedUnitPriceOriginalCurrency !== null
         ? await this.originalPrice(

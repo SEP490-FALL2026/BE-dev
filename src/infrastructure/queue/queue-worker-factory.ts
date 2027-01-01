@@ -2,7 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Worker, type Processor } from 'bullmq';
 import type { EnvironmentVariables } from '../config/env-schema';
-import { createBlockingRedisClient, logRedisQueueError, watchConnection } from '../redis/redis-client.factory';
+import {
+  closeRedisClient,
+  createBlockingRedisClient,
+  logRedisQueueError,
+  watchConnection,
+} from '../redis/redis-client.factory';
 import { redisSettingsFrom } from '../redis/redis.config';
 import type { QueueName } from './queue-registry';
 
@@ -24,7 +29,9 @@ export class QueueWorkerFactory {
       autorun: false,
     });
     worker.on('error', (error) => logRedisQueueError(this.logger, error));
-    worker.once('closed', () => client.disconnect());
+    worker.once('closed', () => {
+      void closeRedisClient(client);
+    });
     return worker;
   }
 

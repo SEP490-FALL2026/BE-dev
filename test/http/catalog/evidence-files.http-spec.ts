@@ -15,7 +15,7 @@ describe('owner evidence file routes', () => {
   });
   afterAll(() => app?.close());
 
-  it.each(['EMPLOYEE', 'MANAGER', 'FINANCE'])('refuses %s before looking up an owner', async (role) => {
+  it.each(['EMPLOYEE', 'MANAGER'])('refuses %s before looking up an owner', async (role) => {
     for (const [method, path] of [
       ['get', base],
       ['post', base + '/' + fileId + '/links'],

@@ -26,6 +26,9 @@ export interface NewReviewPeriod {
   sharedPoolReserveMinor: bigint | null;
   annualCeilingMinor: bigint | null;
   sharedPoolIdleMinor?: bigint | null | undefined;
+  sharedPoolRoleRightMinor?: bigint | null;
+  sharedPoolUnplacedMinor?: bigint | null;
+  sharedPoolEmergencyMinor?: bigint | null;
   sharedPoolDeviceLotMinor?: bigint | null | undefined;
   sharedPoolReplacementMinor?: bigint | null | undefined;
   sharedPoolVarianceMinor?: bigint | null | undefined;
@@ -58,6 +61,9 @@ export interface NewReviewLine {
 
 export interface ReviewPeriodRecord extends NewReviewPeriod {
   sharedPoolIdleMinor: bigint | null;
+  sharedPoolRoleRightMinor: bigint | null;
+  sharedPoolUnplacedMinor: bigint | null;
+  sharedPoolEmergencyMinor: bigint | null;
   sharedPoolDeviceLotMinor: bigint | null;
   sharedPoolReplacementMinor: bigint | null;
   sharedPoolVarianceMinor: bigint | null;
@@ -110,6 +116,9 @@ const toPeriod = (row: Prisma.BudgetReviewPeriodGetPayload<object>): ReviewPerio
   sharedPoolReserveMinor: row.sharedPoolReserveMinor,
   annualCeilingMinor: row.annualCeilingMinor,
   sharedPoolIdleMinor: row.sharedPoolIdleMinor,
+  sharedPoolRoleRightMinor: row.sharedPoolRoleRightMinor,
+  sharedPoolUnplacedMinor: row.sharedPoolUnplacedMinor,
+  sharedPoolEmergencyMinor: row.sharedPoolEmergencyMinor,
   sharedPoolDeviceLotMinor: row.sharedPoolDeviceLotMinor,
   sharedPoolReplacementMinor: row.sharedPoolReplacementMinor,
   sharedPoolVarianceMinor: row.sharedPoolVarianceMinor,
@@ -182,6 +191,19 @@ const toLine = (row: LineRow, formLines: NullableJsonColumn<ProposalFormLines>):
       : null,
 });
 
+function recordedPoolAmounts(period: NewReviewPeriod) {
+  return {
+    sharedPoolIdleMinor: period.sharedPoolIdleMinor ?? null,
+    sharedPoolRoleRightMinor: period.sharedPoolRoleRightMinor ?? null,
+    sharedPoolUnplacedMinor: period.sharedPoolUnplacedMinor ?? null,
+    sharedPoolEmergencyMinor: period.sharedPoolEmergencyMinor ?? null,
+    sharedPoolDeviceLotMinor: period.sharedPoolDeviceLotMinor ?? null,
+    sharedPoolReplacementMinor: period.sharedPoolReplacementMinor ?? null,
+    sharedPoolVarianceMinor: period.sharedPoolVarianceMinor ?? null,
+    sharedPoolVarianceInReviewMinor: period.sharedPoolVarianceInReviewMinor ?? null,
+  };
+}
+
 /**
  * The one writer of `budget_review_periods` and `budget_review_lines` (`RV-1`, `QĐ-111ae`) and their reads. A period is written once with its lines, in one
  * transaction, and is never edited: the database refuses to change a figure, and only the state moves, forward, when Finance signs (`R-2`).
@@ -208,11 +230,7 @@ export class BudgetReviewRepo {
     const created = await tx.budgetReviewPeriod.create({
       data: {
         ...period,
-        sharedPoolIdleMinor: period.sharedPoolIdleMinor ?? null,
-        sharedPoolDeviceLotMinor: period.sharedPoolDeviceLotMinor ?? null,
-        sharedPoolReplacementMinor: period.sharedPoolReplacementMinor ?? null,
-        sharedPoolVarianceMinor: period.sharedPoolVarianceMinor ?? null,
-        sharedPoolVarianceInReviewMinor: period.sharedPoolVarianceInReviewMinor ?? null,
+        ...recordedPoolAmounts(period),
         explanationsDueOn: period.explanationsDueOn ? toDateColumn(period.explanationsDueOn) : null,
         state: period.kind === 'QUARTER' ? 'AWAITING_EXPLANATIONS' : 'SNAPSHOT',
       },
@@ -337,17 +355,6 @@ export class BudgetReviewRepo {
     }
 
     return counts;
-  }
-
-  /** The Cost Centers of the period, in order of id: what the head of a department is told when a month is closed. */
-  async costCenterIdsOf(periodId: string, tx?: DbTx): Promise<string[]> {
-    const rows = await (tx ?? this.prisma).budgetReviewLine.findMany({
-      where: { periodId },
-      select: { costCenterId: true },
-      orderBy: { costCenterId: 'asc' },
-    });
-
-    return rows.map((row) => row.costCenterId);
   }
 
   /** The period read with a lock that the signature queues behind (`FOR SHARE`): what an explanation reads before it writes, so a period signed in between is read as signed. */

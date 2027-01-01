@@ -172,7 +172,7 @@ describe('running uncommitted cost of the year after, over real requests and sea
     expect(await ofYear(u, h.next)).toBe(9_600_000n);
   });
 
-  it('counts the seats of a request that kept nothing up to their last day, as the real routes set it: a contract that ends 25/11 nothing next year, one that ends 18/01 one month (600.000), a right of long use twelve each (2 × 7.200.000)', async () => {
+  it('F14 keeps no next-year months when the only recorded approval months were used in the approval year', async () => {
     const u = await unit();
     const contractors = await people(u, 2);
     await contractorUntil(contractors[0], `${h.year}-11-25`);
@@ -200,7 +200,7 @@ describe('running uncommitted cost of the year after, over real requests and sea
       [lasting[0].employeeId]: null,
       [lasting[1].employeeId]: null,
     });
-    // Requests of an older release kept nothing of the year after: the seats count by their months.
+    // These rows have only the recorded approval months of the old year, even for a right with a later end.
     for (const id of [cut.id, long.id]) {
       await editLineAmounts(`DELETE FROM access_request_line_amounts WHERE request_id = $1 AND budget_year = $2`, [
         id,
@@ -208,7 +208,7 @@ describe('running uncommitted cost of the year after, over real requests and sea
       ]);
     }
 
-    expect(await ofYear(u, h.next)).toBe(15_000_000n);
+    expect(await ofYear(u, h.next)).toBe(0n);
   });
 
   it('N1, this year: a seat that no commitment holds stops at its last day: begun 05/10, ends 25/11 = October and November (1.200.000); with no end October to December (1.800.000)', async () => {

@@ -100,7 +100,7 @@ describe('renewal policy cross-check', () => {
     const tasks = await extendTasks();
     expect(tasks).toHaveLength(1);
     await h.claim(tasks[0].id).expect(200);
-    await h.complete(tasks[0].id, { evidence: 'Extended with the vendor' }).expect(200);
+    await h.completeExtension(tasks[0].id, { evidence: 'Extended with the vendor' }).expect(200);
     expect(await h.state(renewal.id)).toBe('COMPLETED');
     expect(await h.successorsOf(assignmentId)).toHaveLength(1);
   });

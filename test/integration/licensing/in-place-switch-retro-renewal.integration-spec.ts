@@ -2,17 +2,16 @@ import { randomUUID } from 'node:crypto';
 import { LicensingSeatMonthApi } from '../../../src/modules/licensing/public/licensing-seat-month.api';
 import { emergencySeatFixture, insertEmergencySeat, JAN_01, JAN_10 } from '../../support/emergency-seat-db';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { RenewalHarness, type RenewalUnit } from '../../support/renewal-harness';
+import { RenewalHarness } from '../../support/renewal-harness';
 
 const h = new RenewalHarness();
 const GRANTED = '2027-01-08';
 const RETRO = '2027-01-06';
 
 describe('a completed in-place switch across a retroactive renewal', () => {
-  let decider: RenewalUnit['head'];
   beforeAll(async () => {
     await h.start();
-    decider = (await h.unit(0)).head;
+    await h.withApprover();
   }, 240_000);
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => h.stop());
@@ -34,7 +33,7 @@ describe('a completed in-place switch across a retroactive renewal', () => {
               pricing_model, control_level, key_binding, tier FROM plans WHERE id = $1 RETURNING id`,
       [planId],
     );
-    const targetLine = await world.line(subscriptionId, workspaceId, target.id, { ledgerOpenedOn: JAN_01 });
+    const targetLine = await world.line(subscriptionId, workspaceId, target.id, { ledgerOpenedOn: '2026-12-31' });
     await world.adjust(targetLine, JAN_01, 3);
     const employeeId = await world.person('SWITCH');
     await world.seat(subscriptionId, planId, employeeId, JAN_01, pendingFrom ? null : GRANTED);
@@ -75,23 +74,29 @@ describe('a completed in-place switch across a retroactive renewal', () => {
   };
 
   const renew = async (fixture: Awaited<ReturnType<typeof prepare>>, date: string, quantity: number) => {
-    const id = await h.legacyDecidedRenewal(fixture.subscriptionId, {
-      choice: 'RENEW',
-      quantity: quantity + 3,
-      decidedBy: decider,
-    });
-    return h.outcome(id, {
+    // The seats were acquired in January, after this vendor's deadline for renewal.
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET billing_cycle = 'ANNUAL', commitment_term_months = 12,
+                                renewal_date = $2::date, notice_deadline = '2026-12-31' WHERE id = $1`,
+      [fixture.subscriptionId, date],
+    );
+    const lines = [
+      { subscriptionLineId: fixture.lineId, quantity: 3 },
+      { subscriptionLineId: fixture.targetLine, quantity },
+    ];
+    return h.propose({
+      subscriptionId: fixture.subscriptionId,
+      lines,
       outcome: 'AS_DECIDED',
+      evidenceDocumentIds: [await h.renewalEvidence()],
       nextPeriod: {
-        billingCycle: 'MONTHLY',
+        billingCycle: 'ANNUAL',
         startDate: date,
         endDate: '2027-12-31',
+        noticeDeadline: '2027-12-01',
         autoRenew: true,
         allowsMidTermReduction: false,
-        lines: [
-          { subscriptionLineId: fixture.lineId, quantity: 3, monthlyUnitPrice: { amount: '310000', currency: 'VND' } },
-          { subscriptionLineId: fixture.targetLine, quantity, monthlyUnitPrice: { amount: '310000', currency: 'VND' } },
-        ],
+        lines: lines.map((line) => ({ ...line, monthlyUnitPrice: { amount: '310000', currency: 'VND' } })),
       },
     });
   };
@@ -108,7 +113,7 @@ describe('a completed in-place switch across a retroactive renewal', () => {
   it('VD-36 splits the two rights on the period start and the actual switch date', async () => {
     const fixture = await prepare();
     const response = await renew(fixture, RETRO, 2);
-    expect(response.status).toBe(200);
+    expect(response.status === 201 ? 201 : h.codeOf(response)).toBe(201);
     expect(await datesOf(fixture.previousSeat)).toEqual([
       { from: JAN_01, until: RETRO },
       { from: RETRO, until: GRANTED },
@@ -120,7 +125,7 @@ describe('a completed in-place switch across a retroactive renewal', () => {
   });
 
   it.each([
-    ['a', '2027-01-07', 200],
+    ['a', '2027-01-07', 201],
     ['b', null, 409],
   ] as const)('VD-36b(%s) compares peak occupancy on the destination line', async (_part, until, status) => {
     const fixture = await prepare();
@@ -132,7 +137,10 @@ describe('a completed in-place switch across a retroactive renewal', () => {
       until,
     );
     const result = await renew(fixture, RETRO, 1);
-    expect(result.status).toBe(status);
+    expect({ status: result.status, error: result.status === status ? undefined : h.codeOf(result) }).toEqual({
+      status,
+      error: undefined,
+    });
     if (status === 409) {
       expect(h.codeOf(result)).toBe('SUBSCRIPTION_RENEWAL.EXCESS_NOT_REVOKED');
       expect(h.detailsOf(result)).toMatchObject({ seatsInUse: 2, quantity: 1 });
@@ -144,7 +152,7 @@ describe('a completed in-place switch across a retroactive renewal', () => {
   it('VD-36e keeps the two seat days from the actual grant to the next period', async () => {
     const fixture = await prepare();
     const response = await renew(fixture, JAN_10, 2);
-    expect(response.status).toBe(200);
+    expect(response.status === 201 ? 201 : h.codeOf(response)).toBe(201);
     const { renewal } = h.dataOf<{ renewal: { outcomeDetail: { nextSubscriptionId: string } } }>(response);
     expect(await datesOf(fixture.nextSeat)).toEqual([
       { from: '2027-01-05', until: JAN_10 },
@@ -162,7 +170,8 @@ describe('a completed in-place switch across a retroactive renewal', () => {
   it.each([
     ['c', '2027-01-05', 1, false, 'EXCESS_NOT_REVOKED'],
     ['d', '2027-01-05', 2, false, 'SEATS_HAVE_OPEN_TASKS'],
-    ['e', RETRO, 1, false, null],
+    ['e', RETRO, 1, false, 'EXCESS_NOT_REVOKED'],
+    ['e2', RETRO, 2, false, 'SEATS_HAVE_OPEN_TASKS'],
     ['f', '2027-01-05', 2, true, 'SEATS_HAVE_OPEN_TASKS'],
   ] as const)(
     'VD-36d(%s) handles an in-place change that is still waiting for grant',
@@ -180,19 +189,11 @@ describe('a completed in-place switch across a retroactive renewal', () => {
 
       const response = await renew(fixture, RETRO, quantity);
 
-      if (code) {
-        expect(response.status).toBe(409);
-        expect(h.codeOf(response)).toBe(`SUBSCRIPTION_RENEWAL.${code}`);
-      } else {
-        expect(response.status).toBe(200);
-        const { renewal } = h.dataOf<{ renewal: { outcomeDetail: { nextSubscriptionId: string } } }>(response);
-        const carried = await h.ctx.sql.query<{ employee_id: string }>(
-          `SELECT employee_id FROM license_assignments
-            WHERE subscription_id = $1 AND plan_id = $2 AND source = 'RENEWAL_CARRY'`,
-          [renewal.outcomeDetail.nextSubscriptionId, fixture.targetPlan],
-        );
-        expect(carried.rows).toEqual([{ employee_id: activeHolder }]);
-      }
+      expect({ status: response.status, error: response.status === 409 ? undefined : h.codeOf(response) }).toEqual({
+        status: 409,
+        error: undefined,
+      });
+      expect(h.codeOf(response)).toBe(`SUBSCRIPTION_RENEWAL.${code}`);
       expect(await datesOf(fixture.nextSeat)).toEqual([{ from: queuedOn, until: null }]);
     },
   );

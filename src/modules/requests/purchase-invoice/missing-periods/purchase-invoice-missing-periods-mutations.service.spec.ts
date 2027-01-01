@@ -37,6 +37,7 @@ const seat = (requestId: string, over: Partial<GrantedSeatOfRequest> = {}): Gran
 });
 
 const schedule = (over: Partial<PaymentScheduleFacts> = {}): PaymentScheduleFacts => ({
+  renewedFromId: null,
   subscriptionId: 's-1',
   planId: 'plan-k2',
   responsibleItAdminEmployeeId: 'it-1',
@@ -102,7 +103,8 @@ function buildService(world: World) {
     { completedTermGrants, openServiceMonths } as unknown as PurchaseInvoiceRepo,
     {
       subscriptionPeriodInvoices: jest.fn().mockResolvedValue(new Map()),
-      lotCoverage: jest.fn().mockResolvedValue({ existingIds: new Set(), coveredIds: new Set() }),
+      unpaidLots: jest.fn().mockResolvedValue([]),
+      lotCoverage: jest.fn().mockResolvedValue({ coveredIds: new Set(), lots: new Map() }),
       requestFactsByIds,
     } as unknown as PurchaseInvoiceCoverageService,
     { findPlanSeatTargets, getPlanSummariesWithLogo: jest.fn().mockResolvedValue([]) } as unknown as CatalogApi,

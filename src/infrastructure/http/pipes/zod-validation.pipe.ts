@@ -3,16 +3,28 @@ import { createZodValidationPipe } from 'nestjs-zod';
 import { ZodError } from 'zod';
 import { ApiException } from '../errors/api.exception';
 
-/** The code and message of every request validation failure; `details.issues` lists what failed. */
+/** The default response for request validation failures; `details.issues` lists what failed. */
 export const VALIDATION_ERROR_BODY = Object.freeze({ code: 'VALIDATION_ERROR', message: 'Request validation failed.' });
 
 const StrictZodValidationPipe = createZodValidationPipe({
   strictSchemaDeclaration: true,
   createValidationException: (error: unknown): ApiException => {
-    const issues =
-      error instanceof ZodError ? error.issues.map((issue) => ({ code: issue.code, path: issue.path.join('.') })) : [];
+    const rawIssues = error instanceof ZodError ? error.issues : [];
+    const issues = rawIssues.map((issue) => ({ code: issue.code, path: issue.path.join('.') }));
+    // Only a schema-authored, translated hint may replace the generic validation message.
+    const localizedMessage = rawIssues
+      .filter((issue) => issue.code === 'custom')
+      .map((issue) => {
+        const vi: unknown = issue.params?.publicMessageVi;
+        return typeof vi === 'string' ? { en: issue.message, vi } : undefined;
+      })
+      .find((message) => message !== undefined);
 
-    return new ApiException(HttpStatus.UNPROCESSABLE_ENTITY, { ...VALIDATION_ERROR_BODY, details: { issues } });
+    return new ApiException(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      { ...VALIDATION_ERROR_BODY, details: { issues } },
+      localizedMessage,
+    );
   },
 });
 

@@ -5,10 +5,10 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { autoCloseReasonOf, isReopenLapsed } from './saas-issue.policy';
+import { SaasIssueActingService } from './acting/saas-issue-acting.service';
 import { SaasIssueFactsRepo } from './saas-issue-facts.repo';
 import { SaasIssueNotifier } from './saas-issue-notifier.service';
 import { SaasIssueRepo, type SaasIssueRecord } from './saas-issue.repo';
-import { resolveDepartmentAssignee } from './saas-issue.service';
 
 /** How many reports one pass looks at in each of its parts; the next pass takes the rest. */
 const BATCH = 200;
@@ -25,6 +25,7 @@ export class SaasIssueSweepService {
     private readonly runner: TransactionRunner,
     private readonly organizationReads: OrganizationReadApi,
     private readonly identity: IdentityAccessApi,
+    private readonly acting: SaasIssueActingService,
     private readonly issues: SaasIssueRepo,
     private readonly facts: SaasIssueFactsRepo,
     private readonly audit: AuditApi,
@@ -88,13 +89,7 @@ export class SaasIssueSweepService {
       const issue = await this.issues.lock(tx, candidate.id);
       if (!issue || issue.state !== 'NEW' || issue.assignedItAdminEmployeeId !== null) return false;
       const today = await this.organizationReads.businessToday(now, tx);
-      const { assignee } = await resolveDepartmentAssignee(
-        this.organizationReads,
-        this.identity,
-        tx,
-        issue.reporterEmployeeId,
-        today,
-      );
+      const { assignee } = await this.acting.assigneeOf(tx, issue.reporterEmployeeId, today);
       if (assignee === null) return false;
 
       const updated = await this.issues.assignUnassigned(tx, issue.id, assignee);

@@ -239,9 +239,9 @@ async function completeTransferTasks(
       title: 'Xác nhận thu hồi quyền sau điều chuyển',
       detail: 'Đã gỡ tài khoản khỏi workspace sau điều chuyển phòng ban.',
     });
-    await ctx.api.call(email, 'POST', `/provisioning-tasks/${right.revocation.taskId}/revocation-completion`, {
+    await ctx.api.call(email, 'POST', `/provisioning-tasks/${right.revocation.taskId}/seat-revocation`, {
       evidenceDocumentIds: [documentId],
-      completion: 'ACCOUNT_REMOVED',
+      outcome: 'ACCOUNT_REMOVED',
       evidence: `${ctx.fixture.marker}-TR-${employeeCode}: Đã gỡ tài khoản khỏi workspace sau điều chuyển.`,
     });
   }

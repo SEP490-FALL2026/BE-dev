@@ -31,12 +31,6 @@ export interface InvocationKey extends InvocationOwner {
   providerMode: AiProviderMode;
 }
 
-/** A call taken for stuck, with the mode it was made in. */
-export interface StuckInvocation {
-  id: string;
-  providerMode: AiProviderMode;
-}
-
 export interface NewInvocation extends InvocationKey {
   actorEmployeeId: string;
   sourceRevision: string;

@@ -94,7 +94,7 @@ export class ToolsDepartmentOutOfScopeError extends Error {
 /**
  * A place proposed for the list of software of a department, or added to it, is not what the catalog offers (`QĐ-110t`): an application that
  * does not exist or is retired, or a plan that is not one of that application. Every such place is named. What the catalog does not have
- * is asked for as new software (case B), never listed.
+ * goes through the new-application proposal flow.
  */
 export class DepartmentSoftwareNotInCatalogError extends Error {
   constructor(readonly places: readonly { applicationId: string; planId: string | null }[]) {
@@ -330,14 +330,6 @@ export class ProvisioningReasonRequiredError extends Error {
   }
 }
 
-/** The IT Admin is the beneficiary and another usable IT Admin can do the work instead (`QĐ-77m`). */
-export class ProvisioningAnotherItAdminNeededError extends Error {
-  constructor() {
-    super('Another IT Admin has to do the work for the IT Admin who is its beneficiary.');
-    this.name = 'ProvisioningAnotherItAdminNeededError';
-  }
-}
-
 /** The task is by hand already: there is nothing to hand off. */
 export class ProvisioningTaskAlreadyManualError extends Error {
   constructor() {
@@ -460,7 +452,8 @@ export type AssignmentRenewalProblem =
   /** The end it was expected to have is not the end the renewal was asked against: it changed, or it has none. */
   | 'END_CHANGED'
   /** The seat is being revoked: renewing it would end the record the revocation has to end. */
-  | 'REVOCATION_PENDING';
+  | 'REVOCATION_PENDING'
+  | 'ROLE_RIGHT_ENDED';
 
 /** The seat cannot be renewed as the request asks: the record it would follow is not the one the request was made against. */
 export class AssignmentRenewalRefusedError extends Error {

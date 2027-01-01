@@ -95,9 +95,9 @@ async function completeRevocation(
     title: 'Xác nhận thu hồi quyền',
     detail: 'Đã gỡ tài khoản khỏi workspace.',
   });
-  await ctx.api.call(adminEmail, 'POST', `/provisioning-tasks/${task.id}/revocation-completion`, {
+  await ctx.api.call(adminEmail, 'POST', `/provisioning-tasks/${task.id}/seat-revocation`, {
     evidenceDocumentIds: [documentId],
-    completion: 'ACCOUNT_REMOVED',
+    outcome: 'ACCOUNT_REMOVED',
     evidence: `${tag(ctx, spec.key)} Đã gỡ tài khoản của người dùng khỏi workspace.`,
   });
 }

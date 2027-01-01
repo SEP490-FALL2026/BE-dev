@@ -47,14 +47,15 @@ describe('a subscription recorded as cancelled leaves the adjustment and the sto
         .expect(201),
     ).id;
   };
-  const record = (body: object) =>
-    request(h.server()).post('/api/v1/subscription-renewals').set(h.as(h.it1)).send(body);
   const adjustment = (subscriptionId: string) =>
     request(h.server())
       .get(`/api/v1/subscription-renewals/adjustment?subscriptionId=${subscriptionId}`)
       .set(h.as(h.it1));
   const cancel = (subscriptionId: string) =>
-    record({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure });
+    request(h.server())
+      .post('/api/v1/subscription-renewals/cancellations')
+      .set(h.as(h.it1))
+      .send({ subscriptionId, outcome: 'AS_DECIDED', closure });
   /** The pass run by hand as if it were noon (UTC+7 morning) of `day`. */
   const sweepOn = (day: string) =>
     h.ctx.app.get(SubscriptionRenewalSweepService, { strict: false }).sweep(new Date(`${day}T05:00:00.000Z`));

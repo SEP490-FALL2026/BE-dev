@@ -147,30 +147,18 @@ export const SUBSCRIPTION_TEXTS = {
       },
     },
   },
-  SUBSCRIPTION_RENEWAL_LATE: {
-    vi: {
-      title: 'Gia hạn thuê bao chưa được thực hiện đúng hạn',
-      message:
-        'Đã đến {baseDate:date} nhưng quyết định gia hạn thuê bao {subscriptionId:name} vẫn chưa ghi nhận kết quả với nhà cung cấp. Vui lòng thực hiện và cập nhật kết quả.',
-    },
-    en: {
-      title: 'Subscription renewal not carried out on time',
-      message:
-        '{baseDate:date} has arrived but the renewal decision for subscription {subscriptionId:name} still has no outcome recorded with the vendor. Please carry it out and record the result.',
-    },
-  },
   // Sent past the `end` of a period that renews by itself with nothing recorded, and when an outcome was recorded as a smaller or no renewal
   // and the vendor renewed all the same. `renewalId` is null for the first.
   SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: {
     vi: {
       title: 'Sự cố gia hạn ngoài ý muốn',
       message:
-        'Thuê bao {subscriptionId:name}[ ({purchasedQuantity} seat)] có thể đã được nhà cung cấp tự gia hạn vào {baseDate:date} ngoài ý muốn[; IT Admin đã ghi {chosenQuantity} seat]. Vui lòng kiểm tra với nhà cung cấp.[ IT Admin phụ trách: {responsibleItAdminEmployeeId:name}.]',
+        'Thuê bao {subscriptionId:name}[ ({purchasedQuantity} seat)] có thể đã được nhà cung cấp tự gia hạn vào {baseDate:date} ngoài ý muốn[; IT Admin đã ghi {chosenQuantity} seat]. Vui lòng kiểm tra với nhà cung cấp.[ IT Admin phụ trách: {responsibleItAdminEmployeeId:name}.][ Có {leftRevokingCount} quyền đang thu hồi không được chuyển sang kỳ mới.]',
     },
     en: {
       title: 'Unintended renewal',
       message:
-        'Subscription {subscriptionId:name}[ ({purchasedQuantity} seats)] may have been renewed by the vendor on {baseDate:date} unintentionally[; the IT Admin recorded {chosenQuantity} seats]. Please check with the vendor.[ IT Admin in charge: {responsibleItAdminEmployeeId:name}.]',
+        'Subscription {subscriptionId:name}[ ({purchasedQuantity} seats)] may have been renewed by the vendor on {baseDate:date} unintentionally[; the IT Admin recorded {chosenQuantity} seats]. Please check with the vendor.[ IT Admin in charge: {responsibleItAdminEmployeeId:name}.][ Rights left in the previous period during revocation: {leftRevokingCount}.]',
     },
   },
   // Sent past the `end` of a period that does not renew by itself (a year, or a month with an end date) with nothing recorded.

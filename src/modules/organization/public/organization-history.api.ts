@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { BusinessDate } from '../../../core/business-date';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { AnnounceDueResult, OrganizationChangeService } from '../change-announcement/organization-change.service';
+import { OrganizationChangeService } from '../change-announcement/organization-change.service';
 import { DepartmentRecordService } from '../department/department-record.service';
 import { HeadAssignmentError } from '../department/department.errors';
 import { EmployeeRecordService } from '../employee/employee-record.service';
@@ -15,7 +15,7 @@ import type {
   HeadHandoverInput,
   HeadHandoverRecord,
   HeadOnDateQuery,
-  HeadPeriodOfEmployee,
+  PersonalPlacement,
   PlacementInForce,
   ScheduledStructureChange,
   StructureChangeInput,
@@ -223,11 +223,6 @@ export class OrganizationHistoryApi {
     return byEmployee;
   }
 
-  /** The periods in which the employee heads (or will head) a department that have not ended by `from`. */
-  getHeadPeriodsOf(employeeId: string, from: BusinessDate, tx?: DbTx): Promise<HeadPeriodOfEmployee[]> {
-    return this.departments.headPeriodsOf(employeeId, from, tx);
-  }
-
   /** Moves the work state of an employee the caller holds `FOR UPDATE`; the database refuses a step off the graph. */
   setEmployeeWorkState(tx: DbTx, employeeId: string, workState: EmployeeWorkState): Promise<void> {
     return this.employees.setWorkState(tx, employeeId, workState);
@@ -261,8 +256,8 @@ export class OrganizationHistoryApi {
     await this.changes.emit(tx, { kind: 'EMPLOYEE_LEFT', employeeId, effectiveOn: leftOn });
   }
 
-  /** One pass of the sweep for today (or `today`): tells the listeners of the changes that took effect and were not told. */
-  async announceDueChanges(today?: BusinessDate): Promise<AnnounceDueResult> {
-    return this.changes.announceDue(today ?? (await this.organizationReads.businessToday()));
+  /** Department placement history of one employee for personal-data export, oldest first. */
+  placementsOf(employeeId: string, tx?: DbTx): Promise<PersonalPlacement[]> {
+    return this.employees.personalPlacementsOf(employeeId, tx);
   }
 }

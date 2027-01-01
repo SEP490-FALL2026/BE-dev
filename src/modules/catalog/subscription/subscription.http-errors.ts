@@ -33,25 +33,16 @@ import {
   SubscriptionBillingLongerThanCommitmentError,
   SubscriptionCommitmentTermNotAllowedError,
   SubscriptionCommitmentTermRequiredError,
-  SubscriptionK1HasNoSubscriptionError,
   SubscriptionK1MonthlyOnlyError,
   SubscriptionMembersMonthlyOnlyError,
   SubscriptionMembersPaymentDayRequiredError,
   SubscriptionSeatCountingFixedError,
   SubscriptionK4PerpetualOnlyError,
-  SubscriptionMidTermReductionNotAllowedError,
-  SubscriptionPerpetualIsLicenseLotError,
   SubscriptionPrimaryConflictError,
-  SubscriptionPrimaryRetiredError,
-  SubscriptionLinesXorPlanError,
-  SubscriptionSeatCountViaLedgerError,
-  SubscriptionQuantityReasonRequiredError,
   SubscriptionStaleError,
-  SubscriptionPrimaryNotEligibleError,
   SubscriptionResponsibleNotItAdminError,
   SubscriptionResponsibleRequiredError,
   SubscriptionVendorAdminsRequiredError,
-  SubscriptionVersionRequiredError,
   SubscriptionDatesInvalidError,
   SubscriptionDuplicatePlanError,
   SubscriptionNotFoundError,
@@ -59,7 +50,6 @@ import {
   SubscriptionPerpetualNeedsLicensedApplicationError,
   SubscriptionPlanHasNoSubscriptionError,
   SubscriptionPlanNotFoundError,
-  SubscriptionQuantityBelowOccupiedError,
   SubscriptionStillDraftError,
   SubscriptionUpdateEmptyError,
   SubscriptionWorkspaceNotFoundError,
@@ -91,27 +81,12 @@ export function toSubscriptionApiException(error: unknown): unknown {
   if (error instanceof SubscriptionSeatCountingFixedError) {
     return refuse(UNPROCESSABLE, 'SUBSCRIPTION.SEAT_COUNTING_FIXED', error.message);
   }
-  if (error instanceof SubscriptionSeatCountViaLedgerError) {
-    return refuse(HttpStatus.CONFLICT, 'SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER', error.message, { routes: error.routes });
-  }
-  if (error instanceof SubscriptionPrimaryRetiredError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.PRIMARY_RETIRED', error.message);
-  }
   if (error instanceof SubscriptionPriceOnLinesError) {
     return refuse(
       HttpStatus.CONFLICT,
       'SUBSCRIPTION.PRICE_ON_LINES',
       'This subscription period is priced per line: change the price via PATCH /subscription-lines/{id}.',
     );
-  }
-  if (error instanceof SubscriptionK1HasNoSubscriptionError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.K1_HAS_NO_SUBSCRIPTION', error.message);
-  }
-  if (error instanceof SubscriptionPerpetualIsLicenseLotError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.PERPETUAL_IS_LICENSE_LOT', error.message);
-  }
-  if (error instanceof SubscriptionLinesXorPlanError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.LINES_XOR_PLAN', error.message);
   }
   if (error instanceof SubscriptionLinePlanNotK2Error) {
     return refuse(UNPROCESSABLE, 'SUBSCRIPTION_LINE.PLAN_NOT_K2', error.message);
@@ -158,12 +133,6 @@ export function toSubscriptionApiException(error: unknown): unknown {
   }
   if (error instanceof SubscriptionUpdateEmptyError) {
     return refuse(UNPROCESSABLE, 'SUBSCRIPTION.UPDATE_EMPTY', error.message);
-  }
-  if (error instanceof SubscriptionQuantityBelowOccupiedError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.QUANTITY_BELOW_OCCUPIED', error.message, {
-      occupied: error.occupied,
-      requested: error.requested,
-    });
   }
   if (error instanceof SubscriptionStillDraftError || error instanceof SubscriptionLinePeriodStillDraftError) {
     return refuse(UNPROCESSABLE, 'SUBSCRIPTION.STILL_DRAFT', error.message, { missing: error.missing });
@@ -222,22 +191,10 @@ export function toSubscriptionApiException(error: unknown): unknown {
   if (error instanceof SubscriptionResponsibleNotItAdminError) {
     return refuse(UNPROCESSABLE, 'SUBSCRIPTION.RESPONSIBLE_NOT_IT_ADMIN', error.message);
   }
-  if (error instanceof SubscriptionPrimaryNotEligibleError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.PRIMARY_NOT_ELIGIBLE', error.message, { reason: error.reason });
-  }
   if (error instanceof SubscriptionStaleError) {
     return refuse(HttpStatus.CONFLICT, 'SUBSCRIPTION.STALE', error.message, {
       currentUpdatedAt: error.currentUpdatedAt.toISOString(),
     });
-  }
-  if (error instanceof SubscriptionVersionRequiredError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.VERSION_REQUIRED', error.message);
-  }
-  if (error instanceof SubscriptionMidTermReductionNotAllowedError) {
-    return refuse(HttpStatus.CONFLICT, 'SUBSCRIPTION.MID_TERM_REDUCTION_NOT_ALLOWED', error.message);
-  }
-  if (error instanceof SubscriptionQuantityReasonRequiredError) {
-    return refuse(UNPROCESSABLE, 'SUBSCRIPTION.QUANTITY_REASON_REQUIRED', error.message);
   }
   if (
     error instanceof SubscriptionPrimaryConflictError ||
@@ -264,7 +221,6 @@ export const SUBSCRIPTION_ERROR_EXAMPLES = {
   PERPETUAL_HAS_NO_TERM: example(new SubscriptionPerpetualHasNoTermError(['endDate'])),
   DATES_INVALID: example(new SubscriptionDatesInvalidError('START_AFTER_END')),
   UPDATE_EMPTY: example(new SubscriptionUpdateEmptyError()),
-  QUANTITY_BELOW_OCCUPIED: example(new SubscriptionQuantityBelowOccupiedError(3, 2)),
   STILL_DRAFT: example(new SubscriptionStillDraftError(['UNIT_PRICE'])),
   PRICE_NOT_VND: example(new SubscriptionPriceNotVndError('USD')),
   PRICE_ON_LINES: example(new SubscriptionPriceOnLinesError()),
@@ -278,12 +234,8 @@ export const SUBSCRIPTION_ERROR_EXAMPLES = {
   RESPONSIBLE_REQUIRED: example(new SubscriptionResponsibleRequiredError()),
   VENDOR_ADMINS_REQUIRED: example(new SubscriptionVendorAdminsRequiredError('<plan-id>', 1, 2)),
   RESPONSIBLE_NOT_IT_ADMIN: example(new SubscriptionResponsibleNotItAdminError()),
-  PRIMARY_NOT_ELIGIBLE: example(new SubscriptionPrimaryNotEligibleError('NOT_ACTIVE')),
   PRIMARY_CONFLICT: example(new SubscriptionPrimaryConflictError()),
   STALE: example(new SubscriptionStaleError(new Date('2026-01-01T00:00:00.000Z'))),
-  VERSION_REQUIRED: example(new SubscriptionVersionRequiredError()),
-  MID_TERM_REDUCTION_NOT_ALLOWED: example(new SubscriptionMidTermReductionNotAllowedError()),
-  QUANTITY_REASON_REQUIRED: example(new SubscriptionQuantityReasonRequiredError()),
   TIER_MISMATCH: example(new SubscriptionTierMismatchError()),
   DUPLICATE_PLAN: example(new SubscriptionDuplicatePlanError(['<subscription-id>'])),
   WORKSPACE_REQUIRED: example(new WorkspaceRequiredError(['<workspace-id>', '<other-workspace-id>'])),
@@ -292,11 +244,6 @@ export const SUBSCRIPTION_ERROR_EXAMPLES = {
   MEMBERS_MONTHLY_ONLY: example(new SubscriptionMembersMonthlyOnlyError()),
   MEMBERS_PAYMENT_DAY_REQUIRED: example(new SubscriptionMembersPaymentDayRequiredError()),
   SEAT_COUNTING_FIXED: example(new SubscriptionSeatCountingFixedError()),
-  SEAT_COUNT_VIA_LEDGER: example(new SubscriptionSeatCountViaLedgerError(['subscriptionLineSeatPurchase'])),
-  PRIMARY_RETIRED: example(new SubscriptionPrimaryRetiredError()),
-  K1_HAS_NO_SUBSCRIPTION: example(new SubscriptionK1HasNoSubscriptionError()),
-  PERPETUAL_IS_LICENSE_LOT: example(new SubscriptionPerpetualIsLicenseLotError()),
-  LINES_XOR_PLAN: example(new SubscriptionLinesXorPlanError()),
   LINES_LIMIT: example(new SubscriptionLinesLimitError()),
   LINE_PLAN_NOT_K2: example(new SubscriptionLinePlanNotK2Error()),
   MONEY_SCALE_EXCEEDED: example(new MoneyScaleExceededError(2, 'unitPrice')),

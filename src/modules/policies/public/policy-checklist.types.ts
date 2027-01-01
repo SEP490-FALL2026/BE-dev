@@ -2,10 +2,10 @@ import { z } from 'zod';
 import type { DecisionChecklistAnswer } from '../checklist/checklist.json';
 
 /**
- * The seven decision steps that ask a checklist of the policy in force (`QĐ-111ap`, `QĐ-111be`, `QĐ-112a`), by the code the step has in the
+ * The six decision steps that ask a checklist of the policy in force (`QĐ-111ap`, `QĐ-111be`, `QĐ-112a`), by the code the step has in the
  * policy of its flow. Each step belongs to exactly one policy and the library keeps the set fixed (`STEP_SET_FIXED`).
  */
-export const DECISION_STEP_CODES = ['1.2', '1.3', '1.6', '1.7', '4.7', '5.3', '5.4'] as const;
+export const DECISION_STEP_CODES = ['1.2', '1.6', '1.7', '4.7', '5.3', '5.4'] as const;
 export type DecisionStepCode = (typeof DECISION_STEP_CODES)[number];
 
 /**
@@ -29,12 +29,6 @@ export type ChecklistDecision = (typeof CHECKLIST_DECISIONS)[number];
 /** What a decision a checklist is kept with is about: a request (one person of a group when the line is named), a version of a budget, a recommendation of a ghost seat. */
 export const CHECKLIST_SUBJECT_KINDS = ['ACCESS_REQUEST', 'BUDGET_VERSION', 'GHOST_SEAT_RECOMMENDATION'] as const;
 export type ChecklistSubjectKind = (typeof CHECKLIST_SUBJECT_KINDS)[number];
-
-/** What the decision says of the thing it decides that changes which guards of the system ran (`system-guards.policy`). */
-export interface ChecklistContext {
-  /** The request has no step of the head (`QĐ-103b`): the head sent it, so nobody approved its need before the step that is decided. */
-  oneStep?: boolean;
-}
 
 /** The most answers a body carries: a step has at most 30 questions. */
 export const CHECKLIST_ANSWERS_MAX = 30;

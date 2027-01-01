@@ -131,10 +131,11 @@ describe('evidence of K1 revocation and access cut (integration, real PostgreSQL
         evidence: 'Keep K2 rules',
         accessState: 'UNTIL_PAID_END',
         paidThroughOn: h.inDays(36),
+        k1Checklist: k1Checklist('STILL_EMPLOYED'),
         evidenceDocumentIds: [file.id],
       })
       .expect(422);
-    expect(h.codeOf(response)).toBe('REVOCATION.COMPLETION_NOT_ALLOWED');
+    expect(h.codeOf(response)).toBe('PROVISIONING.COMPLETION_ROUTE_MISMATCH');
     expect(
       (await h.ctx.sql.query(`SELECT status, provisioning_task_id FROM document_attachments WHERE id = $1`, [file.id]))
         .rows[0],

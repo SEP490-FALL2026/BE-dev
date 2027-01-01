@@ -235,7 +235,7 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       expect((await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/claim`)).status).toBe(200);
       expect(
         (
-          await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/complete`, {
+          await call().post('NV-ITA3', `/provisioning-tasks/${taskId}/seat-completion`, {
             evidenceDocumentIds: [await world.evidence('NV-ITA3', 'PROVISIONING_EVIDENCE')],
           })
         ).status,
@@ -346,14 +346,14 @@ describe('MF-1 request contract: field cũ, sai vai, gọi lại @MF1 @D1', () =
       expect((await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/claim`)).status).toBe(200);
       expect(
         (
-          await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/complete`, {
+          await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/seat-completion`, {
             evidenceDocumentIds: [await world.evidence('NV-ITA1', 'PROVISIONING_EVIDENCE')],
             evidence: 'Đã thêm vào workspace',
           })
         ).status,
       ).toBe(200);
       expect(
-        (await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/complete`, { evidence: 'Lần hai' })).status,
+        (await call().post('NV-ITA1', `/provisioning-tasks/${taskId}/seat-completion`, { evidence: 'Lần hai' })).status,
       ).toBe(409);
       const dev3 = await world.facts.employeeId('NV-ENG3');
       expect(await world.facts.count('license_assignments', 'employee_id = $1 AND plan_id = $2', [dev3, jira])).toBe(1);

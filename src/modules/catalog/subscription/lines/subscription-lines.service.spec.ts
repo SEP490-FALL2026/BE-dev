@@ -84,7 +84,6 @@ describe('SubscriptionMultiLineService (F-3)', () => {
       .declare(
         actor,
         {
-          kind: 'TERM',
           billingCycle: 'MONTHLY',
           commitmentTermMonths: 1,
           lines: [
@@ -153,7 +152,7 @@ describe('SubscriptionMultiLineService (F-3)', () => {
     ];
 
     const err = await multiLine
-      .declare(actor, { kind: 'TERM', billingCycle: 'MONTHLY', startDate: '2026-11-01', lines }, lines)
+      .declare(actor, { billingCycle: 'MONTHLY', startDate: '2026-11-01', lines }, lines)
       .catch((e: unknown) => e);
 
     const httpErr = toSubscriptionApiException(err) as { getStatus: () => number; getResponse: () => object };
@@ -188,7 +187,7 @@ describe('SubscriptionMultiLineService (F-3)', () => {
     const err = await multiLine
       .declare(
         actor,
-        { kind: 'TERM', billingCycle: 'MONTHLY', commitmentTermMonths: 1, startDate: '2026-11-01', lines: twentyOne },
+        { billingCycle: 'MONTHLY', commitmentTermMonths: 1, startDate: '2026-11-01', lines: twentyOne },
         twentyOne,
       )
       .catch((e: unknown) => e);
@@ -313,7 +312,6 @@ describe('SubscriptionMultiLineService (F-3)', () => {
     await multiLine.declare(
       actor,
       {
-        kind: 'TERM',
         billingCycle: 'ANNUAL',
         commitmentTermMonths: 12,
         startDate: '2026-01-05',

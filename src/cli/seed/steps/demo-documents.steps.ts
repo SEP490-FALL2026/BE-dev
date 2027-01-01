@@ -218,6 +218,7 @@ function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: strin
   }
   const sub = spec.subscription ? subscriptionOf(ctx, spec.subscription) : undefined;
   const multi = sub ? multiLineBreakdown(ctx, sub, period, spec.quantity) : null;
+  const mixedPrices = multi !== null && new Set(sub!.lines!.map((line) => line.monthlyUnitPrice.amount)).size >= 2;
   const price = multi ? multi.unitPrice : unitPriceOfInvoice(ctx, spec);
   const net = multi ? multi.netAmount : price * BigInt(spec.quantity);
 
@@ -226,12 +227,18 @@ function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: strin
     issuedOn: ctx.today,
     servicePeriodMonth: period,
     quantity: multi ? multi.quantity : spec.quantity,
-    unitPriceOriginal: { amount: price.toString(), currency: 'VND' },
+    ...(mixedPrices ? {} : { unitPriceOriginal: { amount: price.toString(), currency: 'VND' } }),
     netAmount: money(net.toString()),
     ...(spec.nonDeductibleTaxAmount ? { nonDeductibleTax: money(spec.nonDeductibleTaxAmount) } : {}),
     paymentSource: 'COMPANY_CARD',
     documentIds: [documentId],
   };
+}
+
+export function invoiceRoute(spec: DemoInvoice): string {
+  if (spec.lot) return '/purchase-invoices/license-lot';
+  if (spec.request) return '/purchase-invoices/request';
+  return '/purchase-invoices/subscription';
 }
 
 export function invoiceBody(
@@ -240,7 +247,14 @@ export function invoiceBody(
   documentId: string,
   subscriptionLineIds?: readonly string[],
 ) {
-  return { link: invoiceLink(ctx, spec, subscriptionLineIds), ...invoiceFields(ctx, spec, documentId) };
+  return { ...invoiceLink(ctx, spec, subscriptionLineIds), ...invoiceFields(ctx, spec, documentId) };
+}
+
+function invoiceUnitPriceText(
+  unitPriceOriginal: { amount: string } | undefined,
+  multi: ReturnType<typeof multiLineBreakdown>,
+): string {
+  return unitPriceOriginal?.amount ?? multi?.unitPrice.toString() ?? '0';
 }
 
 /** The PDF of the invoice: a full Vietnamese VAT invoice from the fictitious reseller matching DB figures. */
@@ -268,7 +282,7 @@ async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInv
     issuedOn: fields.issuedOn,
     servicePeriodMonth: fields.servicePeriodMonth,
     quantity: fields.quantity,
-    unitPrice: fields.unitPriceOriginal.amount,
+    unitPrice: invoiceUnitPriceText(fields.unitPriceOriginal, multi),
     netAmount: fields.netAmount.amount,
     ...(multi ? { items: multi.items } : {}),
     ...(page ? { marker: page.marker, pageRows: page.rows } : {}),
@@ -385,7 +399,7 @@ async function createInvoiceRow(
   const created = await ctx.api.call<InvoiceRow>(
     admin,
     'POST',
-    '/purchase-invoices',
+    invoiceRoute(spec),
     invoiceBody(ctx, spec, documentId, lineIds),
   );
   rows.push(created);
@@ -422,24 +436,27 @@ async function oneInvoice(
 }
 
 /**
- * Builds historical CONFIRMED monthly invoices so company spend matches ended shared-pool unallocated cost
- * within <= 5% (VD-3), while leaving P3/P2 open for `demo.invoice-period-tasks` (GitHub, Jira) and staying well under the 20-OTP/hr cap.
+ * Records the demo's paid prior service periods independently of the seat charges.
+ * GitHub and Jira keep the unpaid periods used by `demo.invoice-period-tasks`.
+ * Claude has no historical seat charges in this fixture.
  */
 function historicalInvoiceSpecs(ctx: DemoRunContext): DemoInvoice[] {
   const currentMonth = ctx.today.slice(0, 7);
   const specs: DemoInvoice[] = [];
-  const targets: ReadonlyArray<{ subKey: string; offset: number }> = [
-    { subKey: 'github', offset: -1 },
-    { subKey: 'chatgpt', offset: -2 },
-    { subKey: 'google-workspace', offset: -2 },
+  const targets = [
+    { subKey: 'github', offset: -1, prefix: 'W10' },
+    { subKey: 'chatgpt', offset: -2, prefix: 'W10' },
+    { subKey: 'google-workspace', offset: -2, prefix: 'W10' },
+    ...['canva', 'figma', 'm365'].flatMap((subKey) => [-3, -2].map((offset) => ({ subKey, offset, prefix: 'L98' }))),
+    ...['chatgpt', 'google-workspace'].map((subKey) => ({ subKey, offset: -3, prefix: 'L98' })),
   ];
-  for (const { subKey, offset } of targets) {
+  for (const { subKey, offset, prefix } of targets) {
     const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === subKey);
     if (!sub || sub.billingCycle !== 'MONTHLY') continue;
     const month = invoiceMonth(ctx, offset);
     if (month < subscriptionStartDate(ctx, sub).slice(0, 7) || month >= currentMonth) continue;
     specs.push({
-      number: `W10-HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`,
+      number: `${prefix}-HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`,
       subscription: sub.key,
       quantity: purchasedQuantityOf(ctx, sub),
       serviceMonthOffset: offset,

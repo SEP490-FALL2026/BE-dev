@@ -79,19 +79,15 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
       ],
     );
   };
-  const importKeys = async (subscriptionId: string, count: number): Promise<void> => {
+  const importKeys = async (lotId: string, count: number): Promise<void> => {
     const keys = Array.from({ length: count }, (_, i) => `STK-${String(i + 1).padStart(3, '0')}-ABCDE-12345`);
-    await request(h.server())
-      .post('/api/v1/license-keys/imports')
-      .set(h.as(h.it1))
-      .send({ subscriptionId, keys })
-      .expect(201);
+    await request(h.server()).post(`/api/v1/license-lots/${lotId}/keys`).set(h.as(h.it1)).send({ keys }).expect(201);
   };
-  const keyRows = async (subscriptionId: string) =>
+  const keyRows = async (lotId: string) =>
     (
       await h.ctx.sql.query<{ id: string }>(
-        `SELECT id FROM license_keys WHERE subscription_id = $1 AND status = 'IN_STORE' ORDER BY imported_at, id`,
-        [subscriptionId],
+        `SELECT id FROM license_keys WHERE license_lot_id = $1 AND status = 'IN_STORE' ORDER BY imported_at, id`,
+        [lotId],
       )
     ).rows;
   /** A K4 seat granted from the pool and completed with the key given to it. */
@@ -127,8 +123,9 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
       .expect(200);
     await h.seat({ subscriptionId: subs.others }, code());
     // K4: four keys imported, two given to a seat and one of the others taken out of the store.
-    subs.keys = await h.subscription(5, 'K4');
-    plans.keys = await h.planOf(subs.keys);
+    const keyLot = await h.openingLot(5);
+    subs.keys = keyLot.lotId;
+    plans.keys = keyLot.planId;
     await importKeys(subs.keys, 4);
     const [first, second, third] = await keyRows(subs.keys);
     await grantKey(subs.keys, first.id);
@@ -285,7 +282,7 @@ describe('the stock of the plans by what they give out, over HTTP (integration, 
         h.dataOf<{ pagination: { totalItems: number } }>(
           await request(h.server())
             .get('/api/v1/license-keys')
-            .query({ subscriptionId: subs.keys, ...query })
+            .query({ licenseLotId: subs.keys, ...query })
             .set(h.as(h.it1))
             .expect(200),
         ).pagination.totalItems;

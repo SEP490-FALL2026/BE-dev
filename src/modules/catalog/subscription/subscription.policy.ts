@@ -3,17 +3,10 @@ import { DONG, type Money } from '../../../core/money/money';
 import { isPricedInDong } from './price/subscription-price.policy';
 import {
   SubscriptionDatesInvalidError,
-  SubscriptionK1HasNoSubscriptionError,
-  SubscriptionMidTermReductionNotAllowedError,
   SubscriptionPerpetualHasNoTermError,
-  SubscriptionPerpetualIsLicenseLotError,
   SubscriptionPerpetualNeedsLicensedApplicationError,
   SubscriptionPlanHasNoSubscriptionError,
   SubscriptionPriceMismatchError,
-  SubscriptionPrimaryRetiredError,
-  SubscriptionQuantityReasonRequiredError,
-  SubscriptionSeatCountViaLedgerError,
-  SubscriptionVersionRequiredError,
 } from './subscription.errors';
 import type {
   ApplicationKind,
@@ -25,7 +18,6 @@ import type {
   ProvisioningType,
   SeatCounting,
   SubscriptionKind,
-  SubscriptionStatus,
   SubscriptionWarning,
 } from './subscription.types';
 
@@ -200,7 +192,6 @@ export function nextStateOf<B extends string, C extends number>(
     invoicedLater?: boolean | undefined;
   },
   input: {
-    purchasedQuantity?: number;
     billingCycle?: B;
     commitmentTermMonths?: C;
     startDate?: string;
@@ -211,14 +202,13 @@ export function nextStateOf<B extends string, C extends number>(
     autoRenew?: boolean;
     allowsMidTermReduction?: boolean;
     vendorMinimumSeats?: number | null;
-    isPrimaryForPlan?: boolean;
     seatCounting?: SeatCounting;
     minimumSeatsTotal?: number | null;
     invoicedLater?: boolean;
   },
 ) {
   return {
-    purchasedQuantity: given(input.purchasedQuantity, current.purchasedQuantity),
+    purchasedQuantity: current.purchasedQuantity,
     billingCycle: given<B | null>(input.billingCycle, current.billingCycle),
     commitmentTermMonths: given<C | null>(input.commitmentTermMonths, current.commitmentTermMonths),
     startDate: given<string | null>(input.startDate, current.startDate),
@@ -231,7 +221,7 @@ export function nextStateOf<B extends string, C extends number>(
     // Who answers for the subscription never changes with an update: only the Super Admin names them, through their own route (`QĐ-118f`).
     responsibleItAdminEmployeeId: current.responsibleItAdminEmployeeId,
     vendorMinimumSeats: given(input.vendorMinimumSeats, current.vendorMinimumSeats),
-    isPrimaryForPlan: given(input.isPrimaryForPlan, current.isPrimaryForPlan),
+    isPrimaryForPlan: current.isPrimaryForPlan,
     // The way the seats are counted, the least seats across the workspace and the invoice after the period stay as stored when the update says nothing.
     seatCounting: given(input.seatCounting, current.seatCounting),
     minimumSeatsTotal: given(input.minimumSeatsTotal, current.minimumSeatsTotal),
@@ -326,78 +316,6 @@ export function declaredStateOf<B extends string, C extends number>(input: {
 /** An edit made on a read of the row is stale when the row's `updated_at` (kept to the millisecond, `Timestamptz(3)`) is no longer that read; no read named means no check. */
 export function isStaleEdit(expectedUpdatedAt: Date | undefined, currentUpdatedAt: Date): boolean {
   return expectedUpdatedAt !== undefined && expectedUpdatedAt.getTime() !== currentUpdatedAt.getTime();
-}
-
-/** The routes that change the seats of a subscription: what an edit of the number answers with. */
-export const SEAT_LEDGER_ROUTES = [
-  'subscriptionLineSeatPurchase',
-  'subscriptionLineSeatCorrection',
-  'subscriptionLineSeatReduction',
-] as const;
-
-/**
- * What an update no longer writes: the seats (they are bought and corrected on the lines of the subscription) and the mark of the subscription that
- * prices its plan. Both fields stay in the body so a client that sends them is told so. Throws SubscriptionSeatCountViaLedgerError, SubscriptionPrimaryRetiredError.
- */
-export function assertUpdateWritesNoRetiredField(input: {
-  purchasedQuantity?: number;
-  isPrimaryForPlan?: boolean;
-}): void {
-  if (input.purchasedQuantity !== undefined) throw new SubscriptionSeatCountViaLedgerError(SEAT_LEDGER_ROUTES);
-  if (input.isPrimaryForPlan === true) throw new SubscriptionPrimaryRetiredError();
-}
-
-/**
- * What a declaration no longer takes: a purchase made once is a lot, and a plan of personal accounts has no subscription. The kind is judged before
- * the plan is read; the plan once it is. Throws SubscriptionPerpetualIsLicenseLotError, SubscriptionK1HasNoSubscriptionError.
- */
-export function assertDeclarable(kind: SubscriptionKind, planProvisioningType?: ProvisioningType): void {
-  if (kind === 'PERPETUAL') throw new SubscriptionPerpetualIsLicenseLotError();
-  if (planProvisioningType === 'K1') throw new SubscriptionK1HasNoSubscriptionError();
-}
-
-/** Requires expectedUpdatedAt whenever purchasedQuantity is included in an update. */
-export function assertVersionForQuantityChange(
-  purchasedQuantity: number | undefined,
-  expectedUpdatedAt: Date | undefined,
-): void {
-  if (purchasedQuantity !== undefined && expectedUpdatedAt === undefined) {
-    throw new SubscriptionVersionRequiredError();
-  }
-}
-
-export interface QuantityChangeInput {
-  status: SubscriptionStatus;
-  planProvisioningType: ProvisioningType;
-  currentQuantity: number | null;
-  requestedQuantity: number | undefined;
-  commitmentTermMonths: number | null;
-  allowsMidTermReduction: boolean;
-  quantityChangeReason: string | undefined;
-}
-
-/**
- * Checks a seat-count change on an active pooled (K2) subscription using its stored term and reduction flag,
- * returning the reason to record in the audit when seats are added and ignoring it otherwise.
- */
-export function judgeQuantityChange(input: QuantityChangeInput): string | undefined {
-  if (input.status !== 'ACTIVE' || input.planProvisioningType !== 'K2') return undefined;
-  if (input.requestedQuantity === undefined || input.currentQuantity === null) return undefined;
-  if (input.requestedQuantity === input.currentQuantity) return undefined;
-
-  if (input.requestedQuantity < input.currentQuantity) {
-    if (input.commitmentTermMonths === 12 && !input.allowsMidTermReduction) {
-      throw new SubscriptionMidTermReductionNotAllowedError();
-    }
-
-    return undefined;
-  }
-
-  if (!input.quantityChangeReason) {
-    throw new SubscriptionQuantityReasonRequiredError();
-  }
-
-  return input.quantityChangeReason;
 }
 
 const CYCLE_MONTHS_BY_CYCLE: Readonly<Record<string, bigint>> = {

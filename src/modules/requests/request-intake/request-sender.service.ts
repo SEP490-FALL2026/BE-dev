@@ -26,10 +26,6 @@ export class RequestSenderService {
     return this.planSwitch.assertGh4(tx, input);
   }
 
-  startOneStep(tx: DbTx, actor: AuthenticatedPrincipal, id: string, now: Date): Promise<void> {
-    return this.spending.start(tx, actor, id, now);
-  }
-
   /**
    * `beneficiaryEmployeeIds` are the people the Request is for besides the sender when it is not for the sender alone (the lines of a
    * group draft). Throws RequestPartyIneligibleError and AccessRequestNoDepartmentError (the person is not in the company).

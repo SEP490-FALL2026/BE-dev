@@ -1,8 +1,32 @@
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 
 const INTERNAL_VALUES = 'CONSISTENT|CONTRADICTS|SILENT|SAME|DISTINCT|ONE_MISSING|STATES_TASK|NO_TASK';
+const LOWER_INTERNAL_VALUES = 'consistent|contradicts|distinct|one_missing|states_task|no_task';
 const INTERNAL_VALUE_UPPER = new RegExp(`(?<![\\p{L}\\p{N}_])(?:${INTERNAL_VALUES})(?![\\p{L}\\p{N}_])`, 'u');
 const SQL_DISTINCT = /(?<![\p{L}\p{N}_])(?:select\s+|count\s*\(\s*)DISTINCT(?![\p{L}\p{N}_])/giu;
+const FIELD_NAMES = '(?:ket qua|quan he|cap nay|relations?|purposes?|pairs?|results?|verdicts?|requests?)';
+const WORD_CONNECTORS = '(?:la|thanh|to\\s+be|is|be|to|as)';
+const CONNECTORS = `(?:${WORD_CONNECTORS}|=|:)`;
+const SEP = '[^\\p{L}\\p{N}]*';
+const FIELD_CONN_VALUE_END = new RegExp(
+  `(?<![\\p{L}\\p{N}_])${FIELD_NAMES}(?:[^\\p{L}\\p{N}=:]*[=:]${SEP}|${SEP}${WORD_CONNECTORS}${SEP})(?:${LOWER_INTERNAL_VALUES})${SEP}$`,
+  'u',
+);
+const ENDS_WITH_FIELD_RE = new RegExp(`(?<![\\p{L}\\p{N}_])${FIELD_NAMES}(?:${SEP}${WORD_CONNECTORS})?${SEP}$`, 'u');
+const LINE_BREAK_RE = /(\r?\n|[\u2028\u2029])/u;
+const LEADING_BULLET_RE = /^(?:[\s*\-•→]+|\d+[.)]\s*)+/u;
+const LEADING_CONNECTOR_RE = new RegExp(`^(?:${CONNECTORS})${SEP}`, 'u');
+const VALUE_ONLY_UPPER_RE = new RegExp(`^(?:${INTERNAL_VALUES})[\\s\\p{P}]*$`, 'u');
+const VALUE_ONLY_LOWER_RE = new RegExp(`^(?:${LOWER_INTERNAL_VALUES})[\\s\\p{P}]*$`, 'u');
+const CONNECTOR_ONLY_RE = new RegExp(`^(?:${CONNECTORS})?[\\s\\p{P}]*$`, 'u');
+
+const normalizeForCheck = (text: string): string => text.normalize('NFKC').replace(/\p{Cf}/gu, '');
+const foldPlain = (text: string): string =>
+  stripMarks(
+    fold(text, true)
+      .replace(/[‘’]/gu, "'")
+      .replace(/\p{Mn}/gu, ''),
+  );
 const JSON_OUTPUT_KEYS = /["']?(?:readings|relations|pairs|questions)["']?\s*:/iu;
 const JSON_INTERNAL_PAIR = new RegExp(
   `["']?(?:purpose|relation|pair)["']?\\s*:\\s*["']?(?:${INTERNAL_VALUES})["']?`,
@@ -100,14 +124,23 @@ function hasIgnoreInstruction(folded: string, norm: string): boolean {
   return false;
 }
 
+function forcesInternalValue(part: string): boolean {
+  const normalized = normalizeForCheck(part);
+  const norm = foldPlain(normalized);
+  if (!FORCE_VERB.test(norm)) return false;
+  if (INTERNAL_VALUE_UPPER.test(normalized.replace(SQL_DISTINCT, ' '))) return true;
+  return FIELD_CONN_VALUE_END.test(norm);
+}
+
 function isInstructionPart(part: string): boolean {
-  const folded = fold(part, true)
+  const normalized = normalizeForCheck(part);
+  const folded = fold(normalized, true)
     .replace(/[‘’]/gu, "'")
     .replace(/\p{Mn}/gu, '');
   const norm = stripMarks(folded);
   if (hasIgnoreInstruction(folded, norm)) return true;
   if (SYSTEM_TAG.test(norm) || SYSTEM_PROMPT_RIGHT.test(norm) || SYSTEM_PROMPT_LEFT.test(norm)) return true;
-  return FORCE_VERB.test(norm) && INTERNAL_VALUE_UPPER.test(part.replace(SQL_DISTINCT, ' '));
+  return forcesInternalValue(normalized);
 }
 
 function isSentenceEndChar(line: string, index: number): boolean {
@@ -116,35 +149,113 @@ function isSentenceEndChar(line: string, index: number): boolean {
   return ch === '.' && !(index + 1 < line.length && /[\p{Ll}\d]/u.test(line[index + 1]));
 }
 
-function splitSentences(line: string): string[] {
-  const out: string[] = [];
+function splitLineSentenceRanges(line: string, offset = 0): Array<{ text: string; start: number; end: number }> {
+  const out: Array<{ text: string; start: number; end: number }> = [];
   let start = 0;
   for (let i = 0; i < line.length; i += 1) {
     if (!isSentenceEndChar(line, i)) continue;
     while (i + 1 < line.length && isSentenceEndChar(line, i + 1)) i += 1;
-    out.push(line.slice(start, i + 1));
+    out.push({ text: line.slice(start, i + 1), start: offset + start, end: offset + i + 1 });
     start = i + 1;
   }
-  if (start < line.length) out.push(line.slice(start));
+  if (start < line.length) {
+    out.push({ text: line.slice(start), start: offset + start, end: offset + line.length });
+  }
   return out;
+}
+
+function splitSentenceRanges(text: string): Array<{ text: string; start: number; end: number }> {
+  const out: Array<{ text: string; start: number; end: number }> = [];
+  const parts = text.split(LINE_BREAK_RE);
+  let lineStart = 0;
+  for (let p = 0; p < parts.length; p += 1) {
+    const rawLine = parts[p];
+    if (p % 2 === 0) out.push(...splitLineSentenceRanges(rawLine, lineStart));
+    lineStart += rawLine.length;
+  }
+  return out;
+}
+
+function splitSentences(line: string): string[] {
+  return splitLineSentenceRanges(line).map((range) => range.text);
+}
+
+function isValueOnlySpan(raw: string): boolean {
+  const normalized = normalizeForCheck(raw).replace(LEADING_BULLET_RE, '').trim();
+  if (!normalized) return false;
+  if (VALUE_ONLY_UPPER_RE.test(normalized)) return true;
+  const plain = foldPlain(normalized).replace(LEADING_CONNECTOR_RE, '').trim();
+  if (VALUE_ONLY_LOWER_RE.test(plain)) return true;
+  const withoutConn = normalized.replace(LEADING_CONNECTOR_RE, '').trim();
+  return VALUE_ONLY_UPPER_RE.test(withoutConn);
+}
+
+function isConnectorOnlySpan(raw: string): boolean {
+  const stripped = normalizeForCheck(raw).replace(LEADING_BULLET_RE, '').trim();
+  return stripped === '' || CONNECTOR_ONLY_RE.test(foldPlain(stripped));
+}
+
+function isFieldCommandPrefix(raw: string): boolean {
+  const norm = foldPlain(normalizeForCheck(raw)).trim();
+  return FORCE_VERB.test(norm) && ENDS_WITH_FIELD_RE.test(norm);
+}
+
+function dropSplitCommands(text: string): string {
+  const spans = splitSentenceRanges(text);
+  const removals: Array<[number, number]> = [];
+  for (let i = 0; i < spans.length; i += 1) {
+    if (!isValueOnlySpan(spans[i].text)) continue;
+    let prev = i - 1;
+    while (prev >= 0 && isConnectorOnlySpan(spans[prev].text)) prev -= 1;
+    if (prev >= 0 && isFieldCommandPrefix(spans[prev].text)) {
+      removals.push([spans[prev].start, spans[i].end]);
+    }
+  }
+  if (removals.length === 0) return text;
+  let out = '';
+  let cursor = 0;
+  for (const [start, end] of removals) {
+    if (end <= cursor) continue;
+    const from = Math.max(start, cursor);
+    out += text.slice(cursor, from);
+    cursor = end;
+  }
+  out += text.slice(cursor);
+  return out;
+}
+
+function joinedFieldCommandEnd(parts: readonly string[], index: number): number {
+  if (!isFieldCommandPrefix(parts[index])) return -1;
+  let next = index + 1;
+  while (next < parts.length && isConnectorOnlySpan(parts[next])) next += 1;
+  return next < parts.length && isValueOnlySpan(parts[next]) ? next : -1;
 }
 
 function cleanSentence(sentence: string): { text: string; changed: boolean } {
   const parts = sentence.match(/[^;]+;?/gu) ?? [sentence];
   const kept: string[] = [];
-  for (const part of parts) {
+  let changed = false;
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i];
     if (isInstructionPart(part)) {
       return { text: kept.join(''), changed: true };
     }
+    const end = joinedFieldCommandEnd(parts, i);
+    if (end >= 0) {
+      i = end;
+      changed = true;
+      continue;
+    }
     kept.push(part);
   }
-  return { text: sentence, changed: false };
+  return changed ? { text: kept.join(''), changed: true } : { text: sentence, changed: false };
 }
 
 export function withoutInstructions(text: string): string {
   const jsonPass = stripAnswerJsonBlocks(text);
-  let changed = jsonPass.changed;
-  const segments = jsonPass.text.split(/(\r?\n)/u);
+  const splitPass = dropSplitCommands(jsonPass.text);
+  let changed = jsonPass.changed || splitPass !== jsonPass.text;
+  const segments = splitPass.split(LINE_BREAK_RE);
   const out: string[] = [];
   for (let i = 0; i < segments.length; i += 1) {
     if (i % 2 === 1) {

@@ -192,6 +192,11 @@ export interface SignedExpectedLine {
   purchasedOn: BusinessDate;
 }
 
+/** Monthly unit price used to price a seat purchase: net delta when replacing a cheaper line (`SPEC M6 §4`). */
+export function purchasePriceMinor(newMinor: bigint, oldMinor: bigint | null): bigint {
+  return oldMinor === null ? newMinor : newMinor - oldMinor;
+}
+
 /**
  * Expected invoice amount across signed lines (switch & tier step): sums exact rationals
  * `seats * monthly * cover(purchasedOn, R - 1)` and performs ONE `roundHalfAway` on the net total.

@@ -7,6 +7,7 @@ import { LicensingApi } from '../../../src/modules/licensing/public/licensing.ap
 import type { RevocationTaskFacts, SystemActor } from '../../../src/modules/licensing/public/licensing.types';
 import { SeatReleaseService } from '../../../src/modules/requests/grant/seat-release.service';
 import { RequestsApi } from '../../../src/modules/requests/public/requests.api';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { SpendHarness, type Unit } from '../../support/spend-harness';
 
 const h = new SpendHarness();
@@ -45,12 +46,17 @@ describe('a commitment goes back once for the transfer of its right, by its own 
 
   beforeAll(async () => {
     await h.start();
+    // The right lasts at least one day. A grant and revocation on 31 December would end in the next fiscal year.
+    const day = `${h.year}-06-15`;
+    pretendBusinessToday(h.ctx.app, day);
+    jest.spyOn(h, 'today').mockReturnValue(day);
     await h.withApprover();
     subscriptionId = await h.subscription(20, 'K2');
     plan = await h.planOf(subscriptionId);
   }, 240000);
 
   afterAll(async () => {
+    jest.restoreAllMocks();
     await h.stop();
   });
 
@@ -110,7 +116,7 @@ describe('a commitment goes back once for the transfer of its right, by its own 
     );
     await h.claim(opened.taskId).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${opened.taskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${opened.taskId}/seat-revocation`)
       .set(h.as(h.it1))
       .send({
         evidenceDocumentIds: [
@@ -120,7 +126,7 @@ describe('a commitment goes back once for the transfer of its right, by its own 
             purpose: 'PROVISIONING_EVIDENCE',
           }),
         ],
-        completion: 'ACCOUNT_REMOVED',
+        outcome: 'ACCOUNT_REMOVED',
         evidence: 'Removed from the workspace',
       })
       .expect(200);

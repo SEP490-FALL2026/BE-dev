@@ -38,6 +38,7 @@ export interface LinkFacts {
   termMonths: number | null;
   expectedQuantity: number | null;
   expectedUnitPrice: OriginalPrice | null;
+  unitPriceOptional?: boolean;
   requestCostCenterId: string | null;
   requestId: string | null;
   holderBound: boolean;
@@ -77,7 +78,8 @@ export interface PurchaseInvoiceMoney {
   netMinor: bigint;
   deductibleTaxMinor: bigint;
   nonDeductibleTaxMinor: bigint;
-  unitPriceOriginal: OriginalPrice;
+  unitPriceOriginal: OriginalPrice | null;
+  invoiceCurrency: string;
 }
 
 /** What a preview tells and what a submission keeps: the invoice read against its request or subscription, its invoices before, and the budget. */
@@ -112,7 +114,10 @@ export type MissingInvoiceScope =
 
 /** A period of a right paid by the month or the year whose invoice has not come past its due day (`PI-2`, `QĐ-111x`). */
 export interface MissingInvoicePeriod {
-  link: { kind: 'REQUEST'; requestId: string } | { kind: 'SUBSCRIPTION'; subscriptionId: string };
+  link:
+    | { kind: 'REQUEST'; requestId: string }
+    | { kind: 'SUBSCRIPTION'; subscriptionId: string }
+    | { kind: 'LICENSE_LOT'; licenseLotId: string };
   planId: string;
   /** The department of the request or the one that owns the subscription; null for a subscription of the shared pool. */
   departmentId: string | null;

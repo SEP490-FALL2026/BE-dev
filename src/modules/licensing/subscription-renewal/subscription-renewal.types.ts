@@ -123,6 +123,7 @@ export interface HeldSeat {
   liveRevocationSources: string[];
   /** A task of the provisioning queue (a grant or a revocation) is still open for the seat. */
   hasOpenTask: boolean;
+  openTaskKinds: { revoking: boolean; other: boolean };
 }
 
 export interface DeadlineEventRecord {

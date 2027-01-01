@@ -11,6 +11,17 @@ export class SubscriptionPeriodRefusedError extends Error {
     this.name = 'SubscriptionPeriodRefusedError';
   }
 }
+/** A live line of this plan already serves the workspace. The conflicting period may be unknown after a concurrent insert. */
+export class PlanAlreadyServedError extends Error {
+  constructor(
+    readonly planId: string,
+    readonly subscriptionId: string | null,
+  ) {
+    super('A live subscription line already serves this plan in the workspace.');
+    this.name = 'PlanAlreadyServedError';
+  }
+}
+
 export class EmergencySeatCarryRefusedError extends Error {
   constructor(
     readonly planId: string,

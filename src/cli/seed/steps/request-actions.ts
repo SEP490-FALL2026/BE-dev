@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { DemoApiError } from '../demo-api-client';
 import { as, listAll, tag } from '../demo-step-kit';
 import type { DemoRunContext } from '../demo-run.types';
-import type { DemoRequestScenario } from '../fixture/demo-fixture.types';
+import type { DemoPlan, DemoRequestScenario } from '../fixture/demo-fixture.types';
 import { yesChecklist, type ChecklistBody } from './checklist-kit';
 import type { ScenarioAction } from './scenario-path';
 
@@ -265,7 +265,7 @@ function planEntryOf(ctx: DemoRunContext, planKey: string | undefined) {
     .find((candidate) => candidate.key === planKey);
 }
 
-function planTypeOf(ctx: DemoRunContext, scenario: DemoRequestScenario): string | null {
+function planTypeOf(ctx: DemoRunContext, scenario: DemoRequestScenario): DemoPlan['provisioningType'] | null {
   return planEntryOf(ctx, scenario.plan)?.provisioningType ?? null;
 }
 
@@ -415,11 +415,19 @@ export function grantChecklistBody(
   };
 }
 
+const GRANT_COMPLETION_ROUTES = {
+  K1: 'personal-completion',
+  K2: 'seat-completion',
+  K4: 'key-completion',
+  K5: 'internal-completion',
+} as const satisfies Record<DemoPlan['provisioningType'], string>;
+
 async function completeTask(ctx: DemoRunContext, scenario: DemoRequestScenario, request: RequestWire): Promise<void> {
   const admin = grantAdminOf(ctx, scenario, request);
   if (!admin) throw new Error(`No IT Admin of the dataset carries out ${scenario.key}`);
   const email = await as(ctx, admin);
   const type = planTypeOf(ctx, scenario);
+  if (type === null) throw new Error(`No plan type for completion of ${scenario.key}`);
   const open = (await tasksOf(ctx, email, request.id)).filter((row) => ['QUEUED', 'IN_PROGRESS'].includes(row.status));
   if (open.length === 0) throw new Error(`The grant task of ${scenario.key} is neither queued nor in progress`);
   for (const task of open) {
@@ -430,7 +438,7 @@ async function completeTask(ctx: DemoRunContext, scenario: DemoRequestScenario, 
       title: 'Xác nhận cấp quyền',
       detail: 'Đã cấp quyền cho người dùng.',
     });
-    await ctx.api.call(email, 'POST', `/provisioning-tasks/${task.id}/complete`, {
+    await ctx.api.call(email, 'POST', `/provisioning-tasks/${task.id}/${GRANT_COMPLETION_ROUTES[type]}`, {
       evidenceDocumentIds: [documentId],
       evidence: `${tag(ctx, scenario.key)} Đã cấp quyền cho người dùng.`,
       ...(licenseKeyId ? { licenseKeyId } : {}),

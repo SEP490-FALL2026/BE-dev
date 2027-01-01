@@ -22,8 +22,7 @@ export const livePricedOf = (today: BusinessDate): Prisma.SubscriptionWhereInput
   unitPriceCurrency: DONG,
   AND: [
     { OR: [{ renewedBy: null }, { renewedBy: { is: { status: { not: 'ACTIVE' } } } }] },
-    // A perpetual purchase has a price and no billing cycle: its price is the price of the purchase (`QĐ-106d`).
-    { OR: [{ billingCycle: { not: null } }, { kind: 'PERPETUAL' }] },
+    { billingCycle: { not: null } },
     // A period that has already ended does not price the plan any more (review G23-05); `today` is the day of the organization.
     { OR: [{ endDate: null }, { endDate: { gte: toDateColumn(today) } }] },
   ],
@@ -42,7 +41,7 @@ export const pricedOn = (on: BusinessDate): Prisma.SubscriptionWhereInput => {
     unitPriceMinor: { not: null },
     unitPriceCurrency: DONG,
     AND: [
-      { OR: [{ billingCycle: { not: null } }, { kind: 'PERPETUAL' }] },
+      { billingCycle: { not: null } },
       { OR: [{ startDate: null }, { startDate: { lte: day } }] },
       { OR: [{ endDate: null }, { endDate: { gte: day } }] },
       { OR: [{ renewedBy: { is: null } }, { renewedBy: { is: { startDate: { gt: day } } } }] },
@@ -144,7 +143,7 @@ export const livePricedLineOf = (today: BusinessDate): Prisma.SubscriptionLineWh
     closedAt: null,
     AND: [
       { OR: [{ renewedBy: null }, { renewedBy: { is: { status: { not: 'ACTIVE' } } } }] },
-      { OR: [{ billingCycle: { not: null } }, { kind: 'PERPETUAL' }] },
+      { billingCycle: { not: null } },
       { OR: [{ endDate: null }, { endDate: { gte: toDateColumn(today) } }] },
     ],
   },
@@ -163,7 +162,7 @@ export const pricedLineOn = (on: BusinessDate): Prisma.SubscriptionLineWhereInpu
           status: 'ACTIVE',
           closedAt: null,
           AND: [
-            { OR: [{ billingCycle: { not: null } }, { kind: 'PERPETUAL' }] },
+            { billingCycle: { not: null } },
             { OR: [{ startDate: null }, { startDate: { lte: day } }] },
             { OR: [{ endDate: null }, { endDate: { gte: day } }] },
             { OR: [{ renewedBy: { is: null } }, { renewedBy: { is: { startDate: { gt: day } } } }] },

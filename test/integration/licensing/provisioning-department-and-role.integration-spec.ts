@@ -3,7 +3,7 @@ import request from 'supertest';
 import { ProvisioningDecisionService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-decision.service';
 import { ProvisioningGrantService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-grant.service';
 import { ProvisioningItAdminRequiredError } from '../../../src/modules/licensing/provisioning/provisioning.errors';
-import { ProvisioningService } from '../../../src/modules/licensing/provisioning/tasks/provisioning.service';
+import { ProvisioningService } from '../../../src/modules/licensing/provisioning/tasks/provisioning-tasks.service';
 import type { AuthenticatedPrincipal } from '../../../src/infrastructure/security/tokens/access-token-verifier.port';
 import type { ApiAccount } from '../../support/api-accounts';
 import { putInCharge } from '../../support/department-in-charge';
@@ -118,7 +118,7 @@ describe('the grant of a seat and the work on a task: the department of the seat
 
       const attempts = [
         () => queue.claim(outsider, task.id),
-        () => queue.complete(outsider, task.id, { evidence: 'x' }),
+        () => queue.complete(outsider, task.id, { expected: 'seat-completion', evidence: 'x' }),
         () => queue.reportFailure(outsider, task.id, { reason: 'x' }),
         () => decisions.retry(outsider, task.id),
         () => decisions.handOff(outsider, task.id),
@@ -145,26 +145,23 @@ describe('the grant of a seat and the work on a task: the department of the seat
     /** BR-MF1-09: a K4 grant names a free key of the store of its subscription; the key `keyTask` imported for its task. */
     let k4Key = '';
     const keyTask = async (): Promise<string> => {
-      const subscriptionId = await h.subscription(5, 'K4');
+      const { lotId, planId } = await h.openingLot(5);
       await request(h.server())
-        .post('/api/v1/license-keys/imports')
+        .post(`/api/v1/license-lots/${lotId}/keys`)
         .set(h.as(h.it1))
-        .send({ subscriptionId, keys: [`EV-K4-${subscriptionId.slice(0, 8)}-ABCDE-12345`] })
+        .send({ keys: [`EV-K4-${lotId.slice(0, 8)}-ABCDE-12345`] })
         .expect(201);
-      k4Key = (
-        await h.ctx.sql.query<{ id: string }>(`SELECT id FROM license_keys WHERE subscription_id = $1`, [
-          subscriptionId,
-        ])
-      ).rows[0].id;
-      const employeeId = await h.person(`E-K4-${subscriptionId.slice(0, 6)}`);
+      k4Key = (await h.ctx.sql.query<{ id: string }>(`SELECT id FROM license_keys WHERE license_lot_id = $1`, [lotId]))
+        .rows[0].id;
+      const employeeId = await h.person(`E-K4-${lotId.slice(0, 6)}`);
       const assignmentId = (
         await h.ctx.sql.query<{ id: string }>(
-          `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+          `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, employee_id, account_identifier,
              normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id)
-           SELECT gen_random_uuid(), s.organization_id, 'PERSONAL', 'REQUEST', s.plan_id, s.id, $2, 'k4@acme.vn', 'k4@acme.vn',
+           SELECT gen_random_uuid(), p.organization_id, 'PERSONAL', 'REQUEST', p.id, $2, 'k4@acme.vn', 'k4@acme.vn',
                   '2026-10-01', 'ACTUAL', gen_random_uuid()
-             FROM subscriptions s WHERE s.id = $1 RETURNING id`,
-          [subscriptionId, employeeId],
+             FROM plans p WHERE p.id = $1 RETURNING id`,
+          [planId, employeeId],
         )
       ).rows[0].id;
 
@@ -191,21 +188,25 @@ describe('the grant of a seat and the work on a task: the department of the seat
         const id = kind === 'K4' ? await keyTask() : await grantOfKind(kind);
         await h.claim(id).expect(200);
 
+        const route = {
+          K1: 'personal-completion',
+          K2: 'seat-completion',
+          K4: 'key-completion',
+          K5: 'internal-completion',
+        } as const;
+        const fields = {
+          ...(kind === 'K4' ? { licenseKeyId: k4Key } : {}),
+          ...(kind === 'K1' ? { k1Checklist: k1Checklist('GRANT') } : {}),
+        };
         for (const body of [{}, { evidence: '   ' }]) {
-          expect(h.codeOf(await h.complete(id, { ...body, evidenceDocumentIds: [] }).expect(422))).toBe(
-            'EVIDENCE_FILE_REQUIRED',
-          );
+          const response = await h
+            .complete(id, { ...fields, ...body, evidenceDocumentIds: [] }, h.it1, route[kind])
+            .expect(422);
+          expect(h.codeOf(response)).toBe('EVIDENCE_FILE_REQUIRED');
         }
         expect(await taskStatus(id)).toBe('IN_PROGRESS');
 
-        await h
-          .complete(id, {
-            evidence: `đã làm ${kind}`,
-            ...(kind === 'K4' ? { licenseKeyId: k4Key } : {}),
-            // The grant of a K1 seat is completed with its checklist as well as the evidence (QĐ-111az).
-            ...(kind === 'K1' ? { k1Checklist: k1Checklist('GRANT') } : {}),
-          })
-          .expect(200);
+        await h.complete(id, { ...fields, evidence: `completed ${kind}` }, h.it1, route[kind]).expect(200);
         expect(await taskStatus(id)).toBe('COMPLETED');
       },
     );

@@ -71,10 +71,14 @@ export function toDetail(
     provisioningTaskId: row.provisioningTaskId,
     seatPurchaseId: row.seatPurchaseId,
     licenseLotId: row.licenseLotId,
-    unitPriceOriginal: {
-      amount: formatAmount(row.unitPriceOriginalMinor, extra.originalMinorUnits),
-      currency: row.unitPriceOriginalCurrency,
-    },
+    sellerName: row.sellerName,
+    unitPriceOriginal:
+      row.unitPriceOriginalMinor !== null
+        ? {
+            amount: formatAmount(row.unitPriceOriginalMinor, extra.originalMinorUnits),
+            currency: row.unitPriceOriginalCurrency,
+          }
+        : null,
     deductibleTax: dongView(row.deductibleTaxMinor),
     nonDeductibleTax: dongView(row.nonDeductibleTaxMinor),
     chargedCostCenterId: row.chargedCostCenterId,
@@ -191,7 +195,7 @@ function mapExchangeBlock(
   };
 }
 
-export function toPreview(plan: PurchaseInvoicePlan): PurchaseInvoicePreviewWire {
+export function toPreview(plan: PurchaseInvoicePlan & { sellerName: string | null }): PurchaseInvoicePreviewWire {
   return {
     label: plan.period.label,
     servicePeriodMonth: monthOf(plan.serviceMonth),
@@ -203,6 +207,7 @@ export function toPreview(plan: PurchaseInvoicePlan): PurchaseInvoicePreviewWire
     commitment: plan.commitment
       ? { id: plan.commitment.id, remaining: dongView(plan.commitment.remainingMinor) }
       : null,
+    sellerName: plan.sellerName,
   };
 }
 
@@ -218,6 +223,7 @@ export function toMissingPeriod(
     linkKind: row.link.kind,
     requestId: row.link.kind === 'REQUEST' ? row.link.requestId : null,
     subscriptionId: row.link.kind === 'SUBSCRIPTION' ? row.link.subscriptionId : null,
+    licenseLotId: row.link.kind === 'LICENSE_LOT' ? row.link.licenseLotId : null,
     label: row.label,
     servicePeriodMonth: monthOf(row.serviceMonth),
     periodIndex: row.periodIndex,

@@ -68,4 +68,13 @@ describe('VersionFormTemplateService', () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('no department'));
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Department lookup failed'));
   });
+
+  it('returns the first department lookup error when all of them reject', async () => {
+    const { service, departmentOf, warn } = setup(['warehouse', 'engineering']);
+    const firstError = new Error('Warehouse lookup failed');
+    departmentOf.mockRejectedValueOnce(firstError).mockRejectedValueOnce(new Error('Engineering lookup failed'));
+
+    await expect(service.forCycle(year)).rejects.toBe(firstError);
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
 });

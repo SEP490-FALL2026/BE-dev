@@ -178,7 +178,7 @@ describe('installation command use case (integration, real PostgreSQL)', () => {
     expect(new Set(versions.rows.map((row) => row.version_number))).toEqual(new Set([1]));
     expect(new Set(versions.rows.map((row) => row.requires_reacknowledgement))).toEqual(new Set([true]));
     expect(versions.rows.every((row) => row.change_note.length > 10 && row.roles >= 2)).toBe(true);
-    expect(versions.rows.reduce((total, row) => total + row.steps, 0)).toBe(7);
+    expect(versions.rows.reduce((total, row) => total + row.steps, 0)).toBe(6);
     await expect(
       sql.query(`UPDATE policy_versions SET title = 'changed' WHERE version_number = 1 AND organization_id = $1`, [
         result.organizationId,

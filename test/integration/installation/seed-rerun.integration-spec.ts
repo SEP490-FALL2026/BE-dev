@@ -22,9 +22,11 @@ import { BudgetReviewSweeper } from '../../../src/modules/budgets/review/budget-
 import { SeatMonthService } from '../../../src/modules/budgets/seat-month/seat-month.service';
 import { InvoiceTaskJob } from '../../../src/modules/requests/invoice-task/invoice-task.job';
 import { DepartureClosureService } from '../../../src/modules/personnel/departure-closure/departure-closure.service';
+import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
+import { historicalSpendOf } from '../../support/seed-historical-spend';
 import {
   queryVd2NextYear,
   queryVd45InvoicePdfs,
@@ -37,16 +39,7 @@ import {
   queryVd1718TierNaming,
 } from '../../support/seed-v6-queries';
 import { queryB14Fin1DemoIssues, queryVdA27TransferPhases } from '../../support/seed-d2-queries';
-
-/**
- * A-04 (RA-08): `ops:seed` run again and again while its own database connections are slow, as through the SSH
- * tunnel of the local path (runbook, path B) or on a loaded host. The API listens directly on a disposable PostgreSQL; the
- * command's Nest graph (demo accounts, apply lock) reaches the same database through a relay that delays every chunk, with
- * the production transaction budget (`DB_TRANSACTION_TIMEOUT_MS` 10 s). Before A-04 the demo accounts were described and
- * written in one transaction whose work grew with the fixture (about 60 sequential statements to describe 14 accounts on
- * a rerun, about 165 to write them): a 100 ms round trip made the first apply fail with `TransientDatabaseError` (P2028).
- */
-/** SEED-TABLE §6, as the real seed of 01/12/2026 gave it (the states and counts do not depend on the day). */
+/** SEED-TABLE §6 (01/12/2026). A-04 uses the slow relay and production timeout to catch unbounded transactions. */
 const EXPECTED_COUNTS = {
   departments: 6,
   // Owner 02/12/2026: the starting department ADMIN is retired and the Super Admin is in no department.
@@ -54,8 +47,8 @@ const EXPECTED_COUNTS = {
   superAdminPlacements: 0,
   // E7 adds NV-ITOH, NV-HCN1 and NV-HCN2.
   employees: 29,
-  // D-v6-2 + FIX-1 C + R2: +1 internal app HR Portal (K5) from accepted NEW_APPLICATION proposal -> 10 active apps, 16 active plans.
-  catalog: { applications: 10, plans: 16, subscriptions: 8, lots: 4 },
+  // D-v6-2 adds HR Portal (K5). L #92 adds one ChatGPT Premium reference plan.
+  catalog: { applications: 10, plans: 18, subscriptions: 9, lots: 4 },
   r52InAnAcceptedState: 1,
   singleRequests: {
     AWAITING_REQUESTER_REVISION: 2,
@@ -122,7 +115,7 @@ const EXPECTED_COUNTS = {
   usageImports: { COMPLETED: 12 },
   ghostRecommendations: {
     // FIX-1 C: +1 G1 vacant-seat recommendation from Figma Professional Dev seat line (8 -> 9).
-    'G1:OPEN': 9,
+    'G1:OPEN': 10,
     'G2:RECLAIM_DECIDED': 3,
     'G2:OPEN': 2,
     'G3:AWAITING_DECISION': 2,
@@ -138,10 +131,10 @@ const EXPECTED_COUNTS = {
   seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 2, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 28 },
   vendorAccountReview: { 'NO_ASSIGNMENT:OPEN': 2, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155 },
-  // D-v6-12: 5 contracts (MS, Claude, Figma, GitHub, Jira); 16 fixture + 3 historical + 1 GitHub period invoice = 20 total (CONFIRMED 9, SUBMITTED 9, RETURNED 2).
+  // L #102 creates the two previously missing period invoices: Jira P3 (submitted) and GitHub P2 (returned).
   contracts: 5,
-  purchaseInvoices: { CONFIRMED: 9, SUBMITTED: 9, RETURNED: 2 },
-  invoiceTasks: { 'DONE:INVOICED': 1 },
+  purchaseInvoices: { CONFIRMED: 9, SUBMITTED: 10, RETURNED: 3 },
+  invoiceTasks: { 'DONE:INVOICED': 2, 'OPEN:NONE': 1 },
   invoiceReadingsByFile: { COMPLETED: 8, FAILED: 1, NOT_READABLE: 1 },
   invoicesWithSnapshot: 9,
 };
@@ -348,7 +341,9 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         [WEEKLY_CAP_OF_THE_DATASET],
       ),
       contracts: await one('SELECT count(*) AS n FROM contracts'),
-      purchaseInvoices: await grouped(`SELECT state::text AS k, count(*) AS n FROM purchase_invoices GROUP BY 1`),
+      purchaseInvoices: await grouped(
+        `SELECT state::text AS k, count(*) AS n FROM purchase_invoices WHERE number NOT LIKE 'L98-HIST-%' GROUP BY 1`,
+      ),
       invoiceTasks: await grouped(
         `SELECT state || ':' || coalesce(closed_reason, 'NONE') AS k, count(*) AS n FROM invoice_tasks GROUP BY 1`,
       ),
@@ -356,7 +351,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         `SELECT status AS k, count(DISTINCT document_id) AS n FROM purchase_invoice_readings GROUP BY 1`,
       ),
       invoicesWithSnapshot: await one(
-        'SELECT count(*) AS n FROM purchase_invoices WHERE reconciliation_snapshot IS NOT NULL',
+        `SELECT count(*) AS n FROM purchase_invoices WHERE reconciliation_snapshot IS NOT NULL AND number NOT LIKE 'L98-HIST-%'`,
       ),
       usageSources: await one('SELECT count(*) AS n FROM usage_sources'),
       usageImports: await grouped(`SELECT status::text AS k, count(*) AS n FROM usage_imports GROUP BY 1`),
@@ -623,6 +618,11 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(Math.abs(diff)).toBeLessThanOrEqual(spent * 0.05);
     });
 
+    it('L #98 records the historical seat charges and paid invoices', async () => {
+      const { actual, expected } = await historicalSpendOf(ctx, year);
+      expect(actual).toEqual(expected);
+    });
+
     it('VD-12: keeps realistic annual ceilings (<= 1.2x allocated + sharedPoolReserve) and D0 shared pool near-exhausted [85%-95%]', async () => {
       for (const row of await queryVd12Ceilings(ctx, getJson, year)) {
         expect(row.ceiling).toBeGreaterThanOrEqual(row.allocated + row.poolReserve);
@@ -709,6 +709,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     });
 
     it('VD-8: covers >= 2 records for each required state in section 1.6', async () => {
+      expect((await ctx.app.get(BlockAnnouncementService).announce()).failed).toBe(0);
       await ctx.app.get(DepartureClosureService).sweep();
       const atLeast = async (sql: string, min: number) =>
         expect(Number((await ctx.sql.query<{ n: string }>(sql)).rows[0].n)).toBeGreaterThanOrEqual(min);

@@ -1,5 +1,5 @@
 import request from 'supertest';
-import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
+import { DepartmentUseService } from '../../../src/modules/organization/department/department-use.service';
 import { RequestUseRepo } from '../../../src/modules/requests/access-request/open-request/request-use.repo';
 import type { Person } from '../../support/request-harness';
 import { SpendHarness, type Unit } from '../../support/spend-harness';
@@ -42,17 +42,17 @@ describe('the requests that keep a department or a Cost Center in use (integrati
 
     return h.staff(u.department, `UR-E${counter}`);
   };
-  const organization = () => h.ctx.app.get(OrganizationApi, { strict: false });
+  const organization = () => h.ctx.app.get(DepartmentUseService, { strict: false });
   const requests = (items: Told[]) => items.filter((item) => item.kind === 'ACCESS_REQUEST');
   const sorted = (ids: string[]) => [...ids].sort();
   /** What the organization asks of the department: the Requests among what keeps it in use, and the total of the group. */
   const departmentUse = async (u: Unit, limit = 100) => {
-    const use = await organization().getDepartmentUse(u.department.id, h.today(), limit);
+    const use = await organization().readDepartment(u.department.id, h.today(), limit);
 
     return { items: requests(use.openWork.items), total: use.openWork.total };
   };
   const costCenterUse = async (u: Unit, limit = 100) => {
-    const use = await organization().getCostCenterUse(u.department.unitId, limit);
+    const use = await organization().readCostCenter(u.department.unitId, limit);
 
     return { items: requests(use.requests.items), total: use.requests.total };
   };

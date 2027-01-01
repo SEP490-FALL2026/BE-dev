@@ -45,6 +45,7 @@ export interface RequestTicketView {
 export type TicketItemRefusalReason =
   | 'PLAN_NOT_FOUND'
   | 'APPLICATION_RETIRED'
+  | 'PLAN_NOT_OFFERED'
   | 'PLAN_BOUND_TO_DEVICE'
   | 'NOT_PRICEABLE'
   | 'NOT_PAID_IN_CATALOG'

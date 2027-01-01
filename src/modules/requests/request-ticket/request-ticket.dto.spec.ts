@@ -1,7 +1,5 @@
-import type { TermRefusal } from '../../../core/term-limit';
 import {
   ticketDecideBodySchema,
-  ticketItemReasonSchema,
   ticketNeedResultSchema,
   ticketSpendResultSchema,
   ticketSubmitBodySchema,
@@ -21,16 +19,6 @@ const makeItem = (index = 0) => ({
   planId: `00000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`,
   businessReason: `Need license ${index + 1}`,
 });
-
-const ALL_TERM_REFUSALS: readonly TermRefusal[] = [
-  'TERM_REQUIRED',
-  'TERM_MONTHS_OUT_OF_RANGE',
-  'TERM_NOT_ASKED',
-  'TERM_LONG_TERM_NOT_ALLOWED',
-  'TERM_CONTRACT_ENDED',
-  'K1_ANNUAL_TERM_FIXED',
-  'K1_ANNUAL_CONTRACT_TOO_SHORT',
-];
 
 describe('request-ticket.dto', () => {
   describe('ticketSubmitBodySchema', () => {
@@ -106,32 +94,6 @@ describe('request-ticket.dto', () => {
       expect(ticketWithdrawBodySchema.safeParse({ reason: 'a'.repeat(1000) }).success).toBe(true);
       expect(ticketWithdrawBodySchema.safeParse({ reason: '   ' }).success).toBe(false);
       expect(ticketWithdrawBodySchema.safeParse({ reason: 'a'.repeat(1001) }).success).toBe(false);
-    });
-  });
-
-  describe('ticketItemReasonSchema (§8.3)', () => {
-    it('contains exactly 20 closed values including all 7 TermRefusal and 5 GH-4 plan-switch values', () => {
-      expect(ticketItemReasonSchema.options).toHaveLength(20);
-      expect(new Set(ticketItemReasonSchema.options).size).toBe(20);
-      for (const refusal of ALL_TERM_REFUSALS) {
-        expect(ticketItemReasonSchema.options).toContain(refusal);
-      }
-      expect(ticketItemReasonSchema.options).toEqual([
-        'PLAN_NOT_FOUND',
-        'APPLICATION_RETIRED',
-        'PLAN_BOUND_TO_DEVICE',
-        'NOT_PRICEABLE',
-        'NOT_PAID_IN_CATALOG',
-        'HAS_ACCESS',
-        'HOLDS_OTHER_PLAN',
-        'OTHER_PLAN_REQUEST_OPEN',
-        'SWITCH_SOURCE_INVALID',
-        'SWITCH_SOURCE_BUSY',
-        ...ALL_TERM_REFUSALS,
-        'HAS_OPEN_REQUEST',
-        'DUPLICATE_IN_TICKET',
-        'DUPLICATE_APPLICATION_IN_TICKET',
-      ]);
     });
   });
 

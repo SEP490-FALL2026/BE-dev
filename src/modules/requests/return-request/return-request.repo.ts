@@ -187,13 +187,6 @@ export class ReturnRequestRepo {
     return row ? toRecord(row) : null;
   }
 
-  /** The return that waits on this revocation task, read without a lock: the work of the task is judged by it. */
-  async findAwaitingByTask(taskId: string, tx: DbTx): Promise<ReturnRequestRecord | null> {
-    const row = await tx.returnRequest.findFirst({ where: { revocationTaskId: taskId, state: 'AWAITING_REVOCATION' } });
-
-    return row ? toRecord(row) : null;
-  }
-
   /** The return that waits on this revocation task, locked `FOR UPDATE`, or null. */
   async lockAwaitingByTask(tx: DbTx, taskId: string): Promise<ReturnRequestRecord | null> {
     const found = await tx.$queryRaw<

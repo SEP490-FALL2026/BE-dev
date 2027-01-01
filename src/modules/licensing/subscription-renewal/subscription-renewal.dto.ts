@@ -69,16 +69,9 @@ const nextPeriodSchema = z
     }
   });
 
-export const recordOutcomeBodySchema = z.strictObject({
-  outcome,
-  note: text.optional(),
-  evidenceDocumentIds: evidenceDocumentIdsField('RENEWAL_EVIDENCE', 3, 'outcome is VENDOR_REFUSED or DIFFERENT'),
-  nextPeriod: nextPeriodSchema.optional(),
-});
-
 /**
  * What the vendor did that the one write records: it is recorded once the vendor confirmed, so a result the vendor has not confirmed
- * (`UNCONFIRMED`) is not one the route takes (`A1C-03`); the route of the outcome of a case of before still reads it.
+ * (`UNCONFIRMED`) is not one the route takes (`A1C-03`). Historical cases can still contain it.
  */
 const writtenOutcome = z.enum(['AS_DECIDED', 'VENDOR_REFUSED', 'DIFFERENT']);
 
@@ -93,43 +86,30 @@ const proposeLineSchema = z.strictObject({
 });
 
 type ProposeBodyShape = {
-  choice?: (typeof RENEWAL_CHOICES)[number];
+  choice?: 'RENEW' | 'REDUCE' | 'INCREASE';
   lines?: { quantity: number }[];
-  outcome: 'AS_DECIDED' | 'VENDOR_REFUSED' | 'DIFFERENT';
-  closure?: { dataExported: boolean; adminsTransferred: boolean };
+  proposedQuantity?: number;
 };
-
-function validateCancellationClosure(body: ProposeBodyShape, context: z.RefinementCtx): void {
-  const allZeroLines = body.lines !== undefined && body.lines.every((line) => line.quantity === 0);
-  const isCancel = body.choice === 'CANCEL' || (body.choice === undefined && allZeroLines);
-  if (body.closure !== undefined && !isCancel) {
-    context.addIssue({
-      code: 'custom',
-      path: ['closure'],
-      message: 'The closure is confirmed only with a cancellation.',
-    });
-  }
-  const confirmed = body.closure?.dataExported === true && body.closure.adminsTransferred === true;
-  if (isCancel && body.outcome === 'AS_DECIDED' && !confirmed) {
-    context.addIssue({
-      code: 'custom',
-      path: ['closure'],
-      message: 'Closing a subscription needs the data exported and the admins transferred, both confirmed.',
-    });
-  }
-}
 
 function validateProposeBody(body: ProposeBodyShape, context: z.RefinementCtx): void {
   if (body.choice === undefined && body.lines === undefined) {
     context.addIssue({ code: 'custom', path: ['choice'], message: 'Either choice or lines must be provided.' });
   }
-  validateCancellationClosure(body, context);
+  const cancellation = {
+    code: 'custom' as const,
+    message: 'To cancel a subscription use POST /subscription-renewals/cancellations.',
+    params: { publicMessageVi: 'Để hủy thuê bao, dùng POST /subscription-renewals/cancellations.' },
+  };
+  if (body.proposedQuantity === 0) context.addIssue({ ...cancellation, path: ['proposedQuantity'] });
+  if (body.lines?.every((line) => line.quantity === 0)) {
+    context.addIssue({ ...cancellation, path: ['lines'] });
+  }
 }
 
 export const proposeRenewalBodySchema = z
   .strictObject({
     subscriptionId: z.uuid(),
-    choice: choice.optional(),
+    choice: z.enum(['RENEW', 'REDUCE', 'INCREASE']).optional(),
     proposedQuantity: quantity.optional(),
     lines: z.array(proposeLineSchema).min(1).max(RENEWAL_LINES_MAX).optional(),
     minimumTotalHolderLineId: z.uuid().optional(),
@@ -144,9 +124,29 @@ export const proposeRenewalBodySchema = z
     outcome: writtenOutcome,
     outcomeNote: text.optional(),
     nextPeriod: nextPeriodSchema.optional(),
-    closure: z.strictObject({ dataExported: z.boolean(), adminsTransferred: z.boolean() }).optional(),
   })
   .superRefine(validateProposeBody);
+
+export const cancelRenewalBodySchema = z
+  .strictObject({
+    subscriptionId: z.uuid(),
+    outcome: writtenOutcome,
+    closure: z.strictObject({ dataExported: z.boolean(), adminsTransferred: z.boolean() }).optional(),
+    outcomeNote: text.optional(),
+    note: text.optional(),
+    evidenceDocumentIds: evidenceDocumentIdsField('RENEWAL_EVIDENCE', 3, 'outcome is VENDOR_REFUSED or DIFFERENT'),
+    nextPeriod: nextPeriodSchema.optional(),
+  })
+  .superRefine((body, context) => {
+    const confirmed = body.closure?.dataExported === true && body.closure.adminsTransferred === true;
+    if (body.outcome === 'AS_DECIDED' && !confirmed) {
+      context.addIssue({
+        code: 'custom',
+        path: ['closure'],
+        message: 'Closing a subscription needs the data exported and the admins transferred, both confirmed.',
+      });
+    }
+  });
 
 const listQuerySchema = z.strictObject({
   state: states.optional(),
@@ -380,8 +380,8 @@ export type RankedSeatWire = z.infer<typeof rankedSeatSchema>;
 export type DeadlineEventWire = z.infer<typeof deadlineEventSchema>;
 export type RenewalAdjustmentWire = z.infer<typeof renewalAdjustmentSchema>;
 
+export class SubscriptionRenewalCancelBodyDto extends createZodDto(cancelRenewalBodySchema) {}
 export class SubscriptionRenewalProposeBodyDto extends createZodDto(proposeRenewalBodySchema) {}
-export class SubscriptionRenewalOutcomeBodyDto extends createZodDto(recordOutcomeBodySchema) {}
 export class SubscriptionRenewalListQueryDto extends createZodDto(listQuerySchema) {}
 export class SubscriptionDeadlineEventListQueryDto extends createZodDto(deadlineEventsQuerySchema) {}
 export class SubscriptionRenewalSeatRankingQueryDto extends createZodDto(seatRankingQuerySchema) {}

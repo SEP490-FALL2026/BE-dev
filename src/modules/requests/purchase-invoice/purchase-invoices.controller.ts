@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   ApiErrorResponses,
@@ -11,23 +11,20 @@ import { ApiSuccessResponse } from '../../../infrastructure/http/decorators/api-
 import { RequireRoles } from '../../../infrastructure/security/decorators/access.decorators';
 import { CurrentPrincipal } from '../../../infrastructure/security/models/current-principal';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
+import { InvoiceSellerNameHook } from '../public/requests.extension-points';
 import {
   PurchaseInvoiceIdParamDto,
   PurchaseInvoiceListQueryDto,
   PurchaseInvoiceListResponseDto,
   PurchaseInvoiceMissingPeriodListResponseDto,
   PurchaseInvoiceMissingPeriodQueryDto,
-  PurchaseInvoicePreviewBodyDto,
-  PurchaseInvoicePreviewResponseDto,
   PurchaseInvoiceResponseDto,
   PurchaseInvoiceResubmitBodyDto,
-  PurchaseInvoiceSubmitBodyDto,
 } from './purchase-invoice.dto';
 import {
   PURCHASE_INVOICE_ERROR_EXAMPLES as EXAMPLES,
   toPurchaseInvoiceApiException,
 } from './purchase-invoice.http-errors';
-import { toPreview } from './purchase-invoice.mapper';
 import { PurchaseInvoiceMissingPeriodsQueryService } from './purchase-invoice-missing-periods-query.service';
 import { PurchaseInvoiceQueryService } from './purchase-invoice-query.service';
 import { PurchaseInvoiceSubmissionService } from './purchase-invoice-submission.service';
@@ -42,15 +39,8 @@ const FORBIDDEN = {
 const NOT_RESPONSIBLE = {
   status: HttpStatus.FORBIDDEN,
   description:
-    'The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). For a seat purchase invoice, the IT Admin who recorded the purchase can preview and submit it. After it is returned, its original submitter or the current responsible IT Admin can submit it again. The Super Admin does not submit.',
+    'The caller is not an IT Admin (FORBIDDEN), or is an IT Admin who does not answer for the subscription or the license lot (of a purpose other than a request) the invoice is linked to (PURCHASE_INVOICE.NOT_RESPONSIBLE; only the Super Admin changes who answers). After a seat purchase invoice is returned, its original submitter or the current responsible IT Admin can submit it again. The Super Admin does not submit.',
   examples: [FORBIDDEN_EXAMPLE, EXAMPLES.NOT_RESPONSIBLE],
-} as const;
-
-const LINK_NOT_FOUND = {
-  status: HttpStatus.NOT_FOUND,
-  description:
-    'The request (or the license lot bought for it) does not exist or is not one of a department the IT Admin works (PURCHASE_INVOICE.LINK_NOT_FOUND), or the subscription or lot does not exist.',
-  examples: [EXAMPLES.LINK_NOT_FOUND],
 } as const;
 
 const REFUSED_STATE =
@@ -59,27 +49,6 @@ const TAKEN_NUMBER =
   'the vendor has an invoice with this number that was not returned, whatever the case and the white space of either number (PURCHASE_INVOICE.NUMBER_TAKEN)';
 const NO_PLACE =
   'the plan of the request has no subscription of the pool that can be taken from today, so there is nowhere to book the invoice (PURCHASE_INVOICE.NO_PLACE)';
-const NOT_PURCHASABLE_OR_NO_PLACE = {
-  status: HttpStatus.CONFLICT,
-  description: `${REFUSED_STATE}, seat purchase already invoiced (PURCHASE_INVOICE.SEAT_PURCHASE_INVOICED), license lot already invoiced (PURCHASE_INVOICE.LOT_ALREADY_INVOICED), or ${NO_PLACE}.`,
-  examples: [
-    EXAMPLES.REQUEST_NOT_PURCHASABLE,
-    EXAMPLES.SEAT_PURCHASE_INVOICED,
-    EXAMPLES.LOT_ALREADY_INVOICED,
-    EXAMPLES.NO_PLACE,
-  ],
-} as const;
-const NOT_PURCHASABLE_TAKEN_OR_NO_PLACE = {
-  status: HttpStatus.CONFLICT,
-  description: `${REFUSED_STATE}, ${TAKEN_NUMBER}, seat purchase already invoiced (PURCHASE_INVOICE.SEAT_PURCHASE_INVOICED), license lot already invoiced (PURCHASE_INVOICE.LOT_ALREADY_INVOICED), or ${NO_PLACE}.`,
-  examples: [
-    EXAMPLES.REQUEST_NOT_PURCHASABLE,
-    EXAMPLES.NUMBER_TAKEN,
-    EXAMPLES.SEAT_PURCHASE_INVOICED,
-    EXAMPLES.LOT_ALREADY_INVOICED,
-    EXAMPLES.NO_PLACE,
-  ],
-} as const;
 const NOT_PURCHASABLE_TAKEN_OR_NOT_RETURNED = {
   status: HttpStatus.CONFLICT,
   description: `${REFUSED_STATE}, ${TAKEN_NUMBER}, ${NO_PLACE}, license lot already invoiced (PURCHASE_INVOICE.LOT_ALREADY_INVOICED), the invoice was not returned (PURCHASE_INVOICE.NOT_RETURNED) or was already submitted again (PURCHASE_INVOICE.ALREADY_RESUBMITTED).`,
@@ -98,23 +67,6 @@ const UNREADABLE_MONEY =
   'an amount is not a plain number (VALIDATION_ERROR), has more decimals than its currency (MONEY_SCALE_EXCEEDED), is too large, below nothing, or nothing where it must be more (MONEY_OUT_OF_RANGE), or a currency is not one the system prices in (CURRENCY_NOT_SUPPORTED)';
 const MONEY_EXAMPLES = [EXAMPLES.MONEY_SCALE_EXCEEDED, EXAMPLES.MONEY_OUT_OF_RANGE, EXAMPLES.CURRENCY_NOT_SUPPORTED];
 
-const INVALID_PREVIEW = {
-  status: HttpStatus.UNPROCESSABLE_ENTITY,
-  description: `The form is invalid (VALIDATION_ERROR), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a K2 invoice linked to a Request must use a seat purchase instead (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED, details.seatPurchaseIds may be empty), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), or the software has no vendor (PURCHASE_INVOICE.NO_VENDOR).`,
-  examples: [
-    VALIDATION_EXAMPLE,
-    ...MONEY_EXAMPLES,
-    EXAMPLES.ISSUED_IN_FUTURE,
-    EXAMPLES.SERVICE_MONTH_OUT_OF_RANGE,
-    EXAMPLES.SEAT_PURCHASE_REQUIRED,
-    EXAMPLES.LINE_ALREADY_INVOICED,
-    EXAMPLES.INVALID_LINE_SELECTION,
-    EXAMPLES.EXCHANGE_CURRENCY_MISMATCH,
-    EXAMPLES.EXCHANGE_RATE_AFTER_ISSUE,
-    EXAMPLES.EXCHANGE_RATE_NOT_IN_TABLE,
-    EXAMPLES.NO_VENDOR,
-  ],
-} as const;
 const INVALID_SUBMISSION = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
   description: `The form is invalid (VALIDATION_ERROR: at least one file, at most twenty), ${UNREADABLE_MONEY}, the issue date is in the future (PURCHASE_INVOICE.ISSUED_IN_FUTURE), the service month is outside ±12 months of the issue date (PURCHASE_INVOICE.SERVICE_MONTH_OUT_OF_RANGE), a K2 invoice linked to a Request must use a seat purchase instead (PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED, details.seatPurchaseIds may be empty), selected subscription lines are invalid or the whole period / selected lines are already invoiced for that service month (PURCHASE_INVOICE.INVALID_LINE_SELECTION, LINE_ALREADY_INVOICED), exchange validation failed (PURCHASE_INVOICE.EXCHANGE_CURRENCY_MISMATCH, EXCHANGE_RATE_AFTER_ISSUE, EXCHANGE_RATE_NOT_IN_TABLE), the software has no vendor (PURCHASE_INVOICE.NO_VENDOR), or a file is not a finished purchase document of the person who submits it (PURCHASE_INVOICE.DOCUMENT_INVALID, with the reason in details).`,
@@ -129,25 +81,12 @@ const INVALID_SUBMISSION = {
     EXAMPLES.EXCHANGE_CURRENCY_MISMATCH,
     EXAMPLES.EXCHANGE_RATE_AFTER_ISSUE,
     EXAMPLES.EXCHANGE_RATE_NOT_IN_TABLE,
+    EXAMPLES.UNIT_PRICE_REQUIRED,
     EXAMPLES.NO_VENDOR,
     EXAMPLES.DOCUMENT_INVALID,
   ],
 } as const;
 
-const PREVIEW_ERRORS = [
-  ...AUTH_ERRORS,
-  NOT_RESPONSIBLE,
-  LINK_NOT_FOUND,
-  NOT_PURCHASABLE_OR_NO_PLACE,
-  INVALID_PREVIEW,
-] as const;
-const SUBMIT_ERRORS = [
-  ...AUTH_ERRORS,
-  NOT_RESPONSIBLE,
-  LINK_NOT_FOUND,
-  NOT_PURCHASABLE_TAKEN_OR_NO_PLACE,
-  INVALID_SUBMISSION,
-] as const;
 const RESUBMIT_ERRORS = [
   ...AUTH_ERRORS,
   NOT_RESPONSIBLE,
@@ -162,8 +101,8 @@ const RESUBMIT_ERRORS = [
 ] as const;
 
 /**
- * The IT Admin submits the invoice of a purchase with the request for the money, and reads what became of it; Finance reads every one and decides
- * (`PI-1`, `QĐ-111u`, `QĐ-111w`). The marks laid on an invoice never refuse it.
+ * The IT Admin submits a returned invoice again and reads invoices and missing periods; Finance reads every one
+ * (`PI-1`, `PI-2`, `QĐ-111u`, `QĐ-111w`). Initial submission and preview routes live on `PurchaseInvoiceSubmissionsController`.
  */
 @ApiTags('purchase-invoices')
 @Controller({ path: 'purchase-invoices', version: '1' })
@@ -172,49 +111,8 @@ export class PurchaseInvoicesController {
     private readonly submissions: PurchaseInvoiceSubmissionService,
     private readonly queries: PurchaseInvoiceQueryService,
     private readonly missingPeriods: PurchaseInvoiceMissingPeriodsQueryService,
+    private readonly sellerNames: InvoiceSellerNameHook,
   ) {}
-
-  @Post('preview')
-  @HttpCode(HttpStatus.OK)
-  @RequireRoles('IT_ADMIN')
-  @ApiOperation({
-    operationId: 'purchaseInvoicePreview',
-    summary: 'Read an invoice against its request before it is submitted',
-  })
-  @ApiSuccessResponse(PurchaseInvoicePreviewResponseDto, {
-    message: 'PURCHASE_INVOICE.PREVIEWED',
-    description:
-      'What the invoice would be, with nothing kept: its label (new purchase, a period of the request, a renewal), the month and the period it pays for, whether the count and the price of one match what was approved or bought, the marks that would be laid on it, the Cost Center that would bear it and the commitment it would go into with what is left of it.',
-  })
-  @ApiErrorResponses(...PREVIEW_ERRORS)
-  async preview(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: PurchaseInvoicePreviewBodyDto) {
-    try {
-      return toPreview(await this.submissions.preview(actor, body));
-    } catch (error) {
-      throw toPurchaseInvoiceApiException(error);
-    }
-  }
-
-  @Post()
-  @RequireRoles('IT_ADMIN')
-  @ApiOperation({
-    operationId: 'purchaseInvoiceSubmit',
-    summary: 'Submit the invoice of a purchase for Finance to sign the money out',
-  })
-  @ApiSuccessResponse(PurchaseInvoiceResponseDto, {
-    status: HttpStatus.CREATED,
-    message: 'PURCHASE_INVOICE.SUBMITTED',
-    description:
-      'The invoice is kept as it was read against its request or subscription (the invoice of a subscription, a period or a renewal, and that of a license lot not bought for a request, is submitted only by the IT Admin who answers for it; a seat purchase invoice can also be submitted by the IT Admin who recorded the purchase; one for a request is submitted by the IT Admin of the department of the request), with its files, and Finance is told. Nothing is spent until Finance signs. The amounts are what was taken out in dong; the count and the price of one are what the invoice says in the currency it states.',
-  })
-  @ApiErrorResponses(...SUBMIT_ERRORS)
-  async submit(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Body() body: PurchaseInvoiceSubmitBodyDto) {
-    try {
-      return await this.queries.detailOf(await this.submissions.submit(actor, body));
-    } catch (error) {
-      throw toPurchaseInvoiceApiException(error);
-    }
-  }
 
   @Post(':id/resubmission')
   @RequireRoles('IT_ADMIN')
@@ -232,7 +130,7 @@ export class PurchaseInvoicesController {
     @Body() body: PurchaseInvoiceResubmitBodyDto,
   ) {
     try {
-      return await this.queries.detailOf(await this.submissions.resubmit(actor, params.id, body));
+      return await this.queries.detailOf(await this.submissions.resubmit(actor, params.id, body, this.sellerNames));
     } catch (error) {
       throw toPurchaseInvoiceApiException(error);
     }

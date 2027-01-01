@@ -1,9 +1,9 @@
+import { sharedPoolOverReserve } from '../review/budget-review.policy';
 import { addDays } from '../../../core/business-date';
 import {
-  daysPaidOf,
+  activeMonthDates,
   heldSeatDaysOf,
   isEligiblePoolPeriod,
-  isPoolOverReserve,
   poolPeriodMonthCost,
   trailingVacantDays,
   unallocatedMinorOf,
@@ -122,7 +122,7 @@ describe('shared-pool-line.policy: W3-04 idle cost & pool reserve boundaries', (
 
   it('case 5b cont: successor period starting 01/07/2027 charges 31 days in July 2027', () => {
     const next = basePeriod({ purchasedQuantity: 11, startDate: '2027-07-01', endExclusive: '2028-07-01' });
-    expect(daysPaidOf(next.startDate, next.endExclusive, '2027-07-01')).toBe(31);
+    expect(activeMonthDates('2027-07-01', next.startDate, next.endExclusive)).toHaveLength(31);
     const res = poolPeriodMonthCost(next, seats([[10, '2027-07-01', null]]), '2027-07-01');
     expect(res.paidMinor).toBe(5_500_000n);
     expect(res.idleCostMinor).toBe(500_000n);
@@ -170,7 +170,7 @@ describe('shared-pool-line.policy: W3-04 idle cost & pool reserve boundaries', (
     },
     { name: 'null reserve -> null', idle: 8_100_000n, variance: 4_000_000n, reserve: null, expected: null },
   ])('$name', ({ idle, variance, reserve, expected }) => {
-    expect(isPoolOverReserve(idle + variance, reserve)).toBe(expected);
+    expect(sharedPoolOverReserve(idle + variance, reserve)).toBe(expected);
   });
 
   it('satisfies warehouse identity: dept seat-months + no-dept held cost + idleCost == paidCost (11/2026 case)', () => {

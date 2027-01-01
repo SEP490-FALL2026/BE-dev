@@ -301,11 +301,30 @@ model AccessRequestBeneficiary {
   request  AccessRequest      @relation(fields: [requestId], references: [id], onDelete: Restrict)
   employee Employee           @relation(fields: [employeeId], references: [id], onDelete: Restrict)
   line     AccessRequestLine?
+  yearStartSeatHolds YearStartSeatHold[]
 
   @@id([requestId, employeeId])
   @@unique([requestId, position])
   @@index([employeeId])
   @@map("access_request_beneficiaries")
+}
+
+// The immutable months the year-start pass held for one approved beneficiary, at the price used in the approval.
+model YearStartSeatHold {
+  requestId    String    @map("request_id") @db.Uuid
+  budgetYear   Int       @map("budget_year")
+  employeeId   String    @map("employee_id") @db.Uuid
+  months       Int
+  monthlyMinor BigInt    @map("monthly_minor")
+  extraMonths  Int       @map("extra_months")
+  grantedOn    DateTime? @map("granted_on") @db.Date
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  beneficiary AccessRequestBeneficiary @relation(fields: [requestId, employeeId], references: [requestId, employeeId], onDelete: Restrict)
+
+  @@id([requestId, budgetYear, employeeId])
+  @@index([budgetYear])
+  @@map("year_start_seat_holds")
 }
 
 enum AccessRequestLineState {
@@ -1041,7 +1060,7 @@ model PurchaseInvoice {
   periodIndex               Int?                         @map("period_index")
   periodCount               Int?                         @map("period_count")
   quantity                  Int
-  unitPriceOriginalMinor    BigInt                       @map("unit_price_original_minor")
+  unitPriceOriginalMinor    BigInt?                      @map("unit_price_original_minor")
   unitPriceOriginalCurrency String                       @map("unit_price_original_currency") @db.Char(3)
   netMinor                  BigInt                       @map("net_minor")
   deductibleTaxMinor        BigInt                       @default(0) @map("deductible_tax_minor")
@@ -1070,6 +1089,7 @@ model PurchaseInvoice {
   subscriptionLineIds String[] @map("subscription_line_ids") @db.Uuid
   // The lot the invoice pays for (link kind LICENSE_LOT); one open invoice per lot.
   licenseLotId        String?  @map("license_lot_id") @db.Uuid
+  sellerName          String?  @map("seller_name")
   reconciliationSnapshot   Json?     @map("reconciliation_snapshot")
   reconciliationSnapshotAt DateTime? @map("reconciliation_snapshot_at") @db.Timestamptz(3)
 

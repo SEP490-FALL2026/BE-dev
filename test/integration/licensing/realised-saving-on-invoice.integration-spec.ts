@@ -75,9 +75,9 @@ describe('Realised renewal saving on first confirmed invoice (integration, Postg
   }): Promise<PurchaseWire> => {
     seq += 1;
     const sub = h.dataOf<PurchaseWire>(
-      await postInvoice('', h.it1)
+      await postInvoice('/subscription', h.it1)
         .send({
-          link: { subscriptionId: input.subscriptionId },
+          subscriptionId: input.subscriptionId,
           vendorInvoiceNumber: `W309-${seq}`,
           issuedOn: input.issuedOn,
           servicePeriodMonth: input.servicePeriodMonth,

@@ -281,7 +281,6 @@ describe('SPEC S6: new K1 plans are monthly only', () => {
       'SAAS',
       1,
     );
-
     const err = await service.update(ACTOR, 'plan-1', { referenceCommitmentMonths: 1 }).catch((e: unknown) => e);
     expect(err).toBeInstanceOf(PlanK1AnnualHasRunningGrantsError);
     expect(toPlanApiException(err)).toMatchObject({
@@ -292,20 +291,22 @@ describe('SPEC S6: new K1 plans are monthly only', () => {
     expect(update).not.toHaveBeenCalled();
   });
 
-  it('allows changing a legacy annual K1 plan with running grants to K2 (D-9, M56)', async () => {
-    const { service, openAssignmentsOfPlans } = setup(
-      { provisioningType: 'K1', referenceCommitmentMonths: 12 },
-      'SAAS',
-      2,
-    );
+  it('blocks or allows changing legacy annual K1 plan to K2 based on running grants (H3 #9)', async () => {
+    const blocked = setup({ provisioningType: 'K1', referenceCommitmentMonths: 12 }, 'SAAS', 2);
+    const body = { provisioningType: 'K2', tier: 'Team', referenceCommitmentMonths: 1 } as const;
+    const err = await blocked.service.update(ACTOR, 'plan-1', body).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(PlanK1AnnualHasRunningGrantsError);
+    expect(toPlanApiException(err)).toMatchObject({
+      status: 409,
+      response: { code: 'PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS' },
+    });
+    expect(blocked.update).not.toHaveBeenCalled();
 
-    await expect(
-      service.update(ACTOR, 'plan-1', { provisioningType: 'K2', tier: 'Team', referenceCommitmentMonths: 1 }),
-    ).resolves.toMatchObject({
+    const free = setup({ provisioningType: 'K1', referenceCommitmentMonths: 12 }, 'SAAS', 0);
+    await expect(free.service.update(ACTOR, 'plan-1', body)).resolves.toMatchObject({
       provisioningType: 'K2',
       referenceCommitmentMonths: 1,
     });
-    expect(openAssignmentsOfPlans).not.toHaveBeenCalled();
   });
 
   it('documents the 409 PLAN.K1_ANNUAL_HAS_RUNNING_GRANTS refusal on plan update (D-7)', () => {
@@ -387,7 +388,6 @@ describe('W3-02: referenceCommitmentMonths on plan declare & update', () => {
         },
       }),
     );
-
     const err = await service
       .update(ACTOR, 'plan-1', { provisioningType: 'K1', pricingModel: 'PER_SEAT', controlLevel: 'FULL' })
       .catch((e: unknown) => e);

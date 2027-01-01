@@ -150,7 +150,11 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
     );
     const service = new PurchaseInvoicePoolService(
       undefined as never,
-      { linesOfSubscription: jest.fn().mockResolvedValue(lines), seatsOnDays } as never,
+      {
+        linesOfSubscription: jest.fn().mockResolvedValue(lines),
+        seatsOnDays,
+        replacedNotYetReducedOn: jest.fn().mockResolvedValue(new Map()),
+      } as never,
       undefined as never,
       { getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }) } as never,
       undefined as never,
@@ -163,9 +167,10 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
 
   it.each([
     ['2026-11-20T05:00:00Z', '2026-11-15', 12, 1_200_000n],
-    ['2026-11-10T05:00:00Z', '2026-11-01', 10, 1_000_000n],
+    // D29-11: billing day uses the cycle payment date even if still in the future.
+    ['2026-11-10T05:00:00Z', '2026-11-15', 12, 1_200_000n],
     ['2026-11-14T17:30:00Z', '2026-11-15', 12, 1_200_000n],
-  ] as const)('reads the reached payment in organization time at %s', async (now, day, seats, expectedMinor) => {
+  ] as const)('reads the cycle payment day in organization time at %s', async (now, day, seats, expectedMinor) => {
     jest.useFakeTimers().setSystemTime(new Date(now));
     const { service, seatsOnDays } = setup((on) => (on < '2026-11-05' ? 10 : 12));
     const input = {
@@ -177,15 +182,16 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
     };
 
     const source = await service.subscriptionSource(input);
+    const { ceilingParts } = await service.readSubscriptionBilling(input);
     expect(source).toMatchObject({ lines: [{ seats, monthlyPriceMinor: 100_000n }] });
     expect(expectedPoolAmountOf(source)).toBe(expectedMinor);
-    expect(await service.ceilingPartsOf({ ...input, expectedQuantity: null })).toEqual([
+    expect(ceilingParts).toEqual([
       { quantity: seats, pricing: { monthlyMinor: 100_000n, cycleMonths: 1, renewalDate: '2026-11-15' } },
     ]);
     expect(seatsOnDays).toHaveBeenCalledWith(['line-1'], day, day, undefined);
   });
 
-  it('does not count a recorded future change before payment day arrives', async () => {
+  it('counts a recorded change effective by the cycle payment day even before payment day arrives (D29-11)', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-11-10T05:00:00Z'));
     const { service } = setup((on) => (on < '2026-11-12' ? 10 : 12));
 
@@ -197,10 +203,10 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
       subscriptionLineIds: [],
     });
 
-    expect(expectedPoolAmountOf(source)).toBe(1_000_000n);
+    expect(expectedPoolAmountOf(source)).toBe(1_200_000n);
   });
 
-  it('keeps selected lines, excludes REMOVED lines, and keeps the purchased-quantity fallback', async () => {
+  it('keeps selected lines, excludes REMOVED lines, and uses 0 seats when an open ledger has no entry', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-11-20T05:00:00Z'));
     const { service, seatsOnDays } = setup(
       () => null,
@@ -215,9 +221,37 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
       subscriptionLineIds: ['line-1', 'removed'],
     });
 
-    expect(source).toMatchObject({ lines: [{ seats: 10, monthlyPriceMinor: 100_000n }] });
-    expect(expectedPoolAmountOf(source)).toBe(1_000_000n);
+    expect(source).toMatchObject({ lines: [{ seats: 0, monthlyPriceMinor: 100_000n }] });
+    expect(expectedPoolAmountOf(source)).toBe(0n);
     expect(seatsOnDays).toHaveBeenCalledWith(['line-1'], '2026-11-15', '2026-11-15', undefined);
+  });
+
+  it('VD-M1s returns null quantity/price source and empty ceilingParts when multiple live lines include an unopened ledger', async () => {
+    const { service } = setup(
+      () => 5,
+      [
+        { ...ledgerLine, id: 'l1', monthlyUnitPriceMinor: 500_000n, ledgerOpenedOn: '2026-11-01' },
+        { ...ledgerLine, id: 'l2', monthlyUnitPriceMinor: 800_000n, ledgerOpenedOn: '2026-12-01' },
+      ],
+    );
+    const input = {
+      subscriptionId: 'sub-1',
+      period: pricedPeriod,
+      serviceMonth: '2026-11-01',
+      seatPurchaseId: null,
+      subscriptionLineIds: [],
+    };
+    expect(await service.readSubscriptionBilling(input)).toEqual({
+      billing: { expectedQuantity: null, unitPriceOptional: true, comparesOriginalPrice: false },
+      source: { kind: 'SUBSCRIPTION', billingCycle: 'MONTHLY', purchasedQuantity: null, monthlyPriceMinor: null },
+      ceilingParts: [],
+    });
+    expect(await service.subscriptionSource(input)).toEqual({
+      kind: 'SUBSCRIPTION',
+      billingCycle: 'MONTHLY',
+      purchasedQuantity: null,
+      monthlyPriceMinor: null,
+    });
   });
 
   it.each(['2026-12-07', '2026-12-15', '2026-12-28'])(

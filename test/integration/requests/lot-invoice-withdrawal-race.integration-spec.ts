@@ -24,8 +24,8 @@ describe('lot invoice confirmation vs group member withdrawal race (integration,
   beforeAll(async () => {
     await h.start();
     await h.withApprover();
-    const k4SubId = await h.subscription(1, 'K4');
-    k4PlanId = await h.planOf(k4SubId);
+    const lot = await h.openingLot(1);
+    k4PlanId = lot.planId;
     vendorId = (await h.vendorOf(k4PlanId)).id;
     await h.declareTaxProfile(vendorId, [{ taxType: 'GTGT', ratePercent: '10', deductible: true }]).expect(200);
     unit = await h.departmentWithHead('P-F18R');

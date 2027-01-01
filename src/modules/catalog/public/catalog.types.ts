@@ -60,6 +60,7 @@ export interface SeatTarget {
 /** A subscription a seat can be taken from today, with the seats bought; a draft takes no seat (`US-04-03` AC-6). */
 export interface PoolSubscription {
   subscriptionId: string;
+  workspaceId: string | null;
   /** The line of the plan on this period for K2; undefined/null for K1, K4, or legacy periods without lines. */
   subscriptionLineId?: string | null;
   /** Creation time of the line (used for deterministic line selection ordering). */
@@ -255,6 +256,7 @@ export const EVIDENCE_OWNER_KINDS = [
   'LICENSE_KEY',
   'SUBSCRIPTION_LINE',
   'LICENSE_ASSIGNMENT',
+  'INVOICE_DISCREPANCY',
 ] as const;
 export type EvidenceOwnerKind = (typeof EVIDENCE_OWNER_KINDS)[number];
 export interface EvidenceOwner {
@@ -271,6 +273,7 @@ export const IT_EVIDENCE_PURPOSES = [
   'LICENSE_KEY_EVIDENCE',
   'SEAT_CHANGE_EVIDENCE',
   'ROLE_RIGHT_EVIDENCE',
+  'INVOICE_DISCREPANCY_EVIDENCE',
 ] as const;
 export type EvidencePurpose = (typeof IT_EVIDENCE_PURPOSES)[number];
 export interface EvidenceFile extends Omit<ProvisioningEvidenceFile, 'purpose'> {

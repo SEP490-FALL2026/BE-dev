@@ -47,7 +47,13 @@ export class OffboardingDetailService {
         : [],
     );
     const opened = live ? await this.repo.openedAssignmentIds(record.id) : [];
-    const facts = departureDetailFacts(record, { live, seats, withoutCompletedTask, terminating, opened });
+    const endedIds = seats.filter((seat) => seat.validUntil !== null).map((seat) => seat.assignmentId);
+    const chains =
+      endedIds.length > 0
+        ? await this.licensing.renewalCarryChainsOf(undefined, endedIds, record.employeeId)
+        : new Map<string, string[]>();
+    const superseded = new Set([...chains].filter(([, ids]) => ids.length > 1).map(([id]) => id));
+    const facts = departureDetailFacts(record, { live, seats, withoutCompletedTask, terminating, opened, superseded });
 
     const roles = await this.rolesOf(record, live);
     const [employees, department, warnings] = await this.othersOf(record, live);

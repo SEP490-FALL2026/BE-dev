@@ -62,12 +62,12 @@ describe('the notice of a rise of the seats bought of a subscription (X-IT.7)', 
       expect(row.rows[0].auto_renew).toBe(true);
     });
 
-    it('refuses a change of the seats sent on PATCH per W3-27: 409 SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER, nothing written', async () => {
+    it('C2 rejects seat changes on PATCH and keeps the existing quantity', async () => {
       const id = await h.subscription(4, 'K2');
 
-      const refused = await patch(id, { purchasedQuantity: 6, quantityChangeReason: 'More seats' }).expect(409);
+      const refused = await patch(id, { purchasedQuantity: 6, quantityChangeReason: 'More seats' }).expect(422);
 
-      expect(h.codeOf(refused)).toBe('SUBSCRIPTION.SEAT_COUNT_VIA_LEDGER');
+      expect(h.codeOf(refused)).toBe('VALIDATION_ERROR');
       expect(await quantityOf(id)).toBe(4);
     });
 

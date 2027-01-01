@@ -30,14 +30,14 @@ import { IdentityQueryService, type FindingView, type MappingView, type Unmatche
 import { IdentityService } from './identity.service';
 import type { MappingRecord } from './identity.types';
 
+const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const COMMON_ERRORS = [
-  UNAUTHENTICATED_RESPONSE,
+  ...AUTH_ERRORS,
   {
     status: HttpStatus.FORBIDDEN,
     description: 'Only an IT Admin reads or changes who a vendor identifier is.',
     examples: [FORBIDDEN_EXAMPLE],
   },
-  GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
 ] as const;
 const INVALID = {
   status: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -132,7 +132,13 @@ export class IdentityController {
       'A mapping made by hand ties the identifier, as the vendor wrote it, to the person; the days of that identifier are read as theirs from now on.',
   })
   @ApiErrorResponses(
-    ...COMMON_ERRORS,
+    ...AUTH_ERRORS,
+    {
+      status: HttpStatus.FORBIDDEN,
+      description:
+        'Only an IT Admin changes vendor identities, and an IT Admin cannot map an identifier to their own profile (USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN).',
+      examples: [FORBIDDEN_EXAMPLE, EXAMPLES.SELF_CHANGE_FORBIDDEN],
+    },
     {
       status: HttpStatus.NOT_FOUND,
       description: 'The identifier is not in the queue (USAGE_IDENTITY.UNMATCHED_NOT_FOUND).',
@@ -231,7 +237,13 @@ export class IdentityController {
       'The mapping ends with its reason; its identifier goes back to the queue as open, and its days are tied to nobody until it is resolved again.',
   })
   @ApiErrorResponses(
-    ...COMMON_ERRORS,
+    ...AUTH_ERRORS,
+    {
+      status: HttpStatus.FORBIDDEN,
+      description:
+        'Only an IT Admin ends vendor identity mappings, and an IT Admin cannot end a mapping pointing to their own profile (USAGE_IDENTITY.SELF_CHANGE_FORBIDDEN).',
+      examples: [FORBIDDEN_EXAMPLE, EXAMPLES.SELF_CHANGE_FORBIDDEN],
+    },
     {
       status: HttpStatus.NOT_FOUND,
       description: 'The mapping does not exist (USAGE_IDENTITY.MAPPING_NOT_FOUND).',

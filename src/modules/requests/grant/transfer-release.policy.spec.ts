@@ -212,6 +212,7 @@ describe('planTransferRelease (SPEC 1.7 §4.1, VD-1, VD-5, VD-7b, MUT-1, MUT-2)'
           },
         ]),
       } as never,
+      { releaseTermsOf: jest.fn().mockResolvedValue(() => undefined) } as never,
     );
 
     const preview = await service.previewReleaseForTransfer({} as DbTx, {

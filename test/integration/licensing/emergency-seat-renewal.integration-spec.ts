@@ -10,16 +10,15 @@ import { buildActivatedAccount, principalOf } from '../../support/builders/accou
 import { emergencySeatFixture, insertEmergencySeat, JAN_01, JAN_15, JAN_20 } from '../../support/emergency-seat-db';
 import { waitForLockShape } from '../../support/lock-wait';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { RenewalHarness, type RenewalUnit } from '../../support/renewal-harness';
+import { RenewalHarness } from '../../support/renewal-harness';
 
 const NEXT = '2028-01-01';
 
 describe('emergency seats when recording the next period', () => {
   const h = new RenewalHarness();
-  let decider: RenewalUnit['head'];
   beforeAll(async () => {
     await h.start();
-    decider = (await h.unit(0)).head;
+    await h.withApprover();
   }, 240_000);
   afterEach(() => jest.restoreAllMocks());
   afterAll(async () => h.stop());
@@ -81,29 +80,41 @@ describe('emergency seats when recording the next period', () => {
     return rows;
   }
 
-  async function recordOutcome(subscriptionId: string, quantity: number, nextFrom: string, quantityFields: object) {
-    await h.ctx.sql.query('UPDATE subscriptions SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+  async function recordRenewal(
+    subscriptionId: string,
+    nextFrom: string,
+    proposal: { purchasedQuantity: number } | { lines: { subscriptionLineId: string; quantity: number }[] },
+  ) {
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET responsible_it_admin_employee_id = $2, billing_cycle = 'ANNUAL',
+                                commitment_term_months = 12, renewal_date = $3::date,
+                                notice_deadline = $3::date - 8 WHERE id = $1`,
+      [subscriptionId, h.it1.employeeId, nextFrom],
+    );
+    const price = { amount: '310000', currency: 'VND' };
+    const single = 'purchasedQuantity' in proposal;
+    const different = single && proposal.purchasedQuantity !== 3;
+    return h.propose({
       subscriptionId,
-      h.it1.employeeId,
-    ]);
-    const id = await h.legacyDecidedRenewal(subscriptionId, { choice: 'RENEW', quantity, decidedBy: decider });
-    return h.outcome(id, {
-      outcome: 'AS_DECIDED',
+      ...(single ? { choice: 'RENEW', proposedQuantity: 3 } : { lines: proposal.lines }),
+      outcome: different ? 'DIFFERENT' : 'AS_DECIDED',
+      evidenceDocumentIds: [await h.renewalEvidence()],
       nextPeriod: {
-        ...quantityFields,
-        billingCycle: 'MONTHLY',
+        ...(single
+          ? { purchasedQuantity: proposal.purchasedQuantity, unitPrice: price }
+          : {
+              lines: proposal.lines.map((line) => ({
+                ...line,
+                ...(line.quantity > 0 ? { monthlyUnitPrice: price } : {}),
+              })),
+            }),
+        billingCycle: 'ANNUAL',
         startDate: nextFrom,
         endDate: '2028-12-31',
+        noticeDeadline: '2028-12-01',
         autoRenew: true,
         allowsMidTermReduction: false,
       },
-    });
-  }
-
-  async function legacyRenew(fixture: Awaited<ReturnType<typeof prepare>>, quantity: number, nextFrom = NEXT) {
-    return recordOutcome(fixture.subscriptionId, quantity, nextFrom, {
-      purchasedQuantity: quantity,
-      unitPrice: { amount: '310000', currency: 'VND' },
     });
   }
 
@@ -338,8 +349,8 @@ describe('emergency seats when recording the next period', () => {
         [fixture.workspaceId],
       );
     const original = (await ended()).rows[0];
-    const recording = await legacyRenew(fixture, 3, JAN_15);
-    expect(recording.status).toBe(200);
+    const recording = await recordRenewal(fixture.subscriptionId, JAN_15, { purchasedQuantity: 3 });
+    expect(recording.status === 201 ? 201 : h.codeOf(recording)).toBe(201);
     expect(await reserved(fixture.workspaceId)).toEqual([
       { subscription_id: fixture.subscriptionId, from: '2027-01-10', until: JAN_15, end_reason: 'TURNED_OFF' },
       { subscription_id: nextOf(recording), from: JAN_15, until: JAN_20, end_reason: 'TURNED_OFF' },
@@ -367,9 +378,9 @@ describe('emergency seats when recording the next period', () => {
 
   it('VD-15c carries an emergency seat onto the implicitly created destination line', async () => {
     const fixture = await prepare(null, 1);
-    pretendBusinessToday(h.ctx.app, '2027-12-05');
-    const recording = await legacyRenew(fixture, 2);
-    expect(recording.status).toBe(200);
+    pretendBusinessToday(h.ctx.app, '2027-12-26');
+    const recording = await recordRenewal(fixture.subscriptionId, NEXT, { purchasedQuantity: 2 });
+    expect(recording.status === 201 ? 201 : h.codeOf(recording)).toBe(201);
     const next = nextOf(recording);
 
     expect(await reserved(fixture.workspaceId)).toEqual([
@@ -395,10 +406,10 @@ describe('emergency seats when recording the next period', () => {
       await world.seat(subscriptionId, planId, await world.person('STAYS'), '2027-01-01');
       await insertEmergencySeat(h.ctx.sql, fixture, { from });
       const lockEmployees = jest.spyOn(h.ctx.app.get(OrganizationReadApi), 'lockEmployeesForKeyShare');
-      const response = await legacyRenew(fixture, 2, JAN_15);
+      const response = await recordRenewal(subscriptionId, JAN_15, { purchasedQuantity: 2 });
 
       if (fits) {
-        expect(response.status).toBe(200);
+        expect(response.status === 201 ? 201 : h.codeOf(response)).toBe(201);
         expect(await reserved(fixture.workspaceId)).toEqual(
           expect.arrayContaining([{ subscription_id: nextOf(response), from, until: null, end_reason: null }]),
         );
@@ -415,10 +426,7 @@ describe('emergency seats when recording the next period', () => {
     },
   );
 
-  it.each([
-    ['15', false],
-    ['15d', true],
-  ] as const)('VD-%s ends the reservation if no matching line is created', async (_example, zero) => {
+  it('VD-15/15d ends the reservation when the proposal gives its line zero seats', async () => {
     pretendBusinessToday(h.ctx.app, '2027-12-05');
     const fixture = await prepare(null, 0);
     const otherPlan = await fixture.world.plan(fixture.vendorId, 'Next plan');
@@ -436,14 +444,13 @@ describe('emergency seats when recording the next period', () => {
       );
     }
     await fixture.world.seat(fixture.subscriptionId, otherPlan, await fixture.world.person('STAYS'), JAN_01);
-    const quantity = zero ? 2 : 1;
-    const response = await recordOutcome(fixture.subscriptionId, quantity, NEXT, {
+    const response = await recordRenewal(fixture.subscriptionId, NEXT, {
       lines: [
-        { subscriptionLineId: otherLine, quantity, monthlyUnitPrice: { amount: '310000', currency: 'VND' } },
-        ...(zero ? [{ subscriptionLineId: fixture.lineId, quantity: 0 }] : []),
+        { subscriptionLineId: otherLine, quantity: 1 },
+        { subscriptionLineId: fixture.lineId, quantity: 0 },
       ],
     });
-    expect(response.status).toBe(200);
+    expect(response.status === 201 ? 201 : h.codeOf(response)).toBe(201);
 
     expect(await reserved(fixture.workspaceId)).toEqual([
       { subscription_id: fixture.subscriptionId, from: '2027-01-10', until: NEXT, end_reason: 'NO_NEXT_LINE' },

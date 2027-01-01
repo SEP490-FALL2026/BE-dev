@@ -9,8 +9,12 @@ export const AI_ASSIST_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>
   'AI.NOT_FOUND': { vi: 'Không tìm thấy nội dung lần gọi AI.', en: 'There is no such content.' },
   'AI.PROVIDER_UNAVAILABLE': { vi: 'Dịch vụ AI hiện không khả dụng.', en: 'No AI service is available.' },
   'AI.RATE_LIMITED': {
-    vi: 'Tài khoản đã đạt giới hạn đọc hóa đơn theo giờ.',
-    en: 'The account has reached its hourly invoice reading limit.',
+    vi: 'Tài khoản đã đạt giới hạn đọc tài liệu bằng AI theo giờ (hóa đơn, văn bản giao Trần).',
+    en: 'The account has reached its hourly AI document reading limit.',
+    rawEnDefaults: [
+      'The account has reached its hourly invoice reading limit.',
+      'Ceiling document reading rate limit exceeded.',
+    ],
   },
   'AI.SOURCE_STALE': {
     vi: 'Dữ liệu dùng để phân tích đã thay đổi.',

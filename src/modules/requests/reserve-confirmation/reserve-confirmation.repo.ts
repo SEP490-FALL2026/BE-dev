@@ -50,14 +50,4 @@ export class ReserveConfirmationRepo {
 
     return row ? toRecord(row) : null;
   }
-
-  /** The confirmation of each of the steps, in one read. */
-  async ofSteps(spendStepIds: readonly string[], tx?: DbTx): Promise<Map<string, ReserveConfirmationRecord>> {
-    if (spendStepIds.length === 0) return new Map();
-    const rows = await (tx ?? this.prisma).requestReserveConfirmation.findMany({
-      where: { spendStepId: { in: [...spendStepIds] } },
-    });
-
-    return new Map(rows.map((row) => [row.spendStepId, toRecord(row)]));
-  }
 }

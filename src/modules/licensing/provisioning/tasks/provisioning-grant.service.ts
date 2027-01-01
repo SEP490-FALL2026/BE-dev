@@ -1,3 +1,4 @@
+import { retryOnceOnDeadlock } from '../../../../infrastructure/database/retry-once-on-deadlock';
 import { Injectable } from '@nestjs/common';
 import { TransactionRunner, TransientDatabaseError } from '../../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../../infrastructure/security/tokens/access-token-verifier.port';
@@ -9,6 +10,7 @@ import { ProvisioningGrantPlanner, type GrantInput } from './provisioning-grant-
 import { grantWarnings } from './provisioning-grant.policy';
 import { ProvisioningGrantWriter } from './provisioning-grant-writer.service';
 import { ProvisioningPurchaseRefusal } from './provisioning-purchase-refusal.service';
+import { OtherWorkspaceSeatsService, type OtherWorkspaceSeat } from '../../shared-pool/other-workspace-seats.service';
 import { PurchaseNotAllowedError } from '../../shared-pool/shared-pool.errors';
 
 /**
@@ -19,7 +21,7 @@ import { PurchaseNotAllowedError } from '../../shared-pool/shared-pool.errors';
  * GrantRequestRefusedError, SeatTargetNotFoundError, ProvisioningTypeNotSupportedError, ProvisioningSubscriptionError,
  * SeatQuantityUnknownError, EmployeeNotFoundError, ProvisioningBeneficiaryDepartedError, ProvisioningBeneficiaryNotStartedError,
  * ProvisioningPersonalAccountError, ProvisioningAccountIdentifierRequiredError, ProvisioningResponsibleNotInDepartmentError,
- * ProvisioningResponsibleInvalidError, ProvisioningAnotherItAdminNeededError and AssignmentConflictError.
+ * ProvisioningResponsibleInvalidError and AssignmentConflictError.
  *
  * The task is the IT Admin's from the moment it exists: whoever presses "Grant" takes the work (`QĐ-111m`). Pressing it again for the same
  * request and person, or another IT Admin pressing it, makes nothing new: the answer is the task that exists, whoever took it, so that a double
@@ -36,12 +38,22 @@ export class ProvisioningGrantService {
     private readonly refusals: ProvisioningPurchaseRefusal,
     private readonly tasks: ProvisioningTaskRepo,
     private readonly frame: ProvisioningTaskFrame,
+    private readonly workspaceSeats: OtherWorkspaceSeatsService,
   ) {}
 
   async grant(
     actor: AuthenticatedPrincipal,
     input: GrantInput,
-  ): Promise<{ task: TaskView; warnings: 'DEPARTMENT_WITHOUT_IT_ADMIN'[] }> {
+  ): Promise<{
+    task: TaskView;
+    warnings: ('DEPARTMENT_WITHOUT_IT_ADMIN' | 'SAME_PLAN_OTHER_WORKSPACE')[];
+    otherWorkspaces: OtherWorkspaceSeat[];
+  }> {
+    const { record, warnings, otherWorkspaces } = await retryOnceOnDeadlock(() => this.grantRecord(actor, input));
+    return { task: (await this.views.views([record]))[0], warnings, otherWorkspaces };
+  }
+
+  private async grantRecord(actor: AuthenticatedPrincipal, input: GrantInput) {
     let planned;
     try {
       planned = await this.planner.plan(actor, input);
@@ -50,9 +62,8 @@ export class ProvisioningGrantService {
       if (taken) return taken;
       throw error;
     }
-    let record;
     try {
-      record = await this.writeWithRetry(actor, input, planned);
+      return await this.writeWithRetry(actor, input, planned);
     } catch (error) {
       // Another press took the request between the read above and the lock of the write: its task is the answer.
       const taken = await this.takenBy(error, actor, input);
@@ -68,8 +79,6 @@ export class ProvisioningGrantService {
       }
       throw error;
     }
-
-    return { task: (await this.views.views([record]))[0], warnings: grantWarnings(planned.inCharge) };
   }
 
   private async writeWithRetry(
@@ -79,7 +88,24 @@ export class ProvisioningGrantService {
   ) {
     for (let retries = 0; ; retries += 1) {
       try {
-        return await this.runner.run((tx) => this.writer.write(tx, actor, input, planned));
+        return await this.runner.run(async (tx) => {
+          const record = await this.writer.write(tx, actor, input, planned);
+          const otherWorkspaces =
+            planned.plan.provisioningType === 'K2' &&
+            planned.answer.seat === 'PERSONAL' &&
+            record.assignment.subscriptionId !== null
+              ? await this.workspaceSeats.otherWorkspacesOf(
+                  {
+                    employeeId: record.assignment.employeeId,
+                    planId: record.assignment.planId,
+                    subscriptionId: record.assignment.subscriptionId,
+                    today: planned.today,
+                  },
+                  tx,
+                )
+              : [];
+          return { record, warnings: grantWarnings(planned.inCharge, otherWorkspaces.length > 0), otherWorkspaces };
+        });
       } catch (error) {
         if (!(error instanceof ForwardPeriodsMovedError)) throw error;
         if (retries === 3) throw new TransientDatabaseError(undefined, error);
@@ -87,11 +113,7 @@ export class ProvisioningGrantService {
     }
   }
   /** The task that already answers for the request and the person, when the request is refused because it has been carried out; else null. */
-  private async takenBy(
-    error: unknown,
-    actor: AuthenticatedPrincipal,
-    input: GrantInput,
-  ): Promise<{ task: TaskView; warnings: 'DEPARTMENT_WITHOUT_IT_ADMIN'[] } | null> {
+  private async takenBy(error: unknown, actor: AuthenticatedPrincipal, input: GrantInput) {
     if (!(error instanceof GrantRequestRefusedError) || error.reason !== 'ENDED') return null;
     const task = await this.tasks.findGrantOf(input.requestId, input.beneficiaryEmployeeId);
     if (!task) return null;
@@ -100,6 +122,6 @@ export class ProvisioningGrantService {
       taskId: task.id,
     });
 
-    return { task: (await this.views.views([task]))[0], warnings: [] };
+    return { record: task, warnings: [], otherWorkspaces: [] };
   }
 }

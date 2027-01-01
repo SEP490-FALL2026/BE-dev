@@ -84,7 +84,7 @@ describe('emergency seats of closed subscription lines', () => {
     const expectedUpdatedAt = await h.subscriptionVersionOf(fixture.subscriptionId);
     const move = () =>
       request(h.server())
-        .patch(`/api/v1/subscriptions/${fixture.subscriptionId}`)
+        .post(`/api/v1/subscriptions/${fixture.subscriptionId}/workspace-change`)
         .set(h.as(h.it1))
         .send({ expectedUpdatedAt, workspaceId: target });
     return { fixture, move };

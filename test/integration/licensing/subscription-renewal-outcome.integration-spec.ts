@@ -67,6 +67,8 @@ describe('the outcome of a renewal and the chain of periods (integration, real P
   const record = async (body: Record<string, unknown>) =>
     h.dataOf<{ renewal: OutcomeWire }>(await h.propose(body).expect(201)).renewal;
   const refuse = async (body: Record<string, unknown>, status: number) => h.propose(body).expect(status);
+  const cancel = async (body: Record<string, unknown>) =>
+    h.dataOf<{ renewal: OutcomeWire }>(await h.cancel(body).expect(201)).renewal;
 
   it('chains a renewal as it is to the old period once, carries every seat and saves nothing (US-11-03 AC-1, AC-2, AC-4, AC-17)', async () => {
     const unit = await h.unit(2);
@@ -230,6 +232,12 @@ describe('the outcome of a renewal and the chain of periods (integration, real P
     expect(h.codeOf(await refuse({ ...body, outcome: 'AS_DECIDED', nextPeriod: nextYear(10) }, 422))).toBe(
       'SUBSCRIPTION_RENEWAL.OUTCOME_MISMATCH',
     );
+    const missing = await refuse(
+      { ...body, outcome: 'DIFFERENT', nextPeriod: nextYear(10), evidenceDocumentIds: [] },
+      422,
+    );
+    expect(h.codeOf(missing)).toBe('EVIDENCE_FILE_REQUIRED');
+    expect(h.detailsOf(missing)).toEqual({ field: 'evidenceDocumentIds', purpose: 'RENEWAL_EVIDENCE', maxFiles: 3 });
     const renewal = await record({
       ...body,
       outcome: 'DIFFERENT',
@@ -247,7 +255,7 @@ describe('the outcome of a renewal and the chain of periods (integration, real P
     const { subscriptionId, seats } = await ownYear(unit, 10);
 
     // The seat is still held: the subscription is not closed under it (and no seat is revoked by the cancellation).
-    const held = await refuse({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure }, 409);
+    const held = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
     expect(h.codeOf(held)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
     expect(h.detailsOf(held)).toMatchObject({ seatsNeeded: 1, activeSeatsToday: 1 });
     expect(await h.revocationReasons(seats)).toEqual([]);
@@ -261,13 +269,14 @@ describe('the outcome of a renewal and the chain of periods (integration, real P
     // The vendor kept the period anyway: the period it made is recorded, never a cancellation with nothing after it (V-2).
     const bare = {
       subscriptionId,
-      choice: 'CANCEL',
       outcome: 'VENDOR_REFUSED',
       outcomeNote: 'The contract cannot be cancelled this year',
       evidenceDocumentIds: [await h.renewalEvidence()],
     };
-    expect(h.codeOf(await refuse(bare, 422))).toBe('SUBSCRIPTION_RENEWAL.NEXT_PERIOD_REQUIRED');
-    const renewal = await record({ ...bare, nextPeriod: nextYear(10) });
+    expect(h.codeOf(await h.cancel(bare).expect(422))).toBe('SUBSCRIPTION_RENEWAL.NEXT_PERIOD_REQUIRED');
+    const missingEvidence = await h.cancel({ ...bare, nextPeriod: nextYear(10), evidenceDocumentIds: [] }).expect(422);
+    expect(h.codeOf(missingEvidence)).toBe('EVIDENCE_FILE_REQUIRED');
+    const renewal = await cancel({ ...bare, nextPeriod: nextYear(10) });
 
     expect(renewal.outcomeDetail).toMatchObject({
       kind: 'VENDOR_REFUSED',
@@ -283,20 +292,18 @@ describe('the outcome of a renewal and the chain of periods (integration, real P
     const unit = await h.unit(0);
     const { subscriptionId } = await ownYear(unit, 10);
 
-    const missing = await refuse({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED' }, 422);
+    const missing = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED' }).expect(422);
     expect(h.codeOf(missing)).toBe('VALIDATION_ERROR');
-    const half = await refuse(
-      {
+    const half = await h
+      .cancel({
         subscriptionId,
-        choice: 'CANCEL',
         outcome: 'AS_DECIDED',
         closure: { dataExported: true, adminsTransferred: false },
-      },
-      422,
-    );
+      })
+      .expect(422);
     expect(h.codeOf(half)).toBe('VALIDATION_ERROR');
 
-    const renewal = await record({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure });
+    const renewal = await cancel({ subscriptionId, outcome: 'AS_DECIDED', closure });
 
     expect(renewal).toMatchObject({
       state: 'OUTCOME_RECORDED',
@@ -329,6 +336,17 @@ describe('the outcome of a renewal and the chain of periods (integration, real P
       subscriptionId,
     ]);
     expect(cases).toHaveLength(1);
+  });
+
+  it('keeps the historical and current decision roles valid in PostgreSQL', async () => {
+    const { rows } = await h.ctx.sql.query<{ definition: string }>(
+      `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = 'subscription_renewals_decider_role'`,
+    );
+    expect(rows).toHaveLength(1);
+    const roles = [...rows[0].definition.matchAll(/'([A-Z_]+)'::text/g)].map((match) => match[1]).sort();
+    expect(roles).toEqual(
+      ['CONFLICT_SUBSTITUTE', 'IT_ADMIN_IN_CHARGE', 'OWNER_DEPARTMENT_HEAD', 'SPENDING_APPROVER', 'SYSTEM'].sort(),
+    );
   });
 
   it('lets only an IT Admin record, never the head, Finance, the spending approver or an employee (SoD-7, US-11-02 AC-17)', async () => {

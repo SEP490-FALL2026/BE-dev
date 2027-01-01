@@ -164,6 +164,9 @@ describe('the lots of licenses over HTTP (integration, real PostgreSQL)', () => 
 
     expect(await refuse(bundledPlanId, { purpose: 'STOCK' }, 422)).toBe('LICENSE_LOT.PURPOSE_NOT_AVAILABLE');
     expect(await refuse(accountPlanId, { purpose: 'REQUEST' }, 422)).toBe('LICENSE_LOT.REQUEST_REQUIRED');
+    expect(
+      await refuse(accountPlanId, { purpose: 'STOCK', requestId: '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11' }, 422),
+    ).toBe('LICENSE_LOT.REQUEST_NOT_ALLOWED');
     expect(await refuse(accountPlanId, { unitPrice: { amount: '100', currency: 'USD' } }, 422)).toBe(
       'LICENSE_LOT.PRICE_NOT_VND',
     );

@@ -75,7 +75,7 @@ describe('one-step renewal decisions with emergency occupancy', () => {
       seatsNeeded: { emergencySeats: 1 },
       lines: [expect.objectContaining({ emergencySeats: 1 })],
     });
-    await h.propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure }).expect(201);
+    await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(201);
     await expectEnded(seatId, 'LINE_CLOSED');
   });
 
@@ -95,7 +95,7 @@ describe('one-step renewal decisions with emergency occupancy', () => {
 
   it('VD-40(f) refuses cancellation while a personal right remains', async () => {
     const { subscriptionId } = await prepare(1);
-    const response = await h.propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure }).expect(409);
+    const response = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
     expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
     expect(h.detailsOf(response)).toMatchObject({ seatsNeeded: 2, emergencySeats: 1 });
   });
@@ -114,9 +114,34 @@ describe('one-step renewal decisions with emergency occupancy', () => {
         lines: [expect.objectContaining({ seatsToday: 1, emergencySeats: 1 })],
       },
     });
-    const response = await h.propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure }).expect(409);
+    const response = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
     expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
     expect(h.detailsOf(response)).toMatchObject({ emergencySeats: 1, openRequests: 1 });
+  });
+
+  it('VD-20e refuses late cancellation while a real approved request still awaits grant', async () => {
+    const unit = await h.departmentWithHead('P-CANCEL-LATE');
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
+    const subscriptionId = await h.term({
+      quantity: 0,
+      startDate: h.inDays(-300),
+      endDate: h.inDays(65),
+      noticeDeadline: h.inDays(-1),
+    });
+    const { rows } = await h.ctx.sql.query<{ plan_id: string }>('SELECT plan_id FROM subscriptions WHERE id = $1', [
+      subscriptionId,
+    ]);
+    await h.budgetFor(unit, { total: 200_000_000 });
+    const requestId = await h.waitingForApprover(unit, rows[0].plan_id);
+    await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+    expect(await h.state(requestId)).toBe('AWAITING_EXECUTION');
+
+    const result = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
+    expect(h.codeOf(result)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
+    expect(h.detailsOf(result)).toMatchObject({ emergencySeats: 0, openRequests: 1, approvedAwaitingGrant: 1 });
+    expect(
+      (await h.ctx.sql.query('SELECT id FROM subscription_renewals WHERE subscription_id = $1', [subscriptionId])).rows,
+    ).toEqual([]);
   });
 
   it.each(['REDUCE', 'INCREASE'] as const)(
@@ -132,13 +157,128 @@ describe('one-step renewal decisions with emergency occupancy', () => {
           nextPeriod: { ...nextTerm, purchasedQuantity: 1, unitPrice: price },
         })
         .expect(422);
-      expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.QUANTITY_INVALID');
+      expect(h.codeOf(response)).toBe('VALIDATION_ERROR');
       expect(
         (await h.ctx.sql.query('SELECT id FROM subscription_renewals WHERE subscription_id = $1', [subscriptionId]))
           .rows,
       ).toEqual([]);
     },
   );
+
+  async function twoLines({
+    withHolder = false,
+    late = false,
+    vendorMinimum = null as number | null,
+    lateHolder = false,
+  } = {}) {
+    pretendBusinessToday(h.ctx.app, late ? '2027-12-27' : '2027-12-05');
+    const { subscriptionId, workspaceId, vendorId, world, lineId } = await emergencySeatFixture(h.ctx.sql, {
+      rights: 0,
+      seats: late ? 0 : 3,
+    });
+    await h.ctx.sql.query(
+      `UPDATE subscriptions SET responsible_it_admin_employee_id = $2, billing_cycle = 'ANNUAL',
+              commitment_term_months = 12, renewal_date = '2027-12-31', notice_deadline = '2027-12-24',
+              minimum_seats_total = $3 WHERE id = $1`,
+      [subscriptionId, h.it1.employeeId, vendorMinimum],
+    );
+    await h.ctx.sql.query('UPDATE workspaces SET responsible_it_admin_employee_id = $2 WHERE id = $1', [
+      workspaceId,
+      h.it1.employeeId,
+    ]);
+    const premium = await world.plan(vendorId, 'Team Premium');
+    const premiumLine = await world.line(subscriptionId, workspaceId, premium, { ledgerOpenedOn: JAN_01 });
+    const holderDay = lateHolder ? '2027-12-26' : JAN_01;
+    await world.adjust(premiumLine, holderDay, late ? 1 : 2, lateHolder ? 'TOP_UP' : undefined);
+    if (withHolder) await world.seat(subscriptionId, premium, await world.person('PREMIUM-HOLDER'), holderDay);
+    return { subscriptionId, lineId, premiumLine };
+  }
+
+  function cancellationRows(subscription: string) {
+    return h.ctx.sql.query(
+      'SELECT decided_choice::text AS choice FROM subscription_renewals WHERE subscription_id = $1',
+      [subscription],
+    );
+  }
+
+  it('VD-20b cancels both lines with no people holding them and does not create a new period', async () => {
+    const { subscriptionId, lineId, premiumLine } = await twoLines();
+    await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(201);
+
+    expect((await cancellationRows(subscriptionId)).rows).toEqual([{ choice: 'CANCEL' }]);
+    const targets = await h.ctx.sql.query(
+      `SELECT subscription_line_id AS id, recorded_quantity FROM subscription_line_targets
+        WHERE subscription_line_id = ANY($1::uuid[]) ORDER BY id`,
+      [[lineId, premiumLine]],
+    );
+    expect(targets.rows).toEqual([lineId, premiumLine].sort().map((id) => ({ id, recorded_quantity: 0 })));
+    expect(
+      (await h.ctx.sql.query('SELECT id FROM subscriptions WHERE renewed_from_id = $1', [subscriptionId])).rows,
+    ).toEqual([]);
+  });
+
+  it.each([null, 5])(
+    'VD-20c refuses cancellation for only the occupied line with vendor minimum %s',
+    async (vendorMinimum) => {
+      const { subscriptionId, premiumLine } = await twoLines({ withHolder: true, vendorMinimum });
+      const response = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
+
+      expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
+      expect(h.detailsOf(response).lines).toEqual([{ subscriptionLineId: premiumLine, need: 1 }]);
+      expect((await cancellationRows(subscriptionId)).rows).toEqual([]);
+    },
+  );
+
+  it('VD-20d enforces the occupied line minimum after the annual notice deadline', async () => {
+    const { subscriptionId, premiumLine } = await twoLines({ withHolder: true, late: true });
+    const response = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(422);
+
+    expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.REDUCTION_AFTER_DEADLINE');
+    expect(h.detailsOf(response).lines).toEqual([{ subscriptionLineId: premiumLine, minimum: 1 }]);
+    expect((await cancellationRows(subscriptionId)).rows).toEqual([]);
+  });
+
+  it('VD-R3 refuses late cancellation of both lines when a holder took a seat after the deadline', async () => {
+    const { subscriptionId, premiumLine } = await twoLines({ withHolder: true, late: true, lateHolder: true });
+    const response = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
+
+    expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
+    expect(h.detailsOf(response).lines).toEqual([{ subscriptionLineId: premiumLine, need: 1 }]);
+    expect((await cancellationRows(subscriptionId)).rows).toEqual([]);
+  });
+
+  it('VD-20f records zero for both lines of a cancellation despite the vendor minimum', async () => {
+    const { subscriptionId, workspaceId, vendorId, world, seatId, lineId } = await prepare(0, 3);
+    const otherPlan = await world.plan(vendorId, 'Cancelled plan');
+    const otherLine = await world.line(subscriptionId, workspaceId, otherPlan, { ledgerOpenedOn: JAN_01 });
+    await world.adjust(otherLine, JAN_01, 2);
+
+    await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(201);
+    await expectEnded(seatId, 'LINE_CLOSED');
+    const { rows } = await h.ctx.sql.query(
+      `SELECT l.id, l.closed_reason, t.recorded_quantity
+       FROM subscription_lines l JOIN subscription_line_targets t ON t.subscription_line_id = l.id
+       WHERE l.subscription_id = $1 ORDER BY l.id`,
+      [subscriptionId],
+    );
+    expect(rows).toEqual(
+      [lineId, otherLine].sort().map((id) => ({ id, closed_reason: 'ENDED', recorded_quantity: 0 })),
+    );
+  });
+
+  it('VD-20f reports non-emergency need on its own line', async () => {
+    const { subscriptionId, workspaceId, lineId, vendorId, world } = await prepare(1);
+    const otherPlan = await world.plan(vendorId, 'Second cancelled plan');
+    const otherLine = await world.line(subscriptionId, workspaceId, otherPlan, { ledgerOpenedOn: JAN_01 });
+    await world.adjust(otherLine, JAN_01, 2);
+
+    const response = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
+    expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
+    expect(h.detailsOf(response)).toMatchObject({
+      emergencySeats: 1,
+      lines: [{ subscriptionLineId: lineId, need: 1 }],
+    });
+  });
 
   it('VD-14b refuses a line proposal that counts only the personal rights', async () => {
     const { subscriptionId, workspaceId, lineId, vendorId, world } = await prepare(2);
@@ -257,9 +397,7 @@ describe('one-step renewal decisions with emergency occupancy', () => {
         adjustment: { canCancel: true },
       });
     }
-    await h
-      .propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure, ...(header ? {} : { lines }) })
-      .expect(201);
+    await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(201);
     const { rows } = await h.ctx.sql.query(
       `SELECT seats_needed, target, recorded_quantity FROM subscription_line_targets
         WHERE subscription_line_id = ANY($1::uuid[]) AND renewal_on = '2027-12-31'
@@ -294,12 +432,10 @@ describe('one-step renewal decisions with emergency occupancy', () => {
 
   it('VD-48(e) refuses whole-subscription cancellation while a request is open', async () => {
     const { member } = await h.departmentWithHead('P-V48-E');
-    const { subscriptionId, planId, lines } = await monthlyCancellation({ locked: true });
+    const { subscriptionId, planId } = await monthlyCancellation({ locked: true });
     await h.sent(member, planId, { termMonths: 1 });
 
-    const response = await h
-      .propose({ subscriptionId, choice: 'CANCEL', outcome: 'AS_DECIDED', closure, lines })
-      .expect(409);
+    const response = await h.cancel({ subscriptionId, outcome: 'AS_DECIDED', closure }).expect(409);
     expect(h.codeOf(response)).toBe('SUBSCRIPTION_RENEWAL.CANCEL_NOT_ALLOWED');
   });
 });

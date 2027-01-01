@@ -1,6 +1,7 @@
 import { HttpStatus } from '@nestjs/common';
 import { MoneyOutOfRangeError, MoneyScaleExceededError } from '../../../core/money/money.errors';
 import { ApiException } from '../../../infrastructure/http/errors/api.exception';
+import { toEvidenceApiException } from '../../../infrastructure/http/errors/evidence-errors';
 import { toMoneyApiException } from '../../../infrastructure/http/errors/money-errors';
 import { errorExampleOf } from '../../../infrastructure/http/openapi-error-examples';
 import {
@@ -24,7 +25,7 @@ export function toInvoiceDiscrepancyApiException(error: unknown): unknown {
     });
   }
 
-  return toMoneyApiException(error);
+  return toEvidenceApiException(toMoneyApiException(error));
 }
 
 const example = (error: Error) => errorExampleOf(toInvoiceDiscrepancyApiException(error));

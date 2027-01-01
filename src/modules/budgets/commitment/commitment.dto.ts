@@ -29,12 +29,20 @@ export const commitmentListQuerySchema = z
     requestId: z.uuid().optional(),
     /** `HELD` lists what is still held, `EXPENSED` what became an expense, `RELEASED` what went back to the budget. */
     state: z.enum(['HELD', 'RELEASED', 'EXPENSED']).optional(),
+    releasable: z
+      .enum(['true', 'false'])
+      .transform((value) => value === 'true')
+      .optional(),
     page: z.coerce.number().int().positive().default(1),
     pageSize: z.coerce.number().int().positive().max(100).default(20),
   })
   .refine((query) => query.longTerm !== true || query.year !== undefined, {
     message: 'year is required with longTerm=true',
     path: ['year'],
+  })
+  .refine((query) => query.releasable !== true || query.state === undefined || query.state === 'HELD', {
+    message: 'state must be HELD when releasable is true',
+    path: ['state'],
   });
 
 /** The request a commitment is held for, as far as Finance needs it to know what the money is for. */

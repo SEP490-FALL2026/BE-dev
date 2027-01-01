@@ -135,6 +135,6 @@ describe('openTransferRevocations (SPEC §14.4)', () => {
     expect(calls.some(([, m, p]) => m === 'POST' && p === '/department-transfers/tr-id-eng8/revocations')).toBe(false);
     expect(calls).toContainEqual(['rang.mai@saoviet.example', 'POST', '/department-transfers/tr-id-eng9/revocations']);
     expect(calls).toContainEqual(['rang.mai@saoviet.example', 'POST', '/provisioning-tasks/t-3/claim']);
-    expect(calls).toContainEqual(['rang.mai@saoviet.example', 'POST', '/provisioning-tasks/t-3/revocation-completion']);
+    expect(calls).toContainEqual(['rang.mai@saoviet.example', 'POST', '/provisioning-tasks/t-3/seat-revocation']);
   });
 });

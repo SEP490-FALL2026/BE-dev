@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { CatalogApi } from '../../catalog/public/catalog.api';
 import { LicenseLotApi } from '../../catalog/public/license-lot.api';
 import type { LicenseLotView } from '../../catalog/public/license-lot.types';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
@@ -13,12 +12,15 @@ import type { InvoiceTaskRow, InvoiceTaskSubjectRef } from './invoice-task.types
 type ActingItAdminsMap = Awaited<ReturnType<OrganizationReadApi['itAdminsActingFor']>>;
 type ActingItAdmins = ActingItAdminsMap extends Map<string, infer V> ? V : never;
 
-interface RecipientContext {
-  subOwnerById: Map<string, string | null>;
-  lotMap: Map<string, LicenseLotView>;
+interface LotRecipientContext {
   requestDeptById: Map<string, string>;
   actingByDept: ActingItAdminsMap;
   usableDirect: Set<string>;
+}
+
+interface RecipientContext extends LotRecipientContext {
+  subOwnerById: Map<string, string | null>;
+  lotMap: Map<string, LicenseLotView>;
 }
 
 /**
@@ -29,7 +31,6 @@ interface RecipientContext {
 export class InvoiceTaskRecipientService {
   constructor(
     private readonly repo: InvoiceTaskRepo,
-    private readonly catalog: CatalogApi,
     private readonly subscriptionPeriods: SubscriptionPeriodApi,
     private readonly lots: LicenseLotApi,
     private readonly organization: OrganizationReadApi,
@@ -54,6 +55,21 @@ export class InvoiceTaskRecipientService {
     const ctx = await this.loadContext(tasks, tx);
     for (const task of tasks) {
       out.set(task.id, this.resolveOne(task, ctx));
+    }
+
+    return out;
+  }
+
+  /** Resolves the current IT Admin recipient for each K4 license lot using the same rule as invoice tasks (H1). */
+  async recipientsOfLots(lotIds: readonly string[], tx?: DbTx): Promise<Map<string, string | null>> {
+    const out = new Map<string, string | null>();
+    const uniqueIds = [...new Set(lotIds)];
+    if (uniqueIds.length === 0) return out;
+
+    const lotMap = await this.lots.findLotsByIds(uniqueIds, tx);
+    const ctx = await this.loadLotContext(lotMap.values(), [], new Map<string, string | null>(), tx);
+    for (const lotId of uniqueIds) {
+      out.set(lotId, this.resolveLot(lotMap.get(lotId), ctx));
     }
 
     return out;
@@ -84,49 +100,53 @@ export class InvoiceTaskRecipientService {
     const lotIds = [...new Set(tasks.filter((t) => t.subjectKind === 'LICENSE_LOT').map((t) => t.subjectId))];
 
     const subOwnerById = new Map<string, string | null>();
-    for (const id of subIds) {
-      subOwnerById.set(id, await this.catalog.getSubscriptionResponsibleItAdmin(id, tx));
+    if (subIds.length > 0) {
+      const facts = await this.subscriptionPeriods.getPurchaseFacts(subIds, tx);
+      for (const fact of facts) subOwnerById.set(fact.subscriptionId, fact.responsibleItAdminEmployeeId);
     }
     const lotMap = lotIds.length > 0 ? await this.lots.findLotsByIds(lotIds, tx) : new Map<string, LicenseLotView>();
+    const directRequestIds = tasks.filter((t) => t.subjectKind === 'REQUEST').map((t) => t.subjectId);
+    const lotCtx = await this.loadLotContext(lotMap.values(), directRequestIds, subOwnerById, tx);
 
-    const requestIds = this.collectRequestIds(tasks, lotMap);
+    return { subOwnerById, lotMap, ...lotCtx };
+  }
+
+  private async loadLotContext(
+    lots: Iterable<LicenseLotView>,
+    directRequestIds: readonly string[],
+    subOwnerById: ReadonlyMap<string, string | null>,
+    tx?: DbTx,
+  ): Promise<LotRecipientContext> {
+    const lotList = [...lots];
+    const requestIds = [
+      ...new Set([
+        ...directRequestIds,
+        ...lotList.flatMap((lot) => (lot.purpose === 'REQUEST' && lot.requestId !== null ? [lot.requestId] : [])),
+      ]),
+    ];
     const requestDeptById =
       requestIds.length > 0 ? await this.repo.requestDepartments(requestIds, tx) : new Map<string, string>();
-
     const usableAmong = (ids: readonly string[]) => this.identity.findUsableItAdminEmployeeIds(ids, tx);
     const deptIds = [...new Set(requestDeptById.values())];
     const actingByDept =
       deptIds.length > 0
         ? await this.organization.itAdminsActingFor(deptIds, usableAmong, tx)
         : new Map<string, ActingItAdmins>();
-
-    const directCandidates = this.collectDirectCandidates(subOwnerById, lotMap);
+    const directCandidates = this.collectDirectCandidates(subOwnerById, lotList);
     const usableDirect = directCandidates.length > 0 ? await usableAmong(directCandidates) : new Set<string>();
 
-    return { subOwnerById, lotMap, requestDeptById, actingByDept, usableDirect };
-  }
-
-  private collectRequestIds(tasks: readonly InvoiceTaskRow[], lotMap: Map<string, LicenseLotView>): string[] {
-    const ids = new Set<string>();
-    for (const task of tasks) {
-      if (task.subjectKind === 'REQUEST') ids.add(task.subjectId);
-      if (task.subjectKind === 'LICENSE_LOT') {
-        const lot = lotMap.get(task.subjectId);
-        if (lot?.purpose === 'REQUEST' && lot.requestId !== null) ids.add(lot.requestId);
-      }
-    }
-    return [...ids];
+    return { requestDeptById, actingByDept, usableDirect };
   }
 
   private collectDirectCandidates(
-    subOwnerById: Map<string, string | null>,
-    lotMap: Map<string, LicenseLotView>,
+    subOwnerById: ReadonlyMap<string, string | null>,
+    lotList: readonly LicenseLotView[],
   ): string[] {
     const ids = new Set<string>();
     for (const owner of subOwnerById.values()) {
       if (owner !== null) ids.add(owner);
     }
-    for (const lot of lotMap.values()) {
+    for (const lot of lotList) {
       if (lot.purpose !== 'REQUEST' && lot.responsibleItAdminEmployeeId !== null) {
         ids.add(lot.responsibleItAdminEmployeeId);
       }
@@ -142,7 +162,10 @@ export class InvoiceTaskRecipientService {
     if (task.subjectKind === 'REQUEST') {
       return this.departmentRecipient(ctx.requestDeptById.get(task.subjectId), ctx.actingByDept);
     }
-    const lot = ctx.lotMap.get(task.subjectId);
+    return this.resolveLot(ctx.lotMap.get(task.subjectId), ctx);
+  }
+
+  private resolveLot(lot: LicenseLotView | undefined, ctx: LotRecipientContext): string | null {
     if (lot === undefined) return null;
     if (lot.purpose === 'REQUEST' && lot.requestId !== null) {
       return this.departmentRecipient(ctx.requestDeptById.get(lot.requestId), ctx.actingByDept);

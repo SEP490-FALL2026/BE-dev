@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { LicensingApi } from '../../../src/modules/licensing/public/licensing.api';
 import { LicensingRenewalApi } from '../../../src/modules/licensing/public/licensing-renewal.api';
-import { renewalEndOf } from '../../../src/core/term-limit';
+import { renewalStartOf, termEndOf } from '../../../src/core/term-limit';
 import { monthsBetween } from '../../../src/modules/requests/renewal-request/renewal-request.policy';
+import { insertPendingEvidence } from '../../support/evidence-file';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { ReturnHarness, type RenewalWire } from '../../support/return-harness';
 import type { Unit } from '../../support/spend-harness';
@@ -64,7 +66,7 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
   });
   /** The last day of a renewal of `months` months of a right that ends on `previousEnd`, as the server works it out. */
   const endAfter = (previousEnd: string | undefined, months: number) =>
-    renewalEndOf({ previousEnd: previousEnd ?? '', today: h.today(), months });
+    termEndOf(renewalStartOf({ previousEnd: previousEnd ?? '', today: h.today() }), months);
   /**
    * BR-MF1-08a: a renewal is sent only from RENEWAL_WINDOW_DAYS (at most 90) before the end. A right that ends on 31/12 can be renewed from
    * early October; the window is widened to its most for the cases of QĐ-109b, and on a day it cannot open yet the case checks the refusal
@@ -113,8 +115,94 @@ describe('the renewal of a right that ends on a day over PostgreSQL (US-05-14)',
       )
     ).rows;
     await h.claim(task.id).expect(200);
-    await h.complete(task.id, { evidence: 'Extended with the vendor' }).expect(200);
+    await h.completeExtension(task.id, { evidence: 'Extended with the vendor' }).expect(200);
   };
+
+  it('VD-S5a refuses a former approver with an open role right before the revocation sweep', async () => {
+    const unit = await h.departmentWithHead('P-RN-S5A');
+    const former = unit.member;
+    const subscription = await h.subscription(3, 'K2');
+    const {
+      rows: [line],
+    } = await h.ctx.sql.query<{ id: string }>('SELECT id FROM subscription_lines WHERE subscription_id = $1', [
+      subscription,
+    ]);
+    const fileId = await insertPendingEvidence(h.ctx.sql, {
+      organizationId: h.seed.organizationId,
+      appUserId: h.it1.appUserId,
+      purpose: 'ROLE_RIGHT_EVIDENCE',
+    });
+    await h.setRole('SPENDING_APPROVER', former);
+    let assignmentId: string;
+    try {
+      const granted = await request(h.server())
+        .post('/api/v1/role-rights')
+        .set(h.as(h.it1))
+        .send({
+          beneficiaryEmployeeId: former.employeeId,
+          source: { kind: 'SUBSCRIPTION_LINE', subscriptionLineId: line.id },
+          accountIdentifier: former.account.email,
+          expectedEndDate: h.inDays(5),
+          evidenceDocumentIds: [fileId],
+        })
+        .expect(201);
+      assignmentId = h.dataOf<{ assignmentId: string }>(granted).assignmentId;
+    } finally {
+      await h.setRole('SPENDING_APPROVER', h.boss);
+    }
+
+    expect(await h.liveTaskOf(assignmentId)).toBeNull();
+    const before = [await h.requestRows(), await h.count('provisioning_tasks'), await h.count('budget_commitments')];
+    const refused = await h.renew(body(assignmentId, 3), former.account);
+    expect(refused.status).toBe(409);
+    expect(h.codeOf(refused)).toBe('RENEWAL_REQUEST.ASSIGNMENT_NOT_RENEWABLE');
+    expect(h.detailsOf(refused)).toEqual({ reason: 'ROLE_RIGHT_ENDED' });
+    expect([await h.requestRows(), await h.count('provisioning_tasks'), await h.count('budget_commitments')]).toEqual(
+      before,
+    );
+  });
+
+  it('VD-S5b fails an approved legacy renewal of a former approver role right and returns the hold', async () => {
+    const subscriptionId = await h.subscription(3, 'K2');
+    const { unit, assignmentId, end } = await holder({ subscriptionId, planId: await h.planOf(subscriptionId) }, 5);
+    const { request: renewal } = await h.renewed(unit.member.account, body(assignmentId, 3));
+    await h.setPayments(renewal.id, { amount: 5_000_000 });
+    await approvePaid(renewal.id, unit);
+    const before = await commitmentOf(renewal.id);
+    expect(before).not.toHaveLength(0);
+
+    // The current submission rules do not create this historical combination.
+    await h.ctx.sql.query('BEGIN');
+    try {
+      await h.ctx.sql.query('ALTER TABLE license_assignments DISABLE TRIGGER USER');
+      await h.ctx.sql.query(
+        "UPDATE license_assignments SET source = 'ROLE_RIGHT', role_right = true, role_right_origin_id = id WHERE id = $1",
+        [assignmentId],
+      );
+      await h.ctx.sql.query('ALTER TABLE license_assignments ENABLE TRIGGER USER');
+      await h.ctx.sql.query('COMMIT');
+    } catch (error) {
+      await h.ctx.sql.query('ROLLBACK');
+      throw error;
+    }
+
+    await extend(renewal.id);
+
+    expect(await h.state(renewal.id)).toBe('FAILED');
+    expect(await commitmentOf(renewal.id)).toEqual(
+      before.map((commitment) => ({
+        ...commitment,
+        state: 'RELEASED',
+        released_minor: commitment.amount_minor,
+      })),
+    );
+    const assigned = await h.ctx.sql.query(
+      `SELECT id, valid_until::text, expected_end_date::text
+         FROM license_assignments WHERE id = $1 OR predecessor_id = $1`,
+      [assignmentId],
+    );
+    expect(assigned.rows).toEqual([{ id: assignmentId, valid_until: null, expected_end_date: end }]);
+  });
 
   describe('a request of its own, which approval turns into the record that follows (AC-1)', () => {
     it('renews a right of internal software: the old record keeps its end, a new one begins there and nobody is waited for', async () => {

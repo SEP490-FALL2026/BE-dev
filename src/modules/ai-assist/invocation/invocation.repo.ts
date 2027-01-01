@@ -11,7 +11,6 @@ import type {
   InvocationRecord,
   LiveInvocation,
   NewInvocation,
-  StuckInvocation,
 } from './invocation.types';
 
 /** The statuses that hold the place of a queue revision: the partial unique index of the migration. */
@@ -120,18 +119,6 @@ export class AiInvocationRepo {
     return row && isKept(row.status) ? { id: row.id, status: row.status } : null;
   }
 
-  /**
-   * The live calls of the person that started before `startedBefore`, in every mode (a run stuck is stuck whatever its source), each
-   * with the mode it was made in.
-   */
-  async stuckOf(tx: DbTx, owner: InvocationOwner, startedBefore: Date): Promise<StuckInvocation[]> {
-    return tx.aiInvocation.findMany({
-      where: { ...ownedBy(owner), ...stuckSince(startedBefore) },
-      select: { id: true, providerMode: true },
-      orderBy: { id: 'asc' },
-    });
-  }
-
   /** Takes the call for stuck: FAILED with `AI.PROVIDER_TIMEOUT`, when it is still live and started before `startedBefore`. */
   async expire(tx: DbTx, id: string, startedBefore: Date, at: Date): Promise<boolean> {
     const { count } = await tx.aiInvocation.updateMany({
@@ -159,16 +146,6 @@ export class AiInvocationRepo {
       select: { id: true },
     });
     return row !== null;
-  }
-
-  /** PENDING → RUNNING; false when the call is no longer pending. */
-  async markRunning(id: string, at: Date): Promise<boolean> {
-    const { count } = await this.prisma.aiInvocation.updateMany({
-      where: { id, status: 'PENDING' },
-      data: { status: 'RUNNING', startedAt: at },
-    });
-
-    return count === 1;
   }
 
   /** RUNNING → the outcome's status, code and metadata; false (and nothing written) when the call is no longer running. The content is the history store's. */

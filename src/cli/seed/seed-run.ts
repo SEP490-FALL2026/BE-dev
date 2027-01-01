@@ -300,12 +300,11 @@ function context(
         input.accounts.create(facts.organizationId, specs, input.secrets.demoAccountPassword, attribution),
       lockBudgetCycle: (year, lockedDeadline) =>
         input.accounts.lockBudgetCycle(facts.organizationId, year, lockedDeadline, attribution),
-      backdatePlacement: (employeeCode, days) =>
-        input.accounts.backdatePlacement(facts.organizationId, employeeCode, days, attribution),
+      backdatePlacement: (employeeCode, startsOn) =>
+        input.accounts.backdatePlacement(facts.organizationId, employeeCode, startsOn, attribution),
       backdateSubscription: (subscriptionId, days) =>
         input.accounts.backdateSubscription(facts.organizationId, subscriptionId, days, attribution),
-      markClosedSeatMonths: (year, upToMonth, subscriptionIds) =>
-        input.accounts.markClosedSeatMonths(facts.organizationId, year, upToMonth, subscriptionIds),
+      chargeClosedSeatMonths: (year, upToMonth) => input.accounts.chargeClosedSeatMonths(year, upToMonth),
       ...(input.stockTasks ? { openStockIdleTask: stockTaskWriter(input.stockTasks, facts.organizationId) } : {}),
       ...(input.invoiceTasks ? { openInvoiceTask: invoiceTaskWriter(input.invoiceTasks, facts.organizationId) } : {}),
       readSigningCode: async (challengeId) => {

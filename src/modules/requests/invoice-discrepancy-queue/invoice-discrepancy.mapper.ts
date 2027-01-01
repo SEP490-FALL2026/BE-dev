@@ -1,3 +1,4 @@
+import type { EvidenceFile } from '../../catalog/public/catalog.types';
 import { fromDateColumn } from '../../../core/business-date';
 import { DONG, formatAmount } from '../../../core/money/money';
 import type { InvoiceDiscrepancyRow } from '../invoice-discrepancy/invoice-discrepancy.repo';
@@ -48,7 +49,10 @@ export function toSummary(row: InvoiceDiscrepancyRow, units: MinorUnitsOf): Invo
     },
     quantity: { invoice: invoice.quantity, expected: invoice.expectedQuantity },
     unitPrice: {
-      invoice: priceOf(invoice.unitPriceOriginalMinor, invoice.unitPriceOriginalCurrency, units),
+      invoice:
+        invoice.unitPriceOriginalMinor !== null
+          ? priceOf(invoice.unitPriceOriginalMinor, invoice.unitPriceOriginalCurrency, units)
+          : null,
       expected:
         invoice.expectedUnitPriceOriginalMinor !== null && invoice.expectedUnitPriceOriginalCurrency !== null
           ? priceOf(invoice.expectedUnitPriceOriginalMinor, invoice.expectedUnitPriceOriginalCurrency, units)
@@ -57,7 +61,11 @@ export function toSummary(row: InvoiceDiscrepancyRow, units: MinorUnitsOf): Invo
   };
 }
 
-export function toDetail(row: InvoiceDiscrepancyRow, units: MinorUnitsOf): InvoiceDiscrepancyDetailWire {
+export function toDetail(
+  row: InvoiceDiscrepancyRow,
+  units: MinorUnitsOf,
+  evidenceFiles: readonly EvidenceFile[] = [],
+): InvoiceDiscrepancyDetailWire {
   return {
     ...toSummary(row, units),
     closure:
@@ -75,5 +83,9 @@ export function toDetail(row: InvoiceDiscrepancyRow, units: MinorUnitsOf): Invoi
             closedAt: row.closedAt.toISOString(),
           }
         : null,
+    evidenceFiles: evidenceFiles.map(({ attachedAt, ...file }) => ({
+      ...file,
+      attachedAt: attachedAt.toISOString(),
+    })),
   };
 }

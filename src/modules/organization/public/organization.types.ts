@@ -12,14 +12,6 @@ export interface CreateOrganizationInput {
   reportingCurrency: string;
 }
 
-/** A Cost Center is created for a department that exists, and linked to it in the same statement (`QĐ-87d(1)`). */
-export interface CreateCostCenterInput {
-  organizationId: string;
-  code: string;
-  name: string;
-  departmentId: string;
-}
-
 /** A department is created with no Cost Center: Finance creates it for the department afterwards. */
 export interface CreateDepartmentInput {
   organizationId: string;
@@ -407,4 +399,11 @@ export interface ActiveUnplacedWorkDesignation {
 
 export function unplacedWorkKey(workKind: UnplacedWorkKind, workId: string): string {
   return `${workKind}:${workId}`;
+}
+
+/** One placement span of an employee for `GET /me/personal-data`. */
+export interface PersonalPlacement {
+  departmentName: string;
+  validFrom: BusinessDate;
+  validTo: BusinessDate | null;
 }

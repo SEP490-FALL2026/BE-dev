@@ -30,16 +30,6 @@ export function reminderRange(today: BusinessDate): { from: BusinessDate; to: Bu
   return { from: today, to: addDays(today, REMINDER_LEAD_DAYS) };
 }
 
-/** The day the reminder of an end date is due: seven days before it (`US-03-05` AC-1, `QĐ-111l`). A pass that comes later still tells, up to the end. */
-export function reminderDayOf(expectedEndDate: BusinessDate): BusinessDate {
-  return addDays(expectedEndDate, -REMINDER_LEAD_DAYS);
-}
-
-/** The day the system opens the revocation of a right that was not renewed: the day after its end, at the start of it (`US-03-05` AC-2, `QĐ-111l`). */
-export function revocationOpensOn(expectedEndDate: BusinessDate): BusinessDate {
-  return addDays(expectedEndDate, 1);
-}
-
 /** What the expiry needs to know of a renewal request that has not ended: whether it was approved (the IT Admin has still to extend the right). */
 export interface RenewalFacts {
   approved: boolean;

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import * as inPlaceQueries from './in-place-switch.repo';
+import { NOT_PENDING_IN_PLACE } from '../seat-history/in-place-switch-pending.policy';
 import { pageOf } from '../../../core/application/pagination';
 import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/business-date';
 import { Prisma } from '../../../generated/prisma/client';
@@ -12,6 +13,7 @@ import type {
   AssignmentRecord,
   AssignmentSource,
   ExistingAssignment,
+  SeatHolding,
 } from '../public/licensing.types';
 import { RECORD_SELECT, toRecord } from './assignment-record.mapper';
 
@@ -390,23 +392,17 @@ export class AssignmentRepo {
    * The seats of these purchases held as of `day` (`HOLDING`), by the person who holds each or answers for it (a service account) and by
    * the plan of the seat, in one statement: what charges a seat to the department of its holder (`QĐ-103k`) at the price of its plan.
    */
-  async countHoldingByHolder(
-    ids: readonly string[],
-    day: BusinessDate,
-    tx?: DbTx,
-  ): Promise<{ subscriptionId: string; planId: string; employeeId: string; seats: number }[]> {
+  async countHoldingByHolder(ids: readonly string[], day: BusinessDate, tx?: DbTx): Promise<SeatHolding[]> {
     if (ids.length === 0) return [];
     const rows = await (tx ?? this.prisma).licenseAssignment.groupBy({
-      by: ['subscriptionId', 'planId', 'employeeId'],
-      where: { subscriptionId: { in: [...ids] }, ...HOLDING(day), ...inPlaceQueries.NOT_PENDING_IN_PLACE },
+      by: ['subscriptionId', 'planId', 'employeeId', 'roleRight'],
+      where: { subscriptionId: { in: [...ids] }, ...HOLDING(day), ...NOT_PENDING_IN_PLACE },
       _count: { _all: true },
       orderBy: [{ subscriptionId: 'asc' }, { planId: 'asc' }, { employeeId: 'asc' }],
     });
 
-    return rows.flatMap((r) =>
-      r.subscriptionId === null
-        ? []
-        : [{ subscriptionId: r.subscriptionId, planId: r.planId, employeeId: r.employeeId, seats: r._count._all }],
+    return rows.flatMap(({ subscriptionId, planId, employeeId, roleRight, _count }) =>
+      subscriptionId === null ? [] : [{ subscriptionId, planId, employeeId, roleRight, seats: _count._all }],
     );
   }
 
@@ -465,7 +461,7 @@ export class AssignmentRepo {
       planId: { in: [...planIds] },
       validFrom: { lte: toDateColumn(day) },
       ...HOLDING(day),
-      ...inPlaceQueries.NOT_PENDING_IN_PLACE,
+      ...NOT_PENDING_IN_PLACE,
     };
     const read = async (client: DbTx) => {
       const rows = await client.licenseAssignment.findMany({
@@ -499,7 +495,7 @@ export class AssignmentRepo {
       where: {
         validFrom: { lte: date },
         OR: [{ validUntil: null }, { validUntil: { gt: date } }],
-        ...inPlaceQueries.NOT_PENDING_IN_PLACE,
+        ...NOT_PENDING_IN_PLACE,
       },
       _count: { _all: true },
     });
@@ -578,7 +574,7 @@ export class AssignmentRepo {
         kind: 'PERSONAL',
         validFrom: { lte: toDateColumn(day) },
         ...HOLDING(day),
-        ...inPlaceQueries.NOT_PENDING_IN_PLACE,
+        ...NOT_PENDING_IN_PLACE,
         AND: [{ OR: eligible.map((pair) => ({ employeeId: pair.employeeId, planId: { in: [...pair.planIds] } })) }],
       },
       select: { employeeId: true, planId: true },

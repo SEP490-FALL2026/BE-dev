@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Prisma } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { YearBudgetFacts } from '../public/budgets.types';
+import type { VersionAwaitingBrief, YearBudgetFacts } from '../public/budgets.types';
 import { adjustmentDeltasOf } from './budget.policy';
 import { CommitmentRepo, heldKey } from './commitment.repo';
 import { REFERENCE_VERSION } from './version.repo';
@@ -285,6 +285,43 @@ export class BudgetFactsRepo {
       sums.set(cc, (sums.get(cc) ?? 0n) + row.amountMinor);
     }
     return sums;
+  }
+
+  /** Versions in `SENT` state awaiting Spending Approver decision, oldest sent first. */
+  async versionsAwaitingDecision(limit: number): Promise<{ waiting: number; first: VersionAwaitingBrief[] }> {
+    const where = { state: 'SENT' as const };
+    const [rows, waiting] = await this.prisma.$transaction([
+      this.prisma.budgetVersion.findMany({
+        where,
+        orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
+        take: limit,
+        select: {
+          id: true,
+          year: true,
+          number: true,
+          kind: true,
+          costCenterId: true,
+          totalMinor: true,
+          currency: true,
+          sentAt: true,
+        },
+      }),
+      this.prisma.budgetVersion.count({ where }),
+    ]);
+
+    return {
+      waiting,
+      first: rows.map((row) => ({
+        versionId: row.id,
+        year: row.year,
+        number: row.number,
+        kind: row.kind,
+        costCenterId: row.costCenterId,
+        totalMinor: row.totalMinor,
+        currency: row.currency,
+        sentAt: row.sentAt ? row.sentAt.toISOString() : null,
+      })),
+    };
   }
 }
 

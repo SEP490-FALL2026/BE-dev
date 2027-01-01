@@ -158,6 +158,7 @@ const PRISMA_MODEL_OWNER: Readonly<Record<string, string>> = {
   BudgetVersionHistoryEntry: 'budgets',
   BudgetVersionDecision: 'budgets',
   BudgetCommitment: 'budgets',
+  YearStartSeatHold: 'requests',
   BudgetCommitmentMonth: 'budgets',
   InvoicePoolVarianceResolution: 'budgets',
   BudgetCycle: 'budgets',
@@ -310,7 +311,6 @@ const LEGACY_CROSS_MODULE_RELATION_FILTERS: Readonly<Record<string, number>> = {
   'licensing/assignment/rule-seats.repo.ts:where:LicenseAssignment.plan': 1,
   'licensing/assignment/usage-facts.repo.ts:where:LicenseAssignment.plan': 3,
   'licensing/dashboard-facts/dashboard-facts.repo.ts:where:LicenseAssignment.plan': 1,
-  'licensing/provisioning/revocation-read.repo.ts:where:LicenseAssignment.plan': 1,
 };
 
 type RelationClause = 'select' | 'include' | 'where' | 'orderBy';

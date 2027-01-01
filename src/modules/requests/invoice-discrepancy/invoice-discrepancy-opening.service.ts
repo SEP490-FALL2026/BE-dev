@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
@@ -49,5 +50,12 @@ export class InvoiceDiscrepancyOpeningService {
     });
 
     return id;
+  }
+
+  hasOtherOpenCase(
+    tx: DbTx,
+    input: { subscriptionId: string; serviceMonth: BusinessDate; exceptPurchaseInvoiceId: string },
+  ): Promise<boolean> {
+    return this.cases.hasOtherOpenCase(tx, input);
   }
 }

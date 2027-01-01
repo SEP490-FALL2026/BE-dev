@@ -97,16 +97,14 @@ export class MailboxLockService {
   ): Promise<OffboardingRecord> {
     const accountLocked = held.accountLockAt !== null;
     const mailboxLocked = held.mailboxLockAt !== null;
-    const k1RightsOpen =
-      ticked && accountLocked && !mailboxLocked
-        ? await this.licensing.countPersonalSeatsOfKindWithoutCompletedTask(
-            held.employeeId,
-            'K1',
-            await this.organizationReads.businessToday(now, tx),
-            tx,
-          )
-        : 0;
-    if (!systemMailboxLockDue({ ticked, accountLocked, mailboxLocked, k1RightsOpen })) return held;
+    if (!ticked || !accountLocked || mailboxLocked) return held;
+    const today = await this.organizationReads.businessToday(now, tx);
+    const block = ownBlock(await this.identity.findDepartureBlock(held.employeeId, tx), held.id);
+    const blocked = isBlocked(held, block, today);
+    const k1RightsOpen = blocked
+      ? await this.licensing.countPersonalSeatsOfKindWithoutCompletedTask(held.employeeId, 'K1', today, tx)
+      : 0;
+    if (!systemMailboxLockDue({ ticked, blocked, accountLocked, mailboxLocked, k1RightsOpen })) return held;
 
     return (await this.write(tx, held, { kind: 'SYSTEM' }, now)) ?? held;
   }

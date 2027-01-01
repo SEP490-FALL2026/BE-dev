@@ -21,6 +21,7 @@ import {
   DepartmentSoftwareAcceptanceResponseDto,
   DepartmentSoftwareIdParamDto,
   DepartmentSoftwareRejectionBodyDto,
+  departmentSoftwareAcceptanceExamples,
   newApplicationAcceptanceOpenApiSchema,
 } from './department-software.dto';
 import {
@@ -31,7 +32,7 @@ import {
 /**
  * The proposals to add software to the list of a department (`QĐ-110t`, `QĐ-111c`, SPEC P18): the head of the department proposes a place of
  * the catalog with a reason, the IT Admin in charge accepts it into the list or rejects it with a reason. Software the catalog does not have
- * is asked for as new software (case B), not proposed here.
+ * is asked for through the new-application proposal flow.
  */
 const ACCEPTANCE_UNPROCESSABLE_EXAMPLES = [
   VALIDATION_EXAMPLE,
@@ -136,7 +137,8 @@ export class DepartmentSoftwareProposalsController {
   @ApiBody({
     required: false,
     description:
-      'Chỉ dùng cho đề xuất `NEW_APPLICATION`; đề xuất `CATALOG` không cần body, mọi body gửi kèm bị bỏ qua.',
+      'Chỉ dùng cho đề xuất `NEW_APPLICATION`; đề xuất `CATALOG` không cần body, mọi body gửi kèm bị bỏ qua. Đề xuất `NEW_APPLICATION` gửi thiếu dữ liệu sẽ nhận 422 `VALIDATION_ERROR`.',
+    examples: departmentSoftwareAcceptanceExamples,
     schema: newApplicationAcceptanceOpenApiSchema as NonNullable<
       Extract<Parameters<typeof ApiBody>[0], { schema?: unknown }>
     >['schema'],

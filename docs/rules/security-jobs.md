@@ -61,27 +61,28 @@
 
 ## Storage and jobs
 
-The [API graph](../../src/app/app.module.ts) registers 34 job providers (30 sweepers, 3 other jobs and the AI loop).
+The [API graph](../../src/app/app.module.ts) registers 35 job providers (30 sweepers, 4 other jobs and the AI loop).
 The [worker graph](../../src/worker/worker.module.ts) registers 5 job providers in `bullmq` mode or 4 in `poll` mode.
 Each provider runs its own loop, timer or consumer. BullMQ has two queue names, `email-delivery` and `nightly-maintenance`.
 
-| Registration              | Count | Jobs and timers                                                                                                                                                                            |
-| ------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| API · AI assist           | 1     | `AnalysisRunService`                                                                                                                                                                       |
-| API · Budgets             | 6     | `BudgetAttachmentExpirySweeper`, `CycleDeadlineSweeper`, `BudgetReviewSweeper`, `SeatMonthSweeper`, `NextYearReminderSweeper`, `BudgetYearEndSweeper`                                      |
-| API · Catalog             | 1     | `DocumentExpirySweeper`                                                                                                                                                                    |
-| API · Devices             | 2     | `DeviceReturnOverdueSweeper`, `StopRequestSweeper`                                                                                                                                         |
-| API · Identity and access | 2     | `ItCoverageSweeper`, `ProfilePurgeSweeper`                                                                                                                                                 |
-| API · Licensing           | 7     | `ExpiryReminderSweeper`, `ExpiryRenewalWindowSweeper`, `ExpiryRevocationSweeper`, `GhostSeatRevocationOverdueJob`, `RoleRightEndSweeper`, `SaasIssueSweeper`, `SubscriptionRenewalSweeper` |
-| API · Optimization        | 3     | `DecisionFollowUpSweeper`, `InternalRulesSweeper`, `UsageRulesSweeper`                                                                                                                     |
-| API · Organization        | 1     | `OrganizationChangeSweeper`                                                                                                                                                                |
-| API · Personnel           | 6     | `DepartureClosureSweeper`, `BlockMomentSweeper`, `RevocationOverdueSweeper`, `LeaveReturnSweeper`, `NoticeOverdueSweeper`, `TransferEffectSweeper`                                         |
-| API · Requests            | 3     | `InvoiceTaskJob`, `PurchaseInvoiceConfirmOverdueJob`, `YearStartCommitmentsSweeper`                                                                                                        |
-| API · Usage               | 2     | `CollectorRetentionSweeper`, `VendorAccountEvidenceSweeper`                                                                                                                                |
-| Worker · both modes       | 2     | `RequestWorkLoop`, `ExchangeRateSyncTimer`                                                                                                                                                 |
-| Worker · `bullmq`         | 3     | `OutboxRelayLoop`, `EmailQueueConsumer`, `NightlyMaintenanceScheduler`                                                                                                                     |
-| Worker · `poll`           | 2     | `EmailDispatchLoop`, `NightlyMaintenanceTimer`                                                                                                                                             |
+| Registration              | Count | Jobs and timers                                                                                                                                                                                                             |
+| ------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| API · AI assist           | 1     | `AnalysisRunService`                                                                                                                                                                                                        |
+| API · Budgets             | 6     | `BudgetAttachmentExpirySweeper`, `CycleDeadlineSweeper`, `BudgetReviewSweeper`, `SeatMonthSweeper`, `NextYearReminderSweeper`, `BudgetYearEndSweeper`                                                                       |
+| API · Catalog             | 1     | `DocumentExpirySweeper`                                                                                                                                                                                                     |
+| API · Devices             | 2     | `DeviceReturnOverdueSweeper`, `StopRequestSweeper`                                                                                                                                                                          |
+| API · Identity and access | 2     | `ItCoverageSweeper`, `ProfilePurgeSweeper`                                                                                                                                                                                  |
+| API · Licensing           | 8     | `ExpiryReminderSweeper`, `ExpiryRenewalWindowSweeper`, `ExpiryRevocationSweeper`, `GhostSeatRevocationOverdueJob`, `RoleRightEndSweeper`, `SaasIssueEvidenceRetentionJob`, `SaasIssueSweeper`, `SubscriptionRenewalSweeper` |
+| API · Optimization        | 3     | `DecisionFollowUpSweeper`, `InternalRulesSweeper`, `UsageRulesSweeper`                                                                                                                                                      |
+| API · Organization        | 1     | `OrganizationChangeSweeper`                                                                                                                                                                                                 |
+| API · Personnel           | 6     | `DepartureClosureSweeper`, `BlockMomentSweeper`, `RevocationOverdueSweeper`, `LeaveReturnSweeper`, `NoticeOverdueSweeper`, `TransferEffectSweeper`                                                                          |
+| API · Requests            | 3     | `InvoiceTaskJob`, `PurchaseInvoiceConfirmOverdueJob`, `YearStartCommitmentsSweeper`                                                                                                                                         |
+| API · Usage               | 2     | `CollectorRetentionSweeper`, `VendorAccountEvidenceSweeper`                                                                                                                                                                 |
+| Worker · both modes       | 2     | `RequestWorkLoop`, `ExchangeRateSyncTimer`                                                                                                                                                                                  |
+| Worker · `bullmq`         | 3     | `OutboxRelayLoop`, `EmailQueueConsumer`, `NightlyMaintenanceScheduler`                                                                                                                                                      |
+| Worker · `poll`           | 2     | `EmailDispatchLoop`, `NightlyMaintenanceTimer`                                                                                                                                                                              |
 
+- The deployment assumes one API instance runs the in-process scheduled jobs. Review each scheduler's database claims and locking before deploying multiple API instances.
 - The API mounts object storage for business files and signed links (ADR-0014). Production requires an HTTPS storage
   endpoint. A storage outage returns 503. The BullMQ worker relays outbox IDs from PostgreSQL to Redis and delivers via
   SMTP or Resend after commit (ADR-0012, ADR-0020). PostgreSQL owns the lease, retry count and schedule. Delivery is at-least-once.

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { DevicesApi } from '../../devices/public/devices.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
@@ -34,6 +35,15 @@ export class UsageOverviewScopeService {
   scopeOf(actor: AuthenticatedPrincipal): Promise<string[]> {
     return this.organizationReads.getItAdminScope(actor.employeeId, (ids) =>
       this.identity.findUsableItAdminEmployeeIds(ids),
+    );
+  }
+
+  /** The departments where the IT Admin may write (in charge or active substitute; never the unassigned fallback queue). */
+  actingScopeOf(actor: AuthenticatedPrincipal, tx?: DbTx): Promise<string[]> {
+    return this.organizationReads.getItAdminActingScope(
+      actor.employeeId,
+      (ids) => this.identity.findUsableItAdminEmployeeIds(ids, tx),
+      tx,
     );
   }
 
@@ -80,28 +90,52 @@ export class UsageOverviewScopeService {
    * Empty when none is (the caller answers an empty page, D8).
    */
   async registrationIdsOfDevice(actor: AuthenticatedPrincipal, deviceId: string): Promise<string[]> {
-    const registrations = await this.devices.registrationsOfDevice(deviceId);
+    const regs = await this.registrationsInDepartments(deviceId, await this.scopeOf(actor));
+
+    return regs.map(({ id }) => id);
+  }
+
+  /**
+   * Registrations of a machine held by people in departments where `actor` holds write authority (in charge or active substitute,
+   * never unassigned fallback queue).
+   */
+  actingRegistrationsOfDevice(
+    actor: AuthenticatedPrincipal,
+    deviceId: string,
+    tx?: DbTx,
+  ): Promise<ReadonlyArray<{ id: string; holderEmployeeId: string }>> {
+    return this.actingScopeOf(actor, tx).then((scope) => this.registrationsInDepartments(deviceId, scope, tx));
+  }
+
+  private async registrationsInDepartments(
+    deviceId: string,
+    departmentIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<ReadonlyArray<{ id: string; holderEmployeeId: string }>> {
+    if (departmentIds.length === 0) return [];
+    const registrations = await this.devices.registrationsOfDevice(deviceId, tx);
     if (registrations.length === 0) return [];
-    const today = await this.organizationReads.businessToday();
-    const inScope = new Map<string, boolean>();
+    const today = await this.organizationReads.businessToday(new Date(), tx);
+    const allowed = new Map<string, boolean>();
     for (const { holderEmployeeId } of registrations) {
-      if (!inScope.has(holderEmployeeId)) {
-        inScope.set(holderEmployeeId, (await this.employeeInScope(actor, holderEmployeeId, today)) !== null);
+      if (!allowed.has(holderEmployeeId)) {
+        allowed.set(holderEmployeeId, (await this.employeeIn(holderEmployeeId, departmentIds, today, tx)) !== null);
       }
     }
 
-    return registrations.filter(({ holderEmployeeId }) => inScope.get(holderEmployeeId)).map(({ id }) => id);
+    return registrations.filter(({ holderEmployeeId }) => allowed.get(holderEmployeeId));
   }
 
   private async employeeIn(
     employeeId: string,
     departmentIds: readonly string[],
     today: BusinessDate,
+    tx?: DbTx,
   ): Promise<ScopedEmployee | null> {
     if (departmentIds.length === 0) return null;
-    const placement = await this.organizationReads.getLastPlacement(employeeId, today);
+    const placement = await this.organizationReads.getLastPlacement(employeeId, today, tx);
     if (!placement || !departmentIds.includes(placement.departmentId)) return null;
-    const employee = await this.organizationReads.getEmployee(employeeId);
+    const employee = await this.organizationReads.getEmployee(employeeId, tx);
 
     return employee ? { employeeId, departmentId: placement.departmentId, employeeCode: employee.employeeCode } : null;
   }

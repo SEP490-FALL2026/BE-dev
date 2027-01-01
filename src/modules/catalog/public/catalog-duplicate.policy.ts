@@ -9,6 +9,8 @@ export interface CatalogEntryFacts {
 
 export type DuplicateBy = 'NAME' | 'DOMAIN';
 
+const hostKey = (host: string): string => host.replace(/^www\./i, '');
+
 /**
  * The entry the same software already has in the catalog, by the name (case, accents and spacing ignored) or by a domain the candidate shares
  * with it (`QĐ-111b`): one rule for the IT Admin who declares an application and for the employee who proposes software outside the catalog.
@@ -22,8 +24,8 @@ export function duplicateOf(
   const byName = entries.find((entry) => searchKey(entry.name) === key);
   if (byName) return { entry: byName, by: 'NAME' };
 
-  const hosts = new Set(candidate.domains);
-  const byDomain = entries.find((entry) => entry.domains.some((domain) => hosts.has(domain)));
+  const hosts = new Set(candidate.domains.map(hostKey));
+  const byDomain = entries.find((entry) => entry.domains.some((domain) => hosts.has(hostKey(domain))));
 
   return byDomain ? { entry: byDomain, by: 'DOMAIN' } : null;
 }

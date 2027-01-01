@@ -95,10 +95,10 @@ describe('invoice tasks over PostgreSQL (integration; F-1, F-2, F-14, AC-1.2)', 
     numbers += 1;
     const submitted = h.dataOf<{ id: string }>(
       await request(h.server())
-        .post('/api/v1/purchase-invoices')
+        .post('/api/v1/purchase-invoices/subscription')
         .set(h.as(h.it1))
         .send({
-          link: { subscriptionId: sub },
+          subscriptionId: sub,
           vendorInvoiceNumber: `INV-TASK-${numbers}`,
           issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-06`,

@@ -52,10 +52,9 @@ D-48 (tool-vendor §10.1): `SeedGraphModule` mở rộng `SeedCliModule` bằng 
 - Mật khẩu tài khoản mới sinh bằng `randomBytes`, in một lần; test tiêm generator cố định.
 - Ghi qua service của module sở hữu (`OrganizationService`, facade của `identity-access`) và `AuditService`.
 - Seed demo dựng trạng thái mà API người dùng không tạo được chỉ qua **facade của module sở hữu**, không SQL: `DemoAccountsApi` →
-  `LocalDemoBudgetCycleApi.lockBudgetCycle` (khóa kỳ ngân sách để gửi phiên bản) và `markClosedSeatMonths` (đánh dấu các tháng ghế đã đóng; chi của
-  các tháng đó bằng 0 trong dataset demo) — Owner duyệt 02/12/2026 (D-44); và `LocalDemoPlacementApi.backdateFirstPlacement` (qua `DemoAccountsApi.backdatePlacement`, audit
-  `DEMO_DATASET.PLACEMENT_BACKDATED`): lùi **một ngày** ngày bắt đầu của placement duy nhất của **một** nhân viên dataset (`NV-ITO1`), để điều chuyển ITO → ENG hiệu lực
-  ngay ngày seed; từ chối khi nhân viên có nhiều hơn một placement, placement không bắt đầu hôm nay hoặc `days ≠ 1` — Owner duyệt 02/12/2026 (O-4). Module facade
+  `LocalDemoBudgetCycleApi.setSubmissionDeadline` khóa kỳ để gửi phiên bản. `chargeClosedSeatMonths` ghi chi phí seat của các tháng đã đóng trước khi kiểm ngân sách Request.
+  `LocalDemoPlacementApi.backdateFirstPlacement` lùi kỳ xếp phòng duy nhất bắt đầu ngày seed về ngày vào làm để tính chi phí lịch sử và hỗ trợ điều chuyển hiệu lực ngày seed.
+  Ngày mới phải từ ngày vào làm đến trước ngày seed. `DemoAccountsApi.backdatePlacement` ghi audit `DEMO_DATASET.PLACEMENT_BACKDATED`.
   `OrganizationLocalSeedFacadeModule` chỉ đồ thị seed nạp (gate `module-graph`, `operational-commands`).
   Với gói `invoice-one-touch` (SPEC §12, D-44): `DemoAccountsApi.readSigningCode(challengeId)` đọc và giải mã mã OTP 6 số từ `email_outbox` bằng `OUTBOX_PAYLOAD_KEY` để seed hoàn tất luồng ký thật qua API mà không gửi thư ra ngoài; và `FinanceApi.recordRates(rows, 'MANUAL')` nạp tỷ giá tham chiếu `MANUAL` cho 10 ngày trước hôm nay (không ghi ngày hôm nay để job VCB ghi được).
 

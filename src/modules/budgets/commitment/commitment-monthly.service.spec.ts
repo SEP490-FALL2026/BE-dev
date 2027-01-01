@@ -62,7 +62,10 @@ function makeMonthlyService(overrides: Record<string, unknown> = {}) {
     run: <T>(fn: (tx: DbTx) => Promise<T>) => fn(TX),
   } as unknown as TransactionRunner;
   const guard = new CommitmentReleaseGuardHook();
-  guard.bind({ canReleaseRemainder: jest.fn().mockResolvedValue(true) });
+  guard.bind({
+    canReleaseRemainder: jest.fn().mockResolvedValue(true),
+    openRequestIdsOf: jest.fn().mockResolvedValue(new Set()),
+  });
   const facts = {
     today: jest.fn().mockResolvedValue('2027-03-10'),
     people: jest.fn().mockResolvedValue(new Map()),

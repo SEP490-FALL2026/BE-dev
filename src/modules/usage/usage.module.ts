@@ -18,6 +18,8 @@ import { AccountOwnershipService } from './account-usage/account-ownership.servi
 import { AiUsageBatchService } from './ai-usage/ai-usage-batch.service';
 import { AiUsageQueryService } from './ai-usage/ai-usage-query.service';
 import { AiUsageRepo } from './ai-usage/ai-usage.repo';
+import { UsageCorrectionController } from './ai-usage/correction/usage-correction.controller';
+import { UsageCorrectionService } from './ai-usage/correction/usage-correction.service';
 import { AllowlistController } from './allowlist/allowlist.controller';
 import { AllowlistFactsService } from './allowlist/allowlist-facts.service';
 import { AllowlistPublishService } from './allowlist/allowlist-publish.service';
@@ -28,6 +30,7 @@ import { IntakeRejectionController } from './intake-gate/intake-rejection.contro
 import { IntakeRejectionQueryService } from './intake-gate/intake-rejection-query.service';
 import { IntakeRejectionRepo } from './intake-gate/intake-rejection.repo';
 import { UsageEvidenceRepo } from './usage-evidence/usage-evidence.repo';
+import { ServingWorkspaceService } from './usage-evidence/serving-workspace.service';
 import { UsageEvidenceService } from './usage-evidence/usage-evidence.service';
 import { IdentityController } from './identity/identity.controller';
 import { IdentityQueryService } from './identity/identity-query.service';
@@ -47,6 +50,7 @@ import { VendorImportRepo } from './vendor-import/vendor-import.repo';
 import { VendorImportService } from './vendor-import/vendor-import.service';
 import { VendorImportMatchService } from './vendor-import/match/vendor-import-match.service';
 import { VendorImportPreviewService } from './vendor-import/preview/vendor-import-preview.service';
+import { ImportWorkspaceService } from './vendor-import/workspace/import-workspace.service';
 import { VendorSourceContractController } from './vendor-source/vendor-source-contract.controller';
 import { VendorSourceController } from './vendor-source/vendor-source.controller';
 import { VendorSourceQueryService } from './vendor-source/vendor-source-query.service';
@@ -109,6 +113,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
   controllers: [
     AllowlistController,
     AiUsageController,
+    UsageCorrectionController,
     ToolStatusController,
     IntakeRejectionController,
     VendorSourceController,
@@ -145,6 +150,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     AccountOwnershipService,
     AiUsageBatchService,
     AiUsageQueryService,
+    UsageCorrectionService,
     ToolStatusRepo,
     ToolStatusSnapshotService,
     ToolStatusQueryService,
@@ -160,6 +166,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     VendorImportQueryService,
     VendorImportMatchService,
     VendorImportPreviewService,
+    ImportWorkspaceService,
     VendorImportConfirmationService,
     VendorImportWriteService,
     VendorImportPeopleService,
@@ -167,6 +174,7 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     UsageImportListeners,
     CollectorUsageListeners,
     UsageEvidenceRepo,
+    ServingWorkspaceService,
     UsageEvidenceService,
     UsageEvidenceApi,
     UsageOutOfProcessApi,

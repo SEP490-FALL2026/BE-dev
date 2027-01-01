@@ -85,20 +85,21 @@ export class SubscriptionLineRepo {
   async pricesOfMonth(lineIds: readonly string[], month: BusinessDate, tx?: DbTx): Promise<Map<string, bigint>> {
     if (lineIds.length === 0) return new Map();
     const db = tx ?? this.prisma;
+    const uniqueIds = [...new Set(lineIds)];
+    const monthStart = monthBoundsOf(month).start;
     const lines = await db.subscriptionLine.findMany({
-      where: { id: { in: [...lineIds] } },
+      where: { id: { in: uniqueIds } },
       select: { id: true, monthlyUnitPriceMinor: true },
     });
-    // shortcut: reads all eligible history, use DISTINCT ON if measured history volume makes this costly.
-    const history = await db.subscriptionLinePrice.findMany({
-      where: { lineId: { in: [...lineIds] }, effectiveMonth: { lte: toDateColumn(monthBoundsOf(month).start) } },
-      orderBy: { effectiveMonth: 'desc' },
-    });
+    const history = await db.$queryRaw<{ line_id: string; monthly_unit_price_minor: bigint }[]>`
+      SELECT DISTINCT ON (line_id) line_id::text AS line_id, monthly_unit_price_minor
+      FROM subscription_line_prices
+      WHERE line_id = ANY(${uniqueIds}::uuid[])
+        AND effective_month <= ${monthStart}::date
+      ORDER BY line_id, effective_month DESC`;
     const prices = new Map(lines.map((line) => [line.id, line.monthlyUnitPriceMinor]));
-    const seen = new Set<string>();
-    for (const price of history) {
-      if (!seen.has(price.lineId)) prices.set(price.lineId, price.monthlyUnitPriceMinor);
-      seen.add(price.lineId);
+    for (const row of history) {
+      prices.set(row.line_id, BigInt(row.monthly_unit_price_minor));
     }
 
     return prices;
@@ -355,26 +356,6 @@ export class SubscriptionLineRepo {
   async findLive(workspaceId: string, planId: string, tx?: DbTx): Promise<SubscriptionLineRecord | null> {
     const row = await (tx ?? this.prisma).subscriptionLine.findFirst({
       where: { workspaceId, planId, closedReason: null },
-    });
-
-    return row ? toRecord(row) : null;
-  }
-
-  /** The line that serves `day` for a plan of a workspace: the one whose last day is not before it, with the ledger of that line. */
-  async findServing(
-    workspaceId: string,
-    planId: string,
-    day: BusinessDate,
-    tx?: DbTx,
-  ): Promise<SubscriptionLineRecord | null> {
-    const row = await (tx ?? this.prisma).subscriptionLine.findFirst({
-      where: {
-        workspaceId,
-        planId,
-        OR: [{ closedOn: null }, { closedOn: { gte: toDateColumn(day) } }],
-        subscription: { startDate: { lte: toDateColumn(day) } },
-      },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
     });
 
     return row ? toRecord(row) : null;

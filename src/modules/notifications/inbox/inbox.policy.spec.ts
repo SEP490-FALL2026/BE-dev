@@ -223,7 +223,6 @@ describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
     ],
     SUBSCRIPTION_RENEWAL_KEPT: ['subscriptionId', 'renewalOn', 'purchasedQuantity', 'seatsNeeded', 'workspaceId'],
     SUBSCRIPTION_RENEWAL_DATA_QUALITY: ['subscriptionId', 'problem'],
-    SUBSCRIPTION_RENEWAL_LATE: ['renewalId', 'subscriptionId', 'baseDate'],
     SUBSCRIPTION_RENEWAL_OUTCOME_RECORDED: [
       'renewalId',
       'subscriptionId',
@@ -236,6 +235,7 @@ describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
       'substitute',
     ],
     SUBSCRIPTION_AUTO_RENEWAL_INCIDENT: [
+      'leftRevokingCount',
       'subscriptionId',
       'baseDate',
       'renewalId',
@@ -246,13 +246,13 @@ describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
     SUBSCRIPTION_EXPIRY_MARKED: ['subscriptionId', 'baseDate', 'endDate', 'responsibleItAdminEmployeeId'],
   } as const;
 
-  it('pins the keys of each of the eight codes (retired notices are gone), so a new key is a decision and not an accident', () => {
+  it('pins the keys of each of the seven codes (retired notices are gone), so a new key is a decision and not an accident', () => {
     for (const [code, keys] of Object.entries(KEYS_BY_CODE))
       expect({ code, keys: [...(PARAM_KEYS_BY_CODE[code as keyof typeof PARAM_KEYS_BY_CODE] ?? [])].sort() }).toEqual({
         code,
         keys: [...keys].sort(),
       });
-    expect(Object.keys(KEYS_BY_CODE)).toHaveLength(8);
+    expect(Object.keys(KEYS_BY_CODE)).toHaveLength(7);
     // The code is out of the table: nothing writes it any more, and a notice already kept under it is still read (its code is text).
     expect(PARAM_KEYS_BY_CODE).not.toHaveProperty('SUBSCRIPTION_BUSINESS_OWNER_LEFT');
   });
@@ -271,8 +271,8 @@ describe('the notices of the renewal of a subscription (a06, EP-11)', () => {
     expect(
       refuseInAppNotification(
         notice({
-          code: 'SUBSCRIPTION_RENEWAL_LATE',
-          params: { renewalId: ID, subscriptionId: ID, baseDate: '2026-11-01', unitPrice: '1000000' },
+          code: 'WORKSPACE_ADMIN_NOT_WORKING',
+          params: { workspaceId: ID, employeeId: REQUEST, workingAdminCount: 1, unitPrice: '1000000' },
         }),
       ),
     ).toEqual({ reason: 'PARAM_KEY_NOT_ALLOWED', key: 'unitPrice' });
@@ -343,9 +343,10 @@ describe('what the table says it may carry (INF-06, FR-3.11)', () => {
   });
 
   it('names a person only by id: no key of any code is a person name or email', () => {
-    for (const keys of Object.values(PARAM_KEYS_BY_CODE)) {
+    for (const [code, keys] of Object.entries(PARAM_KEYS_BY_CODE)) {
       for (const key of keys) {
         if (key === 'departmentName' || key === 'softwareName') continue;
+        if (code === 'USAGE_SOURCE_STALE' && key === 'workspaceName') continue;
         expect(key).not.toMatch(/(?:^|[a-z])(?:Name|Email)$|^fullName$/);
       }
     }
@@ -357,7 +358,7 @@ describe('what the table says it may carry (INF-06, FR-3.11)', () => {
     }
   });
 
-  it('excludes the 17 retired dead notification codes and retains VENDOR_ADMINS_BELOW_MINIMUM and SUBSCRIPTION_RENEWAL_LATE', () => {
+  it('excludes the 20 retired notification codes', () => {
     const codes = new Set<string>(IN_APP_NOTIFICATION_CODES);
     for (const removed of [
       'FINANCE_QUESTION_REMINDER',
@@ -377,10 +378,11 @@ describe('what the table says it may carry (INF-06, FR-3.11)', () => {
       'SUBSCRIPTION_RENEWAL_DECIDED',
       'HANDOVER_CONFIRMATION_DUE',
       'HANDOVER_CONFIRMATION_OVERDUE',
+      'REQUEST_TERM_MONTHS_CLEARED',
+      'SUBSCRIPTION_RENEWAL_LATE',
+      'VENDOR_ADMINS_BELOW_MINIMUM',
     ]) {
       expect(codes.has(removed)).toBe(false);
     }
-    expect(codes.has('VENDOR_ADMINS_BELOW_MINIMUM')).toBe(true);
-    expect(codes.has('SUBSCRIPTION_RENEWAL_LATE')).toBe(true);
   });
 });

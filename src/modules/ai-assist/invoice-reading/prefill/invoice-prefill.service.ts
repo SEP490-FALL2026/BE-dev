@@ -34,6 +34,7 @@ export class InvoicePrefillService {
     textSource: 'PDF_TEXT' | 'OCR' | null,
     target: InvoiceReadingTarget,
     signConflict = false,
+    creditPaper = false,
   ): Promise<InvoicePrefill> {
     const [ctx, targetExists, cardFeeRaw] = await Promise.all([
       this.requests.prefillContext(organizationId, target, result.fields.vendorInvoiceNumber.value),
@@ -62,6 +63,7 @@ export class InvoicePrefillService {
         : null,
       cardFeeBp,
       signConflict,
+      creditPaper,
     });
   }
 

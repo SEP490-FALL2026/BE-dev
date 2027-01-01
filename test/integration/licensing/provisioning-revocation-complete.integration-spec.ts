@@ -39,11 +39,17 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
   });
 
   describe('K2: the member is removed from the workspace (US-07-05 AC-1, AC-2, AC-4)', () => {
-    it('AC-1, AC-2, AC-17: the seat is free only once the account is removed, and nothing about money changes', async () => {
+    it('VD-9 refuses the grant route before and after claim and frees the seat only after removal', async () => {
       const subscriptionId = await h.subscription(3, 'K2');
       await h.seat({ subscriptionId }, code());
       await h.seat({ subscriptionId }, code());
-      const { assignmentId, taskId } = await taken({ subscriptionId });
+      const assignmentId = await h.seat({ subscriptionId }, code());
+      const { taskId } = await h.open(assignmentId, 'MANAGER_NOT_NEEDED');
+      expect(h.codeOf(await h.complete(taskId, { evidence: 'xong' }).expect(409))).toBe(
+        'PROVISIONING_TASK.IS_REVOCATION',
+      );
+      expect(await h.revocationOf(taskId)).toMatchObject({ status: 'QUEUED' });
+      await h.claim(taskId).expect(200);
       const money = await h.untouched();
       expect(await h.freeSeats(subscriptionId)).toBe(0);
 
@@ -130,9 +136,17 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
           'EVIDENCE_FILE_REQUIRED',
         );
       }
-      for (const completion of ['OFF_SYSTEM_REVOKED', 'RENEWAL_CANCELLED']) {
-        expect(h.codeOf(await h.revoked(taskId, { completion, evidence: 'x' }).expect(422))).toBe(
-          'REVOCATION.COMPLETION_NOT_ALLOWED',
+      for (const body of [
+        { completion: 'OFF_SYSTEM_REVOKED' },
+        {
+          completion: 'RENEWAL_CANCELLED',
+          accessState: 'UNTIL_PAID_END',
+          paidThroughOn: h.today(),
+          k1Checklist: k1Checklist('STILL_EMPLOYED'),
+        },
+      ]) {
+        expect(h.codeOf(await h.revoked(taskId, { ...body, evidence: 'x' }).expect(422))).toBe(
+          'PROVISIONING.COMPLETION_ROUTE_MISMATCH',
         );
       }
       expect(
@@ -141,11 +155,11 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
             .revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x', paidThroughOn: '2026-11-30' })
             .expect(422),
         ),
-      ).toBe('REVOCATION.COMPLETION_NOT_ALLOWED');
+      ).toBe('VALIDATION_ERROR');
       await unchanged(assignmentId, taskId);
     });
 
-    it('AC-4: an account the person removed themselves still needs a file and keeps the optional confirmation note', async () => {
+    it('VD-6 / AC-4: stores ALREADY_GONE and ends the seat today, with the confirmation file and note', async () => {
       const subscriptionId = await h.subscription(1, 'K2');
       const { assignmentId, taskId } = await taken({ subscriptionId });
 
@@ -161,11 +175,14 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
         await h.revoked(taskId, { completion: 'ALREADY_GONE', note: ' người dùng tự xóa tài khoản ' }).expect(200),
       );
 
+      const { rows } = await h.ctx.sql.query('SELECT completion FROM provisioning_tasks WHERE id = $1', [taskId]);
+      expect(rows).toEqual([{ completion: 'ALREADY_GONE' }]);
       expect(done).toMatchObject({
         status: 'COMPLETED',
         evidence: null,
         revocation: { completion: 'ALREADY_GONE', completionNote: 'người dùng tự xóa tài khoản' },
       });
+      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: h.today() });
       expect(await h.freeSeats(subscriptionId)).toBe(1);
     });
 
@@ -195,7 +212,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       const money = await h.untouched();
 
       expect(h.codeOf(await h.revoked(taskId, { completion: 'ACCOUNT_REMOVED', evidence: 'x' }).expect(422))).toBe(
-        'REVOCATION.COMPLETION_NOT_ALLOWED',
+        'PROVISIONING.COMPLETION_ROUTE_MISMATCH',
       );
       expect(
         h.codeOf(await h.revoked(taskId, { completion: 'OFF_SYSTEM_REVOKED', evidenceDocumentIds: [] }).expect(422)),
@@ -247,15 +264,12 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       // QĐ-115m: a K1 right has no subscription, so it has no free seats to count (the seat-usage of a K1 subscription of before says null).
       expect(await h.freeSeats(subscriptionId)).toBeNull();
       expect(await heldK1(subscriptionId)).toBe(1);
-      expect(h.codeOf(await h.revoked(taskId, renewal({ paidThroughOn: x() })).expect(422))).toBe(
-        'REVOCATION.ACCESS_STATE_REQUIRED',
-      );
+      expect(h.codeOf(await h.revoked(taskId, renewal({ paidThroughOn: x() })).expect(422))).toBe('VALIDATION_ERROR');
       expect(h.codeOf(await h.revoked(taskId, renewal({ accessState: 'UNTIL_PAID_END' })).expect(422))).toBe(
-        'REVOCATION.PAID_THROUGH_REQUIRED',
+        'VALIDATION_ERROR',
       );
-      // A K1 completion stands on its checklist and the evidence in it: with neither, it is the checklist that is missing (`QĐ-111az`).
       expect(h.codeOf(await h.revoked(taskId, { completion: 'RENEWAL_CANCELLED' }).expect(422))).toBe(
-        'REVOCATION.K1_CHECKLIST_INCOMPLETE',
+        'VALIDATION_ERROR',
       );
       await unchanged(assignmentId, taskId);
     });
@@ -275,18 +289,17 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       await unchanged(assignmentId, taskId);
     });
 
-    it('AC-19: a seat whose access runs on ends at the end of the paid period, terminating until then, and still counts', async () => {
+    it('VD-7 / AC-19 keeps the departed holder’s access until the paid period ends on 31 January', async () => {
       const subscriptionId = await h.subscription(1, 'K1');
       const { assignmentId, taskId } = await taken({ subscriptionId }, 'ABRUPT_DEPARTURE');
       const holder = (await h.assignmentsOf({ planId: await h.planOf(subscriptionId) }))[0].employeeId;
+      const paidThroughOn = `${Number(h.today().slice(0, 4)) + 1}-01-31`;
       // QĐ-115m: a K1 right has no subscription, so it has no free seats to count (the seat-usage of a K1 subscription of before says null).
       expect(await h.freeSeats(subscriptionId)).toBeNull();
       expect(await heldK1(subscriptionId)).toBe(1);
 
       const done = taskOf(
-        await h
-          .revoked(taskId, renewal({ ...leaving(), paidThroughOn: x(), accessState: 'UNTIL_PAID_END' }))
-          .expect(200),
+        await h.revoked(taskId, renewal({ ...leaving(), paidThroughOn, accessState: 'UNTIL_PAID_END' })).expect(200),
       );
 
       expect(done).toMatchObject({
@@ -296,18 +309,18 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
           source: 'ABRUPT_DEPARTURE',
           completion: 'RENEWAL_CANCELLED',
           accessState: 'UNTIL_PAID_END',
-          paidThroughOn: x(),
+          paidThroughOn,
           terminating: true,
-          terminatingUntil: x(),
+          terminatingUntil: paidThroughOn,
         },
       });
-      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: x() });
+      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: paidThroughOn });
       expect(await h.freeSeats(subscriptionId)).toBeNull();
       expect(await heldK1(subscriptionId)).toBe(1);
       const listed = h.dataOf<{ items: RevocationTaskWire[] }>(await h.list({ pageSize: 100 }).expect(200)).items;
       expect(listed.find((item) => item.id === taskId)?.revocation).toMatchObject({
         terminating: true,
-        terminatingUntil: x(),
+        terminatingUntil: paidThroughOn,
       });
       const warning = await h.ctx.app.get(LicensingApi).listTerminatingAccess([holder]);
       expect(warning).toEqual([
@@ -318,7 +331,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
           // QĐ-115m: the right of a K1 plan names no subscription.
           subscriptionId: null,
           taskId,
-          accessUntil: x(),
+          accessUntil: paidThroughOn,
         },
       ]);
 
@@ -329,7 +342,7 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
       expect(h.codeOf(await h.accessCut(taskId, { accessCutOn: h.today(), evidenceDocumentIds: [] }).expect(422))).toBe(
         'EVIDENCE_FILE_REQUIRED',
       );
-      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: x() });
+      expect(await h.assignmentRow(assignmentId)).toMatchObject({ valid_until: paidThroughOn });
     });
 
     it('AC-19: cutting the access earlier brings the end of the seat forward, once', async () => {
@@ -423,7 +436,24 @@ describe('completing a revocation by the kind of grant, over HTTP (integration, 
     });
   });
 
-  it('answers 409 NOT_REVOCATION to the completion and the access cut of the task of a grant, and it is unchanged', async () => {
+  it('returns the revocation route mismatch before requiring evidence files', async () => {
+    const subscriptionId = await h.subscription(2, 'K2');
+    const { assignmentId, taskId } = await taken({ subscriptionId });
+    const result = await request(h.server())
+      .post(`/api/v1/provisioning-tasks/${taskId}/personal-revocation`)
+      .set(h.as(h.it1))
+      .send({
+        accessState: 'UNTIL_PAID_END',
+        paidThroughOn: h.today(),
+        k1Checklist: k1Checklist('STILL_EMPLOYED', 'Removed at the vendor'),
+      })
+      .expect(422);
+
+    expect(h.codeOf(result)).toBe('PROVISIONING.COMPLETION_ROUTE_MISMATCH');
+    await unchanged(assignmentId, taskId);
+  });
+
+  it('VD-9b answers 409 NOT_REVOCATION to the completion and the access cut of the task of a grant, and it is unchanged', async () => {
     const subscriptionId = await h.subscription(2, 'K2');
     const grant = await h.granted(await h.person(code()), await h.planOf(subscriptionId), { subscriptionId });
     await h.claim(grant.id).expect(200);

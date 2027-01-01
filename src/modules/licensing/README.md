@@ -21,8 +21,7 @@ dashboards; gốc `src/app/app.module.ts`.
       `CANCELLED` (`NO_LONGER_APPLIES`, ghế không đổi), riêng tác vụ `IN_PROGRESS` chỉ hủy khi
       `cancelInProgressClaimedBy` đúng người nhận, ngược lại `IT_ADMIN_TO_CLOSE`; gọi lại ⟹ `NOT_FOUND`/`ALREADY_ENDED`.
       Tham số tùy chọn `operator` (thủ tục có kiểm soát): audit ghi `OPERATOR` thay vì tài khoản đứng thế.
-    - `lockGrantOfRequest`, `completedGrantOfRequest`, `cancelGrantOfRequest` — task grant của một request;
-      `recordProvisioningFailure` — ghi lần thử connector lỗi (US-07-04).
+    - `lockGrantOfRequest`, `completedGrantOfRequest`, `cancelGrantOfRequest` — task grant của một request.
     - `listPersonalSeatsOf`, `countPersonalSeatsOf`, `getSeatsHeldInPlans(…, tx?)`, `listTerminatingAccess`,
       `listRevocationsOpenedFor`, `listTransferIdsWithFailedRevocation`, `listRightChainsOf`, `hasPendingGrantTask`, `listLiveRevocationAssignmentIds`, `findAssignmentsByIds`, `liveSuccessorOf` — đọc ghế của người, chuỗi đi tới và tác vụ thu hồi/cấp (gồm nguồn `PLAN_SWITCH`, khóa trước trong `ProvisioningService.complete` `beforeLock`, và chặn đổi gói cùng thuê bao `409 PROVISIONING.SWITCH_SAME_SUBSCRIPTION`); `selfExecutionMode` — đánh dấu tự thực hiện khi acting IT Admin làm tác vụ cho chính mình (cho phép, ghi `selfExecuted` và báo Super Admin một lần); `recordAvoidedCost` — ghi nhận tiết kiệm tránh chi từ kho một lần theo tác vụ cấp; `recordRealisedSaving` — ghi nhận tiết kiệm thực tế gia hạn một lần khi Finance xác nhận hóa đơn đầu kỳ mới (hoặc đóng case sai lệch).
   - `LicensingSeatMonthApi` ([public/licensing-seat-month.api.ts](public/licensing-seat-month.api.ts)) — facade cho `budgets`: `getSeatsOfMonth`, `getSeatsInForceOn` (seat `K2` còn hiệu lực tại ngày `day` cho `runningUncommitted`), `getUnrequestedK1SeatsInForceOn` (quyền `K1` không Request kèm giá tham chiếu tháng VND của gói), `getPriorLineTargets` (mục tiêu dòng đã khóa của kỳ trước ở `subscription_line_targets` cho nhãn `(1)`), `getNextPeriodQuantities`.
@@ -51,11 +50,6 @@ dashboards; gốc `src/app/app.module.ts`.
     hoạt phần mềm gắn thiết bị (`DEVICE_KEY`/`DEVICE_BUNDLED`, gọi bởi `devices` trong transaction đã giữ khóa máy): `open`,
     `openByKey`, `close`, `move`, `closeAllOfDevice`, `find`, `openOfDevice`, `hasKeyActivationHistory`, `page`. Lỗi ở
     `public/licensing-device-activation.errors.ts`.
-  - `LicensingDepartmentToolsApi` ([public/licensing-department-tools.api.ts](public/licensing-department-tools.api.ts)) — danh sách phần mềm của phòng
-    (DS.4, `QĐ-111c`; một facade riêng vì `LicensingApi` đã 8 phụ thuộc): `addDepartmentSoftwareFromCatalogLink(tx, actor, { departmentId, applicationId, planId, note? })` →
-    `{ entryId, added }` cho tick "thêm vào danh sách phòng" của `POST /access-requests/{id}/catalog-link` (SPEC FE IN-1; `requests` gọi trong transaction của nó, ở
-    gói IN-1). Idempotent: chỗ đã có ⟹ `added: false`, không Audit, không làm hỏng transaction của người gọi; ngoài danh mục ⟹ `DepartmentSoftwareNotInCatalogError`,
-    phòng không có ⟹ `ToolsDepartmentNotFoundError` (cả hai ở `licensing.errors.ts`). Không xét lại phạm vi IT Admin: người gọi đã xét trên Request; type ở `licensing-department-tools.api.ts`.
 - `public/licensing.types.ts` — input/output của facade; `public/licensing-*.types.ts` — type theo nhóm việc.
 - `public/licensing.errors.ts` — lỗi nghiệp vụ (`SeatBaselineClosedError`, `RevocationRefusedError`, `Provisioning*`…).
 - `public/licensing.extension-points.ts` — bảy point dưới đây, contract và union sự kiện `RevocationEvent`.
@@ -108,7 +102,7 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   một thuê bao, mỗi khóa `K4` đã cấp là một dòng người giữ (không có route `holders` riêng); mỗi dòng có `plan.logoUrl` và `revocation { taskId, status, claimableNow } | null` =
   tác vụ thu hồi đang mở của quyền đó (`AssignmentRevocationRepo.openOf`: chưa `COMPLETED`/`CLOSED_FAILED`/`CANCELLED`, cùng nghĩa với số ghế đang thu hồi; một câu cho
   cả trang), `claimableNow` = `notBefore` đã tới (`revocationOf`, `assignment.policy.ts`). FE bật "Thu hồi" chỉ khi `revocation` khác null; hoàn tất qua
-  `POST /provisioning-tasks/{id}/revocation-completion` (K4 kèm `keyDisposition`). Con: `renewal/` (US-05-14). Không còn tài khoản dịch vụ (`QĐ-110m`): các dòng
+  các route `personal-revocation`, `seat-revocation`, `key-revocation` và `internal-revocation` dưới `POST /provisioning-tasks/{id}/` (K4 kèm `keyDisposition`). Con: `renewal/` (US-05-14). Không còn tài khoản dịch vụ (`QĐ-110m`): các dòng
   `kind = 'SERVICE'` cũ chỉ còn là lịch sử (hoặc đợi chuyển, xem `…_licensing_service_accounts_converted`).
 - `machine-account/` — cờ _dùng cho tài khoản máy_ trên seat cá nhân của IT Admin (`QĐ-110m`, R-9): `POST /license-assignments/{id}/machine-account`;
   `machine-account.controller.ts`, `MachineAccountService`, `machine-account.policy.ts` (thuần: loại seat, đang mở, người giữ là IT Admin dùng
@@ -149,7 +143,7 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   `awaitingItAdmin` và `actingItAdmins`), chỉ acting IT Admin của phòng người thụ hưởng (hoặc người được chỉ định cho việc chưa xếp
   phòng qua `itAdminsActingForUnplacedWork`, ghi `bySubstitute: true` trong Audit và tự đóng chỉ định khi tác vụ đóng) mới thao tác
   được (403 `PROVISIONING.NOT_IN_CHARGE`); chặn cấp quyền cá nhân cho gói gắn thiết bị (`409 PROVISIONING.PLAN_BOUND_TO_DEVICE`);
-  tự thực hiện không còn bị chặn `ANOTHER_IT_ADMIN_NEEDED` (ghi `selfExecuted: true` và báo Super Admin `IT_ADMIN_SELF_EXECUTED`).
+  tự thực hiện ghi `selfExecuted: true` và báo Super Admin `IT_ADMIN_SELF_EXECUTED`.
   `revocation.service.ts` (mở thu hồi) với `RevocationTaskFactory` ở entry `revocation-open/provisioning-revocation-open.service.ts` (unit cạnh entry),
   `RevocationRecorder`, `revocation-open.policy.ts`; `provisioning.policy.ts`. Con: `tasks/`
   (`provisioning-tasks.controller.ts`; grant: `ProvisioningGrantService` → `ProvisioningGrantPlanner` (xét trước khóa) +
@@ -179,15 +173,14 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   hiện có cùng phạm vi: quyền và quyền sắp hết của Employee (dùng luật của `my-software.policy.ts`), báo lỗi SaaS, ghế phòng ban
   (qua `AssignmentDepartmentRepo`), task cấp/thu hồi và báo lỗi IT Admin phụ trách, key trong kho. `DashboardFactsService`,
   `DashboardFactsRepo`; chỉ trả số, không dòng, giá, key hay định danh.
-- `saas-issue/` — báo lỗi quyền SaaS (BM-11, US-07-10, US-07-11); `saas-issues.controller.ts`; `SaasIssueService`,
-  `SaasIssueHandlingService` (chỉ acting IT Admin của phòng người báo mới chuyển trạng thái/đánh dấu trùng, ngoài ⟹ 403
+- `saas-issue/` — báo lỗi quyền SaaS (BM-11, US-07-10, US-07-11); `saas-issues.controller.ts`; `acting/saas-issue-acting.service.ts` (xác định IT Admin đang phụ trách/làm thay cho `addMessage`, xử lý và người nhận phía IT); `SaasIssueService`,
+  `SaasIssueHandlingService` (chỉ acting IT Admin của phòng người báo mới chuyển trạng thái/đánh dấu trùng/nhắn tin, ngoài ⟹ 403
   `SAAS_ISSUE.NOT_IN_CHARGE`; khi gửi phiếu cho phòng chưa có acting IT Admin, bỏ fallback IT đầu tiên và bỏ 409 `NO_IT_ADMIN` —
   tạo phiếu `NEW` với `assignedItAdmin = null` và gửi `SAAS_ISSUE_AWAITING_ASSIGNEE` tới Super Admin); `saas-issue.job.ts` →
   `saas-issue-sweep.service.ts`. `saas-issue-notifier.service.ts` ghi thông báo trong transaction của thay đổi (đúng một lần cho mỗi
   thay đổi): `SAAS_ISSUE_SUBMITTED` cho IT Admin được giao khi gửi phiếu (không báo nếu chính họ gửi), `SAAS_ISSUE_AWAITING_ASSIGNEE`
   cho Super Admin khi chưa có acting IT Admin; `SAAS_ISSUE_RESPONSE_OVERDUE` cho IT Admin được giao, một lần, khi lượt quét thấy quá
-  hạn phản hồi đầu tiên; `SAAS_ISSUE_STATE_CHANGED` cho bên còn lại — người báo khi IT Admin đổi trạng thái, IT Admin được giao khi
-  người báo trả lời hoặc mở lại, người báo khi lượt quét tự đóng phiếu hết hạn mở lại (`REOPEN_WINDOW_LAPSED`) — không báo người tự
+  hạn phản hồi đầu tiên; `SAAS_ISSUE_STATE_CHANGED` và `SAAS_ISSUE_MESSAGE_ADDED` cho bên còn lại (người báo khi IT Admin thao tác/nhắn; IT đang phụ trách hoặc làm thay — không có thì IT được giao — khi người báo nhắn/trả lời/mở lại); `REOPEN_WINDOW_LAPSED` cho người báo — không báo người tự
   làm. Tham số chỉ gồm id, mã phiếu và từ trạng thái; không có nội dung người báo hay IT Admin viết, trưởng phòng không được báo.
 - Quyền cá nhân của gói `K1`: không còn thuê bao `K1` mới (`subscription_id = null`); quyền `K1` mang `license_assignments.personal_commitment_months` (`1` hoặc `12`) và `billing_anchor_on` (bất biến qua trigger `license_assignments_k1_terms`). Gói `K1` cam kết năm cố định 12 tháng (cấp mới, tiếp tục, kiểm tra hợp đồng ngắn); khi thu hồi thường/điều chuyển, phần đã trả tới `paidThroughOn` không giải phóng (điều chuyển không còn bù trừ hóa đơn `K1` năm, D14-26). Thuê bao `K1` cũ đã đóng (`subscriptions.closed_at`, `closed_reason = K1_WITHOUT_SUBSCRIPTION`); quyền cũ giữ `subscription_id`. `assignment-record.mapper.ts` giữ cột đọc và ánh xạ của `AssignmentRepo`.
 - `subscription-renewal/` — điều chỉnh/gia hạn thuê bao kho `K2` theo kỳ và theo dòng (`EP-11`, `SBF-20`):
@@ -237,9 +230,13 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   Cùng người, cùng định danh trên cùng subscription vi phạm cả hai ràng buộc loại trừ (`…personal_no_overlap`, `…identifier_no_overlap`); DB báo ràng buộc **tạo trước**, nên `personal_no_overlap` phải cũ hơn `identifier_no_overlap` (mã `OVERLAP`, không phải `IDENTIFIER_IN_USE`): drop/add một ràng buộc thì drop/add lại ràng buộc kia sau nó (migration `20261113000600`; test `license-assignment-constraints` ghim thứ tự).
 - Thu hồi chỉ mở qua `openRevocation`, trong transaction của nguồn; ghế được trả khi task hoàn tất; gọi lại cùng nguồn
   và reference không đổi gì.
+- Hoàn tất thu hồi quyền `RENEWAL_CARRY` chưa bắt đầu sẽ hủy các bản ghi tương lai từ mới về cũ và kết thúc quyền còn hiệu lực.
+  Ngày kết thúc thực tế và chuỗi tra tiền được truyền cho `AFTER_WORK` để trả cam kết. Các kỳ và dòng được khóa trước khi khóa quyền.
+- Lượt nhắc tác vụ quá hạn hỏi `DepartureReminderHook` theo trang cho các tác vụ mở từ khuyến nghị G2. Tác vụ gửi `REVOCATION_TASK_OVERDUE`
+  khi hồ sơ chưa đủ điều kiện gửi nhắc.
 - Mốc thu hồi (`BR-MF5-04`): mỗi lý do giữ `due_on`/`not_before` của nơi gọi; tác vụ giữ mốc suy ra từ các lý do còn hiệu
   lực — **lý do không mốc thắng ân hạn** (một lý do không `not_before` ⟹ tác vụ không mốc, R-J08), ngược lại `MIN`.
-  `claim` và `revocation-completion` trước `not_before` ⟹ 409 `PROVISIONING_TASK.NOT_BEFORE` (`details.notBefore`).
+  `claim` và bốn route thu hồi trước `not_before` ⟹ 409 `PROVISIONING_TASK.NOT_BEFORE` (`details.notBefore`).
 - Hoàn tất thu hồi `K1` (`QĐ-111az`, P25): body phải có `k1Checklist { items[{ code, done, doneAt }], evidence? }` của đúng biến thể thẻ nêu
   (`GET /provisioning-tasks/{id}` → `k1Checklist { variant, items[{ code, label, order, doneAt }] }`; server quyết biến thể: có lý do `DEPARTURE`/`ABRUPT_DEPARTURE`
   ⟹ `DEPARTURE`). Thiếu mục/tick/thời điểm/bằng chứng ⟹ 422 `REVOCATION.K1_CHECKLIST_INCOMPLETE`; `doneAt` giảm theo `order` (vd khóa hộp thư trước đăng xuất
@@ -250,7 +247,7 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
   tác vụ cuối có 6 mục và `doneCodes` chứa `MAILBOX_LOCKED` chỉ khi đã tick. Hai tác vụ của một người hoàn tất cùng lúc được xét lần lượt bằng khóa advisory
   theo người (`k1-checklist:<employeeId>`, lấy sau khóa task và khóa ghế): đúng một tác vụ là cuối.
 - Hoàn tất cấp `K1` (`QĐ-111az`, R-19, `US-07-01` AC-7; K1-GR): cùng nhóm `k1-checklist/`, biến thể `GRANT` hai mục `COMPANY_EMAIL_REGISTERED` → `NO_PERSONAL_DEVICE_MFA`
-  (đăng ký bằng email công ty của chính người dùng; không bật MFA bằng thiết bị cá nhân). `POST /provisioning-tasks/{id}/complete` của tác vụ `GRANT` loại `K1` đòi
+  (đăng ký bằng email công ty của chính người dùng; không bật MFA bằng thiết bị cá nhân). `POST /provisioning-tasks/{id}/personal-completion` của tác vụ `GRANT` loại `K1` yêu cầu
   `k1Checklist { items[{ code, done, doneAt }], evidence? }` (bằng chứng trong checklist hoặc `evidence` ngoài): thiếu mục/tick/thời điểm/bằng chứng hoặc không gửi ⟹ 422
   `PROVISIONING.K1_CHECKLIST_INCOMPLETE`, `doneAt` giảm theo `order` ⟹ `K1_CHECKLIST_OUT_OF_ORDER`, mục ngoài biến thể/trùng, hoặc `k1Checklist` cho loại ghế khác
   hay tác vụ `EXTEND` ⟹ `K1_CHECKLIST_NOT_ALLOWED` (hai mã đầu mang `details { variant, codes }`). Cùng hàm xét `judgeChecklist` với thu hồi; ghi vào cột `k1_checklist`

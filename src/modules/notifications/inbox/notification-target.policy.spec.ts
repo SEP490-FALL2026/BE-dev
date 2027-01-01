@@ -225,7 +225,12 @@ describe('notificationTarget', () => {
   });
 
   it('opens the issue report of the three notices about one, the issue list for SAAS_ISSUE_AWAITING_ASSIGNEE, the lists of the operations notices, and nothing for a case outside the process', () => {
-    for (const code of ['SAAS_ISSUE_SUBMITTED', 'SAAS_ISSUE_RESPONSE_OVERDUE', 'SAAS_ISSUE_STATE_CHANGED']) {
+    for (const code of [
+      'SAAS_ISSUE_SUBMITTED',
+      'SAAS_ISSUE_RESPONSE_OVERDUE',
+      'SAAS_ISSUE_STATE_CHANGED',
+      'SAAS_ISSUE_MESSAGE_ADDED',
+    ]) {
       expect(targetOf(code, { type: 'SAAS_ISSUE', id: ID }, { issueId: ID })).toEqual({
         operationId: 'saasIssueGet',
         pathParams: { id: ID },
@@ -268,8 +273,11 @@ describe('notificationTarget', () => {
   });
 
   it('gives a screen without a subject when the catalogue names one', () => {
-    expect(targetOf('STEP_BACKLOG_ALERT', null, { holderEmployeeId: ID })).toEqual({
-      operationId: 'stepCongestionList',
+    const step = { operationId: 'stepCongestionList', pathParams: {} };
+    const noticeParams = { noticeId: ID, versionNumber: 2, requiresReacknowledgement: true };
+    expect(targetOf('STEP_BACKLOG_ALERT', null, { holderEmployeeId: ID })).toEqual(step);
+    expect(targetOf('MONITORING_NOTICE_PUBLISHED', null, noticeParams)).toEqual({
+      operationId: 'myDeviceList',
       pathParams: {},
     });
   });

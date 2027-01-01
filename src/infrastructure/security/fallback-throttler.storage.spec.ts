@@ -69,6 +69,7 @@ describe('Redis rate limit fallback', () => {
     const fallback = new ThrottlerStorageService();
     const cleanup = jest.spyOn(fallback, 'onApplicationShutdown');
     const quit = jest.spyOn(client, 'quit').mockResolvedValue('OK');
+    const disconnect = jest.spyOn(client, 'disconnect');
     const storage = new FallbackThrottlerStorage(primary, fallback, client, {
       warn: jest.fn(),
       error: jest.fn(),
@@ -77,7 +78,7 @@ describe('Redis rate limit fallback', () => {
 
     await storage.onApplicationShutdown();
     expect(cleanup).toHaveBeenCalledTimes(1);
-    expect(quit).toHaveBeenCalledTimes(1);
-    client.disconnect();
+    expect(quit).not.toHaveBeenCalled();
+    expect(disconnect).toHaveBeenCalledTimes(1);
   });
 });

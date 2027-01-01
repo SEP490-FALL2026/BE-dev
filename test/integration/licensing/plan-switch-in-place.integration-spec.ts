@@ -3,7 +3,7 @@ import request from 'supertest';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { LicensingSeatMonthApi } from '../../../src/modules/licensing/public/licensing-seat-month.api';
 import { SeatReleaseService } from '../../../src/modules/requests/grant/seat-release.service';
-import { declareApplication, declarePlan } from '../../support/builders/catalog.builder';
+import { subscriptionFixtureBody, declareApplication, declarePlan } from '../../support/builders/catalog.builder';
 import { insertPendingEvidence } from '../../support/evidence-file';
 import { pretendBusinessToday } from '../../support/pretend-today';
 import { Department, Person, RequestHarness } from '../../support/request-harness';
@@ -176,7 +176,11 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
             ],
           };
     const subId = h.dataOf<{ id: string }>(
-      await request(h.server()).post('/api/v1/subscriptions').set(h.as(h.it1)).send(subBody).expect(201),
+      await request(h.server())
+        .post('/api/v1/subscriptions')
+        .set(h.as(h.it1))
+        .send(subscriptionFixtureBody(subBody))
+        .expect(201),
     ).id;
     const lines = await q<{ id: string; plan_id: string }>(
       `SELECT id, plan_id FROM subscription_lines WHERE subscription_id = $1`,
@@ -276,7 +280,7 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
   async function completeGrant(taskId: string, expectedStatus: number, caller = h.it1) {
     const docId = await evidenceFor('PROVISIONING_EVIDENCE', caller.appUserId);
     return request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/complete`)
+      .post(`/api/v1/provisioning-tasks/${taskId}/seat-completion`)
       .set(h.as(caller))
       .send({ evidence: 'Done', evidenceDocumentIds: [docId] })
       .expect(expectedStatus);
@@ -305,9 +309,9 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
     const docId = await evidenceFor('PROVISIONING_EVIDENCE');
     await request(h.server()).post(`/api/v1/provisioning-tasks/${taskId}/claim`).set(h.as(h.it1)).expect(200);
     await request(h.server())
-      .post(`/api/v1/provisioning-tasks/${taskId}/revocation-completion`)
+      .post(`/api/v1/provisioning-tasks/${taskId}/seat-revocation`)
       .set(h.as(h.it1))
-      .send({ completion: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [docId] })
+      .send({ outcome: 'ACCOUNT_REMOVED', evidence: 'Removed', evidenceDocumentIds: [docId] })
       .expect(200);
   }
 
@@ -630,7 +634,6 @@ describe('in-place plan switch within the same subscription (SPEC-S 2.0)', () =>
         .post('/api/v1/subscriptions')
         .set(h.as(h.it1))
         .send({
-          kind: 'TERM',
           billingCycle: 'MONTHLY',
           commitmentTermMonths: 1,
           workspaceId: wsId,

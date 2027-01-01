@@ -1,5 +1,5 @@
 import { searchKey } from '../../../core/search-key';
-import { STANDARD_FUNCTIONAL_GROUPS, isFixedGroup, systemKeyOfStandardName } from './functional-group-standard.policy';
+import { STANDARD_FUNCTIONAL_GROUPS, isFixedGroup } from './functional-group-standard.policy';
 
 describe('the standard functional groups', () => {
   it('are the seven of the Owner, in the order of the form', () => {
@@ -27,11 +27,5 @@ describe('the standard functional groups', () => {
     expect(isFixedGroup({ systemKey: 'OTHER' })).toBe(true);
     expect(isFixedGroup({ systemKey: 'COMMUNICATION' })).toBe(true);
     expect(isFixedGroup({ systemKey: null })).toBe(false);
-  });
-
-  it('knows the system key of a name by its search key, so an older group called Khác is adopted', () => {
-    expect(systemKeyOfStandardName('  KHAC ')).toBe('OTHER');
-    expect(systemKeyOfStandardName('Liên lạc (email, chat, họp)')).toBe('COMMUNICATION');
-    expect(systemKeyOfStandardName('Design')).toBeNull();
   });
 });

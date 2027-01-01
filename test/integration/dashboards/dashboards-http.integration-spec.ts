@@ -115,7 +115,7 @@ describe('role overviews (integration, real PostgreSQL)', () => {
     const figma = await h.subscription(10, 'K2');
     const notion = await h.subscription(10, 'K2');
     const engTool = await h.subscription(10, 'K2');
-    const office = await h.subscription(10, 'K4');
+    const { lotId: officeLot } = await h.openingLot(10);
     seats.e1Figma = await h.rightOf(e1, 'D-E1', { subscriptionId: figma });
     seats.e1Notion = await h.rightOf(e1, 'D-E1', { subscriptionId: notion }, h.inDays(5));
     seats.e2Tool = await h.rightOf(e2, 'G-E2', { subscriptionId: engTool });
@@ -145,9 +145,9 @@ describe('role overviews (integration, real PostgreSQL)', () => {
 
     // Keys in the vault of the K4 purchase, and a notice of H1 waiting for the Super Admin.
     await request(h.server())
-      .post('/api/v1/license-keys/imports')
+      .post(`/api/v1/license-lots/${officeLot}/keys`)
       .set(h.as(it1))
-      .send({ subscriptionId: office, keys: ['DASH1-AAAAA-BBBBB-CCCCC-11111', 'DASH2-AAAAA-BBBBB-CCCCC-22222'] })
+      .send({ keys: ['DASH1-AAAAA-BBBBB-CCCCC-11111', 'DASH2-AAAAA-BBBBB-CCCCC-22222'] })
       .expect(201);
     await h.sentNotice({ employeeId: e3.employeeId, kind: 'DEPARTURE', proposedOn: h.day(5) }, des.head.account);
     const k5Plan = await h.plan('K5');

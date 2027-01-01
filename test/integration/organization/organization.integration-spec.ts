@@ -21,17 +21,12 @@ import {
   EmployeeNotFoundError,
   OrganizationAlreadyExistsError,
 } from '../../../src/modules/organization/public/organization.errors';
-import { DepartmentUseService } from '../../../src/modules/organization/department/department-use.service';
 import { AnnouncementRepo } from '../../../src/modules/organization/change-announcement/announcement.repo';
 import { OrganizationChangeService } from '../../../src/modules/organization/change-announcement/organization-change.service';
 import { OrganizationApi } from '../../../src/modules/organization/public/organization.api';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import { UnplacedWorkDesignationRepo } from '../../../src/modules/organization/unplaced-work-designation/unplaced-work-designation.repo';
-import {
-  CostCenterUseContributions,
-  DepartmentUseContributions,
-  OrganizationChangeListeners,
-} from '../../../src/modules/organization/public/organization.extension-points';
+import { OrganizationChangeListeners } from '../../../src/modules/organization/public/organization.extension-points';
 import {
   DisposableDatabase,
   dropDisposableDatabase,
@@ -47,6 +42,7 @@ describe('organization foundation (integration)', () => {
   let runner: TransactionRunner;
   let organization: OrganizationApi;
   let organizationReads: OrganizationReadApi;
+  let departments: DepartmentRecordService;
   let sql: Client;
   let organizationId: string;
   let unitCostCenterId: string;
@@ -58,7 +54,7 @@ describe('organization foundation (integration)', () => {
     const config = testConfig({ DATABASE_URL: database.url });
     prisma = new PrismaService(config);
     runner = new TransactionRunner(prisma, config);
-    const departments = new DepartmentRecordService(
+    departments = new DepartmentRecordService(
       new DepartmentRepo(prisma),
       new DepartmentHeadRepo(prisma),
       new DepartmentItCoverageRepo(prisma),
@@ -78,15 +74,7 @@ describe('organization foundation (integration)', () => {
       runner,
     );
     const unplacedWorkDesignations = new UnplacedWorkDesignationRepo(prisma);
-    organization = new OrganizationApi(
-      organizationRepo,
-      departments,
-      employees,
-      costCenters,
-      new DepartmentUseService(new DepartmentUseContributions(), new CostCenterUseContributions()),
-      changes,
-      unplacedWorkDesignations,
-    );
+    organization = new OrganizationApi(organizationRepo, departments, employees, unplacedWorkDesignations);
     organizationReads = new OrganizationReadApi(
       organizationRepo,
       departments,
@@ -109,9 +97,12 @@ describe('organization foundation (integration)', () => {
       // The department first, then the Cost Center created for it (`QĐ-87d(1)`).
       departmentId = (await organization.createDepartment(tx, { organizationId, code: 'P-ENG', name: 'Engineering' }))
         .id;
-      unitCostCenterId = (
-        await organization.createUnitCostCenter(tx, { organizationId, code: 'CC-1', name: 'Eng', departmentId })
-      ).id;
+      const now = new Date();
+      const center = await tx.costCenter.create({
+        data: { organizationId, code: 'CC-1', name: 'Eng', departmentId, kind: 'UNIT', createdAt: now, linkedAt: now },
+        select: { id: true },
+      });
+      unitCostCenterId = center.id;
     });
   }, 60000);
 
@@ -363,14 +354,21 @@ describe('organization foundation (integration)', () => {
     expect((await without()).map((department) => department.code)).toContain('P-BARE');
     expect(await without()).toHaveLength(before.length + 1);
 
-    const unit = await runner.run((tx) =>
-      organization.createUnitCostCenter(tx, {
-        organizationId,
-        code: 'CC-BARE',
-        name: 'Unit for the bare department',
-        departmentId: bare.id,
-      }),
-    );
+    const unit = await runner.run((tx) => {
+      const now = new Date();
+      return tx.costCenter.create({
+        data: {
+          organizationId,
+          code: 'CC-BARE',
+          name: 'Unit for the bare department',
+          departmentId: bare.id,
+          kind: 'UNIT',
+          createdAt: now,
+          linkedAt: now,
+        },
+        select: { id: true },
+      });
+    });
     expect(
       (await sql.query('SELECT kind, status, department_id FROM cost_centers WHERE id = $1', [unit.id])).rows,
     ).toEqual([{ kind: 'UNIT', status: 'ACTIVE', department_id: bare.id }]);
@@ -395,14 +393,20 @@ describe('organization foundation (integration)', () => {
       );
     const newDepartment = async (code: string, name: string) => {
       const department = await runner.run((tx) => organization.createDepartment(tx, { organizationId, code, name }));
-      await runner.run((tx) =>
-        organization.createUnitCostCenter(tx, {
-          organizationId,
-          code: `CC-${code}`,
-          name: `Unit ${code}`,
-          departmentId: department.id,
-        }),
-      );
+      await runner.run(async (tx) => {
+        const now = new Date();
+        await tx.costCenter.create({
+          data: {
+            organizationId,
+            code: `CC-${code}`,
+            name: `Unit ${code}`,
+            departmentId: department.id,
+            kind: 'UNIT',
+            createdAt: now,
+            linkedAt: now,
+          },
+        });
+      });
 
       return department;
     };
@@ -449,8 +453,7 @@ describe('organization foundation (integration)', () => {
           cost_center: 'CC-P-NOHEAD',
         },
       ]);
-      const lock = (code: string) =>
-        runner.run((tx) => organizationReads.lockDepartmentForEntry(tx, organizationId, code));
+      const lock = (code: string) => runner.run((tx) => departments.lockForEntry(tx, organizationId, code));
       await expect(lock('P-NOHEAD')).resolves.toEqual({
         id: created.id,
         code: 'P-NOHEAD',

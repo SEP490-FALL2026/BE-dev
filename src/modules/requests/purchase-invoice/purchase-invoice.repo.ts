@@ -49,6 +49,7 @@ export interface NewPurchaseInvoice {
   seatPurchaseId?: string | null;
   subscriptionLineIds?: readonly string[];
   licenseLotId?: string | null;
+  sellerName?: string | null;
   vendorId: string;
   number: string;
   issuedOn: BusinessDate;
@@ -57,7 +58,7 @@ export interface NewPurchaseInvoice {
   periodIndex: number | null;
   periodCount: number | null;
   quantity: number;
-  unitPriceOriginalMinor: bigint;
+  unitPriceOriginalMinor: bigint | null;
   unitPriceOriginalCurrency: string;
   netMinor: bigint;
   deductibleTaxMinor: bigint;
@@ -257,6 +258,7 @@ export class PurchaseInvoiceRepo {
         seatPurchaseId: input.seatPurchaseId ?? null,
         subscriptionLineIds: input.subscriptionLineIds ? [...input.subscriptionLineIds] : [],
         licenseLotId: input.licenseLotId ?? null,
+        sellerName: input.sellerName ?? null,
         vendorId: input.vendorId,
         number: input.number,
         issuedOn: toDateColumn(input.issuedOn),

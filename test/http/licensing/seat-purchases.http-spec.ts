@@ -7,9 +7,13 @@ import {
   SeatPurchaseLineNotFoundError,
   SeatPurchaseLineNotPurchasableError,
   SeatPurchaseNotInChargeError,
+  SeatPurchaseReplacementNotMatchingError,
   SeatPurchaseStockAvailableError,
 } from '../../../src/modules/catalog/public/seat-ledger.api';
+import { GrantBatchItemError } from '../../../src/modules/licensing/provisioning/provisioning.errors';
+import { ProvisioningBeneficiaryDepartedError } from '../../../src/modules/licensing/public/licensing.errors';
 import { SeatPurchaseRouteService } from '../../../src/modules/licensing/seat-purchase/seat-purchase-route.service';
+import { SeatUpgradeService } from '../../../src/modules/licensing/seat-purchase/upgrade/seat-upgrade.service';
 import { EmployeeNotStartedError } from '../../../src/modules/organization/public/organization.errors';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
@@ -27,10 +31,14 @@ describe('POST /api/v1/subscription-lines/:id/purchases (http contract, W3-18)',
   const empAuth = bearer(principal(['EMPLOYEE']));
 
   const routeSvc = { purchase: jest.fn() };
+  const upgradeSvc = { upgrade: jest.fn() };
 
   beforeAll(async () => {
     app = await createHttpContractApp({
-      overrides: [{ token: SeatPurchaseRouteService, useValue: routeSvc }],
+      overrides: [
+        { token: SeatPurchaseRouteService, useValue: routeSvc },
+        { token: SeatUpgradeService, useValue: upgradeSvc },
+      ],
     });
   });
 
@@ -143,9 +151,39 @@ describe('POST /api/v1/subscription-lines/:id/purchases (http contract, W3-18)',
       .send(validBody)
       .expect(422);
     expect(bodyOf(notPending).error.code).toBe('SEAT_PURCHASE.ITEM_NOT_PENDING');
+
+    routeSvc.purchase.mockRejectedValueOnce(
+      new GrantBatchItemError(
+        { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
+        new ProvisioningBeneficiaryDepartedError(REQ_2),
+      ),
+    );
+    const departed = await request(app.getHttpServer())
+      .post(`/api/v1/subscription-lines/${LINE_ID}/purchases`)
+      .set('Authorization', itAuth)
+      .send(validBody)
+      .expect(409);
+    expect(bodyOf(departed).error).toMatchObject({
+      code: 'PROVISIONING.BENEFICIARY_DEPARTED',
+      details: { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
+    });
+
+    upgradeSvc.upgrade.mockRejectedValueOnce(new SeatPurchaseReplacementNotMatchingError());
+    const mismatch = await request(app.getHttpServer())
+      .post(`/api/v1/subscription-lines/${LINE_ID}/purchases`)
+      .set('Authorization', itAuth)
+      .send({
+        purchasedOn: '2026-11-21',
+        replacesFromLineId: '88888888-8888-4888-8888-888888888888',
+        items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
+      })
+      .expect(422);
+    expect(bodyOf(mismatch).error.code).toBe('SEAT_PURCHASE.REPLACEMENT_NOT_MATCHING');
+    expect(upgradeSvc.upgrade).toHaveBeenCalledTimes(1);
+    expect(routeSvc.purchase).not.toHaveBeenCalledTimes(9);
   });
 
-  it('returns 201 SEAT_PURCHASE.RECORDED with expectedAmount and changes[]', async () => {
+  it('returns 201 SEAT_PURCHASE.RECORDED with expectedAmount, changes[], and tasks[]', async () => {
     routeSvc.purchase.mockResolvedValueOnce({
       id: PUR_ID,
       code: 'MUA-000001',
@@ -167,6 +205,7 @@ describe('POST /api/v1/subscription-lines/:id/purchases (http contract, W3-18)',
           seatPurchaseId: PUR_ID,
         },
       ],
+      tasks: [],
     });
 
     const res = await request(app.getHttpServer())

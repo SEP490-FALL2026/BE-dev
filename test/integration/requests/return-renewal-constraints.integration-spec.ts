@@ -300,7 +300,7 @@ describe('what the database refuses about a return and a renewal (US-05-13, US-0
         )
       ).rows;
       await h.claim(extension.id).expect(200);
-      await h.complete(extension.id, { evidence: 'Extended with the vendor' }).expect(200);
+      await h.completeExtension(extension.id, { evidence: 'Extended with the vendor' }).expect(200);
       const detail = await h.renewalOf(made.requestId);
       expect(detail.successor_assignment_id).not.toBeNull();
       expect(

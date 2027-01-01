@@ -26,30 +26,25 @@ describe('BR-MF1-09: the commitment of a K4 request granted from the key pool (i
 
   /** A K4 purchase of a new plan whose vendor has a tax profile, with `keys` keys in its store. */
   const k4Pool = async (quantity: number, keys: number) => {
-    const subscriptionId = await h.subscription(quantity, 'K4');
-    const planId = await h.planOf(subscriptionId);
+    const { lotId, planId } = await h.openingLot(quantity);
     await h
       .declareTaxProfile((await h.vendorOf(planId)).id, [{ taxType: 'GTGT', ratePercent: '10', deductible: true }])
       .expect(200);
-    if (keys > 0) await importKeys(subscriptionId, keys);
+    if (keys > 0) await importKeys(lotId, keys);
 
-    return { subscriptionId, planId };
+    return { lotId, planId };
   };
-  const importKeys = async (subscriptionId: string, count: number) => {
+  const importKeys = async (lotId: string, count: number) => {
     batch += 1;
     const keys = Array.from({ length: count }, (_, i) => `K4C-${batch}-${String(i + 1).padStart(3, '0')}-ABCDE-12345`);
-    await request(h.server())
-      .post('/api/v1/license-keys/imports')
-      .set(h.as(h.it1))
-      .send({ subscriptionId, keys })
-      .expect(201);
+    await request(h.server()).post(`/api/v1/license-lots/${lotId}/keys`).set(h.as(h.it1)).send({ keys }).expect(201);
   };
-  const freeKey = async (subscriptionId: string): Promise<string> =>
+  const freeKey = async (lotId: string): Promise<string> =>
     (
       await h.ctx.sql.query<{ id: string }>(
-        `SELECT id FROM license_keys WHERE subscription_id = $1 AND status = 'IN_STORE' AND withdrawn_at IS NULL
+        `SELECT id FROM license_keys WHERE license_lot_id = $1 AND status = 'IN_STORE' AND withdrawn_at IS NULL
           ORDER BY imported_at, id LIMIT 1`,
-        [subscriptionId],
+        [lotId],
       )
     ).rows[0].id;
   /** A department with a budget of 100 million, and a request of `amount` for the plan approved for spending. */
@@ -86,13 +81,13 @@ describe('BR-MF1-09: the commitment of a K4 request granted from the key pool (i
   };
 
   it('BR-MF1-09 (QĐ-106d): a K4 key given from the pool releases all that was held for the request, by the system', async () => {
-    const { subscriptionId, planId } = await k4Pool(3, 2);
+    const { lotId, planId } = await k4Pool(3, 2);
     const id = await approved(planId, 25 * M);
     expect(await commitmentOf(id)).toEqual([
       expect.objectContaining({ state: 'HELD', amount_minor: String(25 * M), released_minor: '0' }),
     ]);
 
-    await carriedOut(id, { subscriptionId }, () => freeKey(subscriptionId));
+    await carriedOut(id, { subscriptionId: lotId }, () => freeKey(lotId));
 
     expect(await h.state(id)).toBe('COMPLETED');
     expect(await commitmentOf(id)).toEqual([
@@ -104,13 +99,13 @@ describe('BR-MF1-09: the commitment of a K4 request granted from the key pool (i
   });
 
   it('BR-MF1-09: a K4 grant that bought its key keeps its commitment until the invoice', async () => {
-    const { subscriptionId, planId } = await k4Pool(1, 0);
+    const { lotId, planId } = await k4Pool(1, 0);
     const id = await approved(planId, 25 * M);
 
-    await carriedOut(id, { subscriptionId, purchase: { reason: 'Pool empty' } }, async () => {
-      await importKeys(subscriptionId, 1);
+    await carriedOut(id, { subscriptionId: lotId, purchase: { reason: 'Pool empty' } }, async () => {
+      await importKeys(lotId, 1);
 
-      return freeKey(subscriptionId);
+      return freeKey(lotId);
     });
 
     expect(await h.state(id)).toBe('COMPLETED');

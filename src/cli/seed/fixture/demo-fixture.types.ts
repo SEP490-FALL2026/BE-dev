@@ -49,12 +49,6 @@ export interface DemoPerson {
    * `department` is null (the person is in no department today).
    */
   firstPlacement?: { department: string; effectiveInDays: number };
-  /**
-   * The person's only placement starts this many days before today (Owner 02/12/2026): a person the seed enters today starts today, and a transfer
-   * needs an effective day after that start, so a transfer that takes effect today needs a start yesterday. It is `1` and only `1` (the contract
-   * refuses any other); the people who transfer today and those a live demo may transfer have it (`DemoAccountsApi.backdatePlacement`, `org.placement-history`).
-   */
-  placedDaysAgo?: 1;
 }
 
 /** A line of a people file the Super Admin imports (`SBF-01a`): the department is a code that may be wrong on purpose. */
@@ -158,6 +152,8 @@ export interface DemoSubscription {
    * monthly one runs the calendar year with no payment day, and an annual one has the year of its start.
    */
   renewalInDays?: number;
+  /** For monthly terms, start on the first day of this many months before the seed. */
+  startMonthsAgo?: number;
   /** An annual subscription declares the deadline to cancel this many days from today (otherwise it follows from the renewal and the notice period). */
   noticeDeadlineInDays?: number;
   /** The subscription carries no end, renewal or notice date at all (`NO_ALERT_ANCHOR`, `CONTRACT_DATA_INCOMPLETE`): only a start and the cycle. */

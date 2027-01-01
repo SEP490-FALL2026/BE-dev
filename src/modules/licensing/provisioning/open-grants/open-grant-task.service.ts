@@ -93,10 +93,6 @@ export class OpenGrantTaskService {
     return this.repo.k1AnnualHolderTimeline(requestId, renewedAssignmentId, tx);
   }
 
-  k1AnnualRootsOfRequests(roots: SeatRootsOfRequests, tx?: DbTx): Promise<Map<string, string>> {
-    return this.repo.k1AnnualRootsOfRequests(roots, tx);
-  }
-
   k1AnnualChainDetails(roots: SeatRootsOfRequests, tx?: DbTx): Promise<Map<string, K1AnnualChainDetail>> {
     return this.repo.k1AnnualChainDetails(roots, tx);
   }

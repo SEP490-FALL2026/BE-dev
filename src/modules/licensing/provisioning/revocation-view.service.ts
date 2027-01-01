@@ -15,6 +15,15 @@ import type {
 import { ProvisioningK1Checklist } from './k1-checklist/provisioning-k1-checklist.service';
 import { RevocationReadRepo } from './revocation-read.repo';
 
+function grantChainFacts(grant: Awaited<ReturnType<AssignmentChainRepo['grantOfChain']>>) {
+  return {
+    ...(grant ? { employeeId: grant.employeeId } : {}),
+    grantRequestId: grant?.requestId ?? null,
+    grantedStartDate: grant?.startDate ?? null,
+    grantedEndDate: grant?.endDate ?? null,
+  };
+}
+
 /**
  * What the lists that come after a revocation read through the facade (`g6-offboarding-record`, `g6-transfer-tool-review`): the
  * personal seats of a person, with how each is taken away and the revocation that is under way, and the K1 seats whose access
@@ -29,6 +38,10 @@ export class RevocationViewService {
     private readonly k1Checklists: ProvisioningK1Checklist,
     private readonly chains: AssignmentChainRepo,
   ) {}
+
+  listRevocationsOfReference(tx: DbTx, input: { source: RevocationSource; referenceId: string }) {
+    return this.reads.listRevocationsOfReference(tx, input);
+  }
 
   async personalSeatsOf(employeeId: string, onDate: BusinessDate, tx?: DbTx): Promise<PersonalSeat[]> {
     const rows = await this.reads.personalSeatsOf(employeeId, onDate, tx);
@@ -118,13 +131,19 @@ export class RevocationViewService {
   }
 
   /** How many personal seats of one kind of provisioning a person holds on `onDate` or will without a completed task of revocation. */
-  countPersonalSeatsOfKindWithoutCompletedTask(
+  async countPersonalSeatsOfKindWithoutCompletedTask(
     employeeId: string,
     kind: ProvisioningKind,
     onDate: BusinessDate,
     tx?: DbTx,
   ): Promise<number> {
-    return this.reads.countPersonalSeatsOfKindWithoutCompletedTask(employeeId, kind, onDate, tx);
+    const counts = await this.reads.countPersonalSeatsByPlanWithoutCompletedTask(employeeId, onDate, tx);
+    if (counts.size === 0) return 0;
+    const plans = await this.catalog.getPlanRevocationInfo([...counts.keys()], tx);
+    return plans.reduce(
+      (count, plan) => count + (plan.provisioningType === kind ? (counts.get(plan.planId) ?? 0) : 0),
+      0,
+    );
   }
 
   /** Which of these people have a completed K1 revocation that ticked the lock of the mailbox of a departure, in one statement. */
@@ -154,9 +173,7 @@ export class RevocationViewService {
       const k1Terms = await this.chains.k1TermsOf(tx, assignmentId);
       found.push({
         assignmentId,
-        grantRequestId: grant?.requestId ?? null,
-        grantedStartDate: grant?.startDate ?? null,
-        grantedEndDate: grant?.endDate ?? null,
+        ...grantChainFacts(grant),
         chainAssignmentIds: await this.chains.chainOf(tx, assignmentId),
         k1RootAssignmentId: await this.chains.k1RootOf(tx, assignmentId),
         personalCommitmentMonths: k1Terms?.personalCommitmentMonths ?? null,
@@ -185,6 +202,13 @@ export class RevocationViewService {
 
   liveSuccessorOf(tx: DbTx, assignmentId: string, employeeId: string): Promise<string | null> {
     return this.chains.liveSuccessorOf(tx, assignmentId, employeeId);
+  }
+
+  findSwitchSource(
+    tx: DbTx,
+    assignmentId: string,
+  ): Promise<{ assignmentId: string; planId: string; subscriptionId: string | null } | null> {
+    return this.reads.findSwitchSource(tx, assignmentId);
   }
 
   renewalCarryChainsOf(

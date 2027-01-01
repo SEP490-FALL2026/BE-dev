@@ -293,6 +293,21 @@ function optionalAutoDates(
   };
 }
 
+/** An elapsed explicit end date remains due to the automatic sweep even when the monthly payment grid has advanced. */
+export function sweepAdjustmentOf(period: RenewalPeriodFacts, today: BusinessDate): PeriodAdjustment | null {
+  const { adjustment, autoRenew, renewalDate, endDate } = period;
+  if (
+    autoRenew &&
+    adjustment?.commitment === 'MONTHLY' &&
+    renewalDate === null &&
+    endDate !== null &&
+    endDate < today
+  ) {
+    return { ...adjustment, deadline: endDate, end: endDate };
+  }
+  return adjustment;
+}
+
 export function nextPeriodDatesForAutoRenewal(
   period: Pick<
     RenewalPeriodFacts,

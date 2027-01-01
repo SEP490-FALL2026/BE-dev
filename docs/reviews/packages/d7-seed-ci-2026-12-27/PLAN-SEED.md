@@ -13,7 +13,7 @@ Chặng 1: Task 0 → 2 → 3 → 4 → 4b → 5 → 6, rồi Task 1. Task 1 ch�
 
 ## Ràng buộc chung
 
-- Nhánh `fix/d7-seed` tách từ `origin/dev` (đã có Đợt 6, 01/01/2027); vào `dev` bằng PR riêng. Kiểm trước khi bắt đầu: `git grep -n creditPaper origin/dev -- src` và `git grep -n sellerNameMatches origin/dev -- src` đều có kết quả. Chặng 2 ở nhánh `feat/d7-seed-history`, tách từ `origin/dev` sau khi chặng 1 đã gộp. `ci.yml`, `nightly.yml`, `test/README.md`: gói 7B sửa trước; 7B vào `int/d6` rồi mới sửa.
+- Nhánh `fix/d7-seed` tách từ `origin/dev` (đã có Đợt 6, 01/01/2027); vào `dev` bằng PR riêng. Kiểm trước khi bắt đầu: `git grep -n creditPaper origin/dev -- src` và `git grep -n sellerNameMatches origin/dev -- src` đều có kết quả. Chặng 2 ở nhánh `feat/d7-seed-history`, tách từ `origin/dev` sau khi chặng 1 đã gộp. `ci.yml`, `nightly.yml`, `test/README.md`: gói 7B sửa trước; 7B vào `dev` rồi mới sửa.
 - Chỉ sửa `src/cli/seed/`, `test/`, `.github/workflows/`, `docs/guides/seed.md`, README của seed. Chặng 2 được thêm hai lớp `LocalDemo…Api`, khai trong module `…LocalSeedFacadeModule`, và hai hàm gọi chúng ở `src/modules/installation/public/demo-accounts.api.ts` (chỗ duy nhất mở giao dịch và ghi audit cho lệnh seed), cùng một hàm ở `LocalDemoSigningChallengeApi`, một hàm ở `LocalDemoConfirmationChallengeApi`, và hai dòng ở `src/modules/audit/action-catalog/audit-action-catalog-core.types.ts`; ngoài chỗ đó, cần sửa `src/modules/` ⟹ GAP, dừng.
 - Không ghi ngày cứng của năm vào bộ dữ liệu; chỉ dùng số ngày so với D0.
 - Tệp tối đa 500 dòng, hàm tối đa 60 dòng, không tính dòng trống và chú thích (`eslint.config.mjs`).

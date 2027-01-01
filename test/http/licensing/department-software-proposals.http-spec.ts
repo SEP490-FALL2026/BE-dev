@@ -1,3 +1,4 @@
+import { newApplicationAcceptanceBodySchema } from '../../../src/modules/licensing/department-tools/department-software.dto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
@@ -194,6 +195,22 @@ describe('the proposals to add to the list of software of a department (e2e, no 
         reason: 'Need Miro',
       },
     ],
+    [
+      'softwareName whose normalized searchKey exceeds 200 characters',
+      {
+        kind: 'NEW_APPLICATION',
+        softwareName: '가'.repeat(101),
+        homepageUrl: 'https://miro.com',
+        vendorName: 'Miro',
+        purpose: 'Whiteboarding',
+        expectedUsers: 10,
+        dataClass: 'INTERNAL',
+        needsSso: true,
+        alternativesConsidered: 'None',
+        internalSoftware: false,
+        reason: 'Need Miro',
+      },
+    ],
   ])('turns away NEW_APPLICATION proposal with %s, 422', async (_name, body) => {
     const response = await request(app.getHttpServer())
       .post(PROPOSALS)
@@ -201,6 +218,29 @@ describe('the proposals to add to the list of software of a department (e2e, no 
       .send(body)
       .expect(422);
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('accepts NEW_APPLICATION proposal whose normalized searchKey is exactly 200 characters', async () => {
+    const boundaryBody = {
+      kind: 'NEW_APPLICATION' as const,
+      softwareName: '가'.repeat(100),
+      homepageUrl: 'https://miro.com',
+      vendorName: 'Miro',
+      purpose: 'Whiteboarding',
+      expectedUsers: 10,
+      dataClass: 'INTERNAL' as const,
+      needsSso: true,
+      alternativesConsidered: 'None',
+      internalSoftware: false,
+      reason: 'Need Miro',
+    };
+    expect(DepartmentSoftwareProposalBodyDto.schema.safeParse(boundaryBody).success).toBe(true);
+
+    const response = await request(app.getHttpServer())
+      .post(PROPOSALS)
+      .set(as(['MANAGER']))
+      .send(boundaryBody);
+    expect([401, 403, 422]).not.toContain(response.status);
   });
 });
 
@@ -350,25 +390,39 @@ describe('proposal acceptance body contract (X1)', () => {
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
   });
 
-  it('X1-d: publishes optional NEW_APPLICATION requestBody schema on acceptance in OpenAPI and openapi.json', () => {
+  it('VD-28/X1-d: publishes optional NEW_APPLICATION requestBody schema on acceptance in OpenAPI and openapi.json', () => {
     const assertOperationBody = (doc: {
       paths?: Record<string, { post?: { requestBody?: Record<string, unknown> } }>;
       components?: { schemas?: Record<string, Record<string, unknown>> };
     }) => {
       const requestBody = doc.paths?.['/api/v1/department-software-proposals/{id}/acceptance']?.post?.requestBody;
       expect(requestBody?.required).toBe(false);
-      expect(requestBody?.description).toBe(
-        'Chỉ dùng cho đề xuất `NEW_APPLICATION`; đề xuất `CATALOG` không cần body, mọi body gửi kèm bị bỏ qua.',
-      );
-      const rawSchema = (
-        requestBody?.content as Record<string, { schema?: { $ref?: string } & Record<string, unknown> }> | undefined
-      )?.['application/json']?.schema;
+      expect(requestBody?.description).toContain('422 `VALIDATION_ERROR`');
+      const content = (
+        requestBody?.content as
+          | Record<
+              string,
+              { schema?: { $ref?: string } & Record<string, unknown>; examples?: Record<string, { value: unknown }> }
+            >
+          | undefined
+      )?.['application/json'];
+      const rawSchema = content?.schema;
       const schema = rawSchema?.$ref
         ? doc.components?.schemas?.[rawSchema.$ref.replace('#/components/schemas/', '')]
         : rawSchema;
       expect(schema?.anyOf).toBeUndefined();
       expect(schema?.oneOf).toBeUndefined();
       expect(schema?.required).toEqual(expect.arrayContaining(['applicationId', 'planId', 'review']));
+      expect(Object.keys(content?.examples ?? {}).sort()).toEqual(['CATALOG', 'NEW_APPLICATION']);
+      expect(content?.examples?.CATALOG?.value).toEqual({});
+      const example = content?.examples?.NEW_APPLICATION?.value as
+        { applicationId?: unknown; planId?: unknown } | undefined;
+      expect(newApplicationAcceptanceBodySchema.safeParse(example).success).toBe(true);
+      expect(typeof example?.applicationId).toBe('string');
+      expect(typeof example?.planId).toBe('string');
+      expect(example).toMatchObject({
+        review: { adminConsole: true, sso: true, memberExport: true, controlLevel: 'FULL' },
+      });
     };
 
     assertOperationBody(createOpenApiDocument(app) as unknown as Parameters<typeof assertOperationBody>[0]);

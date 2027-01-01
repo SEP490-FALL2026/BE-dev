@@ -1,5 +1,5 @@
 import type { PrismaService } from '../../../../infrastructure/database/prisma.service';
-import type { LicenseLotApi } from '../../../catalog/public/license-lot.api';
+import type { UnpaidLotsService } from './unpaid-lots.service';
 import { PurchaseInvoiceCoverageRepo } from './purchase-invoice-period-coverage.repo';
 import { PurchaseInvoiceCoverageService } from './purchase-invoice-period-coverage.service';
 
@@ -47,22 +47,18 @@ describe('PurchaseInvoiceCoverageRepo & Service (S2.1)', () => {
     expect(covered).toEqual(new Set(['lot-stock', 'lot-req']));
   });
 
-  it('lotCoverage combines LicenseLotApi lookup and repo coveredLotIds', async () => {
-    const findMany = jest.fn().mockResolvedValue([{ licenseLotId: 'lot-1', linkKind: 'LICENSE_LOT', requestId: null }]);
-    const findLotsByIds = jest.fn().mockResolvedValue(
-      new Map([
-        ['lot-1', { id: 'lot-1', purpose: 'STOCK', requestId: null }],
-        ['lot-2', { id: 'lot-2', purpose: 'STOCK', requestId: null }],
-      ]),
-    );
-    const service = new PurchaseInvoiceCoverageService(makeRepo(findMany), {
-      findLotsByIds,
-    } as unknown as LicenseLotApi);
+  it('forwards lotCoverage and unpaidLots to UnpaidLotsService', async () => {
+    const lotCoverage = jest.fn().mockResolvedValue({ coveredIds: new Set(['lot-1']), lots: new Map() });
+    const unpaidLots = jest.fn().mockResolvedValue([]);
+    const service = new PurchaseInvoiceCoverageService(makeRepo(jest.fn()), {
+      lotCoverage,
+      unpaidLots,
+    } as unknown as UnpaidLotsService);
 
     const result = await service.lotCoverage(['lot-1', 'lot-2', 'lot-missing']);
-
-    expect(result.existingIds).toEqual(new Set(['lot-1', 'lot-2']));
     expect(result.coveredIds).toEqual(new Set(['lot-1']));
+    expect(await service.unpaidLots('2026-12-07')).toEqual([]);
+    expect(unpaidLots).toHaveBeenCalledWith('2026-12-07', undefined);
   });
 
   it('returns empty collections without hitting prisma when input is empty', async () => {

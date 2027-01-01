@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import { SQL_NOT_PENDING_IN_PLACE } from '../assignment/in-place-switch.repo';
+import { SQL_NOT_PENDING_IN_PLACE } from '../seat-history/in-place-switch-pending.policy';
 import type { HeldSeat, SeatsNeededFacts } from './subscription-renewal.types';
 
 interface RawSeat {
@@ -17,6 +17,8 @@ interface RawSeat {
   granted_on: BusinessDate | null;
   live_sources: string[] | null;
   has_open_task: boolean;
+  has_open_revocation: boolean;
+  has_other_open_task: boolean;
 }
 
 /** The task states that are still worked or waiting: a seat with one is not carried until the task ends. */
@@ -48,9 +50,17 @@ export class SubscriptionRenewalSeatRepo {
                 FROM provisioning_tasks t JOIN provisioning_task_reasons r ON r.task_id = t.id
                WHERE t.assignment_id = a.id AND t.kind = 'REVOKE' AND r.withdrawn_at IS NULL
                  AND t.status::text = ANY(${LIVE_REVOCATION_STATES}::text[])) AS live_sources,
-             EXISTS (SELECT 1 FROM provisioning_tasks t
-                      WHERE t.assignment_id = a.id AND t.status::text = ANY(${OPEN_TASK_STATES}::text[])) AS has_open_task
+             work.has_open_task, work.has_open_revocation, work.has_other_open_task
         FROM license_assignments a
+        CROSS JOIN LATERAL (
+          SELECT count(*) > 0 AS has_open_task,
+                 COALESCE(bool_or(t.kind = 'REVOKE' AND EXISTS (
+                   SELECT 1 FROM provisioning_task_reasons r WHERE r.task_id = t.id AND r.withdrawn_at IS NULL
+                 )), false) AS has_open_revocation,
+                 COALESCE(bool_or(t.kind <> 'REVOKE'), false) AS has_other_open_task
+            FROM provisioning_tasks t
+           WHERE t.assignment_id = a.id AND t.status::text = ANY(${OPEN_TASK_STATES}::text[])
+        ) work
        WHERE a.subscription_id = ${subscriptionId}::uuid
          AND a.failed_at IS NULL AND a.cancelled_at IS NULL
          AND (a.valid_until IS NULL OR a.valid_until > ${day}::date)
@@ -68,22 +78,8 @@ export class SubscriptionRenewalSeatRepo {
       grantedOn: row.granted_on,
       liveRevocationSources: row.live_sources ?? [],
       hasOpenTask: row.has_open_task,
+      openTaskKinds: { revoking: row.has_open_revocation, other: row.has_other_open_task },
     }));
-  }
-
-  /** How many seats each subscription holds on `day`, in one read; a subscription with none is absent. */
-  async countHeldOn(subscriptionIds: readonly string[], day: BusinessDate, tx?: DbTx): Promise<Map<string, number>> {
-    if (subscriptionIds.length === 0) return new Map();
-    const rows = await (tx ?? this.prisma).$queryRaw<{ subscription_id: string; held: number }[]>`
-      SELECT a.subscription_id, count(*)::int AS held
-        FROM license_assignments a
-       WHERE a.subscription_id = ANY(${[...subscriptionIds]}::uuid[])
-         AND a.failed_at IS NULL AND a.cancelled_at IS NULL
-         AND ${SQL_NOT_PENDING_IN_PLACE}
-         AND a.valid_from <= ${day}::date AND (a.valid_until IS NULL OR a.valid_until > ${day}::date)
-       GROUP BY a.subscription_id`;
-
-    return new Map(rows.map((row) => [row.subscription_id, row.held]));
   }
 
   /**

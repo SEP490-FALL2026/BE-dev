@@ -49,6 +49,10 @@ export const seatPurchaseBodySchema = z
       description:
         'Optional source subscription line whose seat is replaced in the same transaction (requires items.length === 1).',
     }),
+    reason: z.string().trim().min(1).max(500).optional().meta({
+      description:
+        'Reason for buying while one or more seats of this plan are being revoked (required when opening tasks for waiting requests while revocations are open).',
+    }),
   })
   .refine((body) => !(body.tierStepSeats !== undefined && body.replacesFromLineId !== undefined), {
     message: 'tierStepSeats and replacesFromLineId cannot be provided together.',
@@ -67,6 +71,14 @@ const seatChangeItemSchema = z.strictObject({
   seatPurchaseId: z.uuid().nullable(),
 });
 
+const openedTaskItemSchema = z.strictObject({
+  requestId: z.uuid(),
+  beneficiaryEmployeeId: z.uuid(),
+  taskId: z.uuid(),
+  warnings: z.array(z.enum(['DEPARTMENT_WITHOUT_IT_ADMIN', 'SAME_PLAN_OTHER_WORKSPACE'])),
+  otherWorkspaces: z.array(z.strictObject({ id: z.uuid(), name: z.string() })),
+});
+
 export const seatPurchaseResponseSchema = z.strictObject({
   id: z.uuid(),
   code: z.string(),
@@ -76,6 +88,7 @@ export const seatPurchaseResponseSchema = z.strictObject({
   invoiceDueOn: responseBusinessDate.nullable(),
   expectedAmount: money.nullable(),
   changes: z.array(seatChangeItemSchema).max(SEAT_PURCHASE_ITEMS_MAX),
+  tasks: z.array(openedTaskItemSchema).max(SEAT_PURCHASE_ITEMS_MAX),
 });
 
 export class SeatPurchaseLineParamDto extends createZodDto(seatPurchaseLineParamSchema) {}

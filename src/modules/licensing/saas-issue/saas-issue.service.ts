@@ -1,18 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
-import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { licensingAuditEvent } from '../licensing-audit-event.mapper';
+import { SaasIssueActingService } from './acting/saas-issue-acting.service';
 import { SaasIssueError } from './saas-issue.errors';
 import {
-  assignmentProblem,
-  assigneeOf,
   messageProblem,
   occurredProblem,
   reopenProblem,
+  assignmentProblem,
   type SaasIssueCategory,
   type SaasIssueImpact,
 } from './saas-issue.policy';
@@ -41,7 +39,7 @@ export class SaasIssueService {
   constructor(
     private readonly runner: TransactionRunner,
     private readonly organizationReads: OrganizationReadApi,
-    private readonly identity: IdentityAccessApi,
+    private readonly acting: SaasIssueActingService,
     private readonly calendar: SaasIssueCalendar,
     private readonly issues: SaasIssueRepo,
     private readonly facts: SaasIssueFactsRepo,
@@ -65,13 +63,7 @@ export class SaasIssueService {
         today,
       });
       if (refusal || !facts) throw new SaasIssueError(refusal ?? 'ASSIGNMENT_NOT_YOURS');
-      const { departmentId, assignee } = await resolveDepartmentAssignee(
-        this.organizationReads,
-        this.identity,
-        tx,
-        actor.employeeId,
-        today,
-      );
+      const { departmentId, assignee } = await this.acting.assigneeOf(tx, actor.employeeId, today);
 
       const issue = await this.issues.insert(tx, await this.issues.nextCode(tx, today.slice(0, 4)), {
         organizationId: organization.id,
@@ -119,7 +111,7 @@ export class SaasIssueService {
     planId: string,
     departmentId: string | null,
   ): Promise<void> {
-    const superAdminId = await this.identity.findUsableSuperAdminEmployeeId(tx);
+    const superAdminId = await this.acting.superAdminId(tx);
     if (superAdminId !== null) {
       await this.notifier.awaitingAssignee(tx, issue, planId, departmentId, superAdminId);
     }
@@ -130,10 +122,13 @@ export class SaasIssueService {
    * to being handled, and the event names the IT Admin it is for. Nothing is added to a report that is closed or a duplicate.
    */
   async addMessage(actor: AuthenticatedPrincipal, id: string, body: string): Promise<SaasIssueRecord> {
+    const today = await this.organizationReads.businessToday();
+
     return this.runner.run(async (tx) => {
       const issue = await this.issues.lock(tx, id);
       const role = issue ? authorRoleOf(actor, issue) : null;
       if (!issue || !role) throw new SaasIssueError('NOT_FOUND');
+      const acted = role === 'IT_ADMIN' ? await this.acting.requireActing(tx, actor, issue, today) : null;
       const text = body.trim();
       if (text === '') throw new SaasIssueError('MESSAGE_REQUIRED');
       const closed = messageProblem(issue.state);
@@ -149,8 +144,9 @@ export class SaasIssueService {
         body: text,
         fromState: resumes ? issue.state : null,
         toState: resumes ? 'IN_PROGRESS' : null,
-        onBehalfOfEmployeeId: null,
+        onBehalfOfEmployeeId: acted?.onBehalfOf ?? null,
       });
+      const recipient = role === 'REPORTER' ? await this.acting.itSideOf(tx, issue, today) : issue.reporterEmployeeId;
       await this.audit.record(
         tx,
         licensingAuditEvent(actor, issue.organizationId, 'SAAS_ISSUE.MESSAGE_ADDED', 'SaasIssue', id, null, {
@@ -158,8 +154,8 @@ export class SaasIssueService {
           authorRole: role,
           state: updated.state,
           resumed: resumes,
-          // Who the exchange is for: the IT Admin when the reporter wrote, the reporter when an IT Admin did.
-          notifyEmployeeId: role === 'REPORTER' ? issue.assignedItAdminEmployeeId : issue.reporterEmployeeId,
+          ...(acted?.bySubstitute ? { bySubstitute: true } : {}),
+          notifyEmployeeId: recipient,
         }),
       );
       if (resumes) {
@@ -172,10 +168,12 @@ export class SaasIssueService {
             'SaasIssue',
             id,
             { state: issue.state },
-            { state: 'IN_PROGRESS', trigger: 'REPORTER_REPLY', notifyEmployeeId: issue.assignedItAdminEmployeeId },
+            { state: 'IN_PROGRESS', trigger: 'REPORTER_REPLY', notifyEmployeeId: recipient },
           ),
         );
-        await this.notifier.stateChanged(tx, issue, entry, 'REPORTER_REPLY', actor.employeeId);
+        await this.notifier.stateChanged(tx, issue, entry, 'REPORTER_REPLY', recipient, actor.employeeId);
+      } else {
+        await this.notifier.messageAdded(tx, issue, entry, recipient, actor.employeeId);
       }
 
       return updated;
@@ -205,6 +203,7 @@ export class SaasIssueService {
         toState: 'IN_PROGRESS',
         onBehalfOfEmployeeId: null,
       });
+      const recipient = await this.acting.itSideOf(tx, issue, today);
       await this.audit.record(
         tx,
         licensingAuditEvent(
@@ -218,41 +217,15 @@ export class SaasIssueService {
             state: 'IN_PROGRESS',
             code: issue.code,
             reopenCount: updated.reopenCount,
-            notifyEmployeeId: issue.assignedItAdminEmployeeId,
+            notifyEmployeeId: recipient,
           },
         ),
       );
-      await this.notifier.stateChanged(tx, issue, entry, 'REPORTER_REOPEN', actor.employeeId);
+      await this.notifier.stateChanged(tx, issue, entry, 'REPORTER_REOPEN', recipient, actor.employeeId);
 
       return updated;
     });
   }
-}
-
-/** Resolves the reporter's work department and its acting IT Admin (substitute if appointed, else usable in-charge). */
-export async function resolveDepartmentAssignee(
-  organizationReads: OrganizationReadApi,
-  identity: IdentityAccessApi,
-  tx: DbTx,
-  reporterEmployeeId: string,
-  today: BusinessDate,
-): Promise<{ departmentId: string | null; assignee: { employeeId: string; byFallback: boolean } | null }> {
-  const departmentId =
-    (await organizationReads.workDepartmentsOf([reporterEmployeeId], today, tx)).get(reporterEmployeeId) ?? null;
-  if (departmentId === null) return { departmentId: null, assignee: null };
-
-  const acting = (
-    await organizationReads.itAdminsActingFor(
-      [departmentId],
-      (ids) => identity.findUsableItAdminEmployeeIds(ids, tx),
-      tx,
-    )
-  ).get(departmentId);
-
-  return {
-    departmentId,
-    assignee: acting ? assigneeOf({ inCharge: acting.inCharge, substitute: acting.substitute }) : null,
-  };
 }
 
 /** Who speaks: the reporter on their own report, or an IT Admin; anyone else has no such report. */

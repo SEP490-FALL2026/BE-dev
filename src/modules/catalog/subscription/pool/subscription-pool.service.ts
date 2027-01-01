@@ -10,7 +10,6 @@ import { needsVendorAdmins } from '../../plan/plan-vendor-admins.policy';
 import { SeatBaselinePhaseHook } from '../../public/catalog.extension-points';
 import {
   SubscriptionDuplicatePlanError,
-  SubscriptionPrimaryNotEligibleError,
   SubscriptionResponsibleNotItAdminError,
   SubscriptionStaleError,
   SubscriptionWorkspaceMovedError,
@@ -59,7 +58,6 @@ export interface PoolChangeInput {
   billingCycle?: BillingCycle;
   commitmentTermMonths?: CommitmentTermMonths;
   responsibleItAdminEmployeeId?: string;
-  isPrimaryForPlan?: boolean;
   /** How the seats are counted and the payment day: a write that names them is judged by the members rules. */
   seatCounting?: SeatCounting;
   renewalDate?: string | null;
@@ -72,7 +70,6 @@ export interface PoolChange {
   current: SubscriptionRecord;
   state: SubscriptionState;
   input: PoolChangeInput;
-  actor: AuthenticatedPrincipal;
   organizationId: string;
 }
 
@@ -218,7 +215,6 @@ export class SubscriptionPoolService {
     if (input.workspaceId !== undefined && targetWorkspaceId !== (current.workspace?.id ?? null)) {
       await this.assertNoLiveDuplicate(tx, plan, current.id, targetWorkspaceId);
     }
-    if (input.isPrimaryForPlan) await this.makePrimary(tx, change);
   }
 
   // Changing only the person who answers does not judge a commitment and cycle the write did not touch (F-009).
@@ -267,17 +263,6 @@ export class SubscriptionPoolService {
     await this.releasePrimary(tx, actor, organizationId, previous.id);
 
     return true;
-  }
-
-  /** Only an active subscription that no later period continues prices its plan; the flag of the others of the plan is taken off first. */
-  private async makePrimary(tx: DbTx, change: PoolChange): Promise<void> {
-    const { current, state, actor, organizationId } = change;
-    if (state.status !== 'ACTIVE') throw new SubscriptionPrimaryNotEligibleError('NOT_ACTIVE');
-    if ((await this.subscriptions.successorsOf([current.id], tx)).has(current.id)) {
-      throw new SubscriptionPrimaryNotEligibleError('ALREADY_RENEWED');
-    }
-    const released = await this.subscriptions.clearPrimaryOfPlan(tx, current.planId, current.id);
-    for (const id of released) await this.auditRelease(tx, actor, organizationId, id);
   }
 
   /** The subscription stops pricing its plan because a later period takes the flag over (a renewal): the flag leaves it with an audit record. */

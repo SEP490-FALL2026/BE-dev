@@ -214,7 +214,7 @@ describe('decision checklists (integration, real PostgreSQL)', () => {
       await rejects('TRUNCATE decision_checklists', [], /append-only/);
     });
 
-    it('refuses a decision that goes on with an answer No, a step that is not one of the seven and a line of a budget version', async () => {
+    it('refuses a decision that goes on with an answer No, a step that is not one of the six and a line of a budget version', async () => {
       const { versionId } = await need();
       const insert = (columns: {
         step?: string;

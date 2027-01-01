@@ -200,16 +200,6 @@ export function isLiveSubscription(row: LivenessFacts, today: string): boolean {
   return row.kind === 'PERPETUAL' || row.endDate === null || row.endDate >= today;
 }
 
-/** The live subscriptions by plan, each list in the order given. */
-export function liveIdsByPlan(rows: readonly LivenessFacts[], today: string): Map<string, string[]> {
-  const live = new Map<string, string[]>();
-  for (const row of rows) {
-    if (isLiveSubscription(row, today)) live.set(row.planId, [...(live.get(row.planId) ?? []), row.id]);
-  }
-
-  return live;
-}
-
 const workspacePlanKey = (workspaceId: string | null | undefined, planId: string): string =>
   `${workspaceId ?? ''}:${planId}`;
 
@@ -233,11 +223,6 @@ export function liveWorkspaceSiblingsOf(
   selfId: string | null,
 ) {
   return (live.get(workspacePlanKey(workspaceId, planId)) ?? []).filter((id) => id !== selfId);
-}
-
-/** The other live subscriptions of the plan than `selfId` (a subscription being written has none yet: pass null). */
-export function liveSiblingsOf(live: ReadonlyMap<string, readonly string[]>, planId: string, selfId: string | null) {
-  return (live.get(planId) ?? []).filter((id) => id !== selfId);
 }
 
 /** Only the plans whose seats are one pool (K2 workspaces and K4 keys) have the rule against a second subscription. */

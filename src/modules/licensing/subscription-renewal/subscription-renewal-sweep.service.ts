@@ -13,6 +13,7 @@ import {
 } from './alerts/renewal-adjustment-alerts.policy';
 import { RenewalAlertsService, type AlertKind } from './alerts/renewal-alerts.service';
 import { RenewalDeadlineService } from './deadline/renewal-deadline.service';
+import { sweepAdjustmentOf } from './lines/subscription-renewal-lines.policy';
 import { existingCaseOf } from './record/renewal-record.policy';
 import { RenewalSeatsNeededService } from './seats-needed/renewal-seats-needed.service';
 import { RenewalPartiesService, type RenewalPeople } from './subscription-renewal-parties.service';
@@ -122,7 +123,7 @@ export class SubscriptionRenewalSweepService {
       await this.closeEndingPastRenewal(period, world.today);
       return done;
     }
-    const { adjustment } = period;
+    const adjustment = sweepAdjustmentOf(period, world.today);
     const problems = dataQualityProblemsOf(adjustment);
     const eventRecorded = world.events.has(period.subscriptionId);
     const hasCase =

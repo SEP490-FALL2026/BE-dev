@@ -17,6 +17,8 @@ export interface YearStartCandidate {
   expectedEndDate: BusinessDate | null;
   /** The months of use the request asked for (`QĐ-111i`); null for a right with no end, a purchase, or a request of an older release. */
   termMonths: number | null;
+  termUntilYearEnd?: boolean;
+  beneficiaryEmployeeIds?: readonly string[];
   amountMonths?: number | null;
   renewalPreviousEnd?: BusinessDate | null;
   /** The year the approval worked the amount out for, and what it kept of the year after (`QĐ-111k`): null when it kept nothing. */
@@ -43,6 +45,27 @@ export interface AppliedRenewal {
   previousExpectedEndDate: BusinessDate;
 }
 
+const candidateForKeptSeat = {
+  id: true,
+  type: true,
+  state: true,
+  planId: true,
+  departmentId: true,
+  expectedEndDate: true,
+  termMonths: true,
+  termUntilYearEnd: true,
+  beneficiaries: { select: { employeeId: true }, orderBy: { position: 'asc' } },
+  amountMonths: true,
+  renewal: { select: { previousExpectedEndDate: true } },
+  budgetYear: true,
+  nextYearAmountMinor: true,
+  amountCurrency: true,
+  unitPriceMinor: true,
+  monthlyPriceMinor: true,
+  billingCycle: true,
+  costCenterId: true,
+} satisfies Prisma.AccessRequestSelect;
+
 interface CandidateRow {
   id: string;
   type: YearStartCandidate['type'];
@@ -51,6 +74,8 @@ interface CandidateRow {
   department_id: string;
   expected_end_date: Date | null;
   term_months: number | null;
+  term_until_year_end: boolean;
+  beneficiary_employee_ids: string[];
   amount_months: number | null;
   renewal_previous_end: Date | null;
   budget_year: number | null;
@@ -201,7 +226,9 @@ export class YearStartCommitmentsRepo {
     const after = afterId === null ? Prisma.empty : Prisma.sql`AND r."id" > ${afterId}::uuid`;
     const rows = await tx.$queryRaw<CandidateRow[]>`
       SELECT r."id", r."type"::text AS "type", r."state"::text AS "state", r."plan_id", r."department_id", r."expected_end_date",
-             r."term_months", r."amount_months", r."budget_year", r."next_year_amount_minor", r."amount_currency", r."unit_price_minor",
+             r."term_months", r."term_until_year_end", r."amount_months", r."budget_year", r."next_year_amount_minor", r."amount_currency", r."unit_price_minor",
+             ARRAY(SELECT b."employee_id" FROM "access_request_beneficiaries" b WHERE b."request_id" = r."id"
+                   ORDER BY b."position") AS "beneficiary_employee_ids",
              (SELECT rr."previous_expected_end_date" FROM "access_request_renewals" rr WHERE rr."request_id" = r."id") AS "renewal_previous_end",
              r."monthly_price_minor", r."billing_cycle"::text AS "billing_cycle"
         FROM "access_requests" r
@@ -222,6 +249,8 @@ export class YearStartCommitmentsRepo {
       departmentId: row.department_id,
       expectedEndDate: row.expected_end_date ? fromDateColumn(row.expected_end_date) : null,
       termMonths: row.term_months,
+      termUntilYearEnd: row.term_until_year_end,
+      beneficiaryEmployeeIds: row.beneficiary_employee_ids,
       amountMonths: row.amount_months,
       renewalPreviousEnd: row.renewal_previous_end ? fromDateColumn(row.renewal_previous_end) : null,
       budgetYear: row.budget_year,
@@ -250,24 +279,7 @@ export class YearStartCommitmentsRepo {
         state: { in: [...YEAR_START_REQUEST_STATES] },
         planId: { not: null },
       },
-      select: {
-        id: true,
-        type: true,
-        state: true,
-        planId: true,
-        departmentId: true,
-        expectedEndDate: true,
-        termMonths: true,
-        amountMonths: true,
-        renewal: { select: { previousExpectedEndDate: true } },
-        budgetYear: true,
-        nextYearAmountMinor: true,
-        amountCurrency: true,
-        unitPriceMinor: true,
-        monthlyPriceMinor: true,
-        billingCycle: true,
-        costCenterId: true,
-      },
+      select: candidateForKeptSeat,
     });
 
     return rows.flatMap((row) =>
@@ -282,6 +294,8 @@ export class YearStartCommitmentsRepo {
               departmentId: row.departmentId,
               expectedEndDate: row.expectedEndDate ? fromDateColumn(row.expectedEndDate) : null,
               termMonths: row.termMonths,
+              termUntilYearEnd: row.termUntilYearEnd,
+              beneficiaryEmployeeIds: row.beneficiaries.map((beneficiary) => beneficiary.employeeId),
               amountMonths: row.amountMonths,
               renewalPreviousEnd: row.renewal ? fromDateColumn(row.renewal.previousExpectedEndDate) : null,
               budgetYear: row.budgetYear,

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import { pageOf, type Page } from '../../../core/application/pagination';
 import { businessDateAt, type BusinessDate } from '../../../core/business-date';
 import { addMonths } from '../../../core/fiscal-year';
@@ -13,13 +13,22 @@ import { IdentityAccessApi } from '../../identity-access/public/identity-access.
 import { LicensingOpenGrantsApi } from '../../licensing/public/licensing-open-grants.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { InvoiceTaskRecipientService } from '../invoice-task/invoice-task-recipient.service';
+import type {
+  InvoicePeriodKey,
+  InvoicePeriodKind,
+  InvoicePeriodState,
+  UnpaidInvoicePeriod,
+} from '../invoice-task/invoice-period-source.types';
 import { invoicePeriodKeyOf } from '../invoice-task/invoice-task.policy';
 import { firstOfMonth, labelOfPurchaseInvoice } from './labels/purchase-invoice-labels.policy';
 import {
+  lotInvoiceStateOf,
   PurchaseInvoiceCoverageService,
   type SubscriptionPeriodInvoiceFact,
 } from './period-coverage/purchase-invoice-period-coverage.service';
 import {
+  owedFromOf,
   coveredMonthsOf,
   lastDayOfSeats,
   liveLineIdsOn,
@@ -36,31 +45,15 @@ import { toMissingPeriod } from './purchase-invoice.mapper';
 import { PurchaseInvoiceRepo, type OpenServiceMonths, type TermGrantFacts } from './purchase-invoice.repo';
 import type { MissingInvoicePeriod, MissingInvoiceScope } from './purchase-invoice.types';
 
-export type InvoicePeriodKind = 'SUBSCRIPTION' | 'REQUEST' | 'LICENSE_LOT';
-
-export interface InvoicePeriodKey {
-  kind: InvoicePeriodKind;
-  subjectId: string;
-  paymentDate: BusinessDate;
-}
-
-export type InvoicePeriodState = 'COVERED' | 'UNPAID' | 'NOT_OWED';
-
-export interface UnpaidInvoicePeriod extends InvoicePeriodKey {
-  kind: 'SUBSCRIPTION' | 'REQUEST';
-  planId: string;
-  departmentId: string | null;
-  serviceMonth: BusinessDate;
-  months: number;
-  dueDate: BusinessDate;
-}
+export type { InvoicePeriodKey, InvoicePeriodKind, InvoicePeriodState, UnpaidInvoicePeriod };
 
 /** Line shape returned by `SubscriptionPeriodApi.linesOfSubscriptions`, derived through the public facade. */
 type PeriodLine =
   Awaited<ReturnType<SubscriptionPeriodApi['linesOfSubscriptions']>> extends Map<string, (infer L)[]> ? L : never;
 
 /** Internal rich unpaid row carrying both HD-1 fields and MissingInvoicePeriod display fields (PR-6). */
-interface RichUnpaidPeriod extends Omit<MissingInvoicePeriod, 'dueDate'> {
+interface RichUnpaidPeriod extends Omit<MissingInvoicePeriod, 'dueDate' | 'link'> {
+  link: { kind: 'REQUEST'; requestId: string } | { kind: 'SUBSCRIPTION'; subscriptionId: string };
   months: number;
   nextPaymentDate?: BusinessDate | null;
   billingCycle?: PaymentCycle;
@@ -137,6 +130,9 @@ const toMissingInvoicePeriod = (row: RichUnpaidPeriod & { dueDate: BusinessDate 
  */
 @Injectable()
 export class PurchaseInvoiceMissingPeriodsQueryService {
+  @Inject(InvoiceTaskRecipientService)
+  private readonly lotRecipients!: InvoiceTaskRecipientService;
+
   constructor(
     private readonly invoices: PurchaseInvoiceRepo,
     private readonly coverage: PurchaseInvoiceCoverageService,
@@ -224,11 +220,31 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
   private async missing(scope: MissingInvoiceScope): Promise<MissingInvoicePeriod[]> {
     const { today, periods } = await this.collectUnpaid(scope);
     if (today === null) return [];
+    const overdueLots = await this.overdueLotsOf(scope, today);
 
-    return periods
-      .filter((row) => today > row.dueDate)
-      .map(toMissingInvoicePeriod)
-      .sort(byDueDay);
+    return [...periods.filter((row) => today > row.dueDate).map(toMissingInvoicePeriod), ...overdueLots].sort(byDueDay);
+  }
+
+  private async overdueLotsOf(scope: MissingInvoiceScope, today: BusinessDate): Promise<MissingInvoicePeriod[]> {
+    const overdue = (await this.coverage.unpaidLots(today)).filter((lot) => today > lot.dueOn);
+    if (overdue.length === 0) return [];
+    let visible = overdue;
+    if (scope.kind === 'DEPARTMENTS') {
+      const recipients = await this.lotRecipients.recipientsOfLots(overdue.map((lot) => lot.lotId));
+      visible = overdue.filter((lot) => recipients.get(lot.lotId) === scope.responsibleItAdminEmployeeId);
+    }
+
+    return visible.map((lot) => ({
+      link: { kind: 'LICENSE_LOT', licenseLotId: lot.lotId },
+      planId: lot.planId,
+      departmentId: null,
+      label: 'NEW_PURCHASE',
+      periodIndex: null,
+      periodCount: null,
+      serviceMonth: firstOfMonth(lot.purchasedOn),
+      paymentDate: lot.purchasedOn,
+      dueDate: lot.dueOn,
+    }));
   }
 
   private async collectUnpaid(
@@ -375,13 +391,9 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     tx?: DbTx,
   ): Promise<void> {
     const lotIds = [...new Set(keys.map((k) => k.subjectId))];
-    const { existingIds, coveredIds } = await this.coverage.lotCoverage(lotIds, tx);
+    const { coveredIds, lots } = await this.coverage.lotCoverage(lotIds, tx);
     for (const key of keys) {
-      const mapKey = invoicePeriodKeyOf(key);
-      states.set(
-        mapKey,
-        !existingIds.has(key.subjectId) ? 'NOT_OWED' : coveredIds.has(key.subjectId) ? 'COVERED' : 'UNPAID',
-      );
+      states.set(invoicePeriodKeyOf(key), lotInvoiceStateOf(lots.get(key.subjectId), coveredIds.has(key.subjectId)));
     }
   }
 
@@ -468,7 +480,7 @@ export class PurchaseInvoiceMissingPeriodsQueryService {
     knownOn: BusinessDate,
     today: BusinessDate,
   ): RichUnpaidPeriod[] {
-    return subscriptionPaymentPeriods({ ...schedule, notBefore: knownOn, until: today })
+    return subscriptionPaymentPeriods({ ...schedule, notBefore: owedFromOf(schedule, knownOn), until: today })
       .filter(
         (period) =>
           !periodCoverage({
@@ -533,7 +545,11 @@ const isInvoiced = (period: PaymentPeriod, invoiced: ReadonlySet<string>): boole
   coveredMonthsOf(period).some((month) => invoiced.has(month));
 
 const linkIdOf = (row: MissingInvoicePeriod): string =>
-  row.link.kind === 'REQUEST' ? row.link.requestId : row.link.subscriptionId;
+  row.link.kind === 'REQUEST'
+    ? row.link.requestId
+    : row.link.kind === 'SUBSCRIPTION'
+      ? row.link.subscriptionId
+      : row.link.licenseLotId;
 
 /** The oldest due day first, then the link and the month: no two periods share all three. */
 const byDueDay = (a: MissingInvoicePeriod, b: MissingInvoicePeriod): number =>

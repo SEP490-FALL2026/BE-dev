@@ -5,6 +5,7 @@ import type { TaskWorkContext, TaskWrite } from '../provisioning-task-frame.serv
 import { ProvisioningEvidenceFileInvalidError, ProvisioningNotInChargeError } from '../provisioning.errors';
 import { RevocationAftermath } from './revocation-aftermath.service';
 import { RevocationCompletionService } from './revocation-completion.service';
+import { RevocationEndingService } from './revocation-ending.service';
 
 const ACTOR: AuthenticatedPrincipal = {
   subject: 'app-it',
@@ -30,7 +31,11 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
     );
 
     await expect(
-      service.complete(ACTOR, 'task-1', { completion: 'ACCOUNT_REMOVED', evidence: 'done' }),
+      service.complete(ACTOR, 'task-1', {
+        expected: 'seat-revocation',
+        completion: 'ACCOUNT_REMOVED',
+        evidence: 'done',
+      }),
     ).rejects.toBeInstanceOf(ProvisioningNotInChargeError);
 
     await expect(
@@ -52,7 +57,12 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
     const lockAssignment = jest.fn().mockImplementation(() => {
       order.push('assignment');
 
-      return Promise.resolve({ id: 'asg-1', subscriptionId: 'sub-slack', effectiveFrom: '2026-11-01' });
+      return Promise.resolve({
+        id: 'asg-1',
+        subscriptionId: 'sub-slack',
+        effectiveFrom: '2026-11-01',
+        validUntil: null,
+      });
     });
     const seatLedger = {
       findLineWithPeriodByPlan: jest.fn().mockResolvedValue({
@@ -78,6 +88,16 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
       { grantOfChain: () => Promise.resolve(null), chainOf: () => Promise.resolve([]) } as never,
       { listOf: () => Promise.resolve([]) } as never,
     );
+    const ending = new RevocationEndingService(
+      {} as never,
+      { renewalChainBackOf: () => Promise.resolve([]), chainOf: () => Promise.resolve([]) } as never,
+      {} as never,
+      { lock: lockAssignment, end: jest.fn() } as never,
+      seatLedger,
+      {} as never,
+      {} as never,
+      {} as never,
+    );
     const service = new RevocationCompletionService(
       { markRevocationCompleted: jest.fn() } as never,
       {
@@ -97,10 +117,7 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
         ),
       } as never,
       { views: jest.fn().mockResolvedValue([{ id: 'task-1' }]) } as never,
-      {
-        lock: lockAssignment,
-        end: jest.fn(),
-      } as never,
+      ending,
       { businessToday: jest.fn().mockResolvedValue('2026-11-10') } as never,
       { emit: jest.fn() } as never,
       aftermath,
@@ -109,7 +126,11 @@ describe('RevocationCompletionService (delegates acting IT Admin check via Provi
       } as never,
     );
 
-    await service.complete(ACTOR, 'task-1', { completion: 'ACCOUNT_REMOVED', evidence: 'done' });
+    await service.complete(ACTOR, 'task-1', {
+      expected: 'seat-revocation',
+      completion: 'ACCOUNT_REMOVED',
+      evidence: 'done',
+    });
 
     expect(lockPeriodsAndLines).toHaveBeenCalledWith(tx, ['sub-slack'], ['line-slack']);
     expect(order).toEqual(['lines', 'assignment']);
@@ -123,14 +144,18 @@ function evidenceCompletion(notBefore: string | null = null) {
   let written: TaskWrite;
   const tasks = { markRevocationCompleted: jest.fn(), markAccessCut: jest.fn() };
   const ending = {
-    lock: jest.fn().mockResolvedValue({ id: 'asg', effectiveFrom: '2026-11-01', validUntil: '2026-12-31' }),
-    end: jest.fn(),
+    lockForCompletion: jest.fn().mockResolvedValue({
+      assignment: { id: 'asg', effectiveFrom: '2026-11-01' },
+      plan: { kind: 'PLAIN' },
+      moneyChain: ['asg'],
+    }),
+    lockForAccessCut: jest.fn().mockResolvedValue({ id: 'asg', effectiveFrom: '2026-11-01', validUntil: '2026-12-31' }),
+    end: jest.fn().mockResolvedValue({ endedOn: '2026-11-28' }),
     shorten: jest.fn(),
   };
   const aftermath = {
     planOf: jest.fn().mockResolvedValue({ provisioningType: 'K2' }),
     completedOf: jest.fn().mockResolvedValue({}),
-    lockLine: jest.fn(),
     keepChecklist: jest.fn().mockResolvedValue(null),
     follow: jest.fn().mockResolvedValue({ licenseKeyId: null }),
   };
@@ -174,7 +199,7 @@ describe('revocation completion evidence files', () => {
     const h = evidenceCompletion('2026-12-01');
     h.attach.mockRejectedValue(new EvidenceFileRequiredError('evidenceDocumentIds', 'PROVISIONING_EVIDENCE', 3));
     await expect(
-      h.service.complete(ACTOR, 'task', { completion: 'ACCOUNT_REMOVED', evidence: '' }),
+      h.service.complete(ACTOR, 'task', { expected: 'seat-revocation', completion: 'ACCOUNT_REMOVED', evidence: '' }),
     ).rejects.toMatchObject({
       name: 'ProvisioningTaskNotBeforeError',
     });
@@ -189,6 +214,7 @@ describe('revocation completion evidence files', () => {
       h.attach.mockResolvedValue(['a', 'b']);
       if (route === 'complete')
         await h.service.complete(ACTOR, 'task', {
+          expected: 'seat-revocation',
           completion: 'ACCOUNT_REMOVED',
           evidence: 'done',
           evidenceDocumentIds: ['b', 'a'],
@@ -210,9 +236,8 @@ describe('revocation completion evidence files', () => {
         new Date('2026-11-28T00:00:00Z'),
         { required: true },
       );
-      expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.ending.lock.mock.invocationCallOrder[0]);
-      if (route === 'complete')
-        expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(h.aftermath.lockLine.mock.invocationCallOrder[0]);
+      const lock = route === 'complete' ? h.ending.lockForCompletion : h.ending.lockForAccessCut;
+      expect(h.attach.mock.invocationCallOrder[0]).toBeLessThan(lock.mock.invocationCallOrder[0]);
     },
   );
   it.each(['complete', 'cut'] as const)('does not lock or write when attachment refuses on %s', async (route) => {
@@ -221,6 +246,7 @@ describe('revocation completion evidence files', () => {
     const operation =
       route === 'complete'
         ? h.service.complete(ACTOR, 'task', {
+            expected: 'seat-revocation',
             completion: 'ACCOUNT_REMOVED',
             evidence: 'done',
             evidenceDocumentIds: ['bad'],
@@ -234,7 +260,8 @@ describe('revocation completion evidence files', () => {
       name: 'ProvisioningEvidenceFileInvalidError',
       problem: 'NOT_FOUND',
     });
-    expect(h.ending.lock).not.toHaveBeenCalled();
+    expect(h.ending.lockForCompletion).not.toHaveBeenCalled();
+    expect(h.ending.lockForAccessCut).not.toHaveBeenCalled();
     expect(h.tasks.markRevocationCompleted).not.toHaveBeenCalled();
     expect(h.tasks.markAccessCut).not.toHaveBeenCalled();
   });
@@ -251,7 +278,11 @@ describe('revocation completion evidence files', () => {
       );
       const operation =
         route === 'complete'
-          ? h.service.complete(ACTOR, 'task', { completion: 'ACCOUNT_REMOVED', evidence: 'done' })
+          ? h.service.complete(ACTOR, 'task', {
+              expected: 'seat-revocation',
+              completion: 'ACCOUNT_REMOVED',
+              evidence: 'done',
+            })
           : h.service.recordAccessCut(ACTOR, 'task', { accessCutOn: '2026-11-28', evidence: 'cut' });
       await expect(operation).rejects.toMatchObject({ code: 'EVIDENCE_FILE_REQUIRED' });
       expect(h.after()).toBeUndefined();
@@ -261,6 +292,7 @@ describe('revocation completion evidence files', () => {
     const h = evidenceCompletion();
     h.attach.mockResolvedValue(['a']);
     await h.service.complete(ACTOR, 'task', {
+      expected: 'seat-revocation',
       completion: 'ALREADY_GONE',
       evidence: '',
       note: 'confirmed gone',

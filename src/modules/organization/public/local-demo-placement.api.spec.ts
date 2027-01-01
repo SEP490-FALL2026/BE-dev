@@ -3,33 +3,37 @@ import type { EmployeePlacementStartRepo } from '../employee/first-placement-cor
 import type { EmployeeRecordService } from '../employee/employee-record.service';
 import { LocalDemoPlacementApi } from './local-demo-placement.api';
 
-/** One person of the demo dataset, one step back: the contract moves nothing that is not the only placement of the person starting today. */
 describe('LocalDemoPlacementApi.backdateFirstPlacement', () => {
   const tx = {} as DbTx;
-  const input = { employeeId: 'emp-1', today: '2026-12-02', days: 1 };
+  const input = { employeeId: 'emp-1', today: '2026-12-02', startsOn: '2026-04-05' };
   const placement = (validFrom: string, id = 'pl-1') => ({ id, departmentId: 'dep-1', validFrom });
   const build = (placements: ReturnType<typeof placement>[], changed = true) => {
     const backdate = jest.fn().mockResolvedValue(changed);
-    const repo = { placementsOf: () => Promise.resolve(placements) } as unknown as EmployeeRecordService;
+    const repo = {
+      lock: jest.fn().mockResolvedValue(undefined),
+      placementsOf: () => Promise.resolve(placements),
+      find: () => Promise.resolve({ hireDate: '2026-04-05' }),
+    } as unknown as EmployeeRecordService;
     const starts = { backdate } as unknown as EmployeePlacementStartRepo;
 
     return { contract: new LocalDemoPlacementApi(repo, starts), backdate };
   };
 
-  it('moves the start of the only placement from today to the day before and says what it moved', async () => {
+  it('moves the only placement from the seed day to the hire date', async () => {
     const { contract, backdate } = build([placement('2026-12-02')]);
 
     await expect(contract.backdateFirstPlacement(tx, input)).resolves.toEqual({
       placementId: 'pl-1',
       previous: '2026-12-02',
-      current: '2026-12-01',
+      current: '2026-04-05',
     });
-    expect(backdate).toHaveBeenCalledWith(tx, 'pl-1', '2026-12-02', '2026-12-01');
+    expect(backdate).toHaveBeenCalledWith(tx, 'pl-1', '2026-12-02', '2026-04-05');
   });
 
   it.each([
-    ['two days', { days: 2 }, [placement('2026-12-02')], 'DAYS_NOT_ONE'],
-    ['no day', { days: 0 }, [placement('2026-12-02')], 'DAYS_NOT_ONE'],
+    ['before hiring', { startsOn: '2026-04-04' }, [placement('2026-12-02')], 'START_BEFORE_HIRE_DATE'],
+    ['the seed day', { startsOn: '2026-12-02' }, [placement('2026-12-02')], 'START_NOT_BEFORE_TODAY'],
+    ['a future day', { startsOn: '2026-12-03' }, [placement('2026-12-02')], 'START_NOT_BEFORE_TODAY'],
     [
       'a person with two placements (already transferred)',
       {},

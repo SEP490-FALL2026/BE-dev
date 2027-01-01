@@ -110,15 +110,4 @@ export class SeatReleaseRepo {
 
     return byRequest;
   }
-
-  /** Cost center ids of requests (`access_requests.cost_center_id`), keyed by request id. */
-  async requestCostCenters(tx: DbTx, requestIds: readonly string[]): Promise<Map<string, string | null>> {
-    if (requestIds.length === 0) return new Map();
-    const rows = await tx.accessRequest.findMany({
-      where: { id: { in: [...new Set(requestIds)] } },
-      select: { id: true, costCenterId: true },
-    });
-
-    return new Map(rows.map((row) => [row.id, row.costCenterId]));
-  }
 }

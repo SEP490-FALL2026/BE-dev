@@ -397,7 +397,7 @@ describe('emergency seat renewal people locks', () => {
 
   it.each([
     ['a', 'K1', 'REVOKING'],
-    ['b', 'K2', 'REVOKING'],
+    ['b', 'K2', 'ENDED'],
     ['c', 'K1', 'ENDED'],
   ] as const)('VD-47(%s) reads a completed revocation in the transfer snapshot', async (part, kind, state) => {
     const { fixture, person, original, destination } = await transferWithTwoRights(part, kind);
@@ -439,6 +439,20 @@ describe('emergency seat renewal people locks', () => {
       })
       .expect(200);
     if (part === 'c') pretendBusinessToday(h.ctx.app, addDays(paidThroughOn, 1));
+    if (part === 'b') {
+      const { rows } = await h.ctx.sql.query(
+        `SELECT a.valid_until::text AS carried_until, a.cancelled_at IS NOT NULL AS carry_cancelled,
+                original.valid_until::text AS original_until, t.status::text AS task_status
+           FROM provisioning_tasks t
+           JOIN license_assignments a ON a.id = t.assignment_id
+           JOIN license_assignments original ON original.id = a.predecessor_id
+          WHERE t.id = $1`,
+        [taskId],
+      );
+      expect(rows).toEqual([
+        { carried_until: NEXT_START, carry_cancelled: true, original_until: sweepDay, task_status: 'COMPLETED' },
+      ]);
+    }
 
     const right = {
       assignmentId: original.id,

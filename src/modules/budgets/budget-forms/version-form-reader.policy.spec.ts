@@ -70,4 +70,24 @@ describe('readVersionForm (BM-12)', () => {
     sheet.getCell('C12').value = null;
     expect(readVersionForm(workbook, 'ENG')).toMatchObject({ kind: 'UNREADABLE', problem: { kind: 'NO_TOTAL_ROW' } });
   });
+
+  it.each([
+    [20, 'READ'],
+    [21, 'UNREADABLE'],
+  ])('looks for the BM-12 header through row 20 (row %i)', (headerRow, kind) => {
+    const { workbook, sheet } = workbookWithLines();
+    sheet.spliceRows(8, 0, ...Array.from({ length: headerRow - 8 }, () => []));
+    expect(readVersionForm(workbook, 'ENG')).toMatchObject(
+      kind === 'READ' ? { kind } : { kind, problem: { kind: 'NOT_A_FORM' } },
+    );
+  });
+
+  it.each([
+    [1, 'NOT_A_FORM'],
+    [2, 'MISSING_COLUMN'],
+  ])('requires at least two recognized labels to locate a partial BM-12 header (%i)', (labels, kind) => {
+    const { workbook, sheet } = workbookWithLines();
+    sheet.getRow(8).values = layout.columns.slice(0, labels);
+    expect(readVersionForm(workbook, 'ENG')).toMatchObject({ kind: 'UNREADABLE', problem: { kind } });
+  });
 });

@@ -21,7 +21,7 @@ const ERRORS = [
   GUARDED_SERVICE_UNAVAILABLE_RESPONSE,
   {
     status: HttpStatus.FORBIDDEN,
-    description: 'Only IT Admin or Super Admin may read these files.',
+    description: 'Only IT Admin, Finance, or Super Admin may read these files.',
     examples: [FORBIDDEN_EXAMPLE],
   },
   {
@@ -42,7 +42,7 @@ export class EvidenceFilesController {
   constructor(private readonly files: EvidenceFileQueryService) {}
 
   @Get()
-  @RequireRoles('IT_ADMIN', 'SUPER_ADMIN')
+  @RequireRoles('IT_ADMIN', 'FINANCE', 'SUPER_ADMIN')
   @ApiOperation({ operationId: 'evidenceFileList', summary: 'List attached evidence files for an owner' })
   @ApiSuccessResponse(EvidenceFilePageResponseDto, {
     message: 'EVIDENCE_FILE.LISTED',
@@ -65,7 +65,7 @@ export class EvidenceFilesController {
   @Post(':fileId/links')
   @HttpCode(HttpStatus.OK)
   @Header('Cache-Control', 'no-store')
-  @RequireRoles('IT_ADMIN', 'SUPER_ADMIN')
+  @RequireRoles('IT_ADMIN', 'FINANCE', 'SUPER_ADMIN')
   @ApiOperation({ operationId: 'evidenceFileLink', summary: 'Issue a link to an attached evidence file' })
   @ApiSuccessResponse(DocumentLinkResponseDto, {
     message: 'EVIDENCE_FILE.LINK_ISSUED',

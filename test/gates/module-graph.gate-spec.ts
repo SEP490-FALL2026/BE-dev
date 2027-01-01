@@ -68,6 +68,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'AuditModule: AuditApi',
   // G5 (ADR-0016): the budgets facade the check of a request reads the figures through, and registers its listener with.
   'BudgetsModule: BudgetsApi',
+  'BudgetsModule: BudgetsDashboardApi',
   // The worker prices and checks conversions through read-only contracts, without mounting the HTTP contexts.
   'BudgetsReadFacadeModule: BudgetsReadApi',
   'CatalogPricingFacadeModule: CatalogPricingApi',
@@ -90,6 +91,8 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'BudgetsModule: PurchaseInvoiceFactsHook',
   // G4 (ADR-0013): the catalog facade licensing reads the seat targets (subscription or internal plan) through.
   'CatalogModule: CatalogApi',
+  // I1 and I2 read the workspaces of seat subscriptions through this public API.
+  'CatalogModule: WorkspaceApi',
   // B2D-01 (`US-04-13` AC-15): the usage module reads which applications rest on a contract through this facade, to show their sources at the contract.
   'CatalogModule: CatalogContractApi',
   // X-IT.2: what an IT Admin answers for in the catalog (subscriptions and applications), counted and handed over by the hand-over of personnel.
@@ -119,6 +122,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'FinanceModule: FinanceApi',
   'IdentityAccessFacadeModule: IdentityAccessApi',
   'IdentityAccessHousekeepingFacadeModule: AuthHousekeepingApi',
+  'IdentityAccessProfileFacadeModule: IdentityAccessProfileApi',
   // D-S21 (qd93-remove-fallback-substitute-approvers): who can never ask for or be given access through a Request, one facade for every route that makes one.
   'IdentityAccessFacadeModule: RequestPartyEligibilityApi',
   // The licensing facades, one per topic of its type files (R4): the revocation of seats and the grant of a request, the renewal, the
@@ -138,7 +142,6 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'DevicesLocalSeedFacadeModule: LocalDemoCollectorApi',
   'LicensingModule: LicensingOpenGrantsApi',
   // IN-1.2 (QĐ-111c): the list of software of a department, which the link of a request to the catalog writes when the IT Admin ticks it (DS.4).
-  'LicensingModule: LicensingDepartmentToolsApi',
   'OptimizationModule: OptimizationApi',
   'OptimizationDecisionFactsFacadeModule: OptimizationDecisionFactsApi',
   'LicensingModule: LicensingSeatBaselineApi',
@@ -152,6 +155,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'LicensingModule: GrantRequestGateHook',
   'LicensingModule: RevocationListeners',
   'LicensingModule: RenewalHoldHook',
+  'LicensingModule: DepartureReminderHook',
   'LicensingModule: RenewalFinancialContributions',
   'LicensingModule: RenewalUsageContributions',
   'LicensingModule: SeatBaselineClosedListeners',
@@ -180,6 +184,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   'IdentityAccessLocalSeedFacadeModule: LocalDemoConfirmationChallengeApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoBudgetCycleApi',
   'BudgetsLocalSeedFacadeModule: LocalDemoStockIdleTaskApi',
+  'NotificationsInAppFacadeModule: InAppNotificationsApi',
   'RequestsLocalSeedFacadeModule: LocalDemoSigningChallengeApi',
   'RequestsLocalSeedFacadeModule: LocalDemoInvoiceTaskApi',
   'NotificationsLocalSeedFacadeModule: LocalDemoOutboxReaderApi',
@@ -263,6 +268,9 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // RC-1 (QĐ-111y, R-29): the extension point the review of the accounts at the vendor adds its listener to — a case of an invoice that differs closed as a suspicion (public/requests.extension-points.ts).
   'RequestsModule: InvoiceDiscrepancyReferralListeners',
   'RequestsModule: PurchaseInvoiceReconciliationSnapshotHook',
+  'RequestsModule: InvoiceSellerNameHook',
+  // F9: personnel contributes transfer snapshots to the ordered year-start catch-up in requests.
+  'RequestsModule: YearStartTransferReader',
   // The two entry services of `pnpm ops:recover` (Q6; E7): the holder's own account, and the role transfer.
   'IdentityAccessRecoveryCliModule: HolderRecoveryApi',
   'IdentityAccessRecoveryCliModule: RoleTransferRecoveryApi',

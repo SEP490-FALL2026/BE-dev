@@ -30,11 +30,11 @@ function on(date: string): void {
   clock.mockResolvedValue(date);
 }
 
-async function newPool(previousTarget?: number): Promise<Pool> {
+async function newPool(previousTarget?: number, monthlyPrice = COST): Promise<Pool> {
   const firstPeriod = await h.subscription(20, 'K2', {
     startDate: previousTarget === undefined ? '2026-09-01' : '2026-08-01',
     ...(previousTarget === undefined ? {} : { endDate: '2026-08-31' }),
-    monthlyPrice: COST,
+    monthlyPrice,
   });
   const subscriptionId = previousTarget === undefined ? firstPeriod : await continuePool(firstPeriod, previousTarget);
   const planId = await h.planOf(subscriptionId);
@@ -89,9 +89,12 @@ async function approveRequest(unit: Unit, id: string): Promise<void> {
   await h.decideSpend(id, { decision: 'APPROVE' }, h.boss.account).expect(200);
 }
 
-async function completeTask(id: string): Promise<void> {
+async function completeTask(
+  id: string,
+  route: 'seat-completion' | 'extension-completion' = 'seat-completion',
+): Promise<void> {
   await h.claim(id).expect(200);
-  await h.complete(id, { evidence: 'Confirmed with the vendor' }).expect(200);
+  await h.complete(id, { evidence: 'Confirmed with the vendor' }, h.it1, route).expect(200);
 }
 
 async function grant(
@@ -127,7 +130,7 @@ async function renew(unit: Unit, assignmentId: string, extensionMonths = 3) {
     "SELECT id FROM provisioning_tasks WHERE request_id = $1 AND kind = 'EXTEND'",
     [request.id],
   );
-  await completeTask(result.rows[0].id);
+  await completeTask(result.rows[0].id, 'extension-completion');
   return request;
 }
 
@@ -251,6 +254,31 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     await h.stop();
   });
 
+  it.each([
+    ['2026-11-01', '2026-12-10', 2, '2027-02-01'],
+    ['2026-11-10', '2026-11-10', 3, '2027-03-01'],
+  ] as const)(
+    'VD-F14k prices the continuation using the actual held boundary month (%s)',
+    async (approvedOn, grantedOn, months, firstMonth) => {
+      on('2026-11-01');
+      const unit = await unitOf(`P-F14K-${months}`);
+      const target = await newPool(undefined, '300000');
+      const right = await grant(unit, target, months, approvedOn, grantedOn);
+      await h.ctx.sql.query('DELETE FROM year_start_commitment_runs WHERE year = 2027');
+      on('2027-01-01');
+      await annual.run(new Date('2027-01-01T04:00:00Z'));
+      const oldMonths = (await slicesOf(right.requestId, 2027)).map(({ month }) => month);
+      expect(oldMonths).toEqual(months === 2 ? ['2027-01-01'] : ['2027-01-01', '2027-02-01']);
+
+      on('2027-02-05');
+      const renewal = await submitRenewal(unit, right.assignmentId, 2);
+      await h.budgetFor(unit, { total: 100_000_000, year: 2027 });
+      await approveRequest(unit, renewal.id);
+
+      expect((await slicesOf(renewal.id, 2027)).map(({ month }) => month)[0]).toBe(firstMonth);
+    },
+  );
+
   it('keeps the old January even for a late grant, and leaves the zero-cost renewal without a commitment', async () => {
     for (const [original, renewed] of [
       [s2, renewedAcrossYear],
@@ -275,6 +303,18 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
       remaining: { amount: '99400000', currency: 'VND' },
       remainingAfter: { amount: '97600000', currency: 'VND' },
     });
+  });
+
+  it('keeps the original grant term when a separate Request extends the right', async () => {
+    const terms = h.ctx.app.get(LicensingSeatMonthApi, { strict: false });
+    expect(await terms.listSeatTermsOfRequests([s2.requestId])).toEqual([
+      {
+        requestId: s2.requestId,
+        employeeId: crossing.member.employeeId,
+        grantedOn: '2026-10-16',
+        expectedEndDate: '2027-01-15',
+      },
+    ]);
   });
 
   it('starts a December continuation on the new year without a December commitment', async () => {
@@ -372,13 +412,16 @@ describe('K2 renewal boundary through the request, provisioning and seat-month f
     ]);
   });
 
-  it('charges March on the renewal when the initial grant was late', async () => {
+  it('keeps March on the late initial grant and charges the renewal from April (F14)', async () => {
     on('2027-02-25');
-    expect(await slicesOf(s5.requestId, 2027)).toContainEqual({ month: '2027-03-01', share: '0', applied: '0' });
+    expect(await slicesOf(s5.requestId, 2027)).toContainEqual({
+      month: '2027-03-01',
+      share: '600000',
+      applied: '600000',
+    });
     const renewed = await renew(late, s5.assignmentId);
-    expect(renewed.pricing).toMatchObject({ months: 4, amount: { amount: '2400000' } });
+    expect(renewed.pricing).toMatchObject({ months: 3, amount: { amount: '1800000' } });
     expect((await slicesOf(renewed.id, 2027)).map(({ month }) => month)).toEqual([
-      '2027-03-01',
       '2027-04-01',
       '2027-05-01',
       '2027-06-01',

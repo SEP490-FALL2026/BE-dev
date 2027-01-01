@@ -115,6 +115,63 @@ export async function declarePlan(ctx: HttpTestApp, itAdminToken: string, body: 
   return id;
 }
 
+/** Inserts a purchased lot when a test only needs the resulting stock. */
+export async function insertOpeningLot(
+  ctx: HttpTestApp,
+  input: {
+    planId: string;
+    responsibleEmployeeId: string;
+    purchasedOn: string;
+    quantity: number;
+    unitPriceMinor: bigint;
+  },
+): Promise<string> {
+  const { rows } = await ctx.sql.query<{ id: string }>(
+    `INSERT INTO license_lots (id, organization_id, plan_id, purchased_on, license_count, unit_price_minor, purpose,
+                               responsible_it_admin_employee_id, updated_at)
+      SELECT gen_random_uuid(), organization_id, id, $2::date, $3, $4, 'OPENING', $5, now()
+        FROM plans WHERE id = $1
+      RETURNING id`,
+    [input.planId, input.purchasedOn, input.quantity, input.unitPriceMinor, input.responsibleEmployeeId],
+  );
+
+  return rows[0].id;
+}
+
+type SubscriptionFixtureInput = {
+  lines?: unknown[];
+  planId?: string;
+  kind?: string;
+  purchasedQuantity?: number;
+  vendorMinimumSeats?: number;
+  billingCycle?: string;
+  unitPrice?: { amount: string; currency: string };
+  monthlyUnitPrice?: { amount: string; currency: string };
+};
+
+/** Makes setup data accepted by the declaration route, preserving the old fixture amounts in dong. */
+export function subscriptionFixtureBody(input: object): object {
+  const { planId, kind, purchasedQuantity, vendorMinimumSeats, unitPrice, monthlyUnitPrice, ...terms } =
+    input as SubscriptionFixtureInput;
+  if (terms.lines) return kind === 'TERM' ? terms : input;
+  if (!planId || kind === 'PERPETUAL') return input;
+  const months = terms.billingCycle === 'ANNUAL' ? 12n : 1n;
+  const price = monthlyUnitPrice ?? monthlyFixturePrice(unitPrice, months);
+  return {
+    ...terms,
+    lines: [{ planId, monthlyUnitPrice: price, quantity: purchasedQuantity, minimumSeats: vendorMinimumSeats }],
+  };
+}
+
+function monthlyFixturePrice(
+  unitPrice: SubscriptionFixtureInput['unitPrice'],
+  months: bigint,
+): SubscriptionFixtureInput['unitPrice'] {
+  if (!unitPrice || unitPrice.currency !== 'VND' || !/^\d+$/.test(unitPrice.amount)) return unitPrice;
+  const minor = BigInt(unitPrice.amount);
+  return { ...unitPrice, amount: ((minor * 2n + months) / (2n * months)).toString() };
+}
+
 /** The IT Admin declares a subscription of a plan (`POST /subscriptions`) and gets its id. */
 export async function declareSubscription(ctx: HttpTestApp, itAdminToken: string, body: object): Promise<string> {
   const actor = await principalOf(ctx, itAdminToken);
@@ -134,6 +191,6 @@ export async function declareSubscription(ctx: HttpTestApp, itAdminToken: string
   return (
     await ctx.app
       .get(SubscriptionService, { strict: false })
-      .declare(actor, DeclareSubscriptionBodyDto.create(sent({ ...commitment, ...body })))
+      .declare(actor, DeclareSubscriptionBodyDto.create(sent(subscriptionFixtureBody({ ...commitment, ...body }))))
   ).id;
 }

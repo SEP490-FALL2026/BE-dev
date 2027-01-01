@@ -112,7 +112,7 @@ export class VendorAccountIntakeService {
         ...valuesOfInvoiceDifference({
           quantity: referral.quantity,
           unitPrice: {
-            invoice: await this.priceText(tx, referral.unitPrice.invoice),
+            invoice: referral.unitPrice.invoice ? await this.priceText(tx, referral.unitPrice.invoice) : null,
             expected: referral.unitPrice.expected ? await this.priceText(tx, referral.unitPrice.expected) : null,
           },
         }),

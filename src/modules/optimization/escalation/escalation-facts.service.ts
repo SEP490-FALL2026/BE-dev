@@ -73,11 +73,6 @@ export class EscalationFactsService {
     };
   }
 
-  /** Whether this person is the IT Admin in charge of the department: the audit says it. */
-  async isInCharge(tx: DbTx, departmentId: string, employeeId: string): Promise<boolean> {
-    return (await this.organizationReads.getItAdminInChargeOfDepartment(departmentId, tx)) === employeeId;
-  }
-
   /**
    * Whether the caller is allowed to push a watch recommendation for the department: allowed only when the caller is an acting
    * IT Admin (usable in-charge or usable appointed substitute) of the department.

@@ -25,7 +25,8 @@ import { claimMatchesAnswer, memberGrantEffectiveOn } from './provisioning-grant
 import { ProvisioningHolderService, type GrantHolder } from './provisioning-holder.service';
 import { ProvisioningReplacementService } from './provisioning-replacement.service';
 
-type Planned = Awaited<ReturnType<ProvisioningGrantPlanner['plan']>>;
+export type PlannedGrant = Awaited<ReturnType<ProvisioningGrantPlanner['plan']>>;
+type Planned = PlannedGrant;
 
 /**
  * Writes the grant of the seat of a request in its own transaction following the standard lock order in
@@ -95,6 +96,53 @@ export class ProvisioningGrantWriter {
       organizationId: organization.id,
       assignmentId: assignment.id,
       requestId: input.requestId,
+      defaultResponsibleEmployeeId: inCharge?.itAdminEmployeeId ?? null,
+      maxAttempts,
+      provisioningType: plan.provisioningType,
+      purchase,
+      selfExecuted: holder.selfExecuted,
+      bySubstitute,
+      ...(claimed.grantDueOn ? { dueOn: claimed.grantDueOn } : {}),
+    });
+  }
+
+  /**
+   * Opens a grant task for a seat already bought in this transaction (`SPEC M2`): `lockGrantTarget -> resolveInPlaceAndE3
+   * -> createGrantAssignment -> claimInsertedTask`. Does not lock people, claim the request, lock periods, or buy seats.
+   */
+  async openPurchased(
+    tx: DbTx,
+    actor: AuthenticatedPrincipal,
+    input: {
+      grant: GrantInput;
+      planned: PlannedGrant;
+      claimed: Extract<GrantRequestAnswer, { status: 'GRANTABLE' }>;
+      purchase: { purchased: true; kind: 'POOL_TOP_UP'; reason: string | null };
+      bySubstitute: boolean;
+    },
+  ): Promise<ProvisioningTaskRecord> {
+    const { grant, planned, claimed, purchase, bySubstitute } = input;
+    const { plan, organization, today, inCharge, maxAttempts } = planned;
+    const target = await this.lockGrantTarget(tx, plan, grant.subscriptionId, grant.subscriptionId, today);
+    const { inPlaceSourceId, earlyHolder } = await this.resolveInPlaceAndE3(tx, actor, {
+      input: grant,
+      planned,
+      claimed,
+      target,
+    });
+    const { holder, assignment } = await this.createGrantAssignment(tx, actor, {
+      input: grant,
+      planned,
+      claimed,
+      target,
+      earlyHolder,
+      switchSourceAssignmentId: inPlaceSourceId,
+    });
+
+    return this.claimInsertedTask(tx, actor, {
+      organizationId: organization.id,
+      assignmentId: assignment.id,
+      requestId: grant.requestId,
       defaultResponsibleEmployeeId: inCharge?.itAdminEmployeeId ?? null,
       maxAttempts,
       provisioningType: plan.provisioningType,
@@ -257,6 +305,7 @@ export class ProvisioningGrantWriter {
     }
     const { decision, stock } = await this.sharedPool.judgePurchase(tx, {
       planId: plan.planId,
+      subscriptionId: target.subscriptionId,
       provisioningType: plan.provisioningType,
       today,
       purchase: facts.requested,

@@ -1,5 +1,7 @@
+import { LicensingSeatMonthApi } from '../../licensing/public/licensing-seat-month.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { PricingRecord } from '../access-request/access-request.types';
+import { SpendDecisionRepo } from '../spend/spend-decision.repo';
 import { PricingViewService } from './pricing-view.service';
 import { RequestCostViewService } from './request-cost-view.service';
 
@@ -11,12 +13,18 @@ describe('RequestCostViewService', () => {
   const employees = new Map<string, { contractEndDate: string | null }>();
   const organization = {
     getEmployee: jest.fn((id: string) => Promise.resolve(employees.get(id) ?? null)),
+    getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }),
     businessToday: jest.fn(),
   };
   const finance = { findCurrency: jest.fn(() => Promise.resolve({ minorUnit: 0 })) };
+  const licensing = { listSeatTermsOfRequests: jest.fn().mockResolvedValue([]) };
+  const spendDecisions = { latest: jest.fn().mockResolvedValue(null) };
   const service = new RequestCostViewService(
     organization as unknown as OrganizationReadApi,
     new PricingViewService(finance as never, { getVendorChargeContext: jest.fn().mockResolvedValue(null) } as never),
+    { adjustedCostOf: jest.fn().mockResolvedValue(null) } as never,
+    licensing as unknown as LicensingSeatMonthApi,
+    spendDecisions as unknown as SpendDecisionRepo,
   );
 
   const dong = (amountMinor: bigint) => ({ amountMinor, currency: 'VND' });
@@ -40,6 +48,8 @@ describe('RequestCostViewService', () => {
     employees.clear();
     employees.set('e-1', { contractEndDate: null });
     organization.businessToday.mockClear();
+    licensing.listSeatTermsOfRequests.mockResolvedValue([]);
+    spendDecisions.latest.mockResolvedValue(null);
     jest.useFakeTimers();
   });
   afterEach(() => jest.useRealTimers());
@@ -182,6 +192,46 @@ describe('RequestCostViewService', () => {
         termCutAt: null,
         months: null,
       });
+    });
+
+    it('VD-H5 / VD-H5b: uses termRunWithFlagOf(grantedOn -> approvedOn -> submittedOn) for termCutAt', async () => {
+      const k2TwoMonths = priced({
+        amountMonths: 2,
+        amount: dong(1_000_000n),
+        unitPrice: dong(500_000n),
+        nextYearAmount: dong(0n),
+      });
+      const req = {
+        ...one,
+        id: 'req-h5',
+        termMonths: 2,
+        termUntilYearEnd: false,
+        submittedAt: new Date('2026-11-10T03:00:00Z'),
+      };
+      spendDecisions.latest.mockResolvedValue({ decision: 'APPROVED', decidedAt: new Date('2026-11-15T03:00:00Z') });
+
+      employees.set('e-1', { contractEndDate: '2026-12-14' });
+      expect(await service.of(req, k2TwoMonths)).toMatchObject({ termCutAt: '2026-12-14', months: 2 });
+
+      employees.set('e-1', { contractEndDate: '2027-01-31' });
+      expect(await service.of(req, k2TwoMonths)).toMatchObject({ termCutAt: null, months: 2 });
+
+      licensing.listSeatTermsOfRequests.mockResolvedValue([
+        { requestId: 'req-h5b', employeeId: 'e-1', grantedOn: '2026-12-10', expectedEndDate: '2026-12-31' },
+      ]);
+      employees.set('e-1', { contractEndDate: '2027-01-15' });
+      expect(
+        await service.of(
+          {
+            ...req,
+            id: 'req-h5b',
+            termMonths: 2,
+            termUntilYearEnd: true,
+            submittedAt: new Date('2026-11-15T03:00:00Z'),
+          },
+          k2TwoMonths,
+        ),
+      ).toMatchObject({ termCutAt: null });
     });
   });
 });

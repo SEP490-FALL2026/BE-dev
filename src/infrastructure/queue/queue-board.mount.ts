@@ -8,7 +8,12 @@ import { Queue } from 'bullmq';
 import type { Application, RequestHandler } from 'express';
 import type Redis from 'ioredis';
 import type { EnvironmentVariables } from '../config/env-schema';
-import { createFailFastRedisClient, logRedisQueueError, watchConnection } from '../redis/redis-client.factory';
+import {
+  closeRedisClient,
+  createFailFastRedisClient,
+  logRedisQueueError,
+  watchConnection,
+} from '../redis/redis-client.factory';
 import { redisSettingsFrom } from '../redis/redis.config';
 import { credentialsMatch, QUEUE_BOARD_PATH, type QueueBoardCredentials } from './queue-board-auth';
 import { QUEUE_NAMES } from './queue-registry';
@@ -83,7 +88,7 @@ export class QueueBoardMount implements OnModuleInit, OnModuleDestroy {
     try {
       await Promise.all(this.queues.map((queue) => queue.close()));
     } finally {
-      this.client?.disconnect();
+      if (this.client) await closeRedisClient(this.client);
     }
   }
 }

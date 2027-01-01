@@ -79,7 +79,7 @@ describe('the data of a renewal at the adjustment point (integration, real Postg
     ).rejects.toThrow(/subscription_renewals_seats_needed_not_negative/);
   });
 
-  it('holds one live case per period: another period is free, the same period is not, and a STALE case frees it', async () => {
+  it('holds one live case per period: another period is free and the same period is taken', async () => {
     const subscriptionId = await h.term({ type: 'K2' });
     const first = await inserted(newRenewal(subscriptionId));
     expect(first).not.toBeNull();
@@ -89,11 +89,6 @@ describe('the data of a renewal at the adjustment point (integration, real Postg
 
     const live = await repo.ofSubscriptions([subscriptionId]);
     expect(live.get(subscriptionId)?.map((renewal) => renewal.noticeBaseDate)).toEqual(['2026-12-20', '2027-01-20']);
-
-    await prisma.$transaction((tx) => repo.closeStale(tx, first?.id ?? ''));
-    expect(await inserted(newRenewal(subscriptionId))).not.toBeNull();
-    const afterStale = await repo.ofSubscriptions([subscriptionId]);
-    expect(afterStale.get(subscriptionId)).toHaveLength(2);
   });
 
   it('reads the role of the IT Admin in charge as it was written', async () => {

@@ -5,7 +5,12 @@ import type { AccessBlockMode, OffboardingState } from '../offboarding.types';
 
 /** What the new last working day is judged against (`US-03-04` AC-14): the facts of the case, the person and the placement, and the move. */
 export function changeFactsOf(
-  held: { state: OffboardingState; accessBlockMode: AccessBlockMode; lastWorkingDay: BusinessDate },
+  held: {
+    state: OffboardingState;
+    accessBlockMode: AccessBlockMode;
+    lastWorkingDay: BusinessDate;
+    accountLockAt: Date | null;
+  },
   read: {
     today: BusinessDate;
     hireDate: BusinessDate;
@@ -13,6 +18,7 @@ export function changeFactsOf(
     newLastWorkingDay: BusinessDate;
     reason: string;
     groundsNote?: string | undefined;
+    revocationCount: number;
   },
 ) {
   return {
@@ -25,13 +31,13 @@ export function changeFactsOf(
     newLastWorkingDay: read.newLastWorkingDay,
     reason: read.reason,
     groundsNote: read.groundsNote,
+    accountLocked: held.accountLockAt !== null,
+    revocationCount: read.revocationCount,
   };
 }
 
 /**
- * Whether cancelling a handover also takes back what the block did (`QĐ-110c`, `QĐ-100z`): the reasons of the departure on the tasks
- * of revocation and the registrations of the machines of the person. Only when the block had taken effect (the last working day is
- * past): before it nothing was taken away, so there is nothing to take back, and the person keeps their machines.
+ * Whether the login block was already effective, so the cancellation leaves it for the Super Admin to lift and ends machine registration.
  */
 export function cancelTakesBackEffects(block: PendingBlockOutcome): boolean {
   return block === 'IN_FORCE';
@@ -45,7 +51,7 @@ export interface RevocationsWithdrawn {
   itAdminToClose: number;
   /** Tasks that go on because another source still asks for the revocation. */
   continues: number;
-  /** Tasks already completed (a K1 seat whose access runs on to the end of the paid period): nothing is taken back and nothing is left to the IT Admin. */
+  /** Completed tasks of this departure, including those for rights that have ended. */
   alreadyDone: number;
 }
 

@@ -76,13 +76,21 @@ describe('over-approved ceiling of a pool invoice follows the price of the line 
     await h.stop();
   });
 
-  const flagsOf = async (link: object, net: string, quantity: number, account: ApiAccount = h.it1): Promise<Preview> =>
+  const routeOf = (link: { requestId?: string; seatPurchaseId?: string }) =>
+    'requestId' in link ? '/request' : 'seatPurchaseId' in link ? '/seat-purchase' : '/subscription';
+
+  const flagsOf = async (
+    link: Record<string, unknown>,
+    net: string,
+    quantity: number,
+    account: ApiAccount = h.it1,
+  ): Promise<Preview> =>
     h.dataOf<Preview>(
       await request(h.server())
-        .post('/api/v1/purchase-invoices/preview')
+        .post(`/api/v1/purchase-invoices${routeOf(link)}/preview`)
         .set(h.as(account))
         .send({
-          link,
+          ...link,
           vendorInvoiceNumber: `PL-${(counter += 1)}`,
           issuedOn: h.today(),
           servicePeriodMonth: `${h.year}-09`,
@@ -124,7 +132,7 @@ describe('over-approved ceiling of a pool invoice follows the price of the line 
       ],
     );
     const body = {
-      link: { requestId },
+      requestId,
       vendorInvoiceNumber: 'PL-VD30',
       issuedOn: h.today(),
       servicePeriodMonth: `${h.year}-09`,
@@ -137,7 +145,8 @@ describe('over-approved ceiling of a pool invoice follows the price of the line 
       code: 'PURCHASE_INVOICE.SEAT_PURCHASE_REQUIRED',
       details: { seatPurchaseIds: [] },
     };
-    const api = (suffix = '') => request(h.server()).post(`/api/v1/purchase-invoices${suffix}`).set(h.as(h.it1));
+    const api = (suffix = '') =>
+      request(h.server()).post(`/api/v1/purchase-invoices/request${suffix}`).set(h.as(h.it1));
     const preview = await api('/preview').send(body).expect(422);
     expect((preview.body as { error: unknown }).error).toMatchObject(refusal);
     const submission = await api()

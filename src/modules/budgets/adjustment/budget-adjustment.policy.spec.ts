@@ -261,13 +261,14 @@ describe('department and shared-pool transfers', () => {
     const input = {
       shape: fromPool,
       from: null,
-      pool: { remainingMinor: 120_000_000n, spentMinor: 80_000_000n },
+      pool: { remainingMinor: 120_000_000n, spentMinor: 80_000_000n, runningMonthEstimateMinor: 10_000_000n },
     };
     expect(judgeAdjustment(input)).toEqual({ kind: 'OK' });
     expect(judgeAdjustment({ ...input, shape: { ...fromPool, amountMinor: 120_000_001n } })).toEqual({
       kind: 'OVER_POOL_REMAINING',
       remainingMinor: 120_000_000n,
       spentMinor: 80_000_000n,
+      runningMonthEstimateMinor: 10_000_000n,
     });
   });
   it('refuses a pool withdrawal when reserve was never entered and remaining is zero', () => {
@@ -275,9 +276,9 @@ describe('department and shared-pool transfers', () => {
       judgeAdjustment({
         shape: { ...fromPool, amountMinor: 1n },
         from: null,
-        pool: { remainingMinor: 0n, spentMinor: 0n },
+        pool: { remainingMinor: 0n, spentMinor: 0n, runningMonthEstimateMinor: 0n },
       }),
-    ).toEqual({ kind: 'OVER_POOL_REMAINING', remainingMinor: 0n, spentMinor: 0n });
+    ).toEqual({ kind: 'OVER_POOL_REMAINING', remainingMinor: 0n, spentMinor: 0n, runningMonthEstimateMinor: 0n });
   });
   it('VD-11: accepts exactly one department side and rejects transferReason for pool kinds', () => {
     expect(shapeRefusalOf(fromPool)).toBeNull();

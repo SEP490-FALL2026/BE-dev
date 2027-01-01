@@ -5,7 +5,11 @@ import { LicensingApi } from '../../licensing/public/licensing.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { EmployeeNotStartedError, FinanceSetupIncompleteError } from '../../organization/public/organization.errors';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { AccessRequestPlanBoundToDeviceError, AccessRequestPlanNotFoundError } from './access-request.errors';
+import {
+  AccessRequestPlanBoundToDeviceError,
+  AccessRequestPlanNotFoundError,
+  AccessRequestPlanNotOfferedError,
+} from './access-request.errors';
 import { RequestFactsService, type AssessmentInput } from './request-facts.service';
 import { RoutingFactsService } from './routing-facts.service';
 
@@ -39,6 +43,7 @@ describe('RequestFactsService.assess', () => {
     now: new Date('2026-10-28T03:00:00Z'),
     settings: { slaWorkingDays: 2 },
     lockDepartment: true,
+    continuesHeldGrant: false,
     ...over,
   });
   /** The department of the employee, with the Cost Center it has in use or none, and the plan of the application kind asked for. */
@@ -346,6 +351,26 @@ describe('RequestFactsService.assess', () => {
         expect(organization.lockDepartmentShared).not.toHaveBeenCalled();
       },
     );
+
+    it('refuses legacy K1 12-month plans unless continuesHeldGrant is true (H3)', async () => {
+      given(COST_CENTER, 'SAAS');
+      catalog.findPlanSeatTargets.mockResolvedValue([
+        {
+          planId: 'p-1',
+          applicationKind: 'SAAS',
+          applicationStatus: 'APPROVED',
+          provisioningType: 'K1',
+          referenceCommitmentMonths: 12,
+        },
+      ]);
+
+      await expect(service.assess(tx, input({ continuesHeldGrant: false }))).rejects.toBeInstanceOf(
+        AccessRequestPlanNotOfferedError,
+      );
+      await expect(service.assess(tx, input({ continuesHeldGrant: true, termMonths: 12 }))).resolves.toMatchObject({
+        target: { planId: 'p-1' },
+      });
+    });
   });
 
   it('rejects future-placed employee and requester with EmployeeNotStartedError', async () => {

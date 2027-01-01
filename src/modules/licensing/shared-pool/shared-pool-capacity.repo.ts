@@ -212,14 +212,6 @@ export class SharedPoolCapacityRepo {
     return result;
   }
 
-  /**
-   * For each subscription of a K4 plan, the keys free to give (`QĐ-103d`): the keys in the store and not withdrawn, less the grants of the
-   * subscription still open whose seat holds no key yet (each of them takes one when it is completed). Never below zero.
-   */
-  freeKeysOf(client: DbTx | PrismaService, subscriptionIds: readonly string[]): Promise<Map<string, number>> {
-    return this.readKeys(client, subscriptionIds);
-  }
-
   /** The same without a transaction, for the queue of grants. */
   freeKeysOfMany(subscriptionIds: readonly string[]): Promise<Map<string, number>> {
     return this.readKeys(this.prisma, subscriptionIds);

@@ -50,6 +50,7 @@ const seat = (requestId: string, over: Partial<GrantedSeatOfRequest> = {}): Gran
 });
 
 const schedule = (over: Partial<PaymentScheduleFacts> = {}): PaymentScheduleFacts => ({
+  renewedFromId: null,
   subscriptionId: 's-1',
   planId: 'plan-k2',
   responsibleItAdminEmployeeId: 'it-1',
@@ -89,12 +90,13 @@ function buildService(world: World) {
     }
     return Promise.resolve(map);
   });
-  const lotCoverage = jest.fn((ids: readonly string[]) =>
-    Promise.resolve({
-      existingIds: new Set((world.lots ?? []).filter((id) => ids.includes(id))),
+  const lotCoverage = jest.fn((ids: readonly string[]) => {
+    const matched = (world.lots ?? []).filter((id) => ids.includes(id));
+    return Promise.resolve({
       coveredIds: new Set(world.coveredLots ?? []),
-    }),
-  );
+      lots: new Map(matched.map((id) => [id, { unitPriceMinor: 1_000_000n }])),
+    });
+  });
   const requestFactsByIds = jest.fn((ids: readonly string[]) =>
     Promise.resolve(new Map((world.grants ?? []).filter((g) => ids.includes(g.id)).map((g) => [g.id, g]))),
   );
@@ -175,7 +177,12 @@ function buildService(world: World) {
   const listHeldSeatsOfRequests = jest.fn().mockResolvedValue(world.seats ?? []);
   const service = new PurchaseInvoiceMissingPeriodsQueryService(
     { completedTermGrants, openServiceMonths } as unknown as PurchaseInvoiceRepo,
-    { subscriptionPeriodInvoices, lotCoverage, requestFactsByIds } as unknown as PurchaseInvoiceCoverageService,
+    {
+      subscriptionPeriodInvoices,
+      lotCoverage,
+      unpaidLots: jest.fn().mockResolvedValue([]),
+      requestFactsByIds,
+    } as unknown as PurchaseInvoiceCoverageService,
     { findPlanSeatTargets, getPlanSummariesWithLogo } as unknown as CatalogApi,
     { listPaymentSchedules, linesOfSubscriptions, getPurchaseFacts } as unknown as SubscriptionPeriodApi,
     { listHeldSeatsOfRequests } as unknown as LicensingOpenGrantsApi,
@@ -369,30 +376,22 @@ describe('PurchaseInvoiceMissingPeriodsQueryService HD-1, coverage, invoicedLate
   });
 
   it('excludes K1 plans with referenceCommitmentMonths = 12 regardless of termMonths (9 or 12) and keeps K1 monthly (S2.4, HD-7)', async () => {
-    for (const termMonths of [9, 12]) {
-      const { service, listHeldSeatsOfRequests, completedTermGrants } = buildService({
-        grants: [grant({ id: 'r-annual', planId: 'plan-k1-annual', termMonths })],
-        kinds: { 'plan-k1-annual': 'K1' },
-        commitments: { 'plan-k1-annual': 12 },
-        seats: [seat('r-annual', { expectedEndDate: null })],
+    const k1World = (commitment: 1 | 12, termMonths: number) =>
+      buildService({
+        grants: [grant({ id: 'r-1', planId: 'p-k1', termMonths })],
+        kinds: { 'p-k1': 'K1' },
+        commitments: { 'p-k1': commitment },
+        seats: [seat('r-1', { expectedEndDate: null })],
         today: '2027-11-20',
       });
-
+    for (const termMonths of [9, 12]) {
+      const { service, listHeldSeatsOfRequests, completedTermGrants } = k1World(12, termMonths);
       expect(await service.unpaidPeriods()).toEqual([]);
       expect(completedTermGrants).toHaveBeenCalledWith(
         expect.objectContaining({ maxTermMonths: K1_TERM_LIMIT_MONTHS }),
       );
       expect(listHeldSeatsOfRequests).not.toHaveBeenCalled();
     }
-
-    const { service } = buildService({
-      grants: [grant({ id: 'r-monthly', planId: 'plan-k1-monthly', termMonths: 12 })],
-      kinds: { 'plan-k1-monthly': 'K1' },
-      commitments: { 'plan-k1-monthly': 1 },
-      seats: [seat('r-monthly', { expectedEndDate: null })],
-      today: '2027-11-20',
-    });
-
-    expect(await service.unpaidPeriods()).toHaveLength(12);
+    expect(await k1World(1, 12).service.unpaidPeriods()).toHaveLength(12);
   });
 });

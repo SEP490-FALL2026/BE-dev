@@ -10,6 +10,7 @@ export interface SeatPurchaseRecord {
   id: string;
   organizationId: string;
   subscriptionLineId: string;
+  replacesLineId: string | null;
   code: string;
   kind: SeatPurchaseKind;
   purchasedOn: BusinessDate;
@@ -24,6 +25,7 @@ export interface SeatPurchaseRecord {
 export interface NewSeatPurchase {
   organizationId: string;
   subscriptionLineId: string;
+  replacesLineId?: string | null;
   kind: SeatPurchaseKind;
   purchasedOn: BusinessDate;
   quantity: number;

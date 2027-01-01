@@ -65,7 +65,11 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
           ),
         linesOfIds: jest.fn().mockResolvedValue([{ id: 'line-1', subscriptionId: over.lineSubscription ?? 'sub-1' }]),
         subscriptionSource: jest.fn().mockResolvedValue(null),
-        ceilingPartsOf: jest.fn().mockResolvedValue([]),
+        readSubscriptionBilling: jest.fn().mockResolvedValue({
+          billing: { expectedQuantity: 10, unitPriceOptional: false, comparesOriginalPrice: true },
+          source: null,
+          ceilingParts: [],
+        }),
         findLot: jest.fn().mockResolvedValue(over.lot ?? null),
       } as never,
       { getOrganization: jest.fn().mockResolvedValue({ id: 'org-1' }) } as never,

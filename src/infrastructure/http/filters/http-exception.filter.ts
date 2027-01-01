@@ -10,6 +10,7 @@ import {
   type RequestLocaleValue,
 } from '../decorators/request-locale.decorator';
 import { ERROR_CODE_PATTERN, type ErrorEnvelope } from '../dto/error-envelope.dto';
+import { ApiException } from '../errors/api.exception';
 import { toUnavailableApiException } from '../errors/service-unavailable';
 import { USER_MESSAGES, type UserMessages } from '../user-messages.port';
 import { fallbackErrorFor } from './fallback-error';
@@ -97,7 +98,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
     const useLocalized =
       locale === 'vi' ||
       this.userMessages.isDefaultErrorMessage(controlled.code, controlled.message, controlled.details);
-    const localized = useLocalized ? this.userMessages.error(controlled.code, locale, controlled.details) : null;
+    const declared = exception instanceof ApiException ? exception.localizedMessage?.[locale] : undefined;
+    const localized =
+      declared ?? (useLocalized ? this.userMessages.error(controlled.code, locale, controlled.details) : null);
 
     return {
       success: false,

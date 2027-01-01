@@ -11,13 +11,12 @@ const systemItemsOfInitialPolicies = INITIAL_POLICIES.flatMap((policy) =>
 describe('the guards behind the questions the system answers (QĐ-111ap, Bộ chính sách khởi tạo "Đã chốt" mục 8)', () => {
   it('names the guard of every question the initial policies have the system answer, and of no other: a library that adds a question has to name its guard', () => {
     expect(Object.keys(SYSTEM_GUARDS).sort()).toEqual([...systemItemsOfInitialPolicies].sort());
-    expect(systemItemsOfInitialPolicies).toHaveLength(16);
+    expect(systemItemsOfInitialPolicies).toHaveLength(14);
     for (const guard of Object.values(SYSTEM_GUARDS)) expect(guard.guard.length).toBeGreaterThan(10);
   });
 
   it('keeps every question the system answers as checked in a decision that goes on, but the ones the step cannot make again', () => {
     expect(uncheckedSystemItems('1.2', 'APPROVE')).toEqual([]);
-    expect(uncheckedSystemItems('1.3', 'COMPLETE')).toEqual([]);
     expect(uncheckedSystemItems('1.6', 'CONFIRM')).toEqual([]);
     expect(uncheckedSystemItems('1.7', 'APPROVE')).toEqual([]);
     expect(uncheckedSystemItems('4.7', 'APPROVE')).toEqual([]);
@@ -37,19 +36,12 @@ describe('the guards behind the questions the system answers (QĐ-111ap, Bộ ch
     expect(uncheckedSystemItems('4.7', 'RETURN')).toEqual(['4.7-02']);
   });
 
-  it('leaves unchecked that the head approved the need for a request that has no step of the head, whatever the decision', () => {
-    for (const decision of ['COMPLETE', 'REJECT', 'RETURN'] as const) {
-      expect(uncheckedSystemItems('1.3', decision, { oneStep: true })).toEqual(['1.3-01']);
-      expect(uncheckedSystemItems('1.3', decision, { oneStep: false })).toEqual([]);
-    }
-  });
-
   it('keeps no question as unchecked in the steps of the head, of the reserve, of the seats and of the push', () => {
     for (const decision of ['APPROVE', 'REJECT', 'RETURN'] as const) {
       expect(uncheckedSystemItems('1.2', decision)).toEqual([]);
     }
     expect(uncheckedSystemItems('5.4', 'RECLAIM')).toEqual([]);
-    expect(uncheckedSystemItems('1.6', 'CONFIRM', { oneStep: true })).toEqual([]);
+    expect(uncheckedSystemItems('1.6', 'CONFIRM')).toEqual([]);
   });
 });
 

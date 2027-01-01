@@ -47,6 +47,7 @@ describe('monitoring notice account identity flag (http contract, no database)',
       lockNumbering: () => Promise.resolve(),
       current: () => Promise.resolve(currentNotice),
       clearAcknowledgements,
+      collectedHolderIds: () => Promise.resolve([]),
       insert: (_tx, input) => {
         const created: NoticeRecord = {
           id: '33333333-3333-4333-8333-333333333333',

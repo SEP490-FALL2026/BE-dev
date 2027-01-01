@@ -292,7 +292,6 @@ export class BudgetCheckService {
         : await this.checks.pendingForItem(costCenter.id, year, request, fiscalYearOf(today), tx);
     const result = checkBudget({
       slice: { year, costMinor, budget, pendingMinor },
-      priceExpired: false,
       ...(await this.reserveCapOf(tx, request, trigger, costCenter.id, year, today)),
     });
 

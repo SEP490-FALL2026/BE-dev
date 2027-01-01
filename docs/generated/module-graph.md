@@ -50,32 +50,34 @@ flowchart BT
   ai_assist -->|8| operating_parameters
   ai_assist -->|2| optimization
   ai_assist -->|4| organization
-  ai_assist -->|13| requests
-  budgets -->|33| audit
-  budgets -->|33| catalog
-  budgets -->|2| finance
-  budgets -->|20| identity_access
-  budgets -->|12| licensing
-  budgets -->|13| notifications
-  budgets -->|6| operating_parameters
-  budgets -->|31| organization
+  ai_assist -->|14| requests
+  budgets -->|34| audit
+  budgets -->|40| catalog
+  budgets -->|3| finance
+  budgets -->|21| identity_access
+  budgets -->|16| licensing
+  budgets -->|14| notifications
+  budgets -->|7| operating_parameters
+  budgets -->|34| organization
   budgets -->|8| policies
-  catalog -->|38| audit
+  catalog -->|39| audit
   catalog -->|12| finance
-  catalog -->|10| identity_access
-  catalog -->|6| notifications
+  catalog -->|9| identity_access
+  catalog -->|5| notifications
   catalog -->|4| operating_parameters
   catalog -->|45| organization
+  dashboards -->|2| audit
+  dashboards -->|4| budgets
   dashboards -->|2| catalog
-  dashboards -->|2| devices
-  dashboards -->|4| identity_access
-  dashboards -->|8| licensing
+  dashboards -->|3| devices
+  dashboards -->|6| identity_access
+  dashboards -->|11| licensing
   dashboards -->|2| operating_parameters
   dashboards -->|3| optimization
-  dashboards -->|6| organization
+  dashboards -->|10| organization
   dashboards -->|6| personnel
-  dashboards -->|4| requests
-  dashboards -->|3| usage
+  dashboards -->|7| requests
+  dashboards -->|5| usage
   data_import -->|6| audit
   data_import -->|3| catalog
   data_import -->|9| licensing
@@ -86,7 +88,7 @@ flowchart BT
   devices -->|11| catalog
   devices -->|20| identity_access
   devices -->|18| licensing
-  devices -->|3| notifications
+  devices -->|4| notifications
   devices -->|3| operating_parameters
   devices -->|63| organization
   finance -->|4| audit
@@ -103,13 +105,13 @@ flowchart BT
   installation -->|10| organization
   installation -->|2| policies
   installation -->|2| requests
-  licensing -->|42| audit
-  licensing -->|154| catalog
+  licensing -->|44| audit
+  licensing -->|167| catalog
   licensing -->|2| finance
-  licensing -->|24| identity_access
+  licensing -->|25| identity_access
   licensing -->|15| notifications
   licensing -->|8| operating_parameters
-  licensing -->|84| organization
+  licensing -->|88| organization
   licensing -->|4| policies
   onboarding -->|2| catalog
   onboarding -->|2| data_import
@@ -121,53 +123,53 @@ flowchart BT
   operating_parameters -->|4| audit
   operating_parameters -->|6| organization
   optimization -->|7| audit
-  optimization -->|9| catalog
+  optimization -->|10| catalog
   optimization -->|9| identity_access
   optimization -->|26| licensing
   optimization -->|7| notifications
   optimization -->|6| operating_parameters
-  optimization -->|27| organization
-  optimization -->|8| personnel
+  optimization -->|28| organization
+  optimization -->|10| personnel
   optimization -->|9| policies
-  optimization -->|12| usage
+  optimization -->|14| usage
   organization -->|17| audit
   organization -->|12| notifications
   personnel -->|24| audit
   personnel -->|14| catalog
   personnel -->|4| devices
   personnel -->|24| identity_access
-  personnel -->|34| licensing
+  personnel -->|37| licensing
   personnel -->|6| notifications
   personnel -->|6| operating_parameters
   personnel -->|104| organization
-  personnel -->|7| requests
+  personnel -->|9| requests
   policies -->|5| audit
   policies -->|4| identity_access
   policies -->|2| notifications
   policies -->|7| organization
   requests -->|68| audit
-  requests -->|50| budgets
-  requests -->|74| catalog
+  requests -->|52| budgets
+  requests -->|83| catalog
   requests -->|2| devices
   requests -->|11| finance
-  requests -->|50| identity_access
-  requests -->|82| licensing
+  requests -->|51| identity_access
+  requests -->|86| licensing
   requests -->|19| notifications
   requests -->|18| operating_parameters
-  requests -->|113| organization
+  requests -->|116| organization
   requests -->|41| policies
-  usage -->|13| audit
+  usage -->|14| audit
   usage -->|3| budgets
-  usage -->|20| catalog
-  usage -->|18| devices
+  usage -->|22| catalog
+  usage -->|21| devices
   usage -->|3| finance
   usage -->|4| identity_access
-  usage -->|14| licensing
-  usage -->|3| notifications
+  usage -->|15| licensing
+  usage -->|4| notifications
   usage -->|2| operating_parameters
-  usage -->|23| organization
+  usage -->|24| organization
   usage -->|4| policies
   usage -->|4| requests
 ```
 
-127 module edges.
+129 module edges.

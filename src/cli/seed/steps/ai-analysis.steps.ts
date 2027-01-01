@@ -132,9 +132,9 @@ async function reportStep(ctx: DemoRunContext): Promise<StepOutcome> {
     return { status: 'conflict', detail: 'Seed phân tích cần AI_PROVIDER_MODE=SIMULATED.' };
   }
   const subjects = new Set(ctx.ids.requests.values());
-  const deadline = Date.now() + ANALYSIS_WAIT_MS;
+  const deadline = performance.now() + ANALYSIS_WAIT_MS;
   let lines = await levelsOfDemo(ctx, subjects);
-  while ([...lines.values()].some((line) => line.provisional) && Date.now() < deadline) {
+  while ([...lines.values()].some((line) => line.provisional) && performance.now() < deadline) {
     await sleep(3000);
     lines = await levelsOfDemo(ctx, subjects);
   }

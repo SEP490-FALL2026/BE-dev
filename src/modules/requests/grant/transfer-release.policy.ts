@@ -7,6 +7,7 @@ import { revocationBreakdown, transferReleaseEndsOn, type SeatCoverage } from '.
 
 export interface TransferReleaseChain {
   assignmentId: string;
+  employeeId?: string;
   grantRequestId: string | null;
   chainAssignmentIds: readonly string[];
   personalCommitmentMonths?: 1 | 12 | null;
@@ -18,6 +19,7 @@ export interface TransferReleasePlanInput {
   commitments: readonly SeatCommitment[];
   coverage: ReadonlyMap<string, ReadonlyMap<string, SeatCoverage>>;
   effectiveOn: BusinessDate;
+  releaseTerms?: (requestId: string, year: number, employeeId: string | null) => Partial<SeatCoverage> | undefined;
   /** Amounts already returned by step (1) cancelled requests, keyed by requestId, subtracted before step (2). */
   alreadyReleasedByRequest?: ReadonlyMap<string, bigint>;
 }
@@ -89,19 +91,20 @@ function planCommitment(
 }
 
 function planChainCommitments(
-  assignmentId: string,
-  commitments: readonly SeatCommitment[],
+  chain: TransferReleaseChain,
+  input: TransferReleasePlanInput,
   coverages: ReadonlyMap<string, SeatCoverage>,
   remaining: Map<string, bigint>,
   endsOn: BusinessDate,
   transferYear: number,
 ): PlannedTransferRelease[] {
   const byRequest = new Map<string, PlannedTransferReleaseItem[]>();
-  for (const c of commitments) {
+  for (const c of input.commitments) {
     const cov = coverages.get(c.requestId);
     if (cov === undefined) continue;
     const key = commitmentKey(c.requestId, c.year);
-    const item = planCommitment(c, remaining.get(key) ?? 0n, cov, endsOn, transferYear);
+    const terms = input.releaseTerms?.(c.requestId, c.year, chain.employeeId ?? null);
+    const item = planCommitment(c, remaining.get(key) ?? 0n, terms ? { ...cov, ...terms } : cov, endsOn, transferYear);
     if (item === null) continue;
     remaining.set(key, (remaining.get(key) ?? 0n) - item.amountMinor);
     byRequest.set(c.requestId, [...(byRequest.get(c.requestId) ?? []), item]);
@@ -109,7 +112,7 @@ function planChainCommitments(
   const planned: PlannedTransferRelease[] = [];
   for (const [requestId, amounts] of byRequest) {
     const takeMinor = amounts.reduce((sum, item) => sum + item.amountMinor, 0n);
-    if (takeMinor > 0n) planned.push({ assignmentId, requestId, amounts, takeMinor });
+    if (takeMinor > 0n) planned.push({ assignmentId: chain.assignmentId, requestId, amounts, takeMinor });
   }
   return planned;
 }
@@ -130,9 +133,7 @@ export function planTransferRelease(input: TransferReleasePlanInput): PlannedTra
     const endsOn = transferReleaseEndsOn(kind, input.effectiveOn);
     const coverages = endsOn === null ? undefined : input.coverage.get(chain.assignmentId);
     if (endsOn === null || !coverages || coverages.size === 0) continue;
-    result.push(
-      ...planChainCommitments(chain.assignmentId, input.commitments, coverages, remaining, endsOn, transferYear),
-    );
+    result.push(...planChainCommitments(chain, input, coverages, remaining, endsOn, transferYear));
   }
 
   return result;

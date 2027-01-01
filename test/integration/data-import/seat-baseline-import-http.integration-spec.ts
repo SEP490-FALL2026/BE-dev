@@ -388,9 +388,9 @@ describe('the seat baseline import over HTTP (integration, real PostgreSQL)', ()
     });
 
     it('turns away a K4 plan: its key and its company device are another item', async () => {
-      const k4 = await h.subscription(5, 'K4');
+      const { planId } = await h.openingLot(5);
 
-      const response = await h.upload({ subscriptionId: k4 }, h.file([row('E-OWN')])).expect(422);
+      const response = await h.upload({ planId }, h.file([row('E-OWN')])).expect(422);
 
       expect(h.codeOf(response)).toBe('SEAT_BASELINE.PLAN_NOT_SUPPORTED');
       expect(h.detailsOf(response)).toEqual({ provisioningType: 'K4' });

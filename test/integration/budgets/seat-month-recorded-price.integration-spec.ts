@@ -14,8 +14,8 @@ const h = new InvoiceHarness();
 const M = 1_000_000;
 
 /**
- * A month that was charged and is charged again (the close of its quarter recharges it) keeps the days and the commitments up to date, but a seat
- * that already has its row keeps the price that row recorded; a seat with no row yet takes the price of today (`Q-1`, the case D2 of the settlement of a month).
+ * A month that was charged and is charged again (the close of its quarter recharges it) keeps the days and commitments up to date, but a seat
+ * that already has its row keeps the price that row recorded; a seat with no row yet takes the revised price of that month (`Q-1`, the case D2 of the settlement of a month).
  * The price falls through `PATCH /subscription-lines/{id}`, the way an IT Admin changes it, and the commitment of the old seat settles the month with nothing
  * released (`MONTH_END` 0): the price that was applied is the price that was recorded.
  */
@@ -34,14 +34,19 @@ describe('a month charged again keeps the recorded price of the seats that have 
         [subscriptionId],
       )
     ).rows[0];
-    await request(h.server())
-      .patch(`/api/v1/subscription-lines/${line.id}`)
-      .set(h.as(h.it1))
-      .send({
-        monthlyUnitPrice: { amount: String(priceMinor), currency: 'VND' },
-        expectedUpdatedAt: line.updated_at.toISOString(),
-      })
-      .expect(200);
+    const clock = pretendBusinessToday(h.ctx.app, month());
+    try {
+      await request(h.server())
+        .patch(`/api/v1/subscription-lines/${line.id}`)
+        .set(h.as(h.it1))
+        .send({
+          monthlyUnitPrice: { amount: String(priceMinor), currency: 'VND' },
+          expectedUpdatedAt: line.updated_at.toISOString(),
+        })
+        .expect(200);
+    } finally {
+      clock.mockRestore();
+    }
   };
   const prisma = () => h.ctx.app.get(PrismaService, { strict: false });
   const actor = (): AuthenticatedPrincipal => ({

@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
+import type {
+  PurchaseInvoiceDetailWire,
+  PurchaseInvoicePreviewWire,
+} from '../../../src/modules/requests/purchase-invoice/purchase-invoice.dto';
 import { declareApplication, declarePlan, declareSubscription } from '../../support/builders/catalog.builder';
 import { InvoiceHarness } from '../../support/invoice-harness';
 
@@ -91,13 +95,11 @@ describe('purchase invoice line-overlap & concurrency lock (integration; F-9)', 
   async function submitPeriodInvoice(subscriptionId: string, subscriptionLineIds?: string[], preparedDoc?: string) {
     const d = preparedDoc ?? (await docId());
     return request(h.server())
-      .post('/api/v1/purchase-invoices')
+      .post('/api/v1/purchase-invoices/subscription')
       .set(h.as(h.it1))
       .send({
-        link: {
-          subscriptionId,
-          ...(subscriptionLineIds ? { subscriptionLineIds } : {}),
-        },
+        subscriptionId,
+        ...(subscriptionLineIds ? { subscriptionLineIds } : {}),
         vendorInvoiceNumber: nextNum('F9'),
         issuedOn: h.today(),
         servicePeriodMonth: `${h.year}-11`,
@@ -114,7 +116,14 @@ describe('purchase invoice line-overlap & concurrency lock (integration; F-9)', 
 
   it('[Standard] then whole-period returns 422 PURCHASE_INVOICE.LINE_ALREADY_INVOICED with details.lineIds=[Standard]', async () => {
     const sub = await multiLineK2Subscription();
-    expect((await submitPeriodInvoice(sub.subscriptionId, [sub.standardLineId])).status).toBe(201);
+    const created = await submitPeriodInvoice(sub.subscriptionId, [sub.standardLineId]);
+    expect(created.status).toBe(201);
+    const createdId = (created.body as { data: { id: string } }).data.id;
+    const stored = await h.ctx.sql.query<{ subscription_line_ids: string[] }>(
+      `SELECT subscription_line_ids::text[] FROM purchase_invoices WHERE id = $1::uuid`,
+      [createdId],
+    );
+    expect(stored.rows[0].subscription_line_ids).toEqual([sub.standardLineId]);
 
     const whole = await submitPeriodInvoice(sub.subscriptionId);
     expect(whole.status).toBe(422);
@@ -153,4 +162,48 @@ describe('purchase invoice line-overlap & concurrency lock (integration; F-9)', 
       });
     }
   }, 120000);
+
+  it('VD-13: preview and submit for only the second subscription line return matching label and flags and distinguish the selected line by OVER_APPROVED', async () => {
+    const sub = await multiLineK2Subscription();
+    const payload = {
+      subscriptionId: sub.subscriptionId,
+      subscriptionLineIds: [sub.premiumLineId],
+      vendorInvoiceNumber: nextNum('VD13'),
+      issuedOn: h.today(),
+      servicePeriodMonth: `${h.year}-11`,
+      quantity: 5,
+      unitPriceOriginal: { amount: '800000', currency: 'VND' },
+      netAmount: { amount: '5000000' },
+      paymentSource: 'COMPANY_CARD',
+    };
+
+    const preview = await request(h.server())
+      .post('/api/v1/purchase-invoices/subscription/preview')
+      .set(h.as(h.it1))
+      .send(payload)
+      .expect(200);
+    const previewData = (preview.body as { data: PurchaseInvoicePreviewWire }).data;
+
+    const submitted = await request(h.server())
+      .post('/api/v1/purchase-invoices/subscription')
+      .set(h.as(h.it1))
+      .send({ ...payload, documentIds: [await docId()] })
+      .expect(201);
+    const submittedData = (submitted.body as { data: PurchaseInvoiceDetailWire }).data;
+
+    // 5.000.000 exceeds Premium line (5 * 800.000 = 4.000.000) but not the whole subscription (6.500.000).
+    // Do not assert matchResult here (pre-existing whole-subscription seat count bug, tracked for separate SPEC).
+    expect(previewData.flags).toContain('OVER_APPROVED');
+    expect(submittedData.flags).toContain('OVER_APPROVED');
+    expect(submittedData.label).toBe(previewData.label);
+    expect(submittedData.flags).toEqual(previewData.flags);
+    expect(submittedData.netAmount.amount).toBe('5000000');
+
+    const stored = await h.ctx.sql.query<{ subscription_line_ids: string[]; net_minor: string }>(
+      `SELECT subscription_line_ids::text[], net_minor::text FROM purchase_invoices WHERE id = $1::uuid`,
+      [submittedData.id],
+    );
+    expect(stored.rows[0].subscription_line_ids).toEqual([sub.premiumLineId]);
+    expect(stored.rows[0].net_minor).toBe('5000000');
+  });
 });

@@ -73,11 +73,21 @@ type VerifiedField<T> = { value: T | null; status: 'VERIFIED' | 'NEEDS_CHECK' | 
 
 const DATE_PHRASE_RE =
   /(?<![0-9])(?:[0-9]{1,2}\/[0-9]{1,2}\/[0-9]{4}|ngày\s+[0-9]{1,2}\s+tháng\s+[0-9]{1,2}\s+năm\s+[0-9]{4})(?![0-9])/giu;
+const DOCUMENT_NUMBER_RE =
+  /(?<![0-9])[0-9]+\s*\/\s*(?:20[0-9]{2}(?:\s*\/\s*|-)\p{L}|(?=[\p{N}-]*\p{L})[\p{L}\p{N}-]+\s*\/\s*20[0-9]{2}(?![0-9]))/gu;
 const STANDALONE_YEAR_RE = /(?<![0-9])20[0-9]{2}(?![0-9])/gu;
 const YEAR_ANCHOR_RE = /\b(?:tran|ngan sach|nam tai chinh|cho nam|ceiling|budget|fiscal year)\b/u;
 const SIGN_HEAD_RE = /^\s*(?:[a-z]+\s+){0,4}[a-z]+,\s*ngay\b/u;
 const SIGN_LABEL_RE = /\b(?:ngay ky|signed on|date signed)\b/u;
-const REF_DATE_RE = /\b(?:can cu|theo|cong van|so\b.*\bngay)\b/u;
+const REF_WORD_RE = /\b(?:can cu|theo|cong van)\b/u;
+const NUMBER_WORD_RE = /\bso\b/u;
+const DAY_WORD_RE = /\bngay\b/u;
+
+function isReferencePrefix(prefix: string): boolean {
+  if (REF_WORD_RE.test(prefix)) return true;
+  const at = prefix.search(NUMBER_WORD_RE);
+  return at >= 0 && DAY_WORD_RE.test(prefix.slice(at + 2));
+}
 
 function findDatePhrases(text: string): Array<{ start: number; end: number; raw: string; iso: string }> {
   const result: Array<{ start: number; end: number; raw: string; iso: string }> = [];
@@ -90,6 +100,14 @@ function findDatePhrases(text: string): Array<{ start: number; end: number; raw:
   return result;
 }
 
+/** Khoảng của số hiệu dạng số/năm/chữ: `05/2027/QĐ-TC`, `12/2026/TT-BTC`. */
+export function documentNumberSpans(sentence: string): Array<{ start: number; end: number }> {
+  return [...sentence.matchAll(DOCUMENT_NUMBER_RE)].map((match) => ({
+    start: match.index,
+    end: match.index + match[0].length,
+  }));
+}
+
 function verifyCeilingYear(span: { text: string } | null | undefined, sourceText: string): VerifiedField<number> {
   if (!span) return { value: null, status: 'NOT_FOUND' };
   if (!sourceText.includes(span.text)) return { value: null, status: 'NEEDS_CHECK' };
@@ -99,12 +117,12 @@ function verifyCeilingYear(span: { text: string } | null | undefined, sourceText
   const anchored = new Set<number>();
   const outsideDate = new Set<number>();
   for (const sentence of sourceText.split(/(?<!\d)\.(?!\d)|[\r\n]+/u)) {
-    const dates = findDatePhrases(sentence);
+    const excluded = [...findDatePhrases(sentence), ...documentNumberSpans(sentence)];
     const hasAnchor = YEAR_ANCHOR_RE.test(stripMarks(fold(sentence, true)));
     for (const match of sentence.matchAll(STANDALONE_YEAR_RE)) {
       const start = match.index;
       const end = start + match[0].length;
-      if (dates.some((d) => start < d.end && d.start < end)) continue;
+      if (excluded.some((d) => start < d.end && d.start < end)) continue;
       const year = Number(match[0]);
       outsideDate.add(year);
       if (hasAnchor) anchored.add(year);
@@ -127,7 +145,7 @@ function collectSignedOnDates(sourceText: string) {
       const upTo = stripMarks(fold(line.slice(0, date.start) + date.raw, true));
       if (SIGN_HEAD_RE.test(upTo) || SIGN_LABEL_RE.test(before)) signingDates.add(date.iso);
       const refPrefix = stripMarks(fold(line.slice(0, date.start) + (/^ngày\b/iu.test(date.raw) ? 'ngày' : ''), true));
-      if (REF_DATE_RE.test(refPrefix)) refDates.add(date.iso);
+      if (isReferencePrefix(refPrefix)) refDates.add(date.iso);
     }
   }
   return { signingDates, allDates, refDates };
@@ -203,9 +221,12 @@ function verifyCeilingAmount(span: { text: string } | null | undefined, sourceTe
 
   const normP = normalizeAmountWindow(P);
   let matched = false;
+  let seen = { l: 0, r: 0 };
   for (let i = S.indexOf(P); i !== -1; i = S.indexOf(P, i + 1)) {
+    if (i >= seen.l && i + P.length <= seen.r) continue;
     const l = expandLeft(S, i);
     const r = expandRight(S, i + P.length);
+    seen = { l, r };
     if (normalizeAmountWindow(S.slice(l, r)) === normP) {
       matched = true;
       break;

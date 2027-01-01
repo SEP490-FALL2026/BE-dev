@@ -72,6 +72,7 @@ function makeRow(over: Partial<PurchaseInvoiceRow> = {}): PurchaseInvoiceRow {
     seatPurchaseId: null,
     subscriptionLineIds: [],
     licenseLotId: null,
+    sellerName: null,
     reconciliationSnapshot: null,
     reconciliationSnapshotAt: null,
     ...over,
@@ -155,7 +156,10 @@ function build(
     run: jest.fn((work: (tx: DbTx) => Promise<unknown>) => work(TX)),
   } as unknown as TransactionRunner;
   const settlement = new ConfirmationSettlementService(
-    { open: openDiscrepancy } as unknown as InvoiceDiscrepancyOpeningService,
+    {
+      open: openDiscrepancy,
+      hasOtherOpenCase: jest.fn().mockResolvedValue(false),
+    } as unknown as InvoiceDiscrepancyOpeningService,
     { recordRealisedSaving } as unknown as LicensingApi,
   );
 
@@ -218,7 +222,6 @@ function build(
     settlement,
     {
       poolExpectationFactsOf,
-      poolSubscriptionOfRequest: jest.fn(),
       k1AnnualAllocationFactsOf,
       lotConfirmationContextOf: jest.fn().mockResolvedValue(null),
       recipientsOf: jest.fn((r: { submittedByEmployeeId: string }) => Promise.resolve([r.submittedByEmployeeId])),

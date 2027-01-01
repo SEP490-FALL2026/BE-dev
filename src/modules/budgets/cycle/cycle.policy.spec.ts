@@ -41,11 +41,11 @@ describe('reserve after lock (budget-pool O-1)', () => {
       expect(plan({ sharedPoolReserveMinor: 150_000_000n, reason: 'x', ...extra })).toEqual({ kind: 'LOCKED' });
     }
   });
-  it('VD-5: refuses once every department is approved, also for zero active departments', () => {
+  it('VD-F5b: locks approved departments with budgets and keeps empty approval false', () => {
     expect(plan({ sharedPoolReserveMinor: 150_000_000n, reason: 'x' }, true)).toEqual({ kind: 'LOCKED' });
-    expect(allDepartmentsApprovedOf([], new Map(), new Set())).toBe(true);
+    expect(allDepartmentsApprovedOf([], new Map(), new Set())).toBe(false);
     expect(allDepartmentsApprovedOf(['DES'], new Map(), new Set())).toBe(false);
-    expect(allDepartmentsApprovedOf(['DES'], new Map([['DES', 'cc']]), new Set(['cc']))).toBe(true);
+    expect(allDepartmentsApprovedOf(['DES', 'NO-CC'], new Map([['DES', 'cc']]), new Set(['cc']))).toBe(true);
   });
   it.each([
     [

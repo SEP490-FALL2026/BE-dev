@@ -75,7 +75,7 @@ export const ROUTE_ERROR_CODES_BUDGETS: Readonly<Record<string, Partial<Record<R
       '422': ['BUDGET.CYCLE_YEAR_PAST'],
     },
     budgetCycleFormTemplate: {
-      '404': ['BUDGET.CYCLE_NOT_FOUND'],
+      '404': ['BUDGET.CYCLE_NOT_FOUND', 'BUDGET.COST_CENTER_NOT_FOUND'],
       '409': ['BUDGET_CYCLE.FORM_TOO_LARGE', 'BUDGET_VERSION.FORM_TOO_MANY_LINES'],
     },
     budgetCycleGet: {

@@ -3,7 +3,12 @@ import { ConfigService } from '@nestjs/config';
 import { Queue } from 'bullmq';
 import type Redis from 'ioredis';
 import type { EnvironmentVariables } from '../config/env-schema';
-import { connectQuietly, createFailFastRedisClient, logRedisQueueError } from '../redis/redis-client.factory';
+import {
+  closeRedisClient,
+  connectQuietly,
+  createFailFastRedisClient,
+  logRedisQueueError,
+} from '../redis/redis-client.factory';
 import { redisSettingsFrom } from '../redis/redis.config';
 import { QUEUE_NAMES, type QueueName } from './queue-registry';
 
@@ -42,7 +47,7 @@ export class QueueProducers implements OnApplicationBootstrap, OnModuleDestroy {
     try {
       await Promise.all([...this.queues.values()].map((queue) => queue.close()));
     } finally {
-      this.client?.disconnect();
+      if (this.client) await closeRedisClient(this.client);
       this.queues.clear();
     }
   }

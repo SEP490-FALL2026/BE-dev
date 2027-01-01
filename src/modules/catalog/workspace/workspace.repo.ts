@@ -4,6 +4,7 @@ import { fromDateColumn, toDateColumn, type BusinessDate } from '../../../core/b
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { isUniqueViolation } from '../../../infrastructure/database/unique-violation';
+import { isLineServingOn } from '../line-serving/line-serving.policy';
 import { WorkspaceNameTakenError } from './workspace.errors';
 import type { WorkspaceAdminRecord, WorkspaceChanges, WorkspaceListFilter, WorkspaceRecord } from './workspace.types';
 
@@ -274,7 +275,7 @@ export class WorkspaceRepo {
            OR (
              s.status = 'ACTIVE'
              AND NOT EXISTS (SELECT 1 FROM subscriptions n WHERE n.renewed_from_id = s.id)
-             AND (s.kind = 'PERPETUAL' OR s.end_date IS NULL OR s.end_date >= ${today}::date)
+             AND (s.end_date IS NULL OR s.end_date >= ${today}::date)
            )
          )
        GROUP BY s.workspace_id`;
@@ -293,6 +294,16 @@ export class WorkspaceRepo {
     return row?.workspaceId ?? null;
   }
 
+  /** Workspace of each existing subscription, including periods that no longer serve grants. */
+  async idsOfSubscriptions(ids: readonly string[], tx?: DbTx): Promise<Map<string, string | null>> {
+    if (ids.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).subscription.findMany({
+      where: { id: { in: [...ids] } },
+      select: { id: true, workspaceId: true },
+    });
+    return new Map(rows.map(({ id, workspaceId }) => [id, workspaceId]));
+  }
+
   /** Display names keyed by id for these workspaces (absent ids are omitted). */
   async namesOf(ids: readonly string[], tx?: DbTx): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
@@ -302,6 +313,44 @@ export class WorkspaceRepo {
     });
 
     return new Map(rows.map((row) => [row.id, row.name]));
+  }
+
+  async servingOfApplication(
+    applicationId: string,
+    today: BusinessDate,
+    tx?: DbTx,
+  ): Promise<Array<{ id: string; name: string }>> {
+    const day = toDateColumn(today);
+    const plan = { applicationId, provisioningType: 'K2' } as const;
+    const rows = await (tx ?? this.prisma).subscription.findMany({
+      where: {
+        workspaceId: { not: null },
+        status: 'ACTIVE',
+        AND: [
+          { OR: [{ startDate: null }, { startDate: { lte: day } }] },
+          { OR: [{ endDate: null }, { endDate: { gte: day } }] },
+        ],
+        OR: [{ lines: { some: { plan } } }, { plan, closedAt: null, lines: { none: {} } }],
+      },
+      select: {
+        startDate: true,
+        endDate: true,
+        workspace: { select: { id: true, name: true } },
+        lines: { where: { plan }, select: { ledgerOpenedOn: true, closedOn: true } },
+      },
+      orderBy: { id: 'asc' },
+    });
+    const date = (value: Date | null) => (value === null ? null : fromDateColumn(value));
+    const workspaces = new Map<string, { id: string; name: string }>();
+    for (const row of rows) {
+      if (!row.workspace) continue;
+      const period = { startDate: date(row.startDate), endDate: date(row.endDate) };
+      const serves = row.lines.some(({ ledgerOpenedOn, closedOn }) =>
+        isLineServingOn({ ledgerOpenedOn: date(ledgerOpenedOn), closedOn: date(closedOn) }, today, period),
+      );
+      if (row.lines.length === 0 || serves) workspaces.set(row.workspace.id, row.workspace);
+    }
+    return [...workspaces.values()];
   }
 
   /** Every workspace with its vendor and administrators, in display order. */

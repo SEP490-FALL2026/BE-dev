@@ -7,7 +7,6 @@ import type { OrganizationContextService } from '../organization-context.service
 import type { OrganizationRepo } from '../organization.repo';
 import type { UnplacedWorkDesignationRepo } from '../unplaced-work-designation/unplaced-work-designation.repo';
 import { OrganizationReadApi } from './organization-read.api';
-import { EmployeeNotStartedError } from './organization.errors';
 import { unplacedWorkKey } from './organization.types';
 
 describe('OrganizationReadApi tx forwarding', () => {
@@ -228,7 +227,7 @@ describe('OrganizationReadApi tx forwarding', () => {
     expect(unplacedWorkDesignations.listActiveForUnplacedEmployees).toHaveBeenCalledWith(tx);
   });
 
-  it('forwards notStartedAmong with explicit or default businessToday and asserts in assertStartedInDepartment', async () => {
+  it('forwards notStartedAmong with explicit or default businessToday', async () => {
     const { api, employees, context } = makeApi();
     employees.notStartedAmong.mockResolvedValueOnce(new Set(['emp-future']));
 
@@ -240,12 +239,10 @@ describe('OrganizationReadApi tx forwarding', () => {
     expect(employees.notStartedAmong).toHaveBeenCalledWith(['emp-future'], '2026-11-23', tx);
 
     employees.notStartedAmong.mockResolvedValueOnce(new Set(['emp-2']));
-    await expect(api.assertStartedInDepartment(['emp-1', 'emp-2'], '2026-11-24', tx)).rejects.toThrow(
-      EmployeeNotStartedError,
-    );
+    expect(await api.notStartedAmong(['emp-1', 'emp-2'], '2026-11-24', tx)).toEqual(new Set(['emp-2']));
     expect(employees.notStartedAmong).toHaveBeenLastCalledWith(['emp-1', 'emp-2'], '2026-11-24', tx);
 
     employees.notStartedAmong.mockResolvedValueOnce(new Set());
-    await expect(api.assertStartedInDepartment(['emp-1'], '2026-11-24', tx)).resolves.toBeUndefined();
+    expect(await api.notStartedAmong(['emp-1'], '2026-11-24', tx)).toEqual(new Set());
   });
 });

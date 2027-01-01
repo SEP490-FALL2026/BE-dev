@@ -122,8 +122,7 @@ export class ProvisioningHolderService {
 
   /**
    * Throws EmployeeNotFoundError, ProvisioningBeneficiaryDepartedError, ProvisioningBeneficiaryNotStartedError,
-   * ProvisioningContractEndedError, ProvisioningPersonalAccountError and ProvisioningAnotherItAdminNeededError (an IT Admin does not queue the grant of their own
-   * request while another usable IT Admin can, `QĐ-77m`).
+   * ProvisioningContractEndedError and ProvisioningPersonalAccountError.
    */
   async personal(
     tx: DbTx,

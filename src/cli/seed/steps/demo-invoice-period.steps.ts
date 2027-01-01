@@ -1,7 +1,6 @@
 import { addDays, as, listAll, tag } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import {
-  INVOICE_PERIOD_BACKDATE_DAYS,
   INVOICE_PERIOD_SEEDS,
   invoicePeriodNumber,
   type InvoicePeriodSeedSpec,
@@ -82,8 +81,8 @@ export function selectSeedPeriods(
   return { p3, p2 };
 }
 
-function isAlreadyBackdated(createdAt: string, today: string): boolean {
-  return createdAt.slice(0, 10) <= addDays(today, -INVOICE_PERIOD_BACKDATE_DAYS);
+function isAlreadyBackdated(createdAt: string, today: string, days: number): boolean {
+  return createdAt.slice(0, 10) <= addDays(today, -days);
 }
 
 function specInvoicesSatisfied(spec: InvoicePeriodSeedSpec, rows: readonly InvoiceRow[]): boolean {
@@ -146,8 +145,8 @@ async function submitAndTransitionPeriodInvoice(
       netAmount,
     });
     const documentId = await uploadDocument(ctx, admin, 'PURCHASE_DOCUMENT', pdf);
-    row = await ctx.api.call<InvoiceRow>(admin, 'POST', '/purchase-invoices', {
-      link: { subscriptionId },
+    row = await ctx.api.call<InvoiceRow>(admin, 'POST', '/purchase-invoices/subscription', {
+      subscriptionId,
       vendorInvoiceNumber: number,
       issuedOn: ctx.today,
       servicePeriodMonth: slot.servicePeriodMonth,
@@ -172,15 +171,17 @@ async function submitAndTransitionPeriodInvoice(
 async function readBackdateNeeded(
   ctx: DemoRunContext,
   finance: string,
-): Promise<{ subIds: Map<string, string>; needBackdate: string[] } | { conflict: string }> {
+): Promise<{ subIds: Map<string, string>; needBackdate: { subId: string; days: number }[] } | { conflict: string }> {
   const subIds = new Map<string, string>();
-  const needBackdate: string[] = [];
+  const needBackdate: { subId: string; days: number }[] = [];
   for (const spec of INVOICE_PERIOD_SEEDS) {
     const subId = ctx.ids.subscriptions.get(spec.subscriptionKey);
     if (!subId) return { conflict: `thiếu thuê bao ${spec.subscriptionKey}` };
     subIds.set(spec.subscriptionKey, subId);
     const detail = await ctx.api.call<{ createdAt: string }>(finance, 'GET', `/subscriptions/${subId}`);
-    if (!isAlreadyBackdated(detail.createdAt, ctx.today)) needBackdate.push(subId);
+    if (!isAlreadyBackdated(detail.createdAt, ctx.today, spec.backdateDays)) {
+      needBackdate.push({ subId, days: spec.backdateDays });
+    }
   }
   return { subIds, needBackdate };
 }
@@ -231,7 +232,7 @@ async function invoicePeriodTasks(ctx: DemoRunContext): Promise<StepOutcome> {
   if (ctx.mode === 'plan') {
     return {
       status: 'planned',
-      detail: 'Lùi ngày tạo 2 thuê bao (GitHub, Jira) 80 ngày và tạo 3 hóa đơn kỳ P2/P3',
+      detail: 'Lùi ngày tạo GitHub 120 ngày, Jira 80 ngày và tạo 3 hóa đơn kỳ P2/P3',
     };
   }
   if (!ctx.accounts.backdateSubscription) {
@@ -239,8 +240,8 @@ async function invoicePeriodTasks(ctx: DemoRunContext): Promise<StepOutcome> {
   }
 
   let wrote = false;
-  for (const subId of checked.needBackdate) {
-    await ctx.accounts.backdateSubscription(subId, INVOICE_PERIOD_BACKDATE_DAYS);
+  for (const { subId, days } of checked.needBackdate) {
+    await ctx.accounts.backdateSubscription(subId, days);
     wrote = true;
   }
 
@@ -251,13 +252,13 @@ async function invoicePeriodTasks(ctx: DemoRunContext): Promise<StepOutcome> {
   if (applied.partialApps.length > 0) {
     return {
       status: wrote ? 'done' : 'present',
-      detail: `partial: thiếu kỳ P2/P3 cho ${applied.partialApps.join(', ')} (thuê bao seed bắt đầu 01/01)`,
+      detail: `partial: thiếu kỳ P2/P3 cho ${applied.partialApps.join(', ')}`,
     };
   }
 
   return {
     status: wrote ? 'done' : 'present',
-    detail: 'Đã lùi 2 thuê bao 80 ngày, mở 3 tác vụ và nộp 3 hóa đơn kỳ (2 SUBMITTED, 1 RETURNED)',
+    detail: 'Đã lùi GitHub 120 ngày, Jira 80 ngày, mở 3 tác vụ và nộp 3 hóa đơn kỳ (2 SUBMITTED, 1 RETURNED)',
   };
 }
 
