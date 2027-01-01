@@ -101,7 +101,7 @@ export class CycleDeadlineService {
       await this.send(pass, pass.finance, 'BUDGET_COST_CENTER_SETUP_DUE', departmentId, { departmentId });
   }
 
-  /** The Cost Centers that already have a version of the year (a draft, sent, changes requested, approved or issued): their department is not left without a head. */
+  /** The Cost Centers that already have a version of the year (a draft, sent, changes requested, approved or issued): their department is no longer missing a budget. */
   private async versionedCostCenters({ tx, cycle }: Pass): Promise<Set<string>> {
     const versions = await tx.budgetVersion.findMany({
       where: {
@@ -121,9 +121,8 @@ export class CycleDeadlineService {
   private async isLeftWithoutHead(
     pass: Pass,
     facts: { departmentId: string; costCenterId: string | undefined },
-    versionedCostCenterIds: ReadonlySet<string>,
   ): Promise<boolean> {
-    if (facts.costCenterId === undefined || versionedCostCenterIds.has(facts.costCenterId)) return false;
+    if (facts.costCenterId === undefined) return false;
 
     return !(await this.organizationReads.hasHeadStartingAfter(facts.departmentId, pass.today, pass.tx));
   }
@@ -132,10 +131,15 @@ export class CycleDeadlineService {
   private async tellSubmissionPassed(pass: Pass): Promise<void> {
     const { tx, cycle, today } = pass;
     const proposed = await this.proposals.proposedCostCenters([...pass.costCenters.values()], cycle.year, tx);
-    const missing = pass.departmentIds.filter((id) => !proposed.has(pass.costCenters.get(id) ?? ''));
+    const versioned = await this.versionedCostCenters(pass);
+    const missing = pass.departmentIds.filter((id) => {
+      const costCenterId = pass.costCenters.get(id);
+
+      return costCenterId === undefined || (!proposed.has(costCenterId) && !versioned.has(costCenterId));
+    });
+    if (missing.length === 0) return;
     const noHead: string[] = [];
 
-    const versionedCostCenterIds = await this.versionedCostCenters(pass);
     // The heads of all the departments in one read; only a department with none asks who is to head it (a successor).
     const heads = await this.organizationReads.getDepartmentHeads(missing, today, tx);
     for (const departmentId of missing) {
@@ -154,16 +158,15 @@ export class CycleDeadlineService {
             submissionDeadline: cycle.submissionDeadline,
           },
         );
-      } else if (await this.isLeftWithoutHead(pass, { departmentId, costCenterId }, versionedCostCenterIds)) {
+      } else if (await this.isLeftWithoutHead(pass, { departmentId, costCenterId })) {
         noHead.push(departmentId);
       }
     }
     const day = cycle.submissionDeadline;
-    if (missing.length > 0)
-      await this.send(pass, pass.finance, 'BUDGET_SUBMISSION_DEADLINE_PASSED', day, {
-        departmentCount: missing.length,
-        submissionDeadline: day,
-      });
+    await this.send(pass, pass.finance, 'BUDGET_SUBMISSION_DEADLINE_PASSED', day, {
+      departmentCount: missing.length,
+      submissionDeadline: day,
+    });
     // Finance and the Super Admin are told which departments nobody heads, one notice for each (the department is what Finance builds from).
     const superAdmin = await this.facts.superAdminEmployeeId(tx);
     for (const departmentId of noHead) {

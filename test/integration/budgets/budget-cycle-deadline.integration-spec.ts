@@ -2,6 +2,7 @@ import { addDays } from '../../support/department-harness';
 import { BudgetHarness } from '../../support/budget-harness';
 import { CycleDeadlineService } from '../../../src/modules/budgets/cycle/cycle-deadline.service';
 import { IdentityAccessApi } from '../../../src/modules/identity-access/public/identity-access.api';
+import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import type { Department } from '../../support/request-harness';
 
 const h = new BudgetHarness();
@@ -22,6 +23,9 @@ describe('the deadlines of the budget cycle and the head named after a baseline 
     ]);
   /** The notices of the case that is running: the inbox only grows, so the ones before it are told apart by when they were written. */
   let since = '';
+  const markNow = async () => {
+    since = (await h.ctx.sql.query<{ now: string }>(`SELECT clock_timestamp()::text AS now`)).rows[0].now;
+  };
   const noticesOf = async (code: string) =>
     (
       await h.ctx.sql.query<{ recipient_employee_id: string; params: Record<string, unknown> }>(
@@ -49,7 +53,7 @@ describe('the deadlines of the budget cycle and the head named after a baseline 
   }, 240000);
 
   beforeEach(async () => {
-    since = (await h.ctx.sql.query<{ now: string }>(`SELECT clock_timestamp()::text AS now`)).rows[0].now;
+    await markNow();
   });
 
   afterAll(async () => {
@@ -135,18 +139,102 @@ describe('the deadlines of the budget cycle and the head named after a baseline 
       expect(reminders.filter((notice) => notice.params.costCenterId === department.unitId)).toHaveLength(0);
     });
 
-    it.skip('BR-MF4-09: does not tell Finance/Super Admin when the headless department already has a baseline version (C4-09)', async () => {
+    it('BR-MF4-09: does not tell Finance/Super Admin when the headless department already has a baseline version (C4-09)', async () => {
       const department = await bare();
       await setDeadlines(lateDay(), addDays(h.today(), 20));
-
-      // TODO: Integration test — create version, verify noHead logic
-      // (Code C4-09 implement verified in unit test; integration test setup complexity deferred)
+      await h.createVersion({ source: 'BASELINE', costCenterId: department.unitId, year: h.year }).expect(201);
 
       await service().run();
 
       const noHead = await noticesOf('BUDGET_NO_HEAD_AT_DEADLINE');
       const headlessDepartmentNotices = noHead.filter((n) => n.params.departmentId === department.id);
       expect(headlessDepartmentNotices).toHaveLength(0);
+    });
+
+    it('VD-S4b: sends no BUDGET_SUBMISSION_DEADLINE_PASSED when every department already has a proposal or a budget version', async () => {
+      const proposed = await h.departmentWithHead(`P-S4BP${(counter += 1)}`);
+      const versioned = await h.departmentWithHead(`P-S4BV${(counter += 1)}`);
+      await setDeadlines(addDays(h.today(), 5), addDays(h.today(), 20));
+      await h.budgetProposed(proposed.head, proposed.department.unitId, undefined, h.year);
+      await setDeadlines(lateDay(), addDays(h.today(), 20));
+      await h
+        .createVersion({ source: 'BASELINE', costCenterId: versioned.department.unitId, year: h.year })
+        .expect(201);
+
+      const orgReads = h.ctx.app.get(OrganizationReadApi, { strict: false });
+      const activeIds = await orgReads.getActiveDepartmentIds(h.year);
+      const costCenters = await orgReads.getUnitCostCenterIds(activeIds);
+      expect(costCenters.size).toBe(activeIds.length);
+      const { rows: uncovered } = await h.ctx.sql.query<{ cost_center_id: string }>(
+        `SELECT id AS cost_center_id FROM cost_centers
+          WHERE id = ANY($1::uuid[])
+            AND NOT EXISTS (
+              SELECT 1 FROM budget_proposals p
+               WHERE p.cost_center_id = cost_centers.id AND p.year = $2 AND p.state IN ('SUBMITTED', 'REVIEWED')
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM budget_versions v
+               WHERE v.cost_center_id = cost_centers.id AND v.year = $2 AND v.detached_at IS NULL
+                 AND v.state IN ('DRAFT', 'SENT', 'CHANGES_REQUESTED', 'APPROVED_AWAITING_ISSUE', 'APPROVED')
+            )`,
+        [[...costCenters.values()], h.year],
+      );
+      for (const row of uncovered) {
+        await h.createVersion({ source: 'BASELINE', costCenterId: row.cost_center_id, year: h.year }).expect(201);
+      }
+
+      await markNow();
+      await service().run();
+
+      expect(await noticesOf('BUDGET_SUBMISSION_DEADLINE_PASSED')).toHaveLength(0);
+      expect(await noticesOf('BUDGET_PROPOSAL_DEADLINE_REMINDER')).toHaveLength(0);
+      expect(await noticesOf('BUDGET_NO_HEAD_AT_DEADLINE')).toHaveLength(0);
+    });
+
+    it('VD-S4a: skips both head reminder and Finance count for a department with a Finance-built DRAFT version while still counting a missing department', async () => {
+      await service().run();
+      const before = await noticesOf('BUDGET_SUBMISSION_DEADLINE_PASSED');
+      const beforeCount = Number(before[0]?.params.departmentCount ?? 0);
+
+      const versioned = await h.departmentWithHead(`P-S4A${(counter += 1)}`);
+      const missing = await h.departmentWithHead(`P-S4B${(counter += 1)}`);
+      await h
+        .createVersion({ source: 'BASELINE', costCenterId: versioned.department.unitId, year: h.year })
+        .expect(201);
+
+      await setDeadlines(lateDay(), addDays(h.today(), 20));
+      await markNow();
+      await service().run();
+
+      const reminders = await noticesOf('BUDGET_PROPOSAL_DEADLINE_REMINDER');
+      expect(reminders.filter((notice) => notice.params.costCenterId === versioned.department.unitId)).toHaveLength(0);
+      expect(
+        reminders
+          .filter((notice) => notice.params.costCenterId === missing.department.unitId)
+          .map((notice) => notice.recipient_employee_id),
+      ).toEqual([missing.head.employeeId]);
+      const passed = await noticesOf('BUDGET_SUBMISSION_DEADLINE_PASSED');
+      expect(passed).toHaveLength(1);
+      expect(passed[0].recipient_employee_id).toBe(h.finance.employeeId);
+      expect(Number(passed[0].params.departmentCount)).toBe(beforeCount + 1);
+    });
+
+    it('VD-S4c: still counts a department without a Cost Center in the missing count sent to Finance', async () => {
+      await service().run();
+      const before = await noticesOf('BUDGET_SUBMISSION_DEADLINE_PASSED');
+      const beforeCount = Number(before[0]?.params.departmentCount ?? 0);
+
+      const noUnit = await bare();
+      await removeUnit(noUnit);
+
+      await setDeadlines(lateDay(), addDays(h.today(), 20));
+      await markNow();
+      await service().run();
+
+      const passed = await noticesOf('BUDGET_SUBMISSION_DEADLINE_PASSED');
+      expect(passed).toHaveLength(1);
+      expect(Number(passed[0].params.departmentCount)).toBe(beforeCount + 1);
+      expect(toDepartment(await noticesOf('BUDGET_NO_HEAD_AT_DEADLINE'), noUnit.id)).toHaveLength(0);
     });
   });
 
