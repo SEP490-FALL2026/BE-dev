@@ -117,7 +117,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 29
     services:
       postgres: &postgres
         image: postgres:17-alpine
@@ -233,7 +233,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 30
     services:
       postgres: *postgres
       redis: &redis
@@ -280,7 +280,7 @@ jobs:
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 11
     services:
       postgres: *postgres
       redis: *redis

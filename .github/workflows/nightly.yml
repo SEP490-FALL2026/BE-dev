@@ -32,8 +32,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    # Matches ci.yml's 4-shard, 4-worker duration-balanced integration layout (temporary 35m until measured + 50% after suite-seconds update).
-    timeout-minutes: 35
+    # Matches ci.yml's 4-shard, 4-worker duration-balanced integration layout (max measured + 50% headroom).
+    timeout-minutes: 30
     services:
       postgres: &postgres
         image: postgres:17-alpine
@@ -91,7 +91,7 @@ jobs:
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 14
     services:
       postgres: *postgres
       redis: *redis

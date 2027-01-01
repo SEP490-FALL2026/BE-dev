@@ -170,7 +170,7 @@ kết quả GitHub Actions.
 
 **Chia 4 shard theo thời gian (`test/config/timed-sequencer.cjs` + `test/config/suite-seconds.json`).** Các suite
 integration song song (`TEST_SKIP_RELEASE_CLOCK=1`) được xếp nặng trước vào nhóm nhẹ nhất theo thời gian đã đo, nên
-tổng giây **dự kiến** của 4 nhóm cân nhau (`3079,5–3079,7 s` trên 795 suite, chênh dự kiến `0,2 s`; thay vì lệch
+tổng giây **dự kiến** của 4 nhóm cân nhau (`3539,0–3539,1 s` trên 801 suite, chênh dự kiến `0,1 s`; thay vì lệch
 `> 12` phút khi chia theo tên tệp). Chênh **thực đo** giữa các nhóm trên GitHub có thể tới **6,8 phút** do tốc độ máy
 runner khác nhau (ví dụ lượt `52974538046`: nhanh nhất `710 s`, chậm nhất `1118 s`, lệch `408 s`). Tệp mới chưa có số
 đo nhận trung vị của các tệp hiện có và vẫn chạy đúng một lần. Cả `jest.integration.cjs` và `jest.http.cjs` đặt
@@ -194,18 +194,18 @@ sang job riêng. Lệnh chạy tay và `pnpm test:discovery` vẫn tìm đủ su
 
 **Thời gian và `timeout-minutes`.** Quy tắc: `timeout-minutes` mỗi job = số đo lớn nhất + 50 %, làm tròn lên phút (sàn
 tối thiểu 5 phút cho job khởi động ngắn như `select` và `e2e-smoke`). Số đo thực tế trên `ubuntu-latest` (4 vCPU, 16 GB
-RAM; tính cả ba lượt nghiệm thu cũ `52974538046`, `52977387811`, `52996320743`, nightly `52989464096`, lượt đo trên
-nhánh `ci/d7-speed-d6` `53079211760`, và mốc `52916391985` cho `integration-inband`):
+RAM; tính cả các lượt nghiệm thu 7B `52974538046`, `52977387811`, `52996320743`, nightly `52989464096`, lượt đo
+`53079211760`, và lượt đo Đợt 7A `53124872778` sau khi đưa 5 suite seed về đồng hồ thật):
 
-| Job (`ci.yml`)              | Đo lớn nhất                                  | `timeout-minutes` |
-| --------------------------- | -------------------------------------------- | ----------------- |
-| `quality`                   | `1092 s` (`18m12s`)                          | `28`              |
-| `http-contract` (`4w`)      | `419 s` (`6m59s`)                            | `11`              |
-| `integration` (`4 × 4w`)    | `1156 s` (`19m16s` / shard; tạm trước đo 7A) | `35`              |
-| `integration-inband`        | `314 s` (`5m14s`; tạm trước đo 7A)           | `15`              |
-| `integration-release-clock` | `1208 s` (`20m08s`)                          | `31`              |
-| `e2e-smoke`                 | `110 s` (`1m50s`)                            | `5`               |
-| `flows`                     | `329 s` (`5m29s`)                            | `9`               |
+| Job (`ci.yml`)              | Đo lớn nhất                 | `timeout-minutes`   |
+| --------------------------- | --------------------------- | ------------------- |
+| `quality`                   | `1122 s` (`18m42s`)         | `29`                |
+| `http-contract` (`4w`)      | `419 s` (`6m59s`)           | `11`                |
+| `integration` (`4 × 4w`)    | `1193 s` (`19m53s` / shard) | `30`                |
+| `integration-inband`        | `409 s` (`6m49s` CI)        | `11` (`14` nightly) |
+| `integration-release-clock` | `1208 s` (`188 s` sau 7A)   | `31`                |
+| `e2e-smoke`                 | `110 s` (`1m50s`)           | `5`                 |
+| `flows`                     | `329 s` (`5m29s`)           | `9`                 |
 
 Tổng thời gian tường một lượt CI đầy đủ (`select` bắt đầu → job cuối xong, không bị hàng đợi runner): **~18,5–19,9
 phút** ở ba lượt nghiệm thu cũ (lượt đo `53079211760` chạy thực tối đa `19m16s`/shard, tổng tường `26m12s` do chờ
