@@ -767,5 +767,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D01-13 | Trần 20 % dự phòng: phiếu có mục đã duyệt và tính vào ngân sách năm trước, mục còn lại trình trong năm nay | **Không cộng mục của năm cũ.** Mục còn chờ quyết từ năm trước vẫn cộng (`VD-S6l`). Bổ sung `D31-29` |
 | D01-14 | Hóa đơn chỉ có dòng kỳ ngắn, tháng in khác tháng còn nợ | **Điền tháng in trên hóa đơn**, ô vẫn cần kiểm |
 | D01-15 | Thư biên nhận khi người nộp đã nghỉ và người phụ trách được ghi tên cũng không còn dùng được | **Chỉ gửi người còn dùng được**; không còn ai thì chỉ Finance nhận. Làm rõ `D31-45` |
+| D01-16 | (01/01/2027, làm rõ `D01-13`) Mục đã duyệt năm trước mà lượt 01/01 ghi cam kết sang năm nay, mục còn lại của phiếu trình trong năm nay | **Giữ: không cộng vào trần 20 %.** Khoản chuyển năm vốn không xét ngân sách; số còn lại đã trừ khoản này và Người duyệt chi thấy khi quyết |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
