@@ -37,14 +37,14 @@ export class SharedPoolLineAlertService {
     const org = await this.organizationReads.getOrganization();
     if (!org) return 0;
     const today = await this.organizationReads.businessToday(new Date());
-    const failedReassignments = await this.reassignOpenTasks(org.id);
+    const failedReassignments = await this.reassignOpenTasks(org.id, today);
     const reminded = await this.opening.remindOverdue(org.id, today, failedReassignments);
 
     const exceeding = (await this.facts.linesOfMonth(month, undefined, MAX_ALERT_SUBSCRIPTIONS)).filter(
       (line) => line.exceedsIdleRatioThreshold,
     );
     const exceedingLots = await this.lotCosts.idleAlertsForMonth(org.id, month);
-    const candidates = await this.candidatesOf(exceeding, exceedingLots);
+    const candidates = await this.candidatesOf(exceeding, exceedingLots, today);
     if (candidates.length === 0) return reminded;
 
     return reminded + (await this.runner.run((tx) => this.opening.openFor(tx, org.id, month, today, candidates)));
@@ -54,9 +54,22 @@ export class SharedPoolLineAlertService {
   private async candidatesOf(
     exceeding: readonly { subscriptionId: string; responsibleItAdminEmployeeId: string | null; ratioPercent: string }[],
     exceedingLots: readonly { lotId: string; responsibleItAdminEmployeeId: string | null; ratioPercent: string }[],
+    today: BusinessDate,
   ): Promise<StockIdleCandidate[]> {
+    const periodOwners = await this.currentPeriodOwners(
+      exceeding.map((line) => line.subscriptionId),
+      today,
+    );
     const subjects = [
-      ...exceeding.map((line) => ({ ...line, subjectKind: 'SUBSCRIPTION' as const, subjectId: line.subscriptionId })),
+      ...exceeding.map((line) => {
+        const owner = periodOwners.get(line.subscriptionId);
+        return {
+          subjectKind: 'SUBSCRIPTION' as const,
+          subjectId: line.subscriptionId,
+          ratioPercent: line.ratioPercent,
+          responsibleItAdminEmployeeId: owner === undefined ? line.responsibleItAdminEmployeeId : owner,
+        };
+      }),
       ...exceedingLots.map((lot) => ({ ...lot, subjectKind: 'LICENSE_LOT' as const, subjectId: lot.lotId })),
     ];
     const assignees = await this.assigneesOf(subjects.map((one) => one.responsibleItAdminEmployeeId));
@@ -69,6 +82,33 @@ export class SharedPoolLineAlertService {
     return candidates;
   }
 
+  /** Follow renewals that have started, reading all successors at each depth together. */
+  private async currentPeriodOwners(subscriptionIds: readonly string[], today: BusinessDate) {
+    if (subscriptionIds.length === 0) return new Map<string, string | null>();
+    const periods = await this.periods.getPeriods([...new Set(subscriptionIds)]);
+    let frontier = new Map(periods.map((period) => [period.subscriptionId, period]));
+    const owners = new Map(periods.map((period) => [period.subscriptionId, period.responsibleItAdminEmployeeId]));
+    while (frontier.size > 0) {
+      const successorIds = [...new Set([...frontier.values()].flatMap(({ renewedById }) => renewedById ?? []))];
+      if (successorIds.length === 0) break;
+
+      const successors = new Map(
+        (await this.periods.getPeriods(successorIds)).map((period) => [period.subscriptionId, period]),
+      );
+      const started = new Map<string, (typeof periods)[number]>();
+      for (const [subjectId, previous] of frontier) {
+        const successor = previous.renewedById === null ? undefined : successors.get(previous.renewedById);
+        if (!successor || successor.startDate === null || successor.startDate > today) continue;
+        if (previous.startDate !== null && successor.startDate <= previous.startDate) continue;
+
+        owners.set(subjectId, successor.responsibleItAdminEmployeeId);
+        started.set(subjectId, successor);
+      }
+      frontier = started;
+    }
+    return owners;
+  }
+
   private async assigneesOf(responsibleEmployeeIds: readonly (string | null)[]) {
     const ids = [...new Set(responsibleEmployeeIds)];
     if (ids.length === 0) return new Map<string | null, string | null>();
@@ -79,7 +119,7 @@ export class SharedPoolLineAlertService {
     return new Map(ids.map((id) => [id, id !== null && usableItAdmins.has(id) ? id : fallback]));
   }
 
-  private async reassignOpenTasks(organizationId: string): Promise<Set<string>> {
+  private async reassignOpenTasks(organizationId: string, today: BusinessDate): Promise<Set<string>> {
     const failed = new Set<string>();
     const tasks = await this.opening.openTasks(organizationId);
     if (tasks.length === 0) return failed;
@@ -88,11 +128,10 @@ export class SharedPoolLineAlertService {
     ];
     const subscriptionIds = idsOf('SUBSCRIPTION');
     const lotIds = idsOf('LICENSE_LOT');
-    const [periods, lots] = await Promise.all([
-      subscriptionIds.length ? this.periods.getPeriods(subscriptionIds) : [],
+    const [periodOwners, lots] = await Promise.all([
+      this.currentPeriodOwners(subscriptionIds, today),
       this.lots.findLotsByIds(lotIds),
     ]);
-    const periodOwners = new Map(periods.map((period) => [period.subscriptionId, period.responsibleItAdminEmployeeId]));
     const existingSubjects = tasks.flatMap((task) => {
       const owner =
         task.subjectKind === 'SUBSCRIPTION'

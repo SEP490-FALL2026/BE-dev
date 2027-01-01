@@ -62,7 +62,7 @@ describe('SharedPoolLineAlertService (stock idle tasks in place of the IT alerts
       opening as unknown as StockIdleTaskOpeningService,
       runner as unknown as TransactionRunner,
       lotCosts as unknown as LicenseLotCostService,
-      { getPeriods: jest.fn() } as unknown as SubscriptionPeriodApi,
+      { getPeriods: jest.fn().mockResolvedValue([]) } as unknown as SubscriptionPeriodApi,
       { findLotsByIds: jest.fn() } as unknown as LicenseLotApi,
     );
 

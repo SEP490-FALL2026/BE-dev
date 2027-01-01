@@ -1,8 +1,12 @@
 import request from 'supertest';
+import { addDays, monthBoundsOf } from '../../../src/core/business-date';
+import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import { SharedPoolLineAlertService } from '../../../src/modules/budgets/shared-pool-line/shared-pool-line-alert.service';
+import { StockIdleTaskOpeningService } from '../../../src/modules/budgets/stock-idle-task/stock-idle-task-opening.service';
 import { StockIdleTaskRepo } from '../../../src/modules/budgets/stock-idle-task/stock-idle-task.repo';
+import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subscription-period.api';
 import type { ApiAccount } from '../../support/api-accounts';
-import { insertOpeningLot } from '../../support/builders/catalog.builder';
+import { declareSubscription, insertOpeningLot } from '../../support/builders/catalog.builder';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import { pretendBusinessToday } from '../../support/pretend-today';
 
@@ -11,6 +15,8 @@ const h = new OffboardingHarness();
 describe('hourly reassignment of stock idle tasks (integration, real PostgreSQL)', () => {
   const month = `${h.year}-02-01`;
   const dueOn = `${h.year}-03-10`;
+  const december = `${h.year - 1}-12-01`;
+  const january = `${h.year}-01-01`;
 
   beforeAll(async () => {
     await h.start();
@@ -18,10 +24,10 @@ describe('hourly reassignment of stock idle tasks (integration, real PostgreSQL)
 
   afterAll(async () => h.stop());
 
-  async function pass(today: string) {
+  async function pass(today: string, subjectMonth = month) {
     const clock = pretendBusinessToday(h.ctx.app, today);
     try {
-      await h.ctx.app.get(SharedPoolLineAlertService, { strict: false }).warnIdleRatioForMonth(month);
+      await h.ctx.app.get(SharedPoolLineAlertService, { strict: false }).warnIdleRatioForMonth(subjectMonth);
     } finally {
       clock.mockRestore();
     }
@@ -36,15 +42,50 @@ describe('hourly reassignment of stock idle tasks (integration, real PostgreSQL)
     return { subscriptionId, taskId: await openTask('SUBSCRIPTION', subscriptionId, assignee) };
   }
 
-  async function openTask(kind: 'SUBSCRIPTION' | 'LICENSE_LOT', subjectId: string, assignee: ApiAccount) {
+  async function openTask(
+    kind: 'SUBSCRIPTION' | 'LICENSE_LOT',
+    subjectId: string,
+    assignee: ApiAccount,
+    subjectMonth = month,
+  ) {
     const { rows } = await h.ctx.sql.query<{ id: string }>(
       `INSERT INTO stock_idle_tasks
          (id, organization_id, subject_kind, subject_id, month, ratio_percent, assignee_employee_id, due_on, state, created_at)
        VALUES (gen_random_uuid(), $1, $2, $3, $4, 25, $5, $6, 'OPEN', now()) RETURNING id`,
-      [h.seed.organizationId, kind, subjectId, month, assignee.employeeId, dueOn],
+      [h.seed.organizationId, kind, subjectId, subjectMonth, assignee.employeeId, dueOn],
     );
 
     return rows[0].id;
+  }
+
+  async function monthlyChain() {
+    const planId = await h.plan('K2');
+    const previous = await declareSubscription(h.ctx, h.it1.accessToken, {
+      startDate: december,
+      endDate: addDays(january, -1),
+      commitmentTermMonths: 1,
+      billingCycle: 'MONTHLY',
+      lines: [{ planId, quantity: 8, monthlyUnitPrice: { amount: '100000', currency: 'VND' } }],
+    });
+    return { previous, current: await continuePeriod(previous, january) };
+  }
+
+  async function continuePeriod(previousSubscriptionId: string, startDate: string) {
+    const periods = h.ctx.app.get(SubscriptionPeriodApi, { strict: false });
+    const [line] = await periods.linesOfSubscription(previousSubscriptionId);
+    const period = await h.ctx.app.get(TransactionRunner).run((tx) =>
+      periods.recordNextPeriod(tx, h.principal(h.it1, ['IT_ADMIN']), {
+        previousSubscriptionId,
+        startDate,
+        endDate: addDays(monthBoundsOf(startDate).nextStart, -1),
+        billingCycle: 'MONTHLY',
+        carrySeats: [],
+        lines: [{ previousLineId: line.id, quantity: 8 }],
+        autoRenew: false,
+        allowsMidTermReduction: false,
+      }),
+    );
+    return period.subscriptionId;
   }
 
   const close = (taskId: string, by: ApiAccount) =>
@@ -65,12 +106,14 @@ describe('hourly reassignment of stock idle tasks (integration, real PostgreSQL)
     (
       await h.ctx.sql.query<{
         assignee_employee_id: string;
+        subject_id: string;
         state: string;
         due_on: string;
         done_by_employee_id: string | null;
-      }>(`SELECT assignee_employee_id, state, due_on::text, done_by_employee_id FROM stock_idle_tasks WHERE id = $1`, [
-        id,
-      ])
+      }>(
+        `SELECT assignee_employee_id, subject_id, state, due_on::text, done_by_employee_id FROM stock_idle_tasks WHERE id = $1`,
+        [id],
+      )
     ).rows[0];
 
   const notices = async (id: string, code: string) =>
@@ -166,6 +209,77 @@ describe('hourly reassignment of stock idle tasks (integration, real PostgreSQL)
     await pass(dueOn);
 
     expect(await task(taskId)).toMatchObject({ assignee_employee_id: h.sa.employeeId });
+  });
+
+  it('VD-N8d gives the December task to the new January owner, who can close it', async () => {
+    const department = await h.departmentWithUnit('P-N8-JAN');
+    const c = await h.worker(department, 'N8-JAN-C', ['IT_ADMIN']);
+    const { previous, current } = await monthlyChain();
+    const taskId = await openTask('SUBSCRIPTION', previous, h.it1, december);
+    await changeResponsible(current, c.account);
+
+    await pass(january);
+
+    expect(await task(taskId)).toMatchObject({ assignee_employee_id: c.employeeId, subject_id: previous });
+    await close(taskId, c.account);
+  });
+
+  it('VD-N8e opens the December task directly for the current January owner', async () => {
+    const department = await h.departmentWithUnit('P-N8-OPEN');
+    const c = await h.worker(department, 'N8-OPEN-C', ['IT_ADMIN']);
+    const { previous, current } = await monthlyChain();
+    await changeResponsible(current, c.account);
+    await h.ctx.sql.query(
+      `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+         account_identifier, normalized_account_identifier, valid_from, valid_until, valid_from_basis, created_by_app_user_id, granted_on)
+       SELECT gen_random_uuid(), s.organization_id, 'PERSONAL', 'REQUEST', s.plan_id, s.id, $2, s.id || '@acme.vn',
+              s.id || '@acme.vn', $3::date, $4::date, 'ACTUAL', $5, $3::date
+         FROM subscriptions s WHERE s.id = $1`,
+      [previous, c.employeeId, december, january, h.it1.appUserId],
+    );
+
+    await pass(january, december);
+
+    const { rows } = await h.ctx.sql.query<{ id: string; assignee_employee_id: string }>(
+      'SELECT id, assignee_employee_id FROM stock_idle_tasks WHERE subject_id = $1 AND month = $2',
+      [previous, december],
+    );
+    expect(rows.map(({ assignee_employee_id }) => assignee_employee_id)).toEqual([c.employeeId]);
+    const [{ id }] = rows;
+    expect(await notices(id, 'STOCK_IDLE_TASK_OPENED')).toEqual([
+      { recipient_employee_id: c.employeeId, event_key: `stockIdleTaskOpened:${id}` },
+    ]);
+  });
+
+  it('VD-N8f follows the current owner and ignores the future renewal owned by the old assignee', async () => {
+    const department = await h.departmentWithUnit('P-N8-FUTURE');
+    const c = await h.worker(department, 'N8-FUTURE-C', ['IT_ADMIN']);
+    const { previous, current } = await monthlyChain();
+    await continuePeriod(current, `${h.year}-02-01`);
+    const taskId = await openTask('SUBSCRIPTION', previous, h.it1, december);
+    await changeResponsible(current, c.account);
+
+    await pass(january);
+
+    expect(await task(taskId)).toMatchObject({ assignee_employee_id: c.employeeId, subject_id: previous });
+  });
+
+  it('MUT-N8-CAS refuses a stale assignee without recording an audit event or sending a notice', async () => {
+    const department = await h.departmentWithUnit('P-N8-CAS');
+    const b = await h.worker(department, 'N8-CAS-B', ['IT_ADMIN']);
+    const { taskId } = await subscriptionWithTask(h.it1);
+    const opening = h.ctx.app.get(StockIdleTaskOpeningService, { strict: false });
+    const repo = h.ctx.app.get(StockIdleTaskRepo, { strict: false });
+    const runner = h.ctx.app.get(TransactionRunner);
+    const stale = (await opening.openTasks(h.seed.organizationId)).find(({ id }) => id === taskId);
+    if (!stale) throw new Error('Expected an open task');
+    await expect(runner.run((tx) => repo.reassign(tx, taskId, h.it1.employeeId, b.employeeId))).resolves.toBe(true);
+
+    await expect(runner.run((tx) => opening.reassign(tx, stale, h.sa.employeeId))).resolves.toBe(false);
+
+    expect(await task(taskId)).toMatchObject({ assignee_employee_id: b.employeeId });
+    expect(await notices(taskId, 'STOCK_IDLE_TASK_OPENED')).toEqual([]);
+    expect(await trail(taskId)).toEqual([]);
   });
 
   it('GAP-5 retries a failed reassignment without notifying the previous assignee or delaying other tasks', async () => {
