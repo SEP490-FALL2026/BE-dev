@@ -195,14 +195,14 @@ sang job riêng. Lệnh chạy tay và `pnpm test:discovery` vẫn tìm đủ su
 **Thời gian và `timeout-minutes`.** Quy tắc: `timeout-minutes` mỗi job = số đo lớn nhất + 50 %, làm tròn lên phút (sàn
 tối thiểu 5 phút cho job khởi động ngắn như `select` và `e2e-smoke`). Số đo thực tế trên `ubuntu-latest` (4 vCPU, 16 GB
 RAM; tính cả các lượt nghiệm thu 7B `52974538046`, `52977387811`, `52996320743`, nightly `52989464096`, lượt đo
-`53079211760`, và lượt đo Đợt 7A `53124872778` sau khi đưa 5 suite seed về đồng hồ thật):
+`53079211760`, và các lượt đo Đợt 7A `53124872778`, `53132429714` sau khi đưa 5 suite seed về đồng hồ thật):
 
 | Job (`ci.yml`)              | Đo lớn nhất                 | `timeout-minutes`   |
 | --------------------------- | --------------------------- | ------------------- |
 | `quality`                   | `1122 s` (`18m42s`)         | `29`                |
 | `http-contract` (`4w`)      | `419 s` (`6m59s`)           | `11`                |
 | `integration` (`4 × 4w`)    | `1193 s` (`19m53s` / shard) | `30`                |
-| `integration-inband`        | `409 s` (`6m49s` CI)        | `11` (`14` nightly) |
+| `integration-inband`        | `495 s` (`8m15s` CI)        | `13` (`16` nightly) |
 | `integration-release-clock` | `1208 s` (`188 s` sau 7A)   | `31`                |
 | `e2e-smoke`                 | `110 s` (`1m50s`)           | `5`                 |
 | `flows`                     | `329 s` (`5m29s`)           | `9`                 |

@@ -91,7 +91,7 @@ jobs:
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 14
+    timeout-minutes: 16
     services:
       postgres: *postgres
       redis: *redis
