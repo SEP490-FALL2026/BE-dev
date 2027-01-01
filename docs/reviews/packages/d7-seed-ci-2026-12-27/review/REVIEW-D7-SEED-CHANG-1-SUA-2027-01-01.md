@@ -1,6 +1,6 @@
 # Review lượt sửa gói 7A chặng 1, dữ liệu demo (Neon, 01/01/2027, tối)
 
-**Kết luận: ĐẠT, chờ CI của PR #356 rồi gộp.** Chín chỗ sửa và phần workflow đều đúng. Hai lỗi chữ trong hướng dẫn nạp do điều phối tự sửa ở `684d71ad6` (Owner đồng ý, `D01-17`).
+**Kết luận: ĐẠT, đã vào `dev`** (PR #356, `9965a9fdf`). Chín chỗ sửa và phần workflow đều đúng. Hai lỗi chữ trong hướng dẫn nạp do điều phối tự sửa ở `684d71ad6` (Owner đồng ý, `D01-17`).
 
 | #   | Bước                            | Trạng thái | Bằng chứng                                                                                                                                                                                                      |
 | --- | ------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,7 +19,7 @@
 | 13  | Tra chéo                        | [x]        | Hướng dẫn đối chiếu `seed.sh:79`, `docker-compose.prod.yml:74`, `seed.command.ts:34`, nơi gọi `enqueueEmail`                                                                                                    |
 | 14  | Báo cáo reviewer phụ            | [x]        | `REVIEW-D7-SEED-CHANG-1-SUA-OPUS-2027-01-01.md`, nguyên văn                                                                                                                                                     |
 | 15  | Trung thực                      | [x]        | Mục 2                                                                                                                                                                                                           |
-| 16  | Sau merge                       | [-]        | Chưa gộp                                                                                                                                                                                                        |
+| 16  | Sau merge                       | [x]        | PR #356, CI `53144126750` xanh 11/11, 10.836 ca; gộp squash `9965a9fdf`; cây `dev` giống hệt `684d71ad6`. Không có migration                                                                                    |
 
 ## 1. Hai lỗi đã sửa ở `684d71ad6`
 
