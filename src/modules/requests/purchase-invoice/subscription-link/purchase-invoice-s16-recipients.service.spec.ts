@@ -155,12 +155,14 @@ describe('Task 14 (S16) invoice notification and receipt email recipients when s
       netMinor: 1_000_000n,
       submittedByEmployeeId: 'it-ha',
     } as PurchaseInvoiceRow;
-    const actor = {
+    const actor: AuthenticatedPrincipal = {
+      subject: 'u-fin',
       employeeId: 'fin-1',
       appUserId: 'u-fin',
       roles: ['FINANCE'],
+      directRoles: ['FINANCE'],
       sessionId: 's-1',
-    } as AuthenticatedPrincipal;
+    };
     const challenge = {
       id: 'ch-1',
       statementVersion: CURRENT_SIGNING_STATEMENT_VERSION,
