@@ -127,6 +127,12 @@ describe('ops:seed with four distinct real mailboxes (A6, VD-7A4)', () => {
     expect(second.steps.filter((s) => s.status !== 'present')).toEqual([]);
     expect(second.exitCode).toBe(2);
 
+    const { rows: appliedEmails } = await ctx.sql.query<{ email: string }>(
+      `SELECT normalized_login_email AS email FROM app_users WHERE normalized_login_email = ANY($1::text[]) ORDER BY 1`,
+      [Object.values(MAILBOX_ENV)],
+    );
+    expect(appliedEmails.map((row) => row.email)).toEqual(Object.values(MAILBOX_ENV).slice().sort());
+
     const { rows: unmatched } = await ctx.sql.query<{ n: string }>(
       `SELECT count(*) AS n FROM vendor_account_discrepancies WHERE source = 'UNMATCHED_IDENTITY' AND state = 'OPEN'`,
     );

@@ -27,6 +27,7 @@ function heldDaysInMonth(ctx: SeedCtx, seats: readonly DemoSeat[], activeFrom: s
     const from = granted > activeFrom ? granted : activeFrom;
     if (from > win.end) continue;
     const end = seat.endInDays !== undefined ? dayOffset(ctx.today, seat.endInDays) : null;
+    if (end && end <= win.start) continue;
     const last = end && end <= win.end ? Number(end.slice(8, 10)) - 1 : win.days;
     const first = Number(from.slice(8, 10));
     if (last >= first) held += BigInt(last - first + 1);

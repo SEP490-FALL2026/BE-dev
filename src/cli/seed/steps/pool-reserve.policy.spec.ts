@@ -26,6 +26,20 @@ describe('pool-reserve.policy (A11, VD-7A12)', () => {
     expect(idleCostOf({ fixture: F, today: '2026-12-26' }, 2026, 11)).toBe(30_539_000);
   });
 
+  it('does not count held days in later months for a seat whose endInDays ended before that month', () => {
+    const today = '2027-03-15';
+    const baseIdle = idleCostOf({ fixture: F, today }, 2027, 2);
+    const endedFixture = {
+      ...F,
+      seats: F.seats.map((seat) =>
+        seat.subscription === 'jira' && seat.holder === 'NV-ITA1' ? { ...seat, endInDays: -55 } : seat,
+      ),
+    };
+    // Jira seat price = 212_000/month. Ending 2027-01-19 leaves 13 idle days in Jan (13/31) and full 28/28 days in Feb.
+    const janDelta = Math.round((13 * 212_000) / 31);
+    expect(idleCostOf({ fixture: endedFixture, today }, 2027, 2) - baseIdle).toBe(janDelta + 212_000);
+  });
+
   it('VD-7A12: keeps Jan at 34M, keeps Feb..Dec idle ratio in [85%, 95%], and keeps ceiling <= 1.2x across 2027 and 2028', () => {
     for (const year of [2027, 2028]) {
       for (const today of daysOf(year)) {
