@@ -211,9 +211,14 @@ function resolveTaxesSource(result: InvoiceFields, layout: LayoutResult): Resolv
   return { rawLines: [], taxTotalOriginal: null, mismatch: false, legacy };
 }
 
-function resolveNetOriginal(fields: InvoiceFields['fields'], taxTotalOriginal: Prisma.Decimal | null) {
+function resolveNetOriginal(
+  fields: InvoiceFields['fields'],
+  taxTotalOriginal: Prisma.Decimal | null,
+  negativeTax: boolean,
+) {
   const sub = decOf(fields.subtotal?.value ?? fields.netAmount.value);
   if (sub !== null) return { netOrig: sub, origin: 'READ' as const, reasons: [] as PrefillReason[] };
+  if (negativeTax) return { netOrig: null, origin: 'NONE' as const, reasons: ['AMBIGUOUS'] as PrefillReason[] };
   const tot = decOf(fields.total?.value);
   if (tot !== null && taxTotalOriginal !== null) {
     return {
@@ -237,7 +242,7 @@ function applyNetAmount(
   const { fields } = input.result;
   if (netInfo.netOrig === null) {
     missing.push('netAmount');
-    return makeCell('NONE', 'CHECK');
+    return makeCell('NONE', 'CHECK', netInfo.reasons);
   }
   if (netInfo.netOrig.lessThanOrEqualTo(0)) {
     missing.push('netAmount');
@@ -364,7 +369,10 @@ function resolveAmountsAndTaxes(
     ? makeCell('CONVERTED', 'CHECK', input.cardFeeBp > 0 ? ['FX_CONVERTED', 'FX_CARD_FEE'] : ['FX_CONVERTED'])
     : makeCell('NONE', 'OK');
 
-  const netInfo = resolveNetOriginal(input.result.fields, taxSrc.taxTotalOriginal);
+  const negativeTax = [decOf(input.result.fields.taxTotal?.value), taxSrc.taxTotalOriginal].some(
+    (t) => t?.lessThan(0) === true,
+  );
+  const netInfo = resolveNetOriginal(input.result.fields, taxSrc.taxTotalOriginal, negativeTax);
   cells.netAmount = applyNetAmount(input, netInfo, exchange, isForeign, body, missing);
   const taxes = applyTaxCells(input, taxSrc, exchange, isForeign, body, cells);
   return { taxes, exchange };
