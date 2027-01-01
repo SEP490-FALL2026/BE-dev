@@ -330,7 +330,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true' && (needs.select.outputs.paths != 'NONE' || needs.select.outputs.serial == 'SERIAL')
     runs-on: ubuntu-latest
-    timeout-minutes: 31
+    timeout-minutes: 5
     services:
       postgres: *postgres
       redis: *redis

@@ -222,4 +222,43 @@ describe('the page the simulated reader reads and the marker of its PDF', () => 
       expect(parsed.header.sellerName?.text).toBe(UNRELATED_DEMO_SELLER.name);
     }
   });
+
+  it('aligns simulated-reader period with the PDF service period for every OK reading invoice (0a)', async () => {
+    const ctx: DemoRunContext = { ...context(), today: '2027-01-08' };
+    const okInvoices = fixture.invoices.filter((invoice) => invoice.reading?.outcome === 'OK');
+    expect(okInvoices.length).toBeGreaterThanOrEqual(9);
+
+    for (const spec of okInvoices) {
+      const pdf = await buildInvoicePdf(ctx, spec);
+      const text = extractPdfText(pdf.bytes);
+      const pdfPeriod = /Kỳ dịch vụ:\s*(\d{4}-\d{2})/.exec(text)?.[1];
+      expect(pdfPeriod).toBeDefined();
+
+      const marker = decodeSimInvoiceMarker(pdf.bytes);
+      expect(marker?.outcome).toBe('OK');
+      if (marker?.outcome !== 'OK') continue;
+      const parsed = marker.parsed as { lines: Array<{ period: { text: string } | null }> };
+      const markerPeriod = parsed.lines[0]?.period?.text ?? '';
+
+      if (/^\d{4}-\d{2}$/.test(markerPeriod)) {
+        expect({ invoice: spec.number, markerPeriod }).toEqual({ invoice: spec.number, markerPeriod: pdfPeriod });
+      } else {
+        const range = /^(\d{2})\/(\d{2})\/(\d{4})\s*-\s*(\d{2})\/(\d{2})\/(\d{4})$/.exec(markerPeriod);
+        expect({ invoice: spec.number, markerPeriod, matched: Boolean(range) }).toEqual({
+          invoice: spec.number,
+          markerPeriod,
+          matched: true,
+        });
+        expect({
+          invoice: spec.number,
+          fromMonth: `${range![3]}-${range![2]}`,
+          toMonth: `${range![6]}-${range![5]}`,
+        }).toEqual({
+          invoice: spec.number,
+          fromMonth: pdfPeriod,
+          toMonth: pdfPeriod,
+        });
+      }
+    }
+  }, 30_000);
 });

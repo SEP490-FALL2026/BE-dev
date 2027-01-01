@@ -571,6 +571,7 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
 
   const seedDatesJob = nightlyJobs.get('seed-dates');
   assert.ok(seedDatesJob, 'nightly.yml: seed-dates job must exist');
+  assert.doesNotMatch(seedDatesJob, /^\s+needs:/m, 'nightly.yml seed-dates: must not declare needs');
   assert.equal(parseTimeout(seedDatesJob), 40, 'nightly.yml seed-dates: timeout-minutes must be 40');
   assert.doesNotMatch(seedDatesJob, /TEST_SKIP_RELEASE_CLOCK/, 'nightly.yml seed-dates: must not skip release clock');
   assert.match(
@@ -612,7 +613,7 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
     quality: 28,
     'http-contract': 11,
     integration: 28,
-    'integration-release-clock': 31,
+    'integration-release-clock': 5,
     flows: 9,
   };
   for (const [jobName, floor] of Object.entries(minTimeouts)) {

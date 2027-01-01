@@ -285,6 +285,7 @@ export function buildInvoicePdf(ctx: DemoRunContext, spec: DemoInvoice) {
         seller: sellerName,
         plan: plan?.name ?? planKey,
         today: ctx.today,
+        servicePeriodMonth: fields.servicePeriodMonth,
       })
     : null;
   return invoicePdf({

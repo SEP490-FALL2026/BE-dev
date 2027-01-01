@@ -203,7 +203,7 @@ RAM; tính cả các lượt nghiệm thu 7B `52974538046`, `52977387811`, `5299
 | `http-contract` (`4w`)      | `419 s` (`6m59s`)           | `11`                |
 | `integration` (`4 × 4w`)    | `1193 s` (`19m53s` / shard) | `30`                |
 | `integration-inband`        | `495 s` (`8m15s` CI)        | `13` (`16` nightly) |
-| `integration-release-clock` | `1208 s` (`188 s` sau 7A)   | `31`                |
+| `integration-release-clock` | `188 s` (`3m08s` sau 7A)    | `5`                 |
 | `e2e-smoke`                 | `110 s` (`1m50s`)           | `5`                 |
 | `flows`                     | `329 s` (`5m29s`)           | `9`                 |
 
