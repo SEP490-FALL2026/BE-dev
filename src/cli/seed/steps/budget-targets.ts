@@ -344,7 +344,7 @@ function paceOf(spent: number, base: number, month: number): number | null {
 }
 
 /** The light of a close, in the order of the policy: red, yellow, under (from June), green. */
-function lightOf(input: {
+export function lightOf(input: {
   month: number;
   base: number;
   reserve: number;
@@ -388,14 +388,17 @@ export interface BaseChoice {
   expected: Expected;
 }
 
-/** The target base of each light before rounding: how far under the forecast it must sit. */
-function targetOf(light: 'UNDER' | 'GREEN' | 'YELLOW', forecast: number, month: number): number {
-  if (light === 'UNDER') return forecast / 0.5;
-  if (light === 'YELLOW') return forecast / 1.25;
-  // GREEN: above the forecast by the margin the pace needs (`g(M) = max(1,2; 12 / (1,1 M) + 0,1)`) and under 1 / 0,7 of it.
-  const margin = month < 1 ? 1.2 : Math.max(1.2, 12 / (1.1 * month) + 0.1);
-
-  return forecast * margin;
+/** The target base of each light before rounding: GREEN sizes forecast and closed-month spend pace separately (SPEC A2). */
+function targetOf(
+  light: 'UNDER' | 'GREEN' | 'YELLOW',
+  figures: { forecast: number; spent: number; month: number },
+): number {
+  if (light === 'UNDER') return figures.forecast / 0.5;
+  if (light === 'YELLOW') return figures.forecast / 1.25;
+  const fromForecast = figures.forecast * 1.2;
+  return figures.month < 1
+    ? fromForecast
+    : Math.max(fromForecast, ((figures.spent * 12) / (1.1 * figures.month)) * 1.1);
 }
 
 /** The bases to try, the coarsest step first: the target rounded up, a few steps above it and a few below, none under `lowest`. */
@@ -422,7 +425,10 @@ function chooseBase(
 ): { base: number; light: ReviewLight } {
   const { expected, forecast, reservePercent } = figures;
   const lowest = Math.max(figures.floor, MIN_BASE);
-  const target = Math.max(lowest, Math.ceil(targetOf(wanted, forecast, expected.month)));
+  const target = Math.max(
+    lowest,
+    Math.ceil(targetOf(wanted, { forecast, spent: expected.spentThrough, month: expected.month })),
+  );
   const lightAt = (base: number, scale: number): ReviewLight =>
     lightOf({
       month: expected.month,
@@ -627,20 +633,7 @@ function candidateRooms(checks: readonly Check[]): number[] {
  * where a round share is too coarse (budget-lite H2: the reserve is both five times a draw at least, and short of the request that is over it).
  */
 const RESERVE_PERCENTS: readonly number[] = [
-  10,
-  8,
-  12,
-  6,
-  15,
-  5,
-  20,
-  4,
-  25,
-  3,
-  30,
-  40,
-  50,
-  60,
+  ...[10, 8, 12, 6, 15, 5, 20, 4, 25, 3, 30, 40, 50, 60],
   ...Array.from({ length: 53 }, (_, index) => 2 + index * 0.25),
 ];
 

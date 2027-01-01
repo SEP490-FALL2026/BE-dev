@@ -6,13 +6,16 @@ import {
   baseFor,
   baseForFixedBudget,
   currentYearCeilingFor,
+  DEFAULT_RESERVE_PERCENT,
   expectedOf,
   lastClosedMonth,
+  lightOf as targetLightOf,
   checksOf,
   nextYearBaselineAmount,
   nextYearProposedAmount,
   releasedOnGrant,
   roundUpTo,
+  tightBaseFor,
   tightPlanFor,
 } from './budget-targets';
 
@@ -34,6 +37,17 @@ const lightOf = (input: { month: number; base: bigint; reserve: bigint; forecast
 
   return 'GREEN';
 };
+
+const days = (year: number): string[] => {
+  const count = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 366 : 365;
+  return Array.from({ length: count }, (_, offset) =>
+    new Date(Date.UTC(year, 0, 1 + offset)).toISOString().slice(0, 10),
+  );
+};
+
+/** The outcome the server gives a check with `room` left of the base and `reserve` beside it (`BR-MF1-06e`), written here and not read from `satisfies`. */
+const outcomeOf = (used: number, room: number, reserve: number) =>
+  used <= room ? 'WITHIN' : used <= room + reserve ? 'USES' : 'BLOCKED';
 
 /** The dataset with a light named for each department that has a budget, so that the rules of the light are exercised on all four lights. */
 const LIGHTS: DemoFixture = {
@@ -279,6 +293,85 @@ describe('the base counted for the light a department must show (baseFor, SPEC S
       expect(totalWithReserve).toBeLessThanOrEqual(ceiling - BigInt(F.cycle.sharedPoolReserve));
     }
   });
+
+  it('VD-7A2b: keeps ITO GREEN on every day of 2027 and 2028 under +-10% scaling, never exceeds Jan 1 from Feb onward, and hits exact 2027 milestones', () => {
+    for (const year of [2027, 2028]) {
+      const jan1 = baseFor(F, 'ITO', `${year}-01-01`)!.base;
+      for (const day of days(year)) {
+        const choice = baseFor(F, 'ITO', day)!;
+        const forecast =
+          choice.expected.spentThrough +
+          choice.expected.runningUncommitted +
+          choice.expected.committed +
+          choice.expected.pending;
+        const reserve = Math.round((choice.base * choice.reservePercent) / 100);
+        for (const scale of [0.9, 1, 1.1]) {
+          expect(
+            targetLightOf({
+              month: choice.expected.month,
+              base: choice.base,
+              reserve,
+              forecast: forecast * scale,
+              spent: choice.expected.spentThrough * scale,
+            }),
+          ).toBe('GREEN');
+        }
+        if (day.slice(5, 7) >= '02') {
+          expect(choice.base).toBeLessThanOrEqual(jan1);
+        }
+      }
+    }
+    expect(baseFor(F, 'ITO', '2027-01-02')!.base).toBe(88_000_000);
+    expect(baseFor(F, 'ITO', '2027-02-15')!.base).toBe(86_000_000);
+    expect(baseFor(F, 'ITO', '2027-03-15')!.base).toBe(85_000_000);
+    expect(baseFor(F, 'ITO', '2027-06-30')!.base).toBe(68_000_000);
+    expect(baseFor(F, 'ITO', '2027-12-31')!.base).toBe(25_000_000);
+    expect(baseFor(F, 'ITO', '2026-12-26')!.base).toBe(25_000_000);
+  }, 60_000);
+
+  it('VD-7A2c: sizes ITO from spent pace when forecast drops to near-zero expiring seats', () => {
+    const expiring: DemoFixture = {
+      ...F,
+      requests: [],
+      seats: F.seats.filter((seat) => seat.holder === 'NV-ITOH').map((seat) => ({ ...seat, endInDays: 1 })),
+    };
+    for (const day of ['2027-02-15', '2027-03-15']) {
+      const choice = baseFor(expiring, 'ITO', day)!;
+      expect(choice.base).toBe(15_000_000);
+      expect(choice.light).toBe('GREEN');
+    }
+  });
+
+  it('VD-7A2: satisfies every department request check across all days of 2027 and 2028', () => {
+    for (const year of [2027, 2028]) {
+      for (const today of days(year)) {
+        for (const entry of F.budgets) {
+          const tight = tightPlanFor(F, entry.department, today);
+          const chosen =
+            tight?.base ??
+            baseFor(F, entry.department, today)?.base ??
+            tightBaseFor(F, entry.department, today) ??
+            baseForFixedBudget(F, entry, today);
+          const pct = tight?.reservePercent ?? entry.reserve?.percent ?? DEFAULT_RESERVE_PERCENT;
+          const expected = expectedOf(F, entry.department, today);
+          const room = chosen - (expected.spentThrough + expected.runningUncommitted);
+          const reserve = Math.round((chosen * pct) / 100);
+          let counted = 0;
+          for (const check of checksOf(F, today, entry.department)) {
+            if (check.cost > 0) {
+              expect([today, entry.department, check.key, outcomeOf(counted + check.cost, room, reserve)]).toEqual([
+                today,
+                entry.department,
+                check.key,
+                check.wanted,
+              ]);
+            }
+            counted += check.stays;
+          }
+        }
+      }
+    }
+  }, 60_000);
 });
 
 it('keeps the ENG fixture floor in December and covers the full year’s request checks in January', () => {
@@ -333,11 +426,6 @@ describe('the budget of next year of a department (FIX-1 A, VD-2: all active K1+
 describe('the days before the grant that go back, and the outcomes of the tight departments on any day (M-10)', () => {
   const request = (key: string) => F.requests.find((candidate) => candidate.key === key)!;
   const DES_COMPLETED = ['R33', 'R37', 'R38'];
-  const days = (year: number): string[] =>
-    Array.from({ length: 365 }, (_, offset) => new Date(Date.UTC(year, 0, 1 + offset)).toISOString().slice(0, 10));
-  /** The outcome the server gives a check with `room` left of the base and `reserve` beside it (`BR-MF1-06e`), written here and not read from `satisfies`. */
-  const outcomeOf = (used: number, room: number, reserve: number) =>
-    used <= room ? 'WITHIN' : used <= room + reserve ? 'USES' : 'BLOCKED';
 
   it('gives back nothing on the first of a month, whatever the day of the year', () => {
     for (const day of ['2026-01-01', '2026-06-01', '2026-12-01']) {
