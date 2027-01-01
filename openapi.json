@@ -163297,6 +163297,12 @@
                     "default": null,
                     "nullable": true
                   },
+                  "fileWarnings": {
+                    "default": [],
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["CREDIT_NOTE", "SIGN_UNCERTAIN"] }
+                  },
                   "basis": { "type": "string", "enum": ["AT_CONFIRMATION", "CURRENT"] }
                 },
                 "required": ["rows", "flags"],

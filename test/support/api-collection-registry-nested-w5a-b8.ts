@@ -27,6 +27,19 @@ export const NESTED_ARRAYS_W5A_B8: readonly NestedArrayEntry[] = [
     rationale: 'The Finance view carries the existing invoice flags.',
     removeWhen: 'Review when the purchase invoice flags change.',
   },
+  {
+    key: 'purchaseInvoiceReconciliationGet#reconciliation.fileWarnings',
+    classification: 'bounded',
+    findings: [],
+    owner: 'api-list-detail-contract-remediation',
+    businessMaximum: {
+      maxItems: 2,
+      source:
+        'The fileWarnings schema in requests-invoice-reconciliation.types.ts enforces max(RECONCILIATION_FILE_WARNINGS.length).',
+    },
+    rationale: 'The Finance view carries credit-note and sign-uncertainty warnings from file readings.',
+    removeWhen: 'Review when RECONCILIATION_FILE_WARNINGS changes.',
+  },
 ];
 
 export const W5A_B8_REGISTRY_EVENTS: readonly RegistryEvent[] = [
@@ -51,5 +64,17 @@ export const W5A_B8_REGISTRY_EVENTS: readonly RegistryEvent[] = [
     item: 'api-list-detail-contract-remediation',
     date: '2026-11-30',
     reason: 'Owner decision W5a D-2 approves the existing invoice flags in the Finance reconciliation view.',
+  },
+  {
+    registry: 'nested',
+    key: 'purchaseInvoiceReconciliationGet#reconciliation.fileWarnings',
+    change: 'added',
+    to: 'bounded',
+    bound: 'RECONCILIATION_FILE_WARNINGS',
+    finding: 'LD-14',
+    item: 'api-list-detail-contract-remediation',
+    date: '2027-01-01',
+    reason:
+      'Owner decision D31-31 adds bounded fileWarnings (CREDIT_NOTE, SIGN_UNCERTAIN) to the Finance reconciliation view.',
   },
 ];
