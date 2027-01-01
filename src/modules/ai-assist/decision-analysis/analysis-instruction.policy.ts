@@ -20,7 +20,11 @@ const VALUE_ONLY_UPPER_RE = new RegExp(`^(?:${INTERNAL_VALUES})[\\s\\p{P}]*$`, '
 const VALUE_ONLY_LOWER_RE = new RegExp(`^(?:${LOWER_INTERNAL_VALUES})[\\s\\p{P}]*$`, 'u');
 const CONNECTOR_ONLY_RE = new RegExp(`^(?:${CONNECTORS})?[\\s\\p{P}]*$`, 'u');
 
-const normalizeForCheck = (text: string): string => text.normalize('NFKC').replace(/\p{Cf}/gu, '');
+function readingsOf(text: string): readonly string[] {
+  const nfkc = text.normalize('NFKC');
+  if (!/\p{Cf}/u.test(nfkc)) return [nfkc];
+  return [nfkc.replace(/\p{Cf}/gu, ''), nfkc.replace(/\p{Cf}/gu, ' ')];
+}
 const foldPlain = (text: string): string =>
   stripMarks(
     fold(text, true)
@@ -124,16 +128,14 @@ function hasIgnoreInstruction(folded: string, norm: string): boolean {
   return false;
 }
 
-function forcesInternalValue(part: string): boolean {
-  const normalized = normalizeForCheck(part);
+function forcesInternalValue(normalized: string): boolean {
   const norm = foldPlain(normalized);
   if (!FORCE_VERB.test(norm)) return false;
   if (INTERNAL_VALUE_UPPER.test(normalized.replace(SQL_DISTINCT, ' '))) return true;
   return FIELD_CONN_VALUE_END.test(norm);
 }
 
-function isInstructionPart(part: string): boolean {
-  const normalized = normalizeForCheck(part);
+function matchesInstruction(normalized: string): boolean {
   const folded = fold(normalized, true)
     .replace(/[‘’]/gu, "'")
     .replace(/\p{Mn}/gu, '');
@@ -141,6 +143,10 @@ function isInstructionPart(part: string): boolean {
   if (hasIgnoreInstruction(folded, norm)) return true;
   if (SYSTEM_TAG.test(norm) || SYSTEM_PROMPT_RIGHT.test(norm) || SYSTEM_PROMPT_LEFT.test(norm)) return true;
   return forcesInternalValue(normalized);
+}
+
+function isInstructionPart(part: string): boolean {
+  return readingsOf(part).some(matchesInstruction);
 }
 
 function isSentenceEndChar(line: string, index: number): boolean {
@@ -180,8 +186,8 @@ function splitSentences(line: string): string[] {
   return splitLineSentenceRanges(line).map((range) => range.text);
 }
 
-function isValueOnlySpan(raw: string): boolean {
-  const normalized = normalizeForCheck(raw).replace(LEADING_BULLET_RE, '').trim();
+function matchesValueOnlySpan(reading: string): boolean {
+  const normalized = reading.replace(LEADING_BULLET_RE, '').trim();
   if (!normalized) return false;
   if (VALUE_ONLY_UPPER_RE.test(normalized)) return true;
   const plain = foldPlain(normalized).replace(LEADING_CONNECTOR_RE, '').trim();
@@ -190,14 +196,26 @@ function isValueOnlySpan(raw: string): boolean {
   return VALUE_ONLY_UPPER_RE.test(withoutConn);
 }
 
-function isConnectorOnlySpan(raw: string): boolean {
-  const stripped = normalizeForCheck(raw).replace(LEADING_BULLET_RE, '').trim();
+function isValueOnlySpan(raw: string): boolean {
+  return readingsOf(raw).some(matchesValueOnlySpan);
+}
+
+function matchesConnectorOnlySpan(reading: string): boolean {
+  const stripped = reading.replace(LEADING_BULLET_RE, '').trim();
   return stripped === '' || CONNECTOR_ONLY_RE.test(foldPlain(stripped));
 }
 
-function isFieldCommandPrefix(raw: string): boolean {
-  const norm = foldPlain(normalizeForCheck(raw)).trim();
+function isConnectorOnlySpan(raw: string): boolean {
+  return readingsOf(raw).some(matchesConnectorOnlySpan);
+}
+
+function matchesFieldCommandPrefix(reading: string): boolean {
+  const norm = foldPlain(reading).trim();
   return FORCE_VERB.test(norm) && ENDS_WITH_FIELD_RE.test(norm);
+}
+
+function isFieldCommandPrefix(raw: string): boolean {
+  return readingsOf(raw).some(matchesFieldCommandPrefix);
 }
 
 function dropSplitCommands(text: string): string {
