@@ -55,10 +55,22 @@ export function updateSuiteSeconds({ dir, shards, outFile = defaultOutFile, repo
     if (!data || data.runner !== 'integration' || !Array.isArray(data.rows)) {
       throw new Error(`invalid integration timing report in ${file}`);
     }
+    if (
+      data.failedTests !== undefined &&
+      (typeof data.failedTests !== 'number' || !Number.isFinite(data.failedTests) || data.failedTests !== 0)
+    ) {
+      throw new Error(`timing report has failed tests (failedTests=${data.failedTests}) in ${file}`);
+    }
     for (const row of data.rows) {
       totalRows += 1;
       if (!row || typeof row.file !== 'string' || row.file.length === 0) {
         throw new Error(`invalid row file in ${file}`);
+      }
+      if (
+        row.failed !== undefined &&
+        (typeof row.failed !== 'number' || !Number.isFinite(row.failed) || row.failed !== 0)
+      ) {
+        throw new Error(`timing row has failed tests (failed=${row.failed}) for ${row.file} in ${file}`);
       }
       if (typeof row.seconds !== 'number' || !Number.isFinite(row.seconds) || row.seconds < 0) {
         throw new Error(`invalid seconds (${row.seconds}) for ${row.file} in ${file}`);

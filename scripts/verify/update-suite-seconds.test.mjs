@@ -29,9 +29,10 @@ test('merges valid shards, rounds to 1 decimal, sorts keys, ignores inband/relea
     const outFile = join(dir, 'suite-seconds.json');
     writeShard(artifacts, 'test-timings-integration-1', {
       runner: 'integration',
+      failedTests: 0,
       rows: [
-        { file: 'test/integration/z.integration-spec.ts', seconds: 12.36 },
-        { file: 'test/integration/zero.integration-spec.ts', seconds: 0 },
+        { file: 'test/integration/z.integration-spec.ts', seconds: 12.36, failed: 0 },
+        { file: 'test/integration/zero.integration-spec.ts', seconds: 0, failed: 0 },
       ],
     });
     writeShard(artifacts, 'test-timings-integration-2', {
@@ -136,6 +137,46 @@ test('refuses invalid inputs and preserves existing output file bytes verbatim',
       name: 'invalid --shards value',
       shards: 0,
       setup: () => {},
+    },
+    {
+      name: 'row with failed > 0',
+      shards: 1,
+      setup: (a) =>
+        writeShard(a, 'test-timings-integration-1', {
+          runner: 'integration',
+          failedTests: 0,
+          rows: [{ file: 'a', seconds: 1, failed: 1 }],
+        }),
+    },
+    {
+      name: 'summary with failedTests > 0',
+      shards: 1,
+      setup: (a) =>
+        writeShard(a, 'test-timings-integration-1', {
+          runner: 'integration',
+          failedTests: 1,
+          rows: [{ file: 'a', seconds: 1, failed: 0 }],
+        }),
+    },
+    {
+      name: 'non-numeric row failed',
+      shards: 1,
+      setup: (a) =>
+        writeShard(a, 'test-timings-integration-1', {
+          runner: 'integration',
+          failedTests: 0,
+          rows: [{ file: 'a', seconds: 1, failed: '0' }],
+        }),
+    },
+    {
+      name: 'non-numeric summary failedTests',
+      shards: 1,
+      setup: (a) =>
+        writeShard(a, 'test-timings-integration-1', {
+          runner: 'integration',
+          failedTests: null,
+          rows: [{ file: 'a', seconds: 1, failed: 0 }],
+        }),
     },
   ];
 
