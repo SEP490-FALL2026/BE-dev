@@ -26,7 +26,7 @@ export class ManagerDashboardController {
   @ApiSuccessResponse(ManagerDashboardResponseDto, {
     message: 'DASHBOARD.MANAGER_RETRIEVED',
     description:
-      'The sections of the overview of the head for the department they head on the business day (asOf), and no other department. The seats the department is granted or manages and the ghost-seat recommendations that wait for the head are counted; the need decisions waiting are counted as needDecisionList counts them; the queue ready for spending submission, the budget proposals and the approved budget name the operation that lists them; the actual cost and commitments say they are not available yet and are never shown as zero. No remaining budget, budget check result, company total or usage measure is answered.',
+      'The sections of the overview of the head for the department they head on the business day (asOf), and no other department. The seats the department is granted or manages and the ghost-seat recommendations that wait for the head are counted; the need decisions waiting are counted as needDecisionList counts them; the spending section, the queue ready for spending submission, the budget proposals and the approved budget name the operation that lists them. No remaining budget, budget check result, company total or usage measure is answered.',
   })
   @ApiErrorResponses(UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE, {
     status: HttpStatus.FORBIDDEN,

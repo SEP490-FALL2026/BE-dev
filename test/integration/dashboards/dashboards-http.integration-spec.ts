@@ -250,7 +250,12 @@ describe('role overviews (integration, real PostgreSQL)', () => {
           'departmentToolsInUse',
         ),
       );
-      expect(overview.sections.spending).toEqual(missing('FINANCE_FIGURES_NOT_DELIVERED'));
+      expect(overview.sections.spending).toEqual({
+        state: 'AT_SOURCE',
+        count: null,
+        sourceOperationId: 'budgetMine',
+        reason: null,
+      });
       expect(overview.sections.ghostSeats).toEqual(countedAs(0, 'ghostSeatQueueList'));
       expect(overview.sections.needApprovals).toEqual(
         countedAs(await h.totalOf('/api/v1/need-decisions', des.head.account), 'needDecisionList'),

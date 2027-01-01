@@ -82,6 +82,43 @@ describe('notification sentences: wording', () => {
     expect(templateVariables('A {reason}. B {x:enum}').map((v) => v.key)).toEqual(['reason', 'x']);
   });
 
+  it('VD-N5: BUDGET_NEXT_YEAR_MISSING uses "ban hành"/"issued" and never "phê duyệt"/"approved" for both aggregated and legacy params', () => {
+    const ccId = '00000000-0000-4000-8000-000000000001';
+    const names = new Map([[nameLookupKey('COST_CENTER', ccId), 'CC Engineering']]);
+
+    const viNew = renderNotificationText('BUDGET_NEXT_YEAR_MISSING', { year: 2027, costCenterCount: 2 }, 'vi', names);
+    const enNew = renderNotificationText('BUDGET_NEXT_YEAR_MISSING', { year: 2027, costCenterCount: 2 }, 'en', names);
+    expect(viNew.title).toBe('Ngân sách năm 2027 chưa được ban hành');
+    expect(viNew.message).toContain('ban hành');
+    expect(viNew.message).toContain('2 Cost Center');
+    expect(viNew.message.toLowerCase()).not.toContain('phê duyệt');
+    expect(viNew.title.toLowerCase()).not.toContain('phê duyệt');
+    expect(enNew.title).toContain('issued');
+    expect(enNew.message).toContain('issued');
+    expect(enNew.message).toContain('2 Cost Center');
+    expect(enNew.title.toLowerCase()).not.toContain('approved');
+    expect(enNew.message.toLowerCase()).not.toContain('approved');
+
+    const viLegacy = renderNotificationText(
+      'BUDGET_NEXT_YEAR_MISSING',
+      { year: 2027, costCenterId: ccId },
+      'vi',
+      names,
+    );
+    const enLegacy = renderNotificationText(
+      'BUDGET_NEXT_YEAR_MISSING',
+      { year: 2027, costCenterId: ccId },
+      'en',
+      names,
+    );
+    expect(viLegacy.message).toContain('CC Engineering');
+    expect(viLegacy.message).toContain('ban hành');
+    expect(viLegacy.message.toLowerCase()).not.toContain('phê duyệt');
+    expect(enLegacy.message).toContain('CC Engineering');
+    expect(enLegacy.message).toContain('issued');
+    expect(enLegacy.message.toLowerCase()).not.toContain('approved');
+  });
+
   it('renders BUDGET_NEXT_YEAR_MISSING for both new aggregated params and legacy costCenterId params', () => {
     const ccId = '00000000-0000-4000-8000-000000000001';
     const names = new Map([[nameLookupKey('COST_CENTER', ccId), 'CC Engineering']]);

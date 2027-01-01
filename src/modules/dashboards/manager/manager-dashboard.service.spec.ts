@@ -60,10 +60,10 @@ describe('ManagerDashboardService', () => {
     // No review after a transfer any more: the new head decides nothing about the rights of the old department (QĐ-110p).
     expect(overview.sections).not.toHaveProperty('transferReviews');
     expect(overview.sections.spending).toEqual({
-      state: 'NOT_AVAILABLE',
+      state: 'AT_SOURCE',
       count: null,
-      sourceOperationId: null,
-      reason: 'FINANCE_FIGURES_NOT_DELIVERED',
+      sourceOperationId: 'budgetMine',
+      reason: null,
     });
     expect(overview.sections.ghostSeats).toEqual({
       state: 'COUNTED',
