@@ -9,7 +9,6 @@ import { dayOffset } from '../../../src/cli/seed/demo-dates';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { FetchLike } from '../../../src/cli/seed/demo-api-client';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
-import { grouped } from '../../../src/cli/seed/steps/pdf-builders';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
@@ -576,9 +575,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         `/budgets?year=${year}&pageSize=20`,
       );
       expect(page.items).toHaveLength(5);
-      for (const row of page.items) {
-        expect(Number(row.remaining.amount)).toBeGreaterThanOrEqual(0);
-      }
+      for (const row of page.items) expect(Number(row.remaining.amount)).toBeGreaterThanOrEqual(0);
     });
 
     it('VD-2: sets Y+1 base_minor = ceil(annual active K1+K2 seats * 1.1 / 1000) * 1000 via independent SQL for all 5 departments', async () => {
@@ -590,19 +587,16 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       }
     });
 
-    it('VD-7A8 / VD-3: keeps company spendTimingDifference within 5% of companySpent (or 0 in January)', async () => {
-      const summary = await getJson<{
-        companySpent: { amount: string } | null;
-        spendTimingDifference: { amount: string } | null;
-      }>(`/budgets/summary?year=${year}`);
-      const spent = Number(summary.companySpent?.amount ?? 0);
-      const diff = Number(summary.spendTimingDifference?.amount ?? 0);
+    it('VD-7A8 / VD-3: keeps company spendTimingDifference within 5% of companySpent (or exact "0" in January)', async () => {
+      type Amt = { amount: string } | null;
+      const summary = await getJson<{ companySpent: Amt; spendTimingDifference: Amt }>(`/budgets/summary?year=${year}`);
       if (lastClosedMonth(today) < 1) {
-        expect(spent).toBe(0);
-        expect(diff).toBe(0);
+        expect(summary.companySpent?.amount).toBe('0');
+        expect(summary.spendTimingDifference?.amount).toBe('0');
       } else {
+        const spent = Number(summary.companySpent?.amount);
         expect(spent).toBeGreaterThan(0);
-        expect(Math.abs(diff)).toBeLessThanOrEqual(spent * 0.05);
+        expect(Math.abs(Number(summary.spendTimingDifference?.amount))).toBeLessThanOrEqual(spent * 0.05);
       }
     });
 
@@ -613,9 +607,8 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
 
     it('VD-7A3: checks current-year actual spend (0 in January; >= 2 non-zero departments in last closed month from February)', async () => {
       const spend = await currentYearSpendSummary(ctx, year);
-      if (spend.closedMonth < 1) {
-        expect(spend.totalSpent).toBe(0);
-      } else {
+      if (spend.closedMonth < 1) expect(spend.totalSpent).toBe(0);
+      else {
         const { actual, expected } = await historicalSpendOf(ctx, year);
         expect(actual).toEqual(expected);
         expect(spend.lastClosedNonZeroDepartments).toBeGreaterThanOrEqual(2);
@@ -627,13 +620,16 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       for (const row of await queryVd12Ceilings(ctx, getJson, year)) {
         expect(row.ceiling).toBeGreaterThanOrEqual(row.allocated + row.poolReserve);
         expect(row.ceiling).toBeLessThanOrEqual((row.allocated + row.poolReserve) * 1.2);
-        if (row.year === year + 1) {
-          expect(row.poolReserve).toBeLessThanOrEqual(row.ceiling * 0.1);
-        } else {
+        if (row.year === year + 1) expect(row.poolReserve).toBeLessThanOrEqual(row.ceiling * 0.1);
+        else {
           expect(row.poolReserve).toBeLessThanOrEqual(row.ceiling * 0.25);
-          const ratio = (row.poolSpent ?? 0) / row.poolReserve;
-          expect(ratio).toBeGreaterThanOrEqual(poolRange.min);
-          expect(ratio).toBeLessThanOrEqual(poolRange.max);
+          if (lastClosedMonth(today) < 1) expect(row.poolSpentAmount).toBe('0');
+          else {
+            expect(row.poolSpentAmount).not.toBeNull();
+            const ratio = Number(row.poolSpentAmount) / row.poolReserve;
+            expect(ratio).toBeGreaterThanOrEqual(poolRange.min);
+            expect(ratio).toBeLessThanOrEqual(poolRange.max);
+          }
         }
       }
     });
@@ -645,7 +641,8 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         expect(row.text).toContain('Hóa đơn giá trị gia tăng');
         expect(row.text).toContain('Mã số thuế');
         expect(row.text).toContain(`Tổng số lượng: ${row.quantity}`);
-        expect(row.text).toContain(grouped(row.net_minor));
+        expect(row.text).toContain(row.expectedAmount);
+        expect(row.text.replace(/\s+/g, ' ')).toContain(row.expectedSeller);
         if (row.app_name) expect(row.text).toContain(row.app_name);
         if (row.number === 'W8-INV-01') expect(row.quantity).toBe(12);
         if (row.number === 'W8-INV-08') expect(row.quantity).toBe(5);

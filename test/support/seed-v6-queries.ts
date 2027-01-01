@@ -2,8 +2,15 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { businessDateAt } from '../../src/core/business-date';
 import { addWorkingDays } from '../../src/core/working-days';
-import { extractPdfText } from '../../src/cli/seed/steps/pdf-builders';
-import { demoMapRequestMismatches, parseDemoMapRequests, queryDemoMapRequests } from './demo-data-map';
+import { extractPdfText, grouped, UNRELATED_DEMO_SELLER } from '../../src/cli/seed/steps/pdf-builders';
+import {
+  demoMapLotKeyMismatches,
+  demoMapRequestMismatches,
+  parseDemoMapLotKeys,
+  parseDemoMapRequests,
+  queryDemoMapLotKeys,
+  queryDemoMapRequests,
+} from './demo-data-map';
 import type { SeedStorage } from './flows/seed-storage';
 import type { HttpTestApp } from './http-test-app';
 
@@ -61,7 +68,7 @@ export async function queryVd12Ceilings(ctx: HttpTestApp, getJson: GetJson, year
     ceiling: number;
     poolReserve: number;
     allocated: number;
-    poolSpent: number | null;
+    poolSpentAmount: string | null;
   }> = [];
   for (const targetYear of [year, year + 1]) {
     const { rows: cycles } = await ctx.sql.query<{ annual_ceiling_minor: string; shared_pool_reserve_minor: string }>(
@@ -72,19 +79,17 @@ export async function queryVd12Ceilings(ctx: HttpTestApp, getJson: GetJson, year
       `SELECT COALESCE(SUM(base_minor + reserve_minor), 0)::text AS allocated_minor FROM budget_versions WHERE year = $1`,
       [targetYear],
     );
-    const poolSpent =
+    const poolSpentAmount =
       targetYear === year
-        ? Number(
-            (await getJson<{ sharedPoolUnallocated: { amount: string } | null }>(`/budgets/summary?year=${targetYear}`))
-              .sharedPoolUnallocated?.amount ?? 0,
-          )
+        ? ((await getJson<{ sharedPoolUnallocated: { amount: string } | null }>(`/budgets/summary?year=${targetYear}`))
+            .sharedPoolUnallocated?.amount ?? null)
         : null;
     results.push({
       year: targetYear,
       ceiling: Number(cycles[0]?.annual_ceiling_minor ?? 0),
       poolReserve: Number(cycles[0]?.shared_pool_reserve_minor ?? 0),
       allocated: Number(alloc[0]?.allocated_minor ?? 0),
-      poolSpent,
+      poolSpentAmount,
     });
   }
   return results;
@@ -222,6 +227,7 @@ export async function queryVd16DemoMapMismatches(ctx: HttpTestApp): Promise<stri
     mismatches.push(`DEMO-DATA-MAP parsed only ${mapRequests.length} request rows (expected >= 11)`);
   }
   mismatches.push(...demoMapRequestMismatches(mapRequests, await queryDemoMapRequests(ctx)));
+  mismatches.push(...demoMapLotKeyMismatches(parseDemoMapLotKeys(mapDoc), await queryDemoMapLotKeys(ctx)));
   const { rows: off } = await ctx.sql.query<{ code: string; state: string; closed: boolean }>(
     `SELECT e.employee_code AS code, o.state::text, (o.closed_at IS NOT NULL) AS closed
        FROM offboarding_cases o JOIN employees e ON e.id = o.employee_id
@@ -282,12 +288,19 @@ export async function queryVd45InvoicePdfs(ctx: HttpTestApp, seedStorage: SeedSt
     number: string;
     quantity: number;
     net_minor: string;
+    vendor_name: string;
+    ex_currency: string | null;
+    ex_net_original_minor: string | null;
     storage_key: string;
     app_name: string | null;
   }>(
-    `SELECT i.number, i.quantity, i.net_minor::text, COALESCE(d.final_object_key, d.object_key) AS storage_key,
+    `SELECT i.number, i.quantity, i.net_minor::text, v.name AS vendor_name,
+            ex.currency AS ex_currency, ex.net_original_minor::text AS ex_net_original_minor,
+            COALESCE(d.final_object_key, d.object_key) AS storage_key,
             COALESCE(a_sub.name, a_lot.name, a_req.name) AS app_name
        FROM purchase_invoices i
+       JOIN vendors v ON v.id = i.vendor_id
+       LEFT JOIN purchase_invoice_exchange_records ex ON ex.purchase_invoice_id = i.id
        JOIN purchase_invoice_documents pid ON pid.purchase_invoice_id = i.id
        JOIN document_attachments d ON d.id = pid.document_id
        LEFT JOIN subscriptions s ON s.id = i.subscription_id
@@ -304,6 +317,11 @@ export async function queryVd45InvoicePdfs(ctx: HttpTestApp, seedStorage: SeedSt
   );
   return rows.map((row) => ({
     ...row,
+    expectedAmount:
+      row.ex_currency && row.ex_net_original_minor
+        ? `${(Number(row.ex_net_original_minor) / 100).toFixed(2)} ${row.ex_currency.trim()}`
+        : grouped(row.net_minor),
+    expectedSeller: row.number === 'W9-INV-17' ? UNRELATED_DEMO_SELLER.name : `, đại lý ${row.vendor_name}`,
     text: extractPdfText(seedStorage.storage.objects.get(row.storage_key)!.content!),
   }));
 }

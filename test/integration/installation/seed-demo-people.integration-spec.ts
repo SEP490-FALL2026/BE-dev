@@ -3,6 +3,7 @@ import { NestFactory } from '@nestjs/core';
 import type { AddressInfo, Server } from 'node:net';
 import { dayOffset } from '../../../src/cli/seed/demo-dates';
 import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
+import { demoSellerName, extractPdfText, UNRELATED_DEMO_SELLER } from '../../../src/cli/seed/steps/pdf-builders';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import { businessDateAt } from '../../../src/core/business-date';
@@ -237,15 +238,20 @@ describe('demo people, collector window, AI surfaces and spend cross-check (A5, 
     expect(readings).toHaveLength(1);
     const itToken = await login('quan.ly@saoviet.example');
     const readingRes = await apiJson<{
-      data: { reading: { status: string; prefill: Record<string, unknown> | null } };
+      data: {
+        reading: {
+          status: string;
+          prefill: { body: { quantity?: number; netAmount?: { amount: string } } } | null;
+        };
+      };
     }>(itToken, 'GET', `/purchase-invoice-readings/${readings[0].id}`);
     expect(readingRes.status).toBe(200);
     expect(readingRes.body.data.reading.status).toBe('COMPLETED');
-    expect(readingRes.body.data.reading.prefill).not.toBeNull();
-    expect(Object.keys(readingRes.body.data.reading.prefill ?? {}).length).toBeGreaterThan(0);
+    expect(readingRes.body.data.reading.prefill?.body.quantity).toBe(12);
+    expect(readingRes.body.data.reading.prefill?.body.netAmount).toEqual({ amount: '3756000' });
   });
 
-  it('VD-7A15: Finance signing queue has exactly one invoice flagged SELLER_NAME_DIFFERS (W9-INV-17)', async () => {
+  it('VD-7A15: Finance signing queue has exactly one invoice flagged SELLER_NAME_DIFFERS (W9-INV-17) and reading sellerName matches PDF seller line', async () => {
     const finToken = await login('phuc.trinh@saoviet.example');
     const queue = await apiJson<{
       data: { items: Array<{ vendorInvoiceNumber: string; flags: string[] }> };
@@ -253,6 +259,30 @@ describe('demo people, collector window, AI surfaces and spend cross-check (A5, 
     expect(queue.status).toBe(200);
     const flagged = queue.body.data.items.filter((item) => item.flags.includes('SELLER_NAME_DIFFERS'));
     expect(flagged.map((item) => item.vendorInvoiceNumber)).toEqual(['W9-INV-17']);
+
+    const { rows: sellerRows } = await ctx.sql.query<{
+      number: string;
+      storage_key: string;
+      reading_seller: string | null;
+    }>(
+      `SELECT i.number,
+              COALESCE(d.final_object_key, d.object_key) AS storage_key,
+              r.fields->'fields'->'sellerName'->>'value' AS reading_seller
+         FROM purchase_invoices i
+         JOIN purchase_invoice_documents pid ON pid.purchase_invoice_id = i.id
+         JOIN document_attachments d ON d.id = pid.document_id
+         JOIN purchase_invoice_readings r ON r.document_id = pid.document_id
+        WHERE i.number IN ('W9-INV-17', 'W8-INV-04')
+        ORDER BY i.number`,
+    );
+    expect(sellerRows.map((row) => row.number)).toEqual(['W8-INV-04', 'W9-INV-17']);
+    for (const row of sellerRows) {
+      const pdfFlat = extractPdfText(seedStorage.storage.objects.get(row.storage_key)!.content!).replace(/\s+/g, ' ');
+      const sellerLine = /Đơn vị bán hàng:\s*(.+?)\s+Mã số thuế \(Bên bán\):/.exec(pdfFlat)?.[1]?.trim();
+      const expected = row.number === 'W9-INV-17' ? UNRELATED_DEMO_SELLER.name : demoSellerName('Figma');
+      expect(sellerLine).toBe(expected);
+      expect(row.reading_seller).toBe(sellerLine);
+    }
   });
 
   it('VD-7A16: NV-CEO approving R21 and R22 without confirmations returns 422 POLICY.CROSS_CHECK_UNCONFIRMED without changing state', async () => {

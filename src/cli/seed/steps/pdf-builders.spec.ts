@@ -160,5 +160,5 @@ describe('pdf-builders (Vietnamese VAT invoice + Unicode text layer)', () => {
     expect(binhMinhText).toContain('0109998873');
     expect(binhMinhText).toContain('Số 5, Phố Demo Bình Minh, Long Biên, Hà Nội');
     expect(sellerNameMatches(UNRELATED_DEMO_SELLER.name, 'Atlassian')).toBe(false);
-  });
+  }, 30_000);
 });

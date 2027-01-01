@@ -273,8 +273,8 @@ function invoiceMeta(ctx: DemoRunContext, spec: DemoInvoice) {
   return { planKey, plan, vendorName, productName, sub };
 }
 
-/** The PDF of the invoice: a full Vietnamese VAT invoice from the fictitious reseller matching DB figures. */
-async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInvoice): Promise<string> {
+/** Builds the invoice PDF for `spec` with currency, reseller line and simulated-reader marker aligned to DB figures. */
+export function buildInvoicePdf(ctx: DemoRunContext, spec: DemoInvoice) {
   const fields = invoiceFields(ctx, spec, '');
   const { planKey, plan, vendorName, productName, sub } = invoiceMeta(ctx, spec);
   const multi = sub ? multiLineBreakdown(ctx, sub, fields.servicePeriodMonth, spec.quantity) : null;
@@ -287,22 +287,25 @@ async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInv
         today: ctx.today,
       })
     : null;
-  const pdf = await invoicePdf({
+  return invoicePdf({
     vendorInvoiceNumber: spec.number,
     vendorName,
     productName,
     issuedOn: fields.issuedOn,
     servicePeriodMonth: fields.servicePeriodMonth,
     quantity: fields.quantity,
+    currency: spec.exchange?.currency,
     unitPrice: invoiceUnitPriceText(fields.unitPriceOriginal, multi),
-    netAmount: fields.netAmount.amount,
+    netAmount: spec.exchange?.netOriginalAmount ?? fields.netAmount.amount,
     seller,
     items: multi?.items,
     marker: page?.marker,
     pageRows: page?.rows,
   });
+}
 
-  return uploadDocument(ctx, admin, 'PURCHASE_DOCUMENT', pdf);
+async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInvoice): Promise<string> {
+  return uploadDocument(ctx, admin, 'PURCHASE_DOCUMENT', await buildInvoicePdf(ctx, spec));
 }
 
 /** The state a reading ends in, by what the marker of its PDF says. */

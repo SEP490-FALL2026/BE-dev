@@ -285,13 +285,22 @@ export interface InvoiceSpec {
 const formatAmount = (amount: string | number, currency: string): string =>
   currency === 'VND' ? `${grouped(amount)} VND` : `${amount} ${currency}`;
 
+function taxTotals(netAmount: string, vatPercent: number, currency: string): { vat: string; grand: string } {
+  const netNumeric = Number(currency === 'VND' ? String(netAmount).replace(/\./g, '') : String(netAmount));
+  if (!Number.isFinite(netNumeric)) return { vat: '0', grand: '0' };
+  if (currency === 'VND') {
+    const vat = Math.round((netNumeric * vatPercent) / 100);
+    return { vat: String(vat), grand: String(netNumeric + vat) };
+  }
+  const vat = (netNumeric * vatPercent) / 100;
+  return { vat: vat.toFixed(2), grand: (netNumeric + vat).toFixed(2) };
+}
+
 /** A Vietnamese VAT purchase invoice issued by the fictitious reseller with intact Unicode text layer. */
 export function invoicePdf(spec: InvoiceSpec): Promise<BuiltPdf> {
   const currency = spec.currency ?? 'VND';
   const vatPercent = spec.vatPercent ?? 10;
-  const netNumeric = Number(String(spec.netAmount).replace(/\./g, ''));
-  const vatAmount = Number.isFinite(netNumeric) ? Math.round((netNumeric * vatPercent) / 100) : 0;
-  const grandTotal = Number.isFinite(netNumeric) ? netNumeric + vatAmount : 0;
+  const { vat: vatAmount, grand: grandTotal } = taxTotals(spec.netAmount, vatPercent, currency);
   const productLabel = spec.productName ?? spec.vendorName;
   const items: readonly InvoiceLineItem[] =
     spec.items && spec.items.length > 0
@@ -337,8 +346,8 @@ export function invoicePdf(spec: InvoiceSpec): Promise<BuiltPdf> {
       ...itemRows,
       ['Tổng số lượng', String(spec.quantity)],
       ['Cộng tiền hàng', formatAmount(spec.netAmount, currency)],
-      [`Thuế GTGT (${vatPercent}%)`, formatAmount(String(vatAmount), currency)],
-      ['Tổng cộng tiền thanh toán', formatAmount(String(grandTotal), currency)],
+      [`Thuế GTGT (${vatPercent}%)`, formatAmount(vatAmount, currency)],
+      ['Tổng cộng tiền thanh toán', formatAmount(grandTotal, currency)],
       ...(noteRow ? [noteRow] : []),
     ],
     footer: `${DEMO_NOTE} Bên bán là nhà phân phối giả định (dữ liệu demo), không đại diện cho hãng sản xuất.`,

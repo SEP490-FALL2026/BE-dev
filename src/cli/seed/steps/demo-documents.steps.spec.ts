@@ -1,9 +1,9 @@
 import { decodeSimInvoiceMarker } from '../../../core/simulated-invoice-marker';
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
-import { contractBody, invoiceBody, invoiceMove } from './demo-documents.steps';
+import { buildInvoicePdf, contractBody, invoiceBody, invoiceMove } from './demo-documents.steps';
 import { readPageOf, readingDays } from './invoice-reading-kit';
-import { demoSellerName, evidencePdf, invoicePdf } from './pdf-builders';
+import { demoSellerName, evidencePdf, extractPdfText, invoicePdf, UNRELATED_DEMO_SELLER } from './pdf-builders';
 
 const TODAY = '2026-12-01';
 
@@ -184,5 +184,42 @@ describe('the page the simulated reader reads and the marker of its PDF', () => 
       to: '31/12/2026',
     });
     expect(readingDays('2027-02-10').to).toBe('28/02/2027');
+  });
+
+  it('renders W9-INV-12 USD amounts (4.00 USD / 32.00 USD) in the extracted PDF text instead of VND (A5)', async () => {
+    const spec = fixture.invoices.find((invoice) => invoice.number === 'W9-INV-12')!;
+    const pdf = await buildInvoicePdf(context(), spec);
+    const text = extractPdfText(pdf.bytes);
+    expect(text).toContain('4.00 USD');
+    expect(text).toContain('32.00 USD');
+    expect(text).toContain('3.20 USD');
+    expect(text).toContain('35.20 USD');
+    expect(text).not.toContain('4.00 VND');
+    expect(text).not.toContain('800.000 VND');
+  });
+
+  it('wires reseller and unrelated seller consistently into both PDF text and simulated marker (A4, U9, U10)', async () => {
+    const regular = fixture.invoices.find((invoice) => invoice.number === 'W8-INV-04')!;
+    const regularPdf = await buildInvoicePdf(context(), regular);
+    const regularText = extractPdfText(regularPdf.bytes).replace(/\s+/g, ' ');
+    const regularMarker = decodeSimInvoiceMarker(regularPdf.bytes);
+    expect(regularText).toContain(demoSellerName('Figma'));
+    expect(regularMarker?.outcome).toBe('OK');
+    if (regularMarker?.outcome === 'OK') {
+      const parsed = regularMarker.parsed as { header: { sellerName: { text: string } | null } };
+      expect(parsed.header.sellerName?.text).toBe(demoSellerName('Figma'));
+    }
+
+    const unrelated = fixture.invoices.find((invoice) => invoice.number === 'W9-INV-17')!;
+    const unrelatedPdf = await buildInvoicePdf(context(), unrelated);
+    const unrelatedText = extractPdfText(unrelatedPdf.bytes).replace(/\s+/g, ' ');
+    const unrelatedMarker = decodeSimInvoiceMarker(unrelatedPdf.bytes);
+    expect(unrelatedText).toContain(UNRELATED_DEMO_SELLER.name);
+    expect(unrelatedText).not.toContain('Nova Việt, đại lý');
+    expect(unrelatedMarker?.outcome).toBe('OK');
+    if (unrelatedMarker?.outcome === 'OK') {
+      const parsed = unrelatedMarker.parsed as { header: { sellerName: { text: string } | null } };
+      expect(parsed.header.sellerName?.text).toBe(UNRELATED_DEMO_SELLER.name);
+    }
   });
 });

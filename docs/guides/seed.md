@@ -93,27 +93,6 @@ trống thì dùng `system.admin@saoviet.example` của fixture. Mật khẩu Su
 Super Admin đang có (đổi email sau đó: `ops:recover reset-credentials --new-login-email`). Wrapper local đọc cùng khóa từ
 `.env.seed.local`. `SEED_ALLOW_RESET=false` là mặc định; chỉ đổi thành `true` khi Owner chủ động cho phép reset DB demo. Script đọc file như dữ liệu, không `source` hay thực thi giá trị.
 
-### Bốn hộp thư thật khi diễn demo (`SEED_DEMO_*_EMAIL`)
-
-Khi cần nhận thư thật lúc diễn demo (OTP ký hóa đơn, biên nhận ký, thông báo phê duyệt và vận hành), có thể đặt tối đa bốn biến môi trường đôi một khác nhau (không dùng `+alias`, không ghi địa chỉ thật vào repo):
-
-| Biến môi trường                     | Tài khoản demo             | Thư nhận khi diễn                                                          | Khi để trống                        |
-| ----------------------------------- | -------------------------- | -------------------------------------------------------------------------- | ----------------------------------- |
-| `SEED_DEMO_FINANCE_EMAIL`           | `NV-FIN1` (Finance)        | Mã OTP ký hóa đơn, biên nhận ký hóa đơn, thông báo kỳ/ngân sách            | Dùng `phuc.trinh@saoviet.example`   |
-| `SEED_DEMO_IT_EMAIL`                | `NV-ITA2` (IT Admin)       | Thông báo cấp/thu hồi, biên nhận hóa đơn thuộc phụ trách, cảnh báo rà soát | Dùng `rang.mai@saoviet.example`     |
-| `SEED_DEMO_SPENDING_APPROVER_EMAIL` | `NV-CEO` (Người duyệt chi) | Thông báo lô chờ duyệt chi, phiên bản ngân sách gửi duyệt                  | Dùng `an.nguyen@saoviet.example`    |
-| `SEED_DEMO_SUPER_ADMIN_EMAIL`       | `NV-SA` (Super Admin)      | Thông báo vận hành/nhân sự và email đăng nhập khi bootstrap                | Dùng `system.admin@saoviet.example` |
-
-Lưu ý: trong chính lượt nạp seed, bước ký các hóa đơn mẫu có thể gửi thư mã xác nhận OTP và biên nhận vào hộp thư thật của Finance nếu `SEED_DEMO_FINANCE_EMAIL` được đặt. Không cần xóa các thư thử này; đó là hành vi bình thường của lượt nạp qua API thật.
-
-### Bước kiểm tra cuối với AI thật sau khi nạp xong
-
-Lượt nạp seed luôn chạy ở `AI_PROVIDER_MODE=SIMULATED` để không gọi mô hình ngoài và giữ tốc độ ổn định. Sau khi nạp xong lên môi trường demo:
-
-1. Đổi `AI_PROVIDER_MODE` từ `SIMULATED` sang `MODEL` trên dịch vụ API/worker và khởi động lại.
-2. Gọi thử ba tính năng AI: mở thẻ phân tích của trưởng phòng (`NV-ENGH`, `R06`), thẻ phân tích của Người duyệt chi (`NV-CEO`, `R22`), và đọc lại một hóa đơn bằng IT Admin (`NV-ITA1`).
-3. Đọc thử một hóa đơn Figma: kiểm tra tên người bán đọc ra có đủ chữ `đại lý Figma` và **không** xuất hiện cảnh báo khác tên hãng (`SELLER_NAME_DIFFERS`).
-
 ```bash
 chmod 600 /opt/slm/backend/.env.seed
 bash /opt/slm/backend/seed.sh --app-dir /opt/slm/backend --config /opt/slm/backend/.env.seed
@@ -137,6 +116,37 @@ Thứ tự reset:
 8. Chạy seed apply bằng runtime role; in/lưu báo cáo trong `seed-reports/<UTC>-apply.txt`, owner-only: dòng đầu ghi giờ, image, database và phase; sau đó stdout lẫn stderr của apply; dòng cuối `exit <mã>`.
 
 Lỗi (kể cả Ctrl+C/`SIGTERM`) sau khi bắt đầu DROP và trước khi API ready: API/worker bị dừng và script in phase đã xong cùng lệnh phục hồi dump; file `.partial` dở dang bị xóa. Reset đã xong (API ready) mà `apply` lỗi thì không in lệnh phục hồi: dịch vụ vẫn chạy, xem báo cáo rồi chạy lại với `--continue`. Không tự thử lại thao tác ghi. Apply giữ mã thoát 0/2/3/4/1. Script không xóa backup nào; retention giữ 10 bản mới nhất **mỗi loại** pre-migrate/pre-reseed và mọi bản dưới 30 ngày, bỏ qua tên lạ và `.partial`.
+
+### Bốn hộp thư thật khi diễn demo (`SEED_DEMO_*_EMAIL`)
+
+Khi cần nhận thư thật lúc diễn demo (OTP ký hóa đơn, biên nhận ký, thông báo phê duyệt và vận hành), có thể đặt tối đa bốn biến môi trường đôi một khác nhau (không dùng `+alias`, không ghi địa chỉ thật vào repo):
+
+- **Trên VPS:** đặt trong `/opt/slm/backend/.env.app` (container `api` nạp biến từ tệp này). Sau khi sửa `.env.app`, phải tạo lại container `api` (ví dụ `docker compose --project-directory /opt/slm/backend -f /opt/slm/backend/docker-compose.prod.yml up -d --force-recreate api`) trước khi chạy `seed.sh`.
+- **Trên máy local:** đặt trong `.env.seed.local`.
+- **Không đặt trong `/opt/slm/backend/.env.seed`:** `seed.sh` chỉ chấp nhận đúng các khóa cấu hình của wrapper và từ chối khóa lạ (`REFUSED: unknown seed configuration key`, mã thoát 3).
+
+| Biến môi trường                     | Tài khoản demo             | Thư nhận khi diễn                                                          | Khi để trống                        |
+| ----------------------------------- | -------------------------- | -------------------------------------------------------------------------- | ----------------------------------- |
+| `SEED_DEMO_FINANCE_EMAIL`           | `NV-FIN1` (Finance)        | Mã OTP ký hóa đơn, biên nhận ký hóa đơn, thông báo kỳ/ngân sách            | Dùng `phuc.trinh@saoviet.example`   |
+| `SEED_DEMO_IT_EMAIL`                | `NV-ITA2` (IT Admin)       | Thông báo cấp/thu hồi, biên nhận hóa đơn thuộc phụ trách, cảnh báo rà soát | Dùng `rang.mai@saoviet.example`     |
+| `SEED_DEMO_SPENDING_APPROVER_EMAIL` | `NV-CEO` (Người duyệt chi) | Thông báo lô chờ duyệt chi, phiên bản ngân sách gửi duyệt                  | Dùng `an.nguyen@saoviet.example`    |
+| `SEED_DEMO_SUPER_ADMIN_EMAIL`       | `NV-SA` (Super Admin)      | Thông báo vận hành/nhân sự và email đăng nhập khi bootstrap                | Dùng `system.admin@saoviet.example` |
+
+Lưu ý: trong chính lượt nạp seed, bước ký các hóa đơn mẫu có thể gửi thư mã xác nhận OTP và biên nhận vào hộp thư thật của Finance nếu `SEED_DEMO_FINANCE_EMAIL` được đặt. Không cần xóa các thư thử này; đó là hành vi bình thường của lượt nạp qua API thật.
+
+### Bước kiểm tra cuối với AI thật sau khi nạp xong
+
+Lượt nạp seed luôn chạy ở chế độ `AI_PROVIDER_MODE = SIMULATED` để không gọi mô hình ngoài và giữ tốc độ ổn định. `AI_PROVIDER_MODE` là **tham số vận hành trong database** (không phải biến môi trường của API hay worker; xem [Cách dùng các tính năng AI](ai-features-usage.md) mục 3). Sau khi nạp xong lên môi trường demo:
+
+1. **Điều kiện trước:** kiểm tra dịch vụ API/worker đã có đủ biến môi trường `AI_SERVICE_BASE_URL` và `AI_SERVICE_TOKEN`.
+2. **Chuyển sang AI thật (không cần khởi động lại API/worker):** Super Admin gọi `PUT /api/v1/operating-parameters/AI_PROVIDER_MODE` với body:
+
+```json
+{ "value": "MODEL", "reason": "Bật AI thật sau khi nạp dữ liệu demo" }
+```
+
+3. Gọi thử ba tính năng AI: mở thẻ phân tích của trưởng phòng (`NV-ENGH`, `R06`), thẻ phân tích của Người duyệt chi (`NV-CEO`, `R22`), và đọc lại một hóa đơn bằng IT Admin (`NV-ITA1`).
+4. Đọc thử một hóa đơn Figma: kiểm tra tên người bán đọc ra có đủ chữ `đại lý Figma` và **không** xuất hiện cảnh báo khác tên hãng (`SELLER_NAME_DIFFERS`).
 
 ## Dựng lại VPS một lần trước release QĐ-95 — Owner thực hiện
 
