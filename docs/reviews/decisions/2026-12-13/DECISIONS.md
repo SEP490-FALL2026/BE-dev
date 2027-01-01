@@ -776,5 +776,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D01-22 | (01/01/2027, 7D S11) Kỳ dạng chữ có số tiền đứng sau không còn được nhận là kỳ ngắn | **Sửa cùng gói câu chữ AI** (`VD-S11n`), không giữ gói 7D lại |
 | D01-23 | (01/01/2027) Gói 7D, việc máy chủ, đạt review | **Gộp vào `dev`**: PR #359 (`c2566649e`), PR #360 ghi migration `20270101000100` |
 | D01-24 | (01/01/2027, làm rõ `D31-51`) Khi nào bắt đầu rà toàn bộ mã | **Chờ Đợt 7 xong**, không đọc trước |
+| D02-1 | (02/01/2027, 7C N11, làm rõ `D01-19`) Bản nháp đã có giá ngoại tệ, điền chu kỳ trả lần đầu | **Giữ giá ngoại tệ**; sửa trước khi gộp gói của Bảo |
+| D02-2 | (02/01/2027) Lỗi có sẵn: sửa giá dòng của bản nháp rồi đưa vào dùng thì giá quay về giá cũ | **Bảo sửa luôn lượt này** (7C N18) |
+| D02-3 | (02/01/2027, làm rõ `D01-18`) Việc rà kho khi kỳ sau còn nháp | **Chỉ tính kỳ đã hiệu lực** (`ACTIVE`) |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
