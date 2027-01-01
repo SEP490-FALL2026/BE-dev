@@ -1,0 +1,20 @@
+export {};
+const {kit}=require('./kit');const O='D:/FPT/FALL2026/.dev/docs/review-d6-sonnet-r3-2026-12-31/opus/';
+const N=kit('D:/FPT/FALL2026/worktrees/rv-ai/src/modules/ai-assist/'),R=kit(O+'r2/src/modules/ai-assist/'),D=kit(O+'old/src/modules/ai-assist/');
+// A) hoa don DUONG co ban quy doi trong ngoac: KHONG duoc co o am. Sinh: nguyen te nguyen/le x SL x thue x bo cuc x so dong hang
+const g=(n:number)=>String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g,'.');let n=0;const bad:string[]=[];const cnt:any={};
+for(const price of [1,2,5,10,15,20,99,120,150,500,5000,12000])for(const qty of [1,2,3,5,10,100,150,250])for(const tax of [0,10])for(const rate of [25000,165,170.35])for(const lay of ['moi dong','chi dong hang','chi tong','mot dong: goc va quy doi dong duoi','so nguyen te chi o cot thanh tien','ma so the'])for(const two of [false,true]){
+ const amt=price*qty,sub=amt*(two?2:1),t=sub*tax/100;if(!Number.isInteger(t))continue;const tot=sub+t;const c=(x:number)=>g(x*rate);
+ const cp=Math.round(price*rate),ca=cp*qty,cs=ca*(two?2:1),ct=Math.round(cs*tax/100);const q=(x:number)=>`(${g(x)})`;
+ const row=(d:string)=>`${d} ${qty} ${price} ${amt}`;const src=['HÓA ĐƠN','Đơn vị tiền: VND','Mô tả SL Đơn giá Thành tiền'];
+ const rows=two?['Slack','Zoom']:['Slack'];
+ for(const d of rows){src.push(lay==='so nguyen te chi o cot thanh tien'?`${d} ${qty} ${amt}`:row(d));src.push(`Quy đổi ${q(cp)} ${q(ca)}`);}
+ src.push(lay==='chi dong hang'?'':`Cộng ${sub}`,`Quy đổi ${q(cs)}`,tax?`Thuế ${lay==='chi dong hang'?'':t}`:'Thuế 0',...(tax?[`Quy đổi ${q(ct)}`]:[]),lay==='chi dong hang'?'':`Tổng ${tot}`,`Quy đổi ${q(cs+ct)}`);
+ if(lay==='chi tong'){src[3]=`${rows[0]}`;}
+ const o={cur:'VND',sub:g(cs),tax:tax?g(ct):'0',tot:g(cs+ct),lines:rows.map(d=>[d,String(qty),g(cp),g(ca)])};
+ const s=src.filter(Boolean).join('\n');n++;const r=N.run(s,o,'vi');const f=r.m.fields;if([f.subtotal,f.total,...r.m.lines.map((l:any)=>l.amount)].some((x:any)=>x.value!==null&&Number(x.value)<0)){const k=`thue=${tax} haidong=${two} ${lay}`;cnt[k]=(cnt[k]??0)+1;bad.push(`${k} | ${price}x${qty} rate=${rate} tong=${f.total.value}${f.total.status}`);}
+}
+console.log('A to hop',n,'ra am',bad.length,JSON.stringify(cnt,null,1));const by:any={};for(const b of bad){const k=b.split(' | ')[0];if((by[k]=(by[k]??0)+1)<=12)console.log('  ',b);}
+const s1='HÓA ĐƠN\nĐơn vị tiền: VND\nMô tả SL Đơn giá Thành tiền (USD)\nSMS Credit 100 1 100\nQuy đổi (25.000) (2.500.000)\nCộng tiền hàng 100\nQuy đổi (2.500.000)\nThuế 0\nTổng cộng 100\nQuy đổi (2.500.000)';
+const o1={cur:'VND',sub:'2.500.000',tax:'0',tot:'2.500.000',lines:[['SMS Credit','100','25.000','2.500.000']]};
+for(const [k,K] of [['R3',N],['R2',R],['cu',D]] as any)console.log(k,K.show(K.run(s1,o1,'vi')));

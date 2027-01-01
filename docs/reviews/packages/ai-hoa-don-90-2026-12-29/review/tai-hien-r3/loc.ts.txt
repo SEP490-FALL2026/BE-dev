@@ -1,0 +1,16 @@
+export {};
+const {kit}=require('./kit');const O='D:/FPT/FALL2026/.dev/docs/review-d6-sonnet-r3-2026-12-31/opus/';
+const N=kit('D:/FPT/FALL2026/worktrees/rv-ai/src/modules/ai-assist/'),R=kit(O+'r2/src/modules/ai-assist/');
+const locs='en-US en-GB en-AU en-SG en-IN en-CA en-NZ en-HK en-IE en-ZA de-CH de-AT de-LI fr-CH it-CH nl-NL nl-BE vi-VN ja-JP zh-CN zh-TW zh-HK ko-KR th-TH ms-MY id-ID fil-PH es-MX es-US es-PE pt-BR pt-PT da-DK nb-NO sv-SE fi-FI tr-TR he-IL ar-EG hi-IN de-DE fr-FR es-ES it-IT pl-PL en-CH en-DK en-NL en-SE en-150'.split(' ');
+const curs=['USD','SGD','EUR','GBP','AUD','JPY','CHF','VND'];const seen=new Map<string,string>();let n=0;
+for(const l of locs)for(const c of curs)for(const disp of ['symbol','code','narrowSymbol'])for(const sign of ['standard','accounting']){
+ const f=(v:number,neg:boolean)=>new Intl.NumberFormat(l,{style:'currency',currency:c,currencyDisplay:disp as any,currencySign:sign as any}).format(neg?-v:v);
+ const zero=c==='JPY'||c==='VND';const k=zero?50000:1;const num=(v:number)=>{const m=/\d[\d.,\u00a0\u202f’' ]*\d|\d/.exec(f(v,false));return m?m[0]:'';};
+ const V=[30,60,6,66].map(x=>x*k);const s=V.map(v=>f(v,true)),u=V.map(num);if(u.some(x=>!x||/[’']/.test(x)))continue;
+ const pat=s[1].replace(u[1],'N');const key=c+'|'+pat+'|'+u[1];if(seen.has(key))continue;n++;
+ const loc=/,\d\d$/.test(u[1])||(zero&&u[1].includes('.'))?'vi':'en';
+ const src=`Currency: ${c}\nSeat 2 ${s[0]} ${s[1]}\nSubtotal ${s[1]}\nTax ${s[2]}\nTotal ${s[3]}`;const o={cur:c,sub:u[1],tax:u[2],tot:u[3],lines:[['Seat','2',u[0],u[1]]]};
+ const r=N.run(src,o,loc),q=R.run(src,o,loc);const pos=[r.m.fields.subtotal,r.m.fields.taxTotal,r.m.fields.total,r.m.lines[0].amount,r.m.lines[0].unitPrice].some((x:any)=>x.value!==null&&Number(x.value)>0);
+ seen.set(key,`${pos?'!!! DUONG':'ok'} ${l} ${JSON.stringify(s[1])} net=${r.p.body.netAmount?.amount??'-'}(${r.p.cells.netAmount.review}) ${N.show(r)===N.show(q)?'':'R2 khac net='+(q.p.body.netAmount?.amount??'-')}`);}
+console.log('so mau',n);for(const [k,v] of seen)if(v.startsWith('!!!'))console.log(k,v);
+console.log('R2 duong, R3 het:',[...seen.values()].filter(v=>v.startsWith('ok')&&/R2 khac net=\d/.test(v)).length);

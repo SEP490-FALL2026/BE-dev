@@ -1,0 +1,21 @@
+export {};
+const {kit}=require('./kit');const O='D:/FPT/FALL2026/.dev/docs/review-d6-sonnet-r3-2026-12-31/opus/';
+const N=kit('D:/FPT/FALL2026/worktrees/rv-ai/src/modules/ai-assist/'),R=kit(O+'r2/src/modules/ai-assist/'),D=kit(O+'old/src/modules/ai-assist/');
+const go=(n:string,src:string,o:any,loc:string)=>{const a=N.show(N.run(src,o,loc)),b=R.show(R.run(src,o,loc)),c=D.show(D.run(src,o,loc));console.log(`# ${n}\n   R3 : ${a}\n   R2 : ${b===a?'giong':b}\n   cu : ${c===a?'giong':c}`);};
+// F1: AI tra dung so am, ngoac bi ngat dong
+for(const [k,w] of Object.entries({'(n\\nđ)':(n:string)=>`(${n}\nđ)`,'(n\\n₫)':(n:string)=>`(${n}\n₫)`,'(n\\n)':(n:string)=>`(${n}\n)`,'(\\nn)':(n:string)=>`(\n${n})`,'(₫\\nn)':(n:string)=>`(₫\n${n})`,'(VNĐ\\nn)':(n:string)=>`(VNĐ\n${n})`,'(n đ) khong ngat':(n:string)=>`(${n} đ)`}))
+ go('hoa don DUONG co dong giam gia, AI -500.000, in '+k,`Đơn vị tiền: VND\nPhí dịch vụ 1 1.000.000 1.000.000\nGiảm giá 1 ${w('500.000')} ${w('500.000')}\nCộng tiền hàng 500.000\nThuế GTGT 50.000\nTổng cộng 550.000`,{cur:'VND',sub:'500.000',tax:'50.000',tot:'550.000',lines:[['Phí dịch vụ','1','1.000.000','1.000.000'],['Giảm giá','1','-500.000','-500.000']]},'vi');
+for(const [k,w] of Object.entries({'(n\\nđ)':(n:string)=>`(${n}\nđ)`,'(n\\nđ) AI (n)':(n:string)=>`(${n}\nđ)`}))
+ go('hoan tien, so khac so tien hang, AI am, in '+k,`HÓA ĐƠN ĐIỀU CHỈNH GIẢM\nĐơn vị tiền: VND\nPhí 2 ${w('1.500.000')} ${w('3.000.000')}\nCộng ${w('3.000.000')}\nThuế ${w('300.000')}\nTổng ${w('3.300.000')}`,k.includes('AI')?{cur:'VND',sub:'(3.000.000)',tax:'(300.000)',tot:'(3.300.000)',lines:[['Phí','2','(1.500.000)','(3.000.000)']]}:{cur:'VND',sub:'-3.000.000',tax:'-300.000',tot:'-3.300.000',lines:[['Phí','2','-1.500.000','-3.000.000']]},'vi');
+// Hon hop: dong ghi chu ngay sau so -> "CR"/gach bat nham hoa don duong
+const P=(t:string)=>`Currency: USD\nSeat 2 30.00 60.00\nSubtotal 60.00\nTax 6.00\nTotal 66.00\n${t}`;const uo={cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Seat','2','30.00','60.00']]};
+for(const t of ['CR No: 1010234567','CR 60.00','Cr. Officer: Lan','- Payment due in 30 days','-Payment due','– Thank you','$ paid by card','USD\n- due on receipt'])go('DUONG, sau tong la dong: '+JSON.stringify(t),P(t),uo,'en');
+go('DUONG cot SL trong: "Seat - 30.00 60.00"','Currency: USD\nSeat - 30.00 60.00\nSubtotal 60.00\nTax 6.00\nTotal 66.00',uo,'en');
+go('DUONG ngay-gach truoc dong tiep: "Nov 1 -" xuong dong "60.00"','Currency: USD\nSeat 2 30.00 60.00\nSubtotal -\n60.00\nTax 6.00\nTotal 66.00',uo,'en');
+go('DUONG bang doc, o giam gia "-" dong rieng truoc gia','Currency: USD\nSeat\n2\n-\n30.00\n60.00\nSubtotal\n60.00\nTax\n6.00\nTotal\n66.00',uo,'en');
+go('DUONG bang doc, o giam gia "–" dong rieng truoc gia','Currency: USD\nSeat\n2\n–\n30.00\n60.00\nSubtotal\n60.00\nTax\n6.00\nTotal\n66.00',uo,'en');
+go('DUONG "| – |"','Currency: USD\nSeat | 2 | – | 30.00 | 60.00\nSubtotal 60.00\nTax 6.00\nTotal 66.00',uo,'en');
+go('DUONG AI tra tot -66 (sai), in "Paid -66.00" va "Total 66.00"',P('Payment -$66.00\nBalance 0.00'),{...uo,tot:'-66.00'},'en');
+go('DUONG, so tien trong ngoac dai >64','Currency: USD\nSeat 2 30.00 60.00\nSubtotal 60.00\nTax 6.00\nTotal ('+'ghi chu '.repeat(9)+'66.00)',uo,'en');
+go('HOAN, ngoac dai >64 ky tu chu quanh so','Currency: USD\nSeat 2 (30.00) (60.00)\nSubtotal (60.00)\nTax (6.00)\nTotal (amount refunded to the original card holder within ten business days after approval 66.00)',uo,'en');
+go('HOAN, ngoac dai >64 o MOI so',['Currency: USD',...['Seat 2 @30.00 @60.00','Subtotal @60.00','Tax @6.00','Total @66.00'].map(s=>s.replace(/@([\d.]+)/g,'(amount refunded to the original card holder within ten business days after approval $1)'))].join('\n'),uo,'en');

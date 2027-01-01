@@ -1,0 +1,9 @@
+export {};
+const {kit}=require('./kit');const N=kit('D:/FPT/FALL2026/worktrees/rv-ai/src/modules/ai-assist/');
+const names='Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa'.split(' ');
+const tail='\n'+names.map(d=>`${d} 2 (30.00) (60.00)`).join('\n')+'\nSub (600.00)\nVAT A (20.00)\nVAT B (20.00)\nVAT C (20.00)\nTax (60.00)\nTotal (660.00)';const o={cur:'USD',sub:'600.00',tax:'60.00',tot:'660.00',tl:[['VAT A','3','20.00'],['VAT B','3','20.00'],['VAT C','3','20.00']],lines:names.map(d=>[d,'2','30.00','60.00'])};
+// sinh ngau nhien co hat giong: ghep hai manh nguyen to, tim cham nhat
+const A=['\n','\r\n','\ufdfa',' ','\t','\u00a0','\u200b','-','–','(',')','[',']','|','$','USD ','đ','1','7','.',',','%','1 ','111 ','60.00 ','(60.00) ','-60.00 ','60.00\n','(60.00)\n','a (60.00)\n','ngày ','ngày 1 ','CR ','a','Ａ','ﬃ','😀','1/','1-','12/12/','Alpha ','Alpha 2 ','VAT ','US $','| - ','--- ','ß','İ','\u0301','１','（','：'];
+let sd=7;const rnd=()=>{sd=(sd*1103515245+12345)&0x7fffffff;return sd/0x7fffffff;};const res:[number,string][]=[];const T0=Date.now();
+for(let i=0;i<A.length;i++)for(const j of [i,Math.floor(rnd()*A.length),Math.floor(rnd()*A.length),Math.floor(rnd()*A.length)]){const h=(12000-tail.length-2)/2;for(const mode of [0,1]){const s=(mode===0?A[i].repeat(Math.ceil(h/A[i].length)).slice(0,h)+'x'+A[j].repeat(Math.ceil(h/A[j].length)).slice(0,h):(A[i]+A[j]).repeat(6000).slice(0,2*h))+tail;const t=performance.now();N.run(s,o,'en');res.push([performance.now()-t,`${JSON.stringify(A[i])}+${JSON.stringify(A[j])} m${mode}`]);}if(Date.now()-T0>400000)break;}
+res.sort((a,b)=>b[0]-a[0]);console.log('so mau',res.length);for(const r of res.slice(0,15))console.log(r[0].toFixed(0)+'ms',r[1]);

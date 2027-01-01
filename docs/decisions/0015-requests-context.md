@@ -2,7 +2,11 @@
 
 ## Trạng thái
 
-**Proposed** — 23/10/2026, do người phụ trách G5 (AI theo giao việc của người dùng) đề xuất khi lập
+**Accepted — Owner chấp nhận ngày 31/12/2026** (`D31-47`). Đây là chấp nhận quyết định thiết kế đang chạy trong mã, không thay cho review hay nghiệm thu.
+
+**Đã đổi so với bản gốc:** hướng phụ thuộc theo [ADR-0019](0019-module-tiers-and-public-api.md). `requests` nay gọi `licensing/public`; `licensing` không import `requests`, chiều ngược đi qua extension point.
+
+Lịch sử: Proposed — 23/10/2026, do người phụ trách G5 (AI theo giao việc của người dùng) đề xuất khi lập
 [`g5-request-submission-and-routing`](../workspace/items/g5-request-submission-and-routing/spec.md). Proposed chưa phải
 Accepted: chưa có sự kiện Owner review.
 

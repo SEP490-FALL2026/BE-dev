@@ -1,0 +1,40 @@
+import { RenewalHarness, type RenewalUnit } from '../../support/renewal-harness';
+
+const h = new RenewalHarness();
+const log = (name: string, value: unknown) => console.log('RVRESULT', name, JSON.stringify(value));
+
+describe('RV monthly auto renewal recorded late', () => {
+  let unit: RenewalUnit;
+  beforeAll(async () => {
+    await h.start();
+    await h.withApprover();
+    unit = await h.unit(2);
+  }, 300000);
+  afterAll(() => h.stop());
+
+  it.each([
+    ['B1-holder 93 days', '2026-05-01', '2026-05-31', '2026-09-01', true],
+    ['B1-noholder 40 days', '2026-05-01', '2026-05-31', '2026-07-10', false],
+    ['B1-holder 40 days', '2026-05-01', '2026-05-31', '2026-07-10', true],
+    ['B1-holder 60 days', '2026-05-01', '2026-05-31', '2026-07-30', true],
+    ['B1-holder 61 days', '2026-05-01', '2026-05-31', '2026-07-31', true],
+  ] as const)('%s', async (name, startDate, endDate, day, holder) => {
+    const subscriptionId = await h.term({ quantity: 2, billingCycle: 'MONTHLY', startDate, endDate, autoRenew: true });
+    const plan = (await h.ctx.sql.query('SELECT plan_id FROM subscriptions WHERE id = $1', [subscriptionId])).rows[0].plan_id;
+    if (holder) await h.ctx.sql.query(
+      `INSERT INTO license_assignments (id, organization_id, kind, source, plan_id, subscription_id, employee_id, account_identifier,
+         normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id)
+       VALUES (gen_random_uuid(), $1, 'PERSONAL', 'REQUEST', $2, $3, $4, $6, $6, $5, 'ACTUAL', gen_random_uuid())`,
+      [h.seed.organizationId, plan, subscriptionId, unit.members[0].employeeId, startDate, `${subscriptionId.slice(0, 8)}@acme.vn`]);
+    const steps: unknown[] = [];
+    for (let i = 1; i <= 5; i++) {
+      const swept = await h.sweepOn(day);
+      const rows = (await h.ctx.sql.query(
+        `SELECT s.start_date::text AS start, s.end_date::text AS "end", s.status::text, (SELECT max(l.closed_on)::text FROM subscription_lines l WHERE l.subscription_id = s.id) AS closed FROM subscriptions s WHERE s.plan_id = $1 ORDER BY 1`, [plan])).rows;
+      steps.push({ i, swept, rows });
+    }
+    const events = (await h.ctx.sql.query('SELECT e.kind::text, e.notice_base_date::text FROM subscription_deadline_events e JOIN subscriptions s ON s.id = e.subscription_id WHERE s.plan_id = $1', [plan])).rows;
+    const notes = (await h.ctx.sql.query(`SELECT code, count(*)::int FROM in_app_notifications WHERE params->>'subscriptionId' = $1 GROUP BY 1`, [subscriptionId])).rows;
+    log(name, { steps, events, notes });
+  });
+});

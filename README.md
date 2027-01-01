@@ -1,9 +1,8 @@
 # Software License Management — Backend
 
-Foundation để triển khai User Story bằng NestJS 11, TypeScript và PostgreSQL/Prisma. Kho đối tượng S3-compatible do API
-mount cho tệp của hợp đồng (ADR-0014); worker không mount nó. Redis/BullMQ (`src/infrastructure/queue`) là **hạ tầng dự phòng,
-chưa có consumer**, Owner giữ lại cho tương lai (`OD-R5`, 30/10/2026): chưa process nào mount nó, và chỉ khi một module mount nó
-thì cấu hình Redis mới được kiểm (E2 = A, H6.4). Module mới đặt file theo [module structure](docs/rules/module-structure.md) và
+Backend dùng NestJS 11, TypeScript và PostgreSQL/Prisma, với 20 module trong `src/modules/`. API dùng kho đối tượng
+S3-compatible cho tệp nghiệp vụ, Redis cho mã xác nhận OTP và bộ đếm giới hạn tần suất. Worker mặc định dùng Redis/BullMQ
+cho hàng đợi gửi thư và bảo trì hằng đêm. Module mới đặt file theo [module structure](docs/rules/module-structure.md) và
 architecture gate, không copy layout của một module cụ thể.
 
 **Đã có trong code:** lệnh khởi tạo `pnpm ops:bootstrap`, đăng nhập/làm mới/đăng xuất, `/me`, tạo tài khoản từ
@@ -19,10 +18,11 @@ thuê bao, hợp đồng, phân bổ chi phí, bộ công cụ chuẩn, hiện t
 phần code đã giao lệch baseline Docs `72e1480` (`QĐ-82` → `QĐ-86`) — xem
 [ma trận tác động](docs/workspace/items/business-baseline-impact-2026-10-22/spec.md#ma-trận-tác-động-ae). Health là public.
 Không có tài khoản mặc định trong repository: tạo Super Admin bằng lệnh khởi tạo trên database mới; tài khoản demo
-dùng fixture seed v2 và mật khẩu do người vận hành cung cấp qua stdin.
+dùng fixture `shared-demo-v5` và mật khẩu do người vận hành cung cấp qua stdin.
 
 Có trong code không có nghĩa đã review hoặc nghiệm thu; một lát có thể mới phủ một phần Story. Trạng thái từng lát,
-revision/PR và kết quả kiểm chứng nằm ở [roadmap](docs/roadmap.md), bằng chứng ở
+revision/PR và kết quả kiểm chứng của các lát cũ nằm ở [roadmap](docs/roadmap.md). Các đợt hiện hành nằm ở
+[chỉ mục review](docs/reviews/README.md). Bằng chứng nền tảng ở
 [audit nền tảng](docs/reviews/foundation-oct/be-foundation-audit-2026-10-18/README.md) và
 [review G0/G1](docs/reviews/foundation-oct/g0-g1-remediation-2026-10-15/README.md). Danh sách operation HTTP: `openapi.json`. Trạng
 thái ADR: [chỉ mục tài liệu](docs/README.md).
@@ -38,34 +38,39 @@ Cài đặt hạ tầng, H7 và deploy: [runbook container](docs/guides/containe
 
 Xem [hướng dẫn chạy local với MinIO và dữ liệu demo](docs/guides/chay-local.md).
 
-Cần Node.js 22 hoặc 24, pnpm 11.1.3, Docker Compose.
+Cần Node.js từ 22 đến dưới 25, pnpm 11.1.3 và Docker Compose.
 
 1. Chạy `pnpm install --frozen-lockfile`.
-2. Kiểm tra port/credentials local. Mặc định development nằm ở
-   [env-schema.ts](src/infrastructure/config/env-schema.ts) và khớp [Compose](compose.yaml). Khi cần ghi đè, copy
+2. Kiểm tra cổng và thông tin kết nối local. Xem mặc định development trong
+   [env-schema.ts](src/infrastructure/config/env-schema.ts) và [Compose](compose.yaml). Copy
    [.env.example](.env.example) thành `.env` (không commit), chỉ bỏ comment dòng cần đổi (ví dụ `DATABASE_URL`, `PORT`,
-   `CORS_ORIGINS`). Đổi port PostgreSQL trong Compose thì cập nhật cả `DATABASE_URL`. **Development phải có secret riêng**
+   `CORS_ORIGINS`). Đổi cổng PostgreSQL bằng `POSTGRES_PORT` thì cập nhật `DATABASE_URL`. `REDIS_PORT` đặt cổng Redis trên host
+   và cổng API/worker local dùng để kết nối (mặc định `6379`). **Development phải có secret riêng**
    (E3 = C, H6.3): bảy biến đánh dấu `@required-outside-test` (`AUTH_ACCESS_TOKEN_SECRET`, `AUTH_THROTTLE_PEPPER`,
    `OUTBOX_PAYLOAD_KEY`, `OUTBOX_PAYLOAD_KEY_ID`, `LICENSE_KEY_VAULT_KEY`, `LICENSE_KEY_VAULT_KEY_ID`,
    `LICENSE_KEY_FINGERPRINT_PEPPER`) không có giá trị mặc định ngoài `NODE_ENV=test`; tạo bằng lệnh trong
    `.env.example` và đặt vào `.env` (mỗi máy tự sinh, không chép từ máy khác; kiểm theo **tên**, không in giá trị:
    `grep -cE '^(AUTH_ACCESS_TOKEN_SECRET|AUTH_THROTTLE_PEPPER|OUTBOX_PAYLOAD_KEY|OUTBOX_PAYLOAD_KEY_ID|LICENSE_KEY_VAULT_KEY|LICENSE_KEY_VAULT_KEY_ID|LICENSE_KEY_FINGERPRINT_PEPPER)=' .env`
-   phải ra `7`). Thiếu thì API, worker và `ops:recover` dừng với danh sách biến thiếu; `ops:inspect`, `ops:bootstrap` và
-   `ops:seed` chỉ cần cấu hình database nên vẫn chạy. Giá trị công
-   khai trong repository (fallback của test, mặc định development cũ) bị từ chối ở development và production. Copy
+   phải ra `7`). Thiếu thì API, worker và `ops:recover` dừng với danh sách biến thiếu.
+   CLI `ops:inspect`, `ops:bootstrap` và `ops:seed` kiểm cấu hình database.
+   `ops:seed plan/apply` còn cần API đang chạy. Khi seed dùng OTP qua Redis, CLI và API phải dùng cùng kho Redis.
+   Giá trị công khai trong repository (fallback của test, mặc định development cũ) bị từ chối ở development và production. Copy
    `.env.example` **chưa** đủ cho production: validator production còn từ chối thiếu biến `@production-required`. Biến đã bỏ (ví dụ `AUTH_COOKIE_SECURE`, bỏ khi refresh token chuyển sang body) bị bỏ
-   qua âm thầm — tự xóa khỏi tệp env của bạn; không có lệnh nào đọc hay sửa tệp env chứa secret.
-3. Chạy `docker compose up -d --wait` để khởi động PostgreSQL (đủ cho API và worker). Redis và MinIO chỉ chạy khi gọi
-   profile: `docker compose --profile queue --profile storage up -d --wait` — MinIO (`storage`) dùng khi chạy tệp hợp đồng ở local, Redis (`queue`) chỉ cho source hạ tầng chưa mount.
+   qua âm thầm. Có thể bỏ các biến cũ khỏi tệp env.
+3. Chạy `docker compose up -d --wait` để khởi động PostgreSQL và Redis. Khi cần thao tác với tệp, thêm profile MinIO:
+   `docker compose --profile storage up -d --wait`. Đặt `MINIO_ROOT_USER`/`MINIO_ROOT_PASSWORD` trùng với
+   `OBJECT_STORAGE_ACCESS_KEY_ID`/`OBJECT_STORAGE_SECRET_ACCESS_KEY` của API.
 4. Với **database mới**, chạy `pnpm db:migrate:deploy`, rồi `pnpm build` để sinh Prisma client và build CLI.
 5. Khởi tạo một lần bằng `pnpm ops:bootstrap --help`, điền tham số theo help và nhập mật khẩu ở terminal.
 6. Kiểm bằng `pnpm ops:inspect` (chỉ đọc; `--json` cho máy đọc): thoát 0 khi đã cài và nhất quán, 2 khi chưa cài hoặc
    dở dang, 1 khi lỗi. Chỉ in số liệu và email Super Admin đã che.
 7. Tùy chọn, dữ liệu demo: xem [seed](docs/guides/seed.md); `pnpm seed:local` đọc .env.seed.local, hỏi xóa/tiếp/thoát và tự dọn API/worker.
-8. Chạy `pnpm start:dev`; chạy worker ở terminal riêng nếu cần gửi thư mời.
+8. Chạy `pnpm start:dev`. Chạy `pnpm start:worker` ở terminal riêng để xử lý thư và các tác vụ nền của worker.
 
 CLI khởi tạo chỉ xác thực `NODE_ENV` và cấu hình database; không yêu cầu secret JWT, SMTP hoặc khóa outbox của
-API/worker. API/worker vẫn dùng validation đầy đủ; không cần Redis vì hàng đợi chưa mount, còn object storage chỉ API cần (HTTPS endpoint, bucket, khóa truy cập khi chạy production).
+API/worker. API và worker xác thực cấu hình Redis. Production bắt buộc `REDIS_HOST` và `REDIS_PASSWORD` cho kho OTP,
+kể cả khi worker dùng `BACKGROUND_JOBS_TRANSPORT=poll`. Kho đối tượng do API kết nối (HTTPS endpoint, bucket, khóa truy cập
+khi chạy production).
 Nếu mất phản hồi khi COMMIT, mã thoát lỗi không chứng minh chưa ghi gì: kiểm trạng thái cài đặt
 trước khi chạy lại; không tự retry thao tác ghi.
 
@@ -85,10 +90,13 @@ có migration/schema khác; tạo DB mới hoặc lập migration chuyển đổ
 | http://localhost:9001                     | MinIO console (chỉ với `--profile storage`); bucket theo OBJECT_STORAGE_BUCKET |
 | http://localhost:8025                     | Mailpit UI (chỉ local với `--profile mail`; SMTP `localhost:1025`)             |
 
-Worker: `pnpm start:worker` chạy `EmailDispatchLoop`, thăm dò outbox PostgreSQL và gửi thư qua SMTP.
-Gửi thư không dùng BullMQ/Redis; worker không mount queue, chưa có queue/processor nào được đăng ký.
+Worker: `pnpm start:worker` mặc định chuyển ID outbox PostgreSQL sang hàng đợi `email-delivery`, gửi thư qua SMTP hoặc
+Resend và chạy bảo trì qua `nightly-maintenance`. Với `BACKGROUND_JOBS_TRANSPORT=poll`, `EmailDispatchLoop` thăm dò outbox
+PostgreSQL và worker dùng timer cho bảo trì.
 Compose có Mailpit cục bộ (`docker compose --profile mail up -d`, SMTP `localhost:1025`, UI `http://localhost:8025`) — chỉ dùng local, không dùng trên VPS.
-Cấu hình `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` và `MAIL_ALLOWED_RECIPIENTS` (bắt buộc khi production, SMTP ngoài máy cục bộ, hoặc có `SMTP_USER`/`SMTP_PASSWORD`) trong `env-schema.ts`.
+Cấu hình `MAIL_PROVIDER` trong `env-schema.ts`. SMTP dùng `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`. Resend dùng `RESEND_API_KEY`
+và `SMTP_FROM`. Production dùng SMTP cần `SMTP_TLS=true`. Có thể giới hạn người nhận bằng
+`MAIL_ALLOWED_RECIPIENTS` hoặc `MAIL_ALLOWED_RECIPIENT_DOMAINS`.
 `SMTP_TLS` chỉ điều khiển `requireTLS` (`true` = bắt buộc STARTTLS); TLS ngay khi kết nối chỉ do
 `SMTP_PORT=465` quyết định. Với `SMTP_TLS=false`, Nodemailer vẫn có thể nâng lên STARTTLS nếu máy chủ
 quảng bá hỗ trợ, và chứng chỉ không tin cậy sẽ làm gửi thất bại. Không dùng cấu hình này để suy ra
@@ -125,4 +133,4 @@ Xem [container guide](docs/guides/containers.md).
 
 `package.json` sở hữu lệnh chạy. `openapi.json` sinh bằng `pnpm openapi:export`.
 
-Demo reset and seed: [local/VPS guide](docs/guides/seed.md). VPS reset is Owner-only, requires explicit opt-in, exact database confirmation and a verified dump; CI/CD never seeds or resets. Real resets and full review verification are pending Owner.
+Demo reset and seed: [local/VPS guide](docs/guides/seed.md). VPS reset is Owner-only, requires explicit opt-in, exact database confirmation and a verified dump; CI/CD deploys the VPS without seeding or resetting it. See the guide for recorded local evidence and the current reset hold.

@@ -1,0 +1,23 @@
+export {};
+const {kit}=require('./kit');const N=kit(process.env.W??'D:/FPT/FALL2026/worktrees/rv-ai/src/modules/ai-assist/');
+const L=11800;const rep=(s:string,n:number)=>s.repeat(Math.max(1,Math.floor(n/s.length)));
+// hoa don nho 1 dong hang, va hoa don DAY (10 dong hang, 3 dong thue = 26 o tien)
+const small={tail:'\nSeat 2 (30.00) (60.00)\nSubtotal (60.00)\nTax (6.00)\nTotal (66.00)',o:{cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Seat','2','30.00','60.00']]}};
+const names='Alpha Beta Gamma Delta Epsilon Zeta Eta Theta Iota Kappa'.split(' ');
+const big={tail:'\n'+names.map(d=>`${d} 2 (30.00) (60.00)`).join('\n')+'\nSub (600.00)\nVAT A (20.00)\nVAT B (20.00)\nVAT C (20.00)\nTax (60.00)\nTotal (660.00)',o:{cur:'USD',sub:'600.00',tax:'60.00',tot:'660.00',tl:[['VAT A','3','20.00'],['VAT B','3','20.00'],['VAT C','3','20.00']],lines:names.map(d=>[d,'2','30.00','60.00'])}};
+const bigP={tail:big.tail.replace(/[()]/g,''),o:big.o};
+const C:Record<string,string>={
+'doi chung':'x','1 so 11.000 chu so':'7'.repeat(L),'chu so + (60.00) CUNG DONG':'7'.repeat(10500)+' (30.00) (60.00) (600.00) (660.00) (20.00)','(60.00) truoc, chu so sau cung dong':'(30.00) (60.00) (600.00) (660.00) (20.00) '+'7'.repeat(10500),
+'"60.00 " lap':rep('60.00 ',L),'"(60.00) " lap':rep('(60.00) ',L),'"(60.00" lap':rep('(60.00 ',L),'"-60.00 " lap':rep('-60.00 ',L),'"60.00 (30.00) 660.00 " lap':rep('60.00 (30.00) 660.00 ',L),
+'moi dong "(60.00)" lap':rep('(60.00)\n',L),'moi dong "a (60.00)"':rep('a (60.00)\n',L),'dong khac nhau (60.00)':Array.from({length:900},(_,i)=>`k${i} (60.00)`).join('\n').slice(0,L),
+'"1.1.1" lap':rep('1.',L),'"1,1" lap':rep('1,',L),'"1 " lap':rep('1 ',L),'"111 " lap':rep('111 ',L),'"1%" lap':rep('1% ',L),'so + trang dai lap':rep('1'+' '.repeat(120),L),'"1.5" + trang':rep('1.5'+' '.repeat(3000)+'x',L),
+'ngay lap':rep('ngày ',L),'ngay + trang':rep('ngày'+' '.repeat(2900),L),'ngay 10 lap':rep('ngày 10 tháng ',L),'ngay 10 thang 11 lap':rep('ngày 10 tháng 11 ',L),
+'( x L':'('.repeat(L),'(( 60.00':'('.repeat(5900)+rep(' 60.00',5900),'[ x':'['.repeat(5900)+rep(' 60.00',5900),'(a..a) dai':'('+'a'.repeat(L)+')','(a lap':rep('(a',L),') lap':')'.repeat(L),
+'$ lap':rep('$',L),'$ 60.00 lap':rep('$ 60.00 ',L),'US$ lap':rep('US$',L),'AAA lap':rep('AAA ',L),'usd lap':rep('usd ',L),'-usd usd lap':rep('-usd usd 60.00 ',L),'trang + 60.00':' '.repeat(5900)+'x'+rep(' 60.00',5900),'NBSP':'\u00a0'.repeat(5900)+'x'+rep(' 60.00',5900),'ZWSP':'\u200b'.repeat(5900)+'x'+rep(' 60.00',5900),
+'- lap':'-'.repeat(5900)+rep(' 60.00',5900),'"- - "':rep('- ',5900)+rep('60.00 ',5900),'"--" lap':rep('-- ',L),'| - | lap':rep('| - ',L),'"|" + trang':rep('|'+' '.repeat(900),L),'| trang -':'|'+' '.repeat(L-20)+'x-|',
+'CR lap':rep('60.00 CR ',L),'CR LF lap':rep('\r\n',L),'CR (r) don':rep('\r',L),'LF lap':rep('\n',L),'chu dai':'a'.repeat(L),'mo ta lap':rep('Alpha 2 60.00 30.00 ',L),'mo ta (..) lap':rep('Alpha (60.00) ',L),
+'so tang dan':Array.from({length:2300},(_,i)=>1000+i*3).join('\n').slice(0,L),'so sat nhau':Array.from({length:1690},(_,i)=>`${600000+i}`).join(' ').slice(0,L),'ty le gan':Array.from({length:840},(_,i)=>`${600000+i} ${660500+i}`).join(' ').slice(0,L),
+'ngoac vuong chu':rep('[a',5900)+rep(' 60.00]',5900),'surrogate':rep('😀',5900)+rep(' 60.00',5900),'dau ket hop':'a'+'\u0301'.repeat(L),'ﷺ no NFKC':rep('ﷺ ',2000)+rep(' 60.00',4000),'\ufdfa day':'\ufdfa'.repeat(L),
+};
+for(const [nm,B] of Object.entries({nho:small,DAY:big,'DAY duong':bigP}))for(const loc of ['en'])for(const k in C){if(process.env.ONLY&&!k.includes(process.env.ONLY))continue;const s=(C[k].slice(0,12000-B.tail.length)+B.tail);const t=performance.now();const r=N.run(s,B.o,loc);const ms=performance.now()-t;if(ms>Number(process.env.MIN??150))console.log(`${ms>1000?'!!! ':''}${ms.toFixed(0)}ms\t${nm}\t${k}\t(${s.length})\ttot ${r.m.fields.total.value} conf=${!!r.m.signConflict}`);}
+console.log('so mau',Object.keys(C).length);

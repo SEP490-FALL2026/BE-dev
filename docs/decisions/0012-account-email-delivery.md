@@ -1,6 +1,9 @@
 # ADR-0012: Account lifecycle email delivery (outbox, SMTP library, dispatcher)
 
-Status: **Proposed** (12/10/2026). Implemented in slice 1b on 13/10/2026 (unreviewed). The project owner chose the dispatcher
+Status: **Accepted**, by the Owner on 31/12/2026 (`D31-47`), except the part ADR-0020 replaces. This accepts the design that
+runs in the code; it does not replace a review.
+
+History: proposed 12/10/2026. Implemented in slice 1b on 13/10/2026 (unreviewed). The project owner chose the dispatcher
 approach on 12/10/2026 in a design session; the library choice and remaining design still need
 the BE developer's review. Slice 1b has since merged through PR #4 (`64073c4`), with that review
 gate still open. An AI assistant did the

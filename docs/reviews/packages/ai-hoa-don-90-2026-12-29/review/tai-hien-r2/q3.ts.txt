@@ -1,0 +1,33 @@
+export {};
+const {kit}=require('./kit');const BAN=process.env.BAN;const W=BAN==='cu'?'D:/FPT/FALL2026/.dev/docs/review-d6-sua-r2-2026-12-31/ai/old/src/modules/ai-assist/':'D:/FPT/FALL2026/.dev/docs/review-d6-sua-r2-2026-12-31/ai/'+(BAN??'new')+'/src/modules/ai-assist/';const N=kit(W);
+const tail='\nSeat 2 (30.00) (60.00)\nSubtotal (60.00)\nTax (6.00)\nTotal (66.00)';const o={cur:'USD',sub:'60.00',tax:'6.00',tot:'66.00',lines:[['Seat','2','30.00','60.00']]};
+const rep=(s:string,n:number)=>s.repeat(Math.floor(n/s.length));const L=11800;
+const C:any={
+'doi chung':'x',
+'11.800 khoang trang giua dong roi x':'a'+' '.repeat(L-10)+'x',
+'5.900 trang + x + " 60.00" lap':'a'+' '.repeat(L/2)+'x'+rep(' 60.00',L/2),
+'9.000 trang + x + " 60.00" lap':'a'+' '.repeat(9000)+'x'+rep(' 60.00',2700),
+'5.900 NBSP + x + " 60.00" lap':'a'+'\u00a0'.repeat(L/2)+'x'+rep(' 60.00',L/2),
+'5.900 tab + x + " 60.00" lap':'a'+'\t'.repeat(L/2)+'x'+rep(' 60.00',L/2),
+'" 60.00" lap mot dong':rep(' 60.00',L),
+'"60.00\\n" lap':rep('60.00\n',L),
+'"(60.00) " lap':rep('(60.00) ',L),
+'"(" lap roi 60.00':'('.repeat(L-10)+'60.00',
+'"(" x5900 + " 60.00" lap':'('.repeat(L/2)+rep(' 60.00',L/2),
+'"[" x5900 + " 60.00" lap':'['.repeat(L/2)+rep(' 60.00',L/2),
+'"(a" x + " 60.00"':rep('(a',L/2)+rep(' 60.00',L/2),
+'"-" x5900 + " 60.00"':'-'.repeat(L/2)+rep(' 60.00',L/2),
+'"- " x + " 60.00"':rep('- ',L/2)+rep(' 60.00',L/2),
+'"$ " x + " 60.00"':rep('$ ',L/2)+rep(' 60.00',L/2),
+'chu so dai 11.800':'1'.repeat(L),
+'chu so dai 5.900 + 60.00 lap':'1'.repeat(L/2)+rep(' 60.00',L/2),
+'"1," lap':rep('1,',L),'"1.111" lap':'1'+rep('.111',L-2),
+'"1 " lap':rep('1 ',L),'"111 " lap':rep('111 ',L),
+'"12-12-" lap (DATE)':rep('12-12-',L),'"|" lap':'|'.repeat(L),'"| -" lap':rep('| -',L),'"| " + trang':'|'+' '.repeat(L-5)+'x',
+'so tang dan de twin':Array.from({length:2300},(_,i)=>1000+i*3).join('\n'),
+'so sat nhau de twin':Array.from({length:1900},(_,i)=>`${100000+i}`).join(' '),
+'so sat nhau 60000..':Array.from({length:980},(_,i)=>`${600000+i} ${659500+i}`).join(' ').slice(0,L),
+'% + trang':rep('1'+' '.repeat(58)+'x',L),
+};
+const only=process.env.ONLY;
+for(const k in C){if(only&&!k.includes(only))continue;if(process.env.BO&&new RegExp(process.env.BO).test(k))continue;const s=(C[k]+tail).slice(0,12000);const t=performance.now();const r=N.run(s,o,'en');const ms=performance.now()-t;console.log(`${ms>1000?'!!! ':''}${ms.toFixed(0)}ms\t${k}\t(${s.length})\ttot ${r.m.fields.total.value} conf=${!!r.m.signConflict}`);}
