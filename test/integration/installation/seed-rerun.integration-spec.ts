@@ -26,7 +26,7 @@ import { BlockAnnouncementService } from '../../../src/modules/personnel/departu
 import { SeedStorage } from '../../support/flows/seed-storage';
 import { createHttpTestApp, HttpTestApp, SEED_PASSWORD } from '../../support/http-test-app';
 import { PgRelay } from '../../support/pg-relay';
-import { historicalSpendOf } from '../../support/seed-historical-spend';
+import { currentYearSpendSummary, historicalSpendOf } from '../../support/seed-historical-spend';
 import {
   queryVd2NextYear,
   queryVd45InvoicePdfs,
@@ -54,7 +54,7 @@ const EXPECTED_COUNTS = {
   superAdminPlacements: 0,
   // E7 adds NV-ITOH, NV-HCN1 and NV-HCN2.
   employees: 29,
-  // D-v6-2 adds HR Portal (K5). L #92 adds one ChatGPT Premium reference plan.
+  // D-v6-2 adds HR Portal (K5); L #92 adds ChatGPT Premium reference plan.
   catalog: { applications: 10, plans: 18, subscriptions: 9, lots: 4 },
   r52InAnAcceptedState: 1,
   singleRequests: {
@@ -65,7 +65,6 @@ const EXPECTED_COUNTS = {
     AWAITING_SPEND_DECISION: 4,
     AWAITING_EXECUTION: 5,
     EXECUTING: 2,
-    // E7 adds the Google Workspace grants R58 and R59.
     COMPLETED: 15,
     REJECTED: 2,
     WITHDRAWN: 2,
@@ -78,7 +77,6 @@ const EXPECTED_COUNTS = {
   spendQueue: { NONE: 3, USES_RESERVE: 2, BLOCKED: 4 },
   blockedByTheReserveCap: 2,
   stockIdleTasks: { OPEN: 2, DONE: 2 },
-  // Both approvals of R58 confirm the existing Microsoft 365 right.
   overrides: 15,
   revocationsOfTheLeaver: 3,
   retiredApplications: 1,
@@ -87,17 +85,11 @@ const EXPECTED_COUNTS = {
   devices: 14,
   officeActivations: 4,
   budgetVersionsOfTheYear: { APPROVED: 5 },
-  // Y+1 has 5 versions, and the ITO proposal is reviewed alongside ENG and DES.
   nextYearBudget: { versions: 5, proposals: { REVIEWED: 3, SUBMITTED: 1 } },
-  // D-v6-6: +1 RECORDED, +1 REJECTED notice for >= 2 each state.
   personnelNotices: { PENDING_VERIFICATION: 2, RECORDED: 2, REJECTED: 2 },
-  // D-v6-7 + R2: +1 PENDING (Miro), +1 ACCEPTED (HR Portal) NEW_APPLICATION proposals.
   softwareProposals: { PENDING: 3, ACCEPTED: 3, REJECTED: 2 },
-  // D-v6-8: +1 WAITING_PROVIDER SaaS issue (S10) for >= 2 each state.
   saasIssues: { NEW: 2, IN_PROGRESS: 2, WAITING_PROVIDER: 2, RESOLVED: 2, DUPLICATE: 2 },
-  // D-v6-9: +1 COMPLETED return (T04) for >= 2 each state.
   returns: { AWAITING_REVOCATION: 2, COMPLETED: 2 },
-  // D-v6-10: 2 subscription renewals (GitHub, Canva) replacing Zoom.
   renewals: { OUTCOME_RECORDED: 2 },
   devicesByState: {
     ACTIVE: 6,
@@ -617,6 +609,17 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
     it('L #98 records the historical seat charges and paid invoices', async () => {
       const { actual, expected } = await historicalSpendOf(ctx, year);
       expect(actual).toEqual(expected);
+    });
+
+    it('VD-7A3: checks current-year actual spend (0 in January; >= 2 non-zero departments in last closed month from February)', async () => {
+      const spend = await currentYearSpendSummary(ctx, year);
+      if (spend.closedMonth < 1) {
+        expect(spend.totalSpent).toBe(0);
+      } else {
+        const { actual, expected } = await historicalSpendOf(ctx, year);
+        expect(actual).toEqual(expected);
+        expect(spend.lastClosedNonZeroDepartments).toBeGreaterThanOrEqual(2);
+      }
     });
 
     it('VD-7A8 / VD-12: keeps realistic annual ceilings (<= 1.2x allocated + sharedPoolReserve) and expected D0 shared pool ratio', async () => {

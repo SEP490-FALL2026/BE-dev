@@ -2,7 +2,7 @@
 
 Một lệnh Nest `seed` dùng [fixture shared-demo-v5](../../src/cli/seed/fixture/shared-demo-v5/README.md). Nó có thể bootstrap tổ chức demo rồi ghi dữ liệu qua HTTP API bằng đúng vai. Reset chỉ nằm ở hai wrapper; không có endpoint seed và CI/CD không tự seed.
 
-**Tạm dừng reset từ 01/01/2027.** Chờ Đợt 7 cập nhật seed trước khi chạy lại `pnpm seed:reset`.
+**Nạp trong ngày demo.** Màn số liệu dùng của bộ thu thập (collector) chỉ báo đủ (`HAS_DATA`) khi mọi ngày trong khoảng 30 ngày mặc định đều có số liệu; vì vậy hãy **nạp trong ngày demo** (hoặc chọn khoảng kết thúc ở ngày nạp). Mốc kiểm trên ba ngày tháng 1 (`2027-01-02`, `2027-01-08`, `2027-01-31`) do job `seed-dates` trong `nightly.yml` xác minh.
 
 Các lệnh cũ `dev-seed`, `demo-dataset` và alias đã bỏ theo OD-S3. Cài đặt thật cho khách hàng vẫn dùng [bootstrap](bootstrap-installation.md).
 

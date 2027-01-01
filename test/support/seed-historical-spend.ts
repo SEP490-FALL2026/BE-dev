@@ -1,7 +1,7 @@
 import { businessDateAt } from '../../src/core/business-date';
 import { addMonths } from '../../src/cli/seed/demo-dates';
 import { SHARED_DEMO_V5 } from '../../src/cli/seed/fixture/shared-demo-v5';
-import { expectedOf } from '../../src/cli/seed/steps/budget-targets';
+import { expectedOf, lastClosedMonth } from '../../src/cli/seed/steps/budget-targets';
 import { purchasedQuantityOf, subscriptionStartDate } from '../../src/cli/seed/steps/catalog.steps';
 import type { HttpTestApp } from './http-test-app';
 
@@ -61,4 +61,30 @@ export async function historicalSpendOf(ctx: HttpTestApp, year: number) {
     actual: { charges: rows, invoices: invoices.actual },
     expected: { charges: expectedCharges, invoices: invoices.expected },
   };
+}
+
+/** Current-year seat-month spend summary for VD-7A3 (handles both January zero-closed and Feb+ closed months). */
+export async function currentYearSpendSummary(ctx: HttpTestApp, year: number) {
+  const today = businessDateAt(new Date(), 'Asia/Ho_Chi_Minh');
+  const closedMonth = lastClosedMonth(today);
+  const { rows: totalRows } = await ctx.sql.query<{ total: string }>(
+    `SELECT COALESCE(SUM(amount_minor), 0)::text AS total
+       FROM seat_month_charges
+      WHERE month >= $1::date AND month < $2::date`,
+    [`${year}-01-01`, `${year + 1}-01-01`],
+  );
+  const lastClosed =
+    closedMonth >= 1
+      ? Number(
+          (
+            await ctx.sql.query<{ n: string }>(
+              `SELECT count(DISTINCT department_id) AS n
+                 FROM seat_month_charges
+                WHERE month = $1::date AND amount_minor > 0`,
+              [`${year}-${String(closedMonth).padStart(2, '0')}-01`],
+            )
+          ).rows[0].n,
+        )
+      : 0;
+  return { closedMonth, totalSpent: Number(totalRows[0].total), lastClosedNonZeroDepartments: lastClosed };
 }

@@ -1,4 +1,4 @@
-// Upgrade suites permanently replay the 2026 release history. The seed suites are temporary until Wave 7 fixes the seed.
+// Upgrade suites permanently replay the 2026 release history on the 2026-12-26 runner clock. Seed suites run on the real clock.
 const parallel = [
   'budgets/budget-lifecycle-upgrade',
   'catalog/contract-fields-migration',
@@ -10,12 +10,8 @@ const parallel = [
   'requests/one-step-routing-migration',
   'requests/term-until-year-end-migration',
   'requests/year-start-commitments-migration',
-  'installation/seed',
-  'installation/seed-bootstrap',
-  'installation/seed-rerun',
-  'installation/seed-emergency-seat',
 ].map((suite) => `test/integration/${suite}.integration-spec.ts`);
 
-const serial = ['test/integration/_serial/seed-check-runtime.integration-spec.ts'];
+const serial = [];
 
 module.exports = { parallel, serial };
