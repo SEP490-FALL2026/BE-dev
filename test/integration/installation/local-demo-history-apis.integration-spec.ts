@@ -150,6 +150,7 @@ describe('Task 8 local-demo history APIs & product API guards (VD-7H4, VD-7H11)'
 
     demoAccounts = demo.get(DemoAccountsApi);
     const facts = await demoAccounts.inspect();
+    if (!facts) throw new Error('Installation facts missing');
     organizationId = facts.organizationId;
 
     const saToken = await login(INSTALLATION.loginEmail, SEED_PASSWORD);

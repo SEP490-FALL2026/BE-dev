@@ -217,7 +217,7 @@ describe('Task 8 local-demo history APIs (unit)', () => {
 
   describe('LocalDemoConfirmationChallengeApi.issueQuietly & LocalDemoSigningChallengeApi.bindingOf', () => {
     it('issues 25 subject-scoped quiet signing codes with valid pepper hashes and rejects missing pepper', async () => {
-      const store = new MemoryConfirmationCodeStore();
+      const store = new MemoryConfirmationCodeStore('test');
       const signing = new LocalDemoSigningChallengeApi(store);
       const missingPepperApi = new LocalDemoConfirmationChallengeApi(store, new ConfigService({}));
       await expect(

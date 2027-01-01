@@ -123,7 +123,7 @@ function seatYearSpend(
 ): { department: string; amount: bigint } | null {
   const holder = ctx.fixture.people.find((person) => person.code === seat.holder);
   const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === seat.subscription);
-  if (!holder || !sub) return null;
+  if (!holder?.department || !sub) return null;
   const planKey = subscriptionPrimaryPlan(sub);
   if (plans.get(planKey)?.provisioningType !== 'K2') return null;
 

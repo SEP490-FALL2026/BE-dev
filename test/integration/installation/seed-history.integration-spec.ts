@@ -28,7 +28,7 @@ import { queryVd12Ceilings, queryVd16DemoMapMismatches } from '../../support/see
 const PEPPER = 'seed-history-throttle-pepper-0123';
 const FINANCE_TEST_MAILBOX = 'finance-history-vd7h11@saoviet-test.example';
 
-describe('demo seed with two-year history (A3, Task 9, VD-7H1..VD-7H11)', () => {
+describe('demo seed with two-year history (A3, A15, Task 9-10, VD-7H1..VD-7H12)', () => {
   const secrets = { superAdminPassword: SEED_PASSWORD, demoAccountPassword: 'a demo password for the tests' };
   const seedStorage = new SeedStorage();
   const fixtureWithHistory = withHistory(SHARED_DEMO_V5);
@@ -420,5 +420,105 @@ describe('demo seed with two-year history (A3, Task 9, VD-7H1..VD-7H11)', () => 
     }
     const blocked = await apiJson(finToken, 'POST', `/purchase-invoices/${waitingInvs[3].id}/confirmation-challenges`);
     expect(blocked.status).toBe(429);
+  });
+
+  it('VD-7H12: closes Q3/2026 review, ENG head explains YELLOW line, and Finance signs period on 2027-01-08', async () => {
+    if (today !== '2027-01-08') return;
+
+    const finToken = await login(FINANCE_TEST_MAILBOX);
+    const created = await apiJson<{ data: { id: string; state: string } }>(finToken, 'POST', '/budget-review-periods', {
+      year: 2026,
+      month: 9,
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data.state).toBe('AWAITING_EXPLANATIONS');
+    const periodId = created.body.data.id;
+
+    interface ReviewLine {
+      costCenter: { id: string; code: string; name: string } | null;
+      light: string;
+      spent: { amount: string; currency: string };
+      spentAfterMonth: { amount: string; currency: string };
+      explanationStatus: string;
+    }
+    const detail = await apiJson<{ data: { period: { state: string }; items: ReviewLine[] } }>(
+      finToken,
+      'GET',
+      `/budget-review-periods/${periodId}?pageSize=50`,
+    );
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.items).toHaveLength(5);
+
+    const engLine = detail.body.data.items.find((item) => item.costCenter?.code === 'CC-ENG');
+    expect(engLine).toBeDefined();
+    expect(engLine!.light).toBe('YELLOW');
+    expect(engLine!.spent.amount).toBe('18532355');
+    expect(engLine!.spentAfterMonth.amount).toBe('6471000');
+    expect(engLine!.explanationStatus).toBe('PENDING');
+
+    const { rows: engJanSep } = await ctx.sql.query<{ total: string }>(
+      `SELECT COALESCE(SUM(smc.amount_minor), 0)::text AS total
+         FROM seat_month_charges smc
+         JOIN departments d ON d.id = smc.department_id
+        WHERE d.code = 'ENG'
+          AND extract(year FROM smc.month)::int = 2026
+          AND extract(month FROM smc.month)::int BETWEEN 1 AND 9`,
+    );
+    expect(engLine!.spent.amount).toBe(engJanSep[0].total);
+
+    const otherLines = detail.body.data.items.filter((item) => item.costCenter?.code !== 'CC-ENG');
+    expect(otherLines).toHaveLength(4);
+    for (const line of otherLines) {
+      expect(line.light).toBe('GREEN');
+      expect(line.explanationStatus).toBe('NOT_REQUIRED');
+    }
+
+    const engHead = fixtureWithHistory.people.find((p) => p.code === 'NV-ENGH');
+    expect(engHead).toBeDefined();
+    const engHeadToken = await login(`${engHead!.email}@${fixtureWithHistory.emailDomain}`);
+    const explained = await apiJson<{ data: { explanationStatus: string } }>(
+      engHeadToken,
+      'PUT',
+      `/budget-review-periods/${periodId}/lines/${engLine!.costCenter!.id}/explanation`,
+      {
+        cause: 'Phòng Kỹ thuật tăng thêm ghế GitHub và Jira trong quý 3 cho nhân sự mới.',
+        persistence: 'ONGOING',
+        action: 'Rà soát ghế trống và tối ưu gói trong kỳ rà soát tiếp theo.',
+        knownNeedsToYearEnd: { amount: { amount: '0' }, note: 'Chưa phát sinh nhu cầu mua thêm đến cuối năm.' },
+      },
+    );
+    expect(explained.status).toBe(200);
+    expect(explained.body.data.explanationStatus).toBe('EXPLAINED');
+
+    const challenge = await apiJson<{ data: { challengeId: string; statement: { version: string } } }>(
+      finToken,
+      'POST',
+      `/budget-review-periods/${periodId}/confirmation-challenges`,
+    );
+    expect(challenge.status).toBe(201);
+    const code = await demo.get(DemoAccountsApi).readConfirmationCode(challenge.body.data.challengeId);
+
+    const signed = await apiJson<{ data: { state: string } }>(
+      finToken,
+      'POST',
+      `/budget-review-periods/${periodId}/signature`,
+      {
+        challengeId: challenge.body.data.challengeId,
+        code,
+        statementVersion: challenge.body.data.statement.version,
+        statementAccepted: true,
+      },
+    );
+    expect(signed.status).toBe(200);
+    expect(signed.body.data.state).toBe('SIGNED');
+
+    const afterSign = await apiJson<{ data: { period: { state: string }; items: ReviewLine[] } }>(
+      finToken,
+      'GET',
+      `/budget-review-periods/${periodId}?pageSize=50`,
+    );
+    expect(afterSign.status).toBe(200);
+    expect(afterSign.body.data.period.state).toBe('SIGNED');
+    expect(afterSign.body.data.items.find((i) => i.costCenter?.code === 'CC-ENG')?.explanationStatus).toBe('EXPLAINED');
   });
 });
