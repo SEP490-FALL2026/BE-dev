@@ -153,6 +153,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       args: args(mode),
       secrets,
       accounts: demo.get(DemoAccountsApi),
+      history: false,
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
       invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
       allowlistSeed: demo.get(LocalDemoAllowlistApi),

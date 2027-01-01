@@ -64,6 +64,7 @@ describe('VD-26: emergency accounts in the demo seed and its rerun', () => {
         allowBootstrap: false,
         secretsStdin: true,
       },
+      history: false,
       secrets: { superAdminPassword: SEED_PASSWORD, demoAccountPassword: demoPassword },
       accounts: demo.get(DemoAccountsApi),
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),

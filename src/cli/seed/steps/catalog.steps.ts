@@ -2,6 +2,7 @@ import { dayOffset } from '../demo-dates';
 import { as, listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoApplication, DemoPlan, DemoSubscription } from '../fixture/demo-fixture.types';
+import { seatHistoryOf } from './seat-history.policy';
 import {
   annualDates,
   baselineSeatsOf,
@@ -298,18 +299,23 @@ export function subscriptionTerms(
   subscription: DemoSubscription,
   planId = ctx.ids.plans.get(subscriptionPrimaryPlan(subscription)) ?? '',
 ): Record<string, unknown> {
+  const hasPastHistory = Boolean(subscription.history && subscription.history !== 'SEED_MONTH');
   const lines = subscription.lines
     ? subscription.lines.map((line, index) => ({
         planId: ctx.ids.plans.get(line.plan) ?? '',
         monthlyUnitPrice: line.monthlyUnitPrice,
-        quantity: lineQuantityOf(ctx, subscription.key, line, index),
+        quantity: hasPastHistory
+          ? seatHistoryOf(ctx, subscription.key, line.plan).opening
+          : lineQuantityOf(ctx, subscription.key, line, index),
         ...(line.minimumSeats !== undefined ? { minimumSeats: line.minimumSeats } : {}),
       }))
     : [
         {
           planId,
           monthlyUnitPrice: termOrPerpetualPriceFields(subscription).monthlyUnitPrice,
-          quantity: purchasedQuantityOf(ctx, subscription),
+          quantity: hasPastHistory
+            ? seatHistoryOf(ctx, subscription.key, subscriptionPrimaryPlan(subscription)).opening
+            : purchasedQuantityOf(ctx, subscription),
           ...(subscription.minimumSeats !== undefined ? { minimumSeats: subscription.minimumSeats } : {}),
         },
       ];

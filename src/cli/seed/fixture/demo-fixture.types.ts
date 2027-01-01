@@ -167,6 +167,8 @@ export interface DemoSubscription {
   freeAfterBaseline: number;
   /** Seats bought when no baseline file gives the number (K1, K4, K5). */
   quantity?: number;
+  /** Optional two-year historical start metadata added by `withHistory` (SPEC A3). */
+  history?: { yearsAgo: 1 | 2; month: number } | 'SEED_MONTH';
 }
 
 /** A lot of licenses of a K4 plan: a purchase made once, on a day in the past, with the price of one license. A plan has one lot or more (a second purchase at another price). */

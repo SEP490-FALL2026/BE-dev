@@ -50,6 +50,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       args: args(mode, options.args),
       secrets,
       accounts: demo.get(DemoAccountsApi),
+      history: false,
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
       invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
       allowlistSeed: demo.get(LocalDemoAllowlistApi),
@@ -139,6 +140,7 @@ describe('ops:seed (integration, real API and PostgreSQL)', () => {
       args: args('apply'),
       secrets: { ...secrets, superAdminPassword: 'not the super admin password' },
       accounts: demo.get(DemoAccountsApi),
+      history: false,
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
     });
     expect(refusalOf(wrongPassword)).toContain('refused the Super Admin password');

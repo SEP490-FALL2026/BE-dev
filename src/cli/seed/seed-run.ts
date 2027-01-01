@@ -3,6 +3,7 @@ import type {
   LocalDemoStockIdleTaskApi,
 } from '../../modules/budgets/public/local-demo-stock-idle-task.api';
 import { INSTALLATION } from './fixture/shared-demo-v5/installation';
+import { withHistory } from './fixture/shared-demo-v5/history';
 import { seedSecretsProblem } from './seed-secrets';
 import type { FinanceApi } from '../../modules/finance/public/finance.api';
 import type { LocalDemoConfirmationChallengeApi } from '../../modules/identity-access/public/local-demo-confirmation-challenge.api';
@@ -35,6 +36,8 @@ export interface DemoRunInput {
   args: SeedCommandArguments;
   secrets: DemoSecrets;
   accounts: DemoAccountsApi;
+  /** Whether to attach two-year historical data (`withHistory`, SPEC A3); `ops:seed` sends `true`, stage-1 suites send `false`. */
+  history: boolean;
   finance?: FinanceApi;
   /** Opens the stock idle tasks of the dataset; absent in a run that has no such writer. */
   stockTasks?: LocalDemoStockIdleTaskApi;
@@ -60,10 +63,17 @@ const API_PREFIX = '/api/v1';
  * the calendar (`seed-calendar.ts`) and, for `apply`, holds the apply lock of the fixture on this database, so a
  * second `apply` at the same time is refused. Any doubt is a refusal, with no record of the dataset written.
  */
+function fixtureOf(id: string, history: boolean): DemoFixture | undefined {
+  const base = DEMO_FIXTURES[id];
+  return base && history ? withHistory(base) : base;
+}
+
 export async function runSeed(input: DemoRunInput): Promise<DemoRunOutcome> {
   const { args } = input;
-  const fixture = DEMO_FIXTURES[args.fixture];
-  if (!fixture) return { refused: `Unknown fixture ${args.fixture}; known: ${Object.keys(DEMO_FIXTURES).join(', ')}.` };
+  const fixture = fixtureOf(args.fixture, input.history);
+  if (!fixture) {
+    return { refused: `Unknown fixture ${args.fixture}; known: ${Object.keys(DEMO_FIXTURES).join(', ')}.` };
+  }
   const secretProblem = seedSecretsProblem(input.secrets, args.superAdminEmail);
   if (secretProblem) return { refused: `SECRETS ${secretProblem}` };
   if (args.mode === 'check') return { refused: 'check uses the inspection graph.' };

@@ -638,6 +638,12 @@ function candidateRooms(checks: readonly Check[]): number[] {
 const RESERVE_PERCENTS: readonly number[] = [
   ...[10, 8, 12, 6, 15, 5, 20, 4, 25, 3, 30, 40, 50, 60],
   ...Array.from({ length: 53 }, (_, index) => 2 + index * 0.25),
+  1.75,
+  1.5,
+  1.25,
+  1,
+  0.75,
+  0.5,
 ];
 
 /**

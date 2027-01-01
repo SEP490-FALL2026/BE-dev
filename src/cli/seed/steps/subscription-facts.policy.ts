@@ -72,18 +72,26 @@ function endFloorOf(ctx: DatedContext): string {
   return later > fixed ? later : fixed;
 }
 
+function monthlyStartDate(ctx: DatedContext, year: number, subscription: DemoSubscription): string {
+  if (subscription.history === 'SEED_MONTH') return `${ctx.today.slice(0, 7)}-01`;
+  if (subscription.history) {
+    const startYear = year - subscription.history.yearsAgo;
+    return `${startYear}-${String(subscription.history.month).padStart(2, '0')}-01`;
+  }
+  // Keep enough paid history for the prior-month stock review and the 90-day usage cases, including after a year change.
+  const shifted = `${dayOffset(ctx.today, -95).slice(0, 7)}-01`;
+  return subscription.startMonthsAgo === undefined
+    ? shifted
+    : addMonths(`${ctx.today.slice(0, 7)}-01`, -subscription.startMonthsAgo);
+}
+
 /**
  * Monthly plans keep the same history across January. The payment day can extend the period beyond the end of the current year.
  */
 export function monthlyDates(ctx: DatedContext, subscription: DemoSubscription): Dates {
   const { year, lastDay } = yearOf(ctx);
   const floor = endFloorOf(ctx);
-  // Keep enough paid history for the prior-month stock review and the 90-day usage cases, including after a year change.
-  const shifted = `${dayOffset(ctx.today, -95).slice(0, 7)}-01`;
-  const startDate =
-    subscription.startMonthsAgo === undefined
-      ? shifted
-      : addMonths(`${ctx.today.slice(0, 7)}-01`, -subscription.startMonthsAgo);
+  const startDate = monthlyStartDate(ctx, year, subscription);
   const dates = { startDate, endDate: lastDay < floor ? floor : lastDay };
   if (subscription.renewalInDays === undefined) return dates;
   const renewalDate = dayOffset(ctx.today, subscription.renewalInDays);
@@ -122,13 +130,17 @@ export function subscriptionStartDate(ctx: DatedContext, subscription: DemoSubsc
  * dataset start late in the year) nor before the person was hired.
  */
 export function grantedOnOf(ctx: Pick<DemoRunContext, 'fixture' | 'today'>, seat: DemoSeat): string {
-  const wanted = dayOffset(ctx.today, -(seat.grantedDaysAgo ?? DEFAULT_GRANTED_DAYS_AGO));
   const subscription = ctx.fixture.subscriptions.find((candidate) => candidate.key === seat.subscription);
   const holder = ctx.fixture.people.find((person) => person.code === seat.holder);
   const floors = [
     dayOffset(ctx.today, -(holder?.hireDaysAgo ?? HIRE_DAYS_AGO)),
     ...(subscription ? [subscriptionStartDate(ctx, subscription)] : []),
   ];
+  if (subscription?.history) {
+    if (seat.grantedDaysAgo !== undefined) floors.push(dayOffset(ctx.today, -seat.grantedDaysAgo));
+    return floors.reduce((latest, day) => (day > latest ? day : latest));
+  }
+  const wanted = dayOffset(ctx.today, -(seat.grantedDaysAgo ?? DEFAULT_GRANTED_DAYS_AGO));
 
   return [wanted, ...floors].reduce((latest, day) => (day > latest ? day : latest));
 }
