@@ -10,6 +10,7 @@ import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/l
 import { LocalDemoCollectorApi } from '../../../src/modules/devices/public/local-demo-collector.api';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
 import { LocalDemoAllowlistApi } from '../../../src/modules/usage/public/local-demo-allowlist.api';
 import { SeedStorage } from '../../support/flows/seed-storage';
@@ -304,5 +305,131 @@ describe('demo people, collector window, AI surfaces and spend cross-check (A5, 
       );
       expect(stateRows[0].state).toBe('AWAITING_SPEND_DECISION');
     }
+  });
+
+  it('VD-7A6: NV-ENG2 transfer preview matches IT grant queue and ENG department member openRequestCount (FB-19)', async () => {
+    const { rows: empRows } = await ctx.sql.query<{ id: string }>(
+      `SELECT id FROM employees WHERE employee_code = 'NV-ENG2'`,
+    );
+    const { rows: deptRows } = await ctx.sql.query<{ id: string; code: string }>(
+      `SELECT id, code FROM departments WHERE code IN ('ENG', 'DES')`,
+    );
+    const eng2Id = empRows[0].id;
+    const engId = deptRows.find((d) => d.code === 'ENG')!.id;
+    const desId = deptRows.find((d) => d.code === 'DES')!.id;
+
+    const saToken = await login(INSTALLATION.loginEmail, SEED_PASSWORD);
+    const previewRes = await apiJson<{
+      data: {
+        grantSummary: { waitingGrant: number; granting: number };
+        openRequestsToCancel: unknown[];
+        provisioningInFlight: unknown[];
+      };
+    }>(saToken, 'POST', '/department-transfers/preview', {
+      employeeId: eng2Id,
+      toDepartmentId: desId,
+      effectiveOn: today,
+      groundsNote: 'Điều chuyển nhân sự kiểm chứng đối chiếu màn hình (VD-7A6)',
+    });
+    expect(previewRes.status).toBe(200);
+    const preview = previewRes.body.data;
+
+    const { rows: paidPlanRows } = await ctx.sql.query<{ id: string }>(
+      `SELECT id FROM plans WHERE provisioning_type <> 'K5'`,
+    );
+    const paidPlans = new Set(paidPlanRows.map((p) => p.id));
+
+    const itToken = await login('quan.ly@saoviet.example');
+    const waitingRes = await apiJson<{ data: { items: Array<{ plan: { planId: string } }> } }>(
+      itToken,
+      'GET',
+      `/grant-queue?beneficiaryEmployeeId=${eng2Id}&state=WAITING&pageSize=100`,
+    );
+    const executingRes = await apiJson<{ data: { items: Array<{ plan: { planId: string } }> } }>(
+      itToken,
+      'GET',
+      `/grant-queue?beneficiaryEmployeeId=${eng2Id}&state=EXECUTING&pageSize=100`,
+    );
+    expect(waitingRes.status).toBe(200);
+    expect(executingRes.status).toBe(200);
+    const paidWaitingAndExecuting = [...waitingRes.body.data.items, ...executingRes.body.data.items].filter((item) =>
+      paidPlans.has(item.plan.planId),
+    ).length;
+    expect(preview.grantSummary.waitingGrant + preview.grantSummary.granting).toBe(paidWaitingAndExecuting);
+    expect(paidWaitingAndExecuting).toBeGreaterThan(0);
+
+    const tasksRes = await apiJson<{
+      data: {
+        items: Array<{
+          kind: string;
+          status: string;
+          beneficiary: { employeeId: string } | null;
+          plan: { provisioningType: string } | null;
+        }>;
+      };
+    }>(itToken, 'GET', '/provisioning-tasks?pageSize=100');
+    expect(tasksRes.status).toBe(200);
+    const paidActiveGrantTasks = tasksRes.body.data.items.filter(
+      (task) =>
+        task.beneficiary?.employeeId === eng2Id &&
+        task.kind === 'GRANT' &&
+        (task.status === 'QUEUED' || task.status === 'IN_PROGRESS') &&
+        task.plan?.provisioningType !== 'K5',
+    ).length;
+    expect(preview.grantSummary.granting).toBe(paidActiveGrantTasks);
+
+    const headToken = await login('cuong.le@saoviet.example');
+    const memberRes = await apiJson<{ data: { openRequestCount: number } }>(
+      headToken,
+      'GET',
+      `/departments/${engId}/employees/${eng2Id}`,
+    );
+    expect(memberRes.status).toBe(200);
+    expect(preview.openRequestsToCancel.length + preview.provisioningInFlight.length).toBe(
+      memberRes.body.data.openRequestCount,
+    );
+  });
+
+  it('VD-7A6b: NV-ENG2 recorded transfer after sweep matches preview moneyBack on all three rows and total > 0 (FB-20)', async () => {
+    const { rows: empRows } = await ctx.sql.query<{ id: string }>(
+      `SELECT id FROM employees WHERE employee_code = 'NV-ENG2'`,
+    );
+    const { rows: deptRows } = await ctx.sql.query<{ id: string }>(`SELECT id FROM departments WHERE code = 'DES'`);
+    const payload = {
+      employeeId: empRows[0].id,
+      toDepartmentId: deptRows[0].id,
+      effectiveOn: today,
+      groundsNote: 'Điều chuyển nhân sự kiểm chứng moneyBack sau hiệu lực (VD-7A6b)',
+    };
+    type MoneyRow = Array<{ currency: string; amountMinor: string }>;
+    type MoneyBack = {
+      cancelledRequests: MoneyRow | null;
+      unusedRightMonths: MoneyRow;
+      total: MoneyRow | null;
+    };
+
+    const saToken = await login(INSTALLATION.loginEmail, SEED_PASSWORD);
+    const previewRes = await apiJson<{ data: { moneyBack: MoneyBack } }>(
+      saToken,
+      'POST',
+      '/department-transfers/preview',
+      payload,
+    );
+    expect(previewRes.status).toBe(200);
+
+    const createdRes = await apiJson<{ data: { id: string } }>(saToken, 'POST', '/department-transfers', payload);
+    expect(createdRes.status).toBe(201);
+
+    await ctx.app.get(TransferRevocationService, { strict: false }).sweep();
+
+    const detailRes = await apiJson<{ data: { moneyBack: MoneyBack | null } }>(
+      saToken,
+      'GET',
+      `/department-transfers/${createdRes.body.data.id}`,
+    );
+    expect(detailRes.status).toBe(200);
+    expect(detailRes.body.data.moneyBack).toEqual(previewRes.body.data.moneyBack);
+    const totalMinor = Number(detailRes.body.data.moneyBack?.total?.[0]?.amountMinor ?? 0);
+    expect(totalMinor).toBeGreaterThan(0);
   });
 });
