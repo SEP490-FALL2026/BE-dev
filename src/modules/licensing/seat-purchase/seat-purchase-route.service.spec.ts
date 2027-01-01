@@ -61,11 +61,11 @@ const baseLineContext = {
     kind: 'TERM' as const,
     status: 'ACTIVE' as const,
     seatCounting: 'FIXED' as const,
-    billingCycle: 'ANNUAL' as const,
+    billingCycle: 'ANNUAL' as 'ANNUAL' | 'MONTHLY' | 'QUARTERLY' | 'OTHER',
     invoicedLater: false,
-    startDate: '2026-07-01',
-    endDate: '2027-06-30',
-    renewalDate: '2027-07-01',
+    startDate: '2026-07-01' as string | null,
+    endDate: '2027-06-30' as string | null,
+    renewalDate: '2027-07-01' as string | null,
     responsibleItAdminEmployeeId: 'emp-resp',
   },
 };
@@ -101,6 +101,9 @@ const oneItem = {
   evidenceDocumentIds: ['proof'],
   items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
 };
+
+const twoItems = [oneItem.items[0], { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 }];
+const twoBody = { ...oneItem, items: twoItems };
 
 describe('SeatPurchaseRouteService (W3-18)', () => {
   function build(
@@ -249,14 +252,9 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
   });
 
   it('throws 404 SeatPurchaseLineNotFoundError when line does not exist', async () => {
-    const { service } = build({ context: null });
-    await expect(
-      service.purchase(actor, ID_1, {
-        purchasedOn: '2026-11-21',
-        evidenceDocumentIds: ['proof'],
-        items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
-      }),
-    ).rejects.toBeInstanceOf(SeatPurchaseLineNotFoundError);
+    await expect(build({ context: null }).service.purchase(actor, ID_1, oneItem)).rejects.toBeInstanceOf(
+      SeatPurchaseLineNotFoundError,
+    );
   });
 
   it('delegates authority checks (with taskId) BEFORE line/date/item checks', async () => {
@@ -283,14 +281,9 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
   });
 
   it('throws EmployeeNotStartedError (409) when beneficiary has not started', async () => {
-    const { service } = build({ notStartedEmployees: [EMP_1] });
-    await expect(
-      service.purchase(actor, ID_1, {
-        purchasedOn: '2026-11-21',
-        evidenceDocumentIds: ['proof'],
-        items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
-      }),
-    ).rejects.toBeInstanceOf(EmployeeNotStartedError);
+    await expect(build({ notStartedEmployees: [EMP_1] }).service.purchase(actor, ID_1, oneItem)).rejects.toBeInstanceOf(
+      EmployeeNotStartedError,
+    );
   });
 
   it('checks line purchasability (step 2) before date bounds (step 3)', async () => {
@@ -307,51 +300,24 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
   });
 
   it('checks closed month (step 3)', async () => {
-    const { service } = build({ today: '2026-12-05' });
-    await expect(
-      service.purchase(actor, ID_1, {
-        purchasedOn: '2026-11-21',
-        evidenceDocumentIds: ['proof'],
-        items: [{ requestId: REQ_1, beneficiaryEmployeeId: EMP_1 }],
-      }),
-    ).rejects.toBeInstanceOf(SeatLedgerEffectiveInClosedMonthError);
+    await expect(build({ today: '2026-12-05' }).service.purchase(actor, ID_1, oneItem)).rejects.toBeInstanceOf(
+      SeatLedgerEffectiveInClosedMonthError,
+    );
   });
 
   it('throws SeatPurchaseItemNotPendingError with details.items when request not spend-approved or already has TOP_UP', async () => {
-    const { service } = build({
-      spendApprovedKeys: [`${REQ_1}:${EMP_1}`],
-      existingTopUp: [`${REQ_1}:${EMP_1}`],
-    });
-    await expect(
-      service.purchase(actor, ID_1, {
-        purchasedOn: '2026-11-21',
-        evidenceDocumentIds: ['proof'],
-        items: [
-          { requestId: REQ_1, beneficiaryEmployeeId: EMP_1 },
-          { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
-        ],
-      }),
-    ).rejects.toMatchObject({
+    const { service } = build({ spendApprovedKeys: [`${REQ_1}:${EMP_1}`], existingTopUp: [`${REQ_1}:${EMP_1}`] });
+    await expect(service.purchase(actor, ID_1, twoBody)).rejects.toMatchObject({
       name: SeatPurchaseItemNotPendingError.name,
-      items: [
-        { requestId: REQ_1, beneficiaryEmployeeId: EMP_1 },
-        { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
-      ],
+      items: twoItems,
     });
   });
 
   it('throws SeatPurchaseStockAvailableError when n > pending - free', async () => {
-    const { service } = build({ pendingCount: 3, free: 2 });
-    await expect(
-      service.purchase(actor, ID_1, {
-        purchasedOn: '2026-11-21',
-        evidenceDocumentIds: ['proof'],
-        items: [
-          { requestId: REQ_1, beneficiaryEmployeeId: EMP_1 },
-          { requestId: REQ_2, beneficiaryEmployeeId: EMP_2 },
-        ],
-      }),
-    ).rejects.toMatchObject({ name: SeatPurchaseStockAvailableError.name, free: 2 });
+    await expect(build({ pendingCount: 3, free: 2 }).service.purchase(actor, ID_1, twoBody)).rejects.toMatchObject({
+      name: SeatPurchaseStockAvailableError.name,
+      free: 2,
+    });
   });
 
   it('Ca 1 tierStepSeats: records TIER_STEP purchase, updates minimumSeats, notifies Finance, returns 55,000,000', async () => {
@@ -392,5 +358,35 @@ describe('SeatPurchaseRouteService (W3-18)', () => {
 
     const { service: ending } = build({ openTasks: [], isEnding: true });
     await expect(ending.purchase(actor, ID_1, oneItem)).rejects.toMatchObject({ problem: 'NOT_GRANTABLE' });
+  });
+
+  it('VD-S9j returns expectedAmount 320,000 for standard and tier-step purchases when renewalDate and endDate are null', async () => {
+    const figma = {
+      ...baseLineContext,
+      line: { ...baseLineContext.line, monthlyUnitPriceMinor: 310_000n, ledgerOpenedOn: '2026-11-05' },
+      period: {
+        ...baseLineContext.period,
+        billingCycle: 'MONTHLY' as const,
+        startDate: '2026-11-05',
+        renewalDate: null,
+        endDate: null,
+      },
+    };
+    const std = await build({ context: figma, today: '2026-12-20' }).service.purchase(actor, ID_1, {
+      ...twoBody,
+      purchasedOn: '2026-12-20',
+    });
+    expect(std.expectedAmount).toEqual({ amount: '320000', currency: 'VND' });
+
+    const { service: tsSvc, seatLedger } = build({ context: figma, today: '2026-12-20', pendingCount: 1 });
+    Object.assign(seatLedger, {
+      recordTierStep: jest.fn().mockResolvedValue({
+        purchase: makePurchase('MUA-000009', 'TIER_STEP', 2),
+        change: makeChange('chg-ts', REQ_1, EMP_1, 2, 'VENDOR_RECORD'),
+      }),
+      notifyVendorRecorded: jest.fn().mockResolvedValue(1),
+    });
+    const ts = await tsSvc.purchase(actor, ID_1, { ...oneItem, purchasedOn: '2026-12-20', tierStepSeats: 2 });
+    expect(ts.expectedAmount).toEqual({ amount: '320000', currency: 'VND' });
   });
 });

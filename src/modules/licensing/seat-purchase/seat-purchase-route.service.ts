@@ -288,6 +288,7 @@ export class SeatPurchaseRouteService {
       billingCycle: context.period.billingCycle,
       renewalDate: context.period.renewalDate,
       endDate: context.period.endDate,
+      startDate: context.period.startDate,
       purchasedOn: input.purchasedOn,
     });
     return toSeatPurchaseWire(purchase, changes, expectedMinor, []);
@@ -340,6 +341,7 @@ export class SeatPurchaseRouteService {
       billingCycle: context.period.billingCycle,
       renewalDate: context.period.renewalDate,
       endDate: context.period.endDate,
+      startDate: context.period.startDate,
       purchasedOn: input.purchasedOn,
     });
     return toSeatPurchaseWire(purchase, [change], expectedMinor, []);

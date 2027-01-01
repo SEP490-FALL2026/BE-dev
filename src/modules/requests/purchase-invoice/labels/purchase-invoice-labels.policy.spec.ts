@@ -167,6 +167,7 @@ describe('purchase invoice label and period (QĐ-111w, R-50; T-PI)', () => {
       endExclusive: null as string | null,
       autoRenew: false,
       hasSuccessor: false,
+      endsOn: null as string | null,
     };
 
     it('flags a month before startDate as outside term, and keeps the start month inside', () => {
@@ -209,6 +210,13 @@ describe('purchase invoice label and period (QĐ-111w, R-50; T-PI)', () => {
       expect(subscriptionMonthOutsideTerm({ ...base, endExclusive: '2026-07-01', month: '2026-07-01' })).toBe(true);
       expect(subscriptionMonthOutsideTerm({ ...base, autoRenew: false, month: '2026-08-01' })).toBe(false);
       expect(subscriptionMonthOutsideTerm({ ...base, autoRenew: false, month: '2026-09-01' })).toBe(true);
+    });
+
+    it('VD-S3b keeps autoRenew without successor in-term after endDate when endsOn is null, and flags months after endsOn', () => {
+      const auto = { ...base, endDate: '2026-06-30', autoRenew: true, hasSuccessor: false };
+      expect(subscriptionMonthOutsideTerm({ ...auto, endsOn: null, month: '2026-07-01' })).toBe(false);
+      expect(subscriptionMonthOutsideTerm({ ...auto, endsOn: '2026-06-30', month: '2026-06-01' })).toBe(false);
+      expect(subscriptionMonthOutsideTerm({ ...auto, endsOn: '2026-06-30', month: '2026-07-01' })).toBe(true);
     });
   });
 });

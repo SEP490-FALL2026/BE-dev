@@ -17,6 +17,13 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       lineSubscription?: string;
       vendor?: string | null;
       openPurchase?: boolean;
+      lines?: Array<{
+        id: string;
+        subscriptionId: string;
+        monthlyUnitPriceMinor: bigint;
+        closedOn: string | null;
+        closedReason: string | null;
+      }>;
     } = {},
   ) => {
     const invoicedLinesForMonth = jest
@@ -51,11 +58,17 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
                 },
               ],
         ),
-        linesOfSubscription: jest
-          .fn()
-          .mockResolvedValue([
-            { id: 'line-1', subscriptionId: 'sub-1', monthlyUnitPriceMinor: 500_000n, closedReason: null },
-          ]),
+        linesOfSubscription: jest.fn().mockResolvedValue(
+          over.lines ?? [
+            {
+              id: 'line-1',
+              subscriptionId: 'sub-1',
+              monthlyUnitPriceMinor: 500_000n,
+              closedOn: null,
+              closedReason: null,
+            },
+          ],
+        ),
         findSeatPurchase: jest
           .fn()
           .mockResolvedValue(
@@ -186,6 +199,68 @@ describe('PurchaseInvoiceSubscriptionLinkService', () => {
       });
       await expect(withSucc.service.factsOf('sub-1', 'it-1', '2026-09-01', null, [], tx)).resolves.toMatchObject({
         outsideTerm: true,
+      });
+    });
+
+    it('VD-S3c keeps month in-term when one line closed 30/06 and another is still live, and flags outsideTerm once all lines close', async () => {
+      const mixed = build({
+        responsible: 'it-1',
+        invoiced: { wholePeriodInvoiced: false, lineIds: new Set() },
+        period: { endDate: '2026-06-30', autoRenew: true, hasSuccessor: false },
+        lines: [
+          {
+            id: 'l-1',
+            subscriptionId: 'sub-1',
+            monthlyUnitPriceMinor: 100_000n,
+            closedOn: '2026-06-30',
+            closedReason: 'ENDED',
+          },
+          { id: 'l-2', subscriptionId: 'sub-1', monthlyUnitPriceMinor: 100_000n, closedOn: null, closedReason: null },
+        ],
+      });
+      await expect(mixed.service.factsOf('sub-1', 'it-1', '2026-07-01', null, [], tx)).resolves.toMatchObject({
+        outsideTerm: false,
+      });
+
+      const allClosed = build({
+        responsible: 'it-1',
+        invoiced: { wholePeriodInvoiced: false, lineIds: new Set() },
+        period: { endDate: '2026-06-30', autoRenew: true, hasSuccessor: false },
+        lines: [
+          {
+            id: 'l-1',
+            subscriptionId: 'sub-1',
+            monthlyUnitPriceMinor: 100_000n,
+            closedOn: '2026-06-30',
+            closedReason: 'ENDED',
+          },
+        ],
+      });
+      await expect(allClosed.service.factsOf('sub-1', 'it-1', '2026-06-01', null, [], tx)).resolves.toMatchObject({
+        outsideTerm: false,
+      });
+      await expect(allClosed.service.factsOf('sub-1', 'it-1', '2026-07-01', null, [], tx)).resolves.toMatchObject({
+        outsideTerm: true,
+      });
+    });
+
+    it('VD-S3d never sets outsideTerm on a seat-purchase invoice even when the subscription is cancelled', async () => {
+      const cancelled = build({
+        responsible: 'it-1',
+        invoiced: { wholePeriodInvoiced: false, lineIds: new Set() },
+        period: { endDate: '2026-06-30', autoRenew: true, hasSuccessor: false },
+        lines: [
+          {
+            id: 'line-1',
+            subscriptionId: 'sub-1',
+            monthlyUnitPriceMinor: 100_000n,
+            closedOn: '2026-06-30',
+            closedReason: 'ENDED',
+          },
+        ],
+      });
+      await expect(cancelled.service.factsOf('sub-1', 'it-1', '2026-07-01', 'sp-1', [], tx)).resolves.toMatchObject({
+        outsideTerm: false,
       });
     });
   });

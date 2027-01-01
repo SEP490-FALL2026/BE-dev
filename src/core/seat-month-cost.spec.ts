@@ -1,5 +1,6 @@
 import {
   monthCostBefore,
+  nextBillingBoundary,
   releaseOnLateGrant,
   releaseOnRevocation,
   seatHeldRange,
@@ -105,5 +106,47 @@ describe('seatLastDay (redesign W8 B1)', () => {
 
   it('is null for a seat with no end at all', () => {
     expect(seatLastDay({ heldUntil: null, expectedEndOn: null })).toBeNull();
+  });
+});
+
+describe('nextBillingBoundary (S9 startDate fallback)', () => {
+  it('VD-S9g uses startDate grid (1, 3, 12 months) strictly after fromDate when renewalDate and endDate are absent', () => {
+    const bare = { renewalDate: null, endDate: null };
+    expect(
+      nextBillingBoundary({ ...bare, billingCycle: 'ANNUAL', startDate: '2026-11-05', fromDate: '2026-12-20' }),
+    ).toBe('2027-11-05');
+    expect(
+      nextBillingBoundary({ ...bare, billingCycle: 'QUARTERLY', startDate: '2026-11-05', fromDate: '2026-12-20' }),
+    ).toBe('2027-02-05');
+    expect(
+      nextBillingBoundary({ ...bare, billingCycle: 'MONTHLY', startDate: '2026-10-31', fromDate: '2027-02-15' }),
+    ).toBe('2027-02-28');
+    expect(
+      nextBillingBoundary({ ...bare, billingCycle: 'MONTHLY', startDate: '2026-10-31', fromDate: '2027-02-28' }),
+    ).toBe('2027-03-31');
+    expect(
+      nextBillingBoundary({ ...bare, billingCycle: 'MONTHLY', startDate: '2026-11-05', fromDate: '2026-12-05' }),
+    ).toBe('2027-01-05');
+  });
+
+  it('VD-S9h keeps renewalDate and endDate priority over startDate', () => {
+    expect(
+      nextBillingBoundary({
+        billingCycle: 'MONTHLY',
+        startDate: '2026-11-05',
+        renewalDate: '2027-01-20',
+        endDate: null,
+        fromDate: '2026-12-20',
+      }),
+    ).toBe('2027-01-20');
+    expect(
+      nextBillingBoundary({
+        billingCycle: 'MONTHLY',
+        startDate: '2026-11-05',
+        renewalDate: null,
+        endDate: '2027-01-15',
+        fromDate: '2026-12-20',
+      }),
+    ).toBe('2027-01-15');
   });
 });

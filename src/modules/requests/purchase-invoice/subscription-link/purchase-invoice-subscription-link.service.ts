@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../../core/business-date';
+import { endsOnOfSubscriptionLines } from '../../../../core/subscription-line-ends';
 import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../../catalog/public/catalog.api';
 import { IdentityAccessApi } from '../../../identity-access/public/identity-access.api';
@@ -20,6 +21,7 @@ const outsideTermOf = (
   },
   serviceMonth: BusinessDate,
   seatPurchaseId: string | null,
+  endsOn: BusinessDate | null,
 ): boolean =>
   seatPurchaseId === null &&
   subscriptionMonthOutsideTerm({
@@ -29,6 +31,7 @@ const outsideTermOf = (
     endExclusive: period.endExclusive,
     autoRenew: period.autoRenew,
     hasSuccessor: period.hasSuccessor === true,
+    endsOn,
   });
 
 /** What decides who answers for an invoice already kept. */
@@ -98,6 +101,10 @@ export class PurchaseInvoiceSubscriptionLinkService {
     const organization = await this.organizationReads.getOrganization(tx);
     const subInput = { subscriptionId, period, serviceMonth, seatPurchaseId, subscriptionLineIds, tx };
     const { billing, source: poolSource, ceilingParts } = await this.pool.readSubscriptionBilling(subInput);
+    const endsOn =
+      seatPurchaseId === null
+        ? endsOnOfSubscriptionLines(await this.pool.linesOfSubscription(subscriptionId, tx))
+        : null;
 
     return {
       ...(submitterCapacity === undefined ? {} : { submitterCapacity }),
@@ -121,7 +128,7 @@ export class PurchaseInvoiceSubscriptionLinkService {
       poolSource,
       renewedAssignmentId: null,
       licenseLotId: null,
-      outsideTerm: outsideTermOf(period, serviceMonth, seatPurchaseId),
+      outsideTerm: outsideTermOf(period, serviceMonth, seatPurchaseId, endsOn),
     };
   }
 

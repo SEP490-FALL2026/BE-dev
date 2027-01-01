@@ -6,6 +6,7 @@ export interface VendorChargeInput {
   free: number;
   commitmentTermMonths: 1 | 12 | null;
   billingCycle: BillingCycleKind | null;
+  startDate: BusinessDate | null;
   renewalDate: BusinessDate | null;
   endDate: BusinessDate | null;
   monthlyUnitPriceMinor: bigint | null;
@@ -48,6 +49,7 @@ export function vendorChargeUntilRenewalOf(input: VendorChargeInput): VendorChar
     billingCycle: input.billingCycle,
     renewalDate: input.renewalDate,
     endDate: input.endDate,
+    startDate: input.startDate,
     fromDate: input.today,
   });
   if (until === null || until <= input.today) return undefined;
