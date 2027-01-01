@@ -87,7 +87,7 @@ dashboards; gốc `src/app/app.module.ts`.
 
 ## Hướng phụ thuộc giữa capability (R6)
 
-Không vòng (`pnpm arch:capabilities --module licensing`, gate `capability-graph`). Từ thấp lên cao: `assignment`,
+Không vòng (`pnpm arch:capabilities --module licensing`, gate `capability-graph`). Từ thấp lên cao: `vendor-suspension`, `assignment`,
 `seat-baseline`, `saas-issue` → `license-key` → `device-activation`, `provisioning` → `department-tools`, `expiry`,
 `stock-summary` → `my-software`, `subscription-renewal` (đọc ghế, mở thu hồi qua `RevocationService`, không capability nào import nó) →
 `dashboard-facts`. Cạnh
@@ -96,6 +96,9 @@ dịch vụ nào đọc cả ghế lẫn thu hồi thì đứng trên cả hai (
 
 ## Capability → file chính
 
+- `vendor-suspension/` — nhãn suy ra khi đọc `suspendedByVendor` (`SPEC N7`): `VendorSuspensionService`, `VendorSuspensionRepo`,
+  `vendor-suspension.policy.ts`. Không import capability nào khác của `licensing`; đọc kỳ thuê bao qua `SubscriptionPeriodApi`
+  và trạng thái `OUTCOME_RECORDED` của `subscription_renewals` trong một lượt cho cả trang.
 - `assignment/` — assignment ghế (đọc danh sách) và ghế của subscription; `assignments.controller.ts`,
   `subscription-seats.controller.ts`; `AssignmentService`. `GET /license-assignments` (IT Admin, `QĐ-111n`/`QĐ-111p`): lọc `subscriptionId`, `planId`,
   `employeeId`, `activeOnly=true` (quyền đang giữ hôm nay: chưa kết thúc, chưa hỏng/hủy, kể cả quyền bắt đầu sau; một câu `HOLDING` như đếm ghế) — danh sách người giữ của

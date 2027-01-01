@@ -3,6 +3,8 @@ import { Page, pageOf } from '../../../core/application/pagination';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { AssignmentListFilter, AssignmentSummaryView } from '../public/licensing.types';
+import { isAssignmentHeldOn } from '../vendor-suspension/vendor-suspension.policy';
+import { VendorSuspensionService } from '../vendor-suspension/vendor-suspension.service';
 import { AssignmentRepo } from './assignment.repo';
 import { AssignmentRevocationRepo } from './assignment-revocation.repo';
 import { revocationOf, toAssignmentView } from './assignment.policy';
@@ -19,6 +21,7 @@ export class AssignmentListService {
     private readonly revocations: AssignmentRevocationRepo,
     private readonly organizationReads: OrganizationReadApi,
     private readonly catalog: CatalogApi,
+    private readonly vendorSuspension: VendorSuspensionService,
   ) {}
 
   /**
@@ -40,13 +43,17 @@ export class AssignmentListService {
       skip: (page - 1) * pageSize,
       take: pageSize,
     });
-    const [people, plans, costCenters, open] = await Promise.all([
+    const heldSubIds = items.flatMap((item) =>
+      item.subscriptionId !== null && isAssignmentHeldOn(item, today) ? [item.subscriptionId] : [],
+    );
+    const [people, plans, costCenters, open, suspended] = await Promise.all([
       this.organizationReads.getEmployees([...new Set(items.map((item) => item.employeeId))]),
       this.catalog.getPlanSummariesWithLogo([...new Set(items.map((item) => item.planId))]),
       this.organizationReads.costCentersByIds([
         ...new Set(items.flatMap((item) => (item.costCenterId ? [item.costCenterId] : []))),
       ]),
       this.revocations.openOf(items.map((item) => item.id)),
+      this.vendorSuspension.suspendedAmong(heldSubIds, today),
     ]);
     const personById = new Map(people.map((person) => [person.id, person]));
     const planById = new Map(plans.map((plan) => [plan.planId, plan]));
@@ -72,6 +79,8 @@ export class AssignmentListService {
             },
             costCenter: center ? { id: center.id, code: center.code, name: center.name } : null,
             revocation: task ? revocationOf(task, today) : null,
+            suspendedByVendor:
+              item.subscriptionId !== null && isAssignmentHeldOn(item, today) && suspended.has(item.subscriptionId),
           },
         ];
       }),

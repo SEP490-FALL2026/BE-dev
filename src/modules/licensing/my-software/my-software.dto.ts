@@ -37,6 +37,10 @@ export const mySoftwareRightSummarySchema = z.strictObject({
   expiringSoon: z.boolean(),
   validUntil: responseBusinessDate.nullable(),
   successorAssignmentId: z.uuid().nullable(),
+  suspendedByVendor: z.boolean().meta({
+    description:
+      'True when the right is held on an active non-auto-renewing TERM subscription past its renewal/end date with no successor period and no recorded renewal outcome.',
+  }),
 });
 
 const pageSchema = z.strictObject({

@@ -20,6 +20,7 @@ const RIGHT = {
   expiringSoon: false,
   validUntil: null,
   successorAssignmentId: null,
+  suspendedByVendor: false,
 };
 
 /**

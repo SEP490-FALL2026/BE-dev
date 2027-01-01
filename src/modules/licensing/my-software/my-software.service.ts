@@ -6,6 +6,8 @@ import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { effectiveFromLabel } from '../assignment/assignment.policy';
 import type { ProvisioningKind } from '../public/licensing.types';
+import { isAssignmentHeldOn } from '../vendor-suspension/vendor-suspension.policy';
+import { VendorSuspensionService } from '../vendor-suspension/vendor-suspension.service';
 import { isExpiringSoon, rightStatusOf, type MySoftwareStatus, type MySoftwareView } from './my-software.policy';
 import { MySoftwareRepo, type MyRightRow } from './my-software.repo';
 
@@ -23,6 +25,7 @@ export interface MySoftwareRight {
   expiringSoon: boolean;
   validUntil: BusinessDate | null;
   successorAssignmentId: string | null;
+  suspendedByVendor: boolean;
 }
 
 /**
@@ -39,6 +42,7 @@ export class MySoftwareService {
     private readonly repo: MySoftwareRepo,
     private readonly organizationReads: OrganizationReadApi,
     private readonly catalog: CatalogApi,
+    private readonly vendorSuspension: VendorSuspensionService,
   ) {}
 
   async list(
@@ -51,13 +55,18 @@ export class MySoftwareService {
       take: query.pageSize,
     });
     const planIds = [...new Set(items.map((item) => item.planId))];
-    const plans = new Map(
-      (planIds.length > 0 ? await this.catalog.getPlanRevocationInfo(planIds) : []).map((plan) => [plan.planId, plan]),
+    const heldSubIds = items.flatMap((row) =>
+      row.subscriptionId !== null && isAssignmentHeldOn(row, today) ? [row.subscriptionId] : [],
     );
+    const [planRows, suspended] = await Promise.all([
+      planIds.length > 0 ? this.catalog.getPlanRevocationInfo(planIds) : Promise.resolve([]),
+      this.vendorSuspension.suspendedAmong(heldSubIds, today),
+    ]);
+    const plans = new Map(planRows.map((plan) => [plan.planId, plan]));
     const rights = items.flatMap((row): MySoftwareRight[] => {
       const plan = plans.get(row.planId);
 
-      return plan ? [toRight(row, plan, today)] : [];
+      return plan ? [toRight(row, plan, today, suspended)] : [];
     });
 
     return { asOf: today, view: query.view, page: pageOf(rights, total, query.page, query.pageSize) };
@@ -75,6 +84,7 @@ function toRight(
     provisioningType: ProvisioningKind;
   },
   today: BusinessDate,
+  suspended: ReadonlySet<string>,
 ): MySoftwareRight {
   const status = rightStatusOf(row, today);
 
@@ -96,5 +106,7 @@ function toRight(
     expiringSoon: isExpiringSoon(row, status, today),
     validUntil: row.validUntil,
     successorAssignmentId: row.successorAssignmentId,
+    suspendedByVendor:
+      row.subscriptionId !== null && isAssignmentHeldOn(row, today) && suspended.has(row.subscriptionId),
   };
 }

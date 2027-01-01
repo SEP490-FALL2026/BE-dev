@@ -52,6 +52,10 @@ class DepartmentToolsResponseDto extends createZodDto(
           effectiveFromLabel: z.string().nullable(),
           terminating: z.boolean(),
           terminatingUntil: z.string().nullable(),
+          suspendedByVendor: z.boolean().meta({
+            description:
+              'True when the seat is held on an active non-auto-renewing TERM subscription past its renewal/end date with no successor period and no recorded renewal outcome.',
+          }),
         }),
       ),
       pagination: z.strictObject({

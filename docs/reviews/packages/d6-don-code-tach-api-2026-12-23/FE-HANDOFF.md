@@ -187,3 +187,9 @@ Khi nhận `PROVISIONING.COMPLETION_ROUTE_MISMATCH`, đọc `details.expected` �
 - **Màn áp dụng:** Xem trước kiểm tệp `BM-12` và chi tiết phiên bản ngân sách (`formCheck.warnings`).
 - **Đổi ở BE:** Bổ sung mã cảnh báo không chặn `LINE_NAME_CHANGED` khi tên phần mềm hoặc tên gói ở dòng mang mã hệ thống (`CS-`, `CP-`, `BM10-`) khác tên gốc của mã đó. Riêng mã `LINE_NAME_CHANGED`, hai trường `expected` và `actual` là **chữ** (`tên phần mềm · gói` hoặc `tên phần mềm`), còn mọi mã cảnh báo khác giữ nguyên là số tiền (minor units).
 - **Việc FE phải làm:** Khi `warning.code === "LINE_NAME_CHANGED"`, hiển thị `expected` và `actual` như văn bản (không định dạng tiền tệ).
+
+### 8. Nhãn tạm ngưng do nhà cung cấp (`suspendedByVendor`) (`N7`)
+
+- **Route áp dụng:** `GET /api/v1/me/software-rights` (`meSoftwareRightList`), `GET /api/v1/license-assignments` (`licenseAssignmentList`), `GET /api/v1/departments/{id}/tools-in-use` (`departmentToolsInUse`).
+- **Đổi ở BE:** Bổ sung trường boolean suy ra khi đọc `suspendedByVendor` trên từng dòng quyền. Giá trị là `true` khi quyền đang giữ trên một thuê bao `ACTIVE` loại `TERM`, `autoRenew = false`, ngày nghiệp vụ hiện tại **sau** ngày gia hạn (`renewalDate`, không có thì `endDate`), chưa có kỳ kế và chưa có kết quả gia hạn (`OUTCOME_RECORDED`). Trạng thái `status` của quyền giữ nguyên. Khi IT ghi gia hạn trễ hoặc hủy, trường tự trở về `false`. Quyền không gắn thuê bao luôn là `false`.
+- **Việc FE phải làm:** Hiển thị nhãn phụ _"Tạm ngưng do nhà cung cấp"_ (hoặc cảnh báo tương đương) khi `suspendedByVendor === true`, không đổi trạng thái chính của quyền.
