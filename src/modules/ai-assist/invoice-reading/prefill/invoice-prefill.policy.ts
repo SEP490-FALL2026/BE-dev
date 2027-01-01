@@ -137,7 +137,7 @@ function prorationPeriodOf(layout: LayoutResult): string | null {
     ...new Set(
       layout.classified
         .filter((c) => c.kind === 'PRORATION')
-        .map((c) => c.line.period.value)
+        .map((c) => c.line.partialPeriodMonth ?? c.line.period.value)
         .filter((p): p is string => p !== null),
     ),
   ];

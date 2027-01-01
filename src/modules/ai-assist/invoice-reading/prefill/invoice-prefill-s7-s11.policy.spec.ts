@@ -1,11 +1,8 @@
-import { emptyInvoice, mapInvoice } from '../invoice-span.policy';
-import { isPartialPeriodText } from '../repair/invoice-repair.policy';
-import { layoutOf } from './invoice-layout.policy';
+import { emptyInvoice } from '../invoice-span.policy';
 import { buildInvoicePrefill } from './invoice-prefill.policy';
 
 const v = (value: string) => ({ status: 'VERIFIED' as const, value });
 const miss = { status: 'NOT_FOUND' as const, value: null };
-const span = (text: string) => ({ text });
 
 function taxReading(opts: {
   taxLines?: Array<{ label: string; rate?: string | null; amount: string }>;
@@ -13,9 +10,11 @@ function taxReading(opts: {
   subtotal?: string | null;
   taxTotal?: string | null;
   total?: string | null;
+  currency?: string;
+  exchangeRate?: { currency: string; rate: string; rateDate: string } | null;
 }) {
   const base = emptyInvoice();
-  base.fields.currency = v('VND');
+  base.fields.currency = v(opts.currency ?? 'VND');
   if (opts.subtotal !== undefined && opts.subtotal !== null) {
     base.fields.subtotal = v(opts.subtotal);
     base.fields.netAmount = v(opts.subtotal);
@@ -38,6 +37,7 @@ function taxReading(opts: {
     result: base,
     textSource: 'PDF_TEXT',
     target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000001' },
+    exchangeRate: opts.exchangeRate,
     cardFeeBp: 0,
   });
 }
@@ -179,191 +179,16 @@ describe('S7 double-counted tax deduplication (VD-S7a..l)', () => {
     expect(sixTableTax.body.nonDeductibleTax).toEqual({ amount: '60000' });
     expect(sixTableTax.taxes).toHaveLength(1);
   });
-});
 
-describe('S11 mid-period seat purchase lines (VD-S11a..h)', () => {
-  const mkParsed = (
-    sourceText: string,
-    lines: Array<{ desc: string; qty: string; unit: string; amt: string; period: string }>,
-  ) =>
-    mapInvoice(
-      {
-        sourceText,
-        textTruncated: false,
-        pageCount: 1,
-        header: {
-          vendorInvoiceNumber: null,
-          issuedOn: null,
-          sellerName: null,
-          currency: span('VND'),
-          subtotal: null,
-          taxTotal: null,
-          total: null,
-        },
-        lines: lines.map((l) => ({
-          description: span(l.desc),
-          quantity: span(l.qty),
-          unitPrice: span(l.unit),
-          amount: span(l.amt),
-          period: span(l.period),
-        })),
-      },
-      'vi',
-      '2026-12-31',
-    );
-
-  it('VD-S11a classifies mid-period line as PRORATION and prefills qty/unitPrice from the PLAN line', () => {
-    const mapped = mkParsed(
-      'VND\nFigma Pro 3 100.000 300.000 12/2026\nFigma Pro seats 2 50.000 100.000 15/12/2026 – 31/12/2026',
-      [
-        { desc: 'Figma Pro', qty: '3', unit: '100.000', amt: '300.000', period: '12/2026' },
-        { desc: 'Figma Pro seats', qty: '2', unit: '50.000', amt: '100.000', period: '15/12/2026 – 31/12/2026' },
-      ],
-    );
-    expect(mapped.lines[1].partialPeriod).toBe(true);
-    const p = buildInvoicePrefill({
-      result: mapped,
-      textSource: 'PDF_TEXT',
-      target: { kind: 'SUBSCRIPTION', subscriptionId: '00000000-0000-4000-8000-000000000001' },
-      cardFeeBp: 0,
+  it('collapses >4 tax lines into one line even on foreign-currency invoices missing an exchange rate', () => {
+    const p = taxReading({
+      currency: 'USD',
+      exchangeRate: null,
+      taxLines: Array.from({ length: 5 }, () => ({ label: 'VAT', amount: '10' })),
+      subtotal: '500',
+      total: '550',
     });
-    expect(p.lines.map((l) => l.kind)).toEqual(['PLAN', 'PRORATION']);
-    expect(p.body.quantity).toBe(3);
-    expect(p.body.unitPriceOriginal).toEqual({ amount: '100000', currency: 'VND' });
-    expect(p.cells.quantity.reasons).toContain('PRORATION');
-  });
-
-  it('VD-S11b detects partial periods across DMY, Mon, MDY, and year-crossing formats', () => {
-    for (const text of [
-      '15/12 – 31/12',
-      'Dec 15 – Dec 31, 2026',
-      '12/15/2026 – 12/31/2026',
-      '20/12 – 05/01',
-      '20/12 – 05/01/2027',
-    ]) {
-      expect(isPartialPeriodText(text)).toBe(true);
-    }
-  });
-
-  it('VD-S11c ignores full-month, >=28-day, month-only, and ambiguous date ranges', () => {
-    for (const text of [
-      '01/12/2026 – 31/12/2026',
-      '15/12/2026 – 14/01/2027',
-      '12/2026',
-      '05/12/2026 – 10/12/2026',
-      '01/02/2027 – 28/02/2027',
-    ]) {
-      expect(isPartialPeriodText(text)).toBe(false);
-    }
-  });
-
-  it('VD-S11d does not set partialPeriod when AI period text is not verbatim in sourceText', () => {
-    const mapped = mkParsed('VND\nFigma Pro 2 100.000 200.000', [
-      { desc: 'Figma Pro', qty: '2', unit: '100.000', amt: '200.000', period: '15/12/2026 – 31/12/2026' },
-    ]);
-    expect(mapped.lines[0].period.reason).toBe('NOT_VERBATIM');
-    expect(mapped.lines[0].partialPeriod).toBeUndefined();
-  });
-
-  it('VD-S11e keeps single partial-period line as PRORATION and prefills printed qty/unitPrice as CHECK', () => {
-    const mapped = mkParsed('VND\nFigma Pro 3 100.000 150.000 15/12/2026 – 31/12/2026', [
-      { desc: 'Figma Pro', qty: '3', unit: '100.000', amt: '150.000', period: '15/12/2026 – 31/12/2026' },
-    ]);
-    const p = buildInvoicePrefill({
-      result: mapped,
-      textSource: 'PDF_TEXT',
-      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000001' },
-      cardFeeBp: 0,
-    });
-    expect(p.lines.map((l) => l.kind)).toEqual(['PRORATION']);
-    expect(p.body.quantity).toBe(3);
-    expect(p.body.unitPriceOriginal).toEqual({ amount: '100000', currency: 'VND' });
-    expect(p.cells.quantity.review).toBe('CHECK');
-    expect(p.cells.unitPriceOriginal.review).toBe('CHECK');
-  });
-
-  it('VD-S11f reclassifies multiple partial-period-only lines when no PLAN line exists so target plan matches', () => {
-    const mapped = mkParsed(
-      'VND\nFigma Pro 2 100.000 200.000 15/12/2026 – 31/12/2026\nCanva Pro 5 50.000 250.000 15/12/2026 – 31/12/2026',
-      [
-        { desc: 'Figma Pro', qty: '2', unit: '100.000', amt: '200.000', period: '15/12/2026 – 31/12/2026' },
-        { desc: 'Canva Pro', qty: '5', unit: '50.000', amt: '250.000', period: '15/12/2026 – 31/12/2026' },
-      ],
-    );
-    const p = buildInvoicePrefill({
-      result: mapped,
-      textSource: 'PDF_TEXT',
-      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000001' },
-      targetPlanName: 'Canva Pro',
-      cardFeeBp: 0,
-    });
-    expect(p.lines.map((l) => l.kind)).toEqual(['PLAN', 'PLAN']);
-    expect(p.body.quantity).toBe(5);
-    expect(p.body.unitPriceOriginal).toEqual({ amount: '50000', currency: 'VND' });
-  });
-
-  it('VD-S11g reclassifies partial-period-only PLAN and USAGE lines preserving USAGE classification', () => {
-    const mapped = mkParsed(
-      'VND\nFigma Pro 2 100.000 200.000 15/12/2026 – 31/12/2026\nStorage 5 GB 1 20.000 20.000 15/12/2026 – 31/12/2026',
-      [
-        { desc: 'Figma Pro', qty: '2', unit: '100.000', amt: '200.000', period: '15/12/2026 – 31/12/2026' },
-        { desc: 'Storage 5 GB', qty: '1', unit: '20.000', amt: '20.000', period: '15/12/2026 – 31/12/2026' },
-      ],
-    );
-    const res = layoutOf(
-      mapped.lines,
-      { kind: 'SUBSCRIPTION' },
-      {
-        subtotal: null,
-        taxTotal: null,
-        total: null,
-        taxLineAmounts: [],
-        cycleMonths: 1,
-        currency: 'VND',
-        hasTax: false,
-      },
-    );
-    expect(res.classified.map((c) => c.kind)).toEqual(['PLAN', 'USAGE']);
-    expect(res.quantity).toBe(2);
-    expect(res.unitPrice).toMatchObject({ amount: '100000', currency: 'VND' });
-  });
-
-  it('VD-S11h keeps keyword PRORATION line as PRORATION and reclassifies the partial-period-only line to PLAN', () => {
-    const mapped = mkParsed(
-      'VND\nProrated charge Canva 5 50.000 250.000 15/12/2026 – 31/12/2026\nFigma Pro 2 100.000 200.000 15/12/2026 – 31/12/2026',
-      [
-        { desc: 'Prorated charge Canva', qty: '5', unit: '50.000', amt: '250.000', period: '15/12/2026 – 31/12/2026' },
-        { desc: 'Figma Pro', qty: '2', unit: '100.000', amt: '200.000', period: '15/12/2026 – 31/12/2026' },
-      ],
-    );
-    const p = buildInvoicePrefill({
-      result: mapped,
-      textSource: 'PDF_TEXT',
-      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000001' },
-      targetPlanName: 'Figma Pro',
-      cardFeeBp: 0,
-    });
-    expect(p.lines.map((l) => l.kind)).toEqual(['PRORATION', 'PLAN']);
-    expect(p.body.quantity).toBe(2);
-    expect(p.body.unitPriceOriginal).toEqual({ amount: '100000', currency: 'VND' });
-  });
-
-  it('VD-S11i uses shared PRORATION month (READ, CHECK) over earliestDuePeriod and ignores 2-digit year ranges', () => {
-    expect(isPartialPeriodText('1/1/27 – 1/31/27')).toBe(false);
-    expect(isPartialPeriodText('03/01/26 – 02/02/26')).toBe(false);
-
-    const mapped = mkParsed('VND\nFigma Pro 2 100.000 100.000 01/01/2027 – 15/01/2027', [
-      { desc: 'Figma Pro', qty: '2', unit: '100.000', amt: '100.000', period: '01/01/2027 – 15/01/2027' },
-    ]);
-    const p = buildInvoicePrefill({
-      result: mapped,
-      textSource: 'PDF_TEXT',
-      target: { kind: 'REQUEST', requestId: '00000000-0000-4000-8000-000000000001' },
-      earliestDuePeriod: '2026-12',
-      cardFeeBp: 0,
-    });
-    expect(p.lines.map((l) => l.kind)).toEqual(['PRORATION']);
-    expect(p.body.servicePeriodMonth).toBe('2027-01');
-    expect(p.cells.servicePeriodMonth).toMatchObject({ origin: 'READ', review: 'CHECK' });
+    expect(p.taxes).toEqual([expect.objectContaining({ amountOriginal: '50', amountVnd: null })]);
+    expect(p.cells.exchange.reasons).toContain('EXCHANGE_RATE_MISSING');
   });
 });

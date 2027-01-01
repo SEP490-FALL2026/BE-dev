@@ -1,6 +1,13 @@
 import type { InvoiceParsedV2 } from '../../ai-service/ai-contract-v2.types';
 import { escapeRegExp, fold, stripMarks } from '../../invocation/text-fold.policy';
-import { dateOf, dayFirstDateOf, hasDateSpan, isPartialPeriodText, periodOf } from './invoice-date.policy';
+import {
+  dateOf,
+  dayFirstDateOf,
+  hasDateSpan,
+  isPartialPeriodText,
+  partialPeriodInfoOf,
+  periodOf,
+} from './invoice-date.policy';
 import {
   descUnitTableLinesOf,
   matchUnitSuffix,
@@ -338,6 +345,7 @@ export {
   isPlainCreditPaper,
   isUsdDollarSource,
   isVietnameseInvoice,
+  partialPeriodInfoOf,
   periodOf,
   printsEnglishMoney,
   shouldDowngradeTaxTotal,

@@ -42,8 +42,8 @@ import {
   hasDateSpan,
   hasDeclaredNonVndCurrency,
   inferredCurrencyOf,
-  isPartialPeriodText,
   isVietnameseInvoice,
+  partialPeriodInfoOf,
   periodOf,
   repairInvoice,
   shouldDowngradeTaxTotal,
@@ -138,6 +138,7 @@ const checkSchema = z.enum([
   'TAX_TOTAL_MISMATCH',
   'TAX_RATE_MISMATCH',
 ]);
+const PARTIAL_MONTH_SCHEMA = z.string().refine((value) => /^\d{4}-\d{2}$/.test(value));
 const lineSchema = z.strictObject({
   description: fieldSchema,
   quantity: fieldSchema,
@@ -145,13 +146,10 @@ const lineSchema = z.strictObject({
   amount: fieldSchema,
   period: fieldSchema,
   partialPeriod: z.literal(true).optional(),
+  partialPeriodMonth: PARTIAL_MONTH_SCHEMA.optional(),
   subscriptionLineId: z.uuid().optional(),
 });
-const taxLineSchema = z.strictObject({
-  label: fieldSchema,
-  rate: fieldSchema,
-  amount: fieldSchema,
-});
+const taxLineSchema = z.strictObject({ label: fieldSchema, rate: fieldSchema, amount: fieldSchema });
 export const invoiceFieldsSchema = z.strictObject({
   fields: z.strictObject({
     vendorInvoiceNumber: fieldSchema,
@@ -260,6 +258,12 @@ function applySingleLineEvidence(
   if (printed <= others) line.unitPrice = checkOf('AMBIGUOUS', line.unitPrice.value);
 }
 
+function markPartialPeriod(line: Line, periodText: string | undefined): void {
+  const partial = line.period.reason !== 'NOT_VERBATIM' && periodText ? partialPeriodInfoOf(periodText) : null;
+  if (partial) line.partialPeriod = true;
+  if (partial?.month) line.partialPeriodMonth = partial.month;
+}
+
 function mapLines(
   parsed: Parsed,
   read: (span: { text: string } | null, kind: Kind) => Field,
@@ -289,9 +293,7 @@ function mapLines(
     applySingleLineEvidence(line, rawLine, parsed.sourceText, moneySpans);
     for (const key of ['description', 'quantity', 'unitPrice', 'amount', 'period'] as const)
       line[key] = downgrade(`lines.${i}.${key}`, line[key]);
-    const periodText = parsed.lines[i].period?.text;
-    if (line.period.reason !== 'NOT_VERBATIM' && periodText && isPartialPeriodText(periodText))
-      line.partialPeriod = true;
+    markPartialPeriod(line, parsed.lines[i].period?.text);
     if (!lineMismatch(line)) continue;
     for (const key of ['quantity', 'unitPrice', 'amount'] as const) line[key] = downgradeLineMismatch(line[key]);
   }
