@@ -103,12 +103,14 @@ export function assessUsage(input: {
   /** The days of `VALUE`/`PASSIVE` activity of the chain, from every source (a stale one's positive days count). */
   activeDates: readonly BusinessDate[];
   appeared: boolean;
+  /** True when the seat was usable before the 6-month cutoff and a usable source had confirmed coverage before the cutoff from `usableOn` onwards (`D31-19`). */
+  heldSinceBeforeCutoff?: boolean;
   ranges: ReadonlyArray<[number, number]>;
   thresholds: Thresholds;
 }): UsageAssessment {
   const coverageDays = daysAfter(input.ranges, null);
   const lastActiveDate = input.activeDates.length > 0 ? [...input.activeDates].sort().at(-1)! : null;
-  if (!lastActiveDate && !input.appeared) {
+  if (!lastActiveDate && !input.appeared && !input.heldSinceBeforeCutoff) {
     return { status: 'NEVER_ACTIVE', lastActiveDate: null, inactiveDays: null, coverageDays, tier: 'ACTION' };
   }
   const inactiveDays = daysAfter(input.ranges, lastActiveDate);

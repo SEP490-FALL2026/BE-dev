@@ -3,6 +3,7 @@ import { pageOf, type Page } from '../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { usageCutoff } from '../public/usage-retention.policy';
 import { UsageOverviewRefusedError } from './usage-overview.errors';
 import { dataStatusOf, periodsOf, resolveRange } from './usage-overview.policy';
 import { UsageOverviewRepo, type SeriesRow } from './usage-overview.repo';
@@ -39,6 +40,7 @@ export class UsageOverviewQueryService {
 
     const { rows, total } = await this.repo.page({
       range,
+      retentionCutoff: usageCutoff(today),
       periods,
       grouping: query.groupBy,
       people,

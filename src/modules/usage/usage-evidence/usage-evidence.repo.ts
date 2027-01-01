@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { PrismaService } from '../../../infrastructure/database/prisma.service';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { EvidenceMatchMethod, RowMeaning } from '../public/usage-evidence.types';
+import type { EvidenceMatchMethod, EvidenceWindow, RowMeaning } from '../public/usage-evidence.types';
+import { usageCutoff } from '../public/usage-retention.policy';
 import { usageSourceTemplateJson } from '../vendor-source/vendor-source-template.json';
 import { rowMeaningOf } from '../vendor-source/vendor-source.policy';
 import type { UsageReportShape } from '../vendor-source/vendor-source.types';
+import { clipVendorWindows } from './usage-evidence.policy';
 
 export interface VendorSourceFacts {
   id: string;
@@ -20,7 +22,7 @@ export interface VendorSourceFacts {
   coverageFrom: BusinessDate;
   coverageTo: BusinessDate;
   /** The days each confirmed report covers, oldest first: the days between two reports that no report covers are not covered (`FR-4.14a`(3)). */
-  windows: Array<{ from: BusinessDate; to: BusinessDate; workspaceId: string | null }>;
+  windows: EvidenceWindow[];
 }
 
 export interface VendorDay {
@@ -55,8 +57,9 @@ export interface CollectorAccountRow {
 export class UsageEvidenceRepo {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The sources of the application with at least one confirmed report, with the days all their reports cover together. */
-  async vendorSources(applicationId: string, tx?: DbTx): Promise<VendorSourceFacts[]> {
+  /** The sources of the application with at least one confirmed report, with coverage windows clipped at the 6-month retention cutoff. */
+  async vendorSources(applicationId: string, asOf: BusinessDate, tx?: DbTx): Promise<VendorSourceFacts[]> {
+    const cutoff = usageCutoff(asOf);
     const rows = await (tx ?? this.prisma).$queryRaw<
       Array<{
         id: string;
@@ -71,7 +74,7 @@ export class UsageEvidenceRepo {
         cap_event_detail: boolean;
         coverage_from: string;
         coverage_to: string;
-        windows: VendorSourceFacts['windows'];
+        windows: Array<{ from: BusinessDate; to: BusinessDate; workspaceId: string | null }>;
       }>
     >`
       SELECT s.id, s.name, s.report_shape::text AS report_shape, s.template, s.activity_definition,
@@ -86,24 +89,33 @@ export class UsageEvidenceRepo {
        GROUP BY s.id
        ORDER BY s.created_at, s.id`;
 
-    return rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      rowMeaning: rowMeaningOf(row.report_shape, usageSourceTemplateJson.decode(row.template), {
-        memberList: row.cap_member_list,
-        lastActivity: row.cap_last_activity,
-        eventDetail: row.cap_event_detail,
-      }),
-      activityDefinition: row.activity_definition,
-      strictness: row.definition_strictness,
-      direction: row.evidence_direction,
-      capMemberList: row.cap_member_list,
-      capLastActivity: row.cap_last_activity,
-      capEventDetail: row.cap_event_detail,
-      coverageFrom: row.coverage_from,
-      coverageTo: row.coverage_to,
-      windows: row.windows,
-    }));
+    return rows.map((row) => {
+      const windows = clipVendorWindows(row.windows, cutoff);
+      const coverageFrom = windows.reduce(
+        (min, w) => (w.from < min ? w.from : min),
+        windows[0]?.from ?? row.coverage_from,
+      );
+      const coverageTo = windows.reduce((max, w) => (w.to > max ? w.to : max), windows[0]?.to ?? row.coverage_to);
+
+      return {
+        id: row.id,
+        name: row.name,
+        rowMeaning: rowMeaningOf(row.report_shape, usageSourceTemplateJson.decode(row.template), {
+          memberList: row.cap_member_list,
+          lastActivity: row.cap_last_activity,
+          eventDetail: row.cap_event_detail,
+        }),
+        activityDefinition: row.activity_definition,
+        strictness: row.definition_strictness,
+        direction: row.evidence_direction,
+        capMemberList: row.cap_member_list,
+        capLastActivity: row.cap_last_activity,
+        capEventDetail: row.cap_event_detail,
+        coverageFrom,
+        coverageTo,
+        windows,
+      };
+    });
   }
 
   /**

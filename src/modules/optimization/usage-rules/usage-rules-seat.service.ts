@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
+import { addDays, type BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types';
 import { UsageEvidenceApi } from '../../usage/public/usage-evidence.api';
+import { usageCutoff } from '../../usage/public/usage-retention.policy';
 import { GhostSeatSeatStateRepo } from '../ghost-seat/ghost-seat-seat-state.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
 import { GhostSeatService } from '../ghost-seat/ghost-seat.service';
@@ -246,18 +247,23 @@ export class UsageRulesSeatService {
   ): Finding | { skip: GateSkip } {
     const usableOn = c.usableOn!;
     if (verdict.kind !== 'USABLE') throw new Error('the verdict of the sources was not usable');
+    const cutoff = usageCutoff(c.run.today);
     const leaveSpans = c.leaves.map((leave) => ({ from: leave.startedOn, until: leave.endedOn }));
     const ranges = coveredRanges({
-      windows: verdict.sources.flatMap((source) => source.windows),
+      windows: verdict.sources.flatMap((source) => source.windows.filter((window) => window.to >= cutoff)),
       usableOn,
       today: c.run.today,
       leaves: leaveSpans,
     });
     const coverage = coverageGateOf(daysAfter(ranges, null), c.app.thresholds.review);
     if (coverage) return { skip: coverage };
+    const heldSinceBeforeCutoff = verdict.sources.some((source) =>
+      source.windows.some((window) => window.coveredBeforeCutoffTo != null && window.coveredBeforeCutoffTo >= usableOn),
+    );
     const assessment = assessUsage({
       activeDates: days,
       appeared: person.appeared,
+      heldSinceBeforeCutoff,
       ranges,
       thresholds: c.app.thresholds,
     });
@@ -277,7 +283,7 @@ export class UsageRulesSeatService {
         person,
         usedSources: verdict.sources,
         unmatchedLastActivity: c.app.evidence.unmatchedIdentities.map((identity) => identity.lastActivityDate),
-        lastActiveDate: assessment.lastActiveDate,
+        lastActiveDate: assessment.lastActiveDate ?? (heldSinceBeforeCutoff ? addDays(cutoff, -1) : null),
         coverageDays: assessment.coverageDays,
         daysConsidered: considered,
         daysOverLowerThreshold:

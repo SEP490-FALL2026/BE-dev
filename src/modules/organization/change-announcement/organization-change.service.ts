@@ -97,4 +97,9 @@ export class OrganizationChangeService {
   employeesLeftBy(day: BusinessDate, tx?: DbTx): Promise<string[]> {
     return this.announcements.employeesLeftBy(day, tx);
   }
+
+  /** `TERMINATED` employees whose `EMPLOYEE_LEFT` announcement has `effective_on <= day`, with their last working day. */
+  leaversBy(day: BusinessDate, tx?: DbTx): Promise<{ employeeId: string; leftOn: BusinessDate }[]> {
+    return this.announcements.leaversBy(day, tx);
+  }
 }

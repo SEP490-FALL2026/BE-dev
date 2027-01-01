@@ -36,8 +36,14 @@ export interface CollectorDayFacts {
 export class UsageEmployeeRepo {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The sources of the application, the newest first, at most `limit`, with the days of the range their completed reports cover. */
-  async sourceCoverage(applicationId: string, range: UsageRange, limit: number): Promise<SourceCoverage[]> {
+  /** The sources of the application, the newest first, at most `limit`, with the days of the range on or after `retentionCutoff` their completed reports cover. */
+  async sourceCoverage(
+    applicationId: string,
+    range: UsageRange,
+    limit: number,
+    retentionCutoff: BusinessDate,
+  ): Promise<SourceCoverage[]> {
+    const effectiveFrom = retentionCutoff > range.from ? retentionCutoff : range.from;
     const rows = await this.prisma.$queryRaw<
       Array<{
         source_id: string;
@@ -53,11 +59,12 @@ export class UsageEmployeeRepo {
     >`
       SELECT s.id AS source_id, s.name, s.report_shape::text AS report_shape, s.template,
              s.cap_member_list, s.cap_last_activity, s.cap_event_detail,
-             count(DISTINCT greatest(i.coverage_from, ${range.from}::date) + g.n)::int AS covered_days, max(i.confirmed_at) AS updated_at
+             count(DISTINCT greatest(i.coverage_from, ${effectiveFrom}::date) + g.n)::int AS covered_days, max(i.confirmed_at) AS updated_at
         FROM usage_sources s
         LEFT JOIN usage_imports i ON i.source_id = s.id AND i.status = 'COMPLETED'
-         AND i.coverage_from <= ${range.effectiveTo}::date AND i.coverage_to >= ${range.from}::date
-        LEFT JOIN LATERAL generate_series(0, least(i.coverage_to, ${range.effectiveTo}::date) - greatest(i.coverage_from, ${range.from}::date)) AS g(n) ON true
+         AND ${effectiveFrom}::date <= ${range.effectiveTo}::date
+         AND i.coverage_from <= ${range.effectiveTo}::date AND i.coverage_to >= ${effectiveFrom}::date
+        LEFT JOIN LATERAL generate_series(0, least(i.coverage_to, ${range.effectiveTo}::date) - greatest(i.coverage_from, ${effectiveFrom}::date)) AS g(n) ON true
        WHERE s.application_id = ${applicationId}::uuid
        GROUP BY s.id, s.name, s.created_at
        ORDER BY s.created_at DESC, s.id

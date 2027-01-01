@@ -175,3 +175,9 @@ Khi nhận `PROVISIONING.COMPLETION_ROUTE_MISMATCH`, đọc `details.expected` �
 
 - **Route đọc:** `GET /api/v1/purchase-invoices` và `GET /api/v1/purchase-invoices/{id}` (giữ nguyên hợp đồng).
 - **Đổi ở BE (`D01-12`):** IT Admin đang phụ trách phòng của Request xem được hóa đơn của lô khóa mua cho Request đó (cả trong danh sách và ở chi tiết), cùng phạm vi phòng như hóa đơn Request. IT phòng khác vẫn nhận `404` và không thấy trong danh sách. Quyền nộp lại (`POST /api/v1/purchase-invoices/{id}/resubmission`) không đổi (chỉ chính người nộp); IT thay nộp hóa đơn mới cùng số cho lô đó.
+
+### 6. Nhãn ngày dùng cuối trống cho khuyến nghị `G4` sau dọn dữ liệu 6 tháng (`N1`)
+
+- **Màn áp dụng:** Hàng đợi tối ưu ghế (`G4` / `activityStatus = "INACTIVE"`).
+- **Đổi ở BE:** Số liệu sử dụng nhà cung cấp được xóa sau 6 tháng lịch (`usage_activity_days` và `usage_import_rows`). Ghế giữ trước mốc 6 tháng có báo cáo phủ trước mốc nhưng ngày dùng cuối đã bị xóa vẫn là `G4` (`activityStatus = "INACTIVE"`) với `lastActiveDate = null`.
+- **Việc FE phải làm:** Khi `activityStatus = "INACTIVE"` mà `lastActiveDate` là `null`, hiển thị _"không dùng trong 6 tháng gần nhất"_ — **không** hiển thị _"chưa từng dùng"_ (chữ đó chỉ dành cho `G3` / `NEVER_ACTIVE`).

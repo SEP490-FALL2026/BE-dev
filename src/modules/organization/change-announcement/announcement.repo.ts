@@ -197,4 +197,18 @@ export class AnnouncementRepo {
 
     return rows.map((row) => row.id);
   }
+
+  /** `TERMINATED` employees whose `EMPLOYEE_LEFT` announcement has `effective_on <= day`, with their last working day. */
+  async leaversBy(day: BusinessDate, tx?: DbTx): Promise<{ employeeId: string; leftOn: BusinessDate }[]> {
+    const rows = await (tx ?? this.prisma).$queryRaw<{ id: string; effective_on: Date }[]>`
+      SELECT a.subject_id AS id, a.effective_on
+        FROM organization_change_announcements a
+        JOIN employees e ON e.id = a.subject_id
+       WHERE a.kind = 'EMPLOYEE_LEFT'
+         AND a.effective_on <= ${day}::date
+         AND e.status = 'TERMINATED'
+       ORDER BY a.effective_on, a.subject_id`;
+
+    return rows.map((row) => ({ employeeId: row.id, leftOn: fromDateColumn(row.effective_on) }));
+  }
 }

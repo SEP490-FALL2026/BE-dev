@@ -86,6 +86,9 @@ import { VendorImportTemplateListener } from './vendor-import/vendor-import-temp
 import { CollectorRetentionRepo } from './collector-retention/collector-retention.repo';
 import { CollectorRetentionService } from './collector-retention/collector-retention.service';
 import { CollectorRetentionSweeper } from './collector-retention/collector-retention.job';
+import { VendorUsageRetentionRepo } from './vendor-usage-retention/vendor-usage-retention.repo';
+import { VendorUsageRetentionService } from './vendor-usage-retention/vendor-usage-retention.service';
+import { VendorUsageRetentionSweeper } from './vendor-usage-retention/vendor-usage-retention.job';
 import { UsageSetupApi } from './public/usage-setup.api';
 import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
 
@@ -188,6 +191,9 @@ import { UsageSetupRepo } from './usage-setup/usage-setup.repo';
     CollectorRetentionRepo,
     CollectorRetentionService,
     CollectorRetentionSweeper,
+    VendorUsageRetentionRepo,
+    VendorUsageRetentionService,
+    VendorUsageRetentionSweeper,
     UsageSetupApi,
     UsageSetupRepo,
   ],

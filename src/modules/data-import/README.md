@@ -38,6 +38,7 @@ notifications. Được dùng bởi: onboarding; gốc `src/app/app.module.ts`.
     làm mới, hủy, lần nhập gần nhất cho facade; hàng đợi rà soát `employee-import-review-queue.service.ts` (người đang
     giữ ghế mà file bỏ sót, US-02-02 AC-4).
   - `confirmation/` — `EmployeeImportConfirmationService`: khóa, chấm lại dưới khóa, ghi người, audit, thông báo.
+  - `retention/` — `EmployeeImportRetentionService`, `EmployeeImportRetentionRepo`, `EmployeeImportRetentionSweeper`: xóa dòng `employee_import_rows` của các lượt nhập đã đóng quá 30 ngày (`confirmed_at`, `cancelled_at`, hoặc `expires_at` của `PREVIEW` trước `today - 30` theo múi giờ tổ chức), từng lô 5.000 dòng (`FOR UPDATE SKIP LOCKED`), giữ lại `employee_imports` và số tổng, ghi nhật ký `SYSTEM EMPLOYEE_IMPORT_ROWS.PURGED`.
 - `seat-baseline-import/` — nhập seat baseline (US-02-05): upload, preview, xác nhận, hủy;
   `seat-baseline-imports.controller.ts` (`/seat-baseline-imports…`, chỉ IT Admin); `SeatBaselineImportService`.
   Policy: `seat-baseline-file.policy.ts`, `seat-baseline-rows.policy.ts`. Ghi assignment qua

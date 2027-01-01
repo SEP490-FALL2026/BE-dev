@@ -1,5 +1,10 @@
-import type { BusinessDate } from '../../../core/business-date';
-import type { EvidenceMatchMethod, EvidenceSourceKind, RowMeaning } from '../public/usage-evidence.types';
+import { addDays, type BusinessDate } from '../../../core/business-date';
+import type {
+  EvidenceMatchMethod,
+  EvidenceSourceKind,
+  EvidenceWindow,
+  RowMeaning,
+} from '../public/usage-evidence.types';
 import {
   canConcludeAbsence as vendorCanConcludeAbsence,
   detectableGroups,
@@ -58,4 +63,61 @@ export function weakestMethod(methods: readonly EvidenceMatchMethod[]): Evidence
 /** The days of a list, each once, oldest first. */
 export function distinctSorted(dates: readonly BusinessDate[]): BusinessDate[] {
   return [...new Set(dates)].sort();
+}
+
+interface RawVendorWindow {
+  from: BusinessDate;
+  to: BusinessDate;
+  workspaceId: string | null;
+}
+
+function latestCoveredBeforeCutoff(
+  group: readonly RawVendorWindow[],
+  cutoff: BusinessDate,
+  dayBeforeCutoff: BusinessDate,
+): BusinessDate | null {
+  let latest: BusinessDate | null = null;
+  for (const w of group) {
+    if (w.from >= cutoff) continue;
+    const beforeTo = w.to < cutoff ? w.to : dayBeforeCutoff;
+    if (latest === null || beforeTo > latest) latest = beforeTo;
+  }
+
+  return latest;
+}
+
+function latestWindowOf(group: readonly RawVendorWindow[]): RawVendorWindow {
+  return group.reduce((best, w) => (w.to > best.to || (w.to === best.to && w.from > best.from) ? w : best));
+}
+
+/**
+ * Clips vendor coverage windows at the 6-month retention cutoff per `(source, workspace)` pair while keeping
+ * the latest original window whenever a pair has no post-cutoff window (so stale notices still fire) and
+ * attaching `coveredBeforeCutoffTo` so G3/G4 distinguishes purged old activity from never-used seats.
+ */
+export function clipVendorWindows(windows: readonly RawVendorWindow[], cutoff: BusinessDate): EvidenceWindow[] {
+  const dayBeforeCutoff = addDays(cutoff, -1);
+  const byWorkspace = new Map<string, RawVendorWindow[]>();
+  for (const w of windows) {
+    const key = w.workspaceId ?? '';
+    const list = byWorkspace.get(key);
+    if (list) list.push(w);
+    else byWorkspace.set(key, [w]);
+  }
+  const out: EvidenceWindow[] = [];
+  for (const group of byWorkspace.values()) {
+    const coveredBeforeCutoffTo = latestCoveredBeforeCutoff(group, cutoff, dayBeforeCutoff);
+    const kept = group
+      .filter((w) => w.to >= cutoff)
+      .map((w): EvidenceWindow => ({
+        from: w.from < cutoff ? cutoff : w.from,
+        to: w.to,
+        workspaceId: w.workspaceId,
+        coveredBeforeCutoffTo,
+      }));
+    if (kept.length > 0) out.push(...kept);
+    else out.push({ ...latestWindowOf(group), coveredBeforeCutoffTo });
+  }
+
+  return out.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
 }

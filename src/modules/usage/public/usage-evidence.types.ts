@@ -17,6 +17,8 @@ export interface EvidenceWindow {
   from: BusinessDate;
   to: BusinessDate;
   workspaceId: string | null;
+  /** Latest day strictly before the 6-month retention cutoff covered by a confirmed report of this `(source, workspace)` pair. */
+  coveredBeforeCutoffTo?: BusinessDate | null;
 }
 
 /**

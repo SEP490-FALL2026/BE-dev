@@ -1,4 +1,4 @@
-import { collectorCutoff, COLLECTOR_RETENTION_MONTHS } from './collector-retention.policy';
+import { usageCutoff, USAGE_RETENTION_MONTHS } from '../public/usage-retention.policy';
 
 describe('collector retention cutoff', () => {
   it.each([
@@ -7,7 +7,7 @@ describe('collector retention cutoff', () => {
     ['2026-12-04', '2026-06-04'],
     ['2026-01-01', '2025-07-01'],
   ])('keeps six calendar months before %s', (today, cutoff) => {
-    expect(COLLECTOR_RETENTION_MONTHS).toBe(6);
-    expect(collectorCutoff(today)).toBe(cutoff);
+    expect(USAGE_RETENTION_MONTHS).toBe(6);
+    expect(usageCutoff(today)).toBe(cutoff);
   });
 });

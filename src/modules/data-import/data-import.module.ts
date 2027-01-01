@@ -7,6 +7,9 @@ import { NotificationsModule } from '../notifications/notifications.module';
 import { OrganizationModule } from '../organization/organization.module';
 import { DataImportApi } from './public/data-import.api';
 import { EmployeeImportConfirmationService } from './employee-import/confirmation/employee-import-confirmation.service';
+import { EmployeeImportRetentionSweeper } from './employee-import/retention/employee-import-retention.job';
+import { EmployeeImportRetentionRepo } from './employee-import/retention/employee-import-retention.repo';
+import { EmployeeImportRetentionService } from './employee-import/retention/employee-import-retention.service';
 import { EmployeeImportRepo } from './employee-import/employee-import.repo';
 import { EmployeeImportsController } from './employee-import/employee-imports.controller';
 import { EmployeeImportPreviewService } from './employee-import/preview/employee-import-preview.service';
@@ -39,6 +42,9 @@ import { DataImportTemplateListener } from './data-import-template.listener';
     EmployeeImportRowValidationService,
     EmployeeImportPreviewService,
     EmployeeImportConfirmationService,
+    EmployeeImportRetentionRepo,
+    EmployeeImportRetentionService,
+    EmployeeImportRetentionSweeper,
     SeatBaselineImportRepo,
     SeatBaselineImportService,
     DataImportApi,

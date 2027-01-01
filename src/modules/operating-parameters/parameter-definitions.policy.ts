@@ -274,7 +274,8 @@ export const PARAMETER_DEFINITIONS: readonly ParameterDefinition[] = [
     default: [30, 60, 90],
     unit: 'days',
     unitLabel: 'ngày',
-    description: 'Ba mốc số ngày không dùng, tăng dần, để đánh dấu một seat: theo dõi, xem xét, thu hồi.',
+    description:
+      'Ba mốc số ngày không dùng, tăng dần, để đánh dấu một seat: theo dõi, xem xét, thu hồi. Dữ liệu sử dụng chỉ lưu 6 tháng nên ngưỡng trên 180 ngày không đạt được.',
     source: 'FR-4.12',
   },
   {

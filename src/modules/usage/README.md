@@ -45,6 +45,7 @@ Tầng: T6 (`scripts/arch/tiers.cjs`). Phụ thuộc: devices, catalog, licensin
 ## Capability (không vòng; `usage-evidence` là L0)
 
 - `collector-retention/` — xóa collector quá 6 tháng theo múi giờ tổ chức **và** nhánh xóa theo người nghỉ việc (`TERMINATED` có thông báo `EMPLOYEE_LEFT` với `effective_on <= today - 30`, qua `OrganizationReadApi.employeesLeftBy` và `DevicesApi.registrationIdsOfHolders`), tối đa 5.000 dòng/lệnh; `ai_usage_account_days` và cửa sổ xóa cascade, audit `SYSTEM COLLECTOR_DATA.PURGED` (`reason: 'HOLDER_LEFT'` cho nhánh nghỉ việc, không ghi PII); job mỗi giờ, lượt đầu sau 5 phút. Ngưỡng phát hiện trên khoảng 180 ngày có thể mất ngày dùng cuối từ collector; nên dùng ngưỡng ≤ 180.
+- `vendor-usage-retention/` — xóa `usage_activity_days` quá 6 tháng lịch (`usageCutoff` trong `public/usage-retention.policy.ts`) và dòng `usage_import_rows` của lượt nhập đã đóng (`COMPLETED`, `CANCELLED`, hoặc `PREVIEW` quá `expires_at` ≥ 1 ngày), cùng nhánh người nghỉ việc (`leaverCutoff`, `OrganizationReadApi.leaversBy`: ánh xạ đang hiệu lực hoặc ánh xạ kết thúc sau cùng tới hết ngày làm việc cuối), tối đa 5.000 dòng/lệnh (`FOR UPDATE SKIP LOCKED`), audit `SYSTEM VENDOR_USAGE.PURGED` không ghi nội dung; job `VendorUsageRetentionSweeper` chạy mỗi giờ. Lưu ý: ngưỡng thu hồi trên 180 ngày không bao giờ đạt được vì dữ liệu dùng chỉ lưu 6 tháng; bảng `usage_activity_days` hiện chưa có chỉ mục `(organization_id, activity_date)`.
 - `account-usage/` — phân loại nhóm tài khoản (`OWN`/`COLLEAGUE`/`OTHER`/`UNKNOWN`) và người được tính (`account-group.policy.ts`, `AccountOwnershipService.factsOf`/`emailsOf`), dùng chung cho GET số liệu máy, `usage-evidence` và sự kiện `CollectorUsageListeners`. Chỉ gọi `identity`, `licensing/public`, `organization/public` (không vòng).
 
 - `allowlist/`, `intake-gate/`, `ai-usage/`, `tool-status/` — phía collector (xem bên dưới).
@@ -130,5 +131,4 @@ qua ánh xạ còn hiệu lực lúc đọc, nên sửa ánh xạ sai là đủ 
 Seed-only D-48: `UsageLocalSeedFacadeModule` (chỉ database + audit, do `SeedGraphModule` nạp) xuất `LocalDemoAllowlistApi.publishAsOf`; kiểm `judgeApplication` từ thông tin ứng dụng do seed đọc qua HTTP, thêm phiên bản allowlist bất biến với giờ lịch sử và audit `OPERATOR` `DEMO_DATASET.ALLOWLIST_PUBLISHED_AS_OF`. Cùng danh sách trả `PRESENT`, không ghi. Giờ phát hành mới phải sau bản trước và không vượt hiện tại; người phát hành là app-user UUID.
 
 Collector: lưu lý do `SCHEMA_VIOLATION`, tự phát hành allowlist khi catalog đổi, lô trình duyệt (`WEB_DOMAIN`). Nhà cung
-cấp: bật thu thập ứng dụng liên lạc (`US-01-08`), thông báo ngay lúc cấp quyền (cần hook ở `provisioning`), thời hạn giữ
-dòng thô, kết nối API nhà cung cấp.
+cấp: bật thu thập ứng dụng liên lạc (`US-01-08`), thông báo ngay lúc cấp quyền (cần hook ở `provisioning`), kết nối API nhà cung cấp.

@@ -78,11 +78,11 @@ flowchart BT
   dashboards -->|6| personnel
   dashboards -->|7| requests
   dashboards -->|5| usage
-  data_import -->|6| audit
+  data_import -->|7| audit
   data_import -->|3| catalog
   data_import -->|9| licensing
   data_import -->|2| notifications
-  data_import -->|11| organization
+  data_import -->|12| organization
   data_import -->|5| policies
   devices -->|23| audit
   devices -->|11| catalog
@@ -131,7 +131,7 @@ flowchart BT
   optimization -->|28| organization
   optimization -->|10| personnel
   optimization -->|9| policies
-  optimization -->|14| usage
+  optimization -->|15| usage
   organization -->|18| audit
   organization -->|13| notifications
   personnel -->|24| audit
@@ -158,7 +158,7 @@ flowchart BT
   requests -->|18| operating_parameters
   requests -->|116| organization
   requests -->|41| policies
-  usage -->|14| audit
+  usage -->|15| audit
   usage -->|3| budgets
   usage -->|22| catalog
   usage -->|21| devices
@@ -167,7 +167,7 @@ flowchart BT
   usage -->|15| licensing
   usage -->|4| notifications
   usage -->|2| operating_parameters
-  usage -->|24| organization
+  usage -->|25| organization
   usage -->|4| policies
   usage -->|4| requests
 ```
