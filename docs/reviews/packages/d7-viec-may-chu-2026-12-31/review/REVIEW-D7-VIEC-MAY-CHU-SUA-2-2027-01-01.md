@@ -19,7 +19,7 @@
 | 13  | Tra chéo module                    | [x]        | `git grep` đúng SHA cho mọi hàm đổi tên và mọi nơi dùng kỳ ngắn                                                                                                                                                                                                      |
 | 14  | Báo cáo reviewer phụ               | [-]        | Lượt này không dùng                                                                                                                                                                                                                                                  |
 | 15  | Báo cáo trung thực                 | [x]        | Mục _Phạm vi_                                                                                                                                                                                                                                                        |
-| 16  | Sau khi gộp                        | [-]        | Làm ngay sau khi gộp: so nội dung `dev`, mở PR ghi `merged-migrations.txt`. Kết quả ghi ở `DECISIONS`, `D01-23`                                                                                                                                                      |
+| 16  | Sau khi gộp                        | [x]        | PR #359 thành `c2566649e`; mã trong `dev` giống hệt `e81b11a46` (so bằng `git diff`, chỉ khác `docs/`). Migration ghi ở PR #360, gate thứ tự migration xanh 6/6                                                                                                      |
 
 ## Đối chiếu
 
