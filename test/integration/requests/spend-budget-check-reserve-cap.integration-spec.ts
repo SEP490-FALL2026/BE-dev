@@ -1,5 +1,7 @@
+import request from 'supertest';
+import { pretendBusinessToday } from '../../support/pretend-today';
 import { buildTicketWorld, submitTicket, type TicketWorld } from '../../support/request-ticket-harness';
-import { SpendHarness, type Unit } from '../../support/spend-harness';
+import { SpendHarness, type BudgetSpec, type Unit } from '../../support/spend-harness';
 
 const h = new SpendHarness();
 const M = 1_000_000;
@@ -34,10 +36,12 @@ describe('the cap of the reserve on the first check of a request (integration, r
     await h.stop();
   });
 
-  const unit = async (): Promise<{ u: Unit; versionId: string }> => {
+  const unit = async (
+    budget: BudgetSpec = { total: 200 * M, reserve: 20 * M, spent: 190 * M },
+  ): Promise<{ u: Unit; versionId: string }> => {
     counter += 1;
     const u = await h.departmentWithHead(`P-CAP${counter}`);
-    const version = await h.budgetFor(u, { total: 200 * M, reserve: 20 * M, spent: 190 * M });
+    const version = await h.budgetFor(u, budget);
 
     return { u, versionId: version.id };
   };
@@ -192,18 +196,22 @@ describe('the cap of the reserve on the first check of a request (integration, r
     expect((await h.ctx.sql.query(`SELECT 1 FROM budget_commitments WHERE request_id = $1`, [a])).rows).toEqual([]);
   });
 
-  /** A department of its own with base 200, reserve 20 and 190 spent, and a ticket of two items approved by its head. */
-  const ticketOfTwo = async () => {
-    const { u } = await unit();
+  /** A department of its own with the given budget and a ticket of two items approved by its head. */
+  const ticketOfTwo = async (
+    amounts: readonly [number, number] = [13 * M, 2 * M],
+    budget: BudgetSpec = { total: 200 * M, reserve: 20 * M, spent: 190 * M },
+    terms: readonly [number, number] = [1, 1],
+  ) => {
+    const { u } = await unit(budget);
     const {
       items: [{ requestId: first }, { requestId: second }],
     } = await submitTicket(h, u.member, [
-      h.form(w.plans.miro, { termMonths: 1 }),
-      h.form(w.plans.notion, { termMonths: 1 }),
+      h.form(w.plans.miro, { termMonths: terms[0] }),
+      h.form(w.plans.notion, { termMonths: terms[1] }),
     ]);
     for (const [id, amount] of [
-      [first, 13 * M],
-      [second, 2 * M],
+      [first, amounts[0]],
+      [second, amounts[1]],
     ] as const) {
       await h.decide(id, { decision: 'APPROVE' }, u.head.account).expect(200);
       await h.setPayments(id, { amount });
@@ -233,13 +241,24 @@ describe('the cap of the reserve on the first check of a request (integration, r
     expect(await lastCheck(second)).toMatchObject({ reserve_draw_minor: String(5 * M) });
   });
 
-  it('AC-6 case j: an earlier item not confirmed yet does not count, and confirming it later never judges the cap', async () => {
+  // Replaced old AC-6 case j — SPEC S6: mục sau đi tiếp ⟹ bị chặn vì cả phiếu vượt trần (D31-29).
+  it('VD-S6d: an earlier unconfirmed item counts in what the next one takes (draw 5M blocks), and confirming it later never judges the cap', async () => {
     const { u, first, second } = await ticketOfTwo();
 
     expect(await send([first, second], u)).toEqual([
       expect.objectContaining({ requestId: first, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
-      expect.objectContaining({ requestId: second, outcome: 'SENT_TO_APPROVER' }),
+      expect.objectContaining({ requestId: second, outcome: 'STOPPED', stopReason: 'RESERVE_DRAW_OVER_CAP' }),
     ]);
+    expect(await lastCheck(second)).toMatchObject({
+      outcome: 'BLOCKED',
+      block_reasons: ['RESERVE_DRAW_OVER_CAP'],
+      reserve_draw_minor: String(5 * M),
+    });
+    const queue = h.dataOf<{ items: { requestId: string; overBy: { amount: string; currency: string } | null }[] }>(
+      await h.spendQueue(u.head.account).expect(200),
+    ).items;
+    expect(queue.find((item) => item.requestId === second)?.overBy).toEqual(dong(5 * M));
+
     await h.confirmReserve(first, { reason: 'The reserve covers it' }, u.head.account).expect(200);
 
     expect(await lastCheck(first)).toEqual({
@@ -249,6 +268,215 @@ describe('the cap of the reserve on the first check of a request (integration, r
       reserve_draw_minor: null,
     });
     expect(await h.state(first)).toBe('AWAITING_SPEND_DECISION');
+  });
+
+  const cap20Budget: BudgetSpec = { total: 200 * M, reserve: 100 * M, spent: 200 * M };
+
+  it('VD-S6a: later confirmed item counts when submitting earlier item (draw 30M blocks item 1)', async () => {
+    const { u, first, second } = await ticketOfTwo([15 * M, 15 * M], cap20Budget);
+
+    expect(await send([second], u, [confirm(second)])).toEqual([
+      expect.objectContaining({ requestId: second, outcome: 'SENT_TO_APPROVER' }),
+    ]);
+    expect(await send([first], u)).toEqual([
+      expect.objectContaining({ requestId: first, outcome: 'STOPPED', stopReason: 'RESERVE_DRAW_OVER_CAP' }),
+    ]);
+    expect(await lastCheck(first)).toMatchObject({
+      outcome: 'BLOCKED',
+      block_reasons: ['RESERVE_DRAW_OVER_CAP'],
+      reserve_draw_minor: String(30 * M),
+    });
+  });
+
+  it('VD-S6b: submitting both items unconfirmed blocks item 2 with draw 30M', async () => {
+    const { u, first, second } = await ticketOfTwo([15 * M, 15 * M], cap20Budget);
+
+    expect(await send([first, second], u)).toEqual([
+      expect.objectContaining({ requestId: first, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+      expect.objectContaining({ requestId: second, outcome: 'STOPPED', stopReason: 'RESERVE_DRAW_OVER_CAP' }),
+    ]);
+    expect(await lastCheck(second)).toMatchObject({
+      outcome: 'BLOCKED',
+      block_reasons: ['RESERVE_DRAW_OVER_CAP'],
+      reserve_draw_minor: String(30 * M),
+    });
+  });
+
+  it('VD-S6c: submitting item 2 unconfirmed then item 1 blocks item 1 with draw 30M', async () => {
+    const { u, first, second } = await ticketOfTwo([15 * M, 15 * M], cap20Budget);
+
+    expect(await send([second], u)).toEqual([
+      expect.objectContaining({ requestId: second, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+    ]);
+    expect(await send([first], u)).toEqual([
+      expect.objectContaining({ requestId: first, outcome: 'STOPPED', stopReason: 'RESERVE_DRAW_OVER_CAP' }),
+    ]);
+    expect(await lastCheck(first)).toMatchObject({
+      outcome: 'BLOCKED',
+      block_reasons: ['RESERVE_DRAW_OVER_CAP'],
+      reserve_draw_minor: String(30 * M),
+    });
+  });
+
+  it('VD-S6e: two items totaling 18M under cap 20M are neither blocked by cap', async () => {
+    const { u, first, second } = await ticketOfTwo([10 * M, 8 * M], cap20Budget);
+
+    expect(await send([first, second], u)).toEqual([
+      expect.objectContaining({ requestId: first, outcome: 'AWAITING_RESERVE_CONFIRMATION', stopReason: null }),
+      expect.objectContaining({ requestId: second, outcome: 'AWAITING_RESERVE_CONFIRMATION', stopReason: null }),
+    ]);
+    expect(await lastCheck(second)).toMatchObject({ outcome: 'USES_RESERVE', reserve_draw_minor: String(18 * M) });
+  });
+
+  it('VD-S6f: a cap-blocked ticket item that never passed is not counted when checking item 2 (draw 15M)', async () => {
+    const { u, first, second } = await ticketOfTwo([25 * M, 15 * M], cap20Budget);
+    const outside = await h.paidRequest(u, plan, { amount: 15 * M });
+    await send([outside], u, [confirm(outside)]);
+
+    expect(await send([first], u)).toEqual([
+      expect.objectContaining({ requestId: first, outcome: 'STOPPED', stopReason: 'RESERVE_DRAW_OVER_CAP' }),
+    ]);
+    expect(await send([second], u)).toEqual([
+      expect.objectContaining({ requestId: second, outcome: 'AWAITING_RESERVE_CONFIRMATION', stopReason: null }),
+    ]);
+    expect(await lastCheck(second)).toMatchObject({
+      outcome: 'USES_RESERVE',
+      block_reasons: [],
+      reserve_draw_minor: String(15 * M),
+    });
+  });
+
+  it('VD-S6g: two different tickets of 15M each are not combined (each has draw 15M)', async () => {
+    const { u } = await unit(cap20Budget);
+    const {
+      items: [{ requestId: r1 }],
+    } = await submitTicket(h, u.member, [h.form(w.plans.miro, { termMonths: 1 })]);
+    const {
+      items: [{ requestId: r2 }],
+    } = await submitTicket(h, u.member, [h.form(w.plans.notion, { termMonths: 1 })]);
+    for (const id of [r1, r2]) {
+      await h.decide(id, { decision: 'APPROVE' }, u.head.account).expect(200);
+      await h.setPayments(id, { amount: 15 * M });
+    }
+
+    expect(await send([r1, r2], u)).toEqual([
+      expect.objectContaining({ requestId: r1, outcome: 'AWAITING_RESERVE_CONFIRMATION', stopReason: null }),
+      expect.objectContaining({ requestId: r2, outcome: 'AWAITING_RESERVE_CONFIRMATION', stopReason: null }),
+    ]);
+    expect(await lastCheck(r1)).toMatchObject({ outcome: 'USES_RESERVE', reserve_draw_minor: String(15 * M) });
+    expect(await lastCheck(r2)).toMatchObject({ outcome: 'USES_RESERVE', reserve_draw_minor: String(15 * M) });
+  });
+
+  it('VD-S6h: item 2 within remaining base stays WITHIN_BASE with null reserve_draw_minor when ticket total is under cap', async () => {
+    const { u, first, second } = await ticketOfTwo([15 * M, 2 * M], {
+      total: 200 * M,
+      reserve: 100 * M,
+      spent: 190 * M,
+    });
+
+    await send([first], u);
+    expect(await send([second], u)).toEqual([
+      expect.objectContaining({ requestId: second, outcome: 'SENT_TO_APPROVER', stopReason: null }),
+    ]);
+    expect(await lastCheck(second)).toMatchObject({
+      outcome: 'WITHIN_BASE',
+      block_reasons: [],
+      reserve_draw_minor: null,
+    });
+  });
+
+  it('VD-S6i: supplemented item 1 (16M -> 15M) counts at its new current amount when checking item 2 (draw 30M)', async () => {
+    const { u, first, second } = await ticketOfTwo([16 * M, 15 * M], cap20Budget, [2, 1]);
+
+    expect(await send([first], u)).toEqual([
+      expect.objectContaining({ requestId: first, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+    ]);
+    await h.setPayments(first, { amount: 15 * M });
+    await h.addSupplement(first, { termMonths: 1, reason: 'Rút xuống 1 tháng' }, u.head.account).expect(201);
+
+    expect(await send([second], u)).toEqual([
+      expect.objectContaining({ requestId: second, outcome: 'STOPPED', stopReason: 'RESERVE_DRAW_OVER_CAP' }),
+    ]);
+    expect(await lastCheck(second)).toMatchObject({
+      outcome: 'BLOCKED',
+      block_reasons: ['RESERVE_DRAW_OVER_CAP'],
+      reserve_draw_minor: String(30 * M),
+    });
+  });
+
+  it('VD-S6k: one-step head ticket item 1 returned to AWAITING_REQUESTER_REVISION still counts when item 2 resubmits (draw 30M)', async () => {
+    const { u } = await unit(cap20Budget);
+    const planA = await h.planOf(
+      await h.subscription(10, 'K2', { monthlyPrice: String(15 * M), startDate: `${w.year}-01-05` }),
+    );
+    const planB = await h.planOf(
+      await h.subscription(10, 'K2', { monthlyPrice: String(15 * M), startDate: `${w.year}-01-05` }),
+    );
+    const {
+      items: [{ requestId: first }, { requestId: second }],
+    } = await submitTicket(h, u.head, [h.form(planA, { termMonths: 1 }), h.form(planB, { termMonths: 1 })]);
+
+    expect(await h.state(first)).toBe('AWAITING_SPEND_DECISION');
+    expect(await h.state(second)).toBe('AWAITING_REQUESTER_REVISION');
+    expect(await lastCheck(second)).toMatchObject({
+      outcome: 'BLOCKED',
+      block_reasons: ['RESERVE_DRAW_OVER_CAP'],
+      reserve_draw_minor: String(30 * M),
+    });
+
+    await h.decideSpend(first, { decision: 'RETURN', reason: 'Làm rõ thêm nhu cầu' }, h.deciderOf()).expect(200);
+    expect(await h.state(first)).toBe('AWAITING_REQUESTER_REVISION');
+
+    await request(h.server())
+      .post(`/api/v1/access-requests/${second}/resubmission`)
+      .set(h.as(u.head.account))
+      .send({})
+      .expect(200);
+
+    expect(await h.state(second)).toBe('AWAITING_REQUESTER_REVISION');
+    expect(await checks(second)).toHaveLength(2);
+    expect(await lastCheck(second)).toMatchObject({
+      trigger: 'SUBMISSION',
+      outcome: 'BLOCKED',
+      block_reasons: ['RESERVE_DRAW_OVER_CAP'],
+      reserve_draw_minor: String(30 * M),
+    });
+  });
+
+  it('VD-S6l: item 1 checked and supplemented in prior year still counts when item 2 is submitted in current year (draw 30M)', async () => {
+    const { u, first, second } = await ticketOfTwo([16 * M, 15 * M], { ...cap20Budget, year: h.year }, [2, 1]);
+    await h.budgetFor(u, { ...cap20Budget, year: h.next });
+
+    expect(await send([first], u)).toEqual([
+      expect.objectContaining({ requestId: first, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+    ]);
+    await h.setPayments(first, { amount: 15 * M, year: h.year });
+    await h.addSupplement(first, { termMonths: 1, reason: 'Rút xuống 1 tháng cuối năm' }, u.head.account).expect(201);
+    await h.setPayments(second, { amount: 15 * M, year: h.next });
+
+    const priorMeta = await h.ctx.sql.query<{ budget_year: number; check_year: number }>(
+      `SELECT r.budget_year, y.year AS check_year
+         FROM access_requests r
+         JOIN request_budget_checks c ON c.request_id = r.id
+         JOIN request_budget_check_years y ON y.check_id = c.id
+        WHERE r.id = $1`,
+      [first],
+    );
+    expect(priorMeta.rows).toEqual([{ budget_year: h.year, check_year: h.year }]);
+
+    pretendBusinessToday(h.ctx.app, `${h.next}-01-15`);
+    try {
+      expect(await send([second], u)).toEqual([
+        expect.objectContaining({ requestId: second, outcome: 'STOPPED', stopReason: 'RESERVE_DRAW_OVER_CAP' }),
+      ]);
+      expect(await lastCheck(second)).toMatchObject({
+        outcome: 'BLOCKED',
+        block_reasons: ['RESERVE_DRAW_OVER_CAP'],
+        reserve_draw_minor: String(30 * M),
+      });
+    } finally {
+      pretendBusinessToday(h.ctx.app, w.today);
+    }
   });
 
   it('AC-8: the database keeps the cap on a first check only, with its draw, and never with OVER_RESERVE', async () => {

@@ -113,6 +113,12 @@ const toRecord = (row: CheckRow): CheckRecord => ({
   ranAt: row.ranAt,
 });
 
+/** NULL-safe exclusion of earlier same-ticket items awaiting reserve confirmation (`QĐ-117k`(1)). */
+const excludeEarlierSameTicket = (scope: { ticketId: string; position: number } | null): Prisma.Sql =>
+  scope
+    ? Prisma.sql`AND (r.ticket_id IS DISTINCT FROM ${scope.ticketId}::uuid OR r.ticket_position >= ${scope.position}::int)`
+    : Prisma.empty;
+
 /** The one writer of `request_budget_checks` and their years, which the database keeps append-only (`INV-05`), and its reads. */
 @Injectable()
 export class BudgetCheckRepo {
@@ -255,10 +261,7 @@ export class BudgetCheckRepo {
   ): Promise<Map<string, bigint>> {
     if (pairs.length === 0) return new Map();
     const wanted = Prisma.join(pairs.map((pair) => Prisma.sql`(${pair.costCenterId}::uuid, ${pair.year}::int)`));
-    // NULL-safe exclusion of earlier same-ticket items awaiting reserve confirmation (`QĐ-117k`(1)).
-    const excludeEarlierSameTicket = ticketScope
-      ? Prisma.sql`AND (r.ticket_id IS DISTINCT FROM ${ticketScope.ticketId}::uuid OR r.ticket_position >= ${ticketScope.position}::int)`
-      : Prisma.empty;
+    const excludeEarlier = excludeEarlierSameTicket(ticketScope);
     const rows = await (tx ?? this.prisma).$queryRaw<{ cost_center_id: string; year: number; total: bigint }[]>`
       SELECT COALESCE(latest.cost_center_id, r.cost_center_id) AS cost_center_id,
              GREATEST(y.year, cur.year) AS year,
@@ -273,18 +276,18 @@ export class BudgetCheckRepo {
        WHERE (COALESCE(latest.cost_center_id, r.cost_center_id), GREATEST(y.year, cur.year)) IN (${wanted})
          AND (${exceptRequestId}::uuid IS NULL OR r.id <> ${exceptRequestId}::uuid)
          -- A check made before the three outcomes has none; with a spend step still open it waits all the same (review G23-08).
-         AND ${pendingSpendCondition(excludeEarlierSameTicket)}
+         AND ${pendingSpendCondition(excludeEarlier)}
        GROUP BY COALESCE(latest.cost_center_id, r.cost_center_id), GREATEST(y.year, cur.year)`;
 
     return new Map(rows.map((row) => [`${row.cost_center_id}:${row.year}`, row.total]));
   }
 
   /**
-   * What the earlier items of the ticket that passed cost in the year (`QĐ-117k`(1)): whatever their outcome, they are already in what is
-   * left of the base of this one. Passed means sent to be decided or beyond: waiting for the approver (or for one to exist), approved,
-   * granted. The year is read as `queryPending` reads it: an item still waiting from an earlier year is carried into the current one.
+   * What the other live items of the ticket cost in the year (SPEC S6, `D31-29`, `D31-33`): passed, pending reserve confirmation, or
+   * resubmitting after having passed a first check, regardless of position. `exemptedMinor` is the subset that `pendingForItem` did not
+   * subtract from the remaining base (earlier unconfirmed items and resubmitting items).
    */
-  async earlierTicketCost(
+  async otherTicketItemsCost(
     tx: DbTx,
     input: {
       requestId: string;
@@ -294,24 +297,53 @@ export class BudgetCheckRepo {
       year: number;
       currentYear: number;
     },
-  ): Promise<bigint> {
-    const [row] = await tx.$queryRaw<{ total: bigint }[]>`
-      SELECT COALESCE(SUM(y.cost_minor), 0)::bigint AS total
-        FROM access_requests r
-        JOIN LATERAL (
-          SELECT c.id, c.outcome, c.cost_center_id FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1
-        ) latest ON true
-        JOIN request_budget_check_years y ON y.check_id = latest.id
-       WHERE r.ticket_id = ${input.ticketId}::uuid AND r.ticket_position < ${input.position}::int AND r.id <> ${input.requestId}::uuid
-         AND (r.state IN ('AWAITING_SPEND_DECISION', 'AWAITING_EXECUTION', 'EXECUTING', 'COMPLETED')
-              OR (r.state = 'WAITING_CONTROLLED' AND EXISTS (
-                    SELECT 1 FROM access_request_steps s
-                     WHERE s.request_id = r.id AND s.kind = 'SPEND_APPROVAL' AND s.state IN ('PENDING', 'WAITING'))))
-         AND latest.outcome IN ('WITHIN_BASE', 'USES_RESERVE')
-         AND COALESCE(latest.cost_center_id, r.cost_center_id) = ${input.costCenterId}::uuid
-         AND GREATEST(y.year, ${input.currentYear}::int) = ${input.year}::int`;
+  ): Promise<{ totalMinor: bigint; exemptedMinor: bigint }> {
+    const passed = Prisma.sql`
+      (r.state IN ('AWAITING_SPEND_DECISION', 'AWAITING_EXECUTION', 'EXECUTING', 'COMPLETED')
+       OR (r.state = 'WAITING_CONTROLLED' AND EXISTS (
+             SELECT 1 FROM access_request_steps s
+              WHERE s.request_id = r.id AND s.kind = 'SPEND_APPROVAL' AND s.state IN ('PENDING', 'WAITING'))))
+      AND latest.outcome IN ('WITHIN_BASE', 'USES_RESERVE')`;
+    const pending = pendingSpendCondition();
+    const pendingAfterSkip = pendingSpendCondition(
+      excludeEarlierSameTicket({ ticketId: input.ticketId, position: input.position }),
+    );
+    const mayResubmit = Prisma.sql`
+      r.state IN ('AWAITING_SPEND_SUBMISSION', 'AWAITING_REQUESTER_REVISION')
+      AND EXISTS (
+        SELECT 1 FROM request_budget_checks c
+         WHERE c.request_id = r.id AND c.trigger = 'SUBMISSION' AND c.outcome IN ('WITHIN_BASE', 'USES_RESERVE')
+      )`;
+    const [row] = await tx.$queryRaw<{ total_minor: bigint; exempted_minor: bigint }[]>`
+      SELECT COALESCE(SUM(CASE
+               WHEN item.is_passed OR item.is_pending THEN item.checked_cost
+               WHEN item.may_resubmit AND item.is_pending IS NOT TRUE THEN item.current_cost
+               ELSE 0
+             END), 0)::bigint AS total_minor,
+             COALESCE(SUM(CASE
+               WHEN item.is_pending AND item.is_pending_after_skip IS NOT TRUE THEN item.checked_cost
+               WHEN item.may_resubmit AND item.is_pending IS NOT TRUE THEN item.current_cost
+               ELSE 0
+             END), 0)::bigint AS exempted_minor
+        FROM (
+          SELECT y.cost_minor AS checked_cost,
+                 COALESCE(r.amount_minor, y.cost_minor) AS current_cost,
+                 (${passed}) AS is_passed,
+                 (${pending}) AS is_pending,
+                 (${pendingAfterSkip}) AS is_pending_after_skip,
+                 (${mayResubmit}) AS may_resubmit
+            FROM access_requests r
+            JOIN LATERAL (
+              SELECT c.id, c.outcome, c.ran_at, c.cost_center_id
+                FROM request_budget_checks c WHERE c.request_id = r.id ORDER BY c.number DESC LIMIT 1
+            ) latest ON true
+            JOIN request_budget_check_years y ON y.check_id = latest.id
+           WHERE r.ticket_id = ${input.ticketId}::uuid AND r.id <> ${input.requestId}::uuid
+             AND COALESCE(latest.cost_center_id, r.cost_center_id) = ${input.costCenterId}::uuid
+             AND GREATEST(y.year, ${input.currentYear}::int) = ${input.year}::int
+        ) item`;
 
-    return row?.total ?? 0n;
+    return { totalMinor: row?.total_minor ?? 0n, exemptedMinor: row?.exempted_minor ?? 0n };
   }
 
   /** Whether the request already passed a first check (Owner Q-10 = B): a request sent again after a return is not judged on the cap again. */
