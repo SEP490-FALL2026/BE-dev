@@ -26,8 +26,8 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    # Matches ci.yml's 4-shard, 4-worker duration-balanced integration layout (max ~17.6 min + 50% headroom).
-    timeout-minutes: 27
+    # Matches ci.yml's 4-shard, 4-worker duration-balanced integration layout (max measured + 50% headroom).
+    timeout-minutes: 28
     services:
       postgres: &postgres
         image: postgres:17-alpine
@@ -135,7 +135,7 @@ jobs:
 
   integration-release-clock:
     runs-on: ubuntu-latest
-    timeout-minutes: 29
+    timeout-minutes: 31
     services:
       postgres: *postgres
       redis: *redis
@@ -184,8 +184,8 @@ jobs:
 
   flows:
     runs-on: ubuntu-latest
-    # Five main flows through the real API on the demo dataset (max ~5 min measured on CI + 50% headroom).
-    timeout-minutes: 8
+    # Five main flows through the real API on the demo dataset (max measured on CI + 50% headroom).
+    timeout-minutes: 9
     services:
       postgres: *postgres
     steps:

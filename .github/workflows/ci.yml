@@ -3,7 +3,7 @@ name: Backend CI
 # Test tiers (docs/workspace/items/be-test-architecture-redesign/spec.md, OD-T2, OD-T5; D7B):
 # - quality: rules, format, lint, typecheck, unit, static gates, architecture, build, schema drift, OpenAPI, audit.
 # - http-contract: test/http, one Nest application per file, no database (--maxWorkers=4).
-# - select: detects docs-only (*.md) changes without installing dependencies.
+# - select: detects docs-only (*.md, except src/cli/seed/fixture/**) changes without installing dependencies.
 # - integration: four duration-balanced parallel shards (--maxWorkers=4, test/config/suite-seconds.json) against
 #   disposable PostgreSQL; integration-inband runs timing and serial suites; integration-release-clock runs the 15
 #   release-clock suites at 2026-12-26 UTC. Runs in full on every non-.md PR/push, main, and workflow_dispatch.
@@ -26,6 +26,7 @@ on:
       - 'compose.yaml'
       - 'docker-compose.prod.yml'
       - 'Dockerfile'
+      - 'Caddyfile'
       - '.dockerignore'
       - 'infra/**'
       - 'openapi.json'
@@ -36,6 +37,7 @@ on:
       - 'tsconfig*.json'
       - 'nest-cli.json'
       - 'eslint.config.mjs'
+      - 'eslint-suppressions.json'
       - '.dependency-cruiser.cjs'
       - '.github/workflows/**'
       - '.github/actions/**'
@@ -115,7 +117,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 23
+    timeout-minutes: 28
     services:
       postgres: &postgres
         image: postgres:17-alpine
@@ -202,7 +204,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 9
+    timeout-minutes: 11
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -231,7 +233,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 27
+    timeout-minutes: 28
     services:
       postgres: *postgres
       redis: &redis
@@ -328,7 +330,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true' && (needs.select.outputs.paths != 'NONE' || needs.select.outputs.serial == 'SERIAL')
     runs-on: ubuntu-latest
-    timeout-minutes: 29
+    timeout-minutes: 31
     services:
       postgres: *postgres
       redis: *redis
@@ -409,7 +411,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true' && needs.select.outputs.paths != 'NONE'
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 9
     services:
       postgres: *postgres
     steps:
