@@ -115,9 +115,9 @@ Các bước:
 - `StockIdleTaskRepo.openTasks(organizationId: string): Promise<StockIdleTaskRecord[]>`, xếp theo `id`; `reassign(tx: DbTx, id: string, fromEmployeeId: string, toEmployeeId: string): Promise<boolean>` với `WHERE id = … AND state = 'OPEN' AND assignee_employee_id = <người cũ>`, trả `false` khi không dòng nào khớp.
 - `StockIdleTaskOpeningService.reassign(tx, task, toEmployeeId): Promise<boolean>`: đổi người, ghi nhật ký `STOCK_IDLE_TASK.REASSIGNED` (`SYSTEM`, có người trước và sau), gửi lại `STOCK_IDLE_TASK_OPENED` cho người mới với `eventKey` `stockIdleTaskOpened:<id>:<người mới>`. Không thêm loại thông báo.
 
-- [ ] **Bước 1.** `VD-N8a` → `c`, đỏ.
-- [ ] **Bước 2.** Tách phần chọn người của `candidatesOf` thành một hàm dùng chung cho lúc mở việc và lúc soát lại. `warnIdleRatioForMonth` gọi phần soát **trước** `remindOverdue`, và trước cả nhánh trả về sớm khi không có việc mới. Người đang phụ trách lấy theo danh sách id, một lượt đọc cho thuê bao (`SubscriptionPeriodApi.getPeriods`), một lượt cho lô (`LicenseLotApi.findLotsByIds`). Thuê bao hoặc lô không còn: để nguyên. `openTasks` gọi qua `StockIdleTaskOpeningService.openTasks`, không tiêm repo vào `SharedPoolLineAlertService`: thêm hai API trên là đã đủ 8 phụ thuộc.
-- [ ] **Bước 3.** Mỗi việc một giao dịch, chỉ khóa dòng việc, nên không thêm tầng khóa. Một việc lỗi thì ghi log và làm tiếp việc sau. MUT-N8. Commit.
+- [x] **Bước 1.** `VD-N8a` → `c`, đỏ.
+- [x] **Bước 2.** Tách phần chọn người của `candidatesOf` thành một hàm dùng chung cho lúc mở việc và lúc soát lại. `warnIdleRatioForMonth` gọi phần soát **trước** `remindOverdue`, và trước cả nhánh trả về sớm khi không có việc mới. Người đang phụ trách lấy theo danh sách id, một lượt đọc cho thuê bao (`SubscriptionPeriodApi.getPeriods`), một lượt cho lô (`LicenseLotApi.findLotsByIds`). Thuê bao hoặc lô không còn: để nguyên. `openTasks` gọi qua `StockIdleTaskOpeningService.openTasks`, không tiêm repo vào `SharedPoolLineAlertService`: thêm hai API trên là đã đủ 8 phụ thuộc.
+- [x] **Bước 3.** Mỗi việc một giao dịch, chỉ khóa dòng việc, nên không thêm tầng khóa. Một việc lỗi thì ghi log và làm tiếp việc sau. MUT-N8. Commit.
 
 ### Task 8: kỳ gia hạn giữ giá gốc và hợp đồng (N11, N12)
 
@@ -140,7 +140,7 @@ Các bước:
 
 **Tệp:** `renewal-adjustment-alerts.policy.ts`.
 
-- [ ] **Bước 1.** `VD-N10` đỏ ở vế `false`; thêm `autoRenew` vào điều kiện của `KEPT` trong `candidateNotices`. Commit.
+- [x] **Bước 1.** `VD-N10` đỏ ở vế `false`; thêm `autoRenew` vào điều kiện của `KEPT` trong `candidateNotices`. Commit.
 
 ### Task 10: báo cáo tiết kiệm (R1)
 

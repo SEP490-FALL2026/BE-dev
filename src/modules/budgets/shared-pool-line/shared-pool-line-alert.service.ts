@@ -1,6 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { describeForOperator, traceForOperator } from '../../../infrastructure/observability/operator-error';
+import { LicenseLotApi } from '../../catalog/public/license-lot.api';
+import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { StockIdleTaskOpeningService } from '../stock-idle-task/stock-idle-task-opening.service';
@@ -16,6 +19,8 @@ const MAX_ALERT_SUBSCRIPTIONS = 500;
  */
 @Injectable()
 export class SharedPoolLineAlertService {
+  private readonly logger = new Logger(SharedPoolLineAlertService.name);
+
   constructor(
     private readonly facts: SharedPoolLineFactsService,
     private readonly identity: IdentityAccessApi,
@@ -23,14 +28,17 @@ export class SharedPoolLineAlertService {
     private readonly opening: StockIdleTaskOpeningService,
     private readonly runner: TransactionRunner,
     private readonly lotCosts: LicenseLotCostService,
+    private readonly periods: SubscriptionPeriodApi,
+    private readonly lots: LicenseLotApi,
   ) {}
 
-  /** Reminds the overdue tasks, then opens those of `month` (`YYYY-MM-01`); returns the notices written and the tasks opened. */
+  /** Reviews open tasks before sending overdue reminders, then opens tasks for `month` (`YYYY-MM-01`); counts reminders and new tasks. */
   async warnIdleRatioForMonth(month: BusinessDate): Promise<number> {
     const org = await this.organizationReads.getOrganization();
     if (!org) return 0;
     const today = await this.organizationReads.businessToday(new Date());
-    const reminded = await this.opening.remindOverdue(org.id, today);
+    const failedReassignments = await this.reassignOpenTasks(org.id);
+    const reminded = await this.opening.remindOverdue(org.id, today, failedReassignments);
 
     const exceeding = (await this.facts.linesOfMonth(month, undefined, MAX_ALERT_SUBSCRIPTIONS)).filter(
       (line) => line.exceedsIdleRatioThreshold,
@@ -51,21 +59,63 @@ export class SharedPoolLineAlertService {
       ...exceeding.map((line) => ({ ...line, subjectKind: 'SUBSCRIPTION' as const, subjectId: line.subscriptionId })),
       ...exceedingLots.map((lot) => ({ ...lot, subjectKind: 'LICENSE_LOT' as const, subjectId: lot.lotId })),
     ];
-    if (subjects.length === 0) return [];
-    const responsibleIds = [
-      ...new Set(subjects.map((one) => one.responsibleItAdminEmployeeId).filter((id): id is string => id !== null)),
-    ];
-    const usableItAdmins = await this.identity.findUsableItAdminEmployeeIds(responsibleIds);
-    let superAdmin: Promise<string | null> | undefined;
+    const assignees = await this.assigneesOf(subjects.map((one) => one.responsibleItAdminEmployeeId));
     const candidates: StockIdleCandidate[] = [];
     for (const { subjectKind, subjectId, responsibleItAdminEmployeeId, ratioPercent } of subjects) {
-      const assigneeEmployeeId =
-        responsibleItAdminEmployeeId !== null && usableItAdmins.has(responsibleItAdminEmployeeId)
-          ? responsibleItAdminEmployeeId
-          : await (superAdmin ??= this.identity.findUsableSuperAdminEmployeeId());
-      if (assigneeEmployeeId !== null) candidates.push({ subjectKind, subjectId, assigneeEmployeeId, ratioPercent });
+      const assigneeEmployeeId = assignees.get(responsibleItAdminEmployeeId);
+      if (assigneeEmployeeId) candidates.push({ subjectKind, subjectId, assigneeEmployeeId, ratioPercent });
     }
 
     return candidates;
+  }
+
+  private async assigneesOf(responsibleEmployeeIds: readonly (string | null)[]) {
+    const ids = [...new Set(responsibleEmployeeIds)];
+    if (ids.length === 0) return new Map<string | null, string | null>();
+    const usableItAdmins = await this.identity.findUsableItAdminEmployeeIds(ids.filter((id) => id !== null));
+    const needsFallback = ids.some((id) => id === null || !usableItAdmins.has(id));
+    const fallback = needsFallback ? await this.identity.findUsableSuperAdminEmployeeId() : null;
+
+    return new Map(ids.map((id) => [id, id !== null && usableItAdmins.has(id) ? id : fallback]));
+  }
+
+  private async reassignOpenTasks(organizationId: string): Promise<Set<string>> {
+    const failed = new Set<string>();
+    const tasks = await this.opening.openTasks(organizationId);
+    if (tasks.length === 0) return failed;
+    const idsOf = (kind: StockIdleCandidate['subjectKind']) => [
+      ...new Set(tasks.filter((task) => task.subjectKind === kind).map((task) => task.subjectId)),
+    ];
+    const subscriptionIds = idsOf('SUBSCRIPTION');
+    const lotIds = idsOf('LICENSE_LOT');
+    const [periods, lots] = await Promise.all([
+      subscriptionIds.length ? this.periods.getPeriods(subscriptionIds) : [],
+      this.lots.findLotsByIds(lotIds),
+    ]);
+    const periodOwners = new Map(periods.map((period) => [period.subscriptionId, period.responsibleItAdminEmployeeId]));
+    const existingSubjects = tasks.flatMap((task) => {
+      const owner =
+        task.subjectKind === 'SUBSCRIPTION'
+          ? periodOwners.get(task.subjectId)
+          : lots.get(task.subjectId)?.responsibleItAdminEmployeeId;
+
+      return owner === undefined ? [] : [{ task, owner }];
+    });
+    const assignees = await this.assigneesOf(existingSubjects.map(({ owner }) => owner));
+    for (const { task, owner } of existingSubjects) {
+      const assignee = assignees.get(owner);
+      if (!assignee || assignee === task.assigneeEmployeeId) continue;
+      try {
+        await this.runner.run((tx) => this.opening.reassign(tx, task, assignee));
+      } catch (error) {
+        failed.add(task.id);
+        this.logger.error(
+          `Stock idle task ${task.id} reassignment failed: ${describeForOperator(error)}`,
+          traceForOperator(error),
+        );
+      }
+    }
+
+    return failed;
   }
 }

@@ -1,4 +1,6 @@
 import type { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import type { LicenseLotApi } from '../../catalog/public/license-lot.api';
+import type { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { LicenseLotCostService } from './license-lot-cost.service';
@@ -43,6 +45,7 @@ describe('SharedPoolLineAlertService (stock idle tasks in place of the IT alerts
       businessToday: jest.fn().mockResolvedValue('2027-04-02'),
     };
     const opening = {
+      openTasks: jest.fn().mockResolvedValue([]),
       openFor: jest.fn((...[, , , , candidates]: unknown[]) => Promise.resolve((candidates as unknown[]).length)),
       remindOverdue: jest.fn().mockResolvedValue(0),
     };
@@ -59,6 +62,8 @@ describe('SharedPoolLineAlertService (stock idle tasks in place of the IT alerts
       opening as unknown as StockIdleTaskOpeningService,
       runner as unknown as TransactionRunner,
       lotCosts as unknown as LicenseLotCostService,
+      { getPeriods: jest.fn() } as unknown as SubscriptionPeriodApi,
+      { findLotsByIds: jest.fn() } as unknown as LicenseLotApi,
     );
 
     return { service, identity, opening, runner, lotCosts };
@@ -111,6 +116,6 @@ describe('SharedPoolLineAlertService (stock idle tasks in place of the IT alerts
     opening.remindOverdue.mockResolvedValue(3);
 
     expect(await service.warnIdleRatioForMonth('2027-02-01')).toBe(3);
-    expect(opening.remindOverdue).toHaveBeenCalledWith('org-1', '2027-04-02');
+    expect(opening.remindOverdue).toHaveBeenCalledWith('org-1', '2027-04-02', new Set());
   });
 });

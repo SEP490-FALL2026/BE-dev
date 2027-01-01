@@ -237,4 +237,10 @@ export const BUDGET_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'budgets',
     resourceTypes: ['STOCK_IDLE_TASK'],
   },
+  {
+    action: 'STOCK_IDLE_TASK.REASSIGNED',
+    label: 'Đổi người phụ trách việc rà kho',
+    module: 'budgets',
+    resourceTypes: ['STOCK_IDLE_TASK'],
+  },
 ];
