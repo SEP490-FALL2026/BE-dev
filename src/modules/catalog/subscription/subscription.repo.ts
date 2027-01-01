@@ -463,7 +463,7 @@ export class SubscriptionRepo {
         startDate: true,
         endDate: true,
         renewalDate: true,
-        renewedBy: { select: { id: true } },
+        renewedBy: { select: { id: true, status: true } },
         plan: { select: { name: true, provisioningType: true, application: { select: { name: true } } } },
       },
       orderBy: { id: 'asc' },
@@ -482,7 +482,7 @@ export class SubscriptionRepo {
       startDate: row.startDate ? fromDateColumn(row.startDate) : null,
       endDate: row.endDate ? fromDateColumn(row.endDate) : null,
       renewalDate: row.renewalDate ? fromDateColumn(row.renewalDate) : null,
-      hasSuccessor: row.renewedBy !== null,
+      hasSuccessor: row.renewedBy?.status === 'ACTIVE',
     }));
   }
 
