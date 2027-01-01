@@ -481,7 +481,7 @@ describe('the cap of the reserve on the first check of a request (integration, r
 
   it('VD-S6m: approved item booked to prior year does not count toward current year 20% reserve draw cap (draw 15M)', async () => {
     const { u, first, second } = await ticketOfTwo([15 * M, 15 * M], { ...cap20Budget, year: h.year }, [1, 1]);
-    // Next year base is already 15M into reserve (remainingBase = -15M, reserve = 100M, cap = 20M), so counting item 1 would push draw to 30M.
+    // SPEC 0.8 VD-S6m: current year remaining base is -15M (total 200M, spent 215M, reserve 100M, cap 20M); prior-year approved item 1 does not count (D01-13, D01-16).
     await h.budgetFor(u, { total: 200 * M, reserve: 100 * M, spent: 215 * M, year: h.next });
 
     expect(await send([first], u)).toEqual([
@@ -498,6 +498,61 @@ describe('the cap of the reserve on the first check of a request (integration, r
         expect.objectContaining({ requestId: second, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
       ]);
       expect(await lastCheck(second)).toMatchObject({
+        outcome: 'USES_RESERVE',
+        reserve_draw_minor: String(15 * M),
+      });
+    } finally {
+      pretendBusinessToday(h.ctx.app, w.today);
+    }
+  });
+
+  it('VD-S6n: prior-year item still AWAITING_SPEND_DECISION counts (blocked, draw 30M); prior-year COMPLETED item does not (draw 15M)', async () => {
+    const pendingTicket = await ticketOfTwo([15 * M, 15 * M], { ...cap20Budget, year: h.year }, [1, 1]);
+    await h.budgetFor(pendingTicket.u, { total: 200 * M, reserve: 100 * M, spent: 215 * M, year: h.next });
+    expect(await send([pendingTicket.first], pendingTicket.u)).toEqual([
+      expect.objectContaining({ requestId: pendingTicket.first, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+    ]);
+    await h
+      .confirmReserve(pendingTicket.first, { reason: 'The reserve covers it' }, pendingTicket.u.head.account)
+      .expect(200);
+    expect(await h.state(pendingTicket.first)).toBe('AWAITING_SPEND_DECISION');
+    await h.setPayments(pendingTicket.second, { amount: 15 * M, year: h.next });
+
+    const doneTicket = await ticketOfTwo([15 * M, 15 * M], { ...cap20Budget, year: h.year }, [1, 1]);
+    await h.budgetFor(doneTicket.u, { total: 200 * M, reserve: 100 * M, spent: 215 * M, year: h.next });
+    expect(await send([doneTicket.first], doneTicket.u)).toEqual([
+      expect.objectContaining({ requestId: doneTicket.first, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+    ]);
+    await h
+      .confirmReserve(doneTicket.first, { reason: 'The reserve covers it' }, doneTicket.u.head.account)
+      .expect(200);
+    await h.decideSpend(doneTicket.first, { decision: 'APPROVE' }, h.deciderOf()).expect(200);
+    await h.ctx.sql.query(
+      `UPDATE access_requests SET state = 'COMPLETED', granted_on = $2::date, grant_completed_at = ($2 || 'T03:00:00Z')::timestamptz WHERE id = $1`,
+      [doneTicket.first, `${h.year}-11-20`],
+    );
+    expect(await h.state(doneTicket.first)).toBe('COMPLETED');
+    await h.setPayments(doneTicket.second, { amount: 15 * M, year: h.next });
+
+    pretendBusinessToday(h.ctx.app, `${h.next}-01-15`);
+    try {
+      expect(await send([pendingTicket.second], pendingTicket.u)).toEqual([
+        expect.objectContaining({
+          requestId: pendingTicket.second,
+          outcome: 'STOPPED',
+          stopReason: 'RESERVE_DRAW_OVER_CAP',
+        }),
+      ]);
+      expect(await lastCheck(pendingTicket.second)).toMatchObject({
+        outcome: 'BLOCKED',
+        block_reasons: ['RESERVE_DRAW_OVER_CAP'],
+        reserve_draw_minor: String(30 * M),
+      });
+
+      expect(await send([doneTicket.second], doneTicket.u)).toEqual([
+        expect.objectContaining({ requestId: doneTicket.second, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+      ]);
+      expect(await lastCheck(doneTicket.second)).toMatchObject({
         outcome: 'USES_RESERVE',
         reserve_draw_minor: String(15 * M),
       });
