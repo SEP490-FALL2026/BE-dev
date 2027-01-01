@@ -1,6 +1,6 @@
 # Tiến độ Đợt 7, gói 7C phần 1 — Bảo
 
-Nhánh `fix/d7-no-gia-han` tách từ `origin/dev` tại `f2b594163a814c8ee98f289401a66b61fef6b5e9`, sau đó cập nhật nền `origin/dev` lên `9965a9fdf1f6afe9d5a5cb8c423a00cde12639b0` tại `eb76eab12`. Task 8 tạm dừng ở GAP-1. Task 9 và 7 được làm tiếp trong lúc chờ, Task 8 tiếp tục sau khi chốt. CI, nightly và run ID trên GitHub chờ thông báo nghiệm thu gói CI nhanh.
+Nhánh `fix/d7-no-gia-han` tách từ `origin/dev` tại `f2b594163a814c8ee98f289401a66b61fef6b5e9`, sau đó cập nhật nền `origin/dev` lên `9965a9fdf1f6afe9d5a5cb8c423a00cde12639b0` tại `eb76eab12`. Task 8 tạm dừng ở GAP-1. Task 9 và 7 được làm tiếp trong lúc chờ, Task 8 tiếp tục sau khi chốt.
 
 ## Task và ví dụ
 
@@ -66,4 +66,48 @@ Mỗi dòng dưới đây là assertion đỏ quan sát được khi sửa tạm
 - `pnpm test:scripts` trên nền ban đầu có 265 test xanh, 2 test bỏ qua theo cấu hình và 69 test lỗi do sandbox Windows chặn thư mục tạm của test script vận hành. Chạy lại `node --test scripts/verify/deploy-release.test.mjs scripts/verify/seed.test.mjs` với quyền ghi thư mục tạm được 91/91. Hai bộ này dùng Docker giả lập.
 - Sau cập nhật nền, 126/126 unit test liên quan, 15/15 ca tích hợp của hai suite D7 và 32/32 test cấu hình CI đều xanh. Đồ thị sinh lại trùng với tệp bàn giao. Kiểm sơ đồ, route, tài liệu và phát hiện suite đều xanh trên nền mới. Kiểm `it.skip` vẫn có 9 dòng ở cả nhánh bàn giao và `origin/dev`.
 - Rà soát độc lập không phát hiện lỗi thứ tự khóa. Ca lỗi khi đổi người dẫn đến nhắc nhầm người cũ được xử lý theo GAP-5. Hai đề xuất kiểm thử bổ sung mức nhỏ gồm giá gốc của kỳ nhiều dòng và quan sát riêng thứ tự lấy khóa của thao tác gắn tay. Các ca VD đã chạy song song gắn, gỡ và sửa hợp đồng, có quan sát khóa PostgreSQL ở ca gỡ.
-- CI đầy đủ, nightly, integration toàn bộ trên GitHub và run ID đúng SHA còn chờ xác nhận nghiệm thu gói CI nhanh.
+- Nhánh đã push đúng SHA `7fbad4411159685a08030006f9079a7632ca5d6e`. [Backend CI #53149836564](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/53149836564) chạy thủ công, hoàn tất `success` với 11/11 job kiểm tra xanh trong 17 phút 59 giây. Job deploy được bỏ qua theo điều kiện workflow.
+- Ở lượt đầu, việc kích hoạt nightly còn chờ yêu cầu riêng. Người giao đã yêu cầu chạy đầy đủ CI và nightly trên SHA cuối của lượt sửa.
+
+## Lượt sửa theo SPEC 0.8
+
+Nhánh đã gộp `origin/dev` tại `718eb705e`. Ba ca `VD-N8d` đến `VD-N8f` đều đỏ trên mã cũ vì việc vẫn được giao cho chủ kỳ tháng 12. Bản sửa đọc chuỗi gia hạn theo từng bậc bằng `SubscriptionPeriodApi.getPeriods`. Cả lúc mở và lúc soát lại đều dùng chủ kỳ mới nhất đã bắt đầu theo ngày nghiệp vụ. `subject_id` tiếp tục trỏ tới kỳ của việc.
+
+| Việc                                                                  | Commit      | Kiểm thử                                               |
+| --------------------------------------------------------------------- | ----------- | ------------------------------------------------------ |
+| Mở và soát việc rà kho theo kỳ đã bắt đầu, cập nhật README            | `21a9c10e5` | `VD-N8a` đến `VD-N8f`, `GAP-5` và suite rà kho hiện có |
+| Bảo vệ điều kiện người được giao cũ khi cập nhật                      | `21a9c10e5` | `MUT-N8-CAS`                                           |
+| Kiểm luật giữ hoặc xóa giá gốc ở kỳ nhiều dòng và khi sửa thuê bao cũ | `5dda4cfd3` | `VD-N11f`, `VD-N11g`, `VD-N11h`                        |
+
+Hai suite unit xanh 9/9 và ba suite tích hợp PostgreSQL xanh 25/25. ESLint trên năm tệp TypeScript đổi và `tsc --noEmit` đều qua. Ca cũ `GAP-1` chuyển tên thành `VD-N11h` theo `D01-19`. Kỳ vọng hai cột giá gốc trống vẫn giữ nguyên. Mock `getPeriods` của unit Budgets trả danh sách rỗng để giữ điều kiện fixture cũ.
+
+### Đột biến của lượt sửa
+
+Đã in `git diff --stat` trước khi chạy. Các thay đổi thử chỉ nằm trong checkout kiểm thử và được khôi phục sau mỗi lượt.
+
+| Đột biến                                 | Test đỏ      | Dòng assertion và kết quả                                                                                                     |
+| ---------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------- |
+| Soát theo chủ kỳ cũ                      | `VD-N8d`     | Dòng 223, `expect(await task(taskId)).toMatchObject(...)`. Nhận A, chờ C.                                                     |
+| Mở theo chủ kỳ cũ                        | `VD-N8e`     | Dòng 247, `expect(rows.map(({ assignee_employee_id }) => assignee_employee_id)).toEqual([c.employeeId])`. Nhận A, chờ C.      |
+| Đi cả qua kỳ chưa bắt đầu                | `VD-N8f`     | Dòng 264, `expect(await task(taskId)).toMatchObject(...)`. Nhận A, chờ C.                                                     |
+| Bỏ điều kiện giữ đủ dòng                 | `VD-N11f`    | Dòng 170, `expect(fewer.originalPrice).toBeNull()`. Nhận `{ amountMinor: 400n, currency: 'USD' }`.                            |
+| Bỏ điều kiện giá VND thay đổi            | `VD-N11g`    | Dòng 233, `expect(await originalPrice(subscriptionId)).toEqual({ minor: null, currency: null })`. Nhận `400` cent USD.        |
+| Bỏ điều kiện chu kỳ trả thay đổi khi sửa | `VD-N11h`    | Dòng 233, cùng assertion. Nhận `400` cent USD.                                                                                |
+| Bỏ người được giao cũ khỏi `WHERE`       | `MUT-N8-CAS` | Dòng 278, `await expect(runner.run((tx) => opening.reassign(tx, stale, h.sa.employeeId))).resolves.toBe(false)`. Nhận `true`. |
+
+### GAP sau rà soát
+
+| GAP   | Mục và tệp                                                             | Kết luận                                                                                                                                                                                                                                                                                       |
+| ----- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GAP-1 | N11, `renewal-price-and-contract.integration-spec.ts`                  | `D01-19` chốt xóa giá gốc khi đổi chu kỳ ở cùng số tiền VND mỗi kỳ. Test mang mã `VD-N11h`.                                                                                                                                                                                                    |
+| GAP-2 | PLAN, `mf2-abrupt-departure.flow-spec.ts`, `mf3-transfer.flow-spec.ts` | Chín ca bỏ qua thuộc Task 4 của Neon, ngoài lượt sửa này.                                                                                                                                                                                                                                      |
+| GAP-3 | N8, `shared-pool-line-alert.service.ts`                                | Số trả về vẫn đếm việc mới và nhắc quá hạn. Bàn giao việc không cộng vào số này.                                                                                                                                                                                                               |
+| GAP-4 | N8, `stock-idle-task-opening.service.ts`                               | `D01-20` giữ khóa chống trùng thông báo đã chốt trong PLAN.                                                                                                                                                                                                                                    |
+| GAP-5 | N8, `shared-pool-line-alert.service.ts`                                | SPEC đã chốt hoãn nhắc cho việc đổi chủ lỗi và xử lý tiếp các việc khác.                                                                                                                                                                                                                       |
+| GAP-6 | N8, `shared-pool-line-alert.service.ts`                                | SPEC mô tả chuỗi hợp lệ. Nếu API thiếu kỳ gốc, giữ cách lấy chủ từ dữ kiện tháng khi mở và bỏ qua việc khi soát. Nếu kỳ sau không đọc được, thiếu ngày bắt đầu hoặc ngày không tăng, dừng ở kỳ cuối đọc được. Dừng sớm giữ hành vi hiện có với dữ liệu thiếu và tránh đi qua kỳ chưa xác nhận. |
+| GAP-7 | N8, `stock-idle-task-reassignment.integration-spec.ts`                 | Ca `MUT-N8-CAS` nằm ngoài bảng VD/MUT và được yêu cầu trực tiếp. Khi một lượt khác đã ghi chủ B, lượt cầm ảnh chụp chủ A trả `false`, giữ B, không ghi nhật ký và không gửi thông báo.                                                                                                         |
+| GAP-8 | N8, `stock-idle-task-reassignment.integration-spec.ts`                 | `VD-N8e` còn kiểm tra đúng một thông báo mở việc gửi C với khóa `stockIdleTaskOpened:<id>`. Kỳ vọng này bảo vệ cơ chế thông báo đã có khi đổi cách chọn người mở việc.                                                                                                                         |
+
+### Số đo CI
+
+[Backend CI #53157224422](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/53157224422) xanh 11/11 trên `5dda4cfd320b93b3c0f8c781b542a86598220bce`. Job deploy được bỏ qua. `pnpm ci:suite-seconds <thư-mục-artifact> --shards 4` đọc đủ bốn artifact, đo 803 suite và báo `Unmeasured suites: 0`. Manifest cập nhật hai suite của gói với 8,7 giây cho `stock-idle-task-reassignment.integration-spec.ts` và 18 giây cho `renewal-price-and-contract.integration-spec.ts`.
