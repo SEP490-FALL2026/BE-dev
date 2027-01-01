@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import type { PersonalVendorUsage } from '../public/usage-evidence.types';
 import { leaverCutoff, usageCutoff } from '../public/usage-retention.policy';
 import { UsageEmployeeRepo, type CollectorDayFacts, type SourceCoverage } from './usage-employee.repo';
 import {
@@ -249,6 +251,26 @@ export class UsageEmployeeViewService {
     );
 
     return days.length === 0 ? null : collectorDetailOf(days, period);
+  }
+
+  /** Vendor-reported usage of `employeeId` within the 6-month retention window for personal-data export (N17). */
+  async personalVendorUsage(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<PersonalVendorUsage[]> {
+    const rows = await this.employees.personalVendorUsage(employeeId, usageCutoff(today), tx);
+    if (rows.length === 0) return [];
+    const apps = await this.catalog.getCollectorApplications(
+      rows.map((row) => row.applicationId),
+      tx,
+    );
+    const nameById = new Map(apps.map((app) => [app.id, app.name]));
+
+    return rows
+      .map((row) => ({
+        applicationName: nameById.get(row.applicationId) ?? row.applicationId,
+        reportedUntil: row.reportedUntil,
+        activeDates: row.activeDates,
+        activeWindows: row.activeWindows,
+      }))
+      .sort((a, b) => a.applicationName.localeCompare(b.applicationName));
   }
 }
 

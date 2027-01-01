@@ -8,6 +8,7 @@ import {
   insertOpeningLot,
 } from '../../support/builders/catalog.builder';
 import { DashboardHarness } from '../../support/dashboard-harness';
+import { pretendBusinessToday } from '../../support/pretend-today';
 
 const PNG = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00,
@@ -22,6 +23,10 @@ describe('personal data export (integration, real PostgreSQL, J1)', () => {
   beforeAll(async () => {
     await h.start();
   }, 120000);
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
 
   afterAll(async () => {
     await h.stop();
@@ -289,6 +294,7 @@ describe('personal data export (integration, real PostgreSQL, J1)', () => {
       'requests',
       'rights',
       'usageDays',
+      'vendorUsage',
     ]);
     expect(Object.keys(lanJson.profile).sort()).toEqual([
       'avatar',
@@ -388,5 +394,167 @@ describe('personal data export (integration, real PostgreSQL, J1)', () => {
     } finally {
       h.storage.unavailable.delete('readObject');
     }
+  });
+
+  it('VD-N17a & VD-N17b: includes 6-month vendorUsage for active mappings, clamps windows, includes zero-activity apps, omits stale reports, and leaks no colleague or recommendation fields', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-11-01');
+    const dept = await h.departmentWithHead('P-N17');
+    const lan = await h.employeeIn(dept.department, 'NV-LAN-N17');
+    const minh = await h.employeeIn(dept.department, 'NV-MINH-N17');
+
+    const { rows: emailRows } = await h.ctx.sql.query<{
+      id: string;
+      work_email: string;
+      normalized_work_email: string;
+    }>(`SELECT id, work_email, normalized_work_email FROM employees WHERE id = ANY($1::uuid[])`, [
+      [lan.employeeId, minh.employeeId],
+    ]);
+    const lanRow = emailRows.find((r) => r.id === lan.employeeId)!;
+    const minhRow = emailRows.find((r) => r.id === minh.employeeId)!;
+
+    const appOf = (name: string) =>
+      declareApplication(h.ctx, h.it1.accessToken, {
+        name,
+        kind: 'SAAS',
+        vendorName: h.unique('Vendor N17'),
+        dataSensitivity: 'LOW',
+        communication: { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false },
+      });
+
+    const figmaName = h.unique('Figma N17');
+    const canvaName = h.unique('Canva N17');
+    const notionName = h.unique('Notion N17');
+    const figmaAppId = await appOf(figmaName);
+    const canvaAppId = await appOf(canvaName);
+    const notionAppId = await appOf(notionName);
+
+    const seedSourceAndImport = async (
+      applicationId: string,
+      sourceName: string,
+      coverageFrom: string,
+      coverageTo: string,
+    ) => {
+      const sourceId = randomUUID();
+      const importId = randomUUID();
+      await h.ctx.sql.query(
+        `INSERT INTO usage_sources (
+           id, organization_id, application_id, name, identifier_type, report_shape, template, time_zone,
+           activity_definition, definition_strictness, evidence_direction,
+           cap_member_list, cap_last_activity, cap_event_detail, created_by_app_user_id
+         )
+         VALUES (
+           $1, $2, $3, $4, 'EMAIL', 'EVENT', '{}'::jsonb, 'Asia/Ho_Chi_Minh',
+           'Active edit', 'STRICT', 'POSITIVE_AND_NEGATIVE', true, true, true, $5
+         )`,
+        [sourceId, h.seed.organizationId, applicationId, sourceName, h.it1.appUserId],
+      );
+      await h.ctx.sql.query(
+        `INSERT INTO usage_imports (
+           id, organization_id, source_id, format, status, coverage_from, coverage_to, coverage_basis,
+           content_hash, summary, result, confirm_key, notice_mode, notice_at, expires_at,
+           uploaded_by_app_user_id, confirmed_by_app_user_id, confirmed_at
+         )
+         VALUES (
+           $1, $2, $3, 'CSV', 'COMPLETED', $4::date, $5::date, 'DECLARED',
+           $6, '{}'::jsonb, '{}'::jsonb, $7, 'SYSTEM_SENT', now(), now() + interval '1 day', $8, $8, now()
+         )`,
+        [
+          importId,
+          h.seed.organizationId,
+          sourceId,
+          coverageFrom,
+          coverageTo,
+          randomUUID(),
+          randomUUID(),
+          h.it1.appUserId,
+        ],
+      );
+      return { sourceId, importId };
+    };
+
+    const mapIdentity = async (applicationId: string, employeeId: string, raw: string, normalized: string) => {
+      await h.ctx.sql.query(
+        `INSERT INTO usage_identity_mappings (
+           id, organization_id, application_id, identifier_type, normalized_identifier, raw_identifier,
+           employee_id, method, confidence, confirmed_by_app_user_id
+         )
+         VALUES (gen_random_uuid(), $1, $2, 'EMAIL', $3, $4, $5, 'EXACT_EMAIL', 'HIGH', $6)`,
+        [h.seed.organizationId, applicationId, normalized, raw, employeeId, h.it1.appUserId],
+      );
+    };
+
+    // Figma: reported until 2026-10-31; Lan active on 2026-10-05, old unpurged day 2026-04-01 (7m ago -> excluded),
+    // window 2026-04-20..2026-05-15 (clamped from 2026-05-01); Minh also active on 2026-10-06 (must not leak).
+    const figma = await seedSourceAndImport(figmaAppId, 'Figma export', '2026-04-01', '2026-10-31');
+    await mapIdentity(figmaAppId, lan.employeeId, lanRow.work_email, lanRow.normalized_work_email);
+    await mapIdentity(figmaAppId, minh.employeeId, minhRow.work_email, minhRow.normalized_work_email);
+    await h.ctx.sql.query(
+      `INSERT INTO usage_activity_days (
+         id, organization_id, source_id, import_id, application_id, identifier_type, normalized_identifier,
+         activity_date, window_from, event_class, basis
+       )
+       VALUES
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', $5, '2026-10-05'::date, NULL, 'VALUE', 'ACTIVE_DATE'),
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', $5, '2026-04-01'::date, NULL, 'VALUE', 'ACTIVE_DATE'),
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', $5, '2026-05-15'::date, '2026-04-20'::date, 'PASSIVE', 'ACTIVE_IN_WINDOW'),
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', $5, '2026-10-07'::date, NULL, 'AUTH_ONLY', 'ACTIVE_DATE'),
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', $6, '2026-10-06'::date, NULL, 'VALUE', 'ACTIVE_DATE')`,
+      [
+        h.seed.organizationId,
+        figma.sourceId,
+        figma.importId,
+        figmaAppId,
+        lanRow.normalized_work_email,
+        minhRow.normalized_work_email,
+      ],
+    );
+
+    // Canva: confirmed report within 6 months, active mapping for Lan, 0 active dates -> included with activeDates: [].
+    await seedSourceAndImport(canvaAppId, 'Canva export', '2026-10-01', '2026-10-30');
+    await mapIdentity(canvaAppId, lan.employeeId, lanRow.work_email, lanRow.normalized_work_email);
+
+    // Notion: latest report 8 months ago (2026-03-01 < cutoff 2026-05-01) -> omitted entirely.
+    await seedSourceAndImport(notionAppId, 'Notion export', '2026-02-01', '2026-03-01');
+    await mapIdentity(notionAppId, lan.employeeId, lanRow.work_email, lanRow.normalized_work_email);
+
+    const res = await request(h.server()).get('/api/v1/me/personal-data').set(h.as(lan.account)).expect(200);
+    const json = JSON.parse(res.text) as PersonalDataPayload;
+
+    expect(json.vendorUsage).toEqual(
+      [
+        {
+          applicationName: canvaName,
+          reportedUntil: '2026-10-30',
+          activeDates: [],
+          activeWindows: [],
+        },
+        {
+          applicationName: figmaName,
+          reportedUntil: '2026-10-31',
+          activeDates: ['2026-10-05'],
+          activeWindows: [{ from: '2026-05-01', to: '2026-05-15' }],
+        },
+      ].sort((a, b) => a.applicationName.localeCompare(b.applicationName)),
+    );
+    expect(json.vendorUsage.find((row) => row.applicationName === notionName)).toBeUndefined();
+    for (const row of json.vendorUsage) {
+      expect(Object.keys(row).sort()).toEqual(['activeDates', 'activeWindows', 'applicationName', 'reportedUntil']);
+      expect(row).not.toHaveProperty('recommendation');
+      expect(row).not.toHaveProperty('tier');
+      expect(row).not.toHaveProperty('status');
+    }
+    expect(res.text).not.toContain(minhRow.work_email);
+    expect(res.text).not.toContain('2026-10-06');
+    expect(res.text).not.toContain('2026-04-01');
+    expect(res.text).not.toContain('recommendation');
+    expect(res.text).not.toContain('"tier"');
+
+    const auditRows = (
+      await h.ctx.sql.query<{ after: Record<string, unknown> }>(
+        `SELECT after FROM audit_events WHERE action = 'PERSONAL_DATA.EXPORTED' AND resource_id = $1 ORDER BY occurred_at DESC LIMIT 1`,
+        [lan.employeeId],
+      )
+    ).rows;
+    expect(auditRows[0]?.after).toMatchObject({ vendorUsage: 2 });
   });
 });

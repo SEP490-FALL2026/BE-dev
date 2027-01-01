@@ -101,3 +101,11 @@ export interface PersonalUsageDay {
   totalTokens: number;
   accounts: PersonalUsageAccount[];
 }
+
+/** Vendor-reported usage of one application within the 6-month retention window for `GET /me/personal-data` (N17). */
+export interface PersonalVendorUsage {
+  applicationName: string;
+  reportedUntil: BusinessDate;
+  activeDates: BusinessDate[];
+  activeWindows: Array<{ from: BusinessDate; to: BusinessDate }>;
+}

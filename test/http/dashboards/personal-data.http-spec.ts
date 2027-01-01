@@ -26,6 +26,7 @@ const SAMPLE_DATA = {
   requests: [],
   devices: [],
   usageDays: [],
+  vendorUsage: [],
 };
 
 describe('personal data export route (HTTP contract, J1)', () => {

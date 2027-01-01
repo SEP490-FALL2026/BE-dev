@@ -1,8 +1,15 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AiUsageQueryService } from '../ai-usage/ai-usage-query.service';
 import { UsageEvidenceService } from '../usage-evidence/usage-evidence.service';
-import type { ApplicationUsageEvidence, EvidenceRequest, PersonalUsageDay } from './usage-evidence.types';
+import { UsageEmployeeViewService } from '../usage-overview/usage-employee-view.service';
+import type {
+  ApplicationUsageEvidence,
+  EvidenceRequest,
+  PersonalUsageDay,
+  PersonalVendorUsage,
+} from './usage-evidence.types';
 
 /**
  * The one door to the usage of an application for the rules of wasted seats (`G3`, `G4`; `FR-4.12`, `FR-4.14a`): what vendors reported and what
@@ -14,6 +21,7 @@ export class UsageEvidenceApi {
   constructor(
     private readonly evidence: UsageEvidenceService,
     private readonly aiUsage: AiUsageQueryService,
+    private readonly employeeUsage: UsageEmployeeViewService,
   ) {}
 
   /**
@@ -34,5 +42,10 @@ export class UsageEvidenceApi {
   /** Collected AI usage days (and per-account breakdown) for personal-data export. */
   collectedDaysOf(employeeId: string, tx?: DbTx): Promise<PersonalUsageDay[]> {
     return this.aiUsage.collectedDaysOf(employeeId, tx);
+  }
+
+  /** Vendor-reported usage within the 6-month retention window for personal-data export (N17). */
+  vendorUsageOf(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<PersonalVendorUsage[]> {
+    return this.employeeUsage.personalVendorUsage(employeeId, today, tx);
   }
 }

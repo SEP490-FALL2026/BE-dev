@@ -40,6 +40,7 @@ function makeHarness(overrides?: {
   }>;
 }) {
   const organizationReads = {
+    businessToday: jest.fn().mockResolvedValue('2026-10-31'),
     getEmployee: jest.fn().mockResolvedValue({
       id: 'e-lan',
       organizationId: 'org-1',
@@ -147,6 +148,14 @@ function makeHarness(overrides?: {
         accounts: [{ group: 'OWN', email: 'lan@acme.vn', responses: 12, totalTokens: 5000 }],
       },
     ]),
+    vendorUsageOf: jest.fn().mockResolvedValue([
+      {
+        applicationName: 'Figma',
+        reportedUntil: '2026-10-31',
+        activeDates: ['2026-10-05'],
+        activeWindows: [],
+      },
+    ]),
   } as unknown as UsageEvidenceApi;
 
   const auditRecord = jest.fn().mockResolvedValue(undefined);
@@ -200,6 +209,7 @@ describe('PersonalDataService (J1)', () => {
       'requests',
       'rights',
       'usageDays',
+      'vendorUsage',
     ]);
     expect(Object.keys(exported.data.profile).sort()).toEqual([
       'avatar',
@@ -248,6 +258,12 @@ describe('PersonalDataService (J1)', () => {
       'tool',
       'totalTokens',
     ]);
+    expect(Object.keys(exported.data.vendorUsage[0]).sort()).toEqual([
+      'activeDates',
+      'activeWindows',
+      'applicationName',
+      'reportedUntil',
+    ]);
     expect(auditRecord).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -261,6 +277,7 @@ describe('PersonalDataService (J1)', () => {
           requests: 2,
           devices: 2,
           usageDays: 1,
+          vendorUsage: 1,
         },
       }),
     );
