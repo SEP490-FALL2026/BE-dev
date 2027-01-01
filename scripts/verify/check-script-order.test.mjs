@@ -525,7 +525,7 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
   assert.doesNotMatch(flowsJob, /inputs\.ref/, 'flows job in ci.yml must not reference inputs.ref');
   assert.match(flowsJob, /name: test-timings-flows/);
 
-  // B4 timeout-minutes floors across ci.yml and nightly.yml
+  // B4 timeout-minutes floors and exact parity between test/README.md table and both workflows
   const minTimeouts = {
     quality: 28,
     'http-contract': 11,
@@ -541,6 +541,28 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
       assert.ok(
         nightlyTimeout !== null && nightlyTimeout >= floor,
         `nightly.yml ${jobName}: timeout-minutes (${nightlyTimeout}) < ${floor}`,
+      );
+    }
+  }
+
+  const testReadme = readFileSync(new URL('../../test/README.md', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+  const readmeTableRows = [
+    ...testReadme.matchAll(/^\|\s*`([a-z0-9-]+)`[^|]*\|[^|]*\|\s*`(\d+)`(?:\s*\(`(\d+)`\s*nightly\))?\s*\|$/gm),
+  ];
+  assert.equal(readmeTableRows.length, 7, 'test/README.md timeout-minutes table must list all 7 ci.yml test jobs');
+  for (const [, jobName, ciMinRaw, nightlyMinRaw] of readmeTableRows) {
+    const ciExpected = Number(ciMinRaw);
+    const nightlyExpected = nightlyMinRaw ? Number(nightlyMinRaw) : ciExpected;
+    assert.equal(
+      parseTimeout(ciJobs.get(jobName)),
+      ciExpected,
+      `ci.yml ${jobName} timeout-minutes must match test/README.md (${ciExpected})`,
+    );
+    if (nightlyJobs.has(jobName)) {
+      assert.equal(
+        parseTimeout(nightlyJobs.get(jobName)),
+        nightlyExpected,
+        `nightly.yml ${jobName} timeout-minutes must match test/README.md (${nightlyExpected})`,
       );
     }
   }

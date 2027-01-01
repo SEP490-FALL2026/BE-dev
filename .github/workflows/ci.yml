@@ -233,7 +233,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 28
+    timeout-minutes: 29
     services:
       postgres: *postgres
       redis: &redis

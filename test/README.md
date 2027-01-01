@@ -164,23 +164,26 @@ push `main` chạy đầy đủ và chặn `deploy` nếu bất kỳ job nào đ
 push và `workflow_dispatch` có nhóm `concurrency` riêng nên không bao giờ bị hủy hay bỏ khỏi hàng đợi.
 
 Phát hiện thay đổi chỉ tài liệu: `scripts/ci/select-suites.mjs` (đọc `git diff --no-renames -z --name-only`; mọi tệp
-đều kết thúc bằng `.md` ⟹ `NONE`/`NO-SERIAL`/`NO-TIMING`, bất kỳ tệp khác kể cả JSON trong `docs/` hay `openapi.json`
-⟹ `ALL`/`SERIAL`/`TIMING`). Chạy local không thay kết quả GitHub Actions.
+đều kết thúc bằng `.md` ngoài `src/cli/seed/fixture/` ⟹ `NONE`/`NO-SERIAL`/`NO-TIMING`, bất kỳ tệp khác kể cả `.md`
+dưới `src/cli/seed/fixture/`, JSON trong `docs/` hay `openapi.json` ⟹ `ALL`/`SERIAL`/`TIMING`). Chạy local không thay
+kết quả GitHub Actions.
 
 **Chia 4 shard theo thời gian (`test/config/timed-sequencer.cjs` + `test/config/suite-seconds.json`).** Các suite
-integration song song (`TEST_SKIP_RELEASE_CLOCK=1`) được xếp nặng trước vào nhóm nhẹ nhất theo thời gian đã đo, nên 4
-nhóm cân nhau (chênh < 1 phút thay vì lệch > 12 phút khi chia theo tên tệp). Tệp mới chưa có số đo nhận trung vị của
-các tệp hiện có và vẫn chạy đúng một lần. Cả `jest.integration.cjs` và `jest.http.cjs` đặt
-`workerIdleMemoryLimit: '2048MB'` để 4 worker tái chế bộ nhớ giữa các tệp, giữ RAM trống (`available`) trên runner 16 GB
-luôn trên 3 GB.
+integration song song (`TEST_SKIP_RELEASE_CLOCK=1`) được xếp nặng trước vào nhóm nhẹ nhất theo thời gian đã đo, nên
+tổng giây **dự kiến** của 4 nhóm cân nhau (`3079,5–3079,7 s` trên 795 suite, chênh dự kiến `0,2 s`; thay vì lệch
+`> 12` phút khi chia theo tên tệp). Chênh **thực đo** giữa các nhóm trên GitHub có thể tới **6,8 phút** do tốc độ máy
+runner khác nhau (ví dụ lượt `52974538046`: nhanh nhất `710 s`, chậm nhất `1118 s`, lệch `408 s`). Tệp mới chưa có số
+đo nhận trung vị của các tệp hiện có và vẫn chạy đúng một lần. Cả `jest.integration.cjs` và `jest.http.cjs` đặt
+`workerIdleMemoryLimit: '2048MB'` để 4 worker tái chế bộ nhớ giữa các tệp; ở một lượt đo (`52970542993`) trên runner
+16 GB, RAM trống (`available`) luôn trên 3 GB.
 
 - **Cập nhật số đo:** tải artifact `test-timings-integration-*` từ một lượt `ci.yml` xanh đầy đủ rồi chạy:
   ```bash
   gh run download <run-id> --pattern 'test-timings-integration-*' --dir <thư-mục-ngoài-repo>
   pnpm ci:suite-seconds <thư-mục-ngoài-repo> --shards 4
   ```
-- **Khi nào chạy lại:** khi thời lượng các shard `integration` lệch nhau quá **5 phút**, hoặc sau đợt thêm/xóa nhiều
-  suite nặng.
+- **Khi nào chạy lại:** khi tổng giây **dự kiến** giữa các nhóm lệch nhau quá **60 giây**, hoặc khi còn bộ test chưa
+  có số đo (`Unmeasured suites > 0`).
 
 Job `integration-release-clock` chạy 10 suite nâng cấp và tạm chạy 5 suite seed ở `2026-12-26 05:00` UTC; `ci.yml` và
 `nightly.yml` dùng cùng đồng hồ cho `flows` cho tới khi Đợt 7A sửa seed. Từ 01/01/2027, chạy tay 15 suite này với đồng
@@ -190,19 +193,21 @@ biến này chưa đặt.
 
 **Thời gian và `timeout-minutes`.** Quy tắc: `timeout-minutes` mỗi job = số đo lớn nhất + 50 %, làm tròn lên phút (sàn
 tối thiểu 5 phút cho job khởi động ngắn như `select` và `e2e-smoke`). Số đo thực tế trên `ubuntu-latest` (4 vCPU, 16 GB
-RAM; lượt `52964797563` và `52970542993`, cộng mốc `52939547290` / `52916391985` trên cùng nền `f93655835`):
+RAM; tính cả ba lượt nghiệm thu cũ `52974538046`, `52977387811`, `52996320743`, nightly `52989464096`, lượt đo trên
+nhánh `ci/d7-speed-d6` `53079211760`, và mốc `52916391985` cho `integration-inband`):
 
 | Job (`ci.yml`)              | Đo lớn nhất                 | `timeout-minutes`  |
 | --------------------------- | --------------------------- | ------------------ |
-| `quality`                   | `897 s` (`14m57s`)          | `23`               |
-| `http-contract` (`4w`)      | `352 s` (`5m52s`)           | `9`                |
-| `integration` (`4 × 4w`)    | `1056 s` (`17m36s` / shard) | `27`               |
+| `quality`                   | `1092 s` (`18m12s`)         | `28`               |
+| `http-contract` (`4w`)      | `419 s` (`6m59s`)           | `11`               |
+| `integration` (`4 × 4w`)    | `1156 s` (`19m16s` / shard) | `29`               |
 | `integration-inband`        | `314 s` (`5m14s`)           | `8` (`10` nightly) |
-| `integration-release-clock` | `1137 s` (`18m57s`)         | `29`               |
-| `e2e-smoke`                 | `109 s` (`1m49s`)           | `5`                |
-| `flows`                     | `304 s` (`5m04s`)           | `8`                |
+| `integration-release-clock` | `1208 s` (`20m08s`)         | `31`               |
+| `e2e-smoke`                 | `110 s` (`1m50s`)           | `5`                |
+| `flows`                     | `329 s` (`5m29s`)           | `9`                |
 
-Tổng thời gian tường một lượt CI đầy đủ (`select` bắt đầu → job cuối xong): **~17–18 phút** ở hai lượt đo 4×4 gần nhất
-(đỉnh ~19 phút nếu `integration-release-clock` chậm nhất; mục tiêu < 25 phút). Số gốc trước khi chia shard nằm ở
+Tổng thời gian tường một lượt CI đầy đủ (`select` bắt đầu → job cuối xong, không bị hàng đợi runner): **~18,5–19,9
+phút** ở ba lượt nghiệm thu cũ (lượt đo `53079211760` chạy thực tối đa `19m16s`/shard, tổng tường `26m12s` do chờ
+runner `7m04s` vì có lượt khác chạy song song; mục tiêu < 25 phút). Số gốc trước khi chia shard nằm ở
 [nghiệm thu mục 11](../docs/reviews/foundation-oct/be-architecture-test-acceptance-2026-10-29/README.md#11-bằng-chứng-github-đọc-được-prompt-09-30102026)
 và quy tắc ở [spec](../docs/workspace/items/be-test-architecture-redesign/spec.md#ngân-sách-thời-gian-ci-31102026-od-r8--b).

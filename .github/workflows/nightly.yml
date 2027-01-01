@@ -27,7 +27,7 @@ jobs:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     # Matches ci.yml's 4-shard, 4-worker duration-balanced integration layout (max measured + 50% headroom).
-    timeout-minutes: 28
+    timeout-minutes: 29
     services:
       postgres: &postgres
         image: postgres:17-alpine
