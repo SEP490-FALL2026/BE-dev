@@ -158,6 +158,11 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     en: 'The signing commitment statement must be accepted before confirming.',
     rawEnDefaults: ['The purchase invoice was refused: STATEMENT_NOT_ACCEPTED.'],
   },
+  'PURCHASE_INVOICE.TAX_TOTAL_CHANGED': {
+    vi: 'Tổng thuế khấu trừ và thuế không khấu trừ phải bằng tổng thuế ban đầu trên hóa đơn.',
+    en: 'The sum of deductible and non-deductible tax must equal the original tax total on the invoice.',
+    rawEnDefaults: ['The purchase invoice was refused: TAX_TOTAL_CHANGED.'],
+  },
   'PURCHASE_INVOICE.STATEMENT_OUTDATED': {
     vi: 'Phiên bản câu cam kết đã thay đổi; vui lòng tải lại và gửi mã xác thực mới.',
     en: 'The signing commitment statement version is outdated; please request a new code.',

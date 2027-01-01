@@ -410,6 +410,23 @@ export class PurchaseInvoiceRepo {
     return changed.count === 1;
   }
 
+  /** Updates deductible and non-deductible tax while the invoice is still SUBMITTED. */
+  async updateTaxSplit(
+    tx: DbTx,
+    id: string,
+    split: { deductibleTaxMinor: bigint; nonDeductibleTaxMinor: bigint },
+  ): Promise<boolean> {
+    const changed = await tx.purchaseInvoice.updateMany({
+      where: { id, state: 'SUBMITTED' },
+      data: {
+        deductibleTaxMinor: split.deductibleTaxMinor,
+        nonDeductibleTaxMinor: split.nonDeductibleTaxMinor,
+      },
+    });
+
+    return changed.count === 1;
+  }
+
   /** Records that Finance returned the invoice with a reason. One statement, and only from SUBMITTED. */
   async markReturned(tx: DbTx, id: string, by: string, at: Date, reason: string): Promise<boolean> {
     const changed = await tx.purchaseInvoice.updateMany({
