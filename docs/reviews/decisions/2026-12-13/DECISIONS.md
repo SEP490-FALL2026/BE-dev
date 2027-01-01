@@ -773,5 +773,8 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D01-19 | (01/01/2027, 7C N11) Đổi kỳ trả tháng sang năm, không gửi giá ngoại tệ, số tiền VND mỗi kỳ không đổi | **Xóa giá ngoại tệ cũ** |
 | D01-20 | (01/01/2027, 7C N8) Việc rà kho đổi A, B, A rồi lại B: lần thứ hai B không nhận thông báo mở việc | **Chấp nhận**: B vẫn thấy việc trong danh sách và vẫn được nhắc quá hạn |
 | D01-21 | (01/01/2027) Soát độc lập gói 7C của Bảo | **Một subagent Opus**, chỉ đọc, phần giá và khóa, sau khi Bảo sửa xong |
+| D01-22 | (01/01/2027, 7D S11) Kỳ dạng chữ có số tiền đứng sau không còn được nhận là kỳ ngắn | **Sửa cùng gói câu chữ AI** (`VD-S11n`), không giữ gói 7D lại |
+| D01-23 | (01/01/2027) Gói 7D, việc máy chủ, đạt review | **Gộp vào `dev`**, kèm PR ghi migration `20270101000100` |
+| D01-24 | (01/01/2027, làm rõ `D31-51`) Khi nào bắt đầu rà toàn bộ mã | **Chờ Đợt 7 xong**, không đọc trước |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
