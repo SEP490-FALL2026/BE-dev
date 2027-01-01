@@ -1,7 +1,7 @@
 name: Backend nightly
 
-# OD-T2: weekly on dev (Sunday 02:00 Vietnam time), or by hand, everything the push pipeline may skip there — the full integration suite, the end-to-end
-# smoke journeys, the main flows on the demo dataset and the targeted mutation run — with the timing report of every file kept as an artifact.
+# OD-T2 / D7B: weekly on dev (Sunday 02:00 Vietnam time), or by hand — runs the full 4-shard integration suite,
+# end-to-end smoke journeys, main flows on the demo dataset, and targeted mutation run, saving timing artifacts.
 
 on:
   schedule:
@@ -24,10 +24,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    # Matches ci.yml's 3-shard integration layout (26–30 min per shard on 2 vCPU) so nightly never times out at 50 min.
-    timeout-minutes: 70
+    # Matches ci.yml's 4-shard, 4-worker duration-balanced integration layout (max measured + 50% headroom).
+    timeout-minutes: 29
     services:
       postgres: &postgres
         image: postgres:17-alpine
@@ -70,7 +70,7 @@ jobs:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
           TEST_CLI_RUNTIME: dist
-        run: pnpm test:integration --maxWorkers=2 --shard=${{ matrix.shard }}/3 --passWithNoTests
+        run: pnpm test:integration --maxWorkers=4 --shard=${{ matrix.shard }}/4
 
       - name: Keep test timings
         if: always()
@@ -84,7 +84,7 @@ jobs:
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 10
     services:
       postgres: *postgres
       redis: *redis
@@ -135,7 +135,7 @@ jobs:
 
   integration-release-clock:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 31
     services:
       postgres: *postgres
       redis: *redis
@@ -184,10 +184,8 @@ jobs:
 
   flows:
     runs-on: ubuntu-latest
-    # The five main flows through the real API on the demo dataset (`pnpm test:flows`): about 1 min 40 s on a development machine, with
-    # the migration of one template and the seed through the routes inside it. A 2 vCPU runner is slower; 20 minutes until real runs give
-    # the p95 the rule of test/README.md asks for.
-    timeout-minutes: 20
+    # Five main flows through the real API on the demo dataset (max measured on CI + 50% headroom).
+    timeout-minutes: 9
     services:
       postgres: *postgres
     steps:

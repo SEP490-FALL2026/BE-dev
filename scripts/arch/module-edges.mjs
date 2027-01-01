@@ -1,5 +1,5 @@
-// Module-to-module import edges of src/modules (production files; specs excluded). Shared by `pnpm arch:graph` and
-// scripts/ci/affected-modules.mjs. All imports in this repository are relative, so a regex and a resolve suffice.
+// Module-to-module import edges of src/modules (production files; specs excluded). Used by `pnpm arch:graph`.
+// All imports in this repository are relative, so a regex and a resolve suffice.
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 
@@ -30,24 +30,4 @@ export function moduleEdges(root) {
     }
   }
   return [...edges].sort(([a], [b]) => a.localeCompare(b));
-}
-
-/** Every module that imports `name`, directly or through another module (the ones a change to `name` can break). */
-export function dependentsOf(root, names) {
-  const importers = new Map();
-  for (const [key] of moduleEdges(root)) {
-    const [from, to] = key.split('>');
-    importers.set(to, [...(importers.get(to) ?? []), from]);
-  }
-  const seen = new Set(names);
-  const queue = [...names];
-  while (queue.length) {
-    for (const importer of importers.get(queue.shift()) ?? []) {
-      if (!seen.has(importer)) {
-        seen.add(importer);
-        queue.push(importer);
-      }
-    }
-  }
-  return [...seen].sort();
 }
