@@ -761,5 +761,6 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D01-7 | Năm ca test còn thiếu của AI đọc hóa đơn | **Làm kèm gói AI của Đợt 7**, nhánh `fix/d7-ai-tan-suat` |
 | D01-8 | (01/01/2027) Đợt 6 vào `dev` | **Gộp ngay** (PR #352 `231f37fb0`, #353 `7fc1d9931`), để Neon và Bảo làm Đợt 7 từ `dev`. Thay thứ tự cũ _Đợt 7 vào `int/d6` rồi mới lên `dev`_. Gửi FE mô tả API vẫn một lần sau Đợt 7 (`D31-50`); `main` chưa đổi |
 | D01-9 | Nhánh Đợt 6 đã gộp trên GitHub | **Giữ lại**, không xóa |
+| D01-10 | Hai test đo giờ `VD-C4a`, `VD-K3` làm CI của `dev` đỏ oan | **Điều phối vá ngay**, PR #354 vào `dev`. PLAN 7C Task 4 bước 4 coi như xong |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
