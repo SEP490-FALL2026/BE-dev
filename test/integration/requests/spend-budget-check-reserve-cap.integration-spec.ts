@@ -479,6 +479,64 @@ describe('the cap of the reserve on the first check of a request (integration, r
     }
   });
 
+  it('VD-S6m: approved item booked to prior year does not count toward current year 20% reserve draw cap (draw 15M)', async () => {
+    const { u, first, second } = await ticketOfTwo([15 * M, 15 * M], { ...cap20Budget, year: h.year }, [1, 1]);
+    // Next year base is already 15M into reserve (remainingBase = -15M, reserve = 100M, cap = 20M), so counting item 1 would push draw to 30M.
+    await h.budgetFor(u, { total: 200 * M, reserve: 100 * M, spent: 215 * M, year: h.next });
+
+    expect(await send([first], u)).toEqual([
+      expect.objectContaining({ requestId: first, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+    ]);
+    await h.confirmReserve(first, { reason: 'The reserve covers it' }, u.head.account).expect(200);
+    await h.decideSpend(first, { decision: 'APPROVE' }, h.deciderOf()).expect(200);
+    expect(await h.state(first)).toBe('AWAITING_EXECUTION');
+    await h.setPayments(second, { amount: 15 * M, year: h.next });
+
+    pretendBusinessToday(h.ctx.app, `${h.next}-01-15`);
+    try {
+      expect(await send([second], u)).toEqual([
+        expect.objectContaining({ requestId: second, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+      ]);
+      expect(await lastCheck(second)).toMatchObject({
+        outcome: 'USES_RESERVE',
+        reserve_draw_minor: String(15 * M),
+      });
+    } finally {
+      pretendBusinessToday(h.ctx.app, w.today);
+    }
+  });
+
+  it('filters otherTicketItemsCost by Cost Center when department switches Cost Center between submissions (S6)', async () => {
+    const { u, first, second } = await ticketOfTwo([15 * M, 15 * M], cap20Budget);
+    // Keep item 1 unconfirmed (exempted = 15M under old CC): dropping CC filter would push item 2 draw to 30M.
+    expect(await send([first], u)).toEqual([
+      expect.objectContaining({ requestId: first, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+    ]);
+
+    counter += 1;
+    await h.ctx.sql.query(`UPDATE cost_centers SET status = 'INACTIVE', deactivated_at = now() WHERE id = $1`, [
+      u.department.unitId,
+    ]);
+    const nextCcId = (
+      await h.ctx.sql.query<{ id: string }>(
+        `INSERT INTO cost_centers (id, organization_id, code, name, kind, status, department_id, linked_at, updated_at)
+         VALUES (gen_random_uuid(), $1, $2, $3, 'UNIT'::"CostCenterKind", 'ACTIVE'::"CostCenterStatus", $4, now(), now())
+         RETURNING id`,
+        [h.seed.organizationId, `CC-SW-${counter}`, `Switched CC ${counter}`, u.department.id],
+      )
+    ).rows[0].id;
+    await h.budgetFor({ ...u, department: { ...u.department, unitId: nextCcId } }, cap20Budget);
+    await h.ctx.sql.query(`UPDATE access_requests SET cost_center_id = $2 WHERE id = $1`, [second, nextCcId]);
+
+    expect(await send([second], u)).toEqual([
+      expect.objectContaining({ requestId: second, outcome: 'AWAITING_RESERVE_CONFIRMATION' }),
+    ]);
+    expect(await lastCheck(second)).toMatchObject({
+      outcome: 'USES_RESERVE',
+      reserve_draw_minor: String(15 * M),
+    });
+  });
+
   it('AC-8: the database keeps the cap on a first check only, with its draw, and never with OVER_RESERVE', async () => {
     const { u } = await unit();
     const id = await h.paidRequest(u, plan, { amount: 15 * M });

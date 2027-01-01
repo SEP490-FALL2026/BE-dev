@@ -340,7 +340,8 @@ export class BudgetCheckRepo {
             JOIN request_budget_check_years y ON y.check_id = latest.id
            WHERE r.ticket_id = ${input.ticketId}::uuid AND r.id <> ${input.requestId}::uuid
              AND COALESCE(latest.cost_center_id, r.cost_center_id) = ${input.costCenterId}::uuid
-             AND GREATEST(y.year, ${input.currentYear}::int) = ${input.year}::int
+             AND (CASE WHEN r.state IN ('AWAITING_EXECUTION', 'EXECUTING', 'COMPLETED') THEN y.year
+                       ELSE GREATEST(y.year, ${input.currentYear}::int) END) = ${input.year}::int
         ) item`;
 
     return { totalMinor: row?.total_minor ?? 0n, exemptedMinor: row?.exempted_minor ?? 0n };
