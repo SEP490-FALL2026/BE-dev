@@ -91,6 +91,15 @@ export class InvoiceReadingRepo {
     return decode(await tx.purchaseInvoiceReading.findUniqueOrThrow({ where: { id } }));
   }
 
+  /** Retires an empty COMPLETED reading so a fresh PENDING reading can be inserted under the active unique index (S8). */
+  async retireEmpty(tx: DbTx, id: string): Promise<boolean> {
+    const changed = await tx.purchaseInvoiceReading.updateMany({
+      where: { id, status: 'COMPLETED' },
+      data: { status: 'FAILED', errorCode: 'AI.OUTPUT_INVALID' },
+    });
+    return changed.count === 1;
+  }
+
   async findRunning(id: string, tx: DbTx): Promise<InvoiceReadingRecord | null> {
     const row = await tx.purchaseInvoiceReading.findUnique({ where: { id, status: 'RUNNING' } });
     return row ? decode(row) : null;
