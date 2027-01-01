@@ -3,7 +3,7 @@ import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
 import { contractBody, invoiceBody, invoiceMove } from './demo-documents.steps';
 import { readPageOf, readingDays } from './invoice-reading-kit';
-import { evidencePdf, invoicePdf } from './pdf-builders';
+import { demoSellerName, evidencePdf, invoicePdf } from './pdf-builders';
 
 const TODAY = '2026-12-01';
 
@@ -142,14 +142,14 @@ describe('contracts and invoices of the dataset (SEED-TABLE §3.12, §3.14)', ()
 });
 
 describe('the page the simulated reader reads and the marker of its PDF', () => {
-  const facts = { number: 'W8-INV-04', vendor: 'Figma', plan: 'Professional', today: TODAY };
+  const facts = { number: 'W8-INV-04', seller: demoSellerName('Figma'), plan: 'Professional', today: TODAY };
   const reading = fixture.invoices.find((invoice) => invoice.number === 'W8-INV-04')!.reading!;
 
   it('writes the marker in the file as an ASCII literal that the reader decodes, with every span a text of the page', async () => {
     const page = readPageOf(reading, facts);
     const pdf = await invoicePdf({
       vendorInvoiceNumber: facts.number,
-      vendorName: facts.vendor,
+      vendorName: 'Figma',
       issuedOn: TODAY,
       servicePeriodMonth: '2026-12',
       quantity: 8,

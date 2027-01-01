@@ -82,9 +82,9 @@ describe('the monitoring notice and company devices', () => {
     ])
       expect(keys.indexOf(before)).toBeLessThan(keys.indexOf(after));
   });
-  it('publishes the notice with tool status and account identity enabled, and upgrades the exact previous fixture notice', async () => {
+  it('publishes the notice with tool status disabled and account identity enabled, and upgrades the exact previous fixture notice', async () => {
     expect(fixture.monitoringNotice).toMatchObject({
-      includesToolStatus: true,
+      includesToolStatus: false,
       includesAccountIdentity: true,
       requiresReacknowledgement: true,
     });
@@ -129,7 +129,7 @@ describe('the monitoring notice and company devices', () => {
   it('VD-62: upgrades pre-5B and first-5B fixture notices, skips current notice, refuses custom notice, and includes all 4 disclosure points plus 14 days', async () => {
     const notice = fixture.monitoringNotice;
     expect(notice).toMatchObject({
-      includesToolStatus: true,
+      includesToolStatus: false,
       includesAccountIdentity: true,
       requiresReacknowledgement: true,
     });

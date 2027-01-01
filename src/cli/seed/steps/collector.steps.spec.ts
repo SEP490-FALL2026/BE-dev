@@ -8,9 +8,8 @@ import {
   installKey,
   machinesToCollect,
   usageBatchBody,
-  statusSnapshotsBody,
 } from './collector.steps';
-import { historySnapshotsBody, historyUsageBody } from './collector-history.policy';
+import { historyUsageBody } from './collector-history.policy';
 
 const legacy: DemoDevice = {
   assetCode: 'SV-LT-001',
@@ -29,8 +28,6 @@ const legacyFixture = {
 const ctx = { fixture: legacyFixture, today: '2026-11-18' } as unknown as DemoRunContext;
 const now = new Date('2026-11-18T08:00:00Z');
 const acceptFromAt = '2026-11-01T00:00:00.000Z';
-/** v5 collects Codex only; the payloads of both tools are checked on a machine that names both. */
-const both = { ...legacy, tools: ['CLAUDE_CODE', 'CODEX'] as ('CLAUDE_CODE' | 'CODEX')[] };
 /** A machine whose Codex cannot be observed, as the payload of the collector knows it (the one of code SV-LT-003). */
 const unobservableMachine = { ...legacy, assetCode: 'SV-LT-003', tools: ['CODEX'] as 'CODEX'[] };
 describe('the simulated collector payloads', () => {
@@ -45,11 +42,10 @@ describe('the simulated collector payloads', () => {
       body.days[0].tools,
     );
   });
-  it('reports Codex on the two machines of the dataset, and on the second also Claude Code, which the allowlist does not name (its status is not sent)', () => {
+  it('reports Codex on the two machines of the dataset, and on the second also Claude Code, which the allowlist does not name', () => {
     for (const machine of legacyFixture.devices.filter(({ tools }) => tools)) {
       const sent = usageBatchBody(ctx, machine, now, acceptFromAt).days[0].tools.map(({ tool }) => tool);
       expect(sent).toEqual(['CODEX', ...(machine.unlistedTools ?? [])]);
-      expect(statusSnapshotsBody(ctx, machine, now).snapshots.map(({ tool }) => tool)).toEqual(['CODEX']);
     }
     expect(
       legacyFixture.devices.filter(({ unlistedTools }) => unlistedTools).map(({ assetCode }) => assetCode),
@@ -60,18 +56,6 @@ describe('the simulated collector payloads', () => {
     expect(unobservable).toBeDefined();
     expect(unobservable.responses).toBe(0);
     expect(unobservable.totalTokens).toBe(0);
-  });
-  it('reports logged-in quota windows using the codes owned by each tool', () => {
-    const { snapshots } = statusSnapshotsBody(ctx, both, now);
-    expect(snapshots.map(({ tool, quota }) => [tool, quota.windows.map(({ code }) => code)])).toEqual([
-      ['CLAUDE_CODE', ['SESSION', 'WEEKLY_ALL']],
-      ['CODEX', ['PRIMARY', 'SECONDARY']],
-    ]);
-    for (const snapshot of snapshots) {
-      expect(snapshot.auth.status).toBe('LOGGED_IN');
-      expect(snapshot.quota.status).toBe('OK');
-      expect(new Date(snapshot.observedAt).getTime()).toBeLessThanOrEqual(now.getTime());
-    }
   });
   it('makes a fresh base64url install key and excludes stopped or unacknowledged machines', () => {
     const keys = Array.from({ length: 8 }, () => installKey());
@@ -235,18 +219,9 @@ describe('the simulated collector payloads', () => {
 });
 
 type StoredUsage = { date: string; tool: string; registrationId: string; generatedAt: string };
-type StoredStatus = {
-  tool: string;
-  observedAt: string;
-  authStatus: string;
-  quotaStatus: string;
-  windowCode: string | null;
-  usedPercent: number | null;
-};
 function historyHarness(assetCode = 'SV-LT-001') {
   const machine = fixture.devices.find((candidate) => candidate.assetCode === assetCode)!;
   const usage: StoredUsage[] = [];
-  const snapshots: StoredStatus[] = [];
   const collection = { lastAcceptedAt: null as string | null };
   const posted: ReturnType<typeof historyUsageBody>[] = [];
   const call = jest.fn((_email: string, _method: string, path: string) => {
@@ -255,7 +230,6 @@ function historyHarness(assetCode = 'SV-LT-001') {
         items: [{ id: 'device', assetCode, state: 'ACTIVE', registrationId: 'reg', collection }],
       });
     if (path.includes('/usage?')) return Promise.resolve({ items: usage });
-    if (path.includes('/tool-status?')) return Promise.resolve({ items: snapshots });
     return Promise.resolve({ code: 'enrollment' });
   });
   const callPublic = jest
@@ -289,23 +263,7 @@ function historyHarness(assetCode = 'SV-LT-001') {
           }
         return Promise.resolve({ results: batch.days.map(() => ({ outcome: 'ACCEPTED' })) });
       }
-      const batch = body as ReturnType<typeof historySnapshotsBody>;
-      for (const snapshot of batch.snapshots) {
-        for (let index = snapshots.length - 1; index >= 0; index--)
-          if (snapshots[index].tool === snapshot.tool) snapshots.splice(index, 1);
-        const windows = snapshot.quota.windows.length ? snapshot.quota.windows : [{ code: null, usedPercent: null }];
-        snapshots.push(
-          ...windows.map((window) => ({
-            tool: snapshot.tool,
-            observedAt: snapshot.observedAt,
-            authStatus: snapshot.auth.status,
-            quotaStatus: snapshot.quota.status,
-            windowCode: window.code,
-            usedPercent: window.usedPercent,
-          })),
-        );
-      }
-      return Promise.resolve({ results: batch.snapshots.map(() => ({ outcome: 'ACCEPTED' })) });
+      throw new Error(`Unexpected device POST path: ${path}`);
     },
   );
   const setLastAccepted = jest.fn((_id: string, at: Date) => {
@@ -320,7 +278,7 @@ function historyHarness(assetCode = 'SV-LT-001') {
     api: { call, callPublic, callAsDevice, signIn: jest.fn() },
     collectorSeed: { setLastAccepted },
   } as unknown as DemoRunContext;
-  return { context, machine, usage, snapshots, collection, posted, call, callPublic, callAsDevice, setLastAccepted };
+  return { context, machine, usage, collection, posted, call, callPublic, callAsDevice, setLastAccepted };
 }
 
 describe('collector historical HTTP flow', () => {
@@ -351,11 +309,11 @@ describe('collector historical HTTP flow', () => {
     },
   );
 
-  it('sends STALE14 days in two runs and backdates only the issued credential after status is accepted', async () => {
+  it('sends STALE14 days in two runs and backdates only the issued credential after usage is accepted', async () => {
     const h = historyHarness('SV-LT-008');
     await expect(collector(h.context, thursday)).resolves.toMatchObject({ status: 'done' });
     expect(h.usage).toHaveLength(14);
-    expect(h.callAsDevice).toHaveBeenCalledTimes(6);
+    expect(h.callAsDevice).toHaveBeenCalledTimes(4);
     expect(h.setLastAccepted).toHaveBeenCalledWith(
       '00000000-0000-4000-8000-000000000123',
       new Date('2026-11-17T01:00:00Z'),
@@ -395,30 +353,9 @@ describe('collector historical HTTP flow', () => {
           generatedAt: thursday.toISOString(),
         })),
       );
-      h.snapshots.push(
-        ...[
-          { windowCode: 'PRIMARY', usedPercent: 5 },
-          { windowCode: 'SECONDARY', usedPercent: 2 },
-        ].map((window) => ({
-          ...window,
-          tool: 'CODEX',
-          observedAt: thursday.toISOString(),
-          authStatus: 'LOGGED_IN',
-          quotaStatus: 'OK',
-        })),
-      );
       await expect(collector({ ...h.context, mode: 'plan' }, thursday)).resolves.toMatchObject({ status: 'planned' });
       expect(h.callPublic).not.toHaveBeenCalled();
     }
-  });
-
-  it('replays FULL history when the last usage succeeded but the final snapshot is missing', async () => {
-    const h = historyHarness();
-    await collector(h.context, thursday);
-    h.snapshots.splice(0);
-    h.callPublic.mockClear();
-    await expect(collector(h.context, thursday)).resolves.toMatchObject({ status: 'done' });
-    expect(h.callPublic).toHaveBeenCalledTimes(1);
   });
 
   it('reports incomplete STALE state as a conflict instead of claiming present or issuing another credential', async () => {
@@ -434,31 +371,23 @@ describe('collector historical HTTP flow', () => {
     expect(h.setLastAccepted).not.toHaveBeenCalled();
   });
 
-  it.each(['session', 'usage', 'status'])(
-    'stops on a historical %s refusal without backdating acceptance',
-    async (refused) => {
-      const h = historyHarness('SV-LT-008');
-      const normal = h.callAsDevice.getMockImplementation()!;
-      h.callAsDevice.mockImplementation((token, method, path, body) => {
-        if (refused === 'session' && method === 'GET')
-          return Promise.resolve({
-            state: 'AWAITING_ACKNOWLEDGEMENT',
-            timezone: 'Asia/Ho_Chi_Minh',
-            acceptFromAt: null,
-          });
-        if (
-          (refused === 'usage' && path === '/ai-usage-batches') ||
-          (refused === 'status' && path === '/ai-tool-status-snapshots')
-        )
-          return Promise.resolve({ results: [{ outcome: 'REJECTED' }] });
-        return normal(token, method, path, body);
-      });
-      await expect(collector(h.context, thursday)).resolves.toMatchObject({ status: 'conflict' });
-      expect(h.setLastAccepted).not.toHaveBeenCalled();
-      if (refused !== 'status')
-        expect(h.callAsDevice.mock.calls.some(([, , path]) => path === '/ai-tool-status-snapshots')).toBe(false);
-    },
-  );
+  it.each(['session', 'usage'])('stops on a historical %s refusal without backdating acceptance', async (refused) => {
+    const h = historyHarness('SV-LT-008');
+    const normal = h.callAsDevice.getMockImplementation()!;
+    h.callAsDevice.mockImplementation((token, method, path, body) => {
+      if (refused === 'session' && method === 'GET')
+        return Promise.resolve({
+          state: 'AWAITING_ACKNOWLEDGEMENT',
+          timezone: 'Asia/Ho_Chi_Minh',
+          acceptFromAt: null,
+        });
+      if (refused === 'usage' && path === '/ai-usage-batches')
+        return Promise.resolve({ results: [{ outcome: 'REJECTED' }] });
+      return normal(token, method, path, body);
+    });
+    await expect(collector(h.context, thursday)).resolves.toMatchObject({ status: 'conflict' });
+    expect(h.setLastAccepted).not.toHaveBeenCalled();
+  });
 
   it('leaves a partial STALE history for operator review without enrolling another credential', async () => {
     const h = historyHarness('SV-LT-008');

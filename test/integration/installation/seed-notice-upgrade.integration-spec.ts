@@ -3,7 +3,10 @@ import type { AddressInfo, Server } from 'node:net';
 import { DemoApiClient } from '../../../src/cli/seed/demo-api-client';
 import { emptyIds, type DemoRunContext } from '../../../src/cli/seed/demo-run.types';
 import { SHARED_DEMO_V5 } from '../../../src/cli/seed/fixture/shared-demo-v5';
-import { PREVIOUS_DEMO_MONITORING_NOTICE } from '../../../src/cli/seed/fixture/shared-demo-v5/devices';
+import {
+  PREVIOUS_DEMO_MONITORING_NOTICE,
+  SECOND_5B_DEMO_MONITORING_NOTICE,
+} from '../../../src/cli/seed/fixture/shared-demo-v5/devices';
 import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixture/shared-demo-v5/installation';
 import { DEVICE_INITIAL_STEPS } from '../../../src/cli/seed/steps/devices.steps';
 import { InstallationApi } from '../../../src/modules/installation/public/installation.api';
@@ -100,6 +103,14 @@ describe('VD-62: devices.notice seed upgrade against real PostgreSQL and HTTP', 
     const afterFirst5b = await noticeState();
     expect(afterFirst5b.count).toBe(2);
     expect(afterFirst5b.current.collected).toBe(SHARED_DEMO_V5.monitoringNotice.collected);
+
+    // 2b. VD-7A13: immediately previous 14-day notice (includesToolStatus=true) -> upgrades to Tool 1.5.18 notice
+    await resetNoticesTo({ ...SECOND_5B_DEMO_MONITORING_NOTICE, requiresReacknowledgement: true });
+    await expect(step.run(makeRunContext())).resolves.toMatchObject({ status: 'done' });
+    const afterSecond5b = await noticeState();
+    expect(afterSecond5b.count).toBe(2);
+    expect(afterSecond5b.current.collected).toBe(SHARED_DEMO_V5.monitoringNotice.collected);
+    expect(afterSecond5b.current.includesToolStatus).toBe(false);
 
     // 3. Already current notice -> adds no version
     await expect(step.run(makeRunContext())).resolves.toMatchObject({ status: 'present' });

@@ -9,7 +9,7 @@ import {
   subscriptionStartDate,
 } from './catalog.steps';
 import { readPageOf } from './invoice-reading-kit';
-import { contractPdf, invoicePdf, type InvoiceLineItem } from './pdf-builders';
+import { contractPdf, demoSellerName, invoicePdf, UNRELATED_DEMO_SELLER, type InvoiceLineItem } from './pdf-builders';
 import { uploadDocument } from './file-kit';
 import { financePerson, money } from './finance-kit';
 
@@ -257,20 +257,32 @@ function invoiceUnitPriceText(
   return unitPriceOriginal?.amount ?? multi?.unitPrice.toString() ?? '0';
 }
 
-/** The PDF of the invoice: a full Vietnamese VAT invoice from the fictitious reseller matching DB figures. */
-async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInvoice): Promise<string> {
-  const fields = invoiceFields(ctx, spec, '');
+function invoiceSeller(spec: DemoInvoice, vendorName: string) {
+  return spec.unrelatedSeller
+    ? { seller: UNRELATED_DEMO_SELLER, sellerName: UNRELATED_DEMO_SELLER.name }
+    : { seller: undefined, sellerName: demoSellerName(vendorName) };
+}
+
+function invoiceMeta(ctx: DemoRunContext, spec: DemoInvoice) {
   const planKey = planKeyOfInvoice(ctx, spec);
   const app = ctx.fixture.applications.find((a) => a.plans.some((p) => p.key === planKey));
   const plan = planOf(ctx, planKey);
   const vendorName = app?.vendorName ?? planKey;
   const productName = app && plan ? `${app.name} — ${plan.name}` : vendorName;
   const sub = spec.subscription ? subscriptionOf(ctx, spec.subscription) : undefined;
+  return { planKey, plan, vendorName, productName, sub };
+}
+
+/** The PDF of the invoice: a full Vietnamese VAT invoice from the fictitious reseller matching DB figures. */
+async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInvoice): Promise<string> {
+  const fields = invoiceFields(ctx, spec, '');
+  const { planKey, plan, vendorName, productName, sub } = invoiceMeta(ctx, spec);
   const multi = sub ? multiLineBreakdown(ctx, sub, fields.servicePeriodMonth, spec.quantity) : null;
+  const { seller, sellerName } = invoiceSeller(spec, vendorName);
   const page = spec.reading
     ? readPageOf(spec.reading, {
         number: spec.number,
-        vendor: vendorName,
+        seller: sellerName,
         plan: plan?.name ?? planKey,
         today: ctx.today,
       })
@@ -284,8 +296,10 @@ async function invoiceDocument(ctx: DemoRunContext, admin: string, spec: DemoInv
     quantity: fields.quantity,
     unitPrice: invoiceUnitPriceText(fields.unitPriceOriginal, multi),
     netAmount: fields.netAmount.amount,
-    ...(multi ? { items: multi.items } : {}),
-    ...(page ? { marker: page.marker, pageRows: page.rows } : {}),
+    seller,
+    items: multi?.items,
+    marker: page?.marker,
+    pageRows: page?.rows,
   });
 
   return uploadDocument(ctx, admin, 'PURCHASE_DOCUMENT', pdf);

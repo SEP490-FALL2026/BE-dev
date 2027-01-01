@@ -6,7 +6,7 @@ import { listAll, summarize } from '../demo-step-kit';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoDevice } from '../fixture/demo-fixture.types';
 import { INSTALLATION } from '../fixture/shared-demo-v5/installation';
-import { historySnapshotsBody, historyUsageBody, runsOf } from './collector-history.policy';
+import { historyUsageBody, runsOf } from './collector-history.policy';
 import { deviceAdmin, EARLY_COLLECTOR_DEVICES, findDevice, type DeviceWire } from './devices.steps';
 
 export function installKey(): string {
@@ -46,26 +46,6 @@ export function usageBatchBody(
   return { generatedAt: now.toISOString(), acceptFromAt, days: [{ date: day, tools }] };
 }
 
-export function statusSnapshotsBody(ctx: DemoRunContext, machine: DemoDevice, now: Date) {
-  if (machine.history) return historySnapshotsBody(machine, now);
-  const usedPercent = valueFor(machine.assetCode, ctx.today);
-  return {
-    snapshots: (machine.tools ?? []).map((tool) => ({
-      tool,
-      observedAt: now.toISOString(),
-      auth: { status: 'LOGGED_IN' },
-      quota: {
-        status: 'OK',
-        windows: (tool === 'CLAUDE_CODE' ? ['SESSION', 'WEEKLY_ALL'] : ['PRIMARY', 'SECONDARY']).map((code) => ({
-          code,
-          usedPercent,
-          resetsAt: null,
-        })),
-      },
-    })),
-  };
-}
-
 function accepted(results: { outcome: string }[]): boolean {
   return results.length > 0 && results.every(({ outcome }) => outcome === 'ACCEPTED' || outcome === 'UNCHANGED');
 }
@@ -85,13 +65,6 @@ async function sendBatch(ctx: DemoRunContext, spec: DemoDevice, token: string, n
     usageBatchBody(ctx, spec, now, session.acceptFromAt, businessDateAt(now, session.timezone)),
   );
   if (!accepted(usage.results)) return { status: 'conflict', detail: 'Usage batch was not fully accepted' };
-  const status = await ctx.api.callAsDevice<{ results: { outcome: string }[] }>(
-    token,
-    'POST',
-    '/ai-tool-status-snapshots',
-    statusSnapshotsBody(ctx, spec, now),
-  );
-  if (!accepted(status.results)) return { status: 'conflict', detail: 'Tool status was not fully accepted' };
   return { status: 'done' };
 }
 
@@ -100,35 +73,6 @@ interface UsageRow {
   tool: string;
   registrationId: string;
   generatedAt: string;
-}
-interface StatusRow {
-  tool: string;
-  observedAt: string;
-  authStatus: string;
-  quotaStatus: string;
-  windowCode: string | null;
-  usedPercent: number | null;
-}
-
-function snapshotsComplete(spec: DemoDevice, usage: readonly UsageRow[], statuses: readonly StatusRow[]): boolean {
-  return (spec.tools ?? []).every((tool) => {
-    const latest = Math.max(...usage.filter((row) => row.tool === tool).map((row) => Date.parse(row.generatedAt)));
-    if (!Number.isFinite(latest)) return false;
-    const expected = historySnapshotsBody({ ...spec, tools: [tool] }, new Date(latest)).snapshots[0];
-    const rows = statuses.filter((row) => row.tool === tool && Date.parse(row.observedAt) >= latest);
-    if (
-      !rows.length ||
-      rows.some((row) => row.authStatus !== expected.auth.status || row.quotaStatus !== expected.quota.status)
-    )
-      return false;
-    if (!expected.quota.windows.length) return rows.length === 1 && rows[0].windowCode === null;
-    return (
-      rows.length === expected.quota.windows.length &&
-      expected.quota.windows.every((window) =>
-        rows.some((row) => row.windowCode === window.code && row.usedPercent === window.usedPercent),
-      )
-    );
-  });
 }
 
 async function enroll(ctx: DemoRunContext, email: string, registrationId: string): Promise<string> {
@@ -182,31 +126,18 @@ async function sendHistory(ctx: DemoRunContext, spec: DemoDevice, token: string,
     );
     if (!accepted(usage.results))
       return { status: 'conflict', detail: 'Historical usage batch was not fully accepted' };
-    const status = await ctx.api.callAsDevice<{ results: { outcome: string }[] }>(
-      token,
-      'POST',
-      '/ai-tool-status-snapshots',
-      historySnapshotsBody(spec, lastBuilt),
-    );
-    if (!accepted(status.results))
-      return { status: 'conflict', detail: 'Historical tool status was not fully accepted' };
   }
   if (spec.history === 'STALE' && ctx.collectorSeed)
     await ctx.collectorSeed.setLastAccepted(credential.credentialId, lastBuilt);
   return { status: 'done' };
 }
 
-function historyComplete(
-  spec: DemoDevice,
-  device: DeviceWire,
-  usage: readonly UsageRow[],
-  statuses: readonly StatusRow[],
-): boolean {
+function historyComplete(spec: DemoDevice, device: DeviceWire, usage: readonly UsageRow[]): boolean {
   const required = spec.history === 'STALE' ? 14 : 31;
   const complete = (spec.tools ?? []).every(
     (tool) => new Set(usage.filter((row) => row.tool === tool).map(({ date }) => date)).size >= required,
   );
-  if (!complete || !snapshotsComplete(spec, usage, statuses)) return false;
+  if (!complete) return false;
   if (spec.history !== 'STALE') return true;
   const lastBuild = Math.max(...usage.map((row) => Date.parse(row.generatedAt)));
   return Number.isFinite(lastBuild) && Date.parse(device.collection?.lastAcceptedAt ?? '') === lastBuild;
@@ -221,10 +152,9 @@ async function collectHistory(
   now: Date,
 ): Promise<StepOutcome> {
   const usage = allUsage.filter((row) => row.registrationId === device.registrationId);
-  const statuses = await listAll<StatusRow>(ctx, email, `/devices/${device.id}/tool-status`);
-  if (historyComplete(spec, device, usage, statuses)) return { status: 'present' };
+  if (historyComplete(spec, device, usage)) return { status: 'present' };
   // shortcut: partial STALE state needs an isolated demo reset; add audited recovery if resets stop being sufficient.
-  if (spec.history === 'STALE' && (usage.length || statuses.length || device.collection?.lastAcceptedAt))
+  if (spec.history === 'STALE' && (usage.length || device.collection?.lastAcceptedAt))
     return { status: 'conflict', detail: 'Incomplete STALE history or timestamp; no credential replaced' };
   if (ctx.mode === 'plan') return { status: 'planned' };
   if (spec.history === 'STALE' && !ctx.collectorSeed)
@@ -291,7 +221,7 @@ export const DEMO_ACCOUNT_COLLECTOR_STEPS: readonly DemoStep[] = [
 export const COLLECTOR_STEPS: readonly DemoStep[] = [
   {
     key: 'devices.collector',
-    title: 'Các máy còn lại gửi lịch sử usage AI và trạng thái công cụ mô phỏng',
+    title: 'Các máy còn lại gửi lịch sử usage AI mô phỏng',
     needs: ['devices.registry', 'devices.allowlist', 'devices.acknowledgements'],
     run: collector,
   },

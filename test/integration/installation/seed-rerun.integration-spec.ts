@@ -119,6 +119,7 @@ const EXPECTED_COUNTS = {
   seatStates: { ACTIVE: 4, INACTIVE: 12, NO_DATA: 2, UNMATCHED_IDENTITY: 1, INSUFFICIENT_EVIDENCE: 4, EXCLUDED: 28 },
   vendorAccountReview: { 'NO_ASSIGNMENT:OPEN': 2, 'UNMATCHED_IDENTITY:OPEN': 1 },
   collectedUsageByTool: { ANTIGRAVITY_CLI: 107, CLAUDE_CODE: 31, CODEX: 155 },
+  toolStatusSnapshots: 0,
   // L #102 creates the two previously missing period invoices: Jira P3 (submitted) and GitHub P2 (returned).
   contracts: 5,
   purchaseInvoices: { CONFIRMED: 9, SUBMITTED: 10, RETURNED: 3 },
@@ -351,6 +352,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
         `SELECT source::text || ':' || state::text AS k, count(*) AS n FROM vendor_account_discrepancies GROUP BY 1`,
       ),
       collectedUsageByTool: await grouped(`SELECT tool::text AS k, count(*) AS n FROM ai_usage_days GROUP BY 1`),
+      toolStatusSnapshots: await one('SELECT count(*) AS n FROM tool_status_snapshots'),
       endDatesBeforeTheFloor: await one(
         `SELECT (SELECT count(*) FROM subscriptions WHERE end_date < $1::date)
               + (SELECT count(*) FROM license_assignments la WHERE la.expected_end_date < $1::date AND ${K1_REQUEST_GRANTS_EXCLUDED_SQL}) AS n`,
