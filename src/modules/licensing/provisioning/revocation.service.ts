@@ -94,7 +94,7 @@ export class RevocationService {
         notBefore: timing.notBefore,
         now,
       }));
-    await this.recorder.record(tx, actor, {
+    const dueOn = await this.recorder.record(tx, actor, {
       organizationId,
       task,
       reused: live !== null,
@@ -107,7 +107,7 @@ export class RevocationService {
       now,
     });
 
-    return { taskId: task.id, created: live === null, reasonAdded: live !== null, status: task.status };
+    return { taskId: task.id, created: live === null, reasonAdded: live !== null, status: task.status, dueOn };
   }
 
   private async timingOf(

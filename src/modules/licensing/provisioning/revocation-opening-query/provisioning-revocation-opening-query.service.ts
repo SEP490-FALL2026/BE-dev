@@ -33,7 +33,10 @@ export class RevocationOpeningQuery {
     live ??= await this.tasks.lockLiveRevocation(tx, input.assignmentId);
 
     if (live && (await this.reasons.find(tx, live.id, source, referenceId))) {
-      return { kind: 'existing', result: { taskId: live.id, created: false, reasonAdded: false, status: live.status } };
+      return {
+        kind: 'existing',
+        result: { taskId: live.id, created: false, reasonAdded: false, status: live.status, dueOn: live.dueOn },
+      };
     }
     if (!live && input.noReopenAfterFailure) {
       const failed = await this.queries.findClosedFailedRevocationFor(tx, input.assignmentId, source, referenceId);
@@ -42,7 +45,13 @@ export class RevocationOpeningQuery {
       if (failed && !canReopen) {
         return {
           kind: 'existing',
-          result: { taskId: failed.id, created: false, reasonAdded: false, status: 'CLOSED_FAILED' },
+          result: {
+            taskId: failed.id,
+            created: false,
+            reasonAdded: false,
+            status: 'CLOSED_FAILED',
+            dueOn: failed.dueOn,
+          },
         };
       }
     }
