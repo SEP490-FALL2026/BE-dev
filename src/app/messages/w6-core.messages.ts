@@ -80,8 +80,8 @@ export const W6_ERROR_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     en: 'The employee does not exist.',
   },
   'EMPLOYEE.SELF_CHANGE_FORBIDDEN': {
-    vi: 'Không thể tự sửa hồ sơ nhân sự của chính mình.',
-    en: 'You cannot change your own employee record.',
+    vi: 'Không thể tự sửa hồ sơ nhân sự của chính mình. Hồ sơ Super Admin được cập nhật bằng lệnh: pnpm ops:record-super-admin-event profile-correct.',
+    en: 'You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.',
   },
   'EMPLOYEE.UPDATE_EMPTY': {
     vi: 'Chưa có thông tin thay đổi để cập nhật.',
