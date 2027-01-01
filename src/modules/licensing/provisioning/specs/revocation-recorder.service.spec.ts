@@ -1,7 +1,7 @@
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { OpenRevocationInput, SystemActor } from '../public/licensing.types';
-import type { ProvisioningTaskRecord } from './provisioning-task.types';
-import { RevocationRecorder } from './revocation-recorder.service';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { OpenRevocationInput, SystemActor } from '../../public/licensing.types';
+import type { ProvisioningTaskRecord } from '../provisioning-task.types';
+import { RevocationRecorder } from '../revocation-recorder.service';
 
 describe('RevocationRecorder.record (S13)', () => {
   const tx = {} as DbTx;

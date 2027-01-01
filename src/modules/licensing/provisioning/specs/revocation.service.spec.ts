@@ -1,6 +1,6 @@
-import type { DbTx } from '../../../infrastructure/database/transaction-runner';
-import type { SystemActor } from '../public/licensing.types';
-import { RevocationService } from './revocation.service';
+import type { DbTx } from '../../../../infrastructure/database/transaction-runner';
+import type { SystemActor } from '../../public/licensing.types';
+import { RevocationService } from '../revocation.service';
 
 describe('RevocationService.open (S13 dueOn)', () => {
   const tx = {} as DbTx;
