@@ -1,14 +1,14 @@
-// D27-17 / D31-7: every change runs the full integration and flows suites unless every changed file is Markdown (*.md).
+// D27-17 / D31-7 / D01-2: every change runs the full integration and flows suites unless every changed file is Markdown (*.md) outside src/cli/seed/fixture/.
 // usage: node scripts/ci/select-suites.mjs <base-sha> [head-sha]
 // prints three lines: ALL|NONE, SERIAL|NO-SERIAL, TIMING|NO-TIMING.
 import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-/** 'NONE' only when changed is non-empty and every path ends with .md; otherwise 'ALL'. */
+/** 'NONE' only when changed is non-empty and every path ends with .md outside src/cli/seed/fixture/; otherwise 'ALL'. */
 export function selectSuites(changed) {
   if (changed.length === 0) return 'ALL';
-  return changed.every((file) => file.endsWith('.md')) ? 'NONE' : 'ALL';
+  return changed.every((file) => file.endsWith('.md') && !file.startsWith('src/cli/seed/fixture/')) ? 'NONE' : 'ALL';
 }
 
 function changedFiles(base, head) {

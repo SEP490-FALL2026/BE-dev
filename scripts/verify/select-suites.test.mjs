@@ -90,6 +90,14 @@ test('non-markdown files under docs/ and openapi.json are not documentation and 
   assert.equal(selectSuites(['README.md', 'openapi.json']), 'ALL');
 });
 
+test('markdown fixtures under src/cli/seed/fixture/ are test inputs and run ALL', () => {
+  assert.equal(selectSuites(['src/cli/seed/fixture/shared-demo-v5/DEMO-DATA-MAP.md']), 'ALL');
+  assert.equal(selectSuites(['src/cli/seed/fixture/shared-demo-v5/README.md']), 'ALL');
+  assert.equal(selectSuites(['docs/x.md', 'src/cli/seed/fixture/shared-demo-v5/DEMO-DATA-MAP.md']), 'ALL');
+  assert.equal(selectSuites(['docs/x.md']), 'NONE');
+  assert.equal(selectSuites(['src/modules/finance/README.md']), 'NONE');
+});
+
 test('CLI prints three lines: ALL/SERIAL/TIMING for unknown base, rename to .md, and NONE/NO-SERIAL/NO-TIMING for .md only', () => {
   withTempGitRepo(({ dir, git, base }) => {
     assert.equal(runCli(['0000000000000000000000000000000000000000', base], dir), 'ALL\nSERIAL\nTIMING\n');
@@ -106,5 +114,13 @@ test('CLI prints three lines: ALL/SERIAL/TIMING for unknown base, rename to .md,
     git('commit', '-m', 'rename ts to md');
     const renameHead = git('rev-parse', 'HEAD');
     assert.equal(runCli([docsHead, renameHead], dir), 'ALL\nSERIAL\nTIMING\n');
+
+    // Markdown under src/cli/seed/fixture/ is a test fixture, not documentation (D01-2).
+    mkdirSync(join(dir, 'src', 'cli', 'seed', 'fixture', 'shared-demo-v5'), { recursive: true });
+    writeFileSync(join(dir, 'src', 'cli', 'seed', 'fixture', 'shared-demo-v5', 'DEMO-DATA-MAP.md'), '# map\n');
+    git('add', 'src/cli/seed/fixture/shared-demo-v5/DEMO-DATA-MAP.md');
+    git('commit', '-m', 'seed fixture markdown');
+    const fixtureHead = git('rev-parse', 'HEAD');
+    assert.equal(runCli([renameHead, fixtureHead], dir), 'ALL\nSERIAL\nTIMING\n');
   });
 });
