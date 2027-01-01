@@ -88,7 +88,7 @@ Các bước:
 - [ ] **Bước 1.** Đọc `mf2-offboarding.flow-spec.ts` làm mẫu và `DEMO-DATA-MAP.md` để lấy người: `NV-ENG2` cho điều chuyển, `NV-DES1` cho nghỉ đột ngột. Nếu 7A đổi dữ liệu của hai người này thì theo bản mới.
 - [ ] **Bước 2.** `VD-N4a` → `d`. Đồng hồ và lượt quét dùng `world.clock`. Ca cũ nào đã có đúng phép kiểm ở integration thì xóa và ghi tệp thay thế vào PROGRESS; không để lại `it.skip`.
 - [ ] **Bước 3.** `pnpm test:flows` xanh ba lần liền. Đỏ do sản phẩm ⟹ GAP, báo ngay. Commit.
-- [ ] **Bước 4 (test đo giờ).** Ca `VD-K3` ở `ai-assist/invoice-reading/invoice-number-style.spec.ts` đòi đọc hóa đơn 12.000 ký tự trong 1 giây, nên đỏ oan khi máy CI nghẽn. Chuyển **riêng ca này** sang nhóm đo giờ đang có (`*.timing-spec.ts`, chạy tuần tự, `test/config/jest.integration-timing.cjs`), đặt ở `test/integration/ai-assist/`; giữ nguyên dữ liệu và mức 1 giây. Kiểm `pnpm test:discovery` và bước đo giờ của `ci.yml` có chạy tới tệp mới. Commit.
+- [x] **Bước 4 (test đo giờ). Điều phối đã làm, PR #354 (`D01-10`); bỏ qua bước này.** Ca `VD-K3` ở `ai-assist/invoice-reading/invoice-number-style.spec.ts` đòi đọc hóa đơn 12.000 ký tự trong 1 giây, nên đỏ oan khi máy CI nghẽn. Chuyển **riêng ca này** sang nhóm đo giờ đang có (`*.timing-spec.ts`, chạy tuần tự, `test/config/jest.integration-timing.cjs`), đặt ở `test/integration/ai-assist/`; giữ nguyên dữ liệu và mức 1 giây. Kiểm `pnpm test:discovery` và bước đo giờ của `ci.yml` có chạy tới tệp mới. Commit.
 
 ### Task 5: ba sửa nhỏ (N5, N6, N9)
 
