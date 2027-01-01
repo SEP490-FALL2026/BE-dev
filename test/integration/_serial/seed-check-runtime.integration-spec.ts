@@ -204,6 +204,7 @@ if (process.argv[2] === '--runtime-seed-driver') {
     let cwd: string;
     let apiUrl: string;
     let redisEnv: Record<string, string>;
+    let sharedSecrets: Record<string, string>;
     let redisCleanup: (() => Promise<void>) | undefined;
     // The bytes the seed (a child process) puts at upload links land in the storage the application reads (BM-10, files of a version).
     const seedStorage = new SeedStorage();
@@ -223,16 +224,17 @@ if (process.argv[2] === '--runtime-seed-driver') {
       };
       cwd = cliWorkingDirectory('slm-seed-apply-runtime');
       database = await prepareRoleDatabase();
-      const outboxKey = {
+      sharedSecrets = {
         OUTBOX_PAYLOAD_KEY_ID: 'test',
         OUTBOX_PAYLOAD_KEY: Buffer.alloc(32, 0x5a).toString('base64'),
+        AUTH_THROTTLE_PEPPER: 'runtime-seed-throttle-pepper-0123',
       };
       ctx = await createHttpTestApp({
         database: database.bootstrapHandle,
         appDatabaseUrl: () => database.runtime.url,
         providerOverrides: [seedStorage.override],
         // The seed asks for readings of invoices and waits for the cards of the analysis: the worker of the AI work runs.
-        env: { AI_ANALYSIS_LOOP_ENABLED: '1', ...outboxKey, ...redisEnv },
+        env: { AI_ANALYSIS_LOOP_ENABLED: '1', ...sharedSecrets, ...redisEnv },
       });
       apiUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
     }, 300000);
@@ -252,8 +254,7 @@ if (process.argv[2] === '--runtime-seed-driver') {
           environment: {
             NODE_ENV: 'production',
             DATABASE_URL: database.runtime.url,
-            OUTBOX_PAYLOAD_KEY_ID: 'test',
-            OUTBOX_PAYLOAD_KEY: Buffer.alloc(32, 0x5a).toString('base64'),
+            ...sharedSecrets,
             ...redisEnv,
           },
           timeoutMs: 600000,
