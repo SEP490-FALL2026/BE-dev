@@ -79,7 +79,15 @@ const STANDALONE_YEAR_RE = /(?<![0-9])20[0-9]{2}(?![0-9])/gu;
 const YEAR_ANCHOR_RE = /\b(?:tran|ngan sach|nam tai chinh|cho nam|ceiling|budget|fiscal year)\b/u;
 const SIGN_HEAD_RE = /^\s*(?:[a-z]+\s+){0,4}[a-z]+,\s*ngay\b/u;
 const SIGN_LABEL_RE = /\b(?:ngay ky|signed on|date signed)\b/u;
-const REF_DATE_RE = /\b(?:can cu|theo|cong van|so\b.*\bngay)\b/u;
+const REF_WORD_RE = /\b(?:can cu|theo|cong van)\b/u;
+const NUMBER_WORD_RE = /\bso\b/u;
+const DAY_WORD_RE = /\bngay\b/u;
+
+function isReferencePrefix(prefix: string): boolean {
+  if (REF_WORD_RE.test(prefix)) return true;
+  const at = prefix.search(NUMBER_WORD_RE);
+  return at >= 0 && DAY_WORD_RE.test(prefix.slice(at + 2));
+}
 
 function findDatePhrases(text: string): Array<{ start: number; end: number; raw: string; iso: string }> {
   const result: Array<{ start: number; end: number; raw: string; iso: string }> = [];
@@ -137,7 +145,7 @@ function collectSignedOnDates(sourceText: string) {
       const upTo = stripMarks(fold(line.slice(0, date.start) + date.raw, true));
       if (SIGN_HEAD_RE.test(upTo) || SIGN_LABEL_RE.test(before)) signingDates.add(date.iso);
       const refPrefix = stripMarks(fold(line.slice(0, date.start) + (/^ngày\b/iu.test(date.raw) ? 'ngày' : ''), true));
-      if (REF_DATE_RE.test(refPrefix)) refDates.add(date.iso);
+      if (isReferencePrefix(refPrefix)) refDates.add(date.iso);
     }
   }
   return { signingDates, allDates, refDates };
@@ -213,9 +221,12 @@ function verifyCeilingAmount(span: { text: string } | null | undefined, sourceTe
 
   const normP = normalizeAmountWindow(P);
   let matched = false;
+  let seen = { l: 0, r: 0 };
   for (let i = S.indexOf(P); i !== -1; i = S.indexOf(P, i + 1)) {
+    if (i >= seen.l && i + P.length <= seen.r) continue;
     const l = expandLeft(S, i);
     const r = expandRight(S, i + P.length);
+    seen = { l, r };
     if (normalizeAmountWindow(S.slice(l, r)) === normP) {
       matched = true;
       break;
