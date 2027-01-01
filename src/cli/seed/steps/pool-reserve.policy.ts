@@ -2,9 +2,13 @@ import { roundHalfAway } from '../../../core/seat-month-cost';
 import { dayOffset } from '../demo-dates';
 import type { DemoRunContext } from '../demo-run.types';
 import type { DemoSeat, DemoSubscription } from '../fixture/demo-fixture.types';
-import { grantedOnOf } from './baseline.steps';
 import { lastClosedMonth, roundUpTo } from './budget-targets';
-import { purchasedQuantityOf, subscriptionMonthlyPriceOf, subscriptionStartDate } from './catalog.steps';
+import {
+  grantedOnOf,
+  purchasedQuantityOf,
+  subscriptionMonthlyPriceOf,
+  subscriptionStartDate,
+} from './subscription-facts.policy';
 
 type SeedCtx = Pick<DemoRunContext, 'fixture' | 'today'>;
 

@@ -2,13 +2,13 @@ import { isOverReserveDrawCap, reserveDrawOf } from '../../../core/reserve-draw'
 import { monthCostBefore } from '../../../core/seat-month-cost';
 import { addMonths, dayOffset, daysBetween } from '../demo-dates';
 import type { DemoFixture, DemoRequestScenario, DemoSubscription } from '../fixture/demo-fixture.types';
-import { grantedOnOf } from './baseline.steps';
 import {
+  grantedOnOf,
   subscriptionHasPlan,
   subscriptionMonthlyPriceOf,
   subscriptionPrimaryPlan,
   subscriptionStartDate,
-} from './catalog.steps';
+} from './subscription-facts.policy';
 
 /**
  * The base of the budget of a department, counted from the day of the seed (SPEC S24 item 1, Q-C): the light a head or Finance sees at the close
