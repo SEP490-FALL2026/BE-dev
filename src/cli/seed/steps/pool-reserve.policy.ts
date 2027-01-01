@@ -3,7 +3,7 @@ import { dayOffset } from '../demo-dates';
 import type { DemoRunContext } from '../demo-run.types';
 import type { DemoSeat, DemoSubscription } from '../fixture/demo-fixture.types';
 import { lastClosedMonth, roundUpTo } from './budget-targets';
-import { seatsInMonth } from './seat-history.policy';
+import { seatHistoryOf, seatsInMonthFromPlan } from './seat-history.policy';
 import {
   grantedOnOf,
   subscriptionMonthlyPriceOf,
@@ -50,12 +50,13 @@ function lineIdleCost(
   throughMonth: number,
 ): bigint {
   let total = 0n;
+  const plan = seatHistoryOf(ctx, subKey, line.planKey);
   for (let month = 1; month <= throughMonth; month++) {
     const win = monthWindow(year, month);
     if (start > win.end) continue;
     const activeFrom = start > win.start ? start : win.start;
     const activeDays = win.days - Number(activeFrom.slice(8, 10)) + 1;
-    const qty = BigInt(seatsInMonth(ctx, subKey, line.planKey, `${year}-${String(month).padStart(2, '0')}`));
+    const qty = BigInt(seatsInMonthFromPlan(plan, `${year}-${String(month).padStart(2, '0')}`));
     const paidDays = BigInt(activeDays) * qty;
     const heldDays = heldDaysInMonth(ctx, lineSeats, activeFrom, win);
     const idleDays = paidDays > heldDays ? paidDays - heldDays : 0n;

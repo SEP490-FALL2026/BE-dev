@@ -87,14 +87,22 @@ export function seatHistoryOf(ctx: SeedCtx, subscriptionKey: string, planKey: st
   return { opening, steps };
 }
 
+/** Evaluates seats paid during `month` (`YYYY-MM`) from a precomputed `SeatHistoryPlan`. */
+export function seatsInMonthFromPlan(plan: SeatHistoryPlan, month: string): number {
+  const firstOfMonth = `${month}-01`;
+  let total = plan.opening;
+  for (const step of plan.steps) {
+    if (step.effectiveOn <= firstOfMonth) total += step.delta;
+  }
+  return total;
+}
+
 /** Seats paid on `(subscriptionKey, planKey)` during `month` (`YYYY-MM`): opening plus steps on or before day 1. */
 export function seatsInMonth(ctx: SeedCtx, subscriptionKey: string, planKey: string, month: string): number {
   const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === subscriptionKey);
   if (!sub) return 0;
   if (!sub.history || sub.history === 'SEED_MONTH') return currentLineQuantity(ctx, sub, planKey);
-  const { opening, steps } = seatHistoryOf(ctx, subscriptionKey, planKey);
-  const firstOfMonth = `${month}-01`;
-  return opening + steps.filter((step) => step.effectiveOn <= firstOfMonth).reduce((sum, step) => sum + step.delta, 0);
+  return seatsInMonthFromPlan(seatHistoryOf(ctx, subscriptionKey, planKey), month);
 }
 
 function closedMonthsOfYear(today: string, year: number): number {
