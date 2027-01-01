@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { businessDateAt } from '../../src/core/business-date';
 import { addWorkingDays } from '../../src/core/working-days';
 import { extractPdfText } from '../../src/cli/seed/steps/pdf-builders';
+import { demoMapRequestMismatches, parseDemoMapRequests, queryDemoMapRequests } from './demo-data-map';
 import type { SeedStorage } from './flows/seed-storage';
 import type { HttpTestApp } from './http-test-app';
 
@@ -216,28 +217,11 @@ export async function queryVd16DemoMapMismatches(ctx: HttpTestApp): Promise<stri
   ]) {
     if (!mapDoc.includes(ref)) mismatches.push(`DEMO-DATA-MAP missing ${ref}`);
   }
-  const reqs: Array<[string, string]> = [
-    ['[W8-R06]', 'PENDING'],
-    ['[W8-R14]', 'AWAITING_SPEND_SUBMISSION'],
-    ['[W8-R22]', 'AWAITING_SPEND_DECISION'],
-    ['[W8-R24]', 'AWAITING_EXECUTION'],
-    ['[W8-R25]', 'AWAITING_EXECUTION'],
-    ['[W8-R34]', 'COMPLETED'],
-    ['[W8-R01]', 'AWAITING_REQUESTER_REVISION'],
-    ['[W8-R21]', 'AWAITING_SPEND_DECISION'],
-    ['[W8-R55]', 'COMPLETED'],
-    ['[W8-R56]', 'COMPLETED'],
-    ['[W8-R57]', 'COMPLETED'],
-  ];
-  for (const [marker, expected] of reqs) {
-    const { rows } = await ctx.sql.query<{ state: string }>(
-      `SELECT state::text FROM access_requests WHERE business_reason LIKE $1`,
-      [`${marker}%`],
-    );
-    if (rows.length !== 1 || rows[0].state !== expected) {
-      mismatches.push(`request ${marker}: expected ${expected}, got ${rows.map((r) => r.state).join(',')}`);
-    }
+  const mapRequests = parseDemoMapRequests(mapDoc);
+  if (mapRequests.length < 11) {
+    mismatches.push(`DEMO-DATA-MAP parsed only ${mapRequests.length} request rows (expected >= 11)`);
   }
+  mismatches.push(...demoMapRequestMismatches(mapRequests, await queryDemoMapRequests(ctx)));
   const { rows: off } = await ctx.sql.query<{ code: string; state: string; closed: boolean }>(
     `SELECT e.employee_code AS code, o.state::text, (o.closed_at IS NOT NULL) AS closed
        FROM offboarding_cases o JOIN employees e ON e.id = o.employee_id

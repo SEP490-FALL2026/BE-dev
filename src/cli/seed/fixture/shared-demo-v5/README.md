@@ -91,20 +91,18 @@ Giá quy đổi theo **tỷ giá cố định 25.000 đ/USD** từ giá niêm y�
 
 ## 5. Ngân sách
 
-Cost Center nào cũng có phiên bản `APPROVED` của năm hiện hành (Y), trần năm mức sàn 150 triệu (seed tự lấy số lớn hơn giữa mức sàn và `ceil_triệu((tổng phân bổ + dự phòng kho) × 1,15)`), dự phòng kho 34 triệu (kho "sắp hết" ~90 %); kỳ Y+1 trần 342 triệu, dự phòng kho 27 triệu (~8 % Trần):
+Cost Center nào cũng có phiên bản `APPROVED` của năm hiện hành (Y); trần năm lấy số lớn hơn giữa mức sàn fixture (`150.000.000`) và `ceil_triệu((tổng phân bổ + Dự phòng kho) × 1,15)`. Dự phòng kho năm Y giữ mức fixture ở tháng 1 và từ tháng 2 tính theo tiền ghế trống các tháng đã khép chia `0,9` (làm tròn lên trăm nghìn); kỳ Y+1 giữ trần và dự phòng kho theo fixture. Xem số thực chạy sau khi nạp bằng `GET /api/v1/budgets?year=<Y>&pageSize=20` và `GET /api/v1/budgets/summary?year=<Y>`:
 
-| Năm                                                    | Cost Center | Đề xuất / phiên bản                                            | Số liệu (đo 01/12/2026)                                                                                      |
-| ------------------------------------------------------ | ----------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Y (2026)                                               | ENG         | `APPROVED`                                                     | 90.000.000, dự phòng 7 % (số lẻ)                                                                             |
-| Y                                                      | DES         | `APPROVED`, **chặt**: base và dự phòng tính lại theo ngày chạy | dự phòng tính lại (bước 0,25 %) ⟹ R17, R18 dùng dự phòng trong trần 20 %, R20 bị chặn; RC1, RC3 bị chặn trần |
-| Y                                                      | FIN         | `APPROVED`, **chặt**                                           | 10.850.000 ⟹ R19 bị chặn                                                                                     |
-| Y                                                      | ITO         | `APPROVED` từ BM-10, chọn base theo đèn `GREEN`                | Base tính theo ngày seed, **không dự phòng** (0)                                                             |
-| Y                                                      | HCN         | `APPROVED` từ baseline                                         | 12.000.000, không dự phòng                                                                                   |
-| Y+1 (2027, kỳ **đã khóa**, hạn nộp hiển thị = hôm qua) | ENG         | đề xuất `SUBMITTED` chờ Finance                                | 100.000.000                                                                                                  |
-| Y+1                                                    | DES         | đề xuất `SUBMITTED` chờ Finance                                | 60.000.000                                                                                                   |
-| Y+1                                                    | FIN         | đề xuất `SUBMITTED` chờ Finance                                | **ghế nền của FIN × 12 tháng** (không âm theo cách dựng; ‹đo› ở bảng dưới)                                   |
-| Y+1                                                    | ITO         | `SENT` từ đề xuất `REVIEWED`                                   | 49.368.000                                                                                                   |
-| Y+1                                                    | HCN         | `CHANGES_REQUESTED` từ baseline                                | 10.732.000                                                                                                   |
+| Năm | Cost Center | Đề xuất / phiên bản | Cách tính theo ngày nạp (D0) |
+| --- | --- | --- | --- |
+| Y | ENG | `APPROVED` | `baseForFixedBudget`: lớn hơn giữa mức sàn fixture và nhu cầu thực chi + ghế chạy + đỉnh Request + chuyển đi (làm tròn lên triệu), dự phòng 7 % |
+| Y | DES | `APPROVED`, **chặt** | `tightPlanFor`: tính lại base và mức dự phòng (bước 0,25 %) theo ngày chạy để R17, R18 dùng dự phòng trong trần 20 %, R20 bị chặn, RC1/RC3 bị chặn trần |
+| Y | FIN | `APPROVED`, **chặt** | `tightPlanFor`: tính lại base theo ngày chạy để R19 bị chặn |
+| Y | ITO | `APPROVED` từ BM-10 | `baseFor(..., 'GREEN')`: tính từ `max(dự báo × 1,2; thực chi × 12 ÷ (1,1 × tháng đã khép) × 1,1)`, giữ đèn `GREEN` quanh năm, không dự phòng (0) |
+| Y | HCN | `APPROVED` từ baseline | `baseForFixedBudget` (từ baseline, không dự phòng) |
+| Y+1 (kỳ **đã khóa**, hạn nộp = hôm qua) | ENG, DES, FIN | đề xuất `SUBMITTED` / `REVIEWED` | `nextYearProposedAmount`: `ceil_nghìn(tổng ghế K1+K2 hoạt động tại D0 × 12 × 1,1)` |
+| Y+1 | ITO | `SENT` từ đề xuất `REVIEWED` | `nextYearProposedAmount` (ghế K1+K2 hoạt động tại D0 × 12 × 1,1, làm tròn lên nghìn) |
+| Y+1 | HCN | `CHANGES_REQUESTED` từ baseline | `nextYearProposedAmount` (ghế K1+K2 hoạt động tại D0 × 12 × 1,1, làm tròn lên nghìn) |
 
 - Dự phòng là số tiền Finance nhập (budget-lite H1): seed gửi `reserve`, không có mức mặc định của hệ thống.
 - Điều chỉnh ngân sách trong năm (SBF-11, kỳ Y đã khóa): chỉ còn _Chuyển_, Finance thực hiện bằng mã email (budget-review-v2). Năm chuyển `APPROVED`: ENG → DES 5.000.000, FIN → DES 200.000, ENG → FIN 500.000 và hai chuyển làm từ đề nghị của trưởng phòng. Đề nghị của trưởng phòng (`budget_adjustment_requests`): 2 `SUBMITTED` (một `GIVE`, một `ASK`), 2 `TRANSFERRED`, 2 `DECLINED`. Không còn điều chỉnh `PENDING`.

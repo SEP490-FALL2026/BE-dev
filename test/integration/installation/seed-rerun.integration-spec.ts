@@ -775,7 +775,7 @@ describe('ops:seed reruns over a slow database connection (A-04, real API and Po
       expect(await queryVd15BadMilestones(ctx)).toEqual([]);
     });
 
-    it('VD-16: verifies every demo starting record in DEMO-DATA-MAP.md exists in its expected state', async () => {
+    it('VD-7A5 / VD-16: verifies every demo starting record in DEMO-DATA-MAP.md matches DB holder, plan and state', async () => {
       expect(await queryVd16DemoMapMismatches(ctx)).toEqual([]);
     });
 
