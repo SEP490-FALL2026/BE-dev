@@ -330,6 +330,8 @@ export interface DemoInvoice {
     rate: string;
     unitPriceAmount: string;
     netOriginalAmount: string;
+    rateDate?: string;
+    source?: 'RATE_TABLE' | 'MANUAL';
   };
   /** When true, prints an unrelated fictitious reseller (Bình Minh) to trigger SELLER_NAME_DIFFERS. */
   unrelatedSeller?: true;

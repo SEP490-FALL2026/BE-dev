@@ -7,7 +7,7 @@ import {
   type InvoicePeriodTarget,
 } from '../fixture/shared-demo-v5/invoice-period';
 import { subscriptionMonthlyPriceOf, subscriptionPrimaryPlan } from './catalog.steps';
-import { seatsInMonth } from './seat-history.policy';
+import { seatsInMonth, subscriptionExchangeFor } from './seat-history.policy';
 import type { InvoiceRow } from './demo-documents.steps';
 import { uploadDocument } from './file-kit';
 import { financePerson, money } from './finance-kit';
@@ -105,7 +105,57 @@ function subscriptionFacts(ctx: DemoRunContext, subscriptionKey: string, service
   const productName = app && plan ? `${app.name} — ${plan.name}` : vendorName;
   const quantity = seatsInMonth(ctx, subscriptionKey, planKey, servicePeriodMonth);
   const unitPrice = BigInt(sub.unitPrice?.amount ?? subscriptionMonthlyPriceOf(sub, undefined));
-  return { responsible: sub.responsible, vendorName, productName, quantity, unitPrice };
+  const exchange = subscriptionExchangeFor(sub, quantity, ctx.today);
+  return { responsible: sub.responsible, vendorName, productName, quantity, unitPrice, exchange };
+}
+
+async function submitPeriodInvoice(
+  ctx: DemoRunContext,
+  subscriptionKey: string,
+  subscriptionId: string,
+  servicePeriodMonth: string,
+  number: string,
+): Promise<InvoiceRow> {
+  const facts = subscriptionFacts(ctx, subscriptionKey, servicePeriodMonth);
+  const admin = await as(ctx, facts.responsible);
+  const netAmount = (facts.unitPrice * BigInt(facts.quantity)).toString();
+  const ex = facts.exchange;
+  const pdf = await invoicePdf({
+    vendorInvoiceNumber: number,
+    vendorName: facts.vendorName,
+    productName: facts.productName,
+    issuedOn: ctx.today,
+    servicePeriodMonth,
+    quantity: facts.quantity,
+    unitPrice: ex ? ex.unitPriceAmount : facts.unitPrice.toString(),
+    netAmount: ex ? ex.netOriginalAmount : netAmount,
+    ...(ex ? { currency: ex.currency } : {}),
+  });
+  const documentId = await uploadDocument(ctx, admin, 'PURCHASE_DOCUMENT', pdf);
+  const exchange = ex
+    ? {
+        currency: ex.currency,
+        rate: ex.rate,
+        rateDate: ex.rateDate ?? ctx.today,
+        source: ex.source ?? 'MANUAL',
+        netOriginal: { amount: ex.netOriginalAmount },
+        cardFeeBp: 0,
+      }
+    : undefined;
+  return ctx.api.call<InvoiceRow>(admin, 'POST', '/purchase-invoices/subscription', {
+    subscriptionId,
+    vendorInvoiceNumber: number,
+    issuedOn: ctx.today,
+    servicePeriodMonth,
+    quantity: facts.quantity,
+    unitPriceOriginal: ex
+      ? { amount: ex.unitPriceAmount, currency: ex.currency }
+      : { amount: facts.unitPrice.toString(), currency: 'VND' },
+    netAmount: money(netAmount),
+    paymentSource: 'COMPANY_CARD',
+    ...(exchange ? { exchange } : {}),
+    documentIds: [documentId],
+  });
 }
 
 async function submitAndTransitionPeriodInvoice(
@@ -132,31 +182,7 @@ async function submitAndTransitionPeriodInvoice(
   }
 
   if (!row) {
-    const facts = subscriptionFacts(ctx, spec.subscriptionKey, slot.servicePeriodMonth);
-    const admin = await as(ctx, facts.responsible);
-    const netAmount = (facts.unitPrice * BigInt(facts.quantity)).toString();
-    const pdf = await invoicePdf({
-      vendorInvoiceNumber: number,
-      vendorName: facts.vendorName,
-      productName: facts.productName,
-      issuedOn: ctx.today,
-      servicePeriodMonth: slot.servicePeriodMonth,
-      quantity: facts.quantity,
-      unitPrice: facts.unitPrice.toString(),
-      netAmount,
-    });
-    const documentId = await uploadDocument(ctx, admin, 'PURCHASE_DOCUMENT', pdf);
-    row = await ctx.api.call<InvoiceRow>(admin, 'POST', '/purchase-invoices/subscription', {
-      subscriptionId,
-      vendorInvoiceNumber: number,
-      issuedOn: ctx.today,
-      servicePeriodMonth: slot.servicePeriodMonth,
-      quantity: facts.quantity,
-      unitPriceOriginal: { amount: facts.unitPrice.toString(), currency: 'VND' },
-      netAmount: money(netAmount),
-      paymentSource: 'COMPANY_CARD',
-      documentIds: [documentId],
-    });
+    row = await submitPeriodInvoice(ctx, spec.subscriptionKey, subscriptionId, slot.servicePeriodMonth, number);
     existingRows.push(row);
   }
 

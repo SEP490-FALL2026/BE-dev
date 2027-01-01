@@ -14,6 +14,7 @@ import {
   historicalInvoiceSpecs,
   invoiceMonthOf,
   seatHistoryOf,
+  subscriptionExchangeFor,
   subscriptionMonthQuantities,
 } from './seat-history.policy';
 import { subscriptionPrimaryPlan, subscriptionStartDate } from './subscription-facts.policy';
@@ -215,13 +216,16 @@ async function historyBudgets(ctx: DemoRunContext): Promise<StepOutcome> {
 
 function buildHistoryInvoiceSpec(ctx: DemoRunContext, sub: DemoSubscription, month: string): DemoInvoice {
   const { quantity, lineQuantities } = subscriptionMonthQuantities(ctx, sub, month);
+  const issuedOn = lastDayOfMonth(month);
+  const exchange = subscriptionExchangeFor(sub, quantity, issuedOn);
   return {
     number: `HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`,
     subscription: sub.key,
     quantity,
     ...(lineQuantities ? { lineQuantities } : {}),
+    ...(exchange ? { exchange } : {}),
     serviceMonthOffset: monthOffsetFrom(ctx.today, month),
-    issuedOn: lastDayOfMonth(month),
+    issuedOn,
     target: 'CONFIRMED',
   };
 }

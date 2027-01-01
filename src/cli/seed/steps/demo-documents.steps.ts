@@ -210,8 +210,8 @@ function exchangeInvoiceFields(
     exchange: {
       currency: spec.exchange.currency,
       rate: spec.exchange.rate,
-      rateDate: dayOffset(ctx.today, -1),
-      source: 'RATE_TABLE' as const,
+      rateDate: spec.exchange.rateDate ?? dayOffset(ctx.today, -1),
+      source: spec.exchange.source ?? ('RATE_TABLE' as const),
       netOriginal: { amount: spec.exchange.netOriginalAmount },
       cardFeeBp: 0,
     },

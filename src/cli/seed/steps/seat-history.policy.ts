@@ -170,6 +170,27 @@ export function subscriptionMonthQuantities(
   return { quantity: seatsInMonth(ctx, sub.key, subscriptionPrimaryPlan(sub), month) };
 }
 
+/** Builds a MANUAL foreign-currency exchange block when `sub.originalPrice` is non-VND (e.g. GitHub 4.00 USD). */
+export function subscriptionExchangeFor(
+  sub: DemoSubscription,
+  quantity: number,
+  rateDate: string,
+): DemoInvoice['exchange'] | undefined {
+  if (!sub.originalPrice || sub.originalPrice.currency === 'VND') return undefined;
+  const unitVnd = Number(sub.unitPrice?.amount ?? subscriptionMonthlyPriceOf(sub, undefined));
+  const unitOrig = Number(sub.originalPrice.amount);
+  const rate = String(Math.round(unitVnd / unitOrig));
+  const netOriginalAmount = ((Math.round(unitOrig * 100) * quantity) / 100).toFixed(2);
+  return {
+    currency: sub.originalPrice.currency,
+    rate,
+    rateDate,
+    source: 'MANUAL',
+    unitPriceAmount: sub.originalPrice.amount,
+    netOriginalAmount,
+  };
+}
+
 /**
  * Paid prior service periods seeded in `demo.purchase-invoices` (W10-HIST / L98-HIST).
  * GitHub and Jira keep the unpaid periods used by `demo.invoice-period-tasks`; Claude has no prior charges.
@@ -190,11 +211,13 @@ export function historicalInvoiceSpecs(ctx: SeedCtx): DemoInvoice[] {
     const month = invoiceMonthOf(ctx, offset);
     if (month < subscriptionStartDate(ctx, sub).slice(0, 7) || month >= currentMonth) continue;
     const { quantity, lineQuantities } = subscriptionMonthQuantities(ctx, sub, month);
+    const exchange = subscriptionExchangeFor(sub, quantity, ctx.today);
     specs.push({
       number: `${prefix}-HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`,
       subscription: sub.key,
       quantity,
       ...(lineQuantities ? { lineQuantities } : {}),
+      ...(exchange ? { exchange } : {}),
       serviceMonthOffset: offset,
       target: 'CONFIRMED',
     });

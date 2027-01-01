@@ -2,6 +2,7 @@ import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { withHistory } from '../fixture/shared-demo-v5/history';
 import { demoSteps } from '../seed-steps';
 import { historyInvoiceMonths, pastBaseOf } from './history.steps';
+import { historicalInvoiceSpecs, subscriptionExchangeFor } from './seat-history.policy';
 
 describe('history.steps pure helpers and step wiring (Task 9)', () => {
   const H = withHistory(F);
@@ -47,5 +48,21 @@ describe('history.steps pure helpers and step wiring (Task 9)', () => {
     expect(idx('history.invoices')).toBeLessThan(idx('demo.invoice-period-tasks'));
     expect(withH.find((s) => s.key === 'catalog.baseline-seats')?.needs).toContain('history.seats');
     expect(withH.find((s) => s.key === 'demo.invoice-period-tasks')?.needs).toContain('history.invoices');
+  });
+
+  it('builds MANUAL USD exchange metadata for foreign-currency subscriptions (GitHub) and omits it for VND subscriptions', () => {
+    const github = H.subscriptions.find((s) => s.key === 'github')!;
+    const jira = H.subscriptions.find((s) => s.key === 'jira')!;
+    expect(subscriptionExchangeFor(github, 6, '2026-10-31')).toEqual({
+      currency: 'USD',
+      rate: '25000',
+      rateDate: '2026-10-31',
+      source: 'MANUAL',
+      unitPriceAmount: '4.00',
+      netOriginalAmount: '24.00',
+    });
+    expect(subscriptionExchangeFor(jira, 5, '2026-10-31')).toBeUndefined();
+    const ghHist = historicalInvoiceSpecs({ fixture: H, today: '2027-01-08' }).find((s) => s.subscription === 'github');
+    expect(ghHist?.exchange).toMatchObject({ currency: 'USD', unitPriceAmount: '4.00', netOriginalAmount: '32.00' });
   });
 });
