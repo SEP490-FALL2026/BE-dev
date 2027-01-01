@@ -60,11 +60,16 @@ export function toBudgetAdjustmentApiException(error: unknown): unknown {
     });
   }
   if (error instanceof BudgetAdjustmentOverPoolRemainingError) {
-    return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT.OVER_POOL_REMAINING', error.message, {
-      poolRemaining: error.remainingMinor.toString(),
-      poolSpent: error.spentMinor.toString(),
-      runningMonthEstimate: error.runningMonthEstimateMinor.toString(),
-    });
+    return refuse(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'BUDGET_ADJUSTMENT.OVER_POOL_REMAINING',
+      'The transfer would leave the shared pool with less than its ended-month spending, running-month seat estimate and booked company pool items.',
+      {
+        poolRemaining: error.remainingMinor.toString(),
+        poolSpent: error.spentMinor.toString(),
+        runningMonthEstimate: error.runningMonthEstimateMinor.toString(),
+      },
+    );
   }
   if (error instanceof BudgetAdjustmentNoBudgetError) {
     return refuse(HttpStatus.UNPROCESSABLE_ENTITY, 'BUDGET_ADJUSTMENT.NO_BUDGET', error.message, {

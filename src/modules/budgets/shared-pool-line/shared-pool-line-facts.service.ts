@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { addDays, monthBoundsOf, type BusinessDate } from '../../../core/business-date';
+import { fiscalYearOf } from '../../../core/fiscal-year';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SeatLedgerApi, type SubscriptionLineRecord } from '../../catalog/public/seat-ledger.api';
@@ -394,26 +395,40 @@ export class SharedPoolLineFactsService {
     if (only !== undefined) return { ...monthly, unallocatedMinor: unallocatedMinorOf(monthly) };
 
     const org = await this.organizationReads.getOrganization(tx);
+    if (!org) return { ...monthly, unallocatedMinor: unallocatedMinorOf(monthly) };
     const { nextStart } = monthBoundsOf(endedMonths[endedMonths.length - 1]);
-    const totals = org
-      ? await this.poolRepo.invoiceVariancesTotals(
-          { organizationId: org.id, from: `${year}-01-01`, until: nextStart },
-          tx,
-        )
-      : { varianceMinor: 0n, varianceInReviewMinor: 0n };
-    const lotPool = org
-      ? await this.lotCosts.poolTotalsInRange(org.id, `${year}-01-01`, nextStart, tx)
-      : { lotIdleNetMinor: 0n, deviceLotPurchasesMinor: 0n, replacementKeysMinor: 0n };
+    const extra = await this.companyTotalsBetween(org.id, `${year}-01-01`, nextStart, tx);
     const company = {
       ...monthly,
-      idleCostMinor: monthly.idleCostMinor + lotPool.lotIdleNetMinor,
-      invoiceVarianceMinor: totals.varianceMinor,
-      invoiceVarianceInReviewMinor: totals.varianceInReviewMinor,
-      deviceLotPurchasesMinor: lotPool.deviceLotPurchasesMinor,
-      replacementKeysMinor: lotPool.replacementKeysMinor,
+      ...extra,
+      idleCostMinor: monthly.idleCostMinor + extra.idleCostMinor,
     };
 
     return { ...company, unallocatedMinor: unallocatedMinorOf(company) };
+  }
+
+  /** Company-level shared-pool items already booked in the running month of `year` (`S14`). */
+  async runningMonthBooked(year: number, today: BusinessDate, tx: DbTx): Promise<bigint> {
+    if (fiscalYearOf(today) !== year) return 0n;
+    const org = await this.organizationReads.getOrganization(tx);
+    if (!org) return 0n;
+    const { start, nextStart } = monthBoundsOf(today);
+    const totals = await this.companyTotalsBetween(org.id, start, nextStart, tx);
+
+    return unallocatedMinorOf({ roleRightMinor: 0n, ...totals });
+  }
+
+  private async companyTotalsBetween(organizationId: string, from: BusinessDate, until: BusinessDate, tx?: DbTx) {
+    const variances = await this.poolRepo.invoiceVariancesTotals({ organizationId, from, until }, tx);
+    const lots = await this.lotCosts.poolTotalsInRange(organizationId, from, until, tx);
+
+    return {
+      idleCostMinor: lots.lotIdleNetMinor,
+      invoiceVarianceMinor: variances.varianceMinor,
+      invoiceVarianceInReviewMinor: variances.varianceInReviewMinor,
+      deviceLotPurchasesMinor: lots.deviceLotPurchasesMinor,
+      replacementKeysMinor: lots.replacementKeysMinor,
+    };
   }
 
   private async sumMonthlyLines(months: readonly BusinessDate[], only: string | undefined, tx?: DbTx) {
