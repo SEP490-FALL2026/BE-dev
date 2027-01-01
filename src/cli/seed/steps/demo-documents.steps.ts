@@ -1,13 +1,9 @@
 import { as, listAll, summarize, tag } from '../demo-step-kit';
-import { addMonths, dayOffset } from '../demo-dates';
+import { dayOffset } from '../demo-dates';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoContract, DemoInvoice, DemoSubscription } from '../fixture/demo-fixture.types';
-import {
-  purchasedQuantityOf,
-  subscriptionMonthlyPriceOf,
-  subscriptionPrimaryPlan,
-  subscriptionStartDate,
-} from './catalog.steps';
+import { subscriptionMonthlyPriceOf, subscriptionPrimaryPlan } from './catalog.steps';
+import { historicalInvoiceSpecs, invoiceMonthOf } from './seat-history.policy';
 import { readPageOf } from './invoice-reading-kit';
 import { contractPdf, demoSellerName, invoicePdf, UNRELATED_DEMO_SELLER, type InvoiceLineItem } from './pdf-builders';
 import { uploadDocument } from './file-kit';
@@ -19,6 +15,8 @@ export interface InvoiceRow {
   id: string;
   state: string;
   vendorInvoiceNumber: string;
+  subscriptionId?: string | null;
+  servicePeriodMonth?: string;
 }
 
 const subscriptionOf = (ctx: DemoRunContext, key: string) => {
@@ -134,7 +132,7 @@ function unitPriceOfInvoice(ctx: DemoRunContext, spec: DemoInvoice): bigint {
 }
 
 /** The IT Admin who sends the invoice: named, or the one who answers for the subscription or the lot, or the one in charge of the department of the Request. */
-function responsibleOfInvoice(ctx: DemoRunContext, spec: DemoInvoice): string {
+export function responsibleOfInvoice(ctx: DemoRunContext, spec: DemoInvoice): string {
   if (spec.responsible) return spec.responsible;
   if (spec.subscription) return subscriptionOf(ctx, spec.subscription).responsible;
   if (spec.lot) return lotOf(ctx, spec.lot).responsible;
@@ -156,16 +154,13 @@ function invoiceLink(ctx: DemoRunContext, spec: DemoInvoice, subscriptionLineIds
   };
 }
 
-/** Calendar month (`YYYY-MM`) of an invoice, shifted by `serviceMonthOffset` from D0's month. */
-const invoiceMonth = (ctx: DemoRunContext, offset = 0): string =>
-  offset === 0 ? ctx.today.slice(0, 7) : addMonths(`${ctx.today.slice(0, 7)}-01`, offset).slice(0, 7);
-
 /** Total net amount and per-line PDF items for a multi-line subscription (e.g. Claude Team, Figma Professional). */
 function multiLineBreakdown(
   ctx: DemoRunContext,
   sub: DemoSubscription,
   period: string,
   overrideQuantity?: number,
+  lineQuantities?: readonly number[],
 ): { quantity: number; netAmount: bigint; unitPrice: bigint; items: InvoiceLineItem[] } | null {
   if (!sub.lines || sub.lines.length < 2) return null;
   const app = ctx.fixture.applications.find((a) => a.plans.some((p) => p.key === sub.lines![0].plan));
@@ -174,7 +169,10 @@ function multiLineBreakdown(
   let quantity = 0;
   let netAmount = 0n;
   const items: InvoiceLineItem[] = sub.lines.map((line, index) => {
-    const qty = Math.max(1, (line.quantity ?? 1) + (index === 0 ? delta : 0));
+    const qty =
+      lineQuantities && lineQuantities[index] !== undefined
+        ? lineQuantities[index]
+        : Math.max(1, (line.quantity ?? 1) + (index === 0 ? delta : 0));
     const price = BigInt(line.monthlyUnitPrice.amount);
     const amount = price * BigInt(qty);
     const planName = app?.plans.find((p) => p.key === line.plan)?.name ?? line.plan;
@@ -192,39 +190,49 @@ function multiLineBreakdown(
   return { quantity, netAmount, unitPrice: BigInt(sub.lines[0].monthlyUnitPrice.amount), items };
 }
 
+function exchangeInvoiceFields(
+  ctx: DemoRunContext,
+  spec: DemoInvoice & { exchange: NonNullable<DemoInvoice['exchange']> },
+  period: string,
+  issuedOn: string,
+  documentId: string,
+) {
+  const netVnd = Math.round(Number(spec.exchange.netOriginalAmount) * Number(spec.exchange.rate));
+  return {
+    vendorInvoiceNumber: spec.number,
+    issuedOn,
+    servicePeriodMonth: period,
+    quantity: spec.quantity,
+    unitPriceOriginal: { amount: spec.exchange.unitPriceAmount, currency: spec.exchange.currency },
+    netAmount: money(String(netVnd)),
+    ...(spec.nonDeductibleTaxAmount ? { nonDeductibleTax: money(spec.nonDeductibleTaxAmount) } : {}),
+    paymentSource: 'COMPANY_CARD',
+    exchange: {
+      currency: spec.exchange.currency,
+      rate: spec.exchange.rate,
+      rateDate: dayOffset(ctx.today, -1),
+      source: 'RATE_TABLE' as const,
+      netOriginal: { amount: spec.exchange.netOriginalAmount },
+      cardFeeBp: 0,
+    },
+    documentIds: [documentId],
+  };
+}
+
 function invoiceFields(ctx: DemoRunContext, spec: DemoInvoice, documentId: string) {
-  const period = invoiceMonth(ctx, spec.serviceMonthOffset ?? 0);
-  if (spec.exchange) {
-    const netVnd = Math.round(Number(spec.exchange.netOriginalAmount) * Number(spec.exchange.rate));
-    return {
-      vendorInvoiceNumber: spec.number,
-      issuedOn: ctx.today,
-      servicePeriodMonth: period,
-      quantity: spec.quantity,
-      unitPriceOriginal: { amount: spec.exchange.unitPriceAmount, currency: spec.exchange.currency },
-      netAmount: money(String(netVnd)),
-      ...(spec.nonDeductibleTaxAmount ? { nonDeductibleTax: money(spec.nonDeductibleTaxAmount) } : {}),
-      paymentSource: 'COMPANY_CARD',
-      exchange: {
-        currency: spec.exchange.currency,
-        rate: spec.exchange.rate,
-        rateDate: dayOffset(ctx.today, -1),
-        source: 'RATE_TABLE' as const,
-        netOriginal: { amount: spec.exchange.netOriginalAmount },
-        cardFeeBp: 0,
-      },
-      documentIds: [documentId],
-    };
-  }
+  const period = invoiceMonthOf(ctx, spec.serviceMonthOffset ?? 0);
+  const issuedOn = spec.issuedOn ?? ctx.today;
+  if (spec.exchange)
+    return exchangeInvoiceFields(ctx, { ...spec, exchange: spec.exchange }, period, issuedOn, documentId);
   const sub = spec.subscription ? subscriptionOf(ctx, spec.subscription) : undefined;
-  const multi = sub ? multiLineBreakdown(ctx, sub, period, spec.quantity) : null;
+  const multi = sub ? multiLineBreakdown(ctx, sub, period, spec.quantity, spec.lineQuantities) : null;
   const mixedPrices = multi !== null && new Set(sub!.lines!.map((line) => line.monthlyUnitPrice.amount)).size >= 2;
   const price = multi ? multi.unitPrice : unitPriceOfInvoice(ctx, spec);
   const net = multi ? multi.netAmount : price * BigInt(spec.quantity);
 
   return {
     vendorInvoiceNumber: spec.number,
-    issuedOn: ctx.today,
+    issuedOn,
     servicePeriodMonth: period,
     quantity: multi ? multi.quantity : spec.quantity,
     ...(mixedPrices ? {} : { unitPriceOriginal: { amount: price.toString(), currency: 'VND' } }),
@@ -277,7 +285,9 @@ function invoiceMeta(ctx: DemoRunContext, spec: DemoInvoice) {
 export function buildInvoicePdf(ctx: DemoRunContext, spec: DemoInvoice) {
   const fields = invoiceFields(ctx, spec, '');
   const { planKey, plan, vendorName, productName, sub } = invoiceMeta(ctx, spec);
-  const multi = sub ? multiLineBreakdown(ctx, sub, fields.servicePeriodMonth, spec.quantity) : null;
+  const multi = sub
+    ? multiLineBreakdown(ctx, sub, fields.servicePeriodMonth, spec.quantity, spec.lineQuantities)
+    : null;
   const { seller, sellerName } = invoiceSeller(spec, vendorName);
   const page = spec.reading
     ? readPageOf(spec.reading, {
@@ -403,7 +413,7 @@ async function closeDiscrepancyIfNeeded(
   });
 }
 
-async function createInvoiceRow(
+export async function createInvoiceRow(
   ctx: DemoRunContext,
   admin: string,
   spec: DemoInvoice,
@@ -453,43 +463,29 @@ async function oneInvoice(
   return { status: 'done', label };
 }
 
-/**
- * Records the demo's paid prior service periods independently of the seat charges.
- * GitHub and Jira keep the unpaid periods used by `demo.invoice-period-tasks`.
- * Claude has no historical seat charges in this fixture.
- */
-function historicalInvoiceSpecs(ctx: DemoRunContext): DemoInvoice[] {
-  const currentMonth = ctx.today.slice(0, 7);
-  const specs: DemoInvoice[] = [];
-  const targets = [
-    { subKey: 'github', offset: -1, prefix: 'W10' },
-    { subKey: 'chatgpt', offset: -2, prefix: 'W10' },
-    { subKey: 'google-workspace', offset: -2, prefix: 'W10' },
-    ...['canva', 'figma', 'm365'].flatMap((subKey) => [-3, -2].map((offset) => ({ subKey, offset, prefix: 'L98' }))),
-    ...['chatgpt', 'google-workspace'].map((subKey) => ({ subKey, offset: -3, prefix: 'L98' })),
-  ];
-  for (const { subKey, offset, prefix } of targets) {
-    const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === subKey);
-    if (!sub || sub.billingCycle !== 'MONTHLY') continue;
-    const month = invoiceMonth(ctx, offset);
-    if (month < subscriptionStartDate(ctx, sub).slice(0, 7) || month >= currentMonth) continue;
-    specs.push({
-      number: `${prefix}-HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`,
-      subscription: sub.key,
-      quantity: purchasedQuantityOf(ctx, sub),
-      serviceMonthOffset: offset,
-      target: 'CONFIRMED',
-    });
-  }
-  return specs;
+function monthCoveredByOtherInvoice(ctx: DemoRunContext, spec: DemoInvoice, rows: readonly InvoiceRow[]): boolean {
+  if (!spec.subscription) return false;
+  const subId = ctx.ids.subscriptions.get(spec.subscription);
+  if (!subId) return false;
+  const month = invoiceMonthOf(ctx, spec.serviceMonthOffset ?? 0);
+  return rows.some(
+    (row) =>
+      row.subscriptionId === subId &&
+      row.servicePeriodMonth === month &&
+      row.state !== 'RETURNED' &&
+      row.vendorInvoiceNumber !== spec.number,
+  );
 }
 
 async function invoices(ctx: DemoRunContext): Promise<StepOutcome> {
   const finance = await as(ctx, financePerson(ctx));
   const rows = await listAll<InvoiceRow>(ctx, finance, '/purchase-invoices');
   const results: Result[] = [];
-  const allSpecs = [...ctx.fixture.invoices, ...historicalInvoiceSpecs(ctx)];
-  for (const spec of allSpecs) results.push(await oneInvoice(ctx, finance, spec, rows));
+  for (const spec of ctx.fixture.invoices) results.push(await oneInvoice(ctx, finance, spec, rows));
+  for (const spec of historicalInvoiceSpecs(ctx)) {
+    if (monthCoveredByOtherInvoice(ctx, spec, rows)) continue;
+    results.push(await oneInvoice(ctx, finance, spec, rows));
+  }
   return summarize(results);
 }
 

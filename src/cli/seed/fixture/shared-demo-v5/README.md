@@ -93,16 +93,16 @@ Giá quy đổi theo **tỷ giá cố định 25.000 đ/USD** từ giá niêm y�
 
 Cost Center nào cũng có phiên bản `APPROVED` của năm hiện hành (Y); trần năm lấy số lớn hơn giữa mức sàn fixture (`150.000.000`) và `ceil_triệu((tổng phân bổ + Dự phòng kho) × 1,15)`. Dự phòng kho năm Y giữ mức fixture ở tháng 1 và từ tháng 2 tính theo tiền ghế trống các tháng đã khép chia `0,9` (làm tròn lên trăm nghìn); kỳ Y+1 giữ trần và dự phòng kho theo fixture. Xem số thực chạy sau khi nạp bằng `GET /api/v1/budgets?year=<Y>&pageSize=20` và `GET /api/v1/budgets/summary?year=<Y>`:
 
-| Năm | Cost Center | Đề xuất / phiên bản | Cách tính theo ngày nạp (D0) |
-| --- | --- | --- | --- |
-| Y | ENG | `APPROVED` | `baseForFixedBudget`: lớn hơn giữa mức sàn fixture và nhu cầu thực chi + ghế chạy + đỉnh Request + chuyển đi (làm tròn lên triệu), dự phòng 7 % |
-| Y | DES | `APPROVED`, **chặt** | `tightPlanFor`: tính lại base và mức dự phòng (bước 0,25 %) theo ngày chạy để R17, R18 dùng dự phòng trong trần 20 %, R20 bị chặn, RC1/RC3 bị chặn trần |
-| Y | FIN | `APPROVED`, **chặt** | `tightPlanFor`: tính lại base theo ngày chạy để R19 bị chặn |
-| Y | ITO | `APPROVED` từ BM-10 | `baseFor(..., 'GREEN')`: tính từ `max(dự báo × 1,2; thực chi × 12 ÷ (1,1 × tháng đã khép) × 1,1)`, giữ đèn `GREEN` quanh năm, không dự phòng (0) |
-| Y | HCN | `APPROVED` từ baseline | `baseForFixedBudget` (từ baseline, không dự phòng) |
-| Y+1 (kỳ **đã khóa**, hạn nộp = hôm qua) | ENG, DES, FIN | đề xuất `SUBMITTED` / `REVIEWED` | `nextYearProposedAmount`: `ceil_nghìn(tổng ghế K1+K2 hoạt động tại D0 × 12 × 1,1)` |
-| Y+1 | ITO | `SENT` từ đề xuất `REVIEWED` | `nextYearProposedAmount` (ghế K1+K2 hoạt động tại D0 × 12 × 1,1, làm tròn lên nghìn) |
-| Y+1 | HCN | `CHANGES_REQUESTED` từ baseline | `nextYearProposedAmount` (ghế K1+K2 hoạt động tại D0 × 12 × 1,1, làm tròn lên nghìn) |
+| Năm                                     | Cost Center   | Đề xuất / phiên bản              | Cách tính theo ngày nạp (D0)                                                                                                                            |
+| --------------------------------------- | ------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Y                                       | ENG           | `APPROVED`                       | `baseForFixedBudget`: lớn hơn giữa mức sàn fixture và nhu cầu thực chi + ghế chạy + đỉnh Request + chuyển đi (làm tròn lên triệu), dự phòng 7 %         |
+| Y                                       | DES           | `APPROVED`, **chặt**             | `tightPlanFor`: tính lại base và mức dự phòng (bước 0,25 %) theo ngày chạy để R17, R18 dùng dự phòng trong trần 20 %, R20 bị chặn, RC1/RC3 bị chặn trần |
+| Y                                       | FIN           | `APPROVED`, **chặt**             | `tightPlanFor`: tính lại base theo ngày chạy để R19 bị chặn                                                                                             |
+| Y                                       | ITO           | `APPROVED` từ BM-10              | `baseFor(..., 'GREEN')`: tính từ `max(dự báo × 1,2; thực chi × 12 ÷ (1,1 × tháng đã khép) × 1,1)`, giữ đèn `GREEN` quanh năm, không dự phòng (0)        |
+| Y                                       | HCN           | `APPROVED` từ baseline           | `baseForFixedBudget` (từ baseline, không dự phòng)                                                                                                      |
+| Y+1 (kỳ **đã khóa**, hạn nộp = hôm qua) | ENG, DES, FIN | đề xuất `SUBMITTED` / `REVIEWED` | `nextYearProposedAmount`: `ceil_nghìn(tổng ghế K1+K2 hoạt động tại D0 × 12 × 1,1)`                                                                      |
+| Y+1                                     | ITO           | `SENT` từ đề xuất `REVIEWED`     | `nextYearProposedAmount` (ghế K1+K2 hoạt động tại D0 × 12 × 1,1, làm tròn lên nghìn)                                                                    |
+| Y+1                                     | HCN           | `CHANGES_REQUESTED` từ baseline  | `nextYearProposedAmount` (ghế K1+K2 hoạt động tại D0 × 12 × 1,1, làm tròn lên nghìn)                                                                    |
 
 - Dự phòng là số tiền Finance nhập (budget-lite H1): seed gửi `reserve`, không có mức mặc định của hệ thống.
 - Điều chỉnh ngân sách trong năm (SBF-11, kỳ Y đã khóa): chỉ còn _Chuyển_, Finance thực hiện bằng mã email (budget-review-v2). Năm chuyển `APPROVED`: ENG → DES 5.000.000, FIN → DES 200.000, ENG → FIN 500.000 và hai chuyển làm từ đề nghị của trưởng phòng. Đề nghị của trưởng phòng (`budget_adjustment_requests`): 2 `SUBMITTED` (một `GIVE`, một `ASK`), 2 `TRANSFERRED`, 2 `DECLINED`. Không còn điều chỉnh `PENDING`.
@@ -245,3 +245,10 @@ Fixture bổ sung ba bẫy: `NV-ITA2·Jira` (tài khoản máy → `EXCLUDED SER
 Collector có sáu máy `ACTIVE` (`SV-LT-001` ENG1, `002` ENG2, `006` ITA1, `007` ENGH, `008` DESH `STALE` 14 ngày `lastAcceptedAt` D0−16 08:00 +07, `009` FIN1; `ANTIGRAVITY_CLI: 107`, `CLAUDE_CODE: 31`, `CODEX: 155`; không gửi bản chụp trạng thái công cụ theo Tool 1.5.18). DES1 trên `SV-LT-003` và DES3 trên `SV-LT-004` là người dùng Antigravity nhưng máy đang chờ xác nhận/yêu cầu dừng nên chưa gửi. Claude và Antigravity mỗi ứng dụng có một gói K1, không thuê bao và không ghế (`applications: 12`, `plans: 15`). `COLLECTOR_UNLISTED` giảm `1 → 0`.
 
 Facade chỉ dùng cho seed (`UsageLocalSeedFacadeModule`, `DevicesLocalSeedFacadeModule` nạp qua `SeedGraphModule`) ghi audit `DEMO_DATASET.COLLECTION_BACKDATED` ×6, `ALLOWLIST_PUBLISHED_AS_OF` ×1, `LAST_ACCEPTED_SET` ×1; bản xác nhận HTTP bất biến vẫn mang giờ chạy seed (R-17). Chi tiết số đo trước/sau xem `docs/reviews/packages/tool-vendor-2026-12-02/v2/SEED-RUN.md`.
+
+## 14. Dữ liệu năm cũ (Đợt 7A chặng 2, `SPEC A3`)
+
+- **Lệnh `ops:seed` mặc định nạp kèm dữ liệu hai năm trước (`history: true`, hàm `withHistory`):** Microsoft 365 & Google Workspace bắt đầu `01/01/(Y−2)`, GitHub & Jira `01/03/(Y−2)`, Figma `01/06/(Y−2)`, Canva `01/09/(Y−2)`, ChatGPT `01/02/(Y−1)`; riêng **Claude** bắt đầu ngày 1 của tháng nạp (`SEED_MONTH`) vì chưa có ai giữ ghế Claude trước ngày nạp, và `canva-annual` giữ nguyên không có lịch sử.
+- **Có gì trong năm `Y−2`, `Y−1`:** sổ ghế tăng dần theo số người giữ (ghi qua `LocalDemoSeatHistoryApi`, audit `DEMO_DATASET.SEAT_HISTORY_RECORDED`), thực chi seat-tháng tính bằng `SeatMonthService`, kỳ và phiên bản ngân sách đã đóng cho từng phòng có thực chi (`LocalDemoPastBudgetApi`, audit `DEMO_DATASET.PAST_BUDGET_RECORDED`; riêng `ENG` năm `Y−1` vượt nhẹ cơ sở nhưng còn trong dự phòng để diễn đóng quý 3), và hóa đơn đã ký đủ các kỳ (117 hóa đơn `HIST-*` mới đề ngày cuối tháng dịch vụ, đi qua API nộp và ký thật bằng mã không gửi thư, không chạm hạn 20 mã/giờ của Finance; thông báo của các hóa đơn `HIST-*` được đánh dấu đã đọc sau bước nạp).
+- **Không có gì trong năm cũ:** không có Request, hồ sơ nghỉ việc, điều chuyển hay khuyến nghị thu hồi của hai năm cũ.
+- **Vì sao tháng 12/2026 (tháng liền trước ngày nạp) dư ghế:** số ghế đã mua nâng lên mức hiện nay từ ngày 1 của tháng liền trước ngày nạp (_mua thêm chuẩn bị năm mới_), giữ nguyên 5 thuê bao dư ghế > 10 % cho bước rà kho.

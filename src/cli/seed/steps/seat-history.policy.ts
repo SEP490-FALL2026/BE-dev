@@ -1,7 +1,7 @@
 import { roundHalfAway } from '../../../core/seat-month-cost';
 import { addMonths, dayOffset, daysBetween } from '../demo-dates';
 import type { DemoRunContext } from '../demo-run.types';
-import type { DemoSubscription } from '../fixture/demo-fixture.types';
+import type { DemoInvoice, DemoSubscription } from '../fixture/demo-fixture.types';
 import {
   grantedOnOf,
   lineQuantityOf,
@@ -150,4 +150,54 @@ export function departmentSpendOf(ctx: SeedCtx, year: number): Map<string, numbe
     if (spent) totals.set(spent.department, (totals.get(spent.department) ?? 0n) + spent.amount);
   }
   return new Map([...totals.entries()].map(([dept, amount]) => [dept, Number(amount)]));
+}
+
+/** Calendar month (`YYYY-MM`) shifted by `offset` calendar months from D0's month. */
+export const invoiceMonthOf = (ctx: Pick<DemoRunContext, 'today'>, offset = 0): string =>
+  offset === 0 ? ctx.today.slice(0, 7) : addMonths(`${ctx.today.slice(0, 7)}-01`, offset).slice(0, 7);
+
+/** Seat quantities for a historical subscription invoice in `month` (per line for multi-line subscriptions). */
+export function subscriptionMonthQuantities(
+  ctx: SeedCtx,
+  sub: DemoSubscription,
+  month: string,
+): { quantity: number; lineQuantities?: number[] } {
+  if (!sub.history) return { quantity: purchasedQuantityOf(ctx, sub) };
+  if (sub.lines && sub.lines.length >= 2) {
+    const lineQuantities = sub.lines.map((line) => seatsInMonth(ctx, sub.key, line.plan, month));
+    return { quantity: lineQuantities.reduce((sum, q) => sum + q, 0), lineQuantities };
+  }
+  return { quantity: seatsInMonth(ctx, sub.key, subscriptionPrimaryPlan(sub), month) };
+}
+
+/**
+ * Paid prior service periods seeded in `demo.purchase-invoices` (W10-HIST / L98-HIST).
+ * GitHub and Jira keep the unpaid periods used by `demo.invoice-period-tasks`; Claude has no prior charges.
+ */
+export function historicalInvoiceSpecs(ctx: SeedCtx): DemoInvoice[] {
+  const currentMonth = ctx.today.slice(0, 7);
+  const specs: DemoInvoice[] = [];
+  const targets = [
+    { subKey: 'github', offset: -1, prefix: 'W10' },
+    { subKey: 'chatgpt', offset: -2, prefix: 'W10' },
+    { subKey: 'google-workspace', offset: -2, prefix: 'W10' },
+    ...['canva', 'figma', 'm365'].flatMap((subKey) => [-3, -2].map((offset) => ({ subKey, offset, prefix: 'L98' }))),
+    ...['chatgpt', 'google-workspace'].map((subKey) => ({ subKey, offset: -3, prefix: 'L98' })),
+  ];
+  for (const { subKey, offset, prefix } of targets) {
+    const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === subKey);
+    if (!sub || sub.billingCycle !== 'MONTHLY') continue;
+    const month = invoiceMonthOf(ctx, offset);
+    if (month < subscriptionStartDate(ctx, sub).slice(0, 7) || month >= currentMonth) continue;
+    const { quantity, lineQuantities } = subscriptionMonthQuantities(ctx, sub, month);
+    specs.push({
+      number: `${prefix}-HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`,
+      subscription: sub.key,
+      quantity,
+      ...(lineQuantities ? { lineQuantities } : {}),
+      serviceMonthOffset: offset,
+      target: 'CONFIRMED',
+    });
+  }
+  return specs;
 }

@@ -89,7 +89,7 @@ export const BASELINE_STEPS: readonly DemoStep[] = [
   {
     key: 'catalog.baseline-seats',
     title: 'Ghế nền: ai đang giữ ghế nào, cấp từ trước (IT Admin, tệp CSV)',
-    needs: ['catalog.subscriptions', 'org.accounts'],
+    needs: ['catalog.subscriptions', 'history.seats', 'org.accounts'],
     run: baselineSeats,
   },
   {

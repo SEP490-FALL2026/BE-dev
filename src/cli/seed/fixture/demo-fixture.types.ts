@@ -311,6 +311,10 @@ export interface DemoInvoice {
   target: 'SUBMITTED' | 'CONFIRMED' | 'RETURNED';
   /** Offset in calendar months from D0's month (e.g. -1 for the previous ended month; default 0). */
   serviceMonthOffset?: number;
+  /** Optional explicit issue date (`YYYY-MM-DD`, defaults to `ctx.today`; used by `HIST-` invoices for month-end dates). */
+  issuedOn?: string;
+  /** Optional per-line seat quantities for multi-line historical subscriptions (matches `sub.lines[]` order). */
+  lineQuantities?: number[];
   /** When set on a CONFIRMED invoice that opens a discrepancy case, Finance closes the case via API. */
   closeDiscrepancy?: {
     outcome: 'EXPLAINED' | 'OUT_OF_PROCESS_SUSPECTED' | 'EXCHANGE_RATE_LINE_PRICE_UPDATED';

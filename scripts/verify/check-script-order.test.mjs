@@ -293,7 +293,7 @@ test('CI and nightly never hide failures, run the exact command per job, and sco
       [
         ['pnpm build'],
         [
-          'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts',
+          'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts test/integration/installation/seed-history.integration-spec.ts',
         ],
       ],
     ],
@@ -585,7 +585,7 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
   );
   const sdRunIdx = seedDatesSteps.findIndex((s) =>
     s.runLines.includes(
-      'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts',
+      'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts test/integration/installation/seed-history.integration-spec.ts',
     ),
   );
   const sdRestoreIdx = seedDatesSteps.findIndex(

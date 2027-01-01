@@ -6,7 +6,8 @@ import {
   type InvoicePeriodSeedSpec,
   type InvoicePeriodTarget,
 } from '../fixture/shared-demo-v5/invoice-period';
-import { purchasedQuantityOf, subscriptionMonthlyPriceOf, subscriptionPrimaryPlan } from './catalog.steps';
+import { subscriptionMonthlyPriceOf, subscriptionPrimaryPlan } from './catalog.steps';
+import { seatsInMonth } from './seat-history.policy';
 import type { InvoiceRow } from './demo-documents.steps';
 import { uploadDocument } from './file-kit';
 import { financePerson, money } from './finance-kit';
@@ -94,7 +95,7 @@ function specInvoicesSatisfied(spec: InvoicePeriodSeedSpec, rows: readonly Invoi
   return true;
 }
 
-function subscriptionFacts(ctx: DemoRunContext, subscriptionKey: string) {
+function subscriptionFacts(ctx: DemoRunContext, subscriptionKey: string, servicePeriodMonth: string) {
   const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === subscriptionKey);
   if (!sub) throw new Error(`The fixture has no subscription ${subscriptionKey}`);
   const planKey = subscriptionPrimaryPlan(sub);
@@ -102,7 +103,7 @@ function subscriptionFacts(ctx: DemoRunContext, subscriptionKey: string) {
   const plan = app?.plans.find((candidate) => candidate.key === planKey);
   const vendorName = app?.vendorName ?? subscriptionKey;
   const productName = app && plan ? `${app.name} — ${plan.name}` : vendorName;
-  const quantity = purchasedQuantityOf(ctx, sub);
+  const quantity = seatsInMonth(ctx, subscriptionKey, planKey, servicePeriodMonth);
   const unitPrice = BigInt(sub.unitPrice?.amount ?? subscriptionMonthlyPriceOf(sub, undefined));
   return { responsible: sub.responsible, vendorName, productName, quantity, unitPrice };
 }
@@ -131,7 +132,7 @@ async function submitAndTransitionPeriodInvoice(
   }
 
   if (!row) {
-    const facts = subscriptionFacts(ctx, spec.subscriptionKey);
+    const facts = subscriptionFacts(ctx, spec.subscriptionKey, slot.servicePeriodMonth);
     const admin = await as(ctx, facts.responsible);
     const netAmount = (facts.unitPrice * BigInt(facts.quantity)).toString();
     const pdf = await invoicePdf({
@@ -266,7 +267,7 @@ export const DEMO_INVOICE_PERIOD_STEPS: readonly DemoStep[] = [
   {
     key: 'demo.invoice-period-tasks',
     title: 'Lùi ngày 2 thuê bao (GitHub, Jira) và tạo 3 hóa đơn kỳ P2/P3 (IT Admin, Finance)',
-    needs: ['catalog.subscriptions', 'org.accounts', 'demo.purchase-invoices'],
+    needs: ['catalog.subscriptions', 'org.accounts', 'demo.purchase-invoices', 'history.invoices'],
     run: invoicePeriodTasks,
   },
 ];
