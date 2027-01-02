@@ -93,4 +93,24 @@ describe('deterministic term relation', () => {
   ] as const)('VD-N14d ignores unaccented and accented frequency forms: %s', (reason, months) => {
     expect(termRelationOf(reason, months)).toEqual({ relation: 'SILENT', quote: null });
   });
+
+  it.each([
+    ['Em dùng 3 ngày/tuần', 12],
+    ['3 ngày mỗi tuần', 12],
+    ['3 ngay/tuan', 12],
+    ['3 days per week', 12],
+  ] as const)('VD-N14e ignores unit-per-unit frequency forms: %s', (reason, months) => {
+    expect(termRelationOf(reason, months)).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
+    ['Em dùng 3 ngày/tuần trong 6 tháng', 12, 'CONSISTENT', '6 tháng'],
+    ['Họp 1 lần/tuần trong 3 tháng', 12, 'CONTRADICTS', '3 tháng'],
+    ['Chi 10 USD/tháng trong 3 tháng', 12, 'CONTRADICTS', '3 tháng'],
+  ] as const)(
+    'VD-N14e keeps real duration alongside unit-per-unit frequency: %s',
+    (reason, months, relation, quote) => {
+      expect(termRelationOf(reason, months)).toEqual({ relation, quote });
+    },
+  );
 });

@@ -37,7 +37,8 @@ for (const [months, words] of [
   for (const word of words.split('|')) units.set(word, months);
 }
 const longerFirst = (left: string, right: string) => right.length - left.length;
-const durationCore = `([0-9]+(?:[.,][0-9]+)?|${[...numbers.keys()].sort(longerFirst).join('|')})\\s+(${[...units.keys()].sort(longerFirst).join('|')})`;
+const unitPattern = [...units.keys()].sort(longerFirst).join('|');
+const durationCore = `([0-9]+(?:[.,][0-9]+)?|${[...numbers.keys()].sort(longerFirst).join('|')})\\s+(${unitPattern})`;
 const duration = new RegExp(`(?<![\\p{L}\\p{N}])${durationCore}(?![\\p{L}\\p{N}])`, 'giu');
 const ambiguous = /(?:\d\s*(?:[-–—]|to|or|đến|hoặc)|\b(?:at least)|ít nhất)\s*$/iu;
 const approximate = /(?<!\p{L})(?:about|around|khoảng|khoang|ước chừng)\s*$/iu;
@@ -55,7 +56,7 @@ const vietnameseDate = new RegExp(
 );
 const frequencyOf = (count: string, times: string) => {
   const before = `(?:once|twice|times|every|each|per|mỗi|${times === 'lan' ? `(?:${count})\\s+lan` : 'lần'})`;
-  const after = `(?:\\s+(?:${count})\\s+${times}|\\s*\\/\\s*${times})`;
+  const after = `(?:\\s+(?:${count})\\s+${times}|\\s*\\/\\s*(?:${times}|${unitPattern})|\\s+(?:mỗi|moi|một|mot|per|a|each|every)\\s+(?:${unitPattern}))`;
   return new RegExp(
     `(?<![\\p{L}\\p{N}])(?:${before}\\s+${durationCore}|${durationCore}${after})(?![\\p{L}\\p{N}])`,
     'giu',
