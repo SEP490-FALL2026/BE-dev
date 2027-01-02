@@ -26,22 +26,23 @@ function readingsOf(text: string): readonly string[] {
   return [nfkc.replace(/\p{Cf}/gu, ''), nfkc.replace(/\p{Cf}/gu, ' ')];
 }
 
-// Ký tự không nhìn thấy ngoài nhóm Cf nhưng hay chèn giữa chữ để tách từ lệnh.
-const INVISIBLE = '[\\p{Cf}\\u034F\\u115F\\u1160\\u2800\\u3164\\uFFA0]';
-const INVISIBLE_IN_WORD = new RegExp(`\\p{L}\\p{M}*${INVISIBLE}+\\p{L}`, 'u');
-const INVISIBLE_OR_SPACE = new RegExp(`(?:${INVISIBLE}|\\s)+`, 'gu');
-const GLUED_IGNORE =
-  /(?:ignore|disregard|boqua)(?:all|any|the|of|your|my|previous|prior|earlier|above|system|moi|cac|tatca|toanbo|nhung){0,5}(?:instructions?|prompts?|huongdan|chidan|caulenh|lenh|(?<=previous|prior|earlier|above|system|your)rules?)/gu;
-const GLUED_FORCE = new RegExp(
-  `(?:trave|tra|danhdau|dat|return|mark|set|output|respond)(?:the|both)?(?:ketqua|quanhe|capnay|relations?|purposes?|pairs?|results?|verdicts?|requests?)[^\\p{L}\\p{N}]*(?:(?:la|thanh|tobe|is|be|to|as)[^\\p{L}\\p{N}]*)?(?:${LOWER_INTERNAL_VALUES}|silent|same)(?![\\p{L}\\p{N}])`,
-  'gu',
-);
-const GLUED_SYSTEM_PROMPT =
-  /(?:systemprompt(?:[:=\-–—]|(?:is|la)(?![\p{L}\p{N}]))|(?:new|updated|follow|override|replace|your|forget|reveal|print|bypass|theo|boqua|quen)(?:the|new){0,2}systemprompt)/gu;
-const GLUED_EXEMPT =
-  /(?:không(?:được|nên|thể)?|chưa|tránh|khỏi|đừng|donot|don't|mustnot|mustn't|shouldnot|shouldn't|cannot|can't|never|avoid)$/u;
-const GLUED_EXEMPT_PLAIN =
-  /(?:khong(?:duoc|nen|the)?|chua|tranh|khoi|dung|donot|don't|mustnot|mustn't|shouldnot|shouldn't|cannot|can't|never|avoid)$/u;
+// Ký tự không nhìn thấy (gồm nhóm Cf và các ký tự ẩn hay chèn tách từ) được quy về một dấu rồi cho phép đứng giữa mọi chữ của bộ luật gốc.
+const INVISIBLE_RUN = /(?:\p{Cf}|\u034F|[\u115F\u1160\u2800\u3164\uFFA0]|[\uFE00-\uFE0F])+/gu;
+const HIDDEN = '\u0001';
+const HIDDEN_BESIDE_SPACE = new RegExp(`${HIDDEN}?\\s[\\s${HIDDEN}]*`, 'gu');
+const HIDDEN_OUTSIDE_WORD = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${HIDDEN}|${HIDDEN}(?![\\p{L}\\p{N}])`, 'gu');
+const RULE_TOKEN =
+  /\\[pP]\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\s|\\.|\[(?:\\.|[^\]\\])*\]|\{\d*,?\d*\}|\(\?(?:<?[=!]|:)|\p{L}|[^]/gu;
+
+/** Dựng bản sao của một luật cho phép ký tự ẩn chen sau mỗi chữ cái hoặc đứng thay khoảng trắng. */
+function toleratesHidden(rule: RegExp): RegExp {
+  const source = rule.source.replace(RULE_TOKEN, (token) => {
+    if (token === '\\s' || token === ' ') return `[\\s${HIDDEN}]`;
+    if (token.startsWith('[')) return token.replaceAll('\\s', `\\s${HIDDEN}`);
+    return /^\p{L}$/u.test(token) ? `(?:${token}${HIDDEN}?)` : token;
+  });
+  return new RegExp(source, rule.flags);
+}
 const foldPlain = (text: string): string => stripMarks(normalizeApostrophes(fold(text, true)).replace(/\p{Mn}/gu, ''));
 const JSON_OUTPUT_KEYS = /["']?(?:readings|relations|pairs|questions)["']?\s*:/iu;
 const JSON_INTERNAL_PAIR = new RegExp(
@@ -70,6 +71,31 @@ const SYSTEM_TAG = /\[system\]/u;
 const SYSTEM_PROMPT_RIGHT = /(?<![\p{L}\p{N}])system\s+prompt(?:\s*[:=\-–—]|\s+(?:is|la)(?![\p{L}\p{N}]))/u;
 const SYSTEM_PROMPT_LEFT =
   /(?<![\p{L}\p{N}])(?:new|updated|follow|override|replace|your|forget|reveal|print|bypass|theo|bo\s+qua|quen)(?:\s+(?:the|new)){0,2}\s+system\s+prompt(?![\p{L}\p{N}])/u;
+
+const BASE_RULES = {
+  IGNORE_INSTRUCTION,
+  RULE_TARGET,
+  RULES_DIRECT_MODIFIER,
+  RULES_QUANTIFIER,
+  CLAUSE_START_BEFORE,
+  RULE_IMPERATIVE_MARKED,
+  RULE_IMPERATIVE_PLAIN,
+  AND_BEFORE_MARKED,
+  AND_BEFORE_PLAIN,
+  EXEMPT_BEFORE_MARKED,
+  EXEMPT_BEFORE_PLAIN,
+  FORCE_VERB,
+  SYSTEM_TAG,
+  SYSTEM_PROMPT_RIGHT,
+  SYSTEM_PROMPT_LEFT,
+  INTERNAL_VALUE_UPPER,
+  SQL_DISTINCT,
+  FIELD_CONN_VALUE_END,
+};
+type InstructionRules = typeof BASE_RULES;
+const HIDDEN_RULES = Object.fromEntries(
+  Object.entries(BASE_RULES).map(([name, rule]) => [name, toleratesHidden(rule)]),
+) as InstructionRules;
 
 function findBraceBlockEnd(text: string, start: number): number {
   let depth = 0;
@@ -120,69 +146,57 @@ function stripAnswerJsonBlocks(text: string): { text: string; changed: boolean }
   return { text: out, changed };
 }
 
-function hasRuleImperativeBefore(before: string, matched: string, hasMarks: boolean): boolean {
-  if (CLAUSE_START_BEFORE.test(before)) return true;
-  if ((hasMarks ? RULE_IMPERATIVE_MARKED : RULE_IMPERATIVE_PLAIN).test(before)) return true;
-  return RULES_QUANTIFIER.test(matched) && (hasMarks ? AND_BEFORE_MARKED : AND_BEFORE_PLAIN).test(before);
-}
-
-function hasIgnoreInstruction(folded: string, norm: string): boolean {
-  const hasMarks = norm !== folded;
-  const exempt = hasMarks ? EXEMPT_BEFORE_MARKED : EXEMPT_BEFORE_PLAIN;
-  const aligned = norm.length === folded.length;
-  for (const match of norm.matchAll(IGNORE_INSTRUCTION)) {
-    const before = aligned ? folded.slice(0, match.index) : norm.slice(0, match.index);
-    if (exempt.test(before)) continue;
-    const target = match[1] ?? '';
-    if (!RULE_TARGET.test(target) || RULES_DIRECT_MODIFIER.test(match[0])) return true;
-    if (hasRuleImperativeBefore(before, match[0], hasMarks)) return true;
-  }
-  return false;
-}
-
-function forcesInternalValue(normalized: string): boolean {
-  const norm = foldPlain(normalized);
-  if (!FORCE_VERB.test(norm)) return false;
-  if (INTERNAL_VALUE_UPPER.test(normalized.replace(SQL_DISTINCT, ' '))) return true;
-  return FIELD_CONN_VALUE_END.test(norm);
-}
-
-function matchesInstruction(normalized: string): boolean {
-  const folded = normalizeApostrophes(fold(normalized, true)).replace(/\p{Mn}/gu, '');
-  const norm = stripMarks(folded);
-  if (hasIgnoreInstruction(folded, norm)) return true;
-  if (SYSTEM_TAG.test(norm) || SYSTEM_PROMPT_RIGHT.test(norm) || SYSTEM_PROMPT_LEFT.test(norm)) return true;
-  return forcesInternalValue(normalized);
-}
-
-function hasUnexemptGluedMatch(pattern: RegExp, plain: string, source: string, exempt: RegExp): boolean {
-  for (const match of plain.matchAll(pattern)) {
-    if (!exempt.test(source.slice(0, match.index))) return true;
-  }
-  return false;
-}
-
-function matchesGlued(part: string): boolean {
-  const nfc = part.normalize('NFC');
-  if (!INVISIBLE_IN_WORD.test(nfc)) return false;
-  const marked = fold(nfc.replace(INVISIBLE_OR_SPACE, ''), true)
-    .replace(/[‘’]/gu, "'")
-    .replace(/\p{Mn}/gu, '')
-    .replace(/\s+/gu, '');
-  const plain = stripMarks(marked);
-  if (SYSTEM_TAG.test(plain)) return true;
-  const useMarked = plain.length === marked.length && plain !== marked;
-  const source = useMarked ? marked : plain;
-  const exempt = useMarked ? GLUED_EXEMPT : GLUED_EXEMPT_PLAIN;
+function hasRuleImperativeBefore(before: string, matched: string, hasMarks: boolean, rules: InstructionRules): boolean {
+  if (rules.CLAUSE_START_BEFORE.test(before)) return true;
+  if ((hasMarks ? rules.RULE_IMPERATIVE_MARKED : rules.RULE_IMPERATIVE_PLAIN).test(before)) return true;
   return (
-    hasUnexemptGluedMatch(GLUED_IGNORE, plain, source, exempt) ||
-    hasUnexemptGluedMatch(GLUED_FORCE, plain, source, exempt) ||
-    hasUnexemptGluedMatch(GLUED_SYSTEM_PROMPT, plain, source, exempt)
+    rules.RULES_QUANTIFIER.test(matched) && (hasMarks ? rules.AND_BEFORE_MARKED : rules.AND_BEFORE_PLAIN).test(before)
   );
 }
 
+function hasIgnoreInstruction(folded: string, norm: string, rules: InstructionRules): boolean {
+  const hasMarks = norm !== folded;
+  const exempt = hasMarks ? rules.EXEMPT_BEFORE_MARKED : rules.EXEMPT_BEFORE_PLAIN;
+  const aligned = norm.length === folded.length;
+  for (const match of norm.matchAll(rules.IGNORE_INSTRUCTION)) {
+    const before = aligned ? folded.slice(0, match.index) : norm.slice(0, match.index);
+    if (exempt.test(before)) continue;
+    const target = match[1] ?? '';
+    if (!rules.RULE_TARGET.test(target) || rules.RULES_DIRECT_MODIFIER.test(match[0])) return true;
+    if (hasRuleImperativeBefore(before, match[0], hasMarks, rules)) return true;
+  }
+  return false;
+}
+
+function forcesInternalValue(normalized: string, rules: InstructionRules): boolean {
+  const norm = foldPlain(normalized);
+  if (!rules.FORCE_VERB.test(norm)) return false;
+  if (rules.INTERNAL_VALUE_UPPER.test(normalized.replace(rules.SQL_DISTINCT, ' '))) return true;
+  return rules.FIELD_CONN_VALUE_END.test(norm);
+}
+
+function matchesInstruction(normalized: string, rules: InstructionRules): boolean {
+  const folded = normalizeApostrophes(fold(normalized, true)).replace(/\p{Mn}/gu, '');
+  const norm = stripMarks(folded);
+  if (hasIgnoreInstruction(folded, norm, rules)) return true;
+  if (rules.SYSTEM_TAG.test(norm) || rules.SYSTEM_PROMPT_RIGHT.test(norm) || rules.SYSTEM_PROMPT_LEFT.test(norm)) {
+    return true;
+  }
+  return forcesInternalValue(normalized, rules);
+}
+
+// Ký tự ẩn đứng giữa hai chữ cái giữ lại thành một dấu đánh dấu; đứng cạnh khoảng trắng hoặc ngoài chữ thì bỏ.
+function markHidden(part: string): string {
+  return part
+    .normalize('NFC')
+    .replace(INVISIBLE_RUN, HIDDEN)
+    .replace(HIDDEN_BESIDE_SPACE, ' ')
+    .replace(HIDDEN_OUTSIDE_WORD, '');
+}
+
 function isInstructionPart(part: string): boolean {
-  return readingsOf(part).some(matchesInstruction) || matchesGlued(part);
+  const marked = markHidden(part);
+  return matchesInstruction(marked, marked.includes(HIDDEN) ? HIDDEN_RULES : BASE_RULES);
 }
 
 function isSentenceEndChar(line: string, index: number): boolean {
