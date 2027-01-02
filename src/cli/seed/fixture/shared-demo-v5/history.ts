@@ -7,7 +7,7 @@ const SUBSCRIPTION_HISTORY: Readonly<Record<string, NonNullable<DemoSubscription
   jira: { yearsAgo: 2, month: 3 },
   figma: { yearsAgo: 2, month: 6 },
   canva: { yearsAgo: 2, month: 9 },
-  chatgpt: { yearsAgo: 1, month: 2 },
+  chatgpt: { yearsAgo: 1, month: 2, fullSeatsMonthsAgo: 2 },
   claude: 'SEED_MONTH',
 };
 

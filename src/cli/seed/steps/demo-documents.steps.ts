@@ -3,7 +3,7 @@ import { dayOffset } from '../demo-dates';
 import type { DemoRunContext, DemoStep, StepOutcome } from '../demo-run.types';
 import type { DemoContract, DemoInvoice, DemoSubscription } from '../fixture/demo-fixture.types';
 import { subscriptionMonthlyPriceOf, subscriptionPrimaryPlan } from './catalog.steps';
-import { historicalInvoiceSpecs, invoiceMonthOf } from './seat-history.policy';
+import { contractEffectiveFrom, historicalInvoiceSpecs, invoiceMonthOf } from './seat-history.policy';
 import { readPageOf } from './invoice-reading-kit';
 import { contractPdf, demoSellerName, invoicePdf, UNRELATED_DEMO_SELLER, type InvoiceLineItem } from './pdf-builders';
 import { uploadDocument } from './file-kit';
@@ -39,7 +39,7 @@ export function contractBody(ctx: DemoRunContext, spec: DemoContract) {
     name: spec.name,
     number: spec.number,
     vendorId: ctx.ids.vendors.get(spec.application),
-    effectiveFrom: dayOffset(ctx.today, -200),
+    effectiveFrom: contractEffectiveFrom(ctx, spec),
     ...(spec.openEnded ? {} : { effectiveTo: dayOffset(ctx.today, 165) }),
     note: `${tag(ctx, 'CONTRACT')} Hợp đồng mô phỏng, gia hạn theo thuê bao.`,
   };

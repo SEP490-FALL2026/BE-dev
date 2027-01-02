@@ -134,7 +134,13 @@ Khi cần nhận thư thật lúc diễn demo, có thể đặt tối đa bốn 
 
 Các việc khác (lô chờ duyệt chi, phiên bản ngân sách gửi duyệt, việc cấp và thu hồi, biến động nhân sự) chỉ báo **trong ứng dụng**, không gửi email.
 
-Lưu ý: trong chính lượt nạp seed, bước ký các hóa đơn mẫu gửi mã ký và thư biên nhận vào hộp thư thật của Finance nếu `SEED_DEMO_FINANCE_EMAIL` được đặt. Đó là hành vi bình thường của lượt nạp qua API thật. Mỗi tài khoản chỉ xin được 20 mã ký một giờ và lượt nạp dùng gần hết, nên chờ hơn một giờ sau khi nạp rồi mới diễn bước ký hóa đơn.
+Lưu ý: trong chính lượt nạp seed, bước ký các hóa đơn mẫu gửi mã ký và thư biên nhận vào hộp thư thật của Finance nếu `SEED_DEMO_FINANCE_EMAIL` được đặt. Đó là hành vi bình thường của lượt nạp qua API thật. Mỗi tài khoản chỉ xin được 20 mã ký một giờ và lượt nạp dùng 17 mã cho các hóa đơn không mang tiền tố `HIST-`, nên chờ hơn một giờ sau khi nạp rồi mới diễn bước ký hóa đơn. Riêng 117 hóa đơn lịch sử `HIST-*` của hai năm cũ lấy mã nội bộ qua `LocalDemoConfirmationChallengeApi.issueQuietly` (ngoài hạn 20 mã/giờ, không gửi email mã ký, và thư biên nhận chỉ gửi tới địa chỉ demo `@saoviet.example`).
+
+### Dữ liệu hai năm cũ (`ops:seed` mặc định)
+
+- `ops:seed` mặc định bật dữ liệu hai năm cũ (`Y−2`, `Y−1` — tức 2025 và 2026 khi nạp trong 2027), ghi sổ ghế qua `LocalDemoSeatHistoryApi`, ngân sách đã đóng qua `LocalDemoPastBudgetApi` và 117 hóa đơn `HIST-*` qua API ký thật.
+- Do thêm khoảng 860 lời gọi HTTP, lượt nạp mặc định lâu hơn khoảng **7 phút** trên VPS ở hạn mức 120 yêu cầu/phút so với bản chưa có lịch sử.
+- **Không `--continue` trên DB đã nạp bằng bản chưa có lịch sử:** bước `history.seats` phát hiện ngày bắt đầu thuê bao muộn hơn mốc lịch sử và trả `conflict` (mã thoát 4: _Database này nạp bằng bản chưa có lịch sử; phải xóa và nạp lại_). Khi gặp trường hợp này phải reset DB rồi nạp lại từ đầu.
 
 ### Bước kiểm tra cuối với AI thật sau khi nạp xong
 

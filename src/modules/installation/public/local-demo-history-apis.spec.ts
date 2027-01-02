@@ -128,7 +128,9 @@ describe('Task 8 local-demo history APIs (unit)', () => {
       };
       const decisions = {
         insert: jest.fn((_tx, input: Record<string, unknown>) => {
-          calls.push(`decision.insert:${String(input.versionId)}:${String(input.deciderRole)}`);
+          calls.push(
+            `decision.insert:${String(input.versionId)}:${String(input.deciderRole)}:${(input.decidedAt as Date).toISOString().slice(0, 10)}`,
+          );
           return Promise.resolve();
         }),
       };
@@ -204,14 +206,32 @@ describe('Task 8 local-demo history APIs (unit)', () => {
         'version.insert:cc-a:2024-12-16',
         'version.sent:ver-cc-a:2024-12-18',
         'version.state:ver-cc-a:APPROVED',
-        'decision.insert:ver-cc-a:SPENDING_APPROVER',
+        'decision.insert:ver-cc-a:SPENDING_APPROVER:2024-12-22',
         'version.expire:ver-cc-a:false:2026-01-01',
         'version.insert:cc-b:2024-12-16',
         'version.sent:ver-cc-b:2024-12-18',
         'version.state:ver-cc-b:APPROVED',
-        'decision.insert:ver-cc-b:SPENDING_APPROVER',
+        'decision.insert:ver-cc-b:SPENDING_APPROVER:2024-12-22',
         'version.expire:ver-cc-b:false:2026-01-01',
       ]);
+    });
+
+    it('VD-7H16: clamps approval decidedAt so it is never before sentAt when preparer was hired after Dec 22', async () => {
+      const { api, calls } = makeApi(false);
+      await api.recordClosedYear(TX, {
+        organizationId: 'org-1',
+        year: 2025,
+        ceilingMinor: 90_000_000n,
+        poolReserveMinor: 5_000_000n,
+        versions: [{ costCenterId: 'cc-a', baseMinor: 10_000_000n, reserveMinor: 1_000_000n }],
+        people: {
+          preparer: { employeeId: 'fin', hiredOn: '2025-03-15' },
+          approver: { employeeId: 'ceo', hiredOn: '2024-01-01' },
+        },
+        today: '2027-09-01',
+      });
+      expect(calls).toContain('version.sent:ver-cc-a:2025-03-15');
+      expect(calls).toContain('decision.insert:ver-cc-a:SPENDING_APPROVER:2025-03-15');
     });
   });
 

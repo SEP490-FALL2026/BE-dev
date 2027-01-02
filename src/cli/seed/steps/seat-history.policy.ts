@@ -1,7 +1,7 @@
 import { roundHalfAway } from '../../../core/seat-month-cost';
 import { addMonths, dayOffset, daysBetween } from '../demo-dates';
 import type { DemoRunContext } from '../demo-run.types';
-import type { DemoInvoice, DemoSubscription } from '../fixture/demo-fixture.types';
+import type { DemoContract, DemoInvoice, DemoSubscription } from '../fixture/demo-fixture.types';
 import {
   grantedOnOf,
   lineQuantityOf,
@@ -28,7 +28,7 @@ function currentLineQuantity(ctx: Pick<DemoRunContext, 'fixture'>, sub: DemoSubs
   return purchasedQuantityOf(ctx, sub);
 }
 
-const nextMonthOf = (month: string): string => {
+export const nextMonthOf = (month: string): string => {
   const y = Number(month.slice(0, 4));
   const m = Number(month.slice(5, 7));
   return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -61,6 +61,7 @@ export function seatHistoryOf(ctx: SeedCtx, subscriptionKey: string, planKey: st
   const startMonth = subscriptionStartDate(ctx, sub).slice(0, 7);
   const priorMonth = addMonths(`${ctx.today.slice(0, 7)}-01`, -1).slice(0, 7);
   if (startMonth > priorMonth) return { opening: currentQty, steps: [] };
+  const fullMonth = addMonths(`${ctx.today.slice(0, 7)}-01`, -(sub.history.fullSeatsMonthsAgo ?? 1)).slice(0, 7);
 
   const seatRanges =
     planKey === subscriptionPrimaryPlan(sub)
@@ -76,7 +77,7 @@ export function seatHistoryOf(ctx: SeedCtx, subscriptionKey: string, planKey: st
   let prev = 0;
   for (let month = startMonth; month <= priorMonth; month = nextMonthOf(month)) {
     const qty =
-      month === priorMonth ? currentQty : Math.min(currentQty, Math.max(prev, holdersInMonth(seatRanges, month), 1));
+      month >= fullMonth ? currentQty : Math.min(currentQty, Math.max(prev, holdersInMonth(seatRanges, month), 1));
     if (month === startMonth) {
       opening = qty;
     } else if (qty > prev) {
@@ -158,6 +159,19 @@ export function departmentSpendOf(ctx: SeedCtx, year: number): Map<string, numbe
     if (spent) totals.set(spent.department, (totals.get(spent.department) ?? 0n) + spent.amount);
   }
   return new Map([...totals.entries()].map(([dept, amount]) => [dept, Number(amount)]));
+}
+
+/** Contract effectiveFrom with history (SPEC A3, D02-7): min(D0 - 200, earliest attached subscription startDate). */
+export function contractEffectiveFrom(ctx: SeedCtx, spec: DemoContract): string {
+  let effectiveFrom = dayOffset(ctx.today, -200);
+  if (!ctx.fixture.subscriptions.some((sub) => Boolean(sub.history))) return effectiveFrom;
+  for (const key of spec.subscriptions) {
+    const sub = ctx.fixture.subscriptions.find((candidate) => candidate.key === key);
+    if (!sub) throw new Error(`The fixture has no subscription ${key}`);
+    const start = subscriptionStartDate(ctx, sub);
+    if (start < effectiveFrom) effectiveFrom = start;
+  }
+  return effectiveFrom;
 }
 
 /** Calendar month (`YYYY-MM`) shifted by `offset` calendar months from D0's month. */

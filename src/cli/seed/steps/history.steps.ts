@@ -13,6 +13,7 @@ import {
   departmentSpendOf,
   historicalInvoiceSpecs,
   invoiceMonthOf,
+  nextMonthOf,
   seatHistoryOf,
   subscriptionExchangeFor,
   subscriptionMonthQuantities,
@@ -21,12 +22,6 @@ import { subscriptionPrimaryPlan, subscriptionStartDate } from './subscription-f
 
 type Result = { status: StepOutcome['status']; label: string };
 type SeedCtx = Pick<DemoRunContext, 'fixture' | 'today'>;
-
-const nextMonthOf = (month: string): string => {
-  const year = Number(month.slice(0, 4));
-  const m = Number(month.slice(5, 7));
-  return m === 12 ? `${year + 1}-01` : `${year}-${String(m + 1).padStart(2, '0')}`;
-};
 
 const monthOffsetFrom = (today: string, month: string): number =>
   (Number(month.slice(0, 4)) - Number(today.slice(0, 4))) * 12 +
@@ -123,11 +118,13 @@ async function historySeats(ctx: DemoRunContext): Promise<StepOutcome> {
     const subId = ctx.ids.subscriptions.get(sub.key);
     if (!subId) return { status: 'conflict', detail: `${sub.key}: chưa có id thuê bao` };
     const admin = await as(ctx, sub.responsible);
-    const detail = await ctx.api.call<{ lines?: Array<{ id: string; plan: { id: string } }> }>(
-      admin,
-      'GET',
-      `/subscriptions/${subId}`,
-    );
+    const detail = await ctx.api.call<{
+      startDate?: string | null;
+      lines?: Array<{ id: string; plan: { id: string } }>;
+    }>(admin, 'GET', `/subscriptions/${subId}`);
+    if (detail.startDate && detail.startDate > subscriptionStartDate(ctx, sub)) {
+      return { status: 'conflict', detail: 'Database này nạp bằng bản chưa có lịch sử; phải xóa và nạp lại' };
+    }
     const planKeys = sub.lines ? sub.lines.map((l) => l.plan) : [subscriptionPrimaryPlan(sub)];
     for (const planKey of planKeys) {
       const planId = ctx.ids.plans.get(planKey);
@@ -262,12 +259,13 @@ async function confirmHistoryInvoiceQuietly(ctx: DemoRunContext, finance: string
   });
 }
 
-async function markHistoryNotificationsRead(ctx: DemoRunContext, rows: readonly InvoiceRow[]): Promise<void> {
+async function markHistoryNotificationsRead(ctx: DemoRunContext, rows: readonly InvoiceRow[]): Promise<number> {
   const histIds = new Set(rows.filter((r) => r.vendorInvoiceNumber.startsWith('HIST-')).map((r) => r.id));
-  if (histIds.size === 0) return;
+  if (histIds.size === 0) return 0;
   const actorCodes = [
     ...new Set([financePerson(ctx), ...historySubscriptionsOf(ctx.fixture).map((s) => s.responsible)]),
   ];
+  let marked = 0;
   for (const code of actorCodes) {
     const actor = await as(ctx, code);
     const toMark: string[] = [];
@@ -286,8 +284,12 @@ async function markHistoryNotificationsRead(ctx: DemoRunContext, rows: readonly 
       }
       page += 1;
     }
-    for (const id of toMark) await ctx.api.call(actor, 'POST', `/notifications/${id}/read`);
+    for (const id of toMark) {
+      await ctx.api.call(actor, 'POST', `/notifications/${id}/read`);
+      marked += 1;
+    }
   }
+  return marked;
 }
 
 async function oneHistoryInvoice(
@@ -324,8 +326,11 @@ async function historyInvoices(ctx: DemoRunContext): Promise<StepOutcome> {
     }
   }
   const summary = summarize(results);
-  if (ctx.mode === 'apply' && results.some((r) => r.status === 'done')) {
-    await markHistoryNotificationsRead(ctx, rows);
+  if (ctx.mode === 'apply') {
+    const marked = await markHistoryNotificationsRead(ctx, rows);
+    if (marked > 0 && summary.status === 'present') {
+      return { status: 'done', detail: `đã đánh dấu đọc ${marked} thông báo hóa đơn HIST-` };
+    }
   }
   return summary;
 }

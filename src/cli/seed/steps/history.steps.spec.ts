@@ -1,7 +1,8 @@
+import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { withHistory } from '../fixture/shared-demo-v5/history';
 import { demoSteps } from '../seed-steps';
-import { historyInvoiceMonths, pastBaseOf } from './history.steps';
+import { HISTORY_INVOICES_STEP, HISTORY_SEATS_STEP, historyInvoiceMonths, pastBaseOf } from './history.steps';
 import { historicalInvoiceSpecs, subscriptionExchangeFor } from './seat-history.policy';
 
 describe('history.steps pure helpers and step wiring (Task 9)', () => {
@@ -64,5 +65,107 @@ describe('history.steps pure helpers and step wiring (Task 9)', () => {
     expect(subscriptionExchangeFor(jira, 5, '2026-10-31')).toBeUndefined();
     const ghHist = historicalInvoiceSpecs({ fixture: H, today: '2027-01-08' }).find((s) => s.subscription === 'github');
     expect(ghHist?.exchange).toMatchObject({ currency: 'USD', unitPriceAmount: '4.00', netOriginalAmount: '32.00' });
+  });
+
+  it('VD-7H15: marks unread HIST- notifications even when all HIST- invoices are already present, and does nothing on the third run', async () => {
+    const today = '2027-01-08';
+    const ids = emptyIds();
+    const existingInvoices: Array<{
+      id: string;
+      state: string;
+      vendorInvoiceNumber: string;
+      subscriptionId: string;
+      servicePeriodMonth: string;
+    }> = [];
+    for (const sub of H.subscriptions) {
+      ids.subscriptions.set(sub.key, `sub-${sub.key}`);
+      for (const month of historyInvoiceMonths({ fixture: H, today }, sub.key)) {
+        const number = `HIST-${sub.key.toUpperCase()}-${month.replace('-', '')}`;
+        existingInvoices.push({
+          id: `inv-${number}`,
+          state: 'CONFIRMED',
+          vendorInvoiceNumber: number,
+          subscriptionId: `sub-${sub.key}`,
+          servicePeriodMonth: month,
+        });
+      }
+    }
+    const histId = existingInvoices[0].id;
+    const notifications = [
+      { id: 'n-hist-1', params: { purchaseInvoiceId: histId }, read: false },
+      { id: 'n-demo-1', params: { purchaseInvoiceId: 'inv-W8-INV-01' }, read: false },
+    ];
+    const readPosts: string[] = [];
+    const call = jest.fn((_actor: string, method: string, path: string) => {
+      if (method === 'GET' && path.startsWith('/purchase-invoices')) {
+        return Promise.resolve({ items: existingInvoices, pagination: { totalPages: 1 } });
+      }
+      if (method === 'GET' && path.startsWith('/notifications')) {
+        return Promise.resolve({
+          items: notifications.filter((n) => !n.read),
+          pagination: { totalPages: 1 },
+        });
+      }
+      if (method === 'POST' && path.endsWith('/read')) {
+        readPosts.push(path);
+        const found = notifications.find((n) => path.includes(n.id));
+        if (found) found.read = true;
+        return Promise.resolve({});
+      }
+      return Promise.reject(new Error(`Unexpected ${method} ${path}`));
+    });
+    const ctx = {
+      fixture: H,
+      today,
+      mode: 'apply',
+      ids,
+      api: { call, signIn: jest.fn(() => Promise.resolve('tok')) },
+      accounts: {},
+      demoPassword: 'x',
+    } as unknown as DemoRunContext;
+
+    const second = await HISTORY_INVOICES_STEP.run(ctx);
+    expect(second.status).toBe('done');
+    expect(readPosts).toEqual(['/notifications/n-hist-1/read']);
+    expect(notifications[0].read).toBe(true);
+    expect(notifications[1].read).toBe(false);
+
+    readPosts.length = 0;
+    const third = await HISTORY_INVOICES_STEP.run(ctx);
+    expect(third.status).toBe('present');
+    expect(readPosts).toEqual([]);
+  });
+
+  it('returns conflict when history.seats runs against a DB seeded without history (R2 / item 8)', async () => {
+    const ids = emptyIds();
+    ids.subscriptions.set('m365', 'sub-m365');
+    ids.plans.set('m365-business-standard', 'plan-m365');
+    ids.employees.set('NV-ITA1', 'emp-ita1');
+    const recordSeatHistory = jest.fn(() => Promise.resolve(1));
+    const call = jest.fn((_actor: string, method: string, path: string) => {
+      if (method === 'GET' && path === '/subscriptions/sub-m365') {
+        return Promise.resolve({
+          startDate: '2026-10-01',
+          lines: [{ id: 'line-m365', plan: { id: 'plan-m365' } }],
+        });
+      }
+      return Promise.reject(new Error(`Unexpected ${method} ${path}`));
+    });
+    const ctx = {
+      fixture: H,
+      today: '2027-01-08',
+      mode: 'apply',
+      ids,
+      api: { call, signIn: jest.fn(() => Promise.resolve('tok')) },
+      accounts: { recordSeatHistory },
+      demoPassword: 'x',
+    } as unknown as DemoRunContext;
+
+    const outcome = await HISTORY_SEATS_STEP.run(ctx);
+    expect(outcome).toEqual({
+      status: 'conflict',
+      detail: 'Database này nạp bằng bản chưa có lịch sử; phải xóa và nạp lại',
+    });
+    expect(recordSeatHistory).not.toHaveBeenCalled();
   });
 });

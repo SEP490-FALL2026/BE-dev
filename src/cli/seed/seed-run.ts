@@ -56,6 +56,11 @@ export interface DemoRunInput {
 
 const API_PREFIX = '/api/v1';
 
+function fixtureOf(id: string, history: boolean): DemoFixture | undefined {
+  const base = DEMO_FIXTURES[id];
+  return base && history ? withHistory(base) : base;
+}
+
 /**
  * One run of `ops:seed`. Before anything is written it proves the target: the database holds an installation of
  * the organization named on the command line, priced in the fixture's currency, and the API at `--api-url` serves that
@@ -63,11 +68,6 @@ const API_PREFIX = '/api/v1';
  * the calendar (`seed-calendar.ts`) and, for `apply`, holds the apply lock of the fixture on this database, so a
  * second `apply` at the same time is refused. Any doubt is a refusal, with no record of the dataset written.
  */
-function fixtureOf(id: string, history: boolean): DemoFixture | undefined {
-  const base = DEMO_FIXTURES[id];
-  return base && history ? withHistory(base) : base;
-}
-
 export async function runSeed(input: DemoRunInput): Promise<DemoRunOutcome> {
   const { args } = input;
   const fixture = fixtureOf(args.fixture, input.history);

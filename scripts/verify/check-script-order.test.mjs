@@ -612,8 +612,8 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
   const minTimeouts = {
     quality: 28,
     'http-contract': 11,
-    integration: 28,
-    'integration-release-clock': 5,
+    integration: 33,
+    'integration-release-clock': 6,
     flows: 9,
   };
   for (const [jobName, floor] of Object.entries(minTimeouts)) {

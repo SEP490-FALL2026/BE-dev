@@ -1,9 +1,18 @@
 import { decodeSimInvoiceMarker } from '../../../core/simulated-invoice-marker';
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as fixture } from '../fixture/shared-demo-v5';
+import { withHistory } from '../fixture/shared-demo-v5/history';
+import { dayOffset } from '../demo-dates';
 import { buildInvoicePdf, contractBody, invoiceBody, invoiceMove } from './demo-documents.steps';
 import { readPageOf, readingDays } from './invoice-reading-kit';
-import { demoSellerName, evidencePdf, extractPdfText, invoicePdf, UNRELATED_DEMO_SELLER } from './pdf-builders';
+import {
+  contractPdf,
+  demoSellerName,
+  evidencePdf,
+  extractPdfText,
+  invoicePdf,
+  UNRELATED_DEMO_SELLER,
+} from './pdf-builders';
 
 const TODAY = '2026-12-01';
 
@@ -259,6 +268,38 @@ describe('the page the simulated reader reads and the marker of its PDF', () => 
           toMonth: pdfPeriod,
         });
       }
+    }
+  }, 30_000);
+
+  it('VD-7H14: pulls contract effectiveFrom back to earliest attached subscription start with history, prints same date on PDF, and keeps D0-200 without history', async () => {
+    const jan8 = '2027-01-08';
+    const d200 = dayOffset(jan8, -200);
+    const plainCtx: DemoRunContext = { ...context(), today: jan8 };
+    const histFixture = withHistory(fixture);
+    const histCtx: DemoRunContext = { ...context(), fixture: histFixture, today: jan8 };
+
+    const expectedWithHistory: Record<string, string> = {
+      'W8-HD-MS-01': '2025-01-01',
+      'W8-HD-CLD-01': d200,
+      'W8-HD-FIG-01': '2025-06-01',
+      'W8-HD-GHB-01': '2025-03-01',
+      'W8-HD-ATL-01': '2025-03-01',
+    };
+
+    for (const contract of histFixture.contracts) {
+      expect(contractBody(plainCtx, contract).effectiveFrom).toBe(d200);
+      const body = contractBody(histCtx, contract);
+      expect(body.effectiveFrom).toBe(expectedWithHistory[contract.number]);
+      expect(body.effectiveTo).toBe(dayOffset(jan8, 165));
+
+      const pdf = await contractPdf({
+        number: contract.number,
+        name: contract.name,
+        vendor: contract.application,
+        effectiveFrom: body.effectiveFrom,
+        effectiveTo: body.effectiveTo ?? 'Không thời hạn',
+      });
+      expect(extractPdfText(pdf.bytes)).toContain(body.effectiveFrom);
     }
   }, 30_000);
 });

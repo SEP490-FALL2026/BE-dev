@@ -88,9 +88,12 @@ export class LocalDemoPastBudgetApi {
     version: { costCenterId: string; baseMinor: bigint; reserveMinor: bigint },
   ): Promise<void> {
     const prevYear = input.year - 1;
-    const createdAt = asUtcDate(laterOf(`${prevYear}-12-15`, input.people.preparer.hiredOn));
-    const sentAt = asUtcDate(laterOf(`${prevYear}-12-18`, input.people.preparer.hiredOn));
-    const decidedAt = asUtcDate(laterOf(`${prevYear}-12-22`, input.people.approver.hiredOn));
+    const createdDay = laterOf(`${prevYear}-12-15`, input.people.preparer.hiredOn);
+    const sentDay = laterOf(`${prevYear}-12-18`, input.people.preparer.hiredOn);
+    const decidedDay = laterOf(laterOf(`${prevYear}-12-22`, input.people.approver.hiredOn), sentDay);
+    const createdAt = asUtcDate(createdDay);
+    const sentAt = asUtcDate(sentDay);
+    const decidedAt = asUtcDate(decidedDay);
     const expiredAt = asUtcDate(`${input.year + 1}-01-01`);
 
     const versionId = await this.versions.insert(tx, {

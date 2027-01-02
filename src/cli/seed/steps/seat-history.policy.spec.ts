@@ -48,7 +48,7 @@ describe('seat-history.policy & withHistory (A3, Task 7)', () => {
       HCN: 9_643_097,
     });
     expect(idleCostOf(ctx, 2025, 12)).toBe(3_397_605);
-    expect(idleCostOf(ctx, 2026, 12)).toBe(14_951_763);
+    expect(idleCostOf(ctx, 2026, 12)).toBe(16_249_763);
   });
 
   it('VD-7H7 (unit): m365 seat history opens at 6, reaches 12, and steps +3 on 2026-12-01', () => {
@@ -84,8 +84,8 @@ describe('seat-history.policy & withHistory (A3, Task 7)', () => {
 
   it('VD-7H10: keeps Jan reserve 34M, Feb..Dec ratio in [85%, 95%], ceiling <= 1.2x, and exact idle milestones with history', () => {
     expect(idleCostOf({ fixture: H, today: '2027-02-28' }, 2027, 1)).toBe(10_053_323);
-    expect(idleCostOf({ fixture: H, today: '2027-06-30' }, 2027, 5)).toBe(11_585_581);
-    expect(idleCostOf({ fixture: H, today: '2027-12-31' }, 2027, 11)).toBe(14_473_591);
+    expect(idleCostOf({ fixture: H, today: '2027-06-30' }, 2027, 5)).toBe(12_883_581);
+    expect(idleCostOf({ fixture: H, today: '2027-12-31' }, 2027, 11)).toBe(15_771_591);
 
     for (const year of [2027, 2028]) {
       for (const today of daysOf(year)) {
@@ -133,5 +133,17 @@ describe('seat-history.policy & withHistory (A3, Task 7)', () => {
     expect(baseFor(H, 'ITO', '2027-06-30')!.base).toBe(80_000_000);
     expect(baseFor(H, 'ITO', '2027-12-31')!.base).toBe(70_000_000);
     expect(baseFor(H, 'ITO', '2026-12-26')!.base).toBe(70_000_000);
+  });
+
+  it('VD-7H13 (unit): ChatGPT reaches 5 seats from month -2 (40% idle in 2026-11) for every January 2027 seed date while m365 stays on month -1', () => {
+    for (let day = 1; day <= 31; day++) {
+      const today = `2027-01-${String(day).padStart(2, '0')}`;
+      const ctx = { fixture: H, today };
+      const chatgpt = seatHistoryOf(ctx, 'chatgpt', 'chatgpt-team');
+      expect(seatsInMonth(ctx, 'chatgpt', 'chatgpt-team', '2026-11')).toBe(5);
+      expect(chatgpt.steps.at(-1)).toEqual({ effectiveOn: '2026-11-01', delta: 2 });
+      expect(seatsInMonth(ctx, 'm365', 'm365-business-standard', '2026-11')).toBe(9);
+      expect(seatsInMonth(ctx, 'm365', 'm365-business-standard', '2026-12')).toBe(12);
+    }
   });
 });
