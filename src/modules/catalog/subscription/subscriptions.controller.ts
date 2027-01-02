@@ -237,7 +237,12 @@ export class SubscriptionsController {
 
   @Patch(':id')
   @RequireRoles('IT_ADMIN')
-  @ApiOperation({ operationId: 'subscriptionUpdate', summary: 'Update a subscription' })
+  @ApiOperation({
+    operationId: 'subscriptionUpdate',
+    summary: 'Update a subscription',
+    description:
+      'Changing the VND price or an existing billing cycle clears the original foreign price unless originalPrice is sent. When setting a draft’s first billing cycle, omitting originalPrice keeps it if the monthly VND price stays the same.',
+  })
   @ApiSuccessResponse(SubscriptionResponseDto, {
     message: 'SUBSCRIPTION.UPDATED',
     description:

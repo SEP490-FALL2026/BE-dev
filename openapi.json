@@ -29473,6 +29473,7 @@
         "tags": ["subscriptions"]
       },
       "patch": {
+        "description": "Changing the VND price or an existing billing cycle clears the original foreign price unless originalPrice is sent. When setting a draft’s first billing cycle, omitting originalPrice keeps it if the monthly VND price stays the same.",
         "operationId": "subscriptionUpdate",
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
@@ -31001,6 +31002,7 @@
     },
     "/api/v1/subscription-lines/{id}": {
       "patch": {
+        "description": "If the subscription has an original foreign price, changing the line’s monthly VND price clears it and advances the subscription’s updatedAt. Read the subscription again before using its updatedAt for another write. To set a new original foreign price, send it through subscriptionUpdate after changing the line price.",
         "operationId": "subscriptionLineUpdate",
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
@@ -140420,6 +140422,7 @@
                       "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                       "required": ["amount", "currency"],
                       "additionalProperties": false,
+                      "description": "The quoted price per billing cycle in the original currency, or null when absent or cleared.",
                       "nullable": true
                     },
                     "billingCycle": {
@@ -140761,7 +140764,7 @@
             },
             "required": ["amount", "currency"],
             "additionalProperties": false,
-            "description": "The price the vendor quoted in another currency, kept beside the price in dong so an invoice can be matched against it: a decimal string in major units of its currency. It is only kept, never converted."
+            "description": "The price per billing cycle the vendor quoted in another currency, stored as a decimal string in major units for invoice matching. No currency conversion is applied."
           },
           "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL"] },
           "commitmentTermMonths": {
@@ -140871,6 +140874,7 @@
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                 "required": ["amount", "currency"],
                 "additionalProperties": false,
+                "description": "The quoted price per billing cycle in the original currency, or null when absent or cleared.",
                 "nullable": true
               },
               "billingCycle": {
@@ -141223,7 +141227,7 @@
             },
             "required": ["amount", "currency"],
             "additionalProperties": false,
-            "description": "The original price the vendor quoted; null takes the recorded one away.",
+            "description": "The original price per billing cycle. Send null to clear it. If omitted, a change to the VND price or an existing billing cycle clears it. Setting the first billing cycle on a draft keeps it if the monthly VND price stays the same.",
             "nullable": true
           },
           "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL"] },
@@ -141670,6 +141674,7 @@
                 "properties": { "amount": { "type": "string" }, "currency": { "type": "string" } },
                 "required": ["amount", "currency"],
                 "additionalProperties": false,
+                "description": "The quoted price per billing cycle in the original currency, or null when absent or cleared.",
                 "nullable": true
               },
               "billingCycle": {
