@@ -111,3 +111,43 @@ Hai suite unit xanh 9/9 và ba suite tích hợp PostgreSQL xanh 25/25. ESLint t
 ### Số đo CI
 
 [Backend CI #53157224422](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/53157224422) xanh 11/11 trên `5dda4cfd320b93b3c0f8c781b542a86598220bce`. Job deploy được bỏ qua. `pnpm ci:suite-seconds <thư-mục-artifact> --shards 4` đọc đủ bốn artifact, đo 803 suite và báo `Unmeasured suites: 0`. Manifest cập nhật hai suite của gói với 8,7 giây cho `stock-idle-task-reassignment.integration-spec.ts` và 18 giây cho `renewal-price-and-contract.integration-spec.ts`.
+
+## Lượt sửa hai theo N8, N11, N12 và N18
+
+Lượt sửa một đã xanh trên `f3d4248bd` ([CI #53159481506](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/53159481506), [nightly #53162096218](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/53162096218)). Lượt hai gộp `origin/dev` tại `167b668ad` vào nhánh bàn giao ở `a8ce38842`.
+
+Trước khi sửa mã, `VD-N8g` đỏ vì lấy người ở kỳ nháp, `VD-N11i` đỏ vì giá gốc thành `null`, `VD-N18a/b` đỏ vì giá dòng về 100.000 đ. `VD-N8h`, `VD-N11k` và `VD-N12d` đã xanh trên mã cũ, nên đột biến kiểm tra từng điều kiện bảo vệ. Không có kỳ vọng test cũ nào phải đổi.
+
+### GAP của lượt sửa hai
+
+| GAP          | Mục và tệp                                                                                                           | Việc thấy và cách xử lý                                                                                                                                                                                   |
+| ------------ | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GAP-6        | N8, `shared-pool-line-alert.service.ts`                                                                              | Điều phối duyệt cách xử lý dữ liệu chuỗi thiếu ở lượt trước. `D02-3` nay quy định dừng nếu kỳ sau là `DRAFT`, kể cả đã tới ngày bắt đầu.                                                                  |
+| GAP-7, GAP-8 | N8, `stock-idle-task-reassignment.integration-spec.ts`                                                               | Điều phối duyệt các kỳ vọng về cập nhật có điều kiện và thông báo đã ghi ở lượt trước.                                                                                                                    |
+| GAP-9        | Phạm vi SPEC, `SPEC.md`, `PROMPT-D7-NO-BAO-SUA-2.md`                                                                 | Bản của nhánh điều phối đã lên 0.10. Thay đổi so với 0.9 là N14 về dấu tiếng Việt. Giữ phạm vi N8, N11, N12 và N18 của prompt.                                                                            |
+| GAP-10       | N11 và tài liệu API, `subscription-lines.controller.ts`, `subscription-line.service.ts`, `subscription-line.repo.ts` | Prompt tóm tắt sửa giá dòng làm đổi `updatedAt` của thuê bao. Mã đổi mốc của thuê bao khi có giá gốc cần xóa. Tài liệu nêu đúng điều kiện và nhắc FE đọc lại thuê bao. Lượt này chỉ sửa mô tả, theo PH-5. |
+| GAP-11       | N11, `subscription.policy.ts`                                                                                        | PH-6 nêu dữ liệu cũ không dòng và có `billingCycle=OTHER`. Review quyết định không xử lý trong lượt này. Giữ đường xử lý cũ, giới hạn sửa giá gốc mới vào ca điền chu kỳ đầu tiên cho bản nháp.           |
+
+### Bằng chứng lượt sửa hai
+
+| Việc                                                                    | Commit      | Kiểm thử                                                                          |
+| ----------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------- |
+| Giữ giá ngoại tệ khi điền chu kỳ lần đầu nếu giá tháng giữ nguyên       | `8c5cb39c9` | `VD-N11i/k`, hồi quy `VD-N11c/d/g/h`                                              |
+| Bảo toàn giá dòng dương khi sửa hoặc kích hoạt bản nháp                 | `8c5cb39c9` | `VD-N18a/b`, `F-2`, `F-3`, `G-3`                                                  |
+| Bỏ qua kỳ kế còn nháp, kiểm tra chuỗi hai bậc                           | `d5240cbd9` | `VD-N8g/h` và `VD-N8d` đến `VD-N8f`                                               |
+| Kiểm thứ tự lấy khóa khi gắn tay và bỏ chế độ `SHARE` không còn lời gọi | `8c5cb39c9` | `VD-N12d` giữ khóa kỳ bằng một kết nối và kiểm `FOR UPDATE NOWAIT` ở kết nối khác |
+| Làm rõ `originalPrice`, `updatedAt` và hướng dẫn FE                     | `6f3a089b4` | Sinh lại `openapi.json` bằng hàm xuất chính thức, đối chiếu diff chỉ đổi mô tả    |
+
+Bốn suite tích hợp PostgreSQL xanh **54/54**. Năm suite unit liên quan xanh **39/39**. Các ca mới nằm trong suite hiện có. Hook khởi tạo suite gia hạn được nới riêng trong checkout kiểm thử do Prisma WASM khởi động chậm trên Windows, giữ cấu hình test trong nhánh. `pnpm openapi:export` cục bộ gặp lỗi phân giải module với ts-node. Đã gọi hàm xuất của repo bằng Jest với VM modules trong checkout kiểm thử và chép đúng tài liệu sinh được. Trình xuất và cấu hình không có diff bàn giao.
+
+Đã in `git diff --stat` trước khi chạy đột biến. Bảy assertion sau đỏ đúng lỗi. Bản sao mã kiểm thử đã được đối chiếu lại sau khi phục hồi.
+
+| Đột biến                          | Ca đỏ     | Dòng assertion và kết quả                                                                                                           |
+| --------------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Bỏ điều kiện `ACTIVE`             | `VD-N8g`  | Dòng 283, `expect((await task(taskId)).assignee_employee_id).toBe(c.employeeId)`. Nhận A, chờ C.                                    |
+| Chỉ đi một bậc                    | `VD-N8h`  | Dòng 298, `expect((await task(decemberTask)).assignee_employee_id).toBe(c.employeeId)`. Việc tháng 12 ở A, chờ C.                   |
+| Coi điền lần đầu là đổi chu kỳ    | `VD-N11i` | Dòng 167, `expect(await originalPrice(id)).toEqual({ minor: '400', currency: 'USD' })`. Nhận hai cột `null`.                        |
+| Luôn giữ giá gốc khi điền lần đầu | `VD-N11k` | Dòng 174, `expect(subscriptions.update.mock.calls[0][2].originalPrice).toBeNull()`. Nhận `400n USD`.                                |
+| Bỏ khóa kỳ khi gắn tay            | `VD-N12d` | Dòng 476–477, `SELECT … FROM contracts … FOR UPDATE NOWAIT`. PostgreSQL báo `could not obtain lock on row in relation "contracts"`. |
+| Ghi đè giá dòng khi kích hoạt     | `VD-N18a` | Dòng 177, `expect((await lineOf(id)).monthly_price).toBe('130000')`. Nhận `100000`.                                                 |
+| Ghi đè giá dòng khi sửa bản nháp  | `VD-N18b` | Dòng 198, cùng assertion. Nhận `100000`.                                                                                            |
