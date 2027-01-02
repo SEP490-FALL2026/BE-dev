@@ -233,7 +233,7 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     services:
       postgres: *postgres
       redis: &redis
@@ -280,7 +280,7 @@ jobs:
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 13
+    timeout-minutes: 15
     services:
       postgres: *postgres
       redis: *redis
@@ -330,7 +330,7 @@ jobs:
     needs: select
     if: needs.select.outputs.run == 'true' && (needs.select.outputs.paths != 'NONE' || needs.select.outputs.serial == 'SERIAL')
     runs-on: ubuntu-latest
-    timeout-minutes: 31
+    timeout-minutes: 6
     services:
       postgres: *postgres
       redis: *redis

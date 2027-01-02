@@ -23,6 +23,7 @@ import { STOP_REQUEST_STEPS } from './steps/device-stops.steps';
 import { aiAnalysisSteps } from './steps/ai-analysis.steps';
 import { draftSteps } from './steps/extras.steps';
 import { FINANCE_STEPS } from './steps/finance.steps';
+import { HISTORY_BUDGETS_STEP, HISTORY_INVOICES_STEP, HISTORY_SEATS_STEP } from './steps/history.steps';
 import { ORGANIZATION_STEPS } from './steps/organization.steps';
 import { PEOPLE_ADMIN_STEPS } from './steps/people-admin.steps';
 import { POLICY_ACK_STEPS } from './steps/policy-ack.steps';
@@ -115,12 +116,15 @@ export function demoSteps(fixture: DemoFixture): DemoStep[] {
 function allSteps(fixture: DemoFixture): DemoStep[] {
   // The policy with its two questions and the switches of the analysis come before the first Request: the cards are made when a Request reaches a step.
   const [policyStep, switchesStep, levelsStep] = aiAnalysisSteps(fixture);
+  const hasHistory = fixture.subscriptions.some((sub) => Boolean(sub.history));
+  const [yearBudgetStep, ...otherBudgetSteps] = budgetSteps();
 
   return [
     ...ORGANIZATION_STEPS,
     ...PEOPLE_ADMIN_STEPS,
     pick('finance.cost-centers'),
     ...CATALOG_STEPS,
+    ...(hasHistory ? [HISTORY_SEATS_STEP] : []),
     ...CATALOG_LOT_STEPS,
     ...CATALOG_EXTRA_STEPS,
     pick('finance.tax-profile'),
@@ -133,7 +137,9 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     policyStep,
     switchesStep,
     pick('budget.cycles'),
-    ...budgetSteps(),
+    yearBudgetStep,
+    ...(hasHistory ? [HISTORY_BUDGETS_STEP] : []),
+    ...otherBudgetSteps,
     ...requestSteps(fixture.requests.filter((request) => request.target !== 'CANCELLED')),
     // budget-lite H2: the two Requests blocked by the cap of the reserve are judged on what the Requests above left of DES, before anything moves its
     // figures (returns, departures, the transfer of the adjustments).
@@ -163,6 +169,7 @@ function allSteps(fixture: DemoFixture): DemoStep[] {
     // Last: the invoices, the closes of the months and the adjustments read what the requests and seats above hold; the policy published
     // again changes the version every checklist answers, so it comes after every decision of the dataset.
     ...DEMO_DOCUMENT_STEPS,
+    ...(hasHistory ? [HISTORY_INVOICES_STEP] : []),
     ...afterRequests([...BUDGET_ADJUSTMENT_STEPS, ...BUDGET_ADJUSTMENT_REQUEST_STEPS, ...DEMO_STEPS], fixture),
     // budget-lite H4, H5: the stock review and the stock tasks read what the dataset holds at the end.
     ...BUDGET_LITE_STOCK_STEPS,

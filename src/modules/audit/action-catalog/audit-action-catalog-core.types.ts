@@ -346,4 +346,16 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     module: 'installation',
     resourceTypes: ['Subscription'],
   },
+  {
+    action: 'DEMO_DATASET.SEAT_HISTORY_RECORDED',
+    label: 'Ghi số ghế năm cũ trong bộ dữ liệu demo',
+    module: 'installation',
+    resourceTypes: ['SubscriptionLine'],
+  },
+  {
+    action: 'DEMO_DATASET.PAST_BUDGET_RECORDED',
+    label: 'Ghi ngân sách năm cũ trong bộ dữ liệu demo',
+    module: 'installation',
+    resourceTypes: ['BudgetCycle'],
+  },
 ];

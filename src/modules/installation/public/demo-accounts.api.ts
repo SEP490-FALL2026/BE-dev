@@ -14,6 +14,8 @@ import { HeldSessionLock, trySessionAdvisoryLock } from '../../../infrastructure
 import { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { LocalDemoBudgetCycleApi } from '../../budgets/public/local-demo-budget-cycle.api';
+import { LocalDemoPastBudgetApi } from '../../budgets/public/local-demo-past-budget.api';
+import { LocalDemoSeatHistoryApi } from '../../catalog/public/local-demo/local-demo-seat-history.api';
 import { LocalDemoSubscriptionApi } from '../../catalog/public/local-demo/local-demo-subscription.api';
 import { FinanceApi } from '../../finance/public/finance.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
@@ -65,6 +67,8 @@ export class DemoAccountsApi {
   @Optional()
   @Inject(LocalDemoSubscriptionApi)
   private readonly subscriptions?: LocalDemoSubscriptionApi;
+  @Optional() @Inject(LocalDemoSeatHistoryApi) private readonly seatHistory?: LocalDemoSeatHistoryApi;
+  @Optional() @Inject(LocalDemoPastBudgetApi) private readonly pastBudgets?: LocalDemoPastBudgetApi;
 
   async readSigningCode(challengeId: string): Promise<string> {
     if (!this.signingChallenges || !this.outboxReader) {
@@ -385,6 +389,94 @@ export class DemoAccountsApi {
         after: { createdAt: moved.current.toISOString(), days, environment: attribution.environment },
       });
     });
+  }
+
+  /** Appends historical `VENDOR_RECORD` seat steps for one demo line in one transaction with OPERATOR audit. */
+  async recordSeatHistory(
+    organizationId: string,
+    input: {
+      subscriptionLineId: string;
+      steps: readonly { effectiveOn: BusinessDate; delta: number }[];
+      recordedByEmployeeId: string;
+    },
+    attribution: DemoAccountsAttribution,
+  ): Promise<number> {
+    if (!this.seatHistory) throw new Error('Local demo seat history facade is not configured.');
+    const seatHistory = this.seatHistory;
+    return this.runner.run(async (tx) => {
+      const today = await this.organizationReads.businessToday(new Date(), tx);
+      const written = await seatHistory.record(tx, { ...input, today });
+      if (written > 0) {
+        await this.audit.record(tx, {
+          organizationId,
+          actorKind: 'OPERATOR',
+          operatorReference: attribution.operatorReference,
+          correlationId: randomUUID(),
+          action: 'DEMO_DATASET.SEAT_HISTORY_RECORDED',
+          resourceType: 'SubscriptionLine',
+          resourceId: input.subscriptionLineId,
+          after: { steps: written, environment: attribution.environment },
+        });
+      }
+      return written;
+    });
+  }
+
+  /** Records one closed past fiscal year's budget cycle and expired reference versions with OPERATOR audit. */
+  async recordClosedBudgetYear(
+    organizationId: string,
+    input: {
+      year: number;
+      ceilingMinor: bigint;
+      poolReserveMinor: bigint;
+      versions: readonly { costCenterId: string; baseMinor: bigint; reserveMinor: bigint }[];
+      people: {
+        preparer: { employeeId: string; hiredOn: BusinessDate };
+        approver: { employeeId: string; hiredOn: BusinessDate };
+      };
+    },
+    attribution: DemoAccountsAttribution,
+  ): Promise<'RECORDED' | 'PRESENT'> {
+    if (!this.pastBudgets) throw new Error('Local demo past budget facade is not configured.');
+    const pastBudgets = this.pastBudgets;
+    return this.runner.run(async (tx) => {
+      const today = await this.organizationReads.businessToday(new Date(), tx);
+      const outcome = await pastBudgets.recordClosedYear(tx, { organizationId, ...input, today });
+      if (outcome === 'RECORDED') {
+        const cycleId = await pastBudgets.findCycleId(tx, organizationId, input.year);
+        await this.audit.record(tx, {
+          organizationId,
+          actorKind: 'OPERATOR',
+          operatorReference: attribution.operatorReference,
+          correlationId: randomUUID(),
+          action: 'DEMO_DATASET.PAST_BUDGET_RECORDED',
+          resourceType: 'BudgetCycle',
+          resourceId: cycleId ?? String(input.year),
+          after: { year: input.year, versions: input.versions.length, environment: attribution.environment },
+        });
+      }
+      return outcome;
+    });
+  }
+
+  /** Issues a quiet subject-scoped signing code without sending mail or spending the API account hourly quota. */
+  async issueQuietSigningCode(
+    organizationId: string,
+    invoiceId: string,
+    signer: { employeeId: string; appUserId: string; sentTo: string },
+  ): Promise<{ challengeId: string; code: string; statementVersion: string }> {
+    if (!this.signingChallenges || !this.confirmationChallenges) {
+      throw new Error('Local demo signing challenge facades are not configured.');
+    }
+    const binding = this.signingChallenges.bindingOf(invoiceId);
+    const issued = await this.confirmationChallenges.issueQuietly({
+      organizationId,
+      actorEmployeeId: signer.employeeId,
+      actorAppUserId: signer.appUserId,
+      sentTo: signer.sentTo,
+      ...binding,
+    });
+    return { ...issued, statementVersion: binding.statementVersion };
   }
 }
 

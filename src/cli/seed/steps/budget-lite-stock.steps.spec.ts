@@ -16,12 +16,15 @@ interface Task {
   assignee: { employeeCode: string };
 }
 
-const row = (id: string) => ({
-  subject: { kind: 'SUBSCRIPTION', id },
+const row = (
+  id: string,
+  overrides: Partial<{ ratioPercent: string; exceedsIdleRatio: boolean; applicationName: string }> = {},
+) => ({
+  subject: { kind: 'SUBSCRIPTION', id, applicationName: overrides.applicationName ?? id, planName: 'Team' },
   responsibleItAdmin: RESPONSIBLE,
   vacantSeats: 3,
-  exceedsIdleRatio: true,
-  ratioPercent: '30.00',
+  exceedsIdleRatio: overrides.exceedsIdleRatio ?? true,
+  ratioPercent: overrides.ratioPercent ?? '30.00',
 });
 
 /** A context whose API keeps the review rows and the tasks; `existing` are the tasks the hourly pass made before the step ran. */
@@ -29,16 +32,19 @@ function contextWith(
   subjects: string[],
   existing: Task[] = [],
   mode: 'plan' | 'apply' = 'apply',
-  options: { minimumTakes?: boolean } = {},
+  options: { minimumTakes?: boolean; priorReview?: ReturnType<typeof row>[] } = {},
 ) {
-  const review = subjects.map(row);
+  const review = subjects.map((id) => row(id));
+  const priorReview = options.priorReview ?? review;
   const tasks = [...existing];
   const patches: { path: string; body: unknown }[] = [];
   const today = '2026-05-04';
   const call = jest.fn((...args: unknown[]): Promise<unknown> => {
     const [, method, path, body] = args as [string, string, string, unknown];
     const page = (items: unknown[]) => Promise.resolve({ items, pagination: { totalPages: 1 } });
-    if (path.startsWith('/stock-reviews?')) return page(review);
+    if (path.startsWith('/stock-reviews?')) {
+      return page(path.includes('month=3') ? priorReview : review);
+    }
     if (path.startsWith('/stock-idle-tasks?')) return page(tasks);
     if (method === 'POST') {
       const task = tasks.find((one) => path.includes(one.id));
@@ -146,5 +152,38 @@ describe('the stock tasks of the demo dataset (budget-lite C-T4)', () => {
     const { ctx } = contextWith(SUBJECTS, [], 'apply', { minimumTakes: false });
 
     await expect(step.run(ctx)).resolves.toMatchObject({ status: 'conflict' });
+  });
+
+  it('VD-7H13: overdue task uses month -2 ratioPercent and returns conflict naming subscription and month when month -2 is not over 10%', async () => {
+    const priorDifferent = SUBJECTS.map((id) =>
+      id === 'd' ? row(id, { applicationName: 'ChatGPT', ratioPercent: '25.00', exceedsIdleRatio: true }) : row(id),
+    );
+    const ok = contextWith(SUBJECTS, [], 'apply', { priorReview: priorDifferent });
+    await expect(step.run(ok.ctx)).resolves.toMatchObject({ status: 'done' });
+    const overdueCall = ok.openStockIdleTask.mock.calls.find(([task]) => task.month === '2026-03-01')?.[0] as
+      { subjectId: string; ratioPercent: string } | undefined;
+    expect(overdueCall).toMatchObject({ subjectId: 'd', ratioPercent: '25.00' });
+
+    const priorZero = SUBJECTS.map((id) =>
+      id === 'd' ? row(id, { applicationName: 'ChatGPT', ratioPercent: '0.00', exceedsIdleRatio: false }) : row(id),
+    );
+    const conflict = contextWith(SUBJECTS, [], 'apply', { priorReview: priorZero });
+    const outcome = await step.run(conflict.ctx);
+    expect(outcome.status).toBe('conflict');
+    expect(outcome.detail).toContain('ChatGPT');
+    expect(outcome.detail).toContain('2026-03');
+    expect(conflict.openStockIdleTask).not.toHaveBeenCalled();
+  });
+
+  it('reports conflict on --dry-run (plan) when month -2 is not over 10%', async () => {
+    const priorZero = SUBJECTS.map((id) =>
+      id === 'd' ? row(id, { applicationName: 'ChatGPT', ratioPercent: '0.00', exceedsIdleRatio: false }) : row(id),
+    );
+    const planned = contextWith(SUBJECTS, [], 'plan', { priorReview: priorZero });
+    const outcome = await step.run(planned.ctx);
+    expect(outcome.status).toBe('conflict');
+    expect(outcome.detail).toContain('ChatGPT');
+    expect(outcome.detail).toContain('2026-03');
+    expect(planned.openStockIdleTask).not.toHaveBeenCalled();
   });
 });
