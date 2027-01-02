@@ -35,6 +35,7 @@ export function seedCalendarHarness(instant: string) {
         allowBootstrap: false,
         secretsStdin: true,
       } satisfies SeedCommandArguments,
+      history: false,
       secrets,
       accounts: demo.get(DemoAccountsApi),
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),

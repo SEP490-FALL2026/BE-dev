@@ -64,16 +64,24 @@ describe('demo people, collector window, AI surfaces and spend cross-check (A5, 
     await seedStorage.start();
     const outboxKeyId = 'test';
     const outboxKey = Buffer.alloc(32, 0x5a).toString('base64');
+    const throttlePepper = 'seed-demo-people-throttle-pepper-01';
     ctx = await createHttpTestApp({
       providerOverrides: [...seedSweeperOverrides, seedStorage.override],
-      env: { AI_ANALYSIS_LOOP_ENABLED: '1', OUTBOX_PAYLOAD_KEY_ID: outboxKeyId, OUTBOX_PAYLOAD_KEY: outboxKey },
+      env: {
+        AI_ANALYSIS_LOOP_ENABLED: '1',
+        OUTBOX_PAYLOAD_KEY_ID: outboxKeyId,
+        OUTBOX_PAYLOAD_KEY: outboxKey,
+        AUTH_THROTTLE_PEPPER: throttlePepper,
+      },
     });
     baseUrl = `http://127.0.0.1:${((ctx.app.getHttpServer() as unknown as Server).address() as AddressInfo).port}`;
 
     const prevKeyId = process.env.OUTBOX_PAYLOAD_KEY_ID;
     const prevKey = process.env.OUTBOX_PAYLOAD_KEY;
+    const prevPepper = process.env.AUTH_THROTTLE_PEPPER;
     process.env.OUTBOX_PAYLOAD_KEY_ID = outboxKeyId;
     process.env.OUTBOX_PAYLOAD_KEY = outboxKey;
+    process.env.AUTH_THROTTLE_PEPPER = throttlePepper;
     try {
       const { SeedGraphModule } = await import('../../../src/cli/seed/seed-graph.module');
       demo = await NestFactory.createApplicationContext(SeedGraphModule, { logger: false });
@@ -82,6 +90,8 @@ describe('demo people, collector window, AI surfaces and spend cross-check (A5, 
       else process.env.OUTBOX_PAYLOAD_KEY_ID = prevKeyId;
       if (prevKey === undefined) delete process.env.OUTBOX_PAYLOAD_KEY;
       else process.env.OUTBOX_PAYLOAD_KEY = prevKey;
+      if (prevPepper === undefined) delete process.env.AUTH_THROTTLE_PEPPER;
+      else process.env.AUTH_THROTTLE_PEPPER = prevPepper;
     }
 
     const { InstallationModule } = await import('../../../src/modules/installation/installation.module');
@@ -113,6 +123,7 @@ describe('demo people, collector window, AI surfaces and spend cross-check (A5, 
         args,
         secrets,
         accounts: demo.get(DemoAccountsApi),
+        history: true,
         stockTasks: demo.get(LocalDemoStockIdleTaskApi),
         invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
         allowlistSeed: demo.get(LocalDemoAllowlistApi),

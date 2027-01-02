@@ -67,6 +67,7 @@ describe('ops:seed with four distinct real mailboxes (A6, VD-7A4)', () => {
       args: args(),
       secrets,
       accounts: demo.get(DemoAccountsApi),
+      history: false,
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
       invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
       allowlistSeed: demo.get(LocalDemoAllowlistApi),
