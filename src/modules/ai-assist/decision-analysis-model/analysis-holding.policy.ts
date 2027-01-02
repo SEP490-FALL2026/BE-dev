@@ -102,6 +102,11 @@ const EXCLUDES_TOOL_RE = new RegExp(
   `${EXCEPTION_WORDS.source}(?:\\s+${EXC_FILLER_ITEM}){0,4}\\s+${TOOL_TOKEN}${WB_R}`,
   'u',
 );
+// Công cụ đang xét đã bị phủ nhận ngay trong mệnh đề thì từ loại trừ không gỡ được (VD-S5m).
+const STILL_DENIED_RE = new RegExp(
+  `${WB_L}${POSSESSION_DENIAL}${FILLER}\\s+${TOOL_TOKEN}\\s*,?\\s+${EXCEPTION_WORDS.source}|${EXCEPTION_WORDS.source}(?:\\s+${EXC_FILLER_ITEM}){0,4}\\s+${TOOL_TOKEN}\\s+(?:chua|khong)\\s+(?:duoc\\s+cap|co)\\s*(?:thi${WB_R}|,|$)`,
+  'u',
+);
 
 const GENERAL_VI_DENIAL_RE = new RegExp(
   `${WB_L}${POSSESSION_DENIAL}\\s+(?:(?:mot|bat ky|quyen su dung|quyen dung)\\s+){0,2}(?:cong cu|phan mem|ung dung)(?:\\s+(?!(?:de|cho|va|ma|cua|trong|voi)${WB_R})[\\p{L}\\p{N}-]+){0,5}\\s+nao(?:\\s+(?:ca|het|khac))?${CLAUSE_END}`,
@@ -352,10 +357,14 @@ function invertedDenialInfo(prepared: string, match: RegExpExecArray): HoldingCl
 
 export function excludesHeldTool(clause: string, names: readonly string[], reason = clause): boolean {
   const withTool = replaceToolNames(normalizeApostrophes(fold(clause, true)), names);
-  return (
-    withTool.includes(TOOL_TOKEN) &&
-    matchesAccentedWord(EXCLUDES_TOOL_RE, withTool, isUnaccented(reason), ACCENTED_EXCEPTION_WORD)
-  );
+  if (
+    !withTool.includes(TOOL_TOKEN) ||
+    !matchesAccentedWord(EXCLUDES_TOOL_RE, withTool, isUnaccented(reason), ACCENTED_EXCEPTION_WORD)
+  ) {
+    return false;
+  }
+  const reasonWithTool = replaceToolNames(normalizeApostrophes(fold(reason, true)), names);
+  return !STILL_DENIED_RE.test(stripMarks(reasonWithTool));
 }
 
 function revokedClaimOf(clause: string, names: readonly string[], reason: string): HoldingClaimInfo | null {

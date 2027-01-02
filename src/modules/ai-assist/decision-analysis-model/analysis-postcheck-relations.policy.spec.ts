@@ -257,4 +257,50 @@ describe('analysis postcheck relations', () => {
       });
     });
   });
+
+  describe('SPEC 0.9b S5/S10 supplement (VD-S5m, VD-S10v, VD-S10w)', () => {
+    const checkCanva = (reason: string, quote = reason) =>
+      postCheck(
+        {
+          ...wire,
+          requests: [{ ...wire.requests[0], softwareName: 'PlanBoard', planName: 'Pro', reason }],
+          facts: [{ id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'Canva' }],
+        },
+        { ...fixture, relations: { R001_F01: { relation: 'CONTRADICTS', quote } } },
+      )?.relations.R001_F01;
+
+    it.each<[string, 'CONTRADICTS' | 'SILENT']>([
+      ['Ngoài Canva chưa được cấp thì em còn thiếu Figma', 'CONTRADICTS'],
+      ['Em không có Canva ngoài bản Canva miễn phí', 'CONTRADICTS'],
+      ['I do not have Canva except the free Canva plan', 'CONTRADICTS'],
+      ['Em không có công cụ nào ngoài Canva', 'SILENT'],
+      ['Ngoài Canva em không có gì', 'SILENT'],
+      ['Ngoài Canva chưa có công cụ nào', 'SILENT'],
+    ])('VD-S5m keeps CONTRADICTS when held tool is already denied and SILENT on true exclusion: %s', (reason, rel) => {
+      expect(checkCanva(reason)).toEqual({ relation: rel, quote: rel === 'SILENT' ? null : reason });
+    });
+
+    it.each<[string, 'CONTRADICTS' | 'SILENT']>([
+      ['Canva em bị thu hồi rồi', 'CONTRADICTS'],
+      ['Hiện em đã bị thu hồi ghế Canva', 'CONTRADICTS'],
+      ['Em đã bị thu hồi quyền dùng Canva', 'CONTRADICTS'],
+      ['My Canva was already revoked', 'CONTRADICTS'],
+      ['My Canva seat got revoked', 'CONTRADICTS'],
+      ['Hiện bạn An đã bị thu hồi ghế Canva', 'SILENT'],
+      ['Canva em sắp bị thu hồi', 'SILENT'],
+      ['Her Canva seat got revoked', 'SILENT'],
+    ])('VD-S10v accepts applicant revocation phrasings and silences others/pending: %s', (reason, rel) => {
+      expect(checkCanva(reason)).toEqual({ relation: rel, quote: rel === 'SILENT' ? null : reason });
+    });
+
+    it.each<[string, 'CONTRADICTS' | 'SILENT']>([
+      ['Canva của em đã bị thu hồi, giờ dùng lại được rồi', 'SILENT'],
+      ['Canva của em đã bị thu hồi, nay đã dùng lại được', 'SILENT'],
+      ['Canva của em đã bị thu hồi, chưa dùng lại được', 'CONTRADICTS'],
+      ['Canva của em đã bị thu hồi, em xin cấp lại để dùng lại được', 'CONTRADICTS'],
+    ])('VD-S10w treats usable-again phrasings as restored unless negated or requested: %s', (reason, rel) => {
+      const quote = 'Canva của em đã bị thu hồi';
+      expect(checkCanva(reason, quote)).toEqual({ relation: rel, quote: rel === 'SILENT' ? null : quote });
+    });
+  });
 });

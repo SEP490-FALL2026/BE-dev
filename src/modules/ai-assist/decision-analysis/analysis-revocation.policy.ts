@@ -24,7 +24,7 @@ const REVOKED_FEAR_RE = new RegExp(
 );
 const ACCENTED_FEAR_RE = /^(?:không\s+muốn|sợ|lo)(?![\p{L}\p{N}_])/u;
 const RESTORED_RE = new RegExp(
-  `${WB_L}(?:(?:da|duoc|vua|moi)(?:\\s+(?:da|duoc|vua|moi)){0,2}(?:\\s+[\\p{L}]+)?\\s+(?:cap|tra|mo)\\s+lai|(?:cap|tra|mo)\\s+lai\\s+roi|restored|reinstated)${WB_R}`,
+  `${WB_L}(?:(?:da|duoc|vua|moi)(?:\\s+(?:da|duoc|vua|moi)){0,2}(?:\\s+[\\p{L}]+)?\\s+(?:cap|tra|mo)\\s+lai|(?:cap|tra|mo)\\s+lai\\s+roi|(?:da|nay|gio)\\s+(?:dung|su\\s+dung|vao)\\s+lai\\s+duoc|(?:dung|su\\s+dung|vao)\\s+lai\\s+duoc\\s+roi|restored|reinstated)${WB_R}`,
   'gu',
 );
 const RESTORED_BLOCKER_RE = new RegExp(
@@ -32,13 +32,13 @@ const RESTORED_BLOCKER_RE = new RegExp(
   'u',
 );
 
-const SELF_2_LEAD = String.raw`(?:^\s*|(?:^|${WB_L})(?:vi|do|nen|va|roi|hom\s+qua|tuan\s+truoc|thang\s+truoc)\s+)`;
+const SELF_2_LEAD = String.raw`(?:^\s*|(?:^|${WB_L})(?:vi|do|nen|va|roi|hien|hien\s+tai|hom\s+qua|tuan\s+truoc|thang\s+truoc)\s+)`;
 const REVOKED_TENSE = String.raw`(?:\s+(?:da|vua|moi)){0,3}`;
-const SEAT_NOUN = String.raw`(?:ghe|quyen|tai\s+khoan|goi)`;
+const SEAT_NOUN = String.raw`(?:ghe|quyen(?:\s+(?:su\s+)?dung)?|tai\s+khoan|goi|license)`;
 const DEPT_OWNER = String.raw`(?:phong|nhom|bo\s+phan|team)\s+(?:em|toi|minh)`;
 
 const REVOKED_SELF_1 = new RegExp(
-  `(?:${WB_L}${REVOCATION_TOOL_TOKEN}\\s+cua\\s+(?:em|toi|minh)|${SELF_2_LEAD}(?:${SEAT_NOUN}\\s+)?${REVOCATION_TOOL_TOKEN})${REVOKED_TENSE}\\s+(?:bi|duoc)\\s+thu\\s+hoi${WB_R}`,
+  `(?:${WB_L}${REVOCATION_TOOL_TOKEN}\\s+(?:cua\\s+)?(?:em|toi|minh)|${SELF_2_LEAD}(?:${SEAT_NOUN}\\s+)?${REVOCATION_TOOL_TOKEN})${REVOKED_TENSE}\\s+(?:bi|duoc)\\s+thu\\s+hoi${WB_R}`,
   'u',
 );
 const REVOKED_SELF_2 = new RegExp(
@@ -46,7 +46,7 @@ const REVOKED_SELF_2 = new RegExp(
   'u',
 );
 const REVOKED_SELF_3 = new RegExp(
-  `${WB_L}my\\s+${REVOCATION_TOOL_TOKEN}(?:\\s+(?:seat|license|access|account))?\\s+(?:was|were|has\\s+been|have\\s+been)\\s+revoked${WB_R}`,
+  `${WB_L}my\\s+${REVOCATION_TOOL_TOKEN}(?:\\s+(?:seat|license|access|account))?\\s+(?:was|were|got|has\\s+been|have\\s+been)(?:\\s+(?:already|just))?\\s+revoked${WB_R}`,
   'u',
 );
 const REVOKED_DEPT_1 = new RegExp(
