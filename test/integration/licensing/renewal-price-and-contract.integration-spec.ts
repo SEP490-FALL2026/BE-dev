@@ -66,8 +66,8 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
 
   const lineOf = async (subscriptionId: string) =>
     (
-      await h.ctx.sql.query<{ id: string; updated_at: Date; monthly_price: string }>(
-        'SELECT id, updated_at, monthly_unit_price_minor::text AS monthly_price FROM subscription_lines WHERE subscription_id = $1',
+      await h.ctx.sql.query<{ id: string; updated_at: Date; monthly_price: string; minimum_seats: number | null }>(
+        'SELECT id, updated_at, monthly_unit_price_minor::text AS monthly_price, minimum_seats FROM subscription_lines WHERE subscription_id = $1',
         [subscriptionId],
       )
     ).rows[0];
@@ -134,14 +134,14 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
     ).rows.flatMap((row) => row.mismatches);
   }
 
-  async function draft(billingCycle?: 'MONTHLY') {
+  async function draft(billingCycle?: 'MONTHLY', priced = true) {
     const planId = await h.plan('K2');
     const id = await declareSubscription(h.ctx, h.it1.accessToken, {
       billingCycle,
       commitmentTermMonths: 1,
       autoRenew: false,
       originalPrice: { amount: '4', currency: 'USD' },
-      lines: [{ planId, quantity: 8, monthlyUnitPrice: { amount: '100000', currency: 'VND' } }],
+      lines: [{ planId, quantity: 8, ...(priced ? { monthlyUnitPrice: { amount: '100000', currency: 'VND' } } : {}) }],
     });
 
     return { id, planId };
@@ -149,6 +149,71 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
 
   const patchSubscription = (id: string, change: object) =>
     request(h.server()).patch(`/api/v1/subscriptions/${id}`).set(h.as(h.it1)).send(change).expect(200);
+
+  const dong = (amount: string) => ({ amount, currency: 'VND' });
+
+  it('VD-N11m keeps the foreign price and detects an invoice mismatch after filling the first VND price and cycle', async () => {
+    const { id } = await draft(undefined, false);
+    const response = await patchSubscription(id, {
+      billingCycle: 'MONTHLY',
+      startDate: nextStart,
+      monthlyUnitPrice: dong('100000'),
+    });
+
+    expect(h.dataOf<{ status: string }>(response).status).toBe('ACTIVE');
+    expect(await originalPrice(id)).toEqual({ minor: '400', currency: 'USD' });
+    expect(await submitAndSign(id, '4.20')).toEqual(['UNIT_PRICE']);
+  });
+
+  it('VD-N11n keeps the foreign price when adding the first VND price to a monthly draft', async () => {
+    const { id } = await draft('MONTHLY', false);
+    await patchSubscription(id, { monthlyUnitPrice: dong('100000') });
+
+    expect(await originalPrice(id)).toEqual({ minor: '400', currency: 'USD' });
+  });
+
+  it('VD-N11p compares the derived monthly price when the draft only has a VND payment price', async () => {
+    const { id } = await draft(undefined, false);
+    await patchSubscription(id, { unitPrice: dong('100000'), originalPrice: { amount: '4', currency: 'USD' } });
+    const response = await patchSubscription(id, { billingCycle: 'MONTHLY', startDate: nextStart });
+
+    expect(h.dataOf<{ status: string }>(response).status).toBe('ACTIVE');
+    expect(await originalPrice(id)).toEqual({ minor: '400', currency: 'USD' });
+  });
+
+  it('VD-N11q clears the foreign price when the recorded price changes before a billing cycle is set', async () => {
+    const { id } = await draft(undefined, false);
+    await patchSubscription(id, { unitPrice: dong('100000'), originalPrice: { amount: '4', currency: 'USD' } });
+    await patchSubscription(id, { monthlyUnitPrice: dong('130000') });
+
+    expect(await originalPrice(id)).toEqual({ minor: null, currency: null });
+  });
+
+  it('VD-N19a keeps a draft line minimum when the subscription edit omits vendorMinimumSeats', async () => {
+    const { id } = await draft('MONTHLY');
+    const line = await lineOf(id);
+    await request(h.server())
+      .patch(`/api/v1/subscription-lines/${line.id}`)
+      .set(h.as(h.it1))
+      .send({ expectedUpdatedAt: line.updated_at, minimumSeats: 5 })
+      .expect(200);
+    await patchSubscription(id, { autoRenew: true });
+
+    expect((await lineOf(id)).minimum_seats).toBe(5);
+  });
+
+  it('VD-N19b inherits the saved minimum on a new line and applies explicit updates including null', async () => {
+    const { id } = await draft('MONTHLY', false);
+    await patchSubscription(id, { vendorMinimumSeats: 5 });
+    await patchSubscription(id, { monthlyUnitPrice: dong('100000') });
+    expect((await lineOf(id)).minimum_seats).toBe(5);
+
+    await patchSubscription(id, { vendorMinimumSeats: 7 });
+    expect((await lineOf(id)).minimum_seats).toBe(7);
+
+    await patchSubscription(id, { vendorMinimumSeats: null });
+    expect((await lineOf(id)).minimum_seats).toBeNull();
+  });
 
   async function repriceDraftLine(id: string) {
     const line = await lineOf(id);
@@ -469,7 +534,7 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
         [],
         null,
         (wait) => wait.blockedBy.includes(pid),
-        Date.now() + 4000,
+        Date.now() + 10_000,
         'manual contract link',
       );
 

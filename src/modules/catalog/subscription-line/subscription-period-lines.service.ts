@@ -245,6 +245,7 @@ export class SubscriptionPeriodLinesService {
       planId: string;
       monthlyUnitPriceMinor: bigint | null;
       minimumSeats?: number | null;
+      minimumSeatsForExistingLine?: number | null;
     },
   ): Promise<void> {
     const existing = await this.linesOf(input.subscriptionId, tx);
@@ -266,7 +267,7 @@ export class SubscriptionPeriodLinesService {
     const [line] = existing;
     if (existing.length !== 1 || line.planId !== input.planId) return;
     const monthlyUnitPriceMinor = priced && line.monthlyUnitPriceMinor <= 0n ? input.monthlyUnitPriceMinor! : undefined;
-    const patch = { monthlyUnitPriceMinor, minimumSeats: input.minimumSeats };
+    const patch = { monthlyUnitPriceMinor, minimumSeats: input.minimumSeatsForExistingLine };
     if (Object.values(patch).some((value) => value !== undefined)) await this.lines.update(tx, line.id, patch);
   }
 
