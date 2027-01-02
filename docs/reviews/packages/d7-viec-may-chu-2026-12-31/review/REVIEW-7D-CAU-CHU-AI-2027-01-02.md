@@ -44,6 +44,8 @@ Bản nháp chạy trên mã thật, rồi trả worktree về sạch:
 - 794 ca test cũ của phần phân tích: xanh.
 - Ký tự ẩn trộn hai kiểu: 27.000 câu lệnh sinh ngẫu nhiên, lọt 0 (bản này lọt khoảng 21.000). 21.000 câu thường chèn ký tự ẩn: 473 câu bị cắt nhầm, bằng bản này, đều do ký tự ẩn nằm giữa chữ _không_.
 
+**Kiểm lại lần hai, 02/01 trưa.** Lượt đầu chỉ thử 47 câu điều phối chọn, chưa thử hết câu trong báo cáo Opus. Chạy nốt thì bản nháp đầu còn sai ba câu mà `dev` đúng: _Ngoài Canva chưa được cấp thì em còn thiếu Figma_; _Em không có Canva ngoài bản Canva miễn phí_; _…đã bị thu hồi, giờ dùng lại được rồi_. Nó cũng chưa nhận năm cách nói phổ biến như _Canva em bị thu hồi rồi_. SPEC 0.9b và bản nháp V2 đã sửa đủ; 47 câu cũ, 794 ca cũ và 1.102 lượt AI vẫn như trên. Còn một câu hiếm khác `dev`: _Em không có Canva, ngoài Canva miễn phí_ (có dấu phẩy) ra _không kết luận_.
+
 ## 3. Owner đã chốt
 
 `D02-4` sửa theo luật mới. `D02-5` chấp nhận _3 tháng một lần duy nhất_ là tần suất. `D02-6` chặn nốt ký tự ẩn trộn hai kiểu.

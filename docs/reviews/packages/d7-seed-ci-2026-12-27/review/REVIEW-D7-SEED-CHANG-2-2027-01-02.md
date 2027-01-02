@@ -53,6 +53,15 @@ Việc nhỏ làm cùng lượt: `coordinator/2027-01-02/PROMPT-NEON-7A-CHANG-2-
 | Kỳ AI giả lập đọc theo tháng nạp     | Đỏ                                             |
 | Tổng ngoại tệ cộng số chưa làm tròn  | Đỏ                                             |
 
+Đột biến của coder: đủ năm `MUT-7H1` → `MUT-7H5`, có dòng đỏ thật. `MUT-7H2` bị bắt ở ca nạp lại, không phải ở `VD-7H2` như SPEC ghi; chấp nhận.
+
+**So từng mã ví dụ với test (kiểm lại 02/01 trưa), hai ca yếu hơn SPEC:**
+
+- `VD-7H2` chỉ kiểm tiền ghế trống _nhỏ hơn_ dự phòng, không so đúng số.
+- `VD-7H3` đếm tổng hóa đơn theo năm, không kiểm _mỗi thuê bao mỗi tháng đúng một_.
+
+Gửi bổ sung ở `coordinator/2027-01-02/BO-SUNG-HAI-GOI.md`.
+
 ## 4. Phạm vi
 
 - **Dựa vào CI:** lượt nạp thật ở ba ngày. Trên máy chỉ chạy `seed-history` ở bản gộp, đồng hồ thật 02/01; các ca chỉ dành cho 08/01 tự thoát sớm nên báo xanh mà không kiểm gì (việc 9 của tin sửa).
