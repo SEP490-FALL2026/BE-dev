@@ -7,7 +7,8 @@ import { INSTALLATION, INSTALLATION_OPTIONS } from '../../../src/cli/seed/fixtur
 import { runSeed, type DemoRunOutcome } from '../../../src/cli/seed/seed-run';
 import type { SeedCommandArguments } from '../../../src/cli/seed/seed.arguments';
 import { extractPdfText } from '../../../src/cli/seed/steps/pdf-builders';
-import { departmentSpendOf } from '../../../src/cli/seed/steps/seat-history.policy';
+import { departmentSpendOf, nextMonthOf } from '../../../src/cli/seed/steps/seat-history.policy';
+import { subscriptionPrimaryPlan, subscriptionStartDate } from '../../../src/cli/seed/steps/subscription-facts.policy';
 import { businessDateAt } from '../../../src/core/business-date';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { BudgetReviewReminderService } from '../../../src/modules/budgets/review/reminder/budget-review-reminder.service';
@@ -245,10 +246,10 @@ describe('demo seed with two-year history (A3, A15, Task 9-10, VD-7H1..VD-7H14)'
         expect(Object.fromEntries(rows.map((r) => [r.dept, Number(r.total)]))).toEqual(expected);
       }
 
-      // VD-7H2: 5 departments budgeted, non-negative remaining, no NO_BUDGET, idle <= 15% of spend & <= pool reserve (5M / 20M)
-      for (const [pastYear, expectedReserve] of [
-        [2025, 5_000_000],
-        [2026, 20_000_000],
+      // VD-7H2 (A1): 5 departments budgeted, non-negative remaining, no NO_BUDGET, exact pool idle (3_397_605 / 16_249_763) <= 15% spend & <= reserve (5M / 20M)
+      for (const [pastYear, expectedReserve, expectedPoolIdle] of [
+        [2025, 5_000_000, 3_397_605],
+        [2026, 20_000_000, 16_249_763],
       ] as const) {
         const table = await apiJson<{
           data: {
@@ -279,12 +280,13 @@ describe('demo seed with two-year history (A3, A15, Task 9-10, VD-7H1..VD-7H14)'
         const poolIdle = Number(summary.body.data.sharedPoolUnallocated?.amount ?? 0);
         const totalSpent = Number(summary.body.data.totals.VND?.spent.amount ?? 0);
         expect(reserve).toBe(expectedReserve);
+        expect(poolIdle).toBe(expectedPoolIdle);
         expect(poolIdle).toBeLessThanOrEqual(reserve);
         expect(poolIdle).toBeLessThanOrEqual(totalSpent * 0.15);
         expect(summary.body.data.sharedPoolOverReserve).toBe(false);
       }
 
-      // VD-7H3: 138 periods (55 in 2025, 83 in 2026, 117 HIST-), zero history discrepancies, GitHub/Jira period invoices MATCHED (6, 6, 5)
+      // VD-7H3 (A2): exact 1 confirmed invoice per (subscription, month) from start..2026-12 minus 4 GitHub/Jira slots (134 total: 55 + 79, 117 HIST-), zero history discrepancies, GitHub/Jira period invoices MATCHED (6, 6, 5)
       const { rows: invCounts } = await ctx.sql.query<{ yr: string; total: number; hist: number }>(
         `SELECT to_char(service_month, 'YYYY') AS yr,
               count(*)::int AS total,
@@ -300,6 +302,44 @@ describe('demo seed with two-year history (A3, A15, Task 9-10, VD-7H1..VD-7H14)'
         { yr: '2025', total: 55, hist: 55 },
         { yr: '2026', total: 79, hist: 62 },
       ]);
+
+      const expectedPairs = new Set<string>();
+      const excludedPairs = new Set(['GitHub:2026-10', 'GitHub:2026-11', 'Jira:2026-10', 'Jira:2026-11']);
+      for (const sub of fixtureWithHistory.subscriptions) {
+        if (!sub.history || sub.history === 'SEED_MONTH') continue;
+        const primaryPlan = subscriptionPrimaryPlan(sub);
+        const app = fixtureWithHistory.applications.find((a) => a.plans.some((p) => p.key === primaryPlan));
+        expect(app).toBeDefined();
+        const startMonth = subscriptionStartDate({ fixture: fixtureWithHistory, today }, sub).slice(0, 7);
+        for (let m = startMonth; m <= '2026-12'; m = nextMonthOf(m)) {
+          const key = `${app!.name}:${m}`;
+          if (!excludedPairs.has(key)) expectedPairs.add(key);
+        }
+      }
+      const { rows: invPairs } = await ctx.sql.query<{ pair: string; cnt: number }>(
+        `WITH sub_apps AS (
+           SELECT sl.subscription_id, MIN(a.name) AS app_name
+             FROM subscription_lines sl
+             JOIN plans p ON p.id = sl.plan_id
+             JOIN applications a ON a.id = p.application_id
+            GROUP BY sl.subscription_id
+         )
+         SELECT sa.app_name || ':' || to_char(i.service_month, 'YYYY-MM') AS pair,
+                count(*)::int AS cnt
+           FROM purchase_invoices i
+           JOIN sub_apps sa ON sa.subscription_id = i.subscription_id
+          WHERE i.subscription_id IS NOT NULL
+            AND extract(year FROM i.service_month)::int IN (2025, 2026)
+            AND i.state = 'CONFIRMED'
+          GROUP BY 1
+          ORDER BY 1`,
+      );
+      const actualPairCounts = new Map(invPairs.map((r) => [r.pair, r.cnt]));
+      const missingPairs = [...expectedPairs].filter((pair) => !actualPairCounts.has(pair)).sort();
+      const extraPairs = invPairs
+        .filter((r) => !expectedPairs.has(r.pair) || r.cnt !== 1)
+        .map((r) => `${r.pair} (count=${r.cnt})`);
+      expect({ missing: missingPairs, extra: extraPairs }).toEqual({ missing: [], extra: [] });
 
       const { rows: openDiscrepancies } = await ctx.sql.query<{ number: string; month: string }>(
         `SELECT i.number, to_char(i.service_month, 'YYYY-MM') AS month
