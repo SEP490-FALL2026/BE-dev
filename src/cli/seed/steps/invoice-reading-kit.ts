@@ -1,9 +1,12 @@
 import type { SimInvoicePayload } from '../../../core/simulated-invoice-marker';
 import type { DemoInvoiceReading } from '../fixture/demo-fixture.types';
 
-/** The days of the run the texts of a reading may stand for (`DemoInvoiceReading`). */
-export function readingDays(today: string): Record<'today' | 'month' | 'from' | 'to', string> {
-  const [year, month] = today.split('-');
+/** The days of the run the texts of a reading may stand for (`DemoInvoiceReading`): `{month}`, `{from}`, `{to}` follow `servicePeriodMonth`. */
+export function readingDays(
+  today: string,
+  servicePeriodMonth = today.slice(0, 7),
+): Record<'today' | 'month' | 'from' | 'to', string> {
+  const [year, month] = servicePeriodMonth.split('-');
   const last = new Date(Date.UTC(Number(year), Number(month), 0)).getUTCDate();
 
   return {
@@ -31,10 +34,10 @@ export interface ReadPage {
  */
 export function readPageOf(
   reading: DemoInvoiceReading,
-  facts: { number: string; seller: string; plan: string; today: string },
+  facts: { number: string; seller: string; plan: string; today: string; servicePeriodMonth?: string },
 ): ReadPage {
   if (reading.outcome !== 'OK') return { marker: { outcome: reading.outcome }, rows: null };
-  const days = readingDays(facts.today);
+  const days = readingDays(facts.today, facts.servicePeriodMonth);
   const issuedOn = fill(reading.issuedOn, days);
   const period = fill(reading.period, days);
   const rows: (readonly [string, string])[] = [

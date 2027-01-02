@@ -292,8 +292,9 @@ function taxTotals(netAmount: string, vatPercent: number, currency: string): { v
     const vat = Math.round((netNumeric * vatPercent) / 100);
     return { vat: String(vat), grand: String(netNumeric + vat) };
   }
-  const vat = (netNumeric * vatPercent) / 100;
-  return { vat: vat.toFixed(2), grand: (netNumeric + vat).toFixed(2) };
+  const netCents = Math.round(netNumeric * 100);
+  const vatCents = Math.round((netCents * vatPercent) / 100);
+  return { vat: (vatCents / 100).toFixed(2), grand: ((netCents + vatCents) / 100).toFixed(2) };
 }
 
 /** A Vietnamese VAT purchase invoice issued by the fictitious reseller with intact Unicode text layer. */

@@ -2,9 +2,14 @@ import { roundHalfAway } from '../../../core/seat-month-cost';
 import { dayOffset } from '../demo-dates';
 import type { DemoRunContext } from '../demo-run.types';
 import type { DemoSeat, DemoSubscription } from '../fixture/demo-fixture.types';
-import { grantedOnOf } from './baseline.steps';
 import { lastClosedMonth, roundUpTo } from './budget-targets';
-import { purchasedQuantityOf, subscriptionMonthlyPriceOf, subscriptionStartDate } from './catalog.steps';
+import { seatHistoryOf, seatsInMonthFromPlan } from './seat-history.policy';
+import {
+  grantedOnOf,
+  subscriptionMonthlyPriceOf,
+  subscriptionPrimaryPlan,
+  subscriptionStartDate,
+} from './subscription-facts.policy';
 
 type SeedCtx = Pick<DemoRunContext, 'fixture' | 'today'>;
 
@@ -37,19 +42,22 @@ function heldDaysInMonth(ctx: SeedCtx, seats: readonly DemoSeat[], activeFrom: s
 
 function lineIdleCost(
   ctx: SeedCtx,
+  subKey: string,
   start: string,
-  line: { quantity: bigint; price: bigint },
+  line: { planKey: string; price: bigint },
   lineSeats: readonly DemoSeat[],
   year: number,
   throughMonth: number,
 ): bigint {
   let total = 0n;
+  const plan = seatHistoryOf(ctx, subKey, line.planKey);
   for (let month = 1; month <= throughMonth; month++) {
     const win = monthWindow(year, month);
     if (start > win.end) continue;
     const activeFrom = start > win.start ? start : win.start;
     const activeDays = win.days - Number(activeFrom.slice(8, 10)) + 1;
-    const paidDays = BigInt(activeDays) * line.quantity;
+    const qty = BigInt(seatsInMonthFromPlan(plan, `${year}-${String(month).padStart(2, '0')}`));
+    const paidDays = BigInt(activeDays) * qty;
     const heldDays = heldDaysInMonth(ctx, lineSeats, activeFrom, win);
     const idleDays = paidDays > heldDays ? paidDays - heldDays : 0n;
     total += roundHalfAway(idleDays * line.price, BigInt(win.days));
@@ -57,14 +65,14 @@ function lineIdleCost(
   return total;
 }
 
-function subscriptionLines(ctx: SeedCtx, sub: DemoSubscription): Array<{ quantity: bigint; price: bigint }> {
+function subscriptionLines(sub: DemoSubscription): Array<{ planKey: string; price: bigint }> {
   if (sub.lines) {
     return sub.lines.map((line) => ({
-      quantity: BigInt(line.quantity ?? purchasedQuantityOf(ctx, sub)),
+      planKey: line.plan,
       price: BigInt(line.monthlyUnitPrice.amount),
     }));
   }
-  return [{ quantity: BigInt(purchasedQuantityOf(ctx, sub)), price: BigInt(subscriptionMonthlyPriceOf(sub)) }];
+  return [{ planKey: subscriptionPrimaryPlan(sub), price: BigInt(subscriptionMonthlyPriceOf(sub)) }];
 }
 
 /**
@@ -78,9 +86,9 @@ export function idleCostOf(ctx: SeedCtx, year: number, throughMonth: number): nu
     const seats = ctx.fixture.seats.filter((seat) => seat.subscription === sub.key);
     if (seats.length === 0) continue;
     const start = subscriptionStartDate(ctx, sub);
-    const lines = subscriptionLines(ctx, sub);
+    const lines = subscriptionLines(sub);
     for (let index = 0; index < lines.length; index++) {
-      total += lineIdleCost(ctx, start, lines[index], index === 0 ? seats : [], year, throughMonth);
+      total += lineIdleCost(ctx, sub.key, start, lines[index], index === 0 ? seats : [], year, throughMonth);
     }
   }
   return Number(total);

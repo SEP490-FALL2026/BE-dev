@@ -42,3 +42,22 @@
 - **MF-2 (Nghỉ việc):** dùng **`NV-DES1`** (`Đỗ Thị Lan`, `lan.do@`) — đang giữ ít nhất hai phần mềm (`ChatGPT`, `Figma`), còn Request đang cấp (`R29`), không có hồ sơ nghỉ hay điều chuyển đang mở.
 - **MF-3 (Điều chuyển):** dùng **`NV-ENG2`** (`Hoàng Văn Em`, `em.hoang@`) — đang giữ ít nhất hai phần mềm (`Claude`, `Google Workspace`, `Jira`), còn Request chờ/đang cấp (`R25`, `R28`, `R30`), không có hồ sơ nghỉ hay điều chuyển đang mở.
 - **Cảnh báo về `NV-ITO2` (`Trần Quang Huy`, `huy.tran@`):** đây là ca _không có quyền_ (tự đóng sau lượt quét điều chuyển); **không dùng `NV-ITO2`** để diễn nghỉ việc hay điều chuyển trực tiếp.
+
+## Dữ liệu năm cũ (`SPEC A3`, `VD-7H1`–`VD-7H16`)
+
+- **Phạm vi có dữ liệu (`Y−2`, `Y−1` — tức 2025 và 2026 khi nạp trong 2027):** ngân sách từng phòng có thực chi (đều ở trạng thái `EXPIRED` với `never_current = false` và có quyết định duyệt của Người duyệt chi), thực chi seat-tháng từng tháng đã khép, sổ ghế tăng dần theo số người giữ và **134 kỳ hóa đơn đã ký** (55 kỳ năm 2025, 79 kỳ năm 2026; trong đó 117 hóa đơn `HIST-<APP>-<YYYYMM>` nộp và ký qua API bằng mã nội bộ không gửi email và không trừ hạn mức 20 mã/giờ của Finance; hồ sơ ký vẫn ghi xác thực qua email). Bốn kỳ còn lại của GitHub và Jira (tháng −3 và −2) cố ý để lại phục vụ diễn nộp hóa đơn kỳ: khi nạp ngày 01 → 11/01 có hai kỳ đang chờ ký (`W9-INV-GITHUB-202610`, `W9-INV-JIRA-202610`), một bị trả (`W9-INV-GITHUB-202611`) và một chưa nộp (Jira `2026-11`); khi nạp ngày 12 → 31/01 thì Jira chờ ký kỳ `11/2026` (`W9-INV-JIRA-202611`), kỳ `10/2026` không có hóa đơn và không nằm trong danh sách thiếu. Riêng phòng Kỹ thuật (`ENG`) năm `Y−1` có cơ sở bằng `thực chi ÷ 1,05` (làm tròn lên trăm nghìn, dự phòng 10 %) để phục vụ cảnh đóng quý 3 (`A15`).
+- **Hợp đồng mẫu (`D02-7`):** khi có lịch sử, ngày hiệu lực của mỗi hợp đồng (`W8-HD-*`) lấy ngày sớm hơn giữa `D0 − 200` và ngày bắt đầu sớm nhất của các thuê bao gắn vào (PDF in cùng ngày).
+- **Không có trong năm cũ:** không có Request, hồ sơ nghỉ việc, điều chuyển hay khuyến nghị thu hồi của hai năm trước (kịch bản demo: công ty nhập số liệu cũ khi bắt đầu dùng hệ thống).
+- **Vì sao tháng 11 và 12/2026 dư ghế:** các thuê bao tăng số ghế lên mức hiện nay từ ngày 1 của tháng liền trước ngày nạp (`12/2026`, _mua thêm chuẩn bị năm mới_), giúp bước rà soát kho tháng −1 có đủ 5 thuê bao dư ghế > 10 %; riêng **ChatGPT** đủ 5 ghế sớm hơn một tháng từ `01/11/2026` (`D02-8`), nên việc rà kho quá hạn tháng `11/2026` khớp đúng **40 %** ghế trống trên màn rà kho tháng `11/2026`.
+- **Vì sao Claude không có dữ liệu cũ (`D30-18`):** Claude bắt đầu từ ngày 1 của tháng nạp (`SEED_MONTH`) vì trước ngày nạp chưa có ai giữ ghế Claude. Gói Canva năm giữ nguyên như chặng 1.
+
+## Đóng kỳ rà soát quý 3/2026 (`SPEC A15`, `VD-7H12`)
+
+Kịch bản diễn trực tiếp trên dữ liệu sau khi nạp bản có lịch sử (số chuẩn ở mốc `08/01/2027`):
+
+1. **Finance** (`NV-FIN1`, `phuc.trinh@`) mở màn hình _Rà soát ngân sách_ → chọn **Đóng kỳ** cho **Quý 3/2026** (`year: 2026`, `month: 9`). Kỳ mở ở trạng thái `AWAITING_EXPLANATIONS`.
+2. **Kiểm tra bảng 5 dòng Cost Center** ngay sau khi đóng kỳ:
+   - **`CC-ENG` (Phòng Kỹ thuật):** đèn **`YELLOW`**, thực chi lũy kế T1–T9 = **`18.532.355` đ**, chi sau tháng đóng (`spentAfterMonth`, T10–T12) = **`6.471.000` đ**, trạng thái giải trình = **`PENDING`**.
+   - **Bốn phòng còn lại (`CC-DES`, `CC-FIN`, `CC-HCN`, `CC-ITO`):** đèn **`GREEN`**, trạng thái giải trình = **`NOT_REQUIRED`**.
+3. **Trưởng phòng Kỹ thuật** (`NV-ENGH`, `cuong.le@`) mở kỳ Quý 3/2026 → gửi giải trình cho `CC-ENG` (chọn `ONGOING`, nhập nguyên nhân/hành động và nhu cầu phát sinh đến cuối năm = `0` đ cùng ghi chú để không phải đính kèm BM-10). Trạng thái giải trình đổi từ `PENDING` sang **`EXPLAINED`**.
+4. **Finance** (`NV-FIN1`, `phuc.trinh@`) bấm **Ký xác nhận kỳ** → yêu cầu mã OTP qua email, nhập mã và tích chấp nhận cam kết → kỳ chuyển sang **`SIGNED`**.

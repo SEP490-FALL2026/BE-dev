@@ -84,6 +84,7 @@ describe('a run of ops:seed', () => {
         args: args('apply'),
         secrets,
         accounts: accounts(),
+        history: false,
         allowlistSeed: { publishAsOf } as unknown as LocalDemoAllowlistApi,
         collectorSeed: { backdateCollectionStart, setLastAccepted } as unknown as LocalDemoCollectorApi,
         fetch: api({
@@ -106,6 +107,7 @@ describe('a run of ops:seed', () => {
       args: args('apply'),
       secrets,
       accounts: accounts({ release: brokenLock }),
+      history: false,
       fetch: api({ ...signedIn, 'GET /me': () => json(200, { success: true, data: { appUserId: 'someone-else' } }) }),
     });
 
@@ -122,6 +124,7 @@ describe('a run of ops:seed', () => {
       args: args('apply'),
       secrets,
       accounts: accounts({ release: brokenLock }),
+      history: false,
       fetch: api({
         ...signedIn,
         'GET /me': () => json(200, { success: true, data: { appUserId: 'sa-1' } }),
@@ -138,6 +141,7 @@ describe('a run of ops:seed', () => {
       args: args('plan'),
       secrets,
       accounts: accounts(),
+      history: false,
       fetch: api({ 'POST /auth/login': () => Promise.reject(new TypeError('fetch failed', { cause: refused })) }),
     });
 
@@ -153,6 +157,7 @@ describe('a run of ops:seed', () => {
       args: args('plan'),
       secrets,
       accounts: accounts({ inspect: () => Promise.reject(new Error('Query read timeout')) }),
+      history: false,
       clock,
     }).catch((error: unknown) => error);
 
@@ -167,6 +172,7 @@ describe('a run of ops:seed', () => {
       args: args('apply'),
       secrets: { ...secrets, superAdminPassword: 'short' },
       accounts: { holdApplyLock: lock, seedState: state } as unknown as DemoAccountsApi,
+      history: false,
     });
     expect(outcome).toEqual({ refused: 'SECRETS TOO_SHORT' });
     expect(lock).not.toHaveBeenCalled();
@@ -190,7 +196,9 @@ describe('a run of ops:seed', () => {
         return Promise.resolve('EMPTY');
       },
     };
-    expect(await runSeed({ args: args('apply'), secrets, accounts: port as unknown as DemoAccountsApi })).toEqual({
+    expect(
+      await runSeed({ args: args('apply'), secrets, accounts: port as unknown as DemoAccountsApi, history: false }),
+    ).toEqual({
       refused: 'EMPTY: use --allow-bootstrap or ops:bootstrap.',
     });
     expect(order).toEqual(['lock', 'state', 'release']);
@@ -212,6 +220,7 @@ describe('a run of ops:seed', () => {
           args: bootstrapArgs,
           secrets,
           accounts: empty(() => Promise.resolve(facts)),
+          history: false,
           fetch: api({ 'GET /health/ready': ready }),
           bootstrap,
         });
@@ -226,6 +235,7 @@ describe('a run of ops:seed', () => {
         args: bootstrapArgs,
         secrets,
         accounts: empty(() => Promise.resolve({ ...facts, organizationName: 'Another' })),
+        history: false,
         fetch: api({ 'GET /health/ready': () => json(200, {}) }),
         bootstrap,
       });

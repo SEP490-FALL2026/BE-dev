@@ -125,6 +125,7 @@ async function seedInto(database: DisposableDatabase): Promise<void> {
         allowBootstrap: false,
         secretsStdin: true,
       },
+      history: false,
       secrets: { superAdminPassword: SEED_PASSWORD, demoAccountPassword: FLOW_DEMO_PASSWORD },
       accounts: demo.get(DemoAccountsApi),
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
