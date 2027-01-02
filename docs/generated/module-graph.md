@@ -131,7 +131,7 @@ flowchart BT
   optimization -->|28| organization
   optimization -->|10| personnel
   optimization -->|9| policies
-  optimization -->|16| usage
+  optimization -->|17| usage
   organization -->|18| audit
   organization -->|13| notifications
   personnel -->|24| audit
