@@ -784,5 +784,7 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D02-6 | (02/01/2027) Ký tự ẩn trộn hai kiểu vẫn qua được bộ lọc | **Chặn nốt**, SPEC 7D mục C7 |
 | D02-7 | (02/01/2027, dữ liệu demo) Hợp đồng hiệu lực sau ngày thuê bao bắt đầu và có hóa đơn | **Kéo ngày hợp đồng theo thuê bao** |
 | D02-8 | (02/01/2027, dữ liệu demo) Việc rà kho quá hạn ghi ChatGPT 11/2026 trống 40 % còn màn rà kho ghi 0 % | **Riêng ChatGPT đủ ghế từ tháng −2**; sửa `D30-16` cho riêng thuê bao này, tiền ghế trống năm 2026 thành 16.249.763 đ |
+| D02-9 | (02/01/2027, chiều) Luật câu _đã bị thu hồi_ bản 0.9b vẫn làm sai câu `dev` đang đúng | **Neon sửa theo luật mới**, SPEC 7D 0.10: kết quả cũ là mặc định, chỉ câu nói rõ _của em_, _của phòng em_ mới đổi |
+| D02-10 | (02/01/2027, chiều, dữ liệu demo) Lượt nạp đứt giữa chừng rồi `--continue` ngày khác ghi sai số ghế trên hóa đơn cũ | **Ghi vào hướng dẫn**: xóa và nạp lại, không `--continue` |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
