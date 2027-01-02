@@ -1,3 +1,5 @@
+import { roundHalfAway } from '../../../core/seat-month-cost';
+import { dayOffset } from '../demo-dates';
 import { emptyIds, type DemoRunContext } from '../demo-run.types';
 import { SHARED_DEMO_V5 as F } from '../fixture/shared-demo-v5';
 import { withHistory } from '../fixture/shared-demo-v5/history';
@@ -13,6 +15,12 @@ import {
 } from './budget-targets';
 import { idleCostOf, poolReserveFor } from './pool-reserve.policy';
 import { departmentSpendOf, seatHistoryOf, seatsInMonth } from './seat-history.policy';
+import {
+  grantedOnOf,
+  subscriptionMonthlyPriceOf,
+  subscriptionPrimaryPlan,
+  subscriptionStartDate,
+} from './subscription-facts.policy';
 
 const daysOf = (year: number): string[] => {
   const count = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 366 : 365;
@@ -135,7 +143,58 @@ describe('seat-history.policy & withHistory (A3, Task 7)', () => {
     expect(baseFor(H, 'ITO', '2026-12-26')!.base).toBe(70_000_000);
   });
 
-  it('VD-7H13 (unit): ChatGPT reaches 5 seats from month -2 (40% idle in 2026-11) for every January 2027 seed date while m365 stays on month -1', () => {
+  it('VD-7H13 (unit): ChatGPT has 3 holders, 40% idle, and ranks 4th by month -1 idle cost on every January 2027 seed date', () => {
+    const monthSummary = (today: string, subKey: string, month: string) => {
+      const ctx = { fixture: H, today };
+      const sub = H.subscriptions.find((candidate) => candidate.key === subKey)!;
+      const year = Number(month.slice(0, 4));
+      const monthNum = Number(month.slice(5, 7));
+      const days = new Date(Date.UTC(year, monthNum, 0)).getUTCDate();
+      const winStart = `${month}-01`;
+      const winEnd = `${month}-${String(days).padStart(2, '0')}`;
+      const start = subscriptionStartDate(ctx, sub);
+      if (start > winEnd) return null;
+      const activeFrom = start > winStart ? start : winStart;
+      const activeDays = days - Number(activeFrom.slice(8, 10)) + 1;
+      const seats = H.seats.filter((seat) => seat.subscription === sub.key);
+      let holders = 0;
+      let heldDays = 0n;
+      for (const seat of seats) {
+        const granted = grantedOnOf(ctx, seat);
+        const from = granted > activeFrom ? granted : activeFrom;
+        if (from > winEnd) continue;
+        const end = seat.endInDays === undefined ? null : dayOffset(today, seat.endInDays);
+        if (end && end <= winStart) continue;
+        holders += 1;
+        const last = end && end <= winEnd ? Number(end.slice(8, 10)) - 1 : days;
+        const first = Number(from.slice(8, 10));
+        if (last >= first) heldDays += BigInt(last - first + 1);
+      }
+      const lines = sub.lines
+        ? sub.lines.map((line) => ({ planKey: line.plan, price: BigInt(line.monthlyUnitPrice.amount) }))
+        : [{ planKey: subscriptionPrimaryPlan(sub), price: BigInt(subscriptionMonthlyPriceOf(sub)) }];
+      let paidDays = 0n;
+      let idleDays = 0n;
+      let idleCost = 0n;
+      for (let i = 0; i < lines.length; i++) {
+        const qty = BigInt(seatsInMonth(ctx, sub.key, lines[i].planKey, month));
+        const linePaid = BigInt(activeDays) * qty;
+        const lineHeld = i === 0 ? heldDays : 0n;
+        const lineIdle = linePaid > lineHeld ? linePaid - lineHeld : 0n;
+        paidDays += linePaid;
+        idleDays += lineIdle;
+        idleCost += roundHalfAway(lineIdle * lines[i].price, BigInt(days));
+      }
+      return {
+        key: sub.key,
+        holders,
+        paidDays,
+        idleDays,
+        idleCost,
+        exceedsIdleRatio: idleDays * 10n > paidDays,
+      };
+    };
+
     for (let day = 1; day <= 31; day++) {
       const today = `2027-01-${String(day).padStart(2, '0')}`;
       const ctx = { fixture: H, today };
@@ -144,6 +203,25 @@ describe('seat-history.policy & withHistory (A3, Task 7)', () => {
       expect(chatgpt.steps.at(-1)).toEqual({ effectiveOn: '2026-11-01', delta: 2 });
       expect(seatsInMonth(ctx, 'm365', 'm365-business-standard', '2026-11')).toBe(9);
       expect(seatsInMonth(ctx, 'm365', 'm365-business-standard', '2026-12')).toBe(12);
+
+      for (const month of ['2026-11', '2026-12']) {
+        const gpt = monthSummary(today, 'chatgpt', month)!;
+        expect(gpt.holders).toBe(3);
+        expect(gpt.idleDays * 100n).toBe(gpt.paidDays * 40n);
+      }
+
+      const overDec = H.subscriptions
+        .filter((sub) => H.seats.some((seat) => seat.subscription === sub.key))
+        .map((sub) => monthSummary(today, sub.key, '2026-12'))
+        .filter((row): row is NonNullable<typeof row> => row !== null && row.exceedsIdleRatio);
+      const gptDec = overDec.find((row) => row.key === 'chatgpt');
+      expect(gptDec).toBeDefined();
+      const higher = overDec.filter((row) => row.idleCost > gptDec!.idleCost);
+      const tied = overDec.filter((row) => row.key !== 'chatgpt' && row.idleCost === gptDec!.idleCost);
+      const lower = overDec.filter((row) => row.idleCost < gptDec!.idleCost);
+      expect(higher).toHaveLength(3);
+      expect(tied).toHaveLength(0);
+      expect(lower.length).toBeGreaterThanOrEqual(1);
     }
   });
 });

@@ -174,4 +174,16 @@ describe('the stock tasks of the demo dataset (budget-lite C-T4)', () => {
     expect(outcome.detail).toContain('2026-03');
     expect(conflict.openStockIdleTask).not.toHaveBeenCalled();
   });
+
+  it('reports conflict on --dry-run (plan) when month -2 is not over 10%', async () => {
+    const priorZero = SUBJECTS.map((id) =>
+      id === 'd' ? row(id, { applicationName: 'ChatGPT', ratioPercent: '0.00', exceedsIdleRatio: false }) : row(id),
+    );
+    const planned = contextWith(SUBJECTS, [], 'plan', { priorReview: priorZero });
+    const outcome = await step.run(planned.ctx);
+    expect(outcome.status).toBe('conflict');
+    expect(outcome.detail).toContain('ChatGPT');
+    expect(outcome.detail).toContain('2026-03');
+    expect(planned.openStockIdleTask).not.toHaveBeenCalled();
+  });
 });

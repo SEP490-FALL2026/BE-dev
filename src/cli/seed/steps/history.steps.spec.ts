@@ -67,7 +67,7 @@ describe('history.steps pure helpers and step wiring (Task 9)', () => {
     expect(ghHist?.exchange).toMatchObject({ currency: 'USD', unitPriceAmount: '4.00', netOriginalAmount: '32.00' });
   });
 
-  it('VD-7H15: marks unread HIST- notifications even when all HIST- invoices are already present, and does nothing on the third run', async () => {
+  const historyNotificationsHarness = (options: { mode: 'plan' | 'apply'; includeNonHistInList?: boolean }) => {
     const today = '2027-01-08';
     const ids = emptyIds();
     const existingInvoices: Array<{
@@ -89,6 +89,15 @@ describe('history.steps pure helpers and step wiring (Task 9)', () => {
           servicePeriodMonth: month,
         });
       }
+    }
+    if (options.includeNonHistInList) {
+      existingInvoices.push({
+        id: 'inv-W8-INV-01',
+        state: 'CONFIRMED',
+        vendorInvoiceNumber: 'W8-INV-01',
+        subscriptionId: 'sub-m365',
+        servicePeriodMonth: '2026-12',
+      });
     }
     const histId = existingInvoices[0].id;
     const notifications = [
@@ -117,12 +126,18 @@ describe('history.steps pure helpers and step wiring (Task 9)', () => {
     const ctx = {
       fixture: H,
       today,
-      mode: 'apply',
+      mode: options.mode,
       ids,
       api: { call, signIn: jest.fn(() => Promise.resolve('tok')) },
       accounts: {},
       demoPassword: 'x',
     } as unknown as DemoRunContext;
+
+    return { ctx, notifications, readPosts };
+  };
+
+  it('VD-7H15: marks unread HIST- notifications even when all HIST- invoices are already present, and does nothing on the third run', async () => {
+    const { ctx, notifications, readPosts } = historyNotificationsHarness({ mode: 'apply' });
 
     const second = await HISTORY_INVOICES_STEP.run(ctx);
     expect(second.status).toBe('done');
@@ -134,6 +149,29 @@ describe('history.steps pure helpers and step wiring (Task 9)', () => {
     const third = await HISTORY_INVOICES_STEP.run(ctx);
     expect(third.status).toBe('present');
     expect(readPosts).toEqual([]);
+  });
+
+  it('does not mark any notification read on --dry-run (plan)', async () => {
+    const { ctx, notifications, readPosts } = historyNotificationsHarness({ mode: 'plan' });
+
+    const outcome = await HISTORY_INVOICES_STEP.run(ctx);
+    expect(outcome.status).toBe('present');
+    expect(readPosts).toEqual([]);
+    expect(notifications[0].read).toBe(false);
+    expect(notifications[1].read).toBe(false);
+  });
+
+  it('keeps non-HIST- invoice notifications unread even when that invoice is present in /purchase-invoices', async () => {
+    const { ctx, notifications, readPosts } = historyNotificationsHarness({
+      mode: 'apply',
+      includeNonHistInList: true,
+    });
+
+    const outcome = await HISTORY_INVOICES_STEP.run(ctx);
+    expect(outcome.status).toBe('done');
+    expect(readPosts).toEqual(['/notifications/n-hist-1/read']);
+    expect(notifications[0].read).toBe(true);
+    expect(notifications[1].read).toBe(false);
   });
 
   it('returns conflict when history.seats runs against a DB seeded without history (R2 / item 8)', async () => {
