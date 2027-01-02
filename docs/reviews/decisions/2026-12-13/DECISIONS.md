@@ -779,5 +779,10 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D02-1 | (02/01/2027, 7C N11, làm rõ `D01-19`) Bản nháp đã có giá ngoại tệ, điền chu kỳ trả lần đầu | **Giữ giá ngoại tệ**; sửa trước khi gộp gói của Bảo |
 | D02-2 | (02/01/2027) Lỗi có sẵn: sửa giá dòng của bản nháp rồi đưa vào dùng thì giá quay về giá cũ | **Bảo sửa luôn lượt này** (7C N18) |
 | D02-3 | (02/01/2027, làm rõ `D01-18`) Việc rà kho khi kỳ sau còn nháp | **Chỉ tính kỳ đã hiệu lực** (`ACTIVE`) |
+| D02-4 | (02/01/2027) Luật câu _đã bị thu hồi_ (7D S10) làm mất câu phủ nhận rõ và tính nhầm ghế người khác | **Neon sửa theo luật mới**, SPEC 7D 0.9, rồi mới gộp gói câu chữ AI |
+| D02-5 | (02/01/2027, 7C N14) _3 tháng một lần duy nhất_ bị coi là tần suất | **Chấp nhận** bỏ sót; kèm theo, luật chữ phân biệt dấu khi lý do có dấu |
+| D02-6 | (02/01/2027) Ký tự ẩn trộn hai kiểu vẫn qua được bộ lọc | **Chặn nốt**, SPEC 7D mục C7 |
+| D02-7 | (02/01/2027, dữ liệu demo) Hợp đồng hiệu lực sau ngày thuê bao bắt đầu và có hóa đơn | **Kéo ngày hợp đồng theo thuê bao** |
+| D02-8 | (02/01/2027, dữ liệu demo) Việc rà kho quá hạn ghi ChatGPT 11/2026 trống 40 % còn màn rà kho ghi 0 % | **Riêng ChatGPT đủ ghế từ tháng −2**; sửa `D30-16` cho riêng thuê bao này, tiền ghế trống năm 2026 thành 16.249.763 đ |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.
