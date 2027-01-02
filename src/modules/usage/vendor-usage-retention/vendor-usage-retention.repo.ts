@@ -25,15 +25,14 @@ function leaverIdentifiersCte(organizationId: string, leavers: readonly LeaverRe
     ),
     latest_mapping AS (
       SELECT DISTINCT ON (organization_id, application_id, identifier_type, normalized_identifier)
-             organization_id, application_id, identifier_type, normalized_identifier,
-             employee_id, (ended_at IS NOT NULL) AS is_ended
+             organization_id, application_id, identifier_type, normalized_identifier, employee_id
         FROM usage_identity_mappings
        WHERE organization_id = ${organizationId}::uuid
        ORDER BY organization_id, application_id, identifier_type, normalized_identifier,
                 (ended_at IS NULL) DESC, ended_at DESC NULLS FIRST, created_at DESC, id DESC
     ),
     leaver_identifiers AS (
-      SELECT m.application_id, m.identifier_type, m.normalized_identifier, m.is_ended, l.left_on
+      SELECT m.application_id, m.identifier_type, m.normalized_identifier, l.left_on
         FROM latest_mapping m
         JOIN leavers l ON l.employee_id = m.employee_id
     )`;
@@ -57,7 +56,7 @@ export class VendorUsageRetentionRepo {
          FOR UPDATE SKIP LOCKED)`);
   }
 
-  /** Deletes up to one batch of vendor activity days belonging to leavers (ended mappings stop at `leftOn`). */
+  /** Deletes up to one batch of vendor activity days belonging to leavers, capped at `leftOn` for both active and ended mappings (`D02-15`). */
   async deleteDaysOfLeavers(
     tx: DbTx,
     organizationId: string,
@@ -75,7 +74,7 @@ export class VendorUsageRetentionRepo {
            AND li.identifier_type = d.identifier_type
            AND li.normalized_identifier = d.normalized_identifier
          WHERE d.organization_id = ${organizationId}::uuid
-           AND (NOT li.is_ended OR d.activity_date <= li.left_on)
+           AND (CASE WHEN d.basis = 'ACTIVE_IN_WINDOW' THEN coalesce(d.window_from, d.activity_date) ELSE d.activity_date END) <= li.left_on
          ORDER BY d.activity_date, d.id
          LIMIT ${VENDOR_USAGE_RETENTION_BATCH}
          FOR UPDATE OF d SKIP LOCKED)`);
@@ -101,7 +100,7 @@ export class VendorUsageRetentionRepo {
          FOR UPDATE OF r SKIP LOCKED)`);
   }
 
-  /** Deletes up to one batch of raw import rows from closed imports belonging to leavers (ended mappings stop at `coverage_from <= leftOn`). */
+  /** Deletes up to one batch of raw import rows from closed imports belonging to leavers, capped at `coverage_from <= leftOn` (`D02-15`). */
   async deleteRowsOfLeavers(
     tx: DbTx,
     organizationId: string,
@@ -123,7 +122,7 @@ export class VendorUsageRetentionRepo {
            AND li.normalized_identifier = r.identifier_normalized
          WHERE i.organization_id = ${organizationId}::uuid
            AND ${closedImportCondition(now)}
-           AND (NOT li.is_ended OR i.coverage_from <= li.left_on)
+           AND i.coverage_from <= li.left_on
          ORDER BY r.import_id, r.line_number
          LIMIT ${VENDOR_USAGE_RETENTION_BATCH}
          FOR UPDATE OF r SKIP LOCKED)`);

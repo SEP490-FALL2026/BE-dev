@@ -8,6 +8,7 @@ import { ageDaysOf, isStale, vendorFreshnessOf } from '../public/evidence-freshn
 import type {
   ApplicationUsageEvidence,
   EmployeeEvidence,
+  EvidenceMatchMethod,
   EvidenceRequest,
   EvidenceSource,
   RowMeaning,
@@ -74,9 +75,12 @@ export class UsageEvidenceService {
     const sources = await this.repo.vendorSources(applicationId, asOf, tx);
     const days = await this.repo.vendorDays(applicationId, employeeIds, asOf, tx);
     const changes = await this.repo.mappingChanges(applicationId, employeeIds, tx);
+    const mappingMethods = await this.repo.activeMappingMethods(applicationId, employeeIds, tx);
     const unmatched = await this.repo.unmatched(applicationId, tx);
     const serving = await this.workspaces.ofApplication(applicationId, asOf, tx);
-    const evidence: EvidenceSource[] = sources.map((source) => this.vendor(source, days, employeeIds, changes, asOf));
+    const evidence: EvidenceSource[] = sources.map((source) =>
+      this.vendor(source, days, employeeIds, changes, mappingMethods, asOf),
+    );
     const collector = await this.collector(applicationId, employeeIds, asOf, tx);
     if (collector) evidence.push(collector);
 
@@ -103,6 +107,7 @@ export class UsageEvidenceService {
     days: readonly VendorDay[],
     employeeIds: readonly string[],
     changes: ReadonlyMap<string, BusinessDate>,
+    mappingMethods: ReadonlyMap<string, EvidenceMatchMethod>,
     asOf: BusinessDate,
   ): EvidenceSource {
     const mine = days.filter((day) => day.sourceId === source.id);
@@ -119,8 +124,10 @@ export class UsageEvidenceService {
       canConcludeAbsence: canConcludeAbsence('VENDOR', source),
       detectableGroups: detectableGroupsOf(source),
       employees: employeeIds
-        .map((employeeId) => this.employeeOfVendor(employeeId, mine, changes, source.rowMeaning))
-        .filter((employee) => employee.appeared || employee.mappingChangedOn !== null),
+        .map((employeeId) => this.employeeOfVendor(employeeId, mine, changes, mappingMethods, source.rowMeaning))
+        .filter(
+          (employee) => employee.appeared || employee.mappingChangedOn !== null || employee.weakestMethod !== null,
+        ),
     };
   }
 
@@ -128,9 +135,11 @@ export class UsageEvidenceService {
     employeeId: string,
     days: readonly VendorDay[],
     changes: ReadonlyMap<string, BusinessDate>,
+    mappingMethods: ReadonlyMap<string, EvidenceMatchMethod>,
     rowMeaning: RowMeaning,
   ): EmployeeEvidence {
     const own = days.filter((day) => day.employeeId === employeeId);
+    const mappedMethod = mappingMethods.get(employeeId);
     const authOnly = own
       .filter((day) => day.eventClass === 'AUTH_ONLY')
       .map((day) => day.date)
@@ -142,7 +151,7 @@ export class UsageEvidenceService {
       otherAccountDates: [],
       appeared: own.length > 0,
       lastAuthOnlyDate: rowMeaning !== 'MEMBER_LIST' && authOnly.length > 0 ? authOnly[authOnly.length - 1] : null,
-      weakestMethod: weakestMethod(own.map((day) => day.method)),
+      weakestMethod: weakestMethod([...own.map((day) => day.method), ...(mappedMethod ? [mappedMethod] : [])]),
       mappingChangedOn: changes.get(employeeId) ?? null,
     };
   }

@@ -37,6 +37,7 @@ export class UsageOverviewQueryService {
     if (periods.length === 0) return nothing;
     const people = await this.scope.peopleOf(actor, query, today);
     if (people.length === 0) return nothing;
+    const purged = query.employeeId !== undefined && (await this.scope.isPurgedLeaver(query.employeeId, today));
 
     const { rows, total } = await this.repo.page({
       range,
@@ -44,8 +45,9 @@ export class UsageOverviewQueryService {
       periods,
       grouping: query.groupBy,
       people,
-      holders: await this.ties.holdersAmong(people, range, query.applicationId),
+      holders: purged ? [] : await this.ties.holdersAmong(people, range, query.applicationId),
       entitled: await this.ties.entitledOf(people, range, query.applicationId),
+      purged,
       applicationId: query.applicationId,
       sourceKind: query.sourceKind,
       sourceId: query.sourceId,

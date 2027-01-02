@@ -7,7 +7,7 @@ import { usageCutoff } from '../public/usage-retention.policy';
 import { usageSourceTemplateJson } from '../vendor-source/vendor-source-template.json';
 import { rowMeaningOf } from '../vendor-source/vendor-source.policy';
 import type { UsageReportShape } from '../vendor-source/vendor-source.types';
-import { clipVendorWindows } from './usage-evidence.policy';
+import { clipVendorWindows, weakestMethod } from './usage-evidence.policy';
 
 export interface VendorSourceFacts {
   id: string;
@@ -180,6 +180,30 @@ export class UsageEvidenceRepo {
        GROUP BY employee_id`;
 
     return new Map(rows.map((row) => [row.employee_id, row.changed_on]));
+  }
+
+  /** Weakest active mapping method (`ended_at IS NULL`) per employee for `applicationId` (survives activity-day purge, `VD-N1t`). */
+  async activeMappingMethods(
+    applicationId: string,
+    employeeIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<Map<string, EvidenceMatchMethod>> {
+    if (employeeIds.length === 0) return new Map();
+    const rows = await (tx ?? this.prisma).$queryRaw<Array<{ employee_id: string; methods: EvidenceMatchMethod[] }>>`
+      SELECT employee_id, array_agg(DISTINCT method::text) AS methods
+        FROM usage_identity_mappings
+       WHERE application_id = ${applicationId}::uuid
+         AND employee_id = ANY(${[...employeeIds]}::uuid[])
+         AND ended_at IS NULL
+       GROUP BY employee_id`;
+
+    const out = new Map<string, EvidenceMatchMethod>();
+    for (const row of rows) {
+      const method = weakestMethod(row.methods);
+      if (method) out.set(row.employee_id, method);
+    }
+
+    return out;
   }
 
   /** The identifiers of the application nobody is tied to (open or dismissed), each with the last day it was active and who it may be. */

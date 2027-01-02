@@ -5,6 +5,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { DevicesApi } from '../../devices/public/devices.api';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { leaverCutoff } from '../public/usage-retention.policy';
 
 /** A person of the scope of an IT Admin, and the department they are read under. */
 export interface ScopedPerson {
@@ -82,6 +83,11 @@ export class UsageOverviewScopeService {
     today: BusinessDate,
   ): Promise<ScopedEmployee | null> {
     return this.employeeIn(employeeId, await this.scopeOf(actor), today);
+  }
+
+  /** True when `employeeId` is a terminated leaver whose retention window has expired on `today` (`N1`). */
+  isPurgedLeaver(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<boolean> {
+    return this.organizationReads.isLeaverBy(employeeId, leaverCutoff(today), tx);
   }
 
   /**

@@ -4,16 +4,23 @@ import { UsageRulesService } from '../../../src/modules/optimization/usage-rules
 import { VendorUsageRetentionService } from '../../../src/modules/usage/vendor-usage-retention/vendor-usage-retention.service';
 import { declareSubscription } from '../../support/builders/catalog.builder';
 import { pretendBusinessToday } from '../../support/pretend-today';
-import { AGGREGATE_SOURCE, UsageHarness } from '../../support/vendor-usage-harness';
+import { AGGREGATE_SOURCE, EVENT_SOURCE, UsageHarness } from '../../support/vendor-usage-harness';
 
 interface RecRow {
+  id: string;
   group: string;
+  state: string;
+  close_reason: string | null;
   tier: string | null;
   confidence: string | null;
   activity_status: string | null;
   inactive_days: number | null;
   last_active_date: string | null;
-  evidence: { potentialSaving?: { amountAtPointMinor?: string } | null };
+  activity_after_decision_on: string | null;
+  evidence: {
+    potentialSaving?: { amountAtPointMinor?: string } | null;
+    confidence?: { level?: string; reasons?: string[] };
+  };
 }
 
 describe('G3 / G4 after vendor usage retention purge (integration, real PostgreSQL; N1)', () => {
@@ -35,17 +42,34 @@ describe('G3 / G4 after vendor usage retention purge (integration, real PostgreS
     await h.stop();
   }, 120000);
 
+  let manualRunSeq = 0;
+  const runNowAt = (day: string) => {
+    manualRunSeq += 1;
+    const sec = String(manualRunSeq).padStart(2, '0');
+    return rules.runNow(new Date(`${day}T10:00:${sec}+07:00`));
+  };
+
   const recOf = async (employeeId: string, applicationId: string): Promise<RecRow> => {
     const { rows } = await h.ctx.sql.query<RecRow>(
-      `SELECT "group", tier, confidence, activity_status, inactive_days,
-              to_char(last_active_date, 'YYYY-MM-DD') AS last_active_date, evidence
+      `SELECT id, "group", state::text, close_reason::text, tier, confidence, activity_status, inactive_days,
+              to_char(last_active_date, 'YYYY-MM-DD') AS last_active_date,
+              to_char(activity_after_decision_on, 'YYYY-MM-DD') AS activity_after_decision_on, evidence
          FROM ghost_seat_recommendations
         WHERE employee_id = $1 AND application_id = $2
-        ORDER BY created_at DESC LIMIT 1`,
+        ORDER BY created_at DESC, id DESC LIMIT 1`,
       [employeeId, applicationId],
     );
     expect(rows).toHaveLength(1);
     return rows[0];
+  };
+
+  const closeRec = async (id: string, closedAt: string) => {
+    await h.ctx.sql.query(
+      `UPDATE ghost_seat_recommendations
+          SET state = 'CLOSED', close_reason = 'OUT_OF_SCOPE', closed_at = $2::timestamptz
+        WHERE id = $1`,
+      [id, closedAt],
+    );
   };
 
   async function addSecondWorkspace(planId: string, firstSubId: string, startDate: string) {
@@ -81,41 +105,39 @@ describe('G3 / G4 after vendor usage retention purge (integration, real PostgreS
     return { firstWorkspaceId, secondWorkspaceId: secondId, secondSubId };
   }
 
-  it('VD-N1f: recommendation with 75 inactive days (last activity inside 6 months) keeps identical group, days and saving after purge', async () => {
+  it('VD-N1f: same person with 75 inactive days (last activity inside 6 months) keeps identical group, days and saving before and after purge', async () => {
     pretendBusinessToday(h.ctx.app, '2026-09-01');
-    const appBefore = await h.usageApp();
-    await h.seatsOn(appBefore.subscriptionId!, [{ code: 'N1F-LAN1', grantedOn: '2026-01-10' }]);
-    const lan1 = await h.person('N1F-LAN1');
-    const src1 = await h.source(appBefore.applicationId, {
-      ...AGGREGATE_SOURCE,
+    const app = await h.usageApp();
+    await h.seatsOn(app.subscriptionId!, [{ code: 'N1F-LAN', grantedOn: '2026-01-10' }]);
+    const lan = await h.person('N1F-LAN');
+    const src = await h.source(app.applicationId, {
+      ...EVENT_SOURCE,
       evidenceDirection: 'POSITIVE_AND_NEGATIVE',
     });
-    // Last active 2026-06-17, report ends 2026-08-31 -> 75 covered inactive days.
-    await h.confirmed(src1.id, h.report(['email', 'last_active'], [['n1f-lan1@acme.vn', '2026-06-17']]), {
-      coverageFrom: '2026-01-15',
-      coverageTo: '2026-08-31',
-    });
-    await rules.run(new Date('2026-09-01T10:00:00+07:00'));
-    const before = await recOf(lan1, appBefore.applicationId);
+    // One day before 6-month cutoff (2026-02-10) so purge deletes >= 1 row; last active 2026-06-17 -> 75 inactive days.
+    await h.confirmed(
+      src.id,
+      h.report(
+        ['email', 'day', 'event'],
+        [
+          ['n1f-lan@acme.vn', '2026-02-10', 'open'],
+          ['n1f-lan@acme.vn', '2026-06-17', 'open'],
+        ],
+      ),
+      { coverageFrom: '2026-01-15', coverageTo: '2026-08-31' },
+    );
+    await rules.runNow(new Date('2026-09-01T10:00:00+07:00'));
+    const before = await recOf(lan, app.applicationId);
     expect(before).toMatchObject({ group: 'G4', inactive_days: 75, tier: 'REVIEW', last_active_date: '2026-06-17' });
 
-    const appAfter = await h.usageApp();
-    await h.seatsOn(appAfter.subscriptionId!, [{ code: 'N1F-LAN2', grantedOn: '2026-01-10' }]);
-    const lan2 = await h.person('N1F-LAN2');
-    const src2 = await h.source(appAfter.applicationId, {
-      ...AGGREGATE_SOURCE,
-      evidenceDirection: 'POSITIVE_AND_NEGATIVE',
-    });
-    pretendBusinessToday(h.ctx.app, '2026-09-08');
-    await h.confirmed(src2.id, h.report(['email', 'last_active'], [['n1f-lan2@acme.vn', '2026-06-24']]), {
-      coverageFrom: '2026-01-22',
-      coverageTo: '2026-09-07',
-    });
-    await retention.purge(new Date('2026-09-08T10:00:00+07:00'));
+    await closeRec(before.id, '2026-09-01T10:15:00+07:00');
+    const purged = await retention.purge(new Date('2026-09-01T10:30:00+07:00'));
+    expect(purged.activityDays).toBeGreaterThanOrEqual(1);
 
-    await rules.run(new Date('2026-09-08T10:00:00+07:00'));
-    const after = await recOf(lan2, appAfter.applicationId);
+    await rules.runNow(new Date('2026-09-01T11:00:00+07:00'));
+    const after = await recOf(lan, app.applicationId);
 
+    expect(after.id).not.toBe(before.id);
     expect(after.group).toBe(before.group);
     expect(after.inactive_days).toBe(before.inactive_days);
     expect(after.tier).toBe(before.tier);
@@ -124,16 +146,88 @@ describe('G3 / G4 after vendor usage retention purge (integration, real PostgreS
     );
   });
 
-  it('VD-N1i: seat held since 01/2026 with last activity 10/02 stays G4 with same tier, saving, confidence and null lastActiveDate after 01/09 purge', async () => {
+  it('VD-N1s: G4 with null lastActiveDate created 01/09 ignores old 15/01 activity (OPEN & RECLAIM_DECIDED) and negates on 05/09', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-09-01');
+    const app = await h.usageApp();
+    await h.seatsOn(app.subscriptionId!, [
+      { code: 'N1S-LAN', grantedOn: '2026-01-10' },
+      { code: 'N1S-MINH', grantedOn: '2026-01-10' },
+    ]);
+    const lan = await h.person('N1S-LAN');
+    const minh = await h.person('N1S-MINH');
+    const src = await h.source(app.applicationId, {
+      ...EVENT_SOURCE,
+      evidenceDirection: 'POSITIVE_AND_NEGATIVE',
+    });
+    await h.confirmed(
+      src.id,
+      h.report(
+        ['email', 'day', 'event'],
+        [
+          ['n1s-lan@acme.vn', '2026-02-10', 'open'],
+          ['n1s-minh@acme.vn', '2026-02-10', 'open'],
+        ],
+      ),
+      { coverageFrom: '2026-01-10', coverageTo: '2026-08-31' },
+    );
+    await retention.purge(new Date('2026-09-01T09:00:00+07:00'));
+    await runNowAt('2026-09-01');
+
+    const lanRec = await recOf(lan, app.applicationId);
+    const minhRec = await recOf(minh, app.applicationId);
+    expect(lanRec).toMatchObject({ group: 'G4', state: 'OPEN', last_active_date: null });
+    expect(minhRec).toMatchObject({ group: 'G4', state: 'OPEN', last_active_date: null });
+
+    await h.ctx.sql.query(
+      `UPDATE ghost_seat_recommendations SET created_at = '2026-09-01T10:00:00+07:00' WHERE id = ANY($1::uuid[])`,
+      [[lanRec.id, minhRec.id]],
+    );
+    await h.ctx.sql.query(`UPDATE ghost_seat_recommendations SET state = 'RECLAIM_DECIDED' WHERE id = $1`, [
+      minhRec.id,
+    ]);
+
+    // Case 1: old activity on 2026-01-15 (< 2026-03-01 cutoff) must neither negate OPEN nor flag RECLAIM_DECIDED.
+    pretendBusinessToday(h.ctx.app, '2026-09-06');
+    await h.confirmed(
+      src.id,
+      h.report(
+        ['email', 'day', 'event'],
+        [
+          ['n1s-lan@acme.vn', '2026-01-15', 'open'],
+          ['n1s-minh@acme.vn', '2026-01-15', 'open'],
+        ],
+      ),
+      { coverageFrom: '2026-01-01', coverageTo: '2026-01-31' },
+    );
+    expect(await recOf(lan, app.applicationId)).toMatchObject({ id: lanRec.id, state: 'OPEN', close_reason: null });
+    expect(await recOf(minh, app.applicationId)).toMatchObject({
+      id: minhRec.id,
+      state: 'RECLAIM_DECIDED',
+      activity_after_decision_on: null,
+    });
+
+    // Case 2: activity on 2026-09-05 (>= cutoff) negates OPEN.
+    await h.confirmed(src.id, h.report(['email', 'day', 'event'], [['n1s-lan@acme.vn', '2026-09-05', 'open']]), {
+      coverageFrom: '2026-09-01',
+      coverageTo: '2026-09-06',
+    });
+    expect(await recOf(lan, app.applicationId)).toMatchObject({
+      id: lanRec.id,
+      state: 'CLOSED',
+      close_reason: 'NEGATED',
+    });
+  });
+
+  it('VD-N1i: same person held since 01/2026 with last activity 10/02 stays G4 with same tier, saving, confidence and null lastActiveDate after purge', async () => {
     pretendBusinessToday(h.ctx.app, '2026-09-15');
-    const appBefore = await h.usageApp();
-    await h.seatsOn(appBefore.subscriptionId!, [{ code: 'N1I-LAN1', grantedOn: '2026-01-10' }]);
-    const lan1 = await h.person('N1I-LAN1');
-    const src1 = await h.source(appBefore.applicationId, {
+    const app = await h.usageApp();
+    await h.seatsOn(app.subscriptionId!, [{ code: 'N1I-LAN', grantedOn: '2026-01-10' }]);
+    const lan = await h.person('N1I-LAN');
+    const src = await h.source(app.applicationId, {
       ...AGGREGATE_SOURCE,
       evidenceDirection: 'POSITIVE_AND_NEGATIVE',
     });
-    await h.confirmed(src1.id, h.report(['email', 'last_active'], [['n1i-lan1@acme.vn', '2026-02-10']]), {
+    await h.confirmed(src.id, h.report(['email', 'last_active'], [['n1i-lan@acme.vn', '2026-02-10']]), {
       coverageFrom: '2026-01-10',
       coverageTo: '2026-09-14',
     });
@@ -141,40 +235,22 @@ describe('G3 / G4 after vendor usage retention purge (integration, real PostgreS
     await h.ctx.sql.query(
       `INSERT INTO usage_identity_mappings (organization_id, application_id, identifier_type, normalized_identifier, raw_identifier,
          employee_id, method, confidence, created_at, ended_at, ended_by_app_user_id, end_reason)
-       VALUES ($1, $2, 'EMAIL', 'old-n1i-1@acme.vn', 'old-n1i-1@acme.vn', $3, 'EXACT_EMAIL', 'HIGH',
+       VALUES ($1, $2, 'EMAIL', 'old-n1i@acme.vn', 'old-n1i@acme.vn', $3, 'EXACT_EMAIL', 'HIGH',
          '2026-01-15T00:00:00Z', '2026-02-05T00:00:00Z', $4, 'old alias')`,
-      [h.seed.organizationId, appBefore.applicationId, lan1, h.it1.appUserId],
+      [h.seed.organizationId, app.applicationId, lan, h.it1.appUserId],
     );
-    await rules.run(new Date('2026-09-15T10:00:00+07:00'));
-    const before = await recOf(lan1, appBefore.applicationId);
+    await rules.runNow(new Date('2026-09-15T10:00:00+07:00'));
+    const before = await recOf(lan, app.applicationId);
     expect(before).toMatchObject({ group: 'G4', activity_status: 'INACTIVE', last_active_date: '2026-02-10' });
 
-    pretendBusinessToday(h.ctx.app, '2026-09-22');
-    const appAfter = await h.usageApp();
-    await h.seatsOn(appAfter.subscriptionId!, [{ code: 'N1I-LAN2', grantedOn: '2026-01-10' }]);
-    const lan2 = await h.person('N1I-LAN2');
-    const src2 = await h.source(appAfter.applicationId, {
-      ...AGGREGATE_SOURCE,
-      evidenceDirection: 'POSITIVE_AND_NEGATIVE',
-    });
-    await h.confirmed(src2.id, h.report(['email', 'last_active'], [['n1i-lan2@acme.vn', '2026-02-10']]), {
-      coverageFrom: '2026-01-10',
-      coverageTo: '2026-09-21',
-    });
-    await h.ctx.sql.query(
-      `INSERT INTO usage_identity_mappings (organization_id, application_id, identifier_type, normalized_identifier, raw_identifier,
-         employee_id, method, confidence, created_at, ended_at, ended_by_app_user_id, end_reason)
-       VALUES ($1, $2, 'EMAIL', 'old-n1i-2@acme.vn', 'old-n1i-2@acme.vn', $3, 'EXACT_EMAIL', 'HIGH',
-         '2026-01-15T00:00:00Z', '2026-02-05T00:00:00Z', $4, 'old alias')`,
-      [h.seed.organizationId, appAfter.applicationId, lan2, h.it1.appUserId],
-    );
-
-    const purged = await retention.purge(new Date('2026-09-22T10:00:00+07:00'));
+    await closeRec(before.id, '2026-09-15T10:15:00+07:00');
+    const purged = await retention.purge(new Date('2026-09-15T10:30:00+07:00'));
     expect(purged.activityDays).toBeGreaterThanOrEqual(1);
 
-    await rules.run(new Date('2026-09-22T10:00:00+07:00'));
-    const after = await recOf(lan2, appAfter.applicationId);
+    await rules.runNow(new Date('2026-09-15T11:00:00+07:00'));
+    const after = await recOf(lan, app.applicationId);
 
+    expect(after.id).not.toBe(before.id);
     expect(after.group).toBe('G4');
     expect(after.activity_status).toBe('INACTIVE');
     expect(after.tier).toBe(before.tier);
@@ -186,6 +262,131 @@ describe('G3 / G4 after vendor usage retention purge (integration, real PostgreS
     expect(JSON.stringify(after.evidence)).not.toMatch(/chưa từng dùng|NEVER_ACTIVE/i);
   });
 
+  it('VD-N1t: same person matched via ALIAS_RULE keeps MEDIUM confidence before and after purge', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-09-15');
+    const app = await h.usageApp();
+    await h.seatsOn(app.subscriptionId!, [{ code: 'N1T-LAN', grantedOn: '2026-01-10' }]);
+    const lan = await h.person('N1T-LAN');
+    await h.ctx.sql.query(
+      `INSERT INTO usage_identity_mappings (organization_id, application_id, identifier_type, normalized_identifier, raw_identifier,
+         employee_id, method, confidence)
+       VALUES ($1, $2, 'EMAIL', 'n1t.alias@acme.vn', 'n1t.alias@acme.vn', $3, 'ALIAS_RULE', 'MEDIUM')`,
+      [h.seed.organizationId, app.applicationId, lan],
+    );
+    const src = await h.source(app.applicationId, {
+      ...AGGREGATE_SOURCE,
+      evidenceDirection: 'POSITIVE_AND_NEGATIVE',
+    });
+    await h.confirmed(src.id, h.report(['email', 'last_active'], [['n1t.alias@acme.vn', '2026-02-10']]), {
+      coverageFrom: '2026-01-10',
+      coverageTo: '2026-09-14',
+    });
+
+    await runNowAt('2026-09-15');
+    const before = await recOf(lan, app.applicationId);
+    expect(before).toMatchObject({ group: 'G4', confidence: 'MEDIUM', last_active_date: '2026-02-10' });
+
+    await closeRec(before.id, '2026-09-15T10:15:00+07:00');
+    const purged = await retention.purge(new Date('2026-09-15T10:30:00+07:00'));
+    expect(purged.activityDays).toBeGreaterThanOrEqual(1);
+
+    await runNowAt('2026-09-15');
+    const after = await recOf(lan, app.applicationId);
+    expect(after.id).not.toBe(before.id);
+    expect(after).toMatchObject({ group: 'G4', confidence: 'MEDIUM', last_active_date: null });
+  });
+
+  it('VD-N1u: pre-cutoff legacy report without workspace alongside workspace report keeps HIGH confidence without <80% coverage penalty', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-09-15');
+    const app = await h.usageApp();
+    await h.seatsOn(app.subscriptionId!, [
+      { code: 'N1U-LAN', grantedOn: '2025-01-10' },
+      { code: 'N1U-OTHER', grantedOn: '2025-01-10' },
+    ]);
+    const lan = await h.person('N1U-LAN');
+    const wsId = (
+      await h.ctx.sql.query<{ workspace_id: string }>(`SELECT workspace_id FROM subscriptions WHERE id = $1`, [
+        app.subscriptionId,
+      ])
+    ).rows[0].workspace_id;
+    const src = await h.source(app.applicationId, {
+      ...AGGREGATE_SOURCE,
+      evidenceDirection: 'POSITIVE_AND_NEGATIVE',
+    });
+
+    const { import: legacyImport } = await h.confirmed(
+      src.id,
+      h.report(['email', 'last_active'], [['n1u-other@acme.vn', '2026-02-20']]),
+      { coverageFrom: '2025-11-01', coverageTo: '2026-02-28' },
+    );
+    await h.ctx.sql.query(`UPDATE usage_imports SET workspace_id = NULL WHERE id = $1`, [legacyImport.id]);
+
+    const pWs = await h.previewReport(
+      src.id,
+      h.report(['email', 'last_active'], [['n1u-other@acme.vn', '2026-09-10']]),
+      { coverageFrom: '2026-03-01', coverageTo: '2026-09-14', workspaceId: wsId },
+    );
+    await h.confirmReport(pWs.id, pWs.previewVersion, { notice: 'SYSTEM_SENT' }).expect(200);
+
+    await runNowAt('2026-09-15');
+    const rec = await recOf(lan, app.applicationId);
+
+    expect(rec.confidence).toBe('HIGH');
+    expect(rec.evidence.confidence?.reasons ?? []).not.toContain('The sources cover less than 80% of the days judged.');
+  });
+
+  it('VD-N1v: stale old source covering before cutoff keeps seat G4 REVIEW (never NEVER_ACTIVE) after switching to a new source and purging', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-09-15');
+    const app = await h.usageApp();
+    await h.seatsOn(app.subscriptionId!, [
+      { code: 'N1V-LAN', grantedOn: '2026-01-10' },
+      { code: 'N1V-OTHER', grantedOn: '2026-01-10' },
+    ]);
+    const lan = await h.person('N1V-LAN');
+    const oldSrc = await h.source(app.applicationId, {
+      ...AGGREGATE_SOURCE,
+      name: 'Old source N1v',
+      evidenceDirection: 'POSITIVE_AND_NEGATIVE',
+    });
+    const newSrc = await h.source(app.applicationId, {
+      ...AGGREGATE_SOURCE,
+      name: 'New source N1v',
+      evidenceDirection: 'POSITIVE_AND_NEGATIVE',
+    });
+    await h.confirmed(oldSrc.id, h.report(['email', 'last_active'], [['n1v-lan@acme.vn', '2026-02-10']]), {
+      coverageFrom: '2026-01-01',
+      coverageTo: '2026-02-28',
+    });
+    await h.confirmed(newSrc.id, h.report(['email', 'last_active'], [['n1v-other@acme.vn', '2026-09-10']]), {
+      coverageFrom: '2026-07-10',
+      coverageTo: '2026-09-14',
+    });
+
+    await runNowAt('2026-09-15');
+    const before = await recOf(lan, app.applicationId);
+    expect(before).toMatchObject({ group: 'G4', tier: 'REVIEW', last_active_date: '2026-02-10' });
+
+    await closeRec(before.id, '2026-09-15T11:00:00+07:00');
+    pretendBusinessToday(h.ctx.app, '2026-09-22');
+    await h.confirmed(newSrc.id, h.report(['email', 'last_active'], [['n1v-other@acme.vn', '2026-09-20']]), {
+      coverageFrom: '2026-07-10',
+      coverageTo: '2026-09-21',
+    });
+    const purged = await retention.purge(new Date('2026-09-22T10:00:00+07:00'));
+    expect(purged.activityDays).toBeGreaterThanOrEqual(1);
+
+    await runNowAt('2026-09-22');
+    const after = await recOf(lan, app.applicationId);
+
+    expect(after.id).not.toBe(before.id);
+    expect(after).toMatchObject({
+      group: 'G4',
+      tier: 'REVIEW',
+      activity_status: 'INACTIVE',
+      last_active_date: null,
+    });
+    expect(JSON.stringify(after.evidence)).not.toMatch(/chưa từng dùng|NEVER_ACTIVE/i);
+  });
   it('VD-N1n: sends USAGE_SOURCE_STALE for a source whose last report is 8 months old and for a stale workspace alongside a fresh workspace', async () => {
     const today = '2026-09-29';
     pretendBusinessToday(h.ctx.app, today);

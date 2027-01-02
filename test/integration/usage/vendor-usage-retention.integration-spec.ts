@@ -420,4 +420,198 @@ describe('vendor usage retention & coverage cutoff (integration, real PostgreSQL
     expect(await countImportRows(sepImport.id)).toBe(0);
     expect(await countImportRows(octImport.id)).toBe(1);
   });
+
+  it('VD-N1r: usage-overview filtered by purged leaver returns NO_DATA while active colleague in same department returns HAS_DATA 31 days', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-10-30');
+    const { applicationId, subscriptionId } = await h.usageApp();
+    await h.seatsOn(subscriptionId!, [
+      { code: 'N1R-LAN', grantedOn: '2026-01-10' },
+      { code: 'N1R-MINH', grantedOn: '2026-01-10' },
+    ]);
+    const lanId = await h.person('N1R-LAN');
+    const minhId = await h.person('N1R-MINH');
+    const source = await h.source(applicationId, EVENT_SOURCE);
+    await h.confirmed(
+      source.id,
+      h.report(
+        ['email', 'day', 'event'],
+        [
+          ['n1r-lan@acme.vn', '2026-07-10', 'open'],
+          ['n1r-minh@acme.vn', '2026-07-12', 'open'],
+        ],
+      ),
+      { coverageFrom: '2026-07-01', coverageTo: '2026-07-31' },
+    );
+    await markLeft(lanId, '2026-09-30', true);
+    await retention.purge(new Date('2026-10-30T10:00:00+07:00'));
+
+    const queryFor = (employeeId: string) =>
+      request(h.server())
+        .get('/api/v1/usage-overview')
+        .query({
+          employeeId,
+          applicationId,
+          from: '2026-07-01',
+          to: '2026-07-31',
+          granularity: 'MONTH',
+          groupBy: 'APPLICATION',
+        })
+        .set(h.as(h.it1))
+        .expect(200);
+
+    type Point = { status: string; coveredDays: number; activeDays: number; updatedAt: string | null };
+    const lanItems = h.dataOf<{ items: Point[] }>(await queryFor(lanId)).items;
+    expect(lanItems).toHaveLength(1);
+    expect(lanItems[0]).toMatchObject({ status: 'NO_DATA', coveredDays: 0, activeDays: 0, updatedAt: null });
+
+    const minhItems = h.dataOf<{ items: Point[] }>(await queryFor(minhId)).items;
+    expect(minhItems).toHaveLength(1);
+    expect(minhItems[0]).toMatchObject({ status: 'HAS_DATA', coveredDays: 31, activeDays: 1 });
+  });
+
+  it('VD-N1w: leaver with active unended mapping purges only up to left_on (including window starting before left_on) and keeps October days and rows', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-10-30');
+    const { applicationId, subscriptionId } = await h.usageApp();
+    await h.seatsOn(subscriptionId!, [{ code: 'N1W-LAN', account: 'n1w-design@acme.vn', grantedOn: '2026-01-10' }]);
+    const lanId = await h.person('N1W-LAN');
+    const source = await h.source(applicationId, EVENT_SOURCE);
+    const { import: sepImport } = await h.confirmed(
+      source.id,
+      h.report(['email', 'day', 'event'], [['n1w-design@acme.vn', '2026-09-20', 'open']]),
+      { coverageFrom: '2026-09-01', coverageTo: '2026-09-30' },
+    );
+    const { import: octImport } = await h.confirmed(
+      source.id,
+      h.report(
+        ['email', 'day', 'event'],
+        [
+          ['n1w-design@acme.vn', '2026-10-12', 'open'],
+          ['n1w-design@acme.vn', '2026-10-15', 'open'],
+        ],
+      ),
+      { coverageFrom: '2026-10-01', coverageTo: '2026-10-25' },
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO usage_activity_days (id, organization_id, source_id, import_id, application_id, identifier_type,
+         normalized_identifier, activity_date, window_from, event_class, basis)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', 'n1w-design@acme.vn', '2026-10-05'::date, '2026-09-25'::date,
+         'PASSIVE'::"UsageEventClass", 'ACTIVE_IN_WINDOW'::"UsageActivityBasis")`,
+      [h.seed.organizationId, source.id, octImport.id, applicationId],
+    );
+    await markLeft(lanId, '2026-09-30', true);
+
+    await retention.purge(new Date('2026-10-30T10:00:00+07:00'));
+
+    const remaining = await h.ctx.sql.query<{ d: string }>(
+      `SELECT to_char(activity_date, 'YYYY-MM-DD') AS d FROM usage_activity_days
+        WHERE application_id = $1 AND normalized_identifier = 'n1w-design@acme.vn'
+        ORDER BY activity_date`,
+      [applicationId],
+    );
+    expect(remaining.rows).toEqual([{ d: '2026-10-12' }, { d: '2026-10-15' }]);
+    expect(await countImportRows(sepImport.id)).toBe(0);
+    expect(await countImportRows(octImport.id)).toBe(2);
+  });
+
+  it('VD-N1x (vendor batching): purges 5,001 expired activity days in two batches with two VENDOR_USAGE.PURGED audit rows', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-12-02');
+    await retention.purge(new Date('2026-12-02T09:00:00+07:00'));
+    const { applicationId } = await h.usageApp();
+    const source = await h.source(applicationId, EVENT_SOURCE);
+    const { import: imp } = await h.confirmed(
+      source.id,
+      h.report(['email', 'day', 'event'], [['n1x-seed@acme.vn', '2026-08-01', 'open']]),
+      { coverageFrom: '2026-08-01', coverageTo: '2026-08-31' },
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO usage_activity_days (id, organization_id, source_id, import_id, application_id, identifier_type,
+         normalized_identifier, activity_date, event_class, basis)
+       SELECT gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', 'n1x-' || g || '@acme.vn', '2026-01-10'::date,
+              'VALUE'::"UsageEventClass", 'ACTIVE_DATE'::"UsageActivityBasis"
+         FROM generate_series(1, 5001) AS g`,
+      [h.seed.organizationId, source.id, imp.id, applicationId],
+    );
+    const auditsBefore = (await audits()).rowCount ?? 0;
+
+    const res = await retention.purge(new Date('2026-12-02T10:00:00+07:00'));
+    expect(res).toEqual({ activityDays: 5001, importRows: 0 });
+    const newAudits = (await audits()).rows.slice(auditsBefore);
+    expect(newAudits).toHaveLength(2);
+    expect(newAudits.map((row) => row.after.activityDays)).toEqual([5000, 1]);
+  });
+
+  it('A12: enforces 6-month cutoff in detail sourceCoverage and purges CANCELLED, expired PREVIEW (>=1d), and superseded activity days', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-09-02');
+    const { applicationId, subscriptionId } = await h.usageApp();
+    await h.seatsOn(subscriptionId!, [{ code: 'A12-LAN', grantedOn: '2026-01-10' }]);
+    const lanId = await h.person('A12-LAN');
+    const source = await h.source(applicationId, EVENT_SOURCE);
+
+    // (a) sourceCoverage cutoff: report covers Feb..Mar; on 02/09 cutoff is 02/03 -> Feb NO_DATA, Mar PARTIAL 30 days.
+    await h.confirmed(source.id, h.report(['email', 'day', 'event'], [['a12-lan@acme.vn', '2026-03-10', 'open']]), {
+      coverageFrom: '2026-02-01',
+      coverageTo: '2026-03-31',
+    });
+    type Detail = { vendorSources: Array<{ status: string; coveredDays: number }> };
+    const febDetail = h.dataOf<Detail>(
+      await request(h.server())
+        .get(`/api/v1/employees/${lanId}/usage-software/${applicationId}`)
+        .query({ from: '2026-02-01', to: '2026-02-28' })
+        .set(h.as(h.it1))
+        .expect(200),
+    );
+    expect(febDetail.vendorSources[0]).toMatchObject({ status: 'NO_DATA', coveredDays: 0 });
+    const marDetail = h.dataOf<Detail>(
+      await request(h.server())
+        .get(`/api/v1/employees/${lanId}/usage-software/${applicationId}`)
+        .query({ from: '2026-03-01', to: '2026-03-31' })
+        .set(h.as(h.it1))
+        .expect(200),
+    );
+    expect(marDetail.vendorSources[0]).toMatchObject({ status: 'PARTIAL', coveredDays: 30 });
+
+    // (b) CANCELLED, expired PREVIEW (>=1d vs <1d), and superseded_by_import_id activity days.
+    const oldBytes = (email: string) => h.report(['email', 'day', 'event'], [[email, '2026-01-15', 'open']]);
+    const pCancelled = await h.previewReport(source.id, oldBytes('a12-c@acme.vn'), {
+      coverageFrom: '2026-01-01',
+      coverageTo: '2026-01-31',
+    });
+    await h.ctx.sql.query(
+      `UPDATE usage_imports SET status = 'CANCELLED', cancelled_at = '2026-09-01T10:00:00+07:00' WHERE id = $1`,
+      [pCancelled.id],
+    );
+    const pExpiredOld = await h.previewReport(source.id, oldBytes('a12-e1@acme.vn'), {
+      coverageFrom: '2026-01-01',
+      coverageTo: '2026-01-31',
+    });
+    await h.ctx.sql.query(`UPDATE usage_imports SET expires_at = '2026-09-01T09:00:00+07:00' WHERE id = $1`, [
+      pExpiredOld.id,
+    ]);
+    const pExpiredRecent = await h.previewReport(source.id, oldBytes('a12-e2@acme.vn'), {
+      coverageFrom: '2026-01-01',
+      coverageTo: '2026-01-31',
+    });
+    await h.ctx.sql.query(`UPDATE usage_imports SET expires_at = '2026-09-02T05:00:00+07:00' WHERE id = $1`, [
+      pExpiredRecent.id,
+    ]);
+    const { import: supOld } = await h.confirmed(source.id, oldBytes('a12-sup@acme.vn'), {
+      coverageFrom: '2026-01-01',
+      coverageTo: '2026-01-31',
+    });
+    const { import: supNew } = await h.confirmed(source.id, oldBytes('a12-sup@acme.vn'), {
+      coverageFrom: '2026-01-01',
+      coverageTo: '2026-01-31',
+    });
+    await h.ctx.sql.query(
+      `UPDATE usage_activity_days SET superseded_by_import_id = $2 WHERE import_id = $1 AND superseded_by_import_id IS NULL`,
+      [supOld.id, supNew.id],
+    );
+
+    await retention.purge(new Date('2026-09-02T10:00:00+07:00'));
+
+    expect(await countImportRows(pCancelled.id)).toBe(0);
+    expect(await countImportRows(pExpiredOld.id)).toBe(0);
+    expect(await countImportRows(pExpiredRecent.id)).toBe(1);
+    expect(await countDays(applicationId, 'a12-sup@acme.vn')).toBe(0);
+  });
 });

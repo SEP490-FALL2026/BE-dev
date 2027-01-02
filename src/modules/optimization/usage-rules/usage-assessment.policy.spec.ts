@@ -161,6 +161,51 @@ describe('what a day of activity does to a recommendation (US-10-04 AC-5, Q-92)'
       kind: 'NONE',
     });
   });
+
+  it('VD-N1s: G4 with null lastActiveDate ignores activity before nullLastActiveCutoff and reacts on/after it, while G3 still reacts to any day', () => {
+    expect(
+      reactionToActivity(
+        { group: 'G4', state: 'OPEN', lastActiveDate: null, nullLastActiveCutoff: '2026-03-01' },
+        ['2026-01-15'],
+        null,
+      ),
+    ).toEqual({ kind: 'NONE' });
+    expect(
+      reactionToActivity(
+        { group: 'G4', state: 'OPEN', lastActiveDate: null, nullLastActiveCutoff: '2026-03-01' },
+        ['2026-03-01'],
+        null,
+      ),
+    ).toEqual({ kind: 'NEGATE' });
+    expect(
+      reactionToActivity(
+        { group: 'G4', state: 'OPEN', lastActiveDate: null, nullLastActiveCutoff: '2026-03-01' },
+        ['2026-09-05'],
+        null,
+      ),
+    ).toEqual({ kind: 'NEGATE' });
+    expect(
+      reactionToActivity(
+        { group: 'G4', state: 'RECLAIM_DECIDED', lastActiveDate: null, nullLastActiveCutoff: '2026-03-01' },
+        ['2026-01-15'],
+        null,
+      ),
+    ).toEqual({ kind: 'NONE' });
+    expect(
+      reactionToActivity(
+        { group: 'G4', state: 'RECLAIM_DECIDED', lastActiveDate: null, nullLastActiveCutoff: '2026-03-01' },
+        ['2026-09-05'],
+        '2026-09-02',
+      ),
+    ).toEqual({ kind: 'FLAG', firstDay: '2026-09-05' });
+    expect(
+      reactionToActivity(
+        { group: 'G3', state: 'OPEN', lastActiveDate: null, nullLastActiveCutoff: '2026-03-01' },
+        ['2026-01-15'],
+        null,
+      ),
+    ).toEqual({ kind: 'NEGATE' });
+  });
 });
 
 describe('one calendar month after a day (R-J01)', () => {

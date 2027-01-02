@@ -255,14 +255,25 @@ export const daysOfChain = (activeDates: readonly BusinessDate[], usableOn: Busi
 
 /**
  * What a day of activity does to a recommendation nobody has decided on or whose reclaim was decided (`US-10-04` AC-5, `Q-92`): a day after the last day it
- * rests on (any day for a `G3`) denies it; a decided reclaim is kept and flagged with the first such day.
+ * rests on (any day for a `G3`, or on/after `nullLastActiveCutoff` for a `G4` whose old `lastActiveDate` was purged) denies it; a decided reclaim is kept
+ * and flagged with the first such day.
  */
 export function reactionToActivity(
-  record: { state: string; lastActiveDate: BusinessDate | null },
+  record: {
+    group?: string;
+    state: string;
+    lastActiveDate: BusinessDate | null;
+    nullLastActiveCutoff?: BusinessDate | null;
+  },
   activeDates: readonly BusinessDate[],
   decidedOn: BusinessDate | null,
 ): { kind: 'NONE' } | { kind: 'NEGATE' } | { kind: 'FLAG'; firstDay: BusinessDate } {
-  const later = activeDates.filter((day) => record.lastActiveDate === null || day > record.lastActiveDate);
+  const later = activeDates.filter((day) => {
+    if (record.lastActiveDate !== null) return day > record.lastActiveDate;
+    if (record.group === 'G4' && record.nullLastActiveCutoff) return day >= record.nullLastActiveCutoff;
+
+    return true;
+  });
   if (record.state === 'RECLAIM_DECIDED') {
     const afterDecision = later.filter((day) => decidedOn === null || day > decidedOn);
 

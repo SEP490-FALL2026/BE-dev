@@ -557,4 +557,123 @@ describe('personal data export (integration, real PostgreSQL, J1)', () => {
     ).rows;
     expect(auditRows[0]?.after).toMatchObject({ vendorUsage: 2 });
   });
+
+  it('VD-N17c & VD-N17d: clamps reassigned email to day after previous owner ended (org timezone) and omits ended unmapped apps', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-11-01');
+    const dept = await h.departmentWithHead('P-N17C');
+    const lan = await h.employeeIn(dept.department, 'NV-LAN-N17C');
+    const minh = await h.employeeIn(dept.department, 'NV-MINH-N17C');
+
+    const appOf = (name: string) =>
+      declareApplication(h.ctx, h.it1.accessToken, {
+        name,
+        kind: 'SAAS',
+        vendorName: h.unique('Vendor N17C'),
+        dataSensitivity: 'LOW',
+        communication: { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false },
+      });
+
+    const reusedAppName = h.unique('Design N17C');
+    const unmappedAppName = h.unique('Figma N17D');
+    const reusedAppId = await appOf(reusedAppName);
+    const unmappedAppId = await appOf(unmappedAppName);
+
+    const seedConfirmedImport = async (applicationId: string, coverageFrom: string, coverageTo: string) => {
+      const sourceId = randomUUID();
+      const importId = randomUUID();
+      await h.ctx.sql.query(
+        `INSERT INTO usage_sources (
+           id, organization_id, application_id, name, identifier_type, report_shape, template, time_zone,
+           activity_definition, definition_strictness, evidence_direction,
+           cap_member_list, cap_last_activity, cap_event_detail, created_by_app_user_id
+         )
+         VALUES (
+           $1, $2, $3, 'Vendor export', 'EMAIL', 'EVENT', '{}'::jsonb, 'Asia/Ho_Chi_Minh',
+           'Active edit', 'STRICT', 'POSITIVE_AND_NEGATIVE', true, true, true, $4
+         )`,
+        [sourceId, h.seed.organizationId, applicationId, h.it1.appUserId],
+      );
+      await h.ctx.sql.query(
+        `INSERT INTO usage_imports (
+           id, organization_id, source_id, format, status, coverage_from, coverage_to, coverage_basis,
+           content_hash, summary, result, confirm_key, notice_mode, notice_at, expires_at,
+           uploaded_by_app_user_id, confirmed_by_app_user_id, confirmed_at
+         )
+         VALUES (
+           $1, $2, $3, 'CSV', 'COMPLETED', $4::date, $5::date, 'DECLARED',
+           $6, '{}'::jsonb, '{}'::jsonb, $7, 'SYSTEM_SENT', now(), now() + interval '1 day', $8, $8, now()
+         )`,
+        [
+          importId,
+          h.seed.organizationId,
+          sourceId,
+          coverageFrom,
+          coverageTo,
+          randomUUID(),
+          randomUUID(),
+          h.it1.appUserId,
+        ],
+      );
+      return { sourceId, importId };
+    };
+
+    // VD-N17c: design@co ended for Lan on 2026-10-05 VN (2026-10-04T18:30:00Z tests org timezone vs UTC), then assigned to Minh.
+    const reused = await seedConfirmedImport(reusedAppId, '2026-09-01', '2026-10-31');
+    await h.ctx.sql.query(
+      `INSERT INTO usage_identity_mappings (
+         id, organization_id, application_id, identifier_type, normalized_identifier, raw_identifier,
+         employee_id, method, confidence, confirmed_by_app_user_id, ended_at, ended_by_app_user_id, end_reason
+       )
+       VALUES
+         (gen_random_uuid(), $1, $2, 'EMAIL', 'design-n17c@co.vn', 'design-n17c@co.vn', $3, 'MANUAL', 'HIGH', $5, '2026-10-05T01:30:00+07:00', $5, 'Reassigned'),
+         (gen_random_uuid(), $1, $2, 'EMAIL', 'design-n17c@co.vn', 'design-n17c@co.vn', $4, 'MANUAL', 'HIGH', $5, NULL, NULL, NULL)`,
+      [h.seed.organizationId, reusedAppId, lan.employeeId, minh.employeeId, h.it1.appUserId],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO usage_activity_days (
+         id, organization_id, source_id, import_id, application_id, identifier_type, normalized_identifier,
+         activity_date, window_from, event_class, basis
+       )
+       VALUES
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', 'design-n17c@co.vn', '2026-09-20'::date, NULL, 'VALUE', 'ACTIVE_DATE'),
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', 'design-n17c@co.vn', '2026-10-05'::date, NULL, 'VALUE', 'ACTIVE_DATE'),
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', 'design-n17c@co.vn', '2026-10-12'::date, NULL, 'VALUE', 'ACTIVE_DATE'),
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', 'design-n17c@co.vn', '2026-10-12'::date, '2026-10-01'::date, 'PASSIVE', 'ACTIVE_IN_WINDOW')`,
+      [h.seed.organizationId, reused.sourceId, reused.importId, reusedAppId],
+    );
+
+    // VD-N17d: Lan's Figma mapping was ended and not assigned to anyone else.
+    const unmapped = await seedConfirmedImport(unmappedAppId, '2026-10-01', '2026-10-31');
+    await h.ctx.sql.query(
+      `INSERT INTO usage_identity_mappings (
+         id, organization_id, application_id, identifier_type, normalized_identifier, raw_identifier,
+         employee_id, method, confidence, confirmed_by_app_user_id, ended_at, ended_by_app_user_id, end_reason
+       )
+       VALUES (gen_random_uuid(), $1, $2, 'EMAIL', 'lan-n17d@co.vn', 'lan-n17d@co.vn', $3, 'EXACT_EMAIL', 'HIGH', $4, '2026-10-05T10:00:00+07:00', $4, 'Unmapped')`,
+      [h.seed.organizationId, unmappedAppId, lan.employeeId, h.it1.appUserId],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO usage_activity_days (
+         id, organization_id, source_id, import_id, application_id, identifier_type, normalized_identifier,
+         activity_date, window_from, event_class, basis
+       )
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', 'lan-n17d@co.vn', '2026-10-03'::date, NULL, 'VALUE', 'ACTIVE_DATE')`,
+      [h.seed.organizationId, unmapped.sourceId, unmapped.importId, unmappedAppId],
+    );
+
+    const minhRes = await request(h.server()).get('/api/v1/me/personal-data').set(h.as(minh.account)).expect(200);
+    const minhJson = JSON.parse(minhRes.text) as PersonalDataPayload;
+    expect(minhJson.vendorUsage).toEqual([
+      {
+        applicationName: reusedAppName,
+        reportedUntil: '2026-10-31',
+        activeDates: ['2026-10-12'],
+        activeWindows: [{ from: '2026-10-06', to: '2026-10-12' }],
+      },
+    ]);
+
+    const lanRes = await request(h.server()).get('/api/v1/me/personal-data').set(h.as(lan.account)).expect(200);
+    const lanJson = JSON.parse(lanRes.text) as PersonalDataPayload;
+    expect(lanJson.vendorUsage).toEqual([]);
+  });
 });

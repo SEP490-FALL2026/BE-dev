@@ -5,7 +5,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import type { PersonalVendorUsage } from '../public/usage-evidence.types';
-import { leaverCutoff, usageCutoff } from '../public/usage-retention.policy';
+import { usageCutoff } from '../public/usage-retention.policy';
 import { UsageEmployeeRepo, type CollectorDayFacts, type SourceCoverage } from './usage-employee.repo';
 import {
   MAX_DETAIL_SOURCES,
@@ -148,8 +148,7 @@ export class UsageEmployeeViewService {
     if (!resolved.ok) throw new UsageOverviewRefusedError('RANGE_INVALID', resolved.problem);
     const employee = await this.scope.employeeInScope(actor, employeeId, today);
     if (!employee) throw new UsageOverviewRefusedError('EMPLOYEE_NOT_FOUND');
-    const leavers = await this.organizationReads.leaversBy(leaverCutoff(today));
-    const purged = leavers.some((leaver) => leaver.employeeId === employee.employeeId);
+    const purged = await this.scope.isPurgedLeaver(employee.employeeId, today);
 
     return { employee, today, purged, range: resolved.range, period: wholeRangeOf(resolved.range) };
   }
@@ -255,7 +254,8 @@ export class UsageEmployeeViewService {
 
   /** Vendor-reported usage of `employeeId` within the 6-month retention window for personal-data export (N17). */
   async personalVendorUsage(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<PersonalVendorUsage[]> {
-    const rows = await this.employees.personalVendorUsage(employeeId, usageCutoff(today), tx);
+    const timeZone = (await this.organizationReads.getOrganization(tx))?.timeZone ?? 'Asia/Ho_Chi_Minh';
+    const rows = await this.employees.personalVendorUsage(employeeId, usageCutoff(today), timeZone, tx);
     if (rows.length === 0) return [];
     const apps = await this.catalog.getCollectorApplications(
       rows.map((row) => row.applicationId),

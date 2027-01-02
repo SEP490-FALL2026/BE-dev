@@ -1,4 +1,10 @@
-import { canConcludeAbsence, detectableGroupsOf, distinctSorted, weakestMethod } from './usage-evidence.policy';
+import {
+  canConcludeAbsence,
+  clipVendorWindows,
+  detectableGroupsOf,
+  distinctSorted,
+  weakestMethod,
+} from './usage-evidence.policy';
 import { STALE_AFTER_DAYS, ageDaysOf, isStale } from '../public/evidence-freshness.policy';
 
 describe('DA6-09: the freshness of a source is a constant of its kind (QĐ-101b)', () => {
@@ -66,5 +72,40 @@ describe('what is said of a person', () => {
 
   it('keeps each day once, oldest first', () => {
     expect(distinctSorted(['2026-08-02', '2026-08-01', '2026-08-02'])).toEqual(['2026-08-01', '2026-08-02']);
+  });
+});
+
+describe('clipVendorWindows (N1)', () => {
+  it('clips windows crossing cutoff, keeps post-cutoff windows, and computes coveredBeforeCutoffTo per workspace', () => {
+    const out = clipVendorWindows(
+      [
+        { from: '2026-01-01', to: '2026-05-01', workspaceId: 'ws-1' },
+        { from: '2026-06-01', to: '2026-09-01', workspaceId: 'ws-1' },
+        { from: '2026-04-01', to: '2026-09-01', workspaceId: 'ws-2' },
+      ],
+      '2026-03-02',
+    );
+
+    expect(out).toEqual([
+      { from: '2026-03-02', to: '2026-05-01', workspaceId: 'ws-1', coveredBeforeCutoffTo: '2026-03-01' },
+      { from: '2026-04-01', to: '2026-09-01', workspaceId: 'ws-2', coveredBeforeCutoffTo: null },
+      { from: '2026-06-01', to: '2026-09-01', workspaceId: 'ws-1', coveredBeforeCutoffTo: '2026-03-01' },
+    ]);
+  });
+
+  it('keeps the latest pre-cutoff window per workspace when all windows are before cutoff', () => {
+    const out = clipVendorWindows(
+      [
+        { from: '2025-10-01', to: '2025-11-30', workspaceId: 'ws-old' },
+        { from: '2025-12-01', to: '2026-01-31', workspaceId: 'ws-old' },
+        { from: '2025-11-01', to: '2026-02-15', workspaceId: null },
+      ],
+      '2026-03-02',
+    );
+
+    expect(out).toEqual([
+      { from: '2025-11-01', to: '2026-02-15', workspaceId: null, coveredBeforeCutoffTo: '2026-02-15' },
+      { from: '2025-12-01', to: '2026-01-31', workspaceId: 'ws-old', coveredBeforeCutoffTo: '2026-01-31' },
+    ]);
   });
 });

@@ -20,6 +20,8 @@ export interface SeriesFilter {
   }>;
   /** The software each department's people hold a seat of in the range: where there may be nothing to read yet. */
   entitled: ReadonlyArray<{ departmentId: string; applicationId: string }>;
+  /** True when filtering to a single purged leaver: suppress all vendor/collector coverage and activity (`N1`). */
+  purged?: boolean | undefined;
   applicationId?: string | undefined;
   sourceKind?: SourceKind | undefined;
   sourceId?: string | undefined;
@@ -152,8 +154,8 @@ const SAME_GROUP = (left: string, right: string): Prisma.Sql =>
 
 /** The statement of one page of the series: the days are counted in the database, in one statement, whatever the number of days or groups. */
 function seriesSql(filter: SeriesFilter): Prisma.Sql {
-  const vendorOn = Prisma.raw(filter.sourceKind === 'COLLECTOR' ? 'false' : 'true');
-  const collectorOn = Prisma.raw(filter.sourceKind === 'VENDOR' || filter.sourceId ? 'false' : 'true');
+  const vendorOn = Prisma.raw(filter.purged || filter.sourceKind === 'COLLECTOR' ? 'false' : 'true');
+  const collectorOn = Prisma.raw(filter.purged || filter.sourceKind === 'VENDOR' || filter.sourceId ? 'false' : 'true');
   const sourceCondition = filter.sourceId ? Prisma.sql`AND s.id = ${filter.sourceId}::uuid` : Prisma.empty;
   const columns = GROUP_COLUMNS[filter.grouping];
 

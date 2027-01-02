@@ -31,6 +31,7 @@ describe('UsageEvidenceService.evidenceFor (M72)', () => {
         { sourceId: 'src-events', employeeId: 'emp-1', date: '2026-12-03', eventClass: 'AUTH_ONLY', method: 'EXACT' },
       ]),
       mappingChanges: jest.fn().mockResolvedValue(new Map()),
+      activeMappingMethods: jest.fn().mockResolvedValue(new Map()),
       unmatched: jest.fn().mockResolvedValue([]),
       collectorCoverage: jest.fn().mockResolvedValue(null),
     };
@@ -54,5 +55,50 @@ describe('UsageEvidenceService.evidenceFor (M72)', () => {
     expect(events.appeared).toBe(true);
     expect(events.otherAccountDates).toEqual([]);
     expect(events.lastAuthOnlyDate).toBe('2026-12-03');
+  });
+
+  it('VD-N1t: preserves weakestMethod from activeMappingMethods when vendorDays is empty without marking appeared', async () => {
+    const repo = {
+      vendorSources: jest.fn().mockResolvedValue([
+        {
+          id: 'src-1',
+          name: 'Events',
+          rowMeaning: 'EVENT_LOG' as const,
+          coverageFrom: '2026-03-15',
+          coverageTo: '2026-09-14',
+          windows: [{ from: '2026-03-15', to: '2026-09-14', workspaceId: null }],
+          strictness: 'STRICT' as const,
+          activityDefinition: 'Uses app',
+          direction: 'POSITIVE_AND_NEGATIVE' as const,
+          capMemberList: true,
+          capLastActivity: true,
+          capEventDetail: true,
+        },
+      ]),
+      vendorDays: jest.fn().mockResolvedValue([]),
+      mappingChanges: jest.fn().mockResolvedValue(new Map()),
+      activeMappingMethods: jest.fn().mockResolvedValue(new Map([['emp-1', 'ALIAS_RULE']])),
+      unmatched: jest.fn().mockResolvedValue([]),
+      collectorCoverage: jest.fn().mockResolvedValue(null),
+    };
+    const service = new UsageEvidenceService(
+      repo as unknown as UsageEvidenceRepo,
+      { registrationHolders: jest.fn().mockResolvedValue([]) } as unknown as DevicesApi,
+      {
+        factsOf: jest.fn().mockResolvedValue(new Map()),
+        emailsOf: jest.fn().mockResolvedValue(new Map()),
+      } as unknown as AccountOwnershipService,
+      { ofApplication: jest.fn().mockResolvedValue([]) } as unknown as ServingWorkspaceService,
+    );
+
+    const evidence = await service.evidenceFor({ applicationId: 'app-1', employeeIds: ['emp-1'], asOf: '2026-09-15' });
+    const employee = evidence.sources[0].employees.find((item) => item.employeeId === 'emp-1');
+
+    expect(employee).toMatchObject({
+      employeeId: 'emp-1',
+      appeared: false,
+      activeDates: [],
+      weakestMethod: 'ALIAS_RULE',
+    });
   });
 });

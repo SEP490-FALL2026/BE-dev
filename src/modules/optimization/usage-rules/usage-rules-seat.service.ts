@@ -249,15 +249,16 @@ export class UsageRulesSeatService {
     if (verdict.kind !== 'USABLE') throw new Error('the verdict of the sources was not usable');
     const cutoff = usageCutoff(c.run.today);
     const leaveSpans = c.leaves.map((leave) => ({ from: leave.startedOn, until: leave.endedOn }));
+    const activeWindows = verdict.sources.flatMap((source) => source.windows.filter((window) => window.to >= cutoff));
     const ranges = coveredRanges({
-      windows: verdict.sources.flatMap((source) => source.windows.filter((window) => window.to >= cutoff)),
+      windows: activeWindows,
       usableOn,
       today: c.run.today,
       leaves: leaveSpans,
     });
     const coverage = coverageGateOf(daysAfter(ranges, null), c.app.thresholds.review);
     if (coverage) return { skip: coverage };
-    const heldSinceBeforeCutoff = verdict.sources.some((source) =>
+    const heldSinceBeforeCutoff = c.app.evidence.sources.some((source) =>
       source.windows.some((window) => window.coveredBeforeCutoffTo != null && window.coveredBeforeCutoffTo >= usableOn),
     );
     const assessment = assessUsage({
@@ -271,7 +272,7 @@ export class UsageRulesSeatService {
     const group = assessment.status === 'NEVER_ACTIVE' ? 'G3' : 'G4';
     const considered = daysAfter(
       coveredRanges({
-        windows: [{ from: consideredFrom(usableOn, verdict.sources), to: c.run.today }],
+        windows: [{ from: consideredFrom(usableOn, [{ windows: activeWindows }]), to: c.run.today }],
         usableOn,
         today: c.run.today,
         leaves: leaveSpans,

@@ -211,4 +211,20 @@ export class AnnouncementRepo {
 
     return rows.map((row) => ({ employeeId: row.id, leftOn: fromDateColumn(row.effective_on) }));
   }
+
+  /** True when `employeeId` is `TERMINATED` and has an `EMPLOYEE_LEFT` announcement with `effective_on <= day`. */
+  async isLeaverBy(employeeId: string, day: BusinessDate, tx?: DbTx): Promise<boolean> {
+    const rows = await (tx ?? this.prisma).$queryRaw<{ exists: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1
+          FROM organization_change_announcements a
+          JOIN employees e ON e.id = a.subject_id
+         WHERE a.kind = 'EMPLOYEE_LEFT'
+           AND a.subject_id = ${employeeId}::uuid
+           AND a.effective_on <= ${day}::date
+           AND e.status = 'TERMINATED'
+      ) AS exists`;
+
+    return rows[0]?.exists === true;
+  }
 }

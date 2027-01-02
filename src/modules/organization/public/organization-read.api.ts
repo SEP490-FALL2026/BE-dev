@@ -531,4 +531,9 @@ export class OrganizationReadApi {
   leaversBy(day: BusinessDate, tx?: DbTx): Promise<{ employeeId: string; leftOn: BusinessDate }[]> {
     return this.changes.leaversBy(day, tx);
   }
+
+  /** True when `employeeId` is `TERMINATED` and has an `EMPLOYEE_LEFT` announcement with `effective_on <= day`. */
+  isLeaverBy(employeeId: string, day: BusinessDate, tx?: DbTx): Promise<boolean> {
+    return this.changes.isLeaverBy(employeeId, day, tx);
+  }
 }
