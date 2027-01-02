@@ -9,6 +9,7 @@ import type {
   PlanSummary,
   PlanSummaryWithLogo,
   PlanUsageRate,
+  PlanUsageRateSnapshot,
   WorkspaceDuty,
 } from '../public/catalog.types';
 import { kpi3Percent } from './plan.policy';
@@ -55,6 +56,11 @@ export class PlanFactsService implements ApplicationPlans {
     }
 
     return figures;
+  }
+
+  /** Latest weekly usage-rate snapshots across all PER_SEAT plans that have data (SPEC R1). */
+  usageRates(tx?: DbTx): Promise<PlanUsageRateSnapshot[]> {
+    return this.usage.allActiveAndPurchased(tx);
   }
 
   /** The plan, locked `FOR SHARE` until the transaction ends so its kind cannot change meanwhile; null if absent. */

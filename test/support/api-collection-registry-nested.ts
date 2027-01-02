@@ -16,6 +16,7 @@ import { NESTED_ARRAYS_D5B } from './api-collection-registry-nested-d5b';
 import { NESTED_ARRAYS_D1C_NEON } from './api-collection-registry-events-d1c-neon';
 import { F14_LATE_GRANT_CARRIES } from './api-collection-registry-events-d6-f';
 import { J2_NESTED_ARRAYS } from './api-collection-registry-events-d6-j';
+import { R1_NESTED_ARRAYS } from './api-collection-registry-events-d7-r1';
 import { H4_NESTED_ARRAYS } from './api-collection-registry-events-d6-h';
 import { D1C_BAO_NESTED_ARRAYS } from './api-collection-registry-events-d1c-bao';
 
@@ -391,5 +392,6 @@ export const NESTED_ARRAYS: readonly NestedArrayEntry[] = [
   ...NESTED_ARRAYS_D1C_NEON,
   ...NESTED_ARRAYS_D5B,
   ...J2_NESTED_ARRAYS,
+  ...R1_NESTED_ARRAYS,
   ...H4_NESTED_ARRAYS,
 ];

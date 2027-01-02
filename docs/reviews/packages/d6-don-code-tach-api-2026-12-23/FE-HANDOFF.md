@@ -175,3 +175,12 @@ Khi nhận `PROVISIONING.COMPLETION_ROUTE_MISMATCH`, đọc `details.expected` �
 
 - **Route đọc:** `GET /api/v1/purchase-invoices` và `GET /api/v1/purchase-invoices/{id}` (giữ nguyên hợp đồng).
 - **Đổi ở BE (`D01-12`):** IT Admin đang phụ trách phòng của Request xem được hóa đơn của lô khóa mua cho Request đó (cả trong danh sách và ở chi tiết), cùng phạm vi phòng như hóa đơn Request. IT phòng khác vẫn nhận `404` và không thấy trong danh sách. Quyền nộp lại (`POST /api/v1/purchase-invoices/{id}/resubmission`) không đổi (chỉ chính người nộp); IT thay nộp hóa đơn mới cùng số cho lô đó.
+
+### 6. Báo cáo tổng hợp tiết kiệm (`GET /api/v1/savings-summary`, `R1`)
+
+- **Route:** `GET /api/v1/savings-summary?year=<năm>` (`savingsSummaryGet`), vai `FINANCE`, `SPENDING_APPROVER`, `IT_ADMIN` (`MANAGER`, `SUPER_ADMIN`, `EMPLOYEE` nhận `403`). `year` từ `2020` đến năm nghiệp vụ hiện tại (mặc định năm hiện tại).
+- **Ba con số tách biệt tuyệt đối (KHÔNG cộng gộp trên màn hay trong `byApplication`):**
+  1. `potential` (_Có thể tiết kiệm — số hôm nay, không lọc theo `year`_): khuyến nghị `G3`/`G4` chưa đóng bậc `REVIEW`/`ACTION` (bỏ `G1`, `G2`, `MONITOR`, `K4` `NEVER`). `earliestOn` là ngày sớm nhất từ `asOf` trở đi hoặc `null`.
+  2. `avoided` (_Đã tránh mua — theo `year`_): cấp từ kho dùng chung đã ghi tiền (`pool_grant_avoided_costs`).
+  3. `realised` (_Thực giảm — theo `year`_, **duy nhất là số giảm chi thật**): giảm ghế khi gia hạn (`renewalCount` chỉ đếm lần `> 0`) cộng thuê bao hủy hẳn đã qua `closed_on` (`cancellationCount` tính vào năm của `closed_on + 1 ngày`).
+- **Các chỉ số đi kèm:** `reclaimedSeats` (tác vụ thu hồi `K2` hoàn tất trong năm), `cancelledPersonalPlans` (tác vụ thu hồi `K1` hoàn tất trong năm, trừ `TIME_LIMITED_EXPIRY` và `PLAN_SWITCH` — chỉ đếm số gói, ghi rõ _chưa tính tiền_), `kpi3` (tỷ lệ ghế hoạt động lượt quét gần nhất; `null` khi chưa có gói nào có số liệu, **không** hiển thị `0`), và `byApplication` (tối đa 200 dòng, xếp theo tên). Khi chưa có điều chỉnh nào (`0 đ`, `0 lần`), hiển thị _"chưa có điều chỉnh nào được ghi"_.

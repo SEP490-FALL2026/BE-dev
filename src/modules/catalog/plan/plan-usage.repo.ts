@@ -117,10 +117,29 @@ export class PlanUsageRepo {
     tx?: DbTx,
   ): Promise<{ planId: string; activeSeats: number; purchasedSeats: number }[]> {
     if (planIds.length === 0) return [];
+    const rows = await this.ratesWithPurchased(planIds, tx);
+
+    return rows.map(({ planId, activeSeats, purchasedSeats }) => ({ planId, activeSeats, purchasedSeats }));
+  }
+
+  /** All PER_SEAT plans judged by the latest weekly pass, with active seats, period-end purchased seats, and assessed date. */
+  allActiveAndPurchased(
+    tx?: DbTx,
+  ): Promise<{ planId: string; activeSeats: number; purchasedSeats: number; assessedOn: BusinessDate }[]> {
+    return this.ratesWithPurchased(null, tx);
+  }
+
+  private async ratesWithPurchased(
+    planIds: readonly string[] | null,
+    tx?: DbTx,
+  ): Promise<{ planId: string; activeSeats: number; purchasedSeats: number; assessedOn: BusinessDate }[]> {
     const db = tx ?? this.prisma;
     const rates = await db.planUsageRate.findMany({
-      where: { planId: { in: [...planIds] }, plan: { pricingModel: 'PER_SEAT' } },
-      select: { planId: true, activeSeats: true },
+      where: {
+        ...(planIds === null ? {} : { planId: { in: [...planIds] } }),
+        plan: { pricingModel: 'PER_SEAT' },
+      },
+      select: { planId: true, activeSeats: true, assessedOn: true },
     });
     if (rates.length === 0) return [];
 
@@ -132,6 +151,7 @@ export class PlanUsageRepo {
       planId: rate.planId,
       activeSeats: rate.activeSeats,
       purchasedSeats: (lineTotals.get(rate.planId) ?? 0) + (legacyTotals.get(rate.planId) ?? 0),
+      assessedOn: fromDateColumn(rate.assessedOn),
     }));
   }
 

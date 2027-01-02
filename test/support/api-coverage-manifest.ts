@@ -157,6 +157,7 @@ export const API_COVERAGE_MANIFEST: readonly string[] = [
   'GET /api/v1/ghost-seat-exemptions',
   'POST /api/v1/ghost-seat-recommendations/{id}/reclaim',
   'GET /api/v1/ghost-seat-optimization-summary',
+  'GET /api/v1/savings-summary',
   'GET /api/v1/ghost-seat-rule-runs',
   'GET /api/v1/ghost-seat-rule-runs/{id}/skips',
   'POST /api/v1/ghost-seat-rule-runs',

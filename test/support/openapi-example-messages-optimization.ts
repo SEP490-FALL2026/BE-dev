@@ -18,4 +18,5 @@ export const SUCCESS_MESSAGES_OPTIMIZATION: Readonly<Record<string, string>> = {
   ghostSeatThresholdDelete: 'GHOST_SEAT_THRESHOLD.DELETED',
   ghostSeatThresholdList: 'GHOST_SEAT_THRESHOLDS.LISTED',
   ghostSeatThresholdSet: 'GHOST_SEAT_THRESHOLD.SET',
+  savingsSummaryGet: 'SAVINGS_SUMMARY.READ',
 };

@@ -219,6 +219,14 @@ export interface PlanUsageRate {
   assessedSeats: number;
 }
 
+/** Latest weekly usage-rate snapshot for one PER_SEAT plan alongside its active purchased seats (SPEC R1). */
+export interface PlanUsageRateSnapshot {
+  planId: string;
+  activeSeats: number;
+  purchasedSeats: number;
+  assessedOn: BusinessDate;
+}
+
 /**
  * An active subscription of the company, as the baseline of the budget reads it (`FR-5.15`): what runs, at what price, for how long. Its
  * cost follows the people who hold its seats (`QĐ-103k`), so the department that may own it is not part of it.

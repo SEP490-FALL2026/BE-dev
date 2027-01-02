@@ -47,6 +47,8 @@ import { OptimizationApi } from './public/optimization.api';
 import { RuleRunQueryService } from './rule-run/rule-run-query.service';
 import { RuleRunRepo } from './rule-run/rule-run.repo';
 import { RuleRunService } from './rule-run/rule-run.service';
+import { SavingsSummaryController } from './savings-summary/savings-summary.controller';
+import { SavingsSummaryService } from './savings-summary/savings-summary.service';
 import { UsageRulesThresholdController } from './usage-rules/threshold/usage-rules-threshold.controller';
 import { UsageRulesThresholdService } from './usage-rules/threshold/usage-rules-threshold.service';
 import { UsageCollectorListener } from './usage-rules/collector/usage-collector.listener';
@@ -79,7 +81,13 @@ import { UsageRulesService } from './usage-rules/usage-rules.service';
     UsageModule,
     PoliciesChecklistFacadeModule,
   ],
-  controllers: [BoardController, DecisionController, EscalationController, UsageRulesThresholdController],
+  controllers: [
+    BoardController,
+    DecisionController,
+    EscalationController,
+    SavingsSummaryController,
+    UsageRulesThresholdController,
+  ],
   providers: [
     BoardQueryService,
     BoardSummaryService,
@@ -95,6 +103,7 @@ import { UsageRulesService } from './usage-rules/usage-rules.service';
     GhostSeatRevocationListener,
     RuleRunRepo,
     RuleRunService,
+    SavingsSummaryService,
     InternalRulesG1Service,
     InternalRulesG2Service,
     InternalRulesService,

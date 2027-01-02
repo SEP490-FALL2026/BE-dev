@@ -129,6 +129,7 @@ const PUBLIC_CONTRACT_EXPORTS: ReadonlySet<string> = new Set([
   // open grant tasks of a person, and (G4, ADR-0013) the seat baseline the import reads and writes through.
   'LicensingModule: LicensingApi',
   'LicensingModule: LicensingRenewalApi',
+  'LicensingModule: LicensingSavingsApi',
   'LicensingModule: LicensingGhostSeatApi',
   // qd103-vendor-usage-import: the seats and holders the usage import matches identities against, and the one door to the usage evidence the rules of wasted seats read.
   'LicensingModule: LicensingUsageApi',

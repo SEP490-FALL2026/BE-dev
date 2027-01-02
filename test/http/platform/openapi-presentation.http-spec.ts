@@ -389,7 +389,8 @@ describe('API inventory (e2e): openapi presentation and wire messages', () => {
       // D6-I2 adds deviceUsageCorrectionCreate (POST /devices/{id}/usage-corrections).
       // D6-B splits POST /purchase-invoices and /preview into eight typed operations (-2 + 8 = +6).
       // D7 adds purchaseInvoiceTaxReclassify (PATCH /purchase-invoices/{id}/tax-split) and employeeHireDateCorrect (POST /employees/{id}/hire-date-corrections).
-      expect(operations).toHaveLength(530);
+      // D7-R1 adds savingsSummaryGet (GET /savings-summary).
+      expect(operations).toHaveLength(531);
       expect(missing).toEqual([]);
     });
 

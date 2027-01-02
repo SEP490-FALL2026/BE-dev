@@ -29,6 +29,7 @@ import type {
   PlanSummary,
   PlanSummaryWithLogo,
   PlanUsageRate,
+  PlanUsageRateSnapshot,
   PoolSubscription,
   RuleSubscription,
   StockPlanFilter,
@@ -339,6 +340,11 @@ export class CatalogApi {
    */
   getPlanKpi3(planIds: readonly string[], tx?: DbTx): Promise<Map<string, number>> {
     return this.plans.kpi3Of(planIds, tx);
+  }
+
+  /** Latest weekly usage-rate snapshots across all PER_SEAT plans that have data (SPEC R1). */
+  getUsageRates(tx?: DbTx): Promise<PlanUsageRateSnapshot[]> {
+    return this.plans.usageRates(tx);
   }
 
   /** The subscriptions that grant seats on `day` (active, not taken over by a later period that runs, not ended), with their plan facts, in one read. */

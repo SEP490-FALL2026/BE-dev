@@ -130725,6 +130725,166 @@
         "tags": ["ghost-seats"]
       }
     },
+    "/api/v1/savings-summary": {
+      "get": {
+        "operationId": "savingsSummaryGet",
+        "parameters": [
+          {
+            "name": "year",
+            "required": false,
+            "in": "query",
+            "description": "Reporting year (2020 through current business year; defaults to current business year).",
+            "schema": { "minimum": 2020, "maximum": 9007199254740991, "type": "integer" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Returns three strictly separate savings figures—potential (today, open G3/G4 REVIEW/ACTION recommendations; excludes G1, G2, MONITOR, and K4 NEVER), avoided (shared-pool grants with recorded avoided cost in the year), and realised (confirmed renewal seat reductions plus ended full subscription cancellations in the year)—plus reclaimed K2 seats, cancelled K1 personal plans (count only, not converted to money), latest KPI-3 usage ratio (null when no plan has usage data), and per-application breakdown. Only realised represents actual spend reduction; no field ever sums two or three savings figures together.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/SavingsSummaryResponseDto" },
+                    { "properties": { "message": { "example": "SAVINGS_SUMMARY.READ" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance, the Spending Approver, and IT Admin may read the savings summary (AUTHORIZATION.FORBIDDEN).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The year query parameter is invalid or outside 2020..currentYear (VALIDATION_ERROR).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Read the annual savings summary",
+        "tags": ["ghost-seats"]
+      }
+    },
     "/api/v1/ghost-seat-thresholds": {
       "get": {
         "operationId": "ghostSeatThresholdList",
@@ -179885,6 +180045,278 @@
               }
             },
             "required": ["id", "escalated", "skipped", "replayed", "results"],
+            "additionalProperties": false,
+            "nullable": true
+          }
+        },
+        "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "SavingsSummaryResponseDto": {
+        "type": "object",
+        "properties": {
+          "success": { "type": "boolean", "enum": [true] },
+          "message": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*(\\.[A-Z0-9_]+)+$" },
+          "messageText": { "type": "string", "nullable": true },
+          "data": {
+            "type": "object",
+            "properties": {
+              "asOf": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." },
+              "year": { "type": "integer", "minimum": 2020, "maximum": 9007199254740991 },
+              "currency": { "type": "string", "minLength": 3, "maxLength": 3 },
+              "potential": {
+                "type": "object",
+                "properties": {
+                  "amountMinor": {
+                    "type": "string",
+                    "description": "Total potential savings (minor units) from open G3/G4 REVIEW and ACTION recommendations today (not filtered by year). Excludes G1, G2, MONITOR, and K4 NEVER."
+                  },
+                  "recommendationCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "unpricedCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Open G3/G4 REVIEW/ACTION recommendations without a price or in another currency."
+                  },
+                  "earliestOn": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "Earliest realisableOn date on or after asOf across priced recommendations, or null.",
+                    "nullable": true
+                  }
+                },
+                "required": ["amountMinor", "recommendationCount", "unpricedCount", "earliestOn"],
+                "additionalProperties": false,
+                "description": "Potential savings today from open G3/G4 REVIEW/ACTION recommendations (not actual spend reduction; never summed with avoided or realised)."
+              },
+              "avoided": {
+                "type": "object",
+                "properties": {
+                  "amountMinor": {
+                    "type": "string",
+                    "description": "Total avoided purchase cost (minor units) from shared-pool grants recorded in the requested year."
+                  },
+                  "grantCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Number of shared-pool grants in the requested year that have a recorded avoided-cost entry (grants without a commitment have no entry)."
+                  },
+                  "unpricedCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Pool-grant avoided-cost entries in another currency excluded from amountMinor."
+                  }
+                },
+                "required": ["amountMinor", "grantCount", "unpricedCount"],
+                "additionalProperties": false,
+                "description": "Avoided spend in the requested year from reusing shared-pool stock (never summed with potential or realised)."
+              },
+              "realised": {
+                "type": "object",
+                "properties": {
+                  "amountMinor": {
+                    "type": "string",
+                    "description": "Actual spend reduction (minor units) in the requested year: confirmed renewal seat reductions plus ended full subscription cancellations. This is the only figure representing actual spend reduction."
+                  },
+                  "renewalCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Renewal seat-reduction records in the year with realised savings strictly greater than 0."
+                  },
+                  "cancellationCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Ended subscription lines (or legacy periods) cancelled as decided whose period ended before asOf and whose next day falls in the requested year."
+                  },
+                  "unpricedCount": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991,
+                    "description": "Ended cancellations or reductions missing price/term or in another currency."
+                  }
+                },
+                "required": ["amountMinor", "renewalCount", "cancellationCount", "unpricedCount"],
+                "additionalProperties": false,
+                "description": "Actual realised spend reduction in the requested year (does not include cancelled K1 personal plans, which are counted separately without monetary conversion)."
+              },
+              "reclaimedSeats": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Completed K2 revocation tasks in the requested year."
+              },
+              "cancelledPersonalPlans": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991,
+                "description": "Completed K1 personal-plan revocations in the requested year (excluding TIME_LIMITED_EXPIRY and PLAN_SWITCH); count only, not converted to money."
+              },
+              "kpi3": {
+                "type": "object",
+                "properties": {
+                  "percent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "activeSeats": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                  "purchasedSeats": {
+                    "type": "integer",
+                    "exclusiveMinimum": true,
+                    "maximum": 9007199254740991,
+                    "minimum": 0
+                  },
+                  "assessedOn": { "type": "string", "format": "date", "description": "A calendar date as YYYY-MM-DD." }
+                },
+                "required": ["percent", "activeSeats", "purchasedSeats", "assessedOn"],
+                "additionalProperties": false,
+                "description": "Latest weekly active-seat ratio across PER_SEAT plans with usage data (not filtered by year); null when no plan has usage data (never 0).",
+                "nullable": true
+              },
+              "byApplication": {
+                "maxItems": 200,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "applicationId": { "type": "string", "format": "uuid" },
+                    "applicationName": { "type": "string" },
+                    "potential": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "string",
+                          "description": "Total potential savings (minor units) from open G3/G4 REVIEW and ACTION recommendations today (not filtered by year). Excludes G1, G2, MONITOR, and K4 NEVER."
+                        },
+                        "recommendationCount": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "unpricedCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Open G3/G4 REVIEW/ACTION recommendations without a price or in another currency."
+                        },
+                        "earliestOn": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "Earliest realisableOn date on or after asOf across priced recommendations, or null.",
+                          "nullable": true
+                        }
+                      },
+                      "required": ["amountMinor", "recommendationCount", "unpricedCount", "earliestOn"],
+                      "additionalProperties": false,
+                      "description": "Potential savings today from open G3/G4 REVIEW/ACTION recommendations (not actual spend reduction; never summed with avoided or realised)."
+                    },
+                    "avoided": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "string",
+                          "description": "Total avoided purchase cost (minor units) from shared-pool grants recorded in the requested year."
+                        },
+                        "grantCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Number of shared-pool grants in the requested year that have a recorded avoided-cost entry (grants without a commitment have no entry)."
+                        },
+                        "unpricedCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Pool-grant avoided-cost entries in another currency excluded from amountMinor."
+                        }
+                      },
+                      "required": ["amountMinor", "grantCount", "unpricedCount"],
+                      "additionalProperties": false,
+                      "description": "Avoided spend in the requested year from reusing shared-pool stock (never summed with potential or realised)."
+                    },
+                    "realised": {
+                      "type": "object",
+                      "properties": {
+                        "amountMinor": {
+                          "type": "string",
+                          "description": "Actual spend reduction (minor units) in the requested year: confirmed renewal seat reductions plus ended full subscription cancellations. This is the only figure representing actual spend reduction."
+                        },
+                        "renewalCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Renewal seat-reduction records in the year with realised savings strictly greater than 0."
+                        },
+                        "cancellationCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Ended subscription lines (or legacy periods) cancelled as decided whose period ended before asOf and whose next day falls in the requested year."
+                        },
+                        "unpricedCount": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 9007199254740991,
+                          "description": "Ended cancellations or reductions missing price/term or in another currency."
+                        }
+                      },
+                      "required": ["amountMinor", "renewalCount", "cancellationCount", "unpricedCount"],
+                      "additionalProperties": false,
+                      "description": "Actual realised spend reduction in the requested year (does not include cancelled K1 personal plans, which are counted separately without monetary conversion)."
+                    },
+                    "reclaimedSeats": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                    "cancelledPersonalPlans": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991,
+                      "description": "Completed K1 personal-plan revocations in the year (excluding TIME_LIMITED_EXPIRY and PLAN_SWITCH); count only, not converted to money."
+                    },
+                    "kpi3": {
+                      "type": "object",
+                      "properties": {
+                        "percent": { "type": "number", "minimum": 0, "maximum": 100 },
+                        "activeSeats": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
+                        "purchasedSeats": {
+                          "type": "integer",
+                          "exclusiveMinimum": true,
+                          "maximum": 9007199254740991,
+                          "minimum": 0
+                        },
+                        "assessedOn": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "A calendar date as YYYY-MM-DD."
+                        }
+                      },
+                      "required": ["percent", "activeSeats", "purchasedSeats", "assessedOn"],
+                      "additionalProperties": false,
+                      "description": "Latest weekly active-seat ratio across PER_SEAT plans with usage data (not filtered by year); null when no plan has usage data (never 0).",
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "applicationId",
+                    "applicationName",
+                    "potential",
+                    "avoided",
+                    "realised",
+                    "reclaimedSeats",
+                    "cancelledPersonalPlans",
+                    "kpi3"
+                  ],
+                  "additionalProperties": false
+                },
+                "description": "Per-application breakdown sorted by applicationName (up to 200). Each column matches the top-level definitions; never sums potential, avoided, and realised together."
+              }
+            },
+            "required": [
+              "asOf",
+              "year",
+              "currency",
+              "potential",
+              "avoided",
+              "realised",
+              "reclaimedSeats",
+              "cancelledPersonalPlans",
+              "kpi3",
+              "byApplication"
+            ],
             "additionalProperties": false,
             "nullable": true
           }

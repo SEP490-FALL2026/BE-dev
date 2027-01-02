@@ -418,6 +418,10 @@ export class GhostSeatRepo {
     return { items: rows.map(toRecord), total };
   }
 
+  private unclosedWhere(organizationId: string): Prisma.GhostSeatRecommendationWhereInput {
+    return { organizationId, state: { not: 'CLOSED' } };
+  }
+
   /** How many recommendations are not closed in each group, and how many of the `G2` are under way: the summary and the dashboard. */
   async countUnclosed(
     organizationId: string,
@@ -425,11 +429,38 @@ export class GhostSeatRepo {
   ): Promise<{ group: GhostSeatGroup; state: GhostSeatState; count: number }[]> {
     const rows = await (tx ?? this.prisma).ghostSeatRecommendation.groupBy({
       by: ['group', 'state'],
-      where: { organizationId, state: { not: 'CLOSED' } },
+      where: this.unclosedWhere(organizationId),
       _count: { _all: true },
     });
 
     return rows.map((row) => ({ group: row.group, state: row.state, count: row._count._all }));
+  }
+
+  /** Unclosed recommendations with decoded evidence for the annual savings summary (SPEC R1, sharing `unclosedWhere` with `countUnclosed`). */
+  async listUnclosedForSavings(
+    organizationId: string,
+    tx?: DbTx,
+  ): Promise<
+    Array<{
+      group: GhostSeatGroup;
+      tier: GhostSeatTier | null;
+      applicationId: string;
+      planId: string;
+      evidence: GhostSeatEvidence;
+    }>
+  > {
+    const rows = await (tx ?? this.prisma).ghostSeatRecommendation.findMany({
+      where: this.unclosedWhere(organizationId),
+      select: { group: true, tier: true, applicationId: true, planId: true, evidence: true },
+    });
+
+    return rows.map((row) => ({
+      group: row.group,
+      tier: row.tier,
+      applicationId: row.applicationId,
+      planId: row.planId,
+      evidence: ghostSeatEvidenceJson.decode(row.evidence),
+    }));
   }
 
   /** What `KPI-5` counts: the recommendations made in the period, with how each ended. */

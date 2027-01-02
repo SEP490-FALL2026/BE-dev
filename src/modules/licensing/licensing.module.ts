@@ -83,6 +83,7 @@ import { LicenseKeysController } from './license-key/license-keys.controller';
 import { MySoftwareController } from './my-software/my-software.controller';
 import { MySoftwareRepo } from './my-software/my-software.repo';
 import { MySoftwareService } from './my-software/my-software.service';
+import { SavingsFactsRepo } from './savings-facts/savings-facts.repo';
 import {
   GrantRequestGateHook,
   RenewalFinancialContributions,
@@ -99,6 +100,7 @@ import { LicensingUsageApi } from './public/licensing-usage.api';
 import { LicensingOpenGrantsApi } from './public/licensing-open-grants.api';
 import { LicensingPoolStockApi } from './public/licensing-pool-stock.api';
 import { LicensingRenewalApi } from './public/licensing-renewal.api';
+import { LicensingSavingsApi } from './public/licensing-savings.api';
 import { LicensingSeatBaselineApi } from './public/licensing-seat-baseline.api';
 import { LicensingDeviceActivationApi } from './public/licensing-device-activation.api';
 import { DeviceActivationCloseService } from './device-activation/device-activation-close.service';
@@ -437,6 +439,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     LicensingOpenGrantsApi,
     LicensingPoolStockApi,
     LicensingRenewalApi,
+    SavingsFactsRepo,
+    LicensingSavingsApi,
     LicensingSeatBaselineApi,
     DeviceActivationRepo,
     DeviceActivationService,
@@ -458,6 +462,7 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     LicensingPoolStockApi,
     LicensingSeatMonthFacadeModule,
     LicensingRenewalApi,
+    LicensingSavingsApi,
     LicensingSeatBaselineApi,
     LicensingDeviceActivationApi,
     GrantRequestGateHook,

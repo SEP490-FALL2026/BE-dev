@@ -119,6 +119,10 @@ export const W6_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry>> = {
     vi: 'Đã lấy lịch sử thay đổi tham số vận hành.',
     en: 'Listed operating parameter history.',
   },
+  'SAVINGS_SUMMARY.READ': {
+    vi: 'Đã lấy báo cáo tổng hợp tiết kiệm.',
+    en: 'Retrieved the annual savings summary.',
+  },
   'ACCESS_REQUEST.TIMING_SUMMARY_FETCHED': {
     vi: 'Đã lấy thống kê thời gian xử lý yêu cầu.',
     en: 'Fetched access request timing summary.',
