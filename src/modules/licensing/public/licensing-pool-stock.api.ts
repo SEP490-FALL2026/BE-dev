@@ -11,6 +11,7 @@ export interface PlanVendorChargeContext {
   free: number;
   commitmentTermMonths: 1 | 12 | null;
   billingCycle: 'MONTHLY' | 'QUARTERLY' | 'ANNUAL' | 'OTHER' | null;
+  startDate: BusinessDate | null;
   renewalDate: BusinessDate | null;
   endDate: BusinessDate | null;
   monthlyUnitPriceMinor: bigint;
@@ -53,6 +54,7 @@ export class LicensingPoolStockApi {
       free: context.free,
       commitmentTermMonths: period.commitmentTermMonths,
       billingCycle: period.billingCycle,
+      startDate: period.startDate,
       renewalDate: period.renewalDate,
       endDate: period.endDate,
       monthlyUnitPriceMinor: context.chosen.monthlyUnitPriceMinor,

@@ -73,11 +73,12 @@ export interface YearSlice {
 
 export interface CheckInput {
   slice: YearSlice;
-  /** The quote the cost is taken from is no longer valid. */
   /** The first check of a request (trigger SUBMISSION) judges the cap of the reserve; a check made again never does (Owner 03/12, Q-9 = B). */
   applyReserveCap: boolean;
-  /** What the earlier items of the same ticket that passed cost in the year; 0 outside a ticket. */
-  earlierTicketCostMinor?: bigint;
+  /** What the other live items of the same ticket cost in the year (SPEC S6, `D31-29`); 0 outside a ticket. */
+  otherTicketCostMinor?: bigint;
+  /** Part of `otherTicketCostMinor` excluded from `pendingMinor` (earlier unconfirmed and resubmitting items); 0 outside a ticket. */
+  exemptedTicketCostMinor?: bigint;
 }
 
 export interface YearResult {
@@ -182,7 +183,7 @@ export function checkBudget(input: CheckInput): CheckResult {
   const year = slice.budget ? judgeYear(slice, slice.budget) : withoutBudget(slice);
   // A cost of nothing is over nothing, whatever is left.
   const overBase = over(slice.costMinor, year.remainingBaseMinor);
-  const { draw, overCap } = judgeReserveCap(input, year, overBase);
+  const { draw, overCap } = judgeReserveCap(input, year);
   const blockReasons = blockReasonsOf(year, overCap);
   const outcome: BudgetOutcome =
     blockReasons.length > 0 ? 'BLOCKED' : overBase !== null ? 'USES_RESERVE' : 'WITHIN_BASE';
@@ -200,9 +201,14 @@ export function checkBudget(input: CheckInput): CheckResult {
 }
 
 /** What the first check takes from the reserve and whether that is over the cap; nothing when the cap is not judged. */
-function judgeReserveCap(input: CheckInput, year: YearResult, overBase: bigint | null) {
-  if (!input.applyReserveCap || overBase === null || year.code !== 'BUDGET_OK') return { draw: null, overCap: false };
-  const draw = reserveDrawOf(input.slice.costMinor + (input.earlierTicketCostMinor ?? 0n), overBase);
+function judgeReserveCap(input: CheckInput, year: YearResult) {
+  const cost = input.slice.costMinor;
+  if (!input.applyReserveCap || year.code !== 'BUDGET_OK' || year.remainingBaseMinor === null || cost <= 0n) {
+    return { draw: null, overCap: false };
+  }
+  const overBase = cost + (input.exemptedTicketCostMinor ?? 0n) - year.remainingBaseMinor;
+  if (overBase <= 0n) return { draw: null, overCap: false };
+  const draw = reserveDrawOf(cost + (input.otherTicketCostMinor ?? 0n), overBase);
 
   return { draw, overCap: year.reserveMinor !== null && isOverReserveDrawCap(draw, year.reserveMinor) };
 }

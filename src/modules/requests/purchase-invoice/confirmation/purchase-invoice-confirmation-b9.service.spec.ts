@@ -160,7 +160,9 @@ async function build(
   const row = opts.row === undefined ? makeRow() : opts.row;
   const confirmedRow = row ? { ...row, state: 'CONFIRMED' as const, invoiceId: 'inv-1' } : null;
   const reconciliation = new PurchaseInvoiceReconciliationSnapshotHook();
-  reconciliation.bind({ snapshotOf: () => Promise.resolve({ rows: [], flags: [], fileSource: null }) });
+  reconciliation.bind({
+    snapshotOf: () => Promise.resolve({ rows: [], flags: [], fileSource: null, fileWarnings: [] }),
+  });
 
   const enqueueEmail = jest.fn<Promise<{ id: string }>, [DbTx, Record<string, unknown>]>().mockResolvedValue({
     id: 'outbox-receipt',
@@ -232,6 +234,7 @@ async function build(
       findLoginEmailOfEmployee: jest
         .fn()
         .mockResolvedValue(opts.submitterEmail === undefined ? 'it@acme.vn' : opts.submitterEmail),
+      findUsableItAdminEmployeeIds: jest.fn((ids: readonly string[]) => Promise.resolve(new Set(ids))),
     } as unknown as IdentityAccessApi,
     { notifyInApp: jest.fn().mockResolvedValue(true), enqueueEmail } as unknown as NotificationsApi,
     { getVendorName: jest.fn().mockResolvedValue('Vendor Demo') } as unknown as CatalogApi,

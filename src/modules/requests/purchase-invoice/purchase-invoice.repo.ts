@@ -88,9 +88,10 @@ export interface PurchaseInvoiceFilter {
 }
 
 /**
- * Whom a list is for: Finance reads every invoice; the IT Admin reads their own submissions, the ones of the requests they work (D8), and the
- * ones of the subscription and of the lots not bought for a request they answer for now (QĐ-118f: the one who answers reads, and submits again, what
- * another submitted).
+ * Whom a list is for: Finance reads every purchase invoice; the IT Admin reads their own submissions, the ones of the
+ * requests they work (D8), the ones of the subscription and of the lots not bought for a request they answer for now
+ * (QĐ-118f: the one who answers reads, and submits again, what another submitted), and the ones of the license lots
+ * bought specifically for requests of the org units they work (`D01-12`).
  */
 export type PurchaseInvoiceScope =
   | { kind: 'ALL' }
@@ -100,6 +101,7 @@ export type PurchaseInvoiceScope =
       departmentIds: readonly string[];
       subscriptionIds: readonly string[];
       licenseLotIds: readonly string[];
+      requestLicenseLotIds: readonly string[];
     };
 
 const scopeWhere = (scope: PurchaseInvoiceScope): Prisma.PurchaseInvoiceWhereInput =>
@@ -111,6 +113,7 @@ const scopeWhere = (scope: PurchaseInvoiceScope): Prisma.PurchaseInvoiceWhereInp
           { request: { departmentId: { in: [...scope.departmentIds] } } },
           { subscriptionId: { in: [...scope.subscriptionIds] } },
           { licenseLotId: { in: [...scope.licenseLotIds] } },
+          { licenseLotId: { in: [...scope.requestLicenseLotIds] } },
         ],
       };
 
@@ -118,6 +121,21 @@ const scopeWhere = (scope: PurchaseInvoiceScope): Prisma.PurchaseInvoiceWhereInp
 @Injectable()
 export class PurchaseInvoiceRepo {
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Filters candidate request ids to those belonging to these org units, for request-lot purchase_invoices (`D01-12`). */
+  async filterRequestIdsInDepartments(
+    requestIds: readonly string[],
+    departmentIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<Set<string>> {
+    if (requestIds.length === 0 || departmentIds.length === 0) return new Set();
+    const rows = await (tx ?? this.prisma).accessRequest.findMany({
+      where: { id: { in: [...requestIds] }, departmentId: { in: [...departmentIds] } },
+      select: { id: true },
+    });
+
+    return new Set(rows.map((row) => row.id));
+  }
 
   async requestFacts(requestId: string, tx?: DbTx): Promise<RequestPurchaseFacts | null> {
     const row = await (tx ?? this.prisma).accessRequest.findUnique({
@@ -404,6 +422,23 @@ export class PurchaseInvoiceRepo {
         decidedAt: at,
         invoiceId,
         ...confirmationSnapshotColumns(snapshot, at),
+      },
+    });
+
+    return changed.count === 1;
+  }
+
+  /** Updates deductible and non-deductible tax while the invoice is still SUBMITTED. */
+  async updateTaxSplit(
+    tx: DbTx,
+    id: string,
+    split: { deductibleTaxMinor: bigint; nonDeductibleTaxMinor: bigint },
+  ): Promise<boolean> {
+    const changed = await tx.purchaseInvoice.updateMany({
+      where: { id, state: 'SUBMITTED' },
+      data: {
+        deductibleTaxMinor: split.deductibleTaxMinor,
+        nonDeductibleTaxMinor: split.nonDeductibleTaxMinor,
       },
     });
 

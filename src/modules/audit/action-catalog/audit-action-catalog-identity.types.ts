@@ -256,6 +256,12 @@ export const IDENTITY_AND_ORG_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['Employee'],
   },
   {
+    action: 'EMPLOYEE.HIRE_DATE_CORRECTED',
+    label: 'Hiệu chỉnh ngày vào làm đã qua của nhân sự',
+    module: 'organization',
+    resourceTypes: ['Employee'],
+  },
+  {
     action: 'UNPLACED_WORK_DESIGNATION.APPOINTED',
     label: 'Chỉ định IT Admin phụ trách công việc chưa gắn phòng ban',
     module: 'organization',

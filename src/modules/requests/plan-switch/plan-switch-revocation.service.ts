@@ -124,7 +124,7 @@ export class PlanSwitchRevocationService {
         addedToExisting: !opened.created,
         reason: null,
       });
-      await this.notifyHolder(tx, request, liveId, opened.taskId, dueOn);
+      await this.notifyHolder(tx, request, liveId, opened.taskId, opened.dueOn ?? dueOn);
 
       return { mode: 'REVOKE_AFTER_GRANT', revocationTaskId: opened.taskId, reason: null };
     } catch (error) {

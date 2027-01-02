@@ -13,7 +13,9 @@ describe('the role-right end sweep', () => {
     const lockEmployeeForShare = jest.fn().mockResolvedValue(undefined);
     const lockSpendingApproverAmong = jest.fn().mockResolvedValue(null);
     const lastSpendingApproverEndedAt = jest.fn().mockResolvedValue(new Date('2026-12-20T04:00:00Z'));
-    const open = jest.fn().mockResolvedValue({ created: true });
+    const open = jest
+      .fn()
+      .mockResolvedValue({ taskId: 'task-1', created: true, reasonAdded: false, status: 'QUEUED', dueOn: null });
     const run = jest.fn((work: (transaction: never) => Promise<unknown>) => work(tx));
     const service = new RoleRightEndService(
       { openRoleRights } as never,

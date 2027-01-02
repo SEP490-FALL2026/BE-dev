@@ -761,5 +761,13 @@ Review A1: [`packages/don-code-2026-12-12/REVIEW-A1.md`](../../packages/don-code
 | D01-7 | Năm ca test còn thiếu của AI đọc hóa đơn | **Làm kèm gói AI của Đợt 7**, nhánh `fix/d7-ai-tan-suat` |
 | D01-8 | (01/01/2027) Đợt 6 vào `dev` | **Gộp ngay** (PR #352 `231f37fb0`, #353 `7fc1d9931`), để Neon và Bảo làm Đợt 7 từ `dev`. Thay thứ tự cũ _Đợt 7 vào `int/d6` rồi mới lên `dev`_. Gửi FE mô tả API vẫn một lần sau Đợt 7 (`D31-50`); `main` chưa đổi |
 | D01-9 | Nhánh Đợt 6 đã gộp trên GitHub | **Giữ lại**, không xóa |
+| D01-10 | Hai test đo giờ `VD-C4a`, `VD-K3` làm CI của `dev` đỏ oan | **Điều phối vá ngay**, PR #354 vào `dev`. PLAN 7C Task 4 bước 4 coi như xong |
+| D01-11 | (01/01/2027) Gói CI nhanh 7B vào `dev` | **Mở PR, xanh thì gộp**: PR #355, `645413adf` |
+| D01-12 | Người nộp hóa đơn của lô mua cho Request đã nghỉ; IT phụ trách phòng được báo nhưng không mở được hóa đơn | **Cho IT phụ trách phòng của Request xem** hóa đơn lô đó, như hóa đơn Request thường. Chỉ thêm quyền xem, không thêm quyền nộp lại |
+| D01-13 | Trần 20 % dự phòng: phiếu có mục đã duyệt và tính vào ngân sách năm trước, mục còn lại trình trong năm nay | **Không cộng mục của năm cũ.** Mục còn chờ quyết từ năm trước vẫn cộng (`VD-S6l`). Bổ sung `D31-29` |
+| D01-14 | Hóa đơn chỉ có dòng kỳ ngắn, tháng in khác tháng còn nợ | **Điền tháng in trên hóa đơn**, ô vẫn cần kiểm |
+| D01-15 | Thư biên nhận khi người nộp đã nghỉ và người phụ trách được ghi tên cũng không còn dùng được | **Chỉ gửi người còn dùng được**; không còn ai thì chỉ Finance nhận. Làm rõ `D31-45` |
+| D01-16 | (01/01/2027, làm rõ `D01-13`) Mục đã duyệt năm trước mà lượt 01/01 ghi cam kết sang năm nay, mục còn lại của phiếu trình trong năm nay | **Giữ: không cộng vào trần 20 %.** Khoản chuyển năm vốn không xét ngân sách; số còn lại đã trừ khoản này và Người duyệt chi thấy khi quyết |
+| D01-17 | (01/01/2027) Dữ liệu demo chặng 1 còn hai lỗi chữ ở hướng dẫn nạp | **Điều phối sửa chữ, mở PR, xanh thì gộp**: PR #356. Việc nhỏ về mã dồn vào chặng 2 |
 
 Đợt 2 đã merge `dev`: #240 (fix #236), #241 (nhánh B), #242 (merged-migrations). Đợt 1c N1 đã merge: #244, #245. Đợt 1c N2 đã merge: #247.

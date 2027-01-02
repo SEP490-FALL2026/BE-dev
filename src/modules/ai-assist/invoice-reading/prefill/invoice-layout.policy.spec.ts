@@ -1,5 +1,6 @@
 import { loadInvoiceSamples } from '../../../../../test/fixtures/invoice-samples';
 import { mapInvoice } from '../invoice-span.policy';
+import { isPartialPeriodText } from '../repair/invoice-repair.policy';
 import { classifyLine, layoutOf } from './invoice-layout.policy';
 import { buildInvoicePrefill } from './invoice-prefill.policy';
 
@@ -48,13 +49,14 @@ describe('invoice-layout.policy (B4)', () => {
     expect(classifyLine(mkLine('Thuế GTGT 10%', { qty: null, unit: null, amount: '100' }), baseCtx)).toBe('TAX');
     expect(classifyLine(mkLine('Tax', { qty: null, unit: null, amount: '55' }), baseCtx)).toBe('PLAN');
 
-    // M-9 / R2-M1: DISCOUNT beats amount < 0, short period (<28 days) -> PRORATION; invalid-qty/amount lines stay PLAN
+    // M-9 / R2-M1: DISCOUNT beats amount < 0, partialPeriod -> PRORATION; invalid-qty/amount lines stay PLAN
     expect(classifyLine(mkLine('Discount -10%', { qty: null, unit: null, amount: '-12.00' }), baseCtx)).toBe(
       'DISCOUNT',
     );
-    expect(classifyLine(mkLine('Seat fee', { period: 'May 15 - May 31' }), baseCtx)).toBe('PRORATION');
-    expect(classifyLine(mkLine('Seat fee', { period: '2026-12-15 - 2026-12-31' }), baseCtx)).toBe('PRORATION');
-    expect(classifyLine(mkLine('Seat fee', { period: '01/12/2026 - 31/12/2026' }), baseCtx)).toBe('PLAN');
+    expect(isPartialPeriodText('May 15 - May 31')).toBe(true);
+    expect(isPartialPeriodText('2026-12-15 - 2026-12-31')).toBe(true);
+    expect(isPartialPeriodText('01/12/2026 - 31/12/2026')).toBe(false);
+    expect(classifyLine({ ...mkLine('Seat fee'), partialPeriod: true }, baseCtx)).toBe('PRORATION');
     expect(classifyLine(mkLine('Zero qty line', { qty: '0', amount: '100' }), baseCtx)).toBe('PLAN');
     expect(classifyLine(mkLine('Zero amount line', { qty: '1', amount: '0' }), baseCtx)).toBe('PLAN');
   });

@@ -27,7 +27,7 @@ function setup(failures: Record<string, Error> = {}) {
       if (failure) return Promise.reject(failure);
       opened.push(input.assignmentId);
 
-      return Promise.resolve({ created: true, reasonAdded: false });
+      return Promise.resolve({ created: true, reasonAdded: false, dueOn: null });
     }),
   } as unknown as RevocationService;
   const runner = { run: (work: (tx: unknown) => unknown) => Promise.resolve(work({})) } as unknown as TransactionRunner;

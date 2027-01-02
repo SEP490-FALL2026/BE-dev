@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { pageOf, type Page } from '../../../core/application/pagination';
+import { retryOnceOnDeadlock } from '../../../infrastructure/database/retry-once-on-deadlock';
 import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
@@ -80,38 +81,41 @@ export class ExpiryQueueService {
   async startRevocation(actor: AuthenticatedPrincipal, assignmentId: string): Promise<StartedRevocationWire> {
     const now = new Date();
     const today = await this.organizationReads.businessToday(now);
-    const facts = await this.repo.factsOf(assignmentId);
-    if (!facts) throw new ExpiryError('NOT_FOUND');
-    const renewalPending =
-      facts.open && (await this.renewals.get().pendingRenewalsOf([assignmentId])).has(assignmentId);
-    const refusal = startRefusalOf({
-      kind: facts.kind,
-      expectedEndDate: facts.expectedEndDate,
-      open: facts.open,
-      today,
-      status: queueStatusOf({ revocationOpen: facts.revocation !== null, renewalPending }),
-    });
-    if (refusal) throw new ExpiryError(refusal);
-    await this.frame.requireActingItAdmin(undefined, actor, { beneficiaryEmployeeId: facts.employeeId, now });
 
-    const opened = await this.runner.run(async (tx) => {
-      const result = await this.revocations.open(tx, actor, {
-        assignmentId,
-        source: 'TIME_LIMITED_EXPIRY',
-        // The end date the right was given decides, not a person (`FR-2.8`).
-        decision: {
-          decidedByEmployeeId: null,
-          decidedRole: 'END_DATE',
-          referenceKind: 'ASSIGNMENT_END_DATE',
-          referenceId: assignmentId,
-        },
-        now,
+    const opened = await retryOnceOnDeadlock(async () => {
+      const facts = await this.repo.factsOf(assignmentId);
+      if (!facts) throw new ExpiryError('NOT_FOUND');
+      const renewalPending =
+        facts.open && (await this.renewals.get().pendingRenewalsOf([assignmentId])).has(assignmentId);
+      const refusal = startRefusalOf({
+        kind: facts.kind,
+        expectedEndDate: facts.expectedEndDate,
+        open: facts.open,
+        today,
+        status: queueStatusOf({ revocationOpen: facts.revocation !== null, renewalPending }),
       });
-      const locked = await this.repo.factsOf(assignmentId, tx);
-      if (!locked) throw new ExpiryError('NOT_FOUND');
-      await this.frame.requireActingItAdmin(tx, actor, { beneficiaryEmployeeId: locked.employeeId, now });
+      if (refusal) throw new ExpiryError(refusal);
+      await this.frame.requireActingItAdmin(undefined, actor, { beneficiaryEmployeeId: facts.employeeId, now });
 
-      return result;
+      return this.runner.run(async (tx) => {
+        const result = await this.revocations.open(tx, actor, {
+          assignmentId,
+          source: 'TIME_LIMITED_EXPIRY',
+          // The end date the right was given decides, not a person (`FR-2.8`).
+          decision: {
+            decidedByEmployeeId: null,
+            decidedRole: 'END_DATE',
+            referenceKind: 'ASSIGNMENT_END_DATE',
+            referenceId: assignmentId,
+          },
+          now,
+        });
+        const locked = await this.repo.factsOf(assignmentId, tx);
+        if (!locked) throw new ExpiryError('NOT_FOUND');
+        await this.frame.requireActingItAdmin(tx, actor, { beneficiaryEmployeeId: locked.employeeId, now });
+
+        return result;
+      });
     });
 
     return {

@@ -647,12 +647,12 @@
                     }
                   },
                   "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
-                    "summary": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                    "summary": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
-                        "message": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                        "message": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                         "requestId": "req_example"
                       }
                     }
@@ -990,12 +990,12 @@
                     }
                   },
                   "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
-                    "summary": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                    "summary": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
-                        "message": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                        "message": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                         "requestId": "req_example"
                       }
                     }
@@ -1174,12 +1174,12 @@
                     }
                   },
                   "EMPLOYEE.UPDATE_EMPTY": {
-                    "summary": "Name at least one official field to change.",
+                    "summary": "There are no changes to apply.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.UPDATE_EMPTY",
-                        "message": "Name at least one official field to change.",
+                        "message": "There are no changes to apply.",
                         "requestId": "req_example"
                       }
                     }
@@ -1969,12 +1969,12 @@
                     }
                   },
                   "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
-                    "summary": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                    "summary": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
-                        "message": "You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.",
+                        "message": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
                         "requestId": "req_example"
                       }
                     }
@@ -2077,12 +2077,12 @@
                     }
                   },
                   "EMPLOYEE.UPDATE_EMPTY": {
-                    "summary": "Name at least one official field to change.",
+                    "summary": "There are no changes to apply.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "EMPLOYEE.UPDATE_EMPTY",
-                        "message": "Name at least one official field to change.",
+                        "message": "There are no changes to apply.",
                         "requestId": "req_example"
                       }
                     }
@@ -2147,6 +2147,282 @@
         },
         "security": [{ "bearer": [] }],
         "summary": "Correct the official fields of an employee",
+        "tags": ["employees"]
+      }
+    },
+    "/api/v1/employees/{id}/hire-date-corrections": {
+      "post": {
+        "operationId": "employeeHireDateCorrect",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CorrectHireDateBodyDto" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "The past hire date was corrected; the Audit Trail records the before/after dates and reason, and profile-updated notices are sent. Placement history, costs and rights are not recalculated.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/MaintainedEmployeeResponseDto" },
+                    { "properties": { "message": { "example": "EMPLOYEE.HIRE_DATE_CORRECTED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only the Super Admin corrects a past hire date, and never on their own record (EMPLOYEE.SELF_CHANGE_FORBIDDEN: use the controlled CLI procedure).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EMPLOYEE.SELF_CHANGE_FORBIDDEN": {
+                    "summary": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EMPLOYEE.SELF_CHANGE_FORBIDDEN",
+                        "message": "Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The employee does not exist (EMPLOYEE.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "EMPLOYEE.NOT_FOUND": {
+                    "summary": "Employee not found: <employee-id>",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EMPLOYEE.NOT_FOUND",
+                        "message": "Employee not found: <employee-id>",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "The body is malformed or missing a non-blank reason (VALIDATION_ERROR), the new hire date equals the current one (EMPLOYEE.UPDATE_EMPTY), or the date violates a rule (EMPLOYEE.ROW_INVALID on hireDate: HIRE_DATE_NOT_PASSED, HIRE_DATE_IN_FUTURE, HIRE_DATE_AFTER_PLACEMENT, CONTRACT_END_BEFORE_HIRE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EMPLOYEE.ROW_INVALID": {
+                    "summary": "The employee row is not valid: see the reasons (a code is uppercase letters or digits joined by single hyphens).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EMPLOYEE.ROW_INVALID",
+                        "message": "The employee row is not valid: see the reasons (a code is uppercase letters or digits joined by single hyphens).",
+                        "details": { "reasons": [{ "field": "hireDate", "code": "HIRE_DATE_AFTER_PLACEMENT" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "EMPLOYEE.UPDATE_EMPTY": {
+                    "summary": "There are no changes to apply.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "EMPLOYEE.UPDATE_EMPTY",
+                        "message": "There are no changes to apply.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Correct a past hire date of an employee with a recorded reason",
         "tags": ["employees"]
       }
     },
@@ -72322,7 +72598,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve after ended-month pool spending and the running-month estimate (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining, details.poolSpent and details.runningMonthEstimate), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET), or the receiving Cost Center has no version yet and the transfer amount is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).",
+            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve after ended-month pool spending and the running-month seat estimate plus booked company pool items (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining, details.poolSpent and details.runningMonthEstimate), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET), or the receiving Cost Center has no version yet and the transfer amount is below carriedOverNextYear (BUDGET.BELOW_CARRIED_OVER). Or the code does not confirm the transfer: the statement is not accepted (CONFIRMATION.STATEMENT_NOT_ACCEPTED) or has changed (CONFIRMATION.STATEMENT_OUTDATED), the code is wrong (CONFIRMATION.CODE_INVALID, details.attemptsLeft), locked after 5 wrong attempts (CONFIRMATION.CODE_LOCKED), no longer usable (CONFIRMATION.CODE_EXPIRED) or sent for another content (CONFIRMATION.SUBJECT_MISMATCH).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -72456,12 +72732,12 @@
                     }
                   },
                   "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING": {
-                    "summary": "The transfer would leave the shared pool with less than its ended-month spending and running-month estimate.",
+                    "summary": "The transfer would leave the shared pool with less than its ended-month spending, running-month seat estimate and booked company pool items.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING",
-                        "message": "The transfer would leave the shared pool with less than its ended-month spending and running-month estimate.",
+                        "message": "The transfer would leave the shared pool with less than its ended-month spending, running-month seat estimate and booked company pool items.",
                         "details": {
                           "poolRemaining": "110000000",
                           "poolSpent": "80000000",
@@ -73082,7 +73358,7 @@
             }
           },
           "422": {
-            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve after ended-month pool spending and the running-month estimate (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining, details.poolSpent and details.runningMonthEstimate), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).",
+            "description": "The body is invalid (VALIDATION_ERROR; also an amount that is not a plain number), the kind is retired (SUPPLEMENT, RETURN, CEILING_REDUCTION: BUDGET_ADJUSTMENT.KIND_RETIRED, details.kind), the amount has more decimals than the reporting currency allows (MONEY_SCALE_EXCEEDED) or is below nothing or too large (MONEY_OUT_OF_RANGE), the year has ended (BUDGET.YEAR_ENDED), the transfer has missing or stray department sides, a pool transfer has transferReason, or its amount is nothing (BUDGET_ADJUSTMENT.INVALID_SHAPE), it does not match the request it answers (BUDGET_ADJUSTMENT_REQUEST.MISMATCH, details.field), it would leave the Cost Center that gives below its forecast (BUDGET_ADJUSTMENT.BELOW_FORECAST_FLOOR) or give more than its base (BUDGET_ADJUSTMENT.OVER_BASE), a transfer for COST_CENTER_CHANGE is more than what is left after what the Cost Center used (BUDGET_ADJUSTMENT.OVER_REMAINING), a pool withdrawal exceeds effective reserve after ended-month pool spending and the running-month seat estimate plus booked company pool items (BUDGET_ADJUSTMENT.OVER_POOL_REMAINING, details.poolRemaining, details.poolSpent and details.runningMonthEstimate), or the Cost Center has no budget to give from (BUDGET_ADJUSTMENT.NO_BUDGET).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -73216,12 +73492,12 @@
                     }
                   },
                   "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING": {
-                    "summary": "The transfer would leave the shared pool with less than its ended-month spending and running-month estimate.",
+                    "summary": "The transfer would leave the shared pool with less than its ended-month spending, running-month seat estimate and booked company pool items.",
                     "value": {
                       "success": false,
                       "error": {
                         "code": "BUDGET_ADJUSTMENT.OVER_POOL_REMAINING",
-                        "message": "The transfer would leave the shared pool with less than its ended-month spending and running-month estimate.",
+                        "message": "The transfer would leave the shared pool with less than its ended-month spending, running-month seat estimate and booked company pool items.",
                         "details": {
                           "poolRemaining": "110000000",
                           "poolSpent": "80000000",
@@ -112659,7 +112935,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The newest submitted first. Finance reads every invoice; the IT Admin reads the ones they submitted and the ones of the requests of the departments they work. Filter by state, label, vendor, subscription, request or the month of the period.",
+            "description": "The newest submitted first. Finance reads every invoice; the IT Admin reads the ones they submitted, the ones of the subscriptions and lots they answer for, the ones of the requests of the departments they work, and the ones of the license lots bought for requests of those departments. Filter by state, label, vendor, subscription, request or the month of the period.",
             "content": {
               "application/json": {
                 "schema": {
@@ -112984,7 +113260,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The invoice with everything it says, its files, the reason it was returned and what was written when Finance signed it.",
+            "description": "The invoice with everything it says, its files, the reason it was returned and what was written when Finance signed it. Finance reads every invoice; the IT Admin reads the ones they submitted, the ones of the subscriptions and lots they answer for, and the ones of the requests and request-linked license lots of the departments they work.",
             "content": {
               "application/json": {
                 "schema": {
@@ -113755,6 +114031,318 @@
         },
         "security": [{ "bearer": [] }],
         "summary": "Sign the money out for a purchase invoice",
+        "tags": ["purchase-invoices"]
+      }
+    },
+    "/api/v1/purchase-invoices/{id}/tax-split": {
+      "patch": {
+        "operationId": "purchaseInvoiceTaxReclassify",
+        "parameters": [
+          { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/PurchaseInvoiceTaxSplitBodyDto" } }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Finance reclassifies deductible and non-deductible tax in VND on a submitted invoice while keeping total tax unchanged. If both amounts match the stored split, returns 200 without writing an audit event.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    { "$ref": "#/components/schemas/PurchaseInvoiceResponseDto" },
+                    { "properties": { "message": { "example": "PURCHASE_INVOICE.TAX_RECLASSIFIED" } } }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The JSON body cannot be read: it is not valid JSON, it does not match its declared length, or its compressed content is corrupt (HTTP_BAD_REQUEST).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_BAD_REQUEST": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_BAD_REQUEST",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Authentication is required or the token is no longer valid.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHENTICATION_REQUIRED": {
+                    "summary": "A Bearer access token is required.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHENTICATION_REQUIRED",
+                        "message": "A Bearer access token is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "INVALID_ACCESS_TOKEN": {
+                    "summary": "The access token is invalid.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "INVALID_ACCESS_TOKEN",
+                        "message": "The access token is invalid.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Only Finance signs or returns a purchase invoice.",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "AUTHORIZATION.FORBIDDEN": {
+                    "summary": "You do not have permission to perform this action.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "AUTHORIZATION.FORBIDDEN",
+                        "message": "You do not have permission to perform this action.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "The invoice does not exist (PURCHASE_INVOICE.NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "PURCHASE_INVOICE.NOT_FOUND": {
+                    "summary": "The purchase invoice was refused: NOT_FOUND.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.NOT_FOUND",
+                        "message": "The purchase invoice was refused: NOT_FOUND.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The invoice was decided already (PURCHASE_INVOICE.NOT_SUBMITTED) or the caller submitted it (PURCHASE_INVOICE.SAME_PERSON).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "PURCHASE_INVOICE.NOT_SUBMITTED": {
+                    "summary": "The purchase invoice was refused: NOT_SUBMITTED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.NOT_SUBMITTED",
+                        "message": "The purchase invoice was refused: NOT_SUBMITTED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.SAME_PERSON": {
+                    "summary": "The purchase invoice was refused: SAME_PERSON.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.SAME_PERSON",
+                        "message": "The purchase invoice was refused: SAME_PERSON.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "The JSON body is larger than 100 KiB; it is refused before it is read (HTTP_PAYLOAD_TOO_LARGE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_PAYLOAD_TOO_LARGE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_PAYLOAD_TOO_LARGE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "The JSON body declares a charset other than UTF, or a Content-Encoding other than gzip, deflate or br (HTTP_UNSUPPORTED_MEDIA_TYPE).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_UNSUPPORTED_MEDIA_TYPE": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_UNSUPPORTED_MEDIA_TYPE",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation failed, money is invalid or negative, or the sum of deductibleTax and nonDeductibleTax differs from the stored total tax (PURCHASE_INVOICE.TAX_TOTAL_CHANGED).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "VALIDATION_ERROR": {
+                    "summary": "Request validation failed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Request validation failed.",
+                        "details": { "issues": [{ "code": "invalid_type", "path": "<field>" }] },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PURCHASE_INVOICE.TAX_TOTAL_CHANGED": {
+                    "summary": "The purchase invoice was refused: TAX_TOTAL_CHANGED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PURCHASE_INVOICE.TAX_TOTAL_CHANGED",
+                        "message": "The purchase invoice was refused: TAX_TOTAL_CHANGED.",
+                        "details": { "expectedTotal": { "amount": "1000000", "currency": "VND" } },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_SCALE_EXCEEDED": {
+                    "summary": "This currency allows at most 0 decimal digit(s).",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_SCALE_EXCEEDED",
+                        "message": "This currency allows at most 0 decimal digit(s).",
+                        "details": { "allowedDecimals": 0, "path": "netAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "MONEY_OUT_OF_RANGE": {
+                    "summary": "The amount is outside the range a money value may hold.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "MONEY_OUT_OF_RANGE",
+                        "message": "The amount is outside the range a money value may hold.",
+                        "details": { "path": "netAmount" },
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests to this route from this address (HTTP_TOO_MANY_REQUESTS).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "HTTP_TOO_MANY_REQUESTS": {
+                    "summary": "The request could not be processed.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "HTTP_TOO_MANY_REQUESTS",
+                        "message": "The request could not be processed.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Authentication or the service is temporarily unavailable (TOKEN_VERIFICATION_UNAVAILABLE from the guard, SERVICE_UNAVAILABLE after it).",
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
+                "examples": {
+                  "TOKEN_VERIFICATION_UNAVAILABLE": {
+                    "summary": "Authentication is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "TOKEN_VERIFICATION_UNAVAILABLE",
+                        "message": "Authentication is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "SERVICE_UNAVAILABLE": {
+                    "summary": "The service is temporarily unavailable. Retry shortly.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "SERVICE_UNAVAILABLE",
+                        "message": "The service is temporarily unavailable. Retry shortly.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "security": [{ "bearer": [] }],
+        "summary": "Reclassify deductible and non-deductible tax on a submitted invoice",
         "tags": ["purchase-invoices"]
       }
     },
@@ -132387,6 +132975,19 @@
           }
         },
         "required": ["success", "message", "messageText", "data"],
+        "additionalProperties": false
+      },
+      "CorrectHireDateBodyDto": {
+        "type": "object",
+        "properties": {
+          "hireDate": {
+            "type": "string",
+            "format": "date",
+            "description": "A calendar date as YYYY-MM-DD; it must exist (2026-02-30 is refused)."
+          },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+        },
+        "required": ["hireDate", "reason"],
         "additionalProperties": false
       },
       "CostCenterPageResponseDto": {
@@ -162985,6 +163586,12 @@
                     "default": null,
                     "nullable": true
                   },
+                  "fileWarnings": {
+                    "default": [],
+                    "maxItems": 2,
+                    "type": "array",
+                    "items": { "type": "string", "enum": ["CREDIT_NOTE", "SIGN_UNCERTAIN"] }
+                  },
                   "basis": { "type": "string", "enum": ["AT_CONFIRMATION", "CURRENT"] }
                 },
                 "required": ["rows", "flags"],
@@ -164030,6 +164637,8 @@
                               "required": ["status", "value"],
                               "additionalProperties": false
                             },
+                            "partialPeriod": { "type": "boolean", "enum": [true] },
+                            "partialPeriodMonth": { "type": "string" },
                             "subscriptionLineId": { "type": "string", "format": "uuid" }
                           },
                           "required": ["description", "quantity", "unitPrice", "amount", "period"],
@@ -172691,6 +173300,27 @@
           "statementAccepted": { "type": "boolean" }
         },
         "default": {},
+        "additionalProperties": false
+      },
+      "PurchaseInvoiceTaxSplitBodyDto": {
+        "type": "object",
+        "properties": {
+          "deductibleTax": {
+            "type": "object",
+            "properties": { "amount": { "type": "string", "maxLength": 40 } },
+            "required": ["amount"],
+            "additionalProperties": false,
+            "description": "Reclassified deductible tax in VND (non-negative). Total tax must remain unchanged."
+          },
+          "nonDeductibleTax": {
+            "type": "object",
+            "properties": { "amount": { "type": "string", "maxLength": 40 } },
+            "required": ["amount"],
+            "additionalProperties": false,
+            "description": "Reclassified non-deductible tax in VND (non-negative). Total tax must remain unchanged."
+          }
+        },
+        "required": ["deductibleTax", "nonDeductibleTax"],
         "additionalProperties": false
       },
       "PurchaseInvoiceReturnBodyDto": {

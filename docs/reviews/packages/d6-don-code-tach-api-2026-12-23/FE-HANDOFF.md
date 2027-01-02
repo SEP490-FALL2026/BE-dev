@@ -82,3 +82,96 @@ Không còn trả: `SUBSCRIPTION.LINES_XOR_PLAN`, `PERPETUAL_IS_LICENSE_LOT`, `S
 | `internal-revocation`  | `provisioningTaskRevokeInternal`    |
 
 Khi nhận `PROVISIONING.COMPLETION_ROUTE_MISMATCH`, đọc `details.expected` để tìm route tương ứng. Giá trị `null` báo kiểu cấp quyền hiện tại chưa có route hoàn tất.
+
+## Đợt 7 — Gói 7D (S1, S2, S8, S12)
+
+> Theo SPEC 7D v0.6 (`docs/reviews/packages/d7-viec-may-chu-2026-12-31/SPEC.md`). Kèm `openapi.json` đã cập nhật.
+
+### 1. Nút sửa phân loại thuế ở màn ký hóa đơn (`S1`)
+
+- **Route:** `PATCH /api/v1/purchase-invoices/{id}/tax-split` (`purchaseInvoiceTaxReclassify`), vai `FINANCE`.
+- **Thân gửi:**
+  ```json
+  {
+    "deductibleTax": { "amount": "100000" },
+    "nonDeductibleTax": { "amount": "0" }
+  }
+  ```
+  (Đơn vị VND, số không âm; tổng hai khoản phải bằng tổng thuế ban đầu trên hóa đơn.)
+- **Phản hồi thành công:** `200 OK`, thân `PurchaseInvoiceResponseDto`, khóa `PURCHASE_INVOICE.TAX_RECLASSIFIED` — _"Đã cập nhật phân loại thuế cho hóa đơn mua sắm."_ Nếu hai số trùng cặp đang lưu, BE trả `200` không ghi thêm nhật ký.
+- **Việc FE phải làm:** Hiển thị nút _Sửa phân loại thuế_ trên màn ký khi hóa đơn đang ở trạng thái `SUBMITTED` và Finance hiện tại khác người nộp. Sau khi lưu phân loại thuế thành công và **ngay trước khi gửi mã xác nhận ký (`POST /api/v1/purchase-invoices/{id}/confirmation`)**, tải lại chi tiết hóa đơn (`GET /api/v1/purchase-invoices/{id}`) để bảo đảm số thuế hiển thị khớp dữ liệu mới nhất.
+- **Bảng mã lỗi & câu hiển thị:**
+
+| HTTP | Mã lỗi                                                                                      | Câu hiển thị / xử lý FE                                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| 403  | `AUTHORIZATION.FORBIDDEN`                                                                   | Chỉ Finance mới được sửa phân loại thuế hóa đơn.                                                                                           |
+| 404  | `PURCHASE_INVOICE.NOT_FOUND`                                                                | Không tìm thấy hóa đơn.                                                                                                                    |
+| 409  | `PURCHASE_INVOICE.NOT_SUBMITTED`                                                            | Hóa đơn đã được ký hoặc trả lại, không thể sửa phân loại thuế. Tải lại chi tiết hóa đơn.                                                   |
+| 409  | `PURCHASE_INVOICE.SAME_PERSON`                                                              | Người nộp hóa đơn không thể tự sửa phân loại thuế của chính hóa đơn mình nộp.                                                              |
+| 422  | `PURCHASE_INVOICE.TAX_TOTAL_CHANGED` (`details.expectedTotal: { amount, currency: "VND" }`) | _"Tổng thuế khấu trừ và thuế không khấu trừ phải bằng tổng thuế ban đầu trên hóa đơn."_ (kèm tổng thuế đúng trong `details.expectedTotal`) |
+| 422  | `MONEY_OUT_OF_RANGE`, `MONEY_SCALE_EXCEEDED`, `VALIDATION_ERROR`                            | Số tiền thuế không hợp lệ hoặc âm; kiểm tra lại hai ô nhập thuế (VND, không âm).                                                           |
+
+### 2. Form sửa ngày vào làm đã qua (`S12`)
+
+- **Route:** `POST /api/v1/employees/{id}/hire-date-corrections` (`employeeHireDateCorrect`), vai `SUPER_ADMIN`. (`PATCH /api/v1/employees/{id}` vẫn giữ `HIRE_DATE_LOCKED` cho ngày vào làm đã qua.)
+- **Thân gửi:**
+  ```json
+  {
+    "hireDate": "2026-12-15",
+    "reason": "Điều chỉnh ngày vào làm theo hợp đồng lao động HD-01/2026"
+  }
+  ```
+  (`reason` bắt buộc, 1 → 500 ký tự sau cắt khoảng trắng, ghi cả lý do và căn cứ HR; chỉ lưu vào nhật ký, không gửi vào thông báo.)
+- **Phản hồi thành công:** `201 Created`, thân `MaintainedEmployeeResponseDto`, khóa `EMPLOYEE.HIRE_DATE_CORRECTED` — _"Đã cập nhật ngày vào làm của nhân sự."_ Không tự đổi ngày xếp phòng hay chi phí.
+- **Việc FE phải làm:** Mở form sửa ngày vào làm riêng (kèm ô lý do bắt buộc) trên hồ sơ nhân sự khi `hireDate <= hôm nay` và người đang xem là Super Admin khác chủ hồ sơ. Ẩn nút này trên hồ sơ của chính Super Admin (chỉ sửa qua thủ tục `ops:record-super-admin-event`).
+- **Bảng mã lỗi & câu hiển thị:**
+
+| HTTP | Mã lỗi / `details.reasons[0].code`                   | Câu hiển thị / xử lý FE                                                                           |
+| ---- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| 403  | `AUTHORIZATION.FORBIDDEN`                            | Chỉ Super Admin mới được sửa ngày vào làm đã qua.                                                 |
+| 403  | `EMPLOYEE.SELF_CHANGE_FORBIDDEN`                     | Không thể tự sửa ngày vào làm trên hồ sơ của chính mình; dùng quy trình vận hành có phê duyệt.    |
+| 404  | `EMPLOYEE.NOT_FOUND`                                 | Không tìm thấy hồ sơ nhân sự.                                                                     |
+| 422  | `VALIDATION_ERROR`                                   | Ngày không đúng định dạng `YYYY-MM-DD`, thiếu lý do, lý do toàn khoảng trắng hoặc vượt 500 ký tự. |
+| 422  | `EMPLOYEE.UPDATE_EMPTY`                              | Ngày vào làm mới trùng ngày đang lưu, chưa có thay đổi nào.                                       |
+| 422  | `EMPLOYEE.ROW_INVALID` (`HIRE_DATE_NOT_PASSED`)      | Ngày vào làm đang ghi còn ở tương lai; hãy sửa bằng chức năng cập nhật hồ sơ thông thường.        |
+| 422  | `EMPLOYEE.ROW_INVALID` (`HIRE_DATE_IN_FUTURE`)       | Ngày vào làm mới không được sau ngày hôm nay.                                                     |
+| 422  | `EMPLOYEE.ROW_INVALID` (`HIRE_DATE_AFTER_PLACEMENT`) | Ngày vào làm mới không được sau ngày đầu tiên nhân sự được xếp phòng.                             |
+| 422  | `EMPLOYEE.ROW_INVALID` (`CONTRACT_END_BEFORE_HIRE`)  | Ngày vào làm mới không được sau ngày hết hợp đồng của nhân sự.                                    |
+
+### 3. Hai cảnh báo của màn đối chiếu hóa đơn (`S2`)
+
+- **Route:** `GET /api/v1/purchase-invoices/{id}/reconciliation` (`purchaseInvoiceReconciliationGet`).
+- **Thân gửi:** Không có (query/body trống).
+- **Phản hồi thành công:** `200 OK`, bổ sung mảng `fileWarnings: ("CREDIT_NOTE" | "SIGN_UNCERTAIN")[]` (mặc định `[]`). Khi `fileWarnings` không rỗng, dòng `field = "net"` trong `rows` luôn có `fileMismatch = true`.
+- **Việc FE phải làm:** Hiển thị các cảnh báo trong `fileWarnings` ngay trên màn đối chiếu (không chặn ký); nếu gặp mã chưa biết thì hiển thị nguyên mã.
+- **Bảng mã cảnh báo & mã lỗi:**
+
+| Loại     | Mã                           | Câu hiển thị FE                           |
+| -------- | ---------------------------- | ----------------------------------------- |
+| Cảnh báo | `CREDIT_NOTE`                | _"Tệp là giấy hoàn tiền"_                 |
+| Cảnh báo | `SIGN_UNCERTAIN`             | _"Dấu âm dương trên tệp không chắc"_      |
+| Lỗi 403  | `AUTHORIZATION.FORBIDDEN`    | Không có quyền xem đối chiếu hóa đơn này. |
+| Lỗi 404  | `PURCHASE_INVOICE.NOT_FOUND` | Không tìm thấy hóa đơn.                   |
+
+### 4. Đọc lại hóa đơn theo `readingId` mới khi bản cũ rỗng (`S8`)
+
+- **Route:** `POST /api/v1/purchase-invoice-readings` (`purchaseInvoiceReadingCreate`), theo dõi kết quả qua `GET /api/v1/purchase-invoice-readings/{id}` (`purchaseInvoiceReadingGet`).
+- **Thân gửi:** Giữ nguyên `{ documentId, kind: "REQUEST" | "SUBSCRIPTION" | "LICENSE_LOT", requestId?, subscriptionId?, licenseLotId? }`.
+- **Phản hồi thành công:** `202 Accepted`, `{ readingId, status }`. Khi tệp đã có bản đọc `COMPLETED` nhưng rỗng (`errorCode = "AI.OUTPUT_INVALID"` hoặc mọi trường/dòng đều trống), BE trừ lượt đọc theo giờ, chuyển bản cũ sang `FAILED` và trả **`readingId` mới** với `status = "PENDING"`.
+- **Việc FE phải làm:** Khi người dùng bấm đọc lại tệp hóa đơn, luôn gán state theo `readingId` mới trả về từ `POST /purchase-invoice-readings` và chuyển vòng polling `GET /purchase-invoice-readings/{id}` sang `readingId` mới đó (không tiếp tục poll `readingId` cũ đã thành `FAILED`).
+- **Bảng mã lỗi & câu hiển thị:**
+
+| HTTP | Mã lỗi                               | Câu hiển thị / xử lý FE                                                                                                              |
+| ---- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 403  | `AUTHORIZATION.FORBIDDEN`            | Không có quyền đọc hóa đơn bằng AI.                                                                                                  |
+| 403  | `AI.DISABLED`                        | _"Tính năng AI đang tắt."_ Cho phép người dùng nhập tay tiếp tục bình thường.                                                        |
+| 404  | `INVOICE_READING.DOCUMENT_NOT_FOUND` | Không tìm thấy tệp hóa đơn thuộc tài khoản hiện tại.                                                                                 |
+| 422  | `INVOICE_READING.FILE_TOO_LARGE`     | Tệp hóa đơn vượt quá dung lượng cho phép để đọc bằng AI.                                                                             |
+| 422  | `VALIDATION_ERROR`                   | Thiếu `documentId`, sai `kind` hoặc sai định dạng UUID đích.                                                                         |
+| 429  | `AI.RATE_LIMITED`                    | _"Tài khoản đã đạt giới hạn đọc tài liệu bằng AI theo giờ (hóa đơn, văn bản giao Trần)."_ (Bản đọc cũ vẫn giữ nguyên, không bị xóa.) |
+| 503  | `AI.PROVIDER_UNAVAILABLE`            | _"Dịch vụ AI hiện không khả dụng."_ Cho phép người dùng nhập tay tiếp tục bình thường.                                               |
+
+### 5. Quyền xem hóa đơn lô khóa mua cho Request (`S16`)
+
+- **Route đọc:** `GET /api/v1/purchase-invoices` và `GET /api/v1/purchase-invoices/{id}` (giữ nguyên hợp đồng).
+- **Đổi ở BE (`D01-12`):** IT Admin đang phụ trách phòng của Request xem được hóa đơn của lô khóa mua cho Request đó (cả trong danh sách và ở chi tiết), cùng phạm vi phòng như hóa đơn Request. IT phòng khác vẫn nhận `404` và không thấy trong danh sách. Quyền nộp lại (`POST /api/v1/purchase-invoices/{id}/resubmission`) không đổi (chỉ chính người nộp); IT thay nộp hóa đơn mới cùng số cho lô đó.

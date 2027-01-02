@@ -534,7 +534,7 @@ describe('the controlled procedure for an event about the Super Admin (integrati
     });
 
     it.each<[string, Omit<ProfileCorrection, 'mode'>, string]>([
-      ['a hire date that has already come (locked)', { hireDate: h.day(5) }, 'PROFILE.HIRE_DATE_LOCKED'],
+      ['a past hire date moved into the future (SPEC S12)', { hireDate: h.day(5) }, 'PROFILE.HIRE_DATE_IN_FUTURE'],
       ['a job title over 255 characters', { jobTitle: 'x'.repeat(256) }, 'PROFILE.JOB_TITLE_TOO_LONG'],
       ['nothing that differs from the record', { fullName: NEW_NAME }, 'PROFILE.NO_CHANGE'],
     ])(
@@ -549,6 +549,23 @@ describe('the controlled procedure for an event about the Super Admin (integrati
         expect(await recordOf()).toEqual(record);
       },
     );
+
+    it('VD-S12h refuses moving a past Super Admin hire date past the earliest placement date and writes nothing', async () => {
+      const firstPlaced = (
+        await h.ctx.sql.query<{ valid_from: string }>(
+          `SELECT valid_from::text FROM employee_placements WHERE employee_id = $1 ORDER BY valid_from ASC LIMIT 1`,
+          [saEmployee()],
+        )
+      ).rows[0].valid_from;
+      expect(firstPlaced < h.today()).toBe(true);
+      const before = await writes();
+      const record = await recordOf();
+
+      expect(await problemOf(correct({ hireDate: h.today() }))).toBe('PROFILE.HIRE_DATE_AFTER_PLACEMENT');
+
+      expect(await writes()).toBe(before);
+      expect(await recordOf()).toEqual(record);
+    });
 
     it('refuses a work email somebody else already has, however it is typed, and writes nothing', async () => {
       const other = await h.worker(des, 'S-TAKEN');

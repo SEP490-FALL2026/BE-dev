@@ -9,7 +9,7 @@ import { InvoiceReadingService } from './invoice-reading.service';
 import { InvoicePrefillService } from './prefill/invoice-prefill.service';
 import { emptyInvoice, mapInvoice } from './invoice-span.policy';
 import { invoiceReadingFieldsJson } from '../invocation/invocation-content.json';
-import { fieldsOf, targetOf } from './invoice-reading.types';
+import { fieldsOf, isEmptyReading, targetOf } from './invoice-reading.types';
 
 const actor = { appUserId: 'it' } as AuthenticatedPrincipal;
 const input = { documentId: 'document', kind: 'REQUEST' as const };
@@ -25,6 +25,7 @@ function setup(prefill?: InvoicePrefillService) {
   const configured = jest.fn().mockReturnValue(true);
   const lockDocument = jest.fn();
   const retargetCompleted = jest.fn().mockResolvedValue({ id: 'old', status: 'COMPLETED' });
+  const retireEmpty = jest.fn().mockResolvedValue(true);
   const addSubscriptionSuggestions = jest.fn();
   let transactionOpen = false;
   const consumeOutsideTransaction = (value: { allowed: boolean }) =>
@@ -43,6 +44,7 @@ function setup(prefill?: InvoicePrefillService) {
       insertPending,
       lockDocument,
       retarget: retargetCompleted,
+      retireEmpty,
     } as unknown as InvoiceReadingRepo,
     { consume },
     {
@@ -71,6 +73,7 @@ function setup(prefill?: InvoicePrefillService) {
     consumeOutsideTransaction,
     addSubscriptionSuggestions,
     retargetCompleted,
+    retireEmpty,
   };
 }
 
@@ -84,7 +87,9 @@ describe('invoice reading admission', () => {
 
   it('returns an existing reading without consuming quota', async () => {
     const { service, findLive, consume, insertPending } = setup();
-    findLive.mockResolvedValue({ id: 'old', status: 'COMPLETED' });
+    const withNumber = emptyInvoice();
+    withNumber.fields.vendorInvoiceNumber = { status: 'VERIFIED', value: 'INV-1' };
+    findLive.mockResolvedValue({ id: 'old', status: 'COMPLETED', errorCode: null, fields: withNumber });
     await expect(service.create(actor, input)).resolves.toEqual({ readingId: 'old', status: 'COMPLETED' });
     expect(consume).not.toHaveBeenCalled();
     expect(insertPending).not.toHaveBeenCalled();
@@ -128,24 +133,22 @@ describe('invoice reading admission', () => {
 
   it('retargets a completed reading with existing invoice fields and without consuming quota', async () => {
     const { service, findLive, consume, insertPending, addSubscriptionSuggestions, retargetCompleted } = setup();
+    const withNumber = emptyInvoice();
+    withNumber.fields.vendorInvoiceNumber = { status: 'VERIFIED', value: 'INV-1' };
     findLive.mockResolvedValue({
       id: 'old',
       status: 'COMPLETED',
+      errorCode: null,
       organizationId: 'org',
       kind: 'REQUEST',
-      fields: emptyInvoice(),
+      fields: withNumber,
     });
     await expect(
       service.create(actor, { ...input, kind: 'SUBSCRIPTION', subscriptionId: 'new-subscription' }),
     ).resolves.toEqual({ readingId: 'old', status: 'COMPLETED' });
-    expect(addSubscriptionSuggestions).toHaveBeenCalledWith(
-      'org',
-      'new-subscription',
-      emptyInvoice(),
-      expect.anything(),
-    );
+    expect(addSubscriptionSuggestions).toHaveBeenCalledWith('org', 'new-subscription', withNumber, expect.anything());
     expect(retargetCompleted).toHaveBeenCalledWith(expect.anything(), 'old', 'SUBSCRIPTION', {
-      ...emptyInvoice(),
+      ...withNumber,
       subscriptionId: 'new-subscription',
     });
     expect(consume).not.toHaveBeenCalled();
@@ -356,5 +359,25 @@ describe('invoice reading admission', () => {
     expect(normal.reading.prefill?.body.netAmount).toEqual({ amount: '100000' });
     expect(normal.reading.prefill?.body.nonDeductibleTax).toEqual({ amount: '10000' });
     expect(normal.reading.prefill?.taxes).toHaveLength(1);
+  });
+
+  it('VD-S8a..d detects empty readings, retires after quota check, and keeps NOT_READABLE reusable', async () => {
+    expect(isEmptyReading({ status: 'NOT_READABLE', errorCode: 'AI.OUTPUT_INVALID', fields: null })).toBe(false);
+    expect(isEmptyReading({ status: 'COMPLETED', errorCode: null, fields: { invalid: true } })).toBe(true);
+    const { service, findLive, retireEmpty, insertPending, consume } = setup();
+    findLive.mockResolvedValue({
+      id: 'old',
+      status: 'COMPLETED',
+      errorCode: 'AI.OUTPUT_INVALID',
+      fields: emptyInvoice(),
+    });
+    consume.mockResolvedValueOnce({ allowed: false, retryAfterMs: 5000 });
+    await expect(service.create(actor, input)).rejects.toMatchObject({ code: 'RATE_LIMITED' });
+    expect(retireEmpty).not.toHaveBeenCalled();
+
+    consume.mockResolvedValueOnce({ allowed: true });
+    await expect(service.create(actor, input)).resolves.toEqual({ readingId: 'reading', status: 'PENDING' });
+    expect(retireEmpty).toHaveBeenCalledWith(expect.anything(), 'old');
+    expect(insertPending).toHaveBeenCalledTimes(1);
   });
 });

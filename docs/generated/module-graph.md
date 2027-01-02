@@ -132,8 +132,8 @@ flowchart BT
   optimization -->|10| personnel
   optimization -->|9| policies
   optimization -->|14| usage
-  organization -->|17| audit
-  organization -->|12| notifications
+  organization -->|18| audit
+  organization -->|13| notifications
   personnel -->|24| audit
   personnel -->|14| catalog
   personnel -->|4| devices
@@ -141,17 +141,17 @@ flowchart BT
   personnel -->|37| licensing
   personnel -->|6| notifications
   personnel -->|6| operating_parameters
-  personnel -->|104| organization
+  personnel -->|106| organization
   personnel -->|9| requests
   policies -->|5| audit
   policies -->|4| identity_access
   policies -->|2| notifications
   policies -->|7| organization
-  requests -->|68| audit
+  requests -->|69| audit
   requests -->|52| budgets
   requests -->|83| catalog
   requests -->|2| devices
-  requests -->|11| finance
+  requests -->|12| finance
   requests -->|51| identity_access
   requests -->|86| licensing
   requests -->|19| notifications

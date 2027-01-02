@@ -23,22 +23,30 @@ describe('RevocationOpeningQuery.lock', () => {
   const closedAt = new Date('2026-12-20T05:00:00.000Z');
   const before = new Date(closedAt.getTime() - 1);
   const after = new Date(closedAt.getTime() + 1);
-  const liveDeparture = { id: 'departure-task', status: 'QUEUED', revocationSource: 'DEPARTURE' };
+  const liveDeparture = { id: 'departure-task', status: 'QUEUED', revocationSource: 'DEPARTURE', dueOn: '2026-12-31' };
 
-  function opening(live: typeof liveDeparture | null = null) {
+  function opening(
+    live: typeof liveDeparture | null = null,
+    opts?: { reasonFound?: boolean; closedDueOn?: string | null },
+  ) {
     return new RevocationOpeningQuery(
       { lockLiveRevocation: jest.fn().mockResolvedValue(live) } as unknown as ProvisioningTaskRepo,
-      { find: jest.fn().mockResolvedValue(null) } as unknown as ProvisioningTaskReasonRepo,
+      {
+        find: jest.fn().mockResolvedValue(opts?.reasonFound ? { id: 'reason-1' } : null),
+      } as unknown as ProvisioningTaskReasonRepo,
       { lock: jest.fn().mockResolvedValue(assignment) } as unknown as AssignmentEndService,
       {
-        findClosedFailedRevocationFor: jest.fn().mockResolvedValue({ id: 'closed-task', closedAt }),
+        findClosedFailedRevocationFor: jest
+          .fn()
+          .mockResolvedValue({ id: 'closed-task', closedAt, dueOn: opts?.closedDueOn ?? null }),
       } as unknown as RevocationReadRepo,
     );
   }
 
+  // SPEC S13: OpenedRevocation includes dueOn.
   const existing = {
     kind: 'existing',
-    result: { taskId: 'closed-task', created: false, reasonAdded: false, status: 'CLOSED_FAILED' },
+    result: { taskId: 'closed-task', created: false, reasonAdded: false, status: 'CLOSED_FAILED', dueOn: null },
   };
   const pending = { kind: 'pending', assignment, live: null };
 
@@ -59,6 +67,32 @@ describe('RevocationOpeningQuery.lock', () => {
       kind: 'pending',
       assignment,
       live: liveDeparture,
+    });
+  });
+
+  it('S13 returns live.dueOn when the same source and reference already exist on the live task', async () => {
+    expect(await opening(liveDeparture, { reasonFound: true }).lock(tx, 'ROLE_ENDED', input)).toEqual({
+      kind: 'existing',
+      result: {
+        taskId: 'departure-task',
+        created: false,
+        reasonAdded: false,
+        status: 'QUEUED',
+        dueOn: '2026-12-31',
+      },
+    });
+  });
+
+  it('S13 returns failed.dueOn when a CLOSED_FAILED task blocks reopening', async () => {
+    expect(await opening(null, { closedDueOn: '2026-12-25' }).lock(tx, 'ROLE_ENDED', input)).toEqual({
+      kind: 'existing',
+      result: {
+        taskId: 'closed-task',
+        created: false,
+        reasonAdded: false,
+        status: 'CLOSED_FAILED',
+        dueOn: '2026-12-25',
+      },
     });
   });
 });

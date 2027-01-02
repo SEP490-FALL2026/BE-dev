@@ -93,7 +93,8 @@ describe('ticket order in spend batches (integration, real PostgreSQL)', () => {
       proposal: { year: h.year, requestedAmount: { amount: '3000000' } },
       version: {
         base: { amount: '2300000' },
-        reserve: { amount: '1000000' },
+        // SPEC S6 (D31-29): 20% cap counts unconfirmed ticket items (1.7M total draw); 10M reserve (2M cap) keeps §7.7(b) under cap.
+        reserve: { amount: '10000000' },
         reserveReason: 'Fixture reserve for order test',
       },
     });

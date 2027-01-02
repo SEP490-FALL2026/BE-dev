@@ -9,6 +9,7 @@ describe('vendor-charge.policy (W3-20)', () => {
         free: 0,
         commitmentTermMonths: 12 as const,
         billingCycle: 'MONTHLY' as const,
+        startDate: '2026-07-01',
         renewalDate: '2026-12-01',
         endDate: '2027-06-30',
         monthlyUnitPriceMinor: 500_000n,
@@ -24,6 +25,7 @@ describe('vendor-charge.policy (W3-20)', () => {
         free: 0,
         commitmentTermMonths: 12 as const,
         billingCycle: 'ANNUAL' as const,
+        startDate: '2026-07-01',
         renewalDate: '2027-07-01',
         endDate: '2027-06-30',
         monthlyUnitPriceMinor: 500_000n,
@@ -39,6 +41,7 @@ describe('vendor-charge.policy (W3-20)', () => {
         free: 0,
         commitmentTermMonths: 12 as const,
         billingCycle: 'ANNUAL' as const,
+        startDate: '2026-07-01',
         renewalDate: null,
         endDate: '2027-06-30',
         monthlyUnitPriceMinor: 500_000n,
@@ -54,6 +57,7 @@ describe('vendor-charge.policy (W3-20)', () => {
         free: 0,
         commitmentTermMonths: 12 as const,
         billingCycle: 'ANNUAL' as const,
+        startDate: '2026-07-01',
         renewalDate: '2027-07-01',
         endDate: '2027-06-30',
         monthlyUnitPriceMinor: 150_000n,
@@ -69,6 +73,7 @@ describe('vendor-charge.policy (W3-20)', () => {
         free: 0,
         commitmentTermMonths: 12 as const,
         billingCycle: 'ANNUAL' as const,
+        startDate: '2026-07-01',
         renewalDate: '2027-07-01',
         endDate: '2027-06-30',
         monthlyUnitPriceMinor: 150_000n,
@@ -87,6 +92,7 @@ describe('vendor-charge.policy (W3-20)', () => {
       free: 0,
       commitmentTermMonths: 12 as const,
       billingCycle: 'ANNUAL' as const,
+      startDate: '2026-07-01',
       renewalDate: '2027-07-01',
       endDate: '2027-06-30',
       monthlyUnitPriceMinor: 500_000n,
@@ -97,5 +103,22 @@ describe('vendor-charge.policy (W3-20)', () => {
     expect(vendorChargeUntilRenewalOf({ ...base, commitmentTermMonths: 1 })).toBeUndefined();
     expect(vendorChargeUntilRenewalOf({ ...base, commitmentTermMonths: null })).toBeUndefined();
     expect(vendorChargeUntilRenewalOf({ ...base, billingCycle: 'OTHER' })).toBeUndefined();
+  });
+
+  it('VD-S9k estimates 160,000 until 2027-01-05 from startDate when renewalDate and endDate are null', () => {
+    expect(
+      vendorChargeUntilRenewalOf({
+        today: '2026-12-20',
+        free: 0,
+        commitmentTermMonths: 12,
+        billingCycle: 'MONTHLY',
+        startDate: '2026-11-05',
+        renewalDate: null,
+        endDate: null,
+        monthlyUnitPriceMinor: 310_000n,
+        minimumSeats: null,
+        seatsToday: 5,
+      }),
+    ).toEqual({ until: '2027-01-05', amountMinor: 160_000n, mode: 'MONTHLY' });
   });
 });

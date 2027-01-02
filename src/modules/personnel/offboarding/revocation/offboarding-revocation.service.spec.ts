@@ -95,7 +95,7 @@ function harness(
   let index = 0;
   const openRevocation = jest.fn().mockImplementation(() => {
     const res = opened[index++] ?? { created: false, reasonAdded: false };
-    return Promise.resolve({ taskId: `t-${index}`, status: 'QUEUED', ...res });
+    return Promise.resolve({ taskId: `t-${index}`, status: 'QUEUED', dueOn: null, ...res });
   });
   const renewalCarryChainsOf = jest.fn().mockResolvedValue(new Map());
   const licensing = { listPersonalSeatsOf: jest.fn().mockResolvedValue(seats), renewalCarryChainsOf, openRevocation };

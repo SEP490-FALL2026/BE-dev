@@ -112,3 +112,13 @@ export function fieldsOf(row: Pick<InvoiceReadingRecord, 'fields'>): ReturnType<
   const checked = invoiceFieldsSchema.safeParse(fields);
   return checked.success ? checked.data : null;
 }
+
+/** True when a completed reading produced no usable data and should be retired on re-read (S8). */
+export function isEmptyReading(row: Pick<InvoiceReadingRecord, 'status' | 'errorCode' | 'fields'>): boolean {
+  if (row.status !== 'COMPLETED') return false;
+  if (row.errorCode === 'AI.OUTPUT_INVALID') return true;
+  const parsed = fieldsOf(row);
+  if (!parsed) return true;
+  const hasFieldValue = Object.values(parsed.fields).some((field) => field !== undefined && field.value !== null);
+  return !hasFieldValue && parsed.lines.length === 0 && (parsed.taxLines?.length ?? 0) === 0;
+}

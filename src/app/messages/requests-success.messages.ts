@@ -142,6 +142,10 @@ export const REQUESTS_SUCCESS_MESSAGES: Readonly<Record<string, UserMessageEntry
     vi: 'Đã gửi hóa đơn mua sắm.',
     en: 'Submitted the purchase invoice.',
   },
+  'PURCHASE_INVOICE.TAX_RECLASSIFIED': {
+    vi: 'Đã cập nhật phân loại thuế cho hóa đơn mua sắm.',
+    en: 'Reclassified tax on the purchase invoice.',
+  },
   'REQUEST_TICKET.FOUND': {
     vi: 'Đã lấy thông tin phiếu yêu cầu.',
     en: 'Fetched the request ticket.',
