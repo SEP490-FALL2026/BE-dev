@@ -1,4 +1,4 @@
-import { escapeRegExp, fold, isUnaccented, stripMarks } from '../invocation/text-fold.policy';
+import { fold, isUnaccented, stripMarks } from '../invocation/text-fold.policy';
 import type { AnalysisFact, AnalysisFacts } from './analysis-facts.types';
 import { modelToolLabel, normalizedToolName, toolNamesOf } from './analysis-tool-names.policy';
 import type { FactReading } from './decision-analysis.types';
@@ -50,12 +50,26 @@ function appliesToHolding(scope: string, held: AnalysisFact): boolean {
   );
 }
 
+const WORD_CHAR = /[\p{L}\p{N}]/u;
+
+function containsWholeToken(outer: string, inner: string): boolean {
+  if (inner === '' || inner.length > outer.length) return false;
+  for (let at = outer.indexOf(inner); at >= 0; at = outer.indexOf(inner, at + 1)) {
+    const leftOk = at === 0 || !WORD_CHAR.test(outer[at - 1]);
+    const rightAt = at + inner.length;
+    const rightOk = rightAt === outer.length || !WORD_CHAR.test(outer[rightAt]);
+    if (leftOk && rightOk) return true;
+  }
+  return false;
+}
+
+function heldToolNames(held: AnalysisFact): readonly string[] {
+  return toolNamesOf(modelToolLabel(held.label, held.toolName)).map(normalizedToolName).filter(Boolean);
+}
+
 function ownsTool(owner: string, held: AnalysisFact): boolean {
-  const names = toolNamesOf(modelToolLabel(held.label, held.toolName)).map(normalizedToolName);
   const ownerName = normalizedToolName(owner);
-  const within = (inner: string, outer: string) =>
-    inner !== '' && new RegExp(String.raw`(?<![\p{L}\p{N}])${escapeRegExp(inner)}(?![\p{L}\p{N}])`, 'u').test(outer);
-  return names.some((name) => within(name, ownerName) || within(ownerName, name));
+  return heldToolNames(held).some((name) => containsWholeToken(ownerName, name) || containsWholeToken(name, ownerName));
 }
 
 interface Denial {
@@ -63,16 +77,34 @@ interface Denial {
   readonly owner: string | null;
 }
 
+function normalizeTail(rawTail: string): string {
+  return rawTail.replace(/[\p{Pd}\s]+/gu, ' ').trim();
+}
+
+function isAccentedException(clean: string, norm: string, index: number, length: number, plain: boolean): boolean {
+  if (plain) return true;
+  return clean.length === norm.length && ACCENTED_EXCEPTION_WORD.test(clean.slice(index, index + length));
+}
+
 function ownerExcludesHeldTool(ownerMarked: string, held: AnalysisFact, plain: boolean): boolean {
   const clean = ownerMarked.normalize('NFKC').replace(/\p{Mn}/gu, '');
   const norm = stripMarks(clean);
-  const aligned = clean.length === norm.length;
+  const firstWordAt = norm.search(WORD_CHAR);
+  if (firstWordAt < 0) return false;
+  const names = heldToolNames(held);
+  const maxNameLen = names.reduce((max, name) => Math.max(max, name.length), 0);
+  let checkedFirstSuffix = false;
   for (const match of norm.matchAll(EXCEPTION_WORDS_GLOBAL)) {
-    const rawSlice = aligned ? clean.slice(match.index, match.index + match[0].length) : '';
-    if (!plain && !ACCENTED_EXCEPTION_WORD.test(rawSlice)) continue;
-    const before = norm.slice(0, match.index);
-    const after = norm.slice(match.index + match[0].length);
-    if (/[\p{L}\p{N}]/u.test(before) && ownsTool(after.trim(), held)) return true;
+    if (match.index <= firstWordAt || !isAccentedException(clean, norm, match.index, match[0].length, plain)) continue;
+    const end = match.index + match[0].length;
+    if (!checkedFirstSuffix) {
+      checkedFirstSuffix = true;
+      const tail = normalizeTail(norm.slice(end));
+      if (names.some((name) => containsWholeToken(tail, name) || containsWholeToken(name, tail))) return true;
+    } else if (norm.length - end <= maxNameLen * 2 + 4) {
+      const tail = normalizeTail(norm.slice(end));
+      if (names.some((name) => containsWholeToken(name, tail))) return true;
+    }
   }
   return false;
 }
