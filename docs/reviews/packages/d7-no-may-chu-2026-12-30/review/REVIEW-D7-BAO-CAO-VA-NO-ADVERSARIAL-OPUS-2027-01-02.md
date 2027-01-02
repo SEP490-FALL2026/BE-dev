@@ -4,10 +4,10 @@ SHA đã soi: R1 `04f0c79e4`; vá nợ `72ec01aa5`; gốc `167b668ad`. Skill đ�
 
 ## Kết luận nhanh
 
-| Phần | Critical | Required | Nit |
-|---|---|---|---|
-| R1 | 0 | 2 (1 lỗi chạy, 1 thiếu test) | 7 |
-| Vá nợ | 0 | 3 (1 test xanh giả, 1 thiếu cắt chữ, 1 thiếu test) | 7 |
+| Phần  | Critical | Required                                           | Nit |
+| ----- | -------- | -------------------------------------------------- | --- |
+| R1    | 0        | 2 (1 lỗi chạy, 1 thiếu test)                       | 7   |
+| Vá nợ | 0        | 3 (1 test xanh giả, 1 thiếu cắt chữ, 1 thiếu test) | 7   |
 
 - **Công thức tiền của R1 không sai đồng nào** trong 39 tình huống tôi chạy.
 - **Lỗi nặng nhất là R1-1**: một ứng dụng có KPI-3 trên 100 % làm **cả báo cáo** trả lỗi 500. Ca này gặp được trong tháng 12 hằng năm.
@@ -39,20 +39,20 @@ SHA đã soi: R1 `04f0c79e4`; vá nợ `72ec01aa5`; gốc `167b668ad`. Skill đ�
 
 Đột biến tôi tự chạy trên `savings-summary.policy.spec.ts` (bản gốc xanh, 12 đột biến: 3 đỏ, 9 sống):
 
-| Đột biến | Unit | Integration có bắt không (đọc mã) |
-|---|---|---|
-| Bỏ bậc `REVIEW` | đỏ | |
-| `NEVER` tính vào `unpricedCount` | đỏ | |
-| `assessedOn` lấy ngày cũ nhất | đỏ | |
-| `earliestOn` lấy ngày **lớn nhất** | **sống** | không |
-| `earliestOn` bỏ ngày hôm nay (`>=` thành `>`) | **sống** | không |
-| Bỏ `unpriced.realised` (hủy mà thiếu giá thì không đếm) | **sống** | không |
-| Bỏ `unpriced.avoided` | **sống** | không; mảng này luôn rỗng |
-| `reclaimedSeats` không cộng vào từng ứng dụng | **sống** | không, VD-R1c chỉ xem tổng |
-| Đảo thứ tự tên ứng dụng | **sống** | không |
-| Cắt còn 2 ứng dụng thay vì 200 | **sống** | không |
-| Bỏ lọc mẫu số 0 | **sống** | không |
-| Đếm `K1` gấp đôi | **sống** | có, VD-R1h |
+| Đột biến                                                | Unit     | Integration có bắt không (đọc mã) |
+| ------------------------------------------------------- | -------- | --------------------------------- |
+| Bỏ bậc `REVIEW`                                         | đỏ       |                                   |
+| `NEVER` tính vào `unpricedCount`                        | đỏ       |                                   |
+| `assessedOn` lấy ngày cũ nhất                           | đỏ       |                                   |
+| `earliestOn` lấy ngày **lớn nhất**                      | **sống** | không                             |
+| `earliestOn` bỏ ngày hôm nay (`>=` thành `>`)           | **sống** | không                             |
+| Bỏ `unpriced.realised` (hủy mà thiếu giá thì không đếm) | **sống** | không                             |
+| Bỏ `unpriced.avoided`                                   | **sống** | không; mảng này luôn rỗng         |
+| `reclaimedSeats` không cộng vào từng ứng dụng           | **sống** | không, VD-R1c chỉ xem tổng        |
+| Đảo thứ tự tên ứng dụng                                 | **sống** | không                             |
+| Cắt còn 2 ứng dụng thay vì 200                          | **sống** | không                             |
+| Bỏ lọc mẫu số 0                                         | **sống** | không                             |
+| Đếm `K1` gấp đôi                                        | **sống** | có, VD-R1h                        |
 
 Thêm bốn lỗ hổng:
 
@@ -75,18 +75,18 @@ Thêm bốn lỗ hổng:
 
 ## A3. Đối chiếu từng dòng bảng SPEC
 
-| Dòng SPEC | Kết quả |
-|---|---|
-| Có thể tiết kiệm | Đúng. Dùng chung điều kiện _chưa đóng_ với `countUnclosed` |
-| Đã tránh mua | Đúng. So `recorded_on` kiểu ngày |
-| Giảm ghế | Đúng. Ranh giới năm theo giờ tổ chức; chỉ đếm lần lớn hơn 0; gắn gói của kỳ |
-| Hủy hẳn | Đúng, trừ Nit 2 và 3 |
-| Ghế thu hồi `K2` | Đúng. Đếm mọi nguồn, đúng chữ SPEC |
-| KPI-3 | Công thức đúng, **hỏng ở DTO (R1-1)** |
-| Không có tổng ba số | Đúng. Không trường nào |
-| `byApplication` | Đúng tới 200 dòng |
-| Gói cá nhân đã hủy | Đúng. Loại `TIME_LIMITED_EXPIRY`, `PLAN_SWITCH` |
-| Quyền đọc | Đúng. Finance, Người duyệt chi, IT Admin |
+| Dòng SPEC           | Kết quả                                                                     |
+| ------------------- | --------------------------------------------------------------------------- |
+| Có thể tiết kiệm    | Đúng. Dùng chung điều kiện _chưa đóng_ với `countUnclosed`                  |
+| Đã tránh mua        | Đúng. So `recorded_on` kiểu ngày                                            |
+| Giảm ghế            | Đúng. Ranh giới năm theo giờ tổ chức; chỉ đếm lần lớn hơn 0; gắn gói của kỳ |
+| Hủy hẳn             | Đúng, trừ Nit 2 và 3                                                        |
+| Ghế thu hồi `K2`    | Đúng. Đếm mọi nguồn, đúng chữ SPEC                                          |
+| KPI-3               | Công thức đúng, **hỏng ở DTO (R1-1)**                                       |
+| Không có tổng ba số | Đúng. Không trường nào                                                      |
+| `byApplication`     | Đúng tới 200 dòng                                                           |
+| Gói cá nhân đã hủy  | Đúng. Loại `TIME_LIMITED_EXPIRY`, `PLAN_SWITCH`                             |
+| Quyền đọc           | Đúng. Finance, Người duyệt chi, IT Admin                                    |
 
 Trả lời các câu hỏi cụ thể:
 
@@ -100,32 +100,32 @@ Trả lời các câu hỏi cụ thể:
 
 24 tình huống cho `summarizeSavings` và 15 cho `LicensingSavingsApi` (kho giả, không database), ở `C:/Users/Asus/AppData/Local/Temp/claude/s/991994955035/scratchpad/opusF/t/savings.t.ts` và `lic.t.ts`. Vài kết quả:
 
-| Tình huống | Kết quả |
-|---|---|
-| 10 ghế × 250.000 × 12, đọc 31/07 và 01/08 | 0 đ; 30.000.000 đ |
-| Đóng 31/12/2026, đọc 2026 và 2027 vào 02/01/2027 | 0; 30.000.000 đ |
-| Thêm một dòng `REMOVED` 5 ghế | vẫn 30.000.000 đ |
-| Hai dòng: 2 × 50.000 × 12 và 3 × 100.000 × 12 | 1.200.000 đ và 3.600.000 đ, mỗi gói đếm 1 |
-| Thiếu độ dài kỳ | 0 đ, `unpricedCount` 1 |
-| Khoản USD | 0 đ, `unpricedCount` đúng ô |
-| `year` là `99999` | DTO cho qua, service chặn 422 |
-| `year` là `0x7EA` | được đọc là 2026, vô hại |
+| Tình huống                                       | Kết quả                                   |
+| ------------------------------------------------ | ----------------------------------------- |
+| 10 ghế × 250.000 × 12, đọc 31/07 và 01/08        | 0 đ; 30.000.000 đ                         |
+| Đóng 31/12/2026, đọc 2026 và 2027 vào 02/01/2027 | 0; 30.000.000 đ                           |
+| Thêm một dòng `REMOVED` 5 ghế                    | vẫn 30.000.000 đ                          |
+| Hai dòng: 2 × 50.000 × 12 và 3 × 100.000 × 12    | 1.200.000 đ và 3.600.000 đ, mỗi gói đếm 1 |
+| Thiếu độ dài kỳ                                  | 0 đ, `unpricedCount` 1                    |
+| Khoản USD                                        | 0 đ, `unpricedCount` đúng ô               |
+| `year` là `99999`                                | DTO cho qua, service chặn 422             |
+| `year` là `0x7EA`                                | được đọc là 2026, vô hại                  |
 
 ## A5. VD và MUT của R1
 
-| Mã | Nhận xét |
-|---|---|
-| VD-R1a | Đạt. Dữ liệu chèn bằng SQL |
-| VD-R1b | Đạt |
-| VD-R1c | Đạt. Chỉ xem tổng, không xem theo ứng dụng |
-| VD-R1d | Đạt phần tính. Dòng đóng bằng SQL, không qua luồng hủy thật |
-| VD-R1e | Đạt |
-| VD-R1f | Đạt ở unit. Không có ca đọc database |
-| VD-R1g | **Yếu:** test tự `UPDATE … 'CLOSED'`, không chứng minh thu hồi xong thì khuyến nghị tự đóng |
-| VD-R1h, i | Đạt |
-| VD-R1j | Đạt |
-| VD-R1k | **Yếu:** xem R1-2 |
-| MUT-R1, 6 mục | Cả sáu có test bắt được. Tôi không chạy lại các đột biến cần database |
+| Mã            | Nhận xét                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------- |
+| VD-R1a        | Đạt. Dữ liệu chèn bằng SQL                                                                  |
+| VD-R1b        | Đạt                                                                                         |
+| VD-R1c        | Đạt. Chỉ xem tổng, không xem theo ứng dụng                                                  |
+| VD-R1d        | Đạt phần tính. Dòng đóng bằng SQL, không qua luồng hủy thật                                 |
+| VD-R1e        | Đạt                                                                                         |
+| VD-R1f        | Đạt ở unit. Không có ca đọc database                                                        |
+| VD-R1g        | **Yếu:** test tự `UPDATE … 'CLOSED'`, không chứng minh thu hồi xong thì khuyến nghị tự đóng |
+| VD-R1h, i     | Đạt                                                                                         |
+| VD-R1j        | Đạt                                                                                         |
+| VD-R1k        | **Yếu:** xem R1-2                                                                           |
+| MUT-R1, 6 mục | Cả sáu có test bắt được. Tôi không chạy lại các đột biến cần database                       |
 
 PLAN Task 10 bước 4 yêu cầu tạo dữ liệu qua luồng thật khi có bộ dựng. Các ca dùng SQL thẳng mà không ghi GAP.
 
@@ -166,14 +166,14 @@ PLAN Task 10 bước 4 yêu cầu tạo dữ liệu qua luồng thật khi có b
 
 Đột biến tôi chạy trên unit N16 (6 đột biến, 1 đỏ, 5 sống):
 
-| Đột biến | Kết quả |
-|---|---|
-| Bỏ so **gói** (`Figma Pro` đổi thành `Figma Team` không cảnh báo) | **sống** |
-| Bỏ so **tên phần mềm** | **sống** |
-| Bỏ chặn dòng trùng mã | **sống** |
-| Bỏ chặn mã lạ | **sống** |
-| Bỏ chặn ô tên trống | đỏ |
-| Chỉ bỏ `!line.lineCode` | **sống**, vì mã lạ vẫn bị chặn sau đó |
+| Đột biến                                                          | Kết quả                               |
+| ----------------------------------------------------------------- | ------------------------------------- |
+| Bỏ so **gói** (`Figma Pro` đổi thành `Figma Team` không cảnh báo) | **sống**                              |
+| Bỏ so **tên phần mềm**                                            | **sống**                              |
+| Bỏ chặn dòng trùng mã                                             | **sống**                              |
+| Bỏ chặn mã lạ                                                     | **sống**                              |
+| Bỏ chặn ô tên trống                                               | đỏ                                    |
+| Chỉ bỏ `!line.lineCode`                                           | **sống**, vì mã lạ vẫn bị chặn sau đó |
 
 - Tên VD-N16b ghi _skips … unknown, duplicate_ nhưng không có dòng nào thử hai ca này.
 - Dòng cuối trùng đúng mô tả của coder ở `MUT-N16 (1)`: _bỏ `!line.lineCode`_, ghi là `KILLED_RED`. Tôi **không tái hiện được**. Cần hỏi coder đã đột biến thế nào.
@@ -195,24 +195,24 @@ PLAN Task 10 bước 4 yêu cầu tạo dữ liệu qua luồng thật khi có b
 
 ## B3. Trả lời mục 3: N2
 
-| Đường cấp `K1` | Kết quả |
-|---|---|
-| Cấp đơn, cấp từng người của Request nhóm | Cùng đi qua `holders.personal`, **có chặn** |
-| Đổi gói tại chỗ | Chỉ `K2`, không áp, đúng SPEC |
-| Gia hạn quyền | Dùng lại tài khoản cũ, không áp |
-| Nhập hàng loạt ghế ban đầu | Chỉ `K2` |
-| Sửa bằng chứng | DTO không nhận tài khoản |
-| Quyền theo chức danh | Nguồn là lô khóa hoặc dòng thuê bao, không phải `K1` |
-| Seed | Không thấy ca nào cấp sai; CI của nhánh xanh |
+| Đường cấp `K1`                           | Kết quả                                              |
+| ---------------------------------------- | ---------------------------------------------------- |
+| Cấp đơn, cấp từng người của Request nhóm | Cùng đi qua `holders.personal`, **có chặn**          |
+| Đổi gói tại chỗ                          | Chỉ `K2`, không áp, đúng SPEC                        |
+| Gia hạn quyền                            | Dùng lại tài khoản cũ, không áp                      |
+| Nhập hàng loạt ghế ban đầu               | Chỉ `K2`                                             |
+| Sửa bằng chứng                           | DTO không nhận tài khoản                             |
+| Quyền theo chức danh                     | Nguồn là lô khóa hoặc dòng thuê bao, không phải `K1` |
+| Seed                                     | Không thấy ca nào cấp sai; CI của nhánh xanh         |
 
-| Email nhập | Kết quả |
-|---|---|
-| `binh@co.vn`, `  BINH@co.vn  ` | chặn |
-| `binh+ai@co.vn` | chặn, hợp lý vì là hộp thư của Bình |
-| `b.inh@co.vn`, `an.ai@co.vn` | nhận, đúng SPEC |
-| Của chính người nhận | nhận |
-| Của người đã nghỉ | chặn |
-| Của Super Admin | chặn, vì cũng là nhân viên |
+| Email nhập                     | Kết quả                             |
+| ------------------------------ | ----------------------------------- |
+| `binh@co.vn`, `  BINH@co.vn  ` | chặn                                |
+| `binh+ai@co.vn`                | chặn, hợp lý vì là hộp thư của Bình |
+| `b.inh@co.vn`, `an.ai@co.vn`   | nhận, đúng SPEC                     |
+| Của chính người nhận           | nhận                                |
+| Của người đã nghỉ              | chặn                                |
+| Của Super Admin                | chặn, vì cũng là nhân viên          |
 
 - **Lộ thông tin:** câu lỗi chỉ nhắc lại email IT vừa gõ, không có tên hay mã. Đạt.
 - **Ghi dở:** không. Kiểm nằm trong giao dịch, trước khi ghi quyền.
@@ -227,34 +227,34 @@ PLAN Task 10 bước 4 yêu cầu tạo dữ liệu qua luồng thật khi có b
 
 ## B5. Trả lời mục 5
 
-| Việc | Kết quả |
-|---|---|
-| N4 | Mã sản phẩm không đổi. Một vế xanh giả (NO-1), hai chỗ yếu (Nit 2, 3). Không còn `it.skip` |
-| N5 | Đúng chữ SPEC, cả hai tiếng, cả hai dạng tham số |
-| N6 | Đúng. `budgetMine` có chi tiêu và cam kết |
-| N9 | Đúng. `licenseKeyList` không bị sửa |
-| N13 | Đúng. Chỉ thêm `reason` khi từ chối |
-| N15 | Đúng. Không nơi nào khác dùng `baselineRows` theo nghĩa cũ |
-| N16 | Đúng phần so và không chặn gửi; thiếu cắt chữ (NO-2) |
+| Việc | Kết quả                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------ |
+| N4   | Mã sản phẩm không đổi. Một vế xanh giả (NO-1), hai chỗ yếu (Nit 2, 3). Không còn `it.skip` |
+| N5   | Đúng chữ SPEC, cả hai tiếng, cả hai dạng tham số                                           |
+| N6   | Đúng. `budgetMine` có chi tiêu và cam kết                                                  |
+| N9   | Đúng. `licenseKeyList` không bị sửa                                                        |
+| N13  | Đúng. Chỉ thêm `reason` khi từ chối                                                        |
+| N15  | Đúng. Không nơi nào khác dùng `baselineRows` theo nghĩa cũ                                 |
+| N16  | Đúng phần so và không chặn gửi; thiếu cắt chữ (NO-2)                                       |
 
 ## B6. VD và MUT phần vá nợ
 
-| Mã | Nhận xét |
-|---|---|
-| VD-N2a → d | Đạt |
-| VD-N3a, b, c, e | Đạt, kèm gate quét mọi route |
-| VD-N3d | Đạt |
-| VD-N4a | Đạt, yếu về tiền. Loại quyền đang cấp dở (GAP-7) |
-| VD-N4b | Đạt chữ VD, yếu hơn câu luật |
-| VD-N4c | **Một vế xanh giả** |
-| VD-N4d | Đạt |
-| VD-N5, N6, N9 | Đạt. N6 và N9 chạy http với nguồn giả |
-| VD-N13a, b | Đạt |
-| VD-N15a, b | Đạt |
-| VD-N16a | Đạt |
-| VD-N16b | **Yếu** (NO-3) |
-| MUT-N2, N3, N13, N15 | Đọc thấy test bắt được. Tôi không chạy lại |
-| MUT-N16 | (1) không tái hiện; (2), (3) hợp lý, không chạy lại |
+| Mã                   | Nhận xét                                            |
+| -------------------- | --------------------------------------------------- |
+| VD-N2a → d           | Đạt                                                 |
+| VD-N3a, b, c, e      | Đạt, kèm gate quét mọi route                        |
+| VD-N3d               | Đạt                                                 |
+| VD-N4a               | Đạt, yếu về tiền. Loại quyền đang cấp dở (GAP-7)    |
+| VD-N4b               | Đạt chữ VD, yếu hơn câu luật                        |
+| VD-N4c               | **Một vế xanh giả**                                 |
+| VD-N4d               | Đạt                                                 |
+| VD-N5, N6, N9        | Đạt. N6 và N9 chạy http với nguồn giả               |
+| VD-N13a, b           | Đạt                                                 |
+| VD-N15a, b           | Đạt                                                 |
+| VD-N16a              | Đạt                                                 |
+| VD-N16b              | **Yếu** (NO-3)                                      |
+| MUT-N2, N3, N13, N15 | Đọc thấy test bắt được. Tôi không chạy lại          |
+| MUT-N16              | (1) không tái hiện; (2), (3) hợp lý, không chạy lại |
 
 **GAP của vá nợ:** duyệt 2, 3, 4, 5 (phần định dạng), 8.
 
@@ -275,13 +275,13 @@ PLAN Task 10 bước 4 yêu cầu tạo dữ liệu qua luồng thật khi có b
 
 # PHẦN C. GỘP NHÁNH (`git merge-tree`)
 
-| Cặp | Kết quả |
-|---|---|
-| R1 × vá nợ | **Xung đột 4 tệp:** `licensing.module.ts`, `licensing/README.md`, `FE-HANDOFF.md`, `docs/generated/module-graph.md` |
-| R1 × `fix/d7-no-gia-han` (`b6428dec2`) | Sạch |
-| R1 × `feat/d7-seed-history` (`abcdcea8b`) | Sạch |
-| R1 × `fix/d7-ai-tan-suat` (`db438d44f`) | Sạch, không chung tệp |
-| Vá nợ × ba nhánh trên | Sạch |
+| Cặp                                       | Kết quả                                                                                                             |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| R1 × vá nợ                                | **Xung đột 4 tệp:** `licensing.module.ts`, `licensing/README.md`, `FE-HANDOFF.md`, `docs/generated/module-graph.md` |
+| R1 × `fix/d7-no-gia-han` (`b6428dec2`)    | Sạch                                                                                                                |
+| R1 × `feat/d7-seed-history` (`abcdcea8b`) | Sạch                                                                                                                |
+| R1 × `fix/d7-ai-tan-suat` (`db438d44f`)   | Sạch, không chung tệp                                                                                               |
+| Vá nợ × ba nhánh trên                     | Sạch                                                                                                                |
 
 - **Xung đột chỉ là hai bên cùng thêm dòng**, giữ cả hai. Không đổi hành vi.
 - `FE-HANDOFF.md` sẽ có **hai mục số 6**, phải đánh số lại.
@@ -301,12 +301,12 @@ PLAN Task 10 bước 4 yêu cầu tạo dữ liệu qua luồng thật khi có b
 
 # Việc đề nghị gửi Neon
 
-| Thứ tự | Việc | Chặn gộp |
-|---|---|---|
-| 1 | R1-1: bỏ trần 100 của KPI-3, thêm test 10/6 | Có |
-| 2 | NO-1: sửa VD-N4c để thật sự kiểm luật đóng hồ sơ | Có |
-| 3 | NO-2: cắt 200 ký tự | Có |
-| 4 | R1-2, NO-3: bổ sung test | Nên cùng lượt |
-| 5 | N2 Nit 1, mô tả `never 0`, hai dòng `FE-HANDOFF.md` | Nên cùng lượt |
+| Thứ tự | Việc                                                | Chặn gộp      |
+| ------ | --------------------------------------------------- | ------------- |
+| 1      | R1-1: bỏ trần 100 của KPI-3, thêm test 10/6         | Có            |
+| 2      | NO-1: sửa VD-N4c để thật sự kiểm luật đóng hồ sơ    | Có            |
+| 3      | NO-2: cắt 200 ký tự                                 | Có            |
+| 4      | R1-2, NO-3: bổ sung test                            | Nên cùng lượt |
+| 5      | N2 Nit 1, mô tả `never 0`, hai dòng `FE-HANDOFF.md` | Nên cùng lượt |
 
 **Hỏi Owner:** (a) hủy gói tháng có `endDate` xa thì tính tiết kiệm từ kỳ trả kế hay từ `endDate`; (b) GAP-7 sửa luôn hay ghi sổ nợ.
