@@ -1,10 +1,19 @@
 import { EXCEPTION_WORDS } from '../decision-analysis/analysis-held-tool.policy';
+import {
+  ACCENTED_EXCEPTION_WORD,
+  classifyRevokedClause,
+  hasRevocationVerb,
+  isUnaccented,
+  matchesAccentedWord,
+  REVOCATION_TOOL_TOKEN,
+} from '../decision-analysis/analysis-revocation.policy';
 import { keepsPlanPrefix, namePattern, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
 
 export type HoldingClaim =
   | 'REVOKED'
+  | 'REVOKED_DEPT'
   | 'REVOKED_NOT_YET'
   | 'REVOKED_OTHER'
   | 'DENIED'
@@ -19,7 +28,7 @@ export interface HoldingClaimInfo {
   otherSubject: boolean;
 }
 
-const TOOL_TOKEN = '__tool__';
+const TOOL_TOKEN = REVOCATION_TOOL_TOKEN;
 const WB_L = String.raw`(?<![\p{L}\p{N}_])`;
 const WB_R = String.raw`(?![\p{L}\p{N}_])`;
 
@@ -94,45 +103,6 @@ const EXCLUDES_TOOL_RE = new RegExp(
   'u',
 );
 
-const REVOKED_VERB = String.raw`(?:bi\s+thu\s+hoi|revoked)`;
-const REVOKED_VERB_RE = new RegExp(`${WB_L}${REVOKED_VERB}${WB_R}`, 'u');
-const REVOKED_VERB_GLOBAL = new RegExp(REVOKED_VERB_RE.source, 'gu');
-const REVOKED_MOD = String.raw`(?:da|vua|moi|he|phai)`;
-const REVOKED_UNREAL_RE = new RegExp(
-  `${WB_L}(?:sap|se|chua|khong|co\\s+the|chuan\\s+bi|dang|not|being|will\\s+be)(?:\\s+${REVOKED_MOD}){0,3}\\s+${REVOKED_VERB}${WB_R}`,
-  'u',
-);
-const REVOKED_CONDITIONAL_RE = new RegExp(`${WB_L}(?:neu|if)${WB_R}`, 'u');
-const REVOKED_FEAR_RE = new RegExp(`${WB_L}(?:khong\\s+muon|so|lo)${WB_R}[\\s\\S]*?${WB_L}${TOOL_TOKEN}${WB_R}`, 'u');
-const RESTORED_RE = new RegExp(
-  `${WB_L}(?:(?:(?:da|duoc|vua|moi)\\s+){1,3}(?:cap\\s+lai|tra\\s+lai|mo\\s+lai)|restored)${WB_R}`,
-  'gu',
-);
-const RESTORED_BLOCKER_RE = new RegExp(`${WB_L}(?:xin|de\\s+nghi|can|muon|mong|chua|khong)${WB_R}`, 'u');
-const SELF_2_LEAD = String.raw`(?:^\s*|(?:^|${WB_L})(?:vi|do|nen|va|roi|hom\s+qua|tuan\s+truoc|thang\s+truoc)\s+)`;
-const REVOKED_SELF_1 = new RegExp(
-  `${WB_L}${TOOL_TOKEN}(?:\\s+cua\\s+(?:em|toi|minh))?(?:\\s+(?:da|vua|moi))?\\s+bi\\s+thu\\s+hoi${WB_R}`,
-  'u',
-);
-const REVOKED_SELF_2 = new RegExp(
-  `${SELF_2_LEAD}(?:em|toi|minh)(?:\\s+(?:da|vua|moi))?\\s+bi\\s+thu\\s+hoi(?:\\s+(?:ghe|quyen|tai\\s+khoan|goi))?\\s+${TOOL_TOKEN}${WB_R}`,
-  'u',
-);
-const REVOKED_SELF_3 = new RegExp(
-  `${WB_L}my\\s+${TOOL_TOKEN}(?:\\s+(?:seat|license|access|account))?\\s+(?:was|were|has\\s+been|have\\s+been)\\s+revoked${WB_R}`,
-  'u',
-);
-const DEPT_OWNER = String.raw`(?:phong|nhom|bo\s+phan|team)\s+(?:em|toi|minh)`;
-const REVOKED_DEPT_1 = new RegExp(
-  `${WB_L}${TOOL_TOKEN}\\s+cua\\s+${DEPT_OWNER}(?:\\s+(?:da|vua|moi))?\\s+bi\\s+thu\\s+hoi${WB_R}`,
-  'u',
-);
-const REVOKED_DEPT_2 = new RegExp(
-  `${SELF_2_LEAD}${DEPT_OWNER}(?:\\s+(?:da|vua|moi))?\\s+bi\\s+thu\\s+hoi(?:\\s+(?:ghe|quyen|tai\\s+khoan|goi))?\\s+${TOOL_TOKEN}${WB_R}`,
-  'u',
-);
-const REVOKED_CLAUSE_SPLIT = new RegExp(`${WB_L}(?:nen|vi\\s+vay|do\\s+do|roi|con|so|then|va|and)${WB_R}`, 'u');
-const ONLY_TOOL_NOUN = /^(?:ghe|quyen|tai\s+khoan|goi|seat|license|access|account)?$/u;
 const GENERAL_VI_DENIAL_RE = new RegExp(
   `${WB_L}${POSSESSION_DENIAL}\\s+(?:(?:mot|bat ky|quyen su dung|quyen dung)\\s+){0,2}(?:cong cu|phan mem|ung dung)(?:\\s+(?!(?:de|cho|va|ma|cua|trong|voi)${WB_R})[\\p{L}\\p{N}-]+){0,5}\\s+nao(?:\\s+(?:ca|het|khac))?${CLAUSE_END}`,
   'u',
@@ -380,64 +350,22 @@ function invertedDenialInfo(prepared: string, match: RegExpExecArray): HoldingCl
   return { claim: 'DENIED', otherSubject: SUBJECT_OTHERS.test(stripMarks(subjectText)) };
 }
 
-export function excludesHeldTool(clause: string, names: readonly string[]): boolean {
+export function excludesHeldTool(clause: string, names: readonly string[], reason = clause): boolean {
   const withTool = replaceToolNames(normalizeApostrophes(fold(clause, true)), names);
-  return withTool.includes(TOOL_TOKEN) && EXCLUDES_TOOL_RE.test(stripMarks(withTool));
-}
-
-function isRestoredInSentence(sentence: string): boolean {
-  const norm = stripMarks(normalizeApostrophes(fold(sentence, true)));
-  for (const match of norm.matchAll(RESTORED_RE)) {
-    const before = norm.slice(0, match.index);
-    const revEnd = [...before.matchAll(REVOKED_VERB_GLOBAL)].map((m) => m.index + m[0].length).at(-1) ?? 0;
-    const commaEnd = Math.max(before.lastIndexOf(','), before.lastIndexOf(';')) + 1;
-    if (!RESTORED_BLOCKER_RE.test(before.slice(Math.max(revEnd, commaEnd)))) return true;
-  }
-  return false;
-}
-
-function isRevokedNotYet(norm: string, sentence: string): boolean {
   return (
-    REVOKED_UNREAL_RE.test(norm) ||
-    REVOKED_CONDITIONAL_RE.test(norm) ||
-    REVOKED_FEAR_RE.test(norm) ||
-    isRestoredInSentence(sentence)
+    withTool.includes(TOOL_TOKEN) &&
+    matchesAccentedWord(EXCLUDES_TOOL_RE, withTool, isUnaccented(reason), ACCENTED_EXCEPTION_WORD)
   );
 }
 
-function isOwnOrDeptRevoked(norm: string): boolean {
-  return (
-    REVOKED_SELF_1.test(norm) ||
-    REVOKED_SELF_2.test(norm) ||
-    REVOKED_SELF_3.test(norm) ||
-    REVOKED_DEPT_1.test(norm) ||
-    REVOKED_DEPT_2.test(norm)
-  );
-}
-
-function isOtherToolRevoked(norm: string): boolean {
-  const revMatch = REVOKED_VERB_RE.exec(norm);
-  if (!revMatch || norm.slice(0, revMatch.index).includes(TOOL_TOKEN)) return false;
-  const afterRev = norm.slice(revMatch.index + revMatch[0].length);
-  const toolIdx = afterRev.indexOf(TOOL_TOKEN);
-  if (toolIdx < 0) return false;
-  const between = afterRev.slice(0, toolIdx);
-  const split = REVOKED_CLAUSE_SPLIT.exec(between);
-  if (!split) return false;
-  if (split[0] !== 'va' && split[0] !== 'and') return true;
-  const afterSplit = between.slice(split.index + split[0].length).trim();
-  return afterSplit !== '' && !ONLY_TOOL_NOUN.test(afterSplit);
-}
-
-function revokedClaimOf(clause: string, names: readonly string[], sentence: string): HoldingClaimInfo | null {
+function revokedClaimOf(clause: string, names: readonly string[], reason: string): HoldingClaimInfo | null {
   const withTool = replaceToolNames(normalizeApostrophes(fold(clause, true)), names);
-  if (!withTool.includes(TOOL_TOKEN)) return null;
-  const norm = stripMarks(withTool);
-  if (!REVOKED_VERB_RE.test(norm)) return null;
-  if (isRevokedNotYet(norm, sentence)) return { claim: 'REVOKED_NOT_YET', otherSubject: false };
-  if (isOwnOrDeptRevoked(norm)) return { claim: 'REVOKED', otherSubject: false };
-  if (isOtherToolRevoked(norm)) return { claim: 'REVOKED_NOT_YET', otherSubject: false };
-  return { claim: 'REVOKED_OTHER', otherSubject: false };
+  if (!hasRevocationVerb(withTool)) return null;
+  const base = nonRevokedClaimInfoOf(clause, names);
+  const baseKind = base.claim === 'DENIED' || base.claim === 'AFFIRMED' ? base.claim : 'OTHER';
+  const classified = classifyRevokedClause(withTool, reason, baseKind);
+  if (classified === null) return null;
+  return classified === 'USE_BASE' ? base : { claim: classified, otherSubject: false };
 }
 
 function nonRevokedClaimInfoOf(clause: string, names: readonly string[]): HoldingClaimInfo {
@@ -496,8 +424,10 @@ export function denialSubjectOf(clause: string, names: readonly string[]): Denia
   return 'APPLICANT';
 }
 
-export function deniesEveryTool(clause: string, sentence: string): boolean {
-  if (EXCEPTION_WORDS.test(stripMarks(fold(sentence, true)))) return false;
+export function deniesEveryTool(clause: string, sentence: string, reason = sentence): boolean {
+  if (matchesAccentedWord(EXCEPTION_WORDS, fold(sentence, true), isUnaccented(reason), ACCENTED_EXCEPTION_WORD)) {
+    return false;
+  }
   const prepared = prepareClause(clause, []);
   const match =
     GENERAL_VI_DENIAL_RE.exec(prepared) ?? GENERAL_EN_ANY_RE.exec(prepared) ?? GENERAL_EN_NO_RE.exec(prepared);
@@ -513,10 +443,9 @@ export function deniedOutcomeFor(clause: string, factCode: string, names: readon
   return subject === 'OTHERS' ? 'SILENT' : 'CONTRADICTS';
 }
 
-function revokedOutcomeFor(clause: string, factCode: string, names: readonly string[]): ClaimOutcome {
-  if (factCode === 'EQUIVALENT_ASSESSED') return 'SILENT';
-  const expected = factCode === 'DEPT_HAS_EQUIVALENT' ? 'DEPARTMENT' : 'APPLICANT';
-  return denialSubjectOf(clause, names) === expected ? 'CONTRADICTS' : 'SILENT';
+function assessedOutcomeFor(claim: 'ASSESS_DENIED' | 'ASSESSED', factCode: string): ClaimOutcome | null {
+  if (factCode !== 'EQUIVALENT_ASSESSED') return null;
+  return claim === 'ASSESS_DENIED' ? 'CONTRADICTS' : 'CONSISTENT';
 }
 
 export function claimOutcomeFor(
@@ -525,11 +454,22 @@ export function claimOutcomeFor(
   factCode: string,
   names: readonly string[],
 ): ClaimOutcome | null {
-  if (claim === 'NOT_USING' || claim === 'REVOKED_OTHER') return 'SILENT';
-  if (claim === 'REVOKED') return revokedOutcomeFor(clause, factCode, names);
-  if (claim === 'DENIED') return deniedOutcomeFor(clause, factCode, names);
-  if (claim === 'AFFIRMED') return factCode === 'EQUIVALENT_ASSESSED' ? 'SILENT' : 'CONSISTENT';
-  if (claim === 'ASSESS_DENIED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONTRADICTS';
-  if (claim === 'ASSESSED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONSISTENT';
-  return null;
+  switch (claim) {
+    case 'NOT_USING':
+    case 'REVOKED_OTHER':
+      return 'SILENT';
+    case 'REVOKED':
+      return factCode === 'SAME_GROUP_HELD' ? 'CONTRADICTS' : 'SILENT';
+    case 'REVOKED_DEPT':
+      return factCode === 'DEPT_HAS_EQUIVALENT' ? 'CONTRADICTS' : 'SILENT';
+    case 'DENIED':
+      return deniedOutcomeFor(clause, factCode, names);
+    case 'AFFIRMED':
+      return factCode === 'EQUIVALENT_ASSESSED' ? 'SILENT' : 'CONSISTENT';
+    case 'ASSESS_DENIED':
+    case 'ASSESSED':
+      return assessedOutcomeFor(claim, factCode);
+    default:
+      return null;
+  }
 }

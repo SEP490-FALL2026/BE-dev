@@ -178,6 +178,14 @@ describe('SPEC S5 exception clauses on AI path (VD-S5c..VD-S5h)', () => {
     const reason = 'Ngoài Canva em không có công cụ nào khác';
     expect(checkAi(reason, 'CONTRADICTS', 'Canva')).toEqual({ relation: 'SILENT', quote: null });
   });
+
+  it.each([
+    'Phòng chưa dự trù Canva nên em không có',
+    'Quý này chưa dự trù Canva nên em chưa được cấp',
+    'Em làm ở phòng đối ngoại Canva chưa được cấp',
+  ])('VD-S5i keeps AI CONTRADICTS when accented text has trù/ngoại instead of trừ/ngoài: %s', (reason) => {
+    expect(checkAi(reason, 'CONTRADICTS', 'Canva')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
 });
 
 describe('SPEC S10 revoked seat claims (VD-S10a..VD-S10l)', () => {
@@ -284,5 +292,96 @@ describe('SPEC S10 revoked seat claims (VD-S10a..VD-S10l)', () => {
     const reason = 'Ghế Canva của em đã bị thu hồi, chưa được cấp lại';
     const quote = 'Ghế Canva của em đã bị thu hồi';
     expect(checkRevoked(reason, 'CONTRADICTS', quote)).toEqual({ relation: 'CONTRADICTS', quote });
+  });
+
+  it.each([
+    'Em không có Canva vì đã bị thu hồi',
+    'Em không còn ghế Canva do bị thu hồi tháng trước',
+    'Em chưa có Canva vì tài khoản cũ bị thu hồi',
+    'Canva em không có vì bị thu hồi rồi',
+    'Em khong con Canva vi da bi thu hoi thang truoc',
+    'I no longer have Canva since it was revoked',
+    'I can no longer sign in to Canva now that my emergency seat was revoked',
+    'Em không có Canva dù ghế Canva chưa bị thu hồi',
+  ])('VD-S10m keeps CONTRADICTS when existing denial or fallback negation holds: %s', (reason) => {
+    expect(checkRevoked(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+
+  it('VD-S10m keeps CONTRADICTS on verbatim saved AI case for Velnori 215', () => {
+    const reason = 'I can no longer sign in to Velnori 215 now that my emergency seat was revoked';
+    expect(checkRevoked(reason, 'CONTRADICTS', reason, 'SAME_GROUP_HELD', 'Velnori 215')).toEqual({
+      relation: 'CONTRADICTS',
+      quote: reason,
+    });
+  });
+
+  it.each([
+    'Em không làm được vì ghế Canva của phòng em đã bị thu hồi',
+    'Em xin Figma vì ghế Canva của phòng em đã bị thu hồi',
+    'Em xin Figma vì phòng em đã bị thu hồi ghế Canva',
+  ])('VD-S10n uses matched department revocation subject over leading self pronoun: %s', (reason) => {
+    expect(checkRevoked(reason, 'CONTRADICTS', reason, 'SAME_GROUP_HELD')).toEqual({ relation: 'SILENT', quote: null });
+    expect(checkRevoked(reason, 'CONTRADICTS', reason, 'DEPT_HAS_EQUIVALENT')).toEqual({
+      relation: 'CONTRADICTS',
+      quote: reason,
+    });
+  });
+
+  it.each([
+    'Bạn An có ghế Canva bị thu hồi',
+    'Anh Nam báo Canva đã bị thu hồi',
+    'Đồng nghiệp em dùng Canva bị thu hồi nên nhờ em làm giúp',
+    'Laptop cài Canva đã bị thu hồi',
+  ])('VD-S10p silences CONTRADICTS when unowned tool revocation is mid-clause: %s', (reason) => {
+    expect(checkRevoked(reason, 'CONTRADICTS')).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
+    ['Canva của em đã bị thu hồi, nay đã được IT cấp lại', 'Canva của em đã bị thu hồi'],
+    ['Canva của em đã bị thu hồi, em đã xin và được cấp lại', 'Canva của em đã bị thu hồi'],
+    ['Canva của em đã bị thu hồi, không lâu sau đã được cấp lại', 'Canva của em đã bị thu hồi'],
+    ['Canva của em đã bị thu hồi, hôm nay IT cấp lại rồi', 'Canva của em đã bị thu hồi'],
+    ['Ghế Canva của em đã bị thu hồi. Hôm nay đã được cấp lại.', 'Ghế Canva của em đã bị thu hồi'],
+  ] as const)('VD-S10q silences CONTRADICTS when seat is restored anywhere later in reason: %s', (reason, quote) => {
+    expect(checkRevoked(reason, 'CONTRADICTS', quote)).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
+    'Canva của em đã bị thu hồi, đang chờ được cấp lại',
+    'Canva của em đã bị thu hồi, hy vọng sớm được cấp lại',
+    'Canva của em đã bị thu hồi, em cần được cấp lại',
+    'Canva của em đã bị thu hồi, mong được cấp lại sớm',
+  ])('VD-S10r keeps CONTRADICTS when blocker stands immediately before restored phrase: %s', (reason) => {
+    expect(checkRevoked(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+
+  it.each([
+    'Em đang giữ Canva vì ghế Figma đã bị thu hồi',
+    'Em đang dùng Canva do Figma của em bị thu hồi',
+    'Em vẫn dùng Canva và ghế Figma của em đã bị thu hồi',
+    'I still use Canva because my Figma seat was revoked',
+    'Ghế Figma của em đã bị thu hồi vì em đã có Canva',
+  ])('VD-S10s keeps CONSISTENT when applicant affirms holding Canva while Figma was revoked: %s', (reason) => {
+    expect(checkRevoked(reason, 'CONSISTENT')).toEqual({ relation: 'CONSISTENT', quote: reason });
+  });
+
+  it.each([
+    'Vì một số lý do ghế Canva của em đã bị thu hồi',
+    'Theo hồ sơ thì ghế Canva của em đã bị thu hồi',
+    'Như em đã nêu ở phiếu trước thì ghế Canva của em đã bị thu hồi',
+    'I moved teams so my Canva seat was revoked',
+  ])('VD-S10t keeps CONTRADICTS on accented số/sơ/nêu and English so: %s', (reason) => {
+    expect(checkRevoked(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+
+  it.each([
+    ['Ghế Canva của em đã được thu hồi', 'CONTRADICTS'],
+    ['Em đã được thu hồi ghế Canva', 'CONTRADICTS'],
+    ['Ghế Canva của em chưa được thu hồi', 'SILENT'],
+  ] as const)('VD-S10u handles "được thu hồi" phrasing: %s -> %s', (reason, expected) => {
+    expect(checkRevoked(reason, 'CONTRADICTS')).toEqual({
+      relation: expected,
+      quote: expected === 'SILENT' ? null : reason,
+    });
   });
 });

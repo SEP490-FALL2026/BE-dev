@@ -145,15 +145,18 @@ function fallbackRelationForClause(
 
 function relationForClaim(
   clause: string,
-  sentence: string,
+  reason: string,
   factCode: string,
   modelRelation: 'CONSISTENT' | 'CONTRADICTS',
   unaccentedSource: boolean,
   names: readonly string[],
 ): RelationOutcome {
-  if (modelRelation === 'CONTRADICTS' && excludesHeldTool(clause, names)) return 'SILENT';
-  const info = holdingClaimInfoOf(clause, names, sentence);
+  if (modelRelation === 'CONTRADICTS' && excludesHeldTool(clause, names, reason)) return 'SILENT';
+  const info = holdingClaimInfoOf(clause, names, reason);
   if (info.otherSubject) return 'SILENT';
+  if (info.claim === 'REVOKED_OTHER' && modelRelation === 'CONTRADICTS') {
+    return fallbackRelationForClause(clause, factCode, modelRelation, unaccentedSource, names);
+  }
   if (info.claim === 'REVOKED_NOT_YET') {
     return modelRelation === 'CONTRADICTS'
       ? 'SILENT'
@@ -190,8 +193,7 @@ function resolveNamedRelation(
   for (const at of quoteOccurrences(normSource, normQuote)) {
     const clause = clauseForOccurrence(normSource, at, at + normQuote.length, names);
     if (clause === null) return 'SILENT';
-    const sentence = fullSentenceAround(normSource, at, at + normQuote.length);
-    const next = relationForClaim(clause, sentence, factCode, modelRelation, unaccentedSource, names);
+    const next = relationForClaim(clause, normSource, factCode, modelRelation, unaccentedSource, names);
     if (result !== null && result !== next) return 'SILENT';
     result = next;
   }
@@ -228,7 +230,7 @@ function generalDenialForOccurrence(source: string, at: number, end: number, fac
   const lineEnd = rawLineEnd < 0 ? source.length : rawLineEnd;
   const spans = splitClauseSpans(source.slice(lineStart, lineEnd));
   const overlapping = spans.filter((s) => s.start < end - lineStart && s.end > at - lineStart);
-  const matching = overlapping.filter((s) => deniesEveryTool(s.text, sentence));
+  const matching = overlapping.filter((s) => deniesEveryTool(s.text, sentence, source));
   if (matching.length === 0) return 'SILENT';
   const allowed = matching.some((s) => {
     const subject = denialSubjectOf(s.text, []);
