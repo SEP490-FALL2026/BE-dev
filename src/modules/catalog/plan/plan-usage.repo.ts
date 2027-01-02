@@ -123,16 +123,23 @@ export class PlanUsageRepo {
   }
 
   /** All PER_SEAT plans judged by the latest weekly pass, with active seats, period-end purchased seats, and assessed date. */
-  allActiveAndPurchased(
+  async allActiveAndPurchased(
     tx?: DbTx,
   ): Promise<{ planId: string; activeSeats: number; purchasedSeats: number; assessedOn: BusinessDate }[]> {
-    return this.ratesWithPurchased(null, tx);
+    const rows = await this.ratesWithPurchased(null, tx);
+
+    return rows.map(({ planId, activeSeats, purchasedSeats, assessedOn }) => ({
+      planId,
+      activeSeats,
+      purchasedSeats,
+      assessedOn: fromDateColumn(assessedOn),
+    }));
   }
 
   private async ratesWithPurchased(
     planIds: readonly string[] | null,
     tx?: DbTx,
-  ): Promise<{ planId: string; activeSeats: number; purchasedSeats: number; assessedOn: BusinessDate }[]> {
+  ): Promise<{ planId: string; activeSeats: number; purchasedSeats: number; assessedOn: Date }[]> {
     const db = tx ?? this.prisma;
     const rates = await db.planUsageRate.findMany({
       where: {
@@ -151,7 +158,7 @@ export class PlanUsageRepo {
       planId: rate.planId,
       activeSeats: rate.activeSeats,
       purchasedSeats: (lineTotals.get(rate.planId) ?? 0) + (legacyTotals.get(rate.planId) ?? 0),
-      assessedOn: fromDateColumn(rate.assessedOn),
+      assessedOn: rate.assessedOn,
     }));
   }
 
