@@ -68,6 +68,7 @@ export const seedCommand = defineCommand({
           args: effectiveArgs,
           secrets: passwords,
           accounts: app.get(DemoAccountsApi),
+          history: true,
           finance: app.get(FinanceApi),
           stockTasks: app.get(LocalDemoStockIdleTaskApi),
           invoiceTasks: app.get(LocalDemoInvoiceTaskApi),

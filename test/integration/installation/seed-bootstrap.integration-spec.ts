@@ -52,6 +52,7 @@ describe('seed bootstrap from an empty database (integration, real API and Postg
       args: args(allowBootstrap),
       secrets: { ...secrets, superAdminPassword: password },
       accounts: demo.get(DemoAccountsApi),
+      history: false,
       stockTasks: demo.get(LocalDemoStockIdleTaskApi),
       invoiceTasks: demo.get(LocalDemoInvoiceTaskApi),
       allowlistSeed: demo.get(LocalDemoAllowlistApi),

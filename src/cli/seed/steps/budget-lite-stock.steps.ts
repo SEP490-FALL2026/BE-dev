@@ -4,7 +4,7 @@ import { catalogAdmin } from './catalog.steps';
 import { financePerson } from './finance-kit';
 
 interface ReviewRow {
-  subject: { kind: string; id: string };
+  subject: { kind: string; id: string; applicationName?: string | null; planName?: string | null };
   responsibleItAdmin: { employeeId: string; employeeCode: string } | null;
   vacantSeats: number;
   exceedsIdleRatio: boolean;
@@ -116,17 +116,23 @@ function runOf(ctx: DemoRunContext, tasks: Run['tasks'], openStockIdleTask: Open
   };
 }
 
+function subjectLabel(row: ReviewRow): string {
+  const label = [row.subject.applicationName, row.subject.planName].filter(Boolean).join(' ').trim();
+  return label || row.subject.id;
+}
+
 async function stockTasks(ctx: DemoRunContext): Promise<StepOutcome> {
   const finance = await as(ctx, financePerson(ctx));
   const reviewed = monthBefore(ctx.today, 1);
-  const readReview = () =>
+  const priorMonth = monthBefore(ctx.today, 2);
+  const readReview = (month: string) =>
     listAll<ReviewRow>(
       ctx,
       finance,
-      `/stock-reviews?year=${Number(reviewed.slice(0, 4))}&month=${Number(reviewed.slice(5, 7))}`,
+      `/stock-reviews?year=${Number(month.slice(0, 4))}&month=${Number(month.slice(5, 7))}`,
     );
   const tasks = () => listAll<TaskRow>(ctx, finance, '/stock-idle-tasks');
-  const review = await readReview();
+  const review = await readReview(reviewed);
   if (isComplete(review, await tasks())) return { status: 'present', detail: 'việc kho đã đủ trạng thái' };
 
   const over = review.filter(
@@ -134,20 +140,30 @@ async function stockTasks(ctx: DemoRunContext): Promise<StepOutcome> {
   );
   if (over.length < SUBJECTS_NEEDED)
     return { status: 'conflict', detail: `cần ${SUBJECTS_NEEDED} thuê bao vượt 10 %, có ${over.length}` };
+  const [first, second, waiting, late, under] = over;
+  const priorReview = await readReview(priorMonth);
+  const lateInPrior = priorReview.find(
+    (row) => row.subject.kind === 'SUBSCRIPTION' && row.subject.id === late.subject.id,
+  );
+  if (!lateInPrior?.exceedsIdleRatio) {
+    return {
+      status: 'conflict',
+      detail: `${subjectLabel(lateInPrior ?? late)} không vượt 10 % ở tháng ${priorMonth.slice(0, 7)}`,
+    };
+  }
   if (ctx.mode === 'plan') return { status: 'planned' };
   const openStockIdleTask = ctx.accounts.openStockIdleTask;
   if (!openStockIdleTask) return { status: 'conflict', detail: 'lệnh seed không mở được việc kho' };
 
   const run = runOf(ctx, tasks, openStockIdleTask);
-  const [first, second, waiting, late, under] = over;
   await done(run, first, reviewed, DONE_OUTCOMES[0]);
   await done(run, second, reviewed, DONE_OUTCOMES[1]);
   if (!(await openTaskOf(run, waiting.subject.id)))
     await run.open(waiting, reviewed, addDays(ctx.today, OPEN_DAYS_AHEAD));
-  await overdue(run, late, monthBefore(ctx.today, 2));
+  await overdue(run, lateInPrior, priorMonth);
   if (!review.some(underThreshold)) await bringUnder(ctx, under);
   // What was written is read back: a write the API took without effect is said, never reported as done.
-  if (!isComplete(await readReview(), await tasks()))
+  if (!isComplete(await readReview(reviewed), await tasks()))
     return { status: 'conflict', detail: 'việc kho hoặc thuê bao dưới ngưỡng chưa đủ sau khi ghi' };
 
   return { status: 'done', detail: '2 việc kho xong, 2 việc mở (1 quá hạn), 1 thuê bao có seat trống dưới ngưỡng' };

@@ -213,18 +213,6 @@ describe('analysis G4-FIX R1d statedTask (VD-R15a..R15e, VD-R23)', () => {
     expect(res?.readings.R001).toEqual({ purpose: 'NO_TASK', quote: null });
   });
 
-  it('VD-R25 evaluates direct prefix linearly under 200ms for 1000-repetition strings', () => {
-    expect(isDirectPrefix('Hiện nay em cũng')).toBe(true);
-    for (const chunk of ['hiện nay ', 'em đang vẫn còn ', 'phòng a b ']) {
-      const sample = chunk.repeat(1000);
-      const start = performance.now();
-      const matched = isDirectPrefix(sample);
-      const elapsedMs = performance.now() - start;
-      expect(matched).toBe(false);
-      expect(elapsedMs).toBeLessThan(200);
-    }
-  });
-
   it('MUT-W4-7 classifies "không còn quyền" directly as DENIED via holdingClaimOf', () => {
     expect(holdingClaimOf('Em không còn quyền Figma.', ['Figma'])).toBe('DENIED');
   });

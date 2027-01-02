@@ -167,6 +167,8 @@ export interface DemoSubscription {
   freeAfterBaseline: number;
   /** Seats bought when no baseline file gives the number (K1, K4, K5). */
   quantity?: number;
+  /** Optional two-year historical start metadata added by `withHistory` (SPEC A3). */
+  history?: { yearsAgo: 1 | 2; month: number; fullSeatsMonthsAgo?: number } | 'SEED_MONTH';
 }
 
 /** A lot of licenses of a K4 plan: a purchase made once, on a day in the past, with the price of one license. A plan has one lot or more (a second purchase at another price). */
@@ -309,6 +311,10 @@ export interface DemoInvoice {
   target: 'SUBMITTED' | 'CONFIRMED' | 'RETURNED';
   /** Offset in calendar months from D0's month (e.g. -1 for the previous ended month; default 0). */
   serviceMonthOffset?: number;
+  /** Optional explicit issue date (`YYYY-MM-DD`, defaults to `ctx.today`; used by `HIST-` invoices for month-end dates). */
+  issuedOn?: string;
+  /** Optional per-line seat quantities for multi-line historical subscriptions (matches `sub.lines[]` order). */
+  lineQuantities?: number[];
   /** When set on a CONFIRMED invoice that opens a discrepancy case, Finance closes the case via API. */
   closeDiscrepancy?: {
     outcome: 'EXPLAINED' | 'OUT_OF_PROCESS_SUSPECTED' | 'EXCHANGE_RATE_LINE_PRICE_UPDATED';
@@ -324,6 +330,8 @@ export interface DemoInvoice {
     rate: string;
     unitPriceAmount: string;
     netOriginalAmount: string;
+    rateDate?: string;
+    source?: 'RATE_TABLE' | 'MANUAL';
   };
   /** When true, prints an unrelated fictitious reseller (Bình Minh) to trigger SELLER_NAME_DIFFERS. */
   unrelatedSeller?: true;
