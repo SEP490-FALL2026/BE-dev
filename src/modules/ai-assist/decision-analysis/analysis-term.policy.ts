@@ -56,7 +56,7 @@ const vietnameseDate = new RegExp(
 );
 const frequencyOf = (count: string, times: string) => {
   const before = `(?:once|twice|times|every|each|per|mỗi|${times === 'lan' ? `(?:${count})\\s+lan` : 'lần'})`;
-  const after = `(?:\\s+(?:${count})\\s+${times}|\\s*\\/\\s*(?:${times}|${unitPattern})|\\s+(?:mỗi|moi|một|mot|per|a|each|every)\\s+(?:${unitPattern}))`;
+  const after = `(?:\\s+(?:${count})\\s+${times}|\\s*\\/\\s*${times})`;
   return new RegExp(
     `(?<![\\p{L}\\p{N}])(?:${before}\\s+${durationCore}|${durationCore}${after})(?![\\p{L}\\p{N}])`,
     'giu',
@@ -65,6 +65,17 @@ const frequencyOf = (count: string, times: string) => {
 const frequencyAccented = frequencyOf('[0-9]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười', 'lần');
 const frequencyPlain = frequencyOf('[0-9]+|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi', 'lan');
 const mask = (value: string) => ' '.repeat(value.length);
+// Số đơn vị trên một đơn vị lớn hơn (3 ngày/tuần) là tần suất; đơn vị sau không lớn hơn, hoặc có số theo sau (năm 2027), thì không phải.
+const unitPerUnit = new RegExp(
+  `(?<![\\p{L}\\p{N}])${durationCore}(?:\\s*\\/\\s*|\\s+(?:mỗi|moi|một|mot|per|a|each|every)\\s+)(${unitPattern})(?![\\p{L}\\p{N}])(?!\\s*\\d)`,
+  'giu',
+);
+
+function maskUnitPerUnit(value: string, _count: string, small: string, large: string): string {
+  const smallMonths = units.get(small.toLowerCase());
+  const largeMonths = units.get(large.toLowerCase());
+  return smallMonths !== undefined && largeMonths !== undefined && smallMonths < largeMonths ? mask(value) : value;
+}
 
 function monthsOf(match: RegExpMatchArray): number | null {
   const count = match[1].toLowerCase();
@@ -85,6 +96,7 @@ export function termRelationOf(reason: string, termMonths: number | null): TermR
   const durations = new Map<number, string>();
   const masked = reason
     .replace(vietnameseDate, mask)
+    .replace(unitPerUnit, maskUnitPerUnit)
     .replace(isUnaccented(reason) ? frequencyPlain : frequencyAccented, mask);
   for (const match of masked.matchAll(duration)) {
     const months = monthsOf(match);

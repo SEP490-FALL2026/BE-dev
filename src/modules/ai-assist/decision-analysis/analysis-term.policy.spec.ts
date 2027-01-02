@@ -113,4 +113,18 @@ describe('deterministic term relation', () => {
       expect(termRelationOf(reason, months)).toEqual({ relation, quote });
     },
   );
+
+  it.each([
+    ['Dùng 3 tháng mỗi tuần 2 buổi', 12, 'CONTRADICTS', '3 tháng'],
+    ['dung 3 thang moi tuan 2 buoi', 12, 'CONTRADICTS', '3 thang'],
+    ['Dự án 6 tháng mỗi tháng một lần báo cáo', 12, 'CONSISTENT', '6 tháng'],
+    ['Cần 3 tháng/năm 2027', 12, 'CONTRADICTS', '3 tháng'],
+    ['Dự án 2 tháng/tháng 3 bắt đầu', 12, 'CONTRADICTS', '2 tháng'],
+    ['Project runs 3 months each week has a demo', 12, 'CONTRADICTS', '3 months'],
+  ] as const)(
+    'VD-N14f keeps duration when second unit is not larger or is followed by a number: %s',
+    (reason, months, relation, quote) => {
+      expect(termRelationOf(reason, months)).toEqual({ relation, quote });
+    },
+  );
 });
