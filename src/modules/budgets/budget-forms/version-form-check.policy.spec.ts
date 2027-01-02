@@ -305,4 +305,91 @@ describe('checkVersionForm (BM-12)', () => {
     expect(emptySoftware.problems).toEqual([expect.objectContaining({ kind: 'REQUIRED_EMPTY', row: 9 })]);
     expect(emptySoftware.warnings.some((w) => w.code === 'LINE_NAME_CHANGED')).toBe(false);
   });
+
+  it('VD-N16c: covers plan-only, software-only, duplicate code, unknown code, and 30000-char truncation after comparison', async () => {
+    const planOnly = await check((sheet) => {
+      sheet.getCell('D11').value = 'Team';
+    });
+    expect(planOnly.problems).toEqual([]);
+    expect(planOnly.warnings).toEqual([
+      {
+        code: 'LINE_NAME_CHANGED',
+        lineCode: 'BM10-6',
+        expected: 'Figma · Pro',
+        actual: 'Figma · Team',
+        reason: null,
+      },
+    ]);
+
+    const softwareOnly = await check((sheet) => {
+      sheet.getCell('C11').value = 'Sketch';
+    });
+    expect(softwareOnly.problems).toEqual([]);
+    expect(softwareOnly.warnings).toEqual([
+      {
+        code: 'LINE_NAME_CHANGED',
+        lineCode: 'BM10-6',
+        expected: 'Figma · Pro',
+        actual: 'Sketch · Pro',
+        reason: null,
+      },
+    ]);
+
+    const duplicateCode = await check(
+      (sheet) => {
+        sheet.insertRow(13, ['CS-Slack', null, 'Slack Renamed', null, null, null, null, null, 6_000_000]);
+      },
+      { baseMinor: 63_000_000n },
+    );
+    expect(duplicateCode.problems).toEqual([
+      expect.objectContaining({ kind: 'UNKNOWN_LINE_CODE', row: 13, actual: 'CS-Slack' }),
+    ]);
+    expect(duplicateCode.warnings.filter((w) => w.code === 'LINE_NAME_CHANGED')).toEqual([]);
+
+    const unknownCode = await check(
+      (sheet) => {
+        sheet.insertRow(13, ['CS-999', null, 'Unknown App', 'Pro', null, null, null, null, 1_000_000]);
+      },
+      { baseMinor: 58_000_000n },
+    );
+    expect(unknownCode.problems).toEqual([
+      expect.objectContaining({ kind: 'UNKNOWN_LINE_CODE', row: 13, actual: 'CS-999' }),
+    ]);
+    expect(unknownCode.warnings.filter((w) => w.code === 'LINE_NAME_CHANGED')).toEqual([]);
+
+    const longExpected = [
+      { ...proposalLines[0], software: 'E'.repeat(30_000), plan: 'F'.repeat(30_000) },
+      proposalLines[1],
+    ];
+    const truncated = await check(
+      (sheet) => {
+        sheet.getCell('C11').value = 'A'.repeat(30_000);
+        sheet.getCell('D11').value = 'B'.repeat(30_000);
+      },
+      { proposalLines: longExpected },
+    );
+    expect(truncated.problems).toEqual([]);
+    const truncatedWarnings = truncated.warnings.filter((w) => w.code === 'LINE_NAME_CHANGED');
+    expect(truncatedWarnings).toHaveLength(1);
+    const actualParts = (truncatedWarnings[0].actual ?? '').split(' · ');
+    const expectedParts = (truncatedWarnings[0].expected ?? '').split(' · ');
+    expect(actualParts).toEqual(['A'.repeat(200), 'B'.repeat(200)]);
+    expect(expectedParts).toEqual(['E'.repeat(200), 'F'.repeat(200)]);
+
+    const diffAfter200 = [
+      { ...proposalLines[0], software: `${'S'.repeat(204)}X`, plan: `${'P'.repeat(204)}X` },
+      proposalLines[1],
+    ];
+    const comparedBeforeSlice = await check(
+      (sheet) => {
+        sheet.getCell('C11').value = `${'S'.repeat(204)}Y`;
+        sheet.getCell('D11').value = `${'P'.repeat(204)}X`;
+      },
+      { proposalLines: diffAfter200 },
+    );
+    const diffWarnings = comparedBeforeSlice.warnings.filter((w) => w.code === 'LINE_NAME_CHANGED');
+    expect(diffWarnings).toHaveLength(1);
+    expect((diffWarnings[0].actual ?? '').split(' · ').every((part) => part.length <= 200)).toBe(true);
+    expect((diffWarnings[0].expected ?? '').split(' · ').every((part) => part.length <= 200)).toBe(true);
+  });
 });

@@ -17,8 +17,8 @@ type ReadForm = Extract<VersionFormRead, { kind: 'READ' }>;
 type CurrentLine = { lineCode: string; software: string | null; plan: string | null; amountMinor: bigint | null };
 
 function formatSoftwarePlan(software: string, plan: string | null): string {
-  const trimmedSoftware = software.trim();
-  const trimmedPlan = (plan ?? '').trim();
+  const trimmedSoftware = software.trim().slice(0, 200);
+  const trimmedPlan = (plan ?? '').trim().slice(0, 200);
   return trimmedPlan ? `${trimmedSoftware} · ${trimmedPlan}` : trimmedSoftware;
 }
 
