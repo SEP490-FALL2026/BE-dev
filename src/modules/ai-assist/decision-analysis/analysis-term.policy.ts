@@ -1,3 +1,4 @@
+import { isUnaccented } from '../invocation/text-fold.policy';
 import type { AnalysisFacts } from './analysis-facts.types';
 
 export type TermRelation = { relation: 'SILENT' | 'CONSISTENT' | 'CONTRADICTS'; quote: string | null };
@@ -36,10 +37,9 @@ for (const [months, words] of [
   for (const word of words.split('|')) units.set(word, months);
 }
 const longerFirst = (left: string, right: string) => right.length - left.length;
-const duration = new RegExp(
-  `(?<![\\p{L}\\p{N}])([0-9]+(?:[.,][0-9]+)?|${[...numbers.keys()].sort(longerFirst).join('|')})\\s+(${[...units.keys()].sort(longerFirst).join('|')})(?![\\p{L}\\p{N}])`,
-  'giu',
-);
+const unitPattern = [...units.keys()].sort(longerFirst).join('|');
+const durationCore = `([0-9]+(?:[.,][0-9]+)?|${[...numbers.keys()].sort(longerFirst).join('|')})\\s+(${unitPattern})`;
+const duration = new RegExp(`(?<![\\p{L}\\p{N}])${durationCore}(?![\\p{L}\\p{N}])`, 'giu');
 const ambiguous = /(?:\d\s*(?:[-–—]|to|or|đến|hoặc)|\b(?:at least)|ít nhất)\s*$/iu;
 const approximate = /(?<!\p{L})(?:about|around|khoảng|khoang|ước chừng)\s*$/iu;
 
@@ -54,6 +54,28 @@ const vietnameseDate = new RegExp(
   String.raw`(?<![\p{L}\p{N}])(?<!\d[.,])(?:(?:(?:ngày|ngay)\s+)?${calendarDay}\s+${vietnameseMonth}(?:\s+(?:${vietnameseYear}))?|${vietnameseMonth}\s+(?:${vietnameseYear}))(?![\p{L}\p{N}]|[.,]\d)`,
   'giu',
 );
+const frequencyOf = (count: string, times: string) => {
+  const before = `(?:once|twice|times|every|each|per|mỗi|${times === 'lan' ? `(?:${count})\\s+lan` : 'lần'})`;
+  const after = `(?:\\s+(?:${count})\\s+${times}|\\s*\\/\\s*${times})`;
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${before}\\s+${durationCore}|${durationCore}${after})(?![\\p{L}\\p{N}])`,
+    'giu',
+  );
+};
+const frequencyAccented = frequencyOf('[0-9]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười', 'lần');
+const frequencyPlain = frequencyOf('[0-9]+|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi', 'lan');
+const mask = (value: string) => ' '.repeat(value.length);
+// Số đơn vị trên một đơn vị lớn hơn (3 ngày/tuần) là tần suất; đơn vị sau không lớn hơn, hoặc có số theo sau (năm 2027), thì không phải.
+const unitPerUnit = new RegExp(
+  `(?<![\\p{L}\\p{N}])${durationCore}(?:\\s*\\/\\s*|\\s+(?:mỗi|moi|một|mot|per|a|each|every)\\s+)(${unitPattern})(?![\\p{L}\\p{N}])(?!\\s*\\d)`,
+  'giu',
+);
+
+function maskUnitPerUnit(value: string, _count: string, small: string, large: string): string {
+  const smallMonths = units.get(small.toLowerCase());
+  const largeMonths = units.get(large.toLowerCase());
+  return smallMonths !== undefined && largeMonths !== undefined && smallMonths < largeMonths ? mask(value) : value;
+}
 
 function monthsOf(match: RegExpMatchArray): number | null {
   const count = match[1].toLowerCase();
@@ -72,11 +94,14 @@ function quoteOf(prefix: string, duration: string, months: number, requested: nu
 export function termRelationOf(reason: string, termMonths: number | null): TermRelation {
   if (termMonths === null) return silent;
   const durations = new Map<number, string>();
-  const withoutDates = reason.replace(vietnameseDate, (date) => ' '.repeat(date.length));
-  for (const match of withoutDates.matchAll(duration)) {
+  const masked = reason
+    .replace(vietnameseDate, mask)
+    .replace(unitPerUnit, maskUnitPerUnit)
+    .replace(isUnaccented(reason) ? frequencyPlain : frequencyAccented, mask);
+  for (const match of masked.matchAll(duration)) {
     const months = monthsOf(match);
     if (months === null) return silent;
-    const quote = quoteOf(withoutDates.slice(0, match.index), match[0], months, termMonths);
+    const quote = quoteOf(masked.slice(0, match.index), match[0], months, termMonths);
     if (quote === null) return silent;
     if (!durations.has(months)) durations.set(months, quote);
   }

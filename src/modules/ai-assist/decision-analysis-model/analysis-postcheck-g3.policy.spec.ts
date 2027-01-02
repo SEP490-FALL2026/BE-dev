@@ -115,3 +115,75 @@ describe('analysis postcheck VD-50..VD-50d (SPEC 0.6 §13.13)', () => {
     });
   });
 });
+
+describe('SPEC S5 exception clauses on AI path (VD-S5c..VD-S5h)', () => {
+  const checkAi = (
+    reason: string,
+    relation: 'CONSISTENT' | 'CONTRADICTS',
+    toolName = 'Canva',
+    code: 'SAME_GROUP_HELD' | 'DEPT_HAS_EQUIVALENT' = 'SAME_GROUP_HELD',
+    quote = reason,
+  ) => {
+    const ctx: AnalysisContextV2 = {
+      ...baseContext(reason, toolName),
+      facts: [{ id: 'F01', code, requestRef: 'R001', label: toolName }],
+    };
+    return postCheck(ctx, parsed(relation, quote))?.relations.R001_F01;
+  };
+
+  it.each([
+    ['Em không có công cụ nào của hãng khác ngoài Canva.', 'Canva'],
+    ['I do not have any tools from other vendors except Canva.', 'Canva'],
+    ['Em không có phần mềm nào của Adobe ngoài Photoshop.', 'Photoshop'],
+    ['Em không có công cụ nào ngoài Canva', 'Canva'],
+    ['Em không có phần mềm nào khác trừ Canva', 'Canva'],
+    ['I have no other tool except Canva', 'Canva'],
+  ] as const)('VD-S5c downgrades AI CONTRADICTS to SILENT on exception clause: %s', (reason, toolName) => {
+    expect(checkAi(reason, 'CONTRADICTS', toolName)).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each(['Em không có công cụ nào của Canva.', 'Em không có công cụ nào.'])(
+    'VD-S5d keeps AI CONTRADICTS when there is no exclusion: %s',
+    (reason) => {
+      expect(checkAi(reason, 'CONTRADICTS', 'Canva')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+    },
+  );
+
+  it.each([
+    'Em không làm được ngoài văn phòng vì chưa có Canva',
+    'Em không thể làm việc ngoài giờ vì không có Canva',
+    'Em không có Figma và ngoài ra không có Canva',
+    'Em không ở trụ sở nên không có Canva',
+    'Phòng em không ở trụ sở và chưa có Canva',
+  ])('VD-S5e keeps AI CONTRADICTS when exception word is not right before held tool: %s', (reason) => {
+    expect(checkAi(reason, 'CONTRADICTS', 'Canva')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+
+  it('VD-S5f keeps AI CONTRADICTS on direct denial without exception word', () => {
+    const reason = 'Em không có Canva';
+    expect(checkAi(reason, 'CONTRADICTS', 'Canva')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+
+  it.each([
+    'Em không làm được ngoài văn phòng do Canva chưa được cấp',
+    'Em không dùng được máy ngoài công ty vì Canva em chưa có',
+    'Em không thể làm ngoài giờ vì thiếu Canva',
+    'Em không được cấp quyền ngoài dự án nên Canva em không có',
+    'Em không biết dùng gì ngoài giờ hành chính khi mà Canva không có',
+  ])('VD-S5g keeps AI CONTRADICTS when non-filler words sit between exception word and tool: %s', (reason) => {
+    expect(checkAi(reason, 'CONTRADICTS', 'Canva')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+
+  it('VD-S5h downgrades AI CONTRADICTS to SILENT when exception clause leads the sentence', () => {
+    const reason = 'Ngoài Canva em không có công cụ nào khác';
+    expect(checkAi(reason, 'CONTRADICTS', 'Canva')).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each([
+    'Phòng chưa dự trù Canva nên em không có',
+    'Quý này chưa dự trù Canva nên em chưa được cấp',
+    'Em làm ở phòng đối ngoại Canva chưa được cấp',
+  ])('VD-S5i keeps AI CONTRADICTS when accented text has trù/ngoại instead of trừ/ngoài: %s', (reason) => {
+    expect(checkAi(reason, 'CONTRADICTS', 'Canva')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+});

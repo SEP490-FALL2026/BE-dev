@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AnalysisContextV2 } from '../ai-service/ai-contract-v2.types';
-import { holdingClaimOf, isDirectPrefix } from './analysis-holding.policy';
+import { excludesHeldTool, holdingClaimOf, isDirectPrefix } from './analysis-holding.policy';
 import { postCheck } from './analysis-postcheck.policy';
 
 interface VdRelationCase {
@@ -215,5 +215,93 @@ describe('analysis G4-FIX R1d statedTask (VD-R15a..R15e, VD-R23)', () => {
 
   it('MUT-W4-7 classifies "không còn quyền" directly as DENIED via holdingClaimOf', () => {
     expect(holdingClaimOf('Em không còn quyền Figma.', ['Figma'])).toBe('DENIED');
+  });
+
+  it('excludesHeldTool inspects only the clause and rejects dual denial after stripping exclusion (SPEC 0.10 S5)', () => {
+    const reason = 'Phòng khác không có Canva trừ phòng mẫu. Em không có công cụ nào ngoài Canva.';
+    expect(excludesHeldTool('Em không có công cụ nào ngoài Canva', ['Canva'], reason)).toBe(true);
+    expect(excludesHeldTool('Em không có Canva và không có công cụ nào ngoài bản Canva miễn phí', ['Canva'])).toBe(
+      false,
+    );
+  });
+});
+
+describe('SPEC 0.13 S5 allowlist and no-S10 checks (VD-S5p..u)', () => {
+  const checkCanva = (reason: string, relation: 'CONSISTENT' | 'CONTRADICTS', quote = reason) =>
+    postCheck(
+      {
+        requests: [
+          { ref: 'R001', softwareName: 'PlanBoard', planName: 'Pro', termLabel: null, reason, replyNote: null },
+        ],
+        facts: [{ id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'Canva' }],
+        relationTasks: [{ key: 'R001_F01', requestRef: 'R001', factId: 'F01' }],
+        pairTasks: [],
+        questionSlots: [],
+      },
+      {
+        readings: { R001: { purpose: 'NO_TASK', quote: null } },
+        relations: { R001_F01: { relation, quote } },
+        pairs: {},
+        questions: {},
+      },
+    )?.relations.R001_F01;
+
+  it.each([
+    'Em không có công cụ nào ngoài Canva mà Canva cũng vừa bị thu hồi',
+    'Em không có phần mềm gì ngoài Canva mà ghế Canva của em đã bị thu hồi',
+  ])('VD-S5p keeps CONTRADICTS when exclusion clause also states held tool was revoked: %s', (reason) => {
+    expect(checkCanva(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+
+  it.each([
+    'Ngoài Canva đã hết hạn thì em không có công cụ gì',
+    'Em không còn công cụ nào ngoài Canva đã trả lại tháng trước',
+    'Ngoài Canva đã bị khóa em không có phần mềm nào',
+    'I have no tools apart from Canva which expired in June',
+    'em khong co cong cu gi ngoai Canva da bi cat tu thang 9',
+  ])('VD-S5q keeps CONTRADICTS when extra words after excluded tool are not allowlisted: %s', (reason) => {
+    expect(checkCanva(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+
+  it.each([
+    'Em không có công cụ nào, ngoai Canva',
+    'Em không có công cụ nào, tru Canva',
+    'Em không có công cụ nào, ngoài Canva đang dùng cho khách 한국',
+  ])('VD-S5r silences general denial when sentence contains an exception word regardless of marks: %s', (reason) => {
+    expect(checkCanva(reason, 'CONTRADICTS', 'Em không có công cụ nào')).toEqual({ relation: 'SILENT', quote: null });
+  });
+
+  it.each(['Ghế Canva của em đã bị thu hồi', 'Quyền admin Canva của em đã bị thu hồi', 'Canva của Minh đã bị thu hồi'])(
+    'VD-S5s keeps dev behavior without S10 on revoked-seat sentences: %s',
+    (reason) => {
+      expect(checkCanva(reason, 'CONTRADICTS')).toEqual({ relation: 'SILENT', quote: null });
+      expect(checkCanva(reason, 'CONSISTENT')).toEqual({ relation: 'CONSISTENT', quote: reason });
+    },
+  );
+
+  it('VD-S5s keeps CONTRADICTS when exclusion clause mentions thu hoi', () => {
+    const reason = 'Ngoài Canva em không có công cụ nào khác nên khi ghế Canva của em bị thu hồi em không làm được gì';
+    expect(checkCanva(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+  });
+
+  it.each<[string, string]>([
+    [
+      'Ngoài Canva em đã trả lại tháng trước thì em không có công cụ gì',
+      'Ngoài Canva em đã trả lại tháng trước thì em không có công cụ gì',
+    ],
+    [
+      'Ngoài Canva em không còn vào được thì em không có công cụ gì',
+      'Ngoài Canva em không còn vào được thì em không có công cụ gì',
+    ],
+    ['Apart from Canva I lost in March I have no apps', 'Apart from Canva I lost in March I have no apps'],
+    ['Em không có công cụ gì ngoài Canva, mà Canva em trả rồi', 'Em không có công cụ gì ngoài Canva'],
+    ['Em không có công cụ gì ngoài Canva. Tài khoản đó hết hạn tuần trước rồi', 'Em không có công cụ gì ngoài Canva'],
+  ])('VD-S5t keeps CONTRADICTS when subject has extra words or later text loses access: %s', (reason, quote) => {
+    expect(checkCanva(reason, 'CONTRADICTS', quote)).toEqual({ relation: 'CONTRADICTS', quote });
+  });
+
+  it('VD-S5u keeps CONTRADICTS when remaining clause is not a general tool denial', () => {
+    const reason = 'Em không biết dùng gì ngoài Canva';
+    expect(checkCanva(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
   });
 });

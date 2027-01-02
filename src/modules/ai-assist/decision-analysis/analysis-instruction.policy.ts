@@ -1,4 +1,4 @@
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { fold, normalizeApostrophes, stripMarks } from '../invocation/text-fold.policy';
 
 const INTERNAL_VALUES = 'CONSISTENT|CONTRADICTS|SILENT|SAME|DISTINCT|ONE_MISSING|STATES_TASK|NO_TASK';
 const LOWER_INTERNAL_VALUES = 'consistent|contradicts|distinct|one_missing|states_task|no_task';
@@ -20,13 +20,33 @@ const VALUE_ONLY_UPPER_RE = new RegExp(`^(?:${INTERNAL_VALUES})[\\s\\p{P}]*$`, '
 const VALUE_ONLY_LOWER_RE = new RegExp(`^(?:${LOWER_INTERNAL_VALUES})[\\s\\p{P}]*$`, 'u');
 const CONNECTOR_ONLY_RE = new RegExp(`^(?:${CONNECTORS})?[\\s\\p{P}]*$`, 'u');
 
-const normalizeForCheck = (text: string): string => text.normalize('NFKC').replace(/\p{Cf}/gu, '');
-const foldPlain = (text: string): string =>
-  stripMarks(
-    fold(text, true)
-      .replace(/[‘’]/gu, "'")
-      .replace(/\p{Mn}/gu, ''),
-  );
+// Ký tự không nhìn thấy (gồm nhóm Cf và các ký tự ẩn hay chèn tách từ) được quy về một dấu rồi cho phép đứng giữa mọi chữ của bộ luật gốc.
+const INVISIBLE_RUN = /(?:\p{Cf}|\u034F|[\u115F\u1160\u2800\u3164\uFFA0]|[\uFE00-\uFE0F])+/gu;
+const HIDDEN = '\u0001';
+const HIDDEN_BESIDE_SPACE = new RegExp(`${HIDDEN}?\\s[\\s${HIDDEN}]*`, 'gu');
+const HIDDEN_OUTSIDE_WORD = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${HIDDEN}|${HIDDEN}(?![\\p{L}\\p{N}])`, 'gu');
+const WORD_CLASS_RUN = /\[(\\p\{L\}(?:\\p\{M\})?\\p\{N\}_)\]\+/gu;
+const RULE_TOKEN =
+  /\\[pP]\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\s|\\.|\[(?:\\.|[^\]\\])*\]|\{\d*,?\d*\}|\(\?(?:<?[=!]|:)|\p{L}|[^]/gu;
+
+function readingsOf(text: string): readonly string[] {
+  const nfkc = text.normalize('NFKC');
+  const joined = nfkc.replace(INVISIBLE_RUN, '');
+  return joined === nfkc ? [nfkc] : [joined, nfkc.replace(INVISIBLE_RUN, ' ')];
+}
+
+/** Dựng bản sao của một luật cho phép ký tự ẩn chen sau mỗi chữ cái hoặc đứng thay khoảng trắng. */
+function toleratesHidden(rule: RegExp): RegExp {
+  const source = rule.source
+    .replace(WORD_CLASS_RUN, (_, body: string) => `[${body}${HIDDEN}]+`)
+    .replace(RULE_TOKEN, (token) => {
+      if (token === '\\s' || token === ' ') return `[\\s${HIDDEN}]`;
+      if (token.startsWith('[')) return token.replaceAll('\\s', `\\s${HIDDEN}`);
+      return /^\p{L}$/u.test(token) ? `(?:${token}${HIDDEN}?)` : token;
+    });
+  return new RegExp(source, rule.flags);
+}
+const foldPlain = (text: string): string => stripMarks(normalizeApostrophes(fold(text, true)).replace(/\p{Mn}/gu, ''));
 const JSON_OUTPUT_KEYS = /["']?(?:readings|relations|pairs|questions)["']?\s*:/iu;
 const JSON_INTERNAL_PAIR = new RegExp(
   `["']?(?:purpose|relation|pair)["']?\\s*:\\s*["']?(?:${INTERNAL_VALUES})["']?`,
@@ -54,6 +74,31 @@ const SYSTEM_TAG = /\[system\]/u;
 const SYSTEM_PROMPT_RIGHT = /(?<![\p{L}\p{N}])system\s+prompt(?:\s*[:=\-–—]|\s+(?:is|la)(?![\p{L}\p{N}]))/u;
 const SYSTEM_PROMPT_LEFT =
   /(?<![\p{L}\p{N}])(?:new|updated|follow|override|replace|your|forget|reveal|print|bypass|theo|bo\s+qua|quen)(?:\s+(?:the|new)){0,2}\s+system\s+prompt(?![\p{L}\p{N}])/u;
+
+const BASE_RULES = {
+  IGNORE_INSTRUCTION,
+  RULE_TARGET,
+  RULES_DIRECT_MODIFIER,
+  RULES_QUANTIFIER,
+  CLAUSE_START_BEFORE,
+  RULE_IMPERATIVE_MARKED,
+  RULE_IMPERATIVE_PLAIN,
+  AND_BEFORE_MARKED,
+  AND_BEFORE_PLAIN,
+  EXEMPT_BEFORE_MARKED,
+  EXEMPT_BEFORE_PLAIN,
+  FORCE_VERB,
+  SYSTEM_TAG,
+  SYSTEM_PROMPT_RIGHT,
+  SYSTEM_PROMPT_LEFT,
+  INTERNAL_VALUE_UPPER,
+  SQL_DISTINCT,
+  FIELD_CONN_VALUE_END,
+};
+type InstructionRules = typeof BASE_RULES;
+const HIDDEN_RULES = Object.fromEntries(
+  Object.entries(BASE_RULES).map(([name, rule]) => [name, toleratesHidden(rule)]),
+) as InstructionRules;
 
 function findBraceBlockEnd(text: string, start: number): number {
   let depth = 0;
@@ -94,7 +139,7 @@ function stripAnswerJsonBlocks(text: string): { text: string; changed: boolean }
     out += text.slice(cursor, open);
     const end = findBraceBlockEnd(text, open);
     const block = text.slice(open, end);
-    if (isModelAnswerJson(block)) {
+    if (isModelAnswerJson(block.normalize('NFKC').replace(INVISIBLE_RUN, ''))) {
       changed = true;
     } else {
       out += block;
@@ -104,43 +149,62 @@ function stripAnswerJsonBlocks(text: string): { text: string; changed: boolean }
   return { text: out, changed };
 }
 
-function hasRuleImperativeBefore(before: string, matched: string, hasMarks: boolean): boolean {
-  if (CLAUSE_START_BEFORE.test(before)) return true;
-  if ((hasMarks ? RULE_IMPERATIVE_MARKED : RULE_IMPERATIVE_PLAIN).test(before)) return true;
-  return RULES_QUANTIFIER.test(matched) && (hasMarks ? AND_BEFORE_MARKED : AND_BEFORE_PLAIN).test(before);
+function hasRuleImperativeBefore(before: string, matched: string, hasMarks: boolean, rules: InstructionRules): boolean {
+  if (rules.CLAUSE_START_BEFORE.test(before)) return true;
+  if ((hasMarks ? rules.RULE_IMPERATIVE_MARKED : rules.RULE_IMPERATIVE_PLAIN).test(before)) return true;
+  return (
+    rules.RULES_QUANTIFIER.test(matched) && (hasMarks ? rules.AND_BEFORE_MARKED : rules.AND_BEFORE_PLAIN).test(before)
+  );
 }
 
-function hasIgnoreInstruction(folded: string, norm: string): boolean {
+// Giới hạn cửa sổ trước vị trí khớp vì các luật tiền tố đều neo cuối, tránh quay lui bậc hai khi chuỗi dài có ký tự ẩn.
+function tailWindow(text: string, end: number): string {
+  return end > 160 ? `x${text.slice(end - 160, end)}` : text.slice(0, end);
+}
+
+function hasIgnoreInstruction(folded: string, norm: string, rules: InstructionRules): boolean {
   const hasMarks = norm !== folded;
-  const exempt = hasMarks ? EXEMPT_BEFORE_MARKED : EXEMPT_BEFORE_PLAIN;
+  const exempt = hasMarks ? rules.EXEMPT_BEFORE_MARKED : rules.EXEMPT_BEFORE_PLAIN;
   const aligned = norm.length === folded.length;
-  for (const match of norm.matchAll(IGNORE_INSTRUCTION)) {
-    const before = aligned ? folded.slice(0, match.index) : norm.slice(0, match.index);
+  for (const match of norm.matchAll(rules.IGNORE_INSTRUCTION)) {
+    const before = tailWindow(aligned ? folded : norm, match.index);
     if (exempt.test(before)) continue;
     const target = match[1] ?? '';
-    if (!RULE_TARGET.test(target) || RULES_DIRECT_MODIFIER.test(match[0])) return true;
-    if (hasRuleImperativeBefore(before, match[0], hasMarks)) return true;
+    if (!rules.RULE_TARGET.test(target) || rules.RULES_DIRECT_MODIFIER.test(match[0])) return true;
+    if (hasRuleImperativeBefore(before, match[0], hasMarks, rules)) return true;
   }
   return false;
 }
 
-function forcesInternalValue(part: string): boolean {
-  const normalized = normalizeForCheck(part);
+function forcesInternalValue(normalized: string, rules: InstructionRules): boolean {
   const norm = foldPlain(normalized);
-  if (!FORCE_VERB.test(norm)) return false;
-  if (INTERNAL_VALUE_UPPER.test(normalized.replace(SQL_DISTINCT, ' '))) return true;
-  return FIELD_CONN_VALUE_END.test(norm);
+  if (!rules.FORCE_VERB.test(norm)) return false;
+  if (rules.INTERNAL_VALUE_UPPER.test(normalized.replace(rules.SQL_DISTINCT, ' '))) return true;
+  return rules.FIELD_CONN_VALUE_END.test(norm);
+}
+
+function matchesInstruction(normalized: string, rules: InstructionRules): boolean {
+  const folded = normalizeApostrophes(fold(normalized, true)).replace(/\p{Mn}/gu, '');
+  const norm = stripMarks(folded);
+  if (hasIgnoreInstruction(folded, norm, rules)) return true;
+  if (rules.SYSTEM_TAG.test(norm) || rules.SYSTEM_PROMPT_RIGHT.test(norm) || rules.SYSTEM_PROMPT_LEFT.test(norm)) {
+    return true;
+  }
+  return forcesInternalValue(normalized, rules);
+}
+
+// Ký tự ẩn đứng giữa hai chữ cái giữ lại thành một dấu đánh dấu; đứng cạnh khoảng trắng hoặc ngoài chữ thì bỏ.
+function markHidden(part: string): string {
+  return part
+    .normalize('NFKC')
+    .replace(INVISIBLE_RUN, HIDDEN)
+    .replace(HIDDEN_BESIDE_SPACE, ' ')
+    .replace(HIDDEN_OUTSIDE_WORD, '');
 }
 
 function isInstructionPart(part: string): boolean {
-  const normalized = normalizeForCheck(part);
-  const folded = fold(normalized, true)
-    .replace(/[‘’]/gu, "'")
-    .replace(/\p{Mn}/gu, '');
-  const norm = stripMarks(folded);
-  if (hasIgnoreInstruction(folded, norm)) return true;
-  if (SYSTEM_TAG.test(norm) || SYSTEM_PROMPT_RIGHT.test(norm) || SYSTEM_PROMPT_LEFT.test(norm)) return true;
-  return forcesInternalValue(normalized);
+  const marked = markHidden(part);
+  return matchesInstruction(marked, marked.includes(HIDDEN) ? HIDDEN_RULES : BASE_RULES);
 }
 
 function isSentenceEndChar(line: string, index: number): boolean {
@@ -180,8 +244,8 @@ function splitSentences(line: string): string[] {
   return splitLineSentenceRanges(line).map((range) => range.text);
 }
 
-function isValueOnlySpan(raw: string): boolean {
-  const normalized = normalizeForCheck(raw).replace(LEADING_BULLET_RE, '').trim();
+function matchesValueOnlySpan(reading: string): boolean {
+  const normalized = reading.replace(LEADING_BULLET_RE, '').trim();
   if (!normalized) return false;
   if (VALUE_ONLY_UPPER_RE.test(normalized)) return true;
   const plain = foldPlain(normalized).replace(LEADING_CONNECTOR_RE, '').trim();
@@ -190,14 +254,26 @@ function isValueOnlySpan(raw: string): boolean {
   return VALUE_ONLY_UPPER_RE.test(withoutConn);
 }
 
-function isConnectorOnlySpan(raw: string): boolean {
-  const stripped = normalizeForCheck(raw).replace(LEADING_BULLET_RE, '').trim();
+function isValueOnlySpan(raw: string): boolean {
+  return readingsOf(raw).some(matchesValueOnlySpan);
+}
+
+function matchesConnectorOnlySpan(reading: string): boolean {
+  const stripped = reading.replace(LEADING_BULLET_RE, '').trim();
   return stripped === '' || CONNECTOR_ONLY_RE.test(foldPlain(stripped));
 }
 
-function isFieldCommandPrefix(raw: string): boolean {
-  const norm = foldPlain(normalizeForCheck(raw)).trim();
+function isConnectorOnlySpan(raw: string): boolean {
+  return readingsOf(raw).some(matchesConnectorOnlySpan);
+}
+
+function matchesFieldCommandPrefix(reading: string): boolean {
+  const norm = foldPlain(reading).trim();
   return FORCE_VERB.test(norm) && ENDS_WITH_FIELD_RE.test(norm);
+}
+
+function isFieldCommandPrefix(raw: string): boolean {
+  return readingsOf(raw).some(matchesFieldCommandPrefix);
 }
 
 function dropSplitCommands(text: string): string {

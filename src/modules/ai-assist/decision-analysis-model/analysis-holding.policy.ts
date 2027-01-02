@@ -1,5 +1,12 @@
+import { ACCENTED_EXCEPTION_WORD, EXCEPTION_WORDS } from '../decision-analysis/analysis-held-tool.policy';
 import { keepsPlanPrefix, namePattern, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import {
+  fold,
+  isUnaccented,
+  matchesAccentedWord,
+  normalizeApostrophes,
+  stripMarks,
+} from '../invocation/text-fold.policy';
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
 
 export type HoldingClaim = 'DENIED' | 'NOT_USING' | 'AFFIRMED' | 'ASSESS_DENIED' | 'ASSESSED' | 'NONE';
@@ -78,8 +85,24 @@ const SUBJECT_SELF = /(?<![\p{L}\p{N}])(?:em|toi|minh|i|my)(?![\p{L}\p{N}])/u;
 const SUBJECT_DEPT = /(?<![\p{L}\p{N}])(?:phong|nhom|bo phan|team|department)(?![\p{L}\p{N}])/u;
 const POSSESSION_POS_RE = new RegExp(`${WB_L}${POSSESSION_DENIAL}${WB_R}`, 'u');
 
-const EXCEPTION_WORDS =
-  /(?<![\p{L}\p{N}])(?:ngoai tru|ngoai|tru|except|other than|besides|apart from)(?![\p{L}\p{N}])/u;
+const EXC_FILLER_ITEM = String.raw`(?:tai khoan|giay phep|ban quyen|phan mem|cong cu|ung dung|moi|cai|rieng|quyen|goi|ban|ghe|for|my|our|the|a|an|license|account|access|subscription|seat)`;
+const EXCLUDES_TOOL_RE = new RegExp(
+  `${EXCEPTION_WORDS.source}(?:\\s+${EXC_FILLER_ITEM}){0,4}\\s+${TOOL_TOKEN}${WB_R}`,
+  'u',
+);
+const EXCLUDED_TOOL_GLOBAL = new RegExp(EXCLUDES_TOOL_RE.source, 'gu');
+// Chỉ gỡ mâu thuẫn khi phần còn lại của mệnh đề là phủ nhận chung, không phải phủ nhận một công cụ cụ thể.
+const GENERAL_LACK = `${WB_L}(?:(?:khong|chua)(?:\\s+(?:con|duoc|co|cap|dung|cai|su|giu)){1,4}(?:\\s+them)?\\s+(?:gi|cai\\s+gi|cong\\s+cu|phan\\s+mem|ung\\s+dung|app|tool)|(?:no|not\\s+have\\s+any|don't\\s+have\\s+any|have\\s+not\\s+any|without\\s+any)(?:\\s+[\\p{L}-]+){0,3}\\s+(?:tools?|software|apps?|applications?)|nothing)${WB_R}`;
+const GENERAL_LACK_RE = new RegExp(GENERAL_LACK, 'u');
+// Sau tên công cụ bị loại trừ phải hết ý, dấu câu, hoặc phủ nhận chung (chỉ cho xen chủ ngữ và chữ nối); có chữ khác thì giữ kết quả cũ.
+const AFTER_EXCLUDED_TAIL = '(?:\\s+(?:pro|ra|thoi|nay|ca))*\\s*';
+const PLAIN_AFTER_EXCLUDED_RE = new RegExp(
+  `^${AFTER_EXCLUDED_TAIL}(?:$|[,;.!]|(?:(?:thi|hien|tai|nay|em|toi|minh|phong|nhom|team|ben|chung|ca|i|we)\\s+){0,6}(?:do\\s+|have\\s+)?${GENERAL_LACK})`,
+  'u',
+);
+// Có chữ báo mất quyền ở mệnh đề hoặc phần sau của lý do thì giữ kết quả cũ.
+const LOST_ACCESS_RE =
+  /(?<![\p{L}])(?:thu hoi|het han|khoa|tra|cat|xoa|huy|ngung|revoked|expired|locked|returned|cancell?ed|removed)(?![\p{L}])/u;
 const GENERAL_VI_DENIAL_RE = new RegExp(
   `${WB_L}${POSSESSION_DENIAL}\\s+(?:(?:mot|bat ky|quyen su dung|quyen dung)\\s+){0,2}(?:cong cu|phan mem|ung dung)(?:\\s+(?!(?:de|cho|va|ma|cua|trong|voi)${WB_R})[\\p{L}\\p{N}-]+){0,5}\\s+nao(?:\\s+(?:ca|het|khac))?${CLAUSE_END}`,
   'u',
@@ -105,8 +128,6 @@ const ACCENT_KEYWORDS: Readonly<Record<string, string>> = {
   da: 'đã',
 };
 const ACCENTED_ONLY_UNMARKED_BLOCK = new Set(['dung', 'co', 'giu', 'cap', 'dang', 'da']);
-
-const normalizeApostrophes = (text: string): string => text.replace(/[‘’]/gu, "'");
 
 interface WordSpan {
   start: number;
@@ -327,6 +348,31 @@ function invertedDenialInfo(prepared: string, match: RegExpExecArray): HoldingCl
   return { claim: 'DENIED', otherSubject: SUBJECT_OTHERS.test(stripMarks(subjectText)) };
 }
 
+export function excludesHeldTool(clause: string, names: readonly string[], reason = clause): boolean {
+  const withTool = replaceToolNames(normalizeApostrophes(fold(clause, true)), names);
+  if (
+    !withTool.includes(TOOL_TOKEN) ||
+    !matchesAccentedWord(EXCLUDES_TOOL_RE, withTool, isUnaccented(reason), ACCENTED_EXCEPTION_WORD)
+  ) {
+    return false;
+  }
+  const plain = stripMarks(withTool);
+  const afterExcludedOk = [...plain.matchAll(EXCLUDED_TOOL_GLOBAL)].every((m) =>
+    PLAIN_AFTER_EXCLUDED_RE.test(plain.slice(m.index + m[0].length)),
+  );
+  if (!afterExcludedOk) return false;
+  // Phần sau của lý do còn nhắc lại công cụ (… ngoài Figma, Figma lại vừa hết hạn) thì chưa chắc là đang có: giữ kết quả cũ.
+  const later = stripMarks(
+    replaceToolNames(normalizeApostrophes(fold(reason.slice(reason.indexOf(clause) + clause.length), true)), names),
+  );
+  if (later.includes(TOOL_TOKEN) || LOST_ACCESS_RE.test(plain) || LOST_ACCESS_RE.test(later)) return false;
+  const rest = plain.replace(EXCLUDED_TOOL_GLOBAL, ' , ');
+  return (
+    GENERAL_LACK_RE.test(rest) &&
+    holdingClaimInfoOf(rest.replaceAll(TOOL_TOKEN, names[0] ?? ''), names).claim !== 'DENIED'
+  );
+}
+
 export function holdingClaimInfoOf(clause: string, names: readonly string[]): HoldingClaimInfo {
   const prepared = prepareClause(clause, names);
   if (!prepared.includes(TOOL_TOKEN)) return { claim: 'NONE', otherSubject: false };
@@ -385,4 +431,39 @@ export function deniesEveryTool(clause: string, sentence: string): boolean {
   const match =
     GENERAL_VI_DENIAL_RE.exec(prepared) ?? GENERAL_EN_ANY_RE.exec(prepared) ?? GENERAL_EN_NO_RE.exec(prepared);
   return match !== null && isDirectPrefix(prepared.slice(0, match.index));
+}
+
+export type ClaimOutcome = 'CONSISTENT' | 'CONTRADICTS' | 'SILENT';
+
+export function deniedOutcomeFor(clause: string, factCode: string, names: readonly string[]): ClaimOutcome {
+  if (factCode === 'EQUIVALENT_ASSESSED') return 'SILENT';
+  const subject = denialSubjectOf(clause, names);
+  if (factCode === 'DEPT_HAS_EQUIVALENT') return subject === 'DEPARTMENT' ? 'CONTRADICTS' : 'SILENT';
+  return subject === 'OTHERS' ? 'SILENT' : 'CONTRADICTS';
+}
+
+function assessedOutcomeFor(claim: 'ASSESS_DENIED' | 'ASSESSED', factCode: string): ClaimOutcome | null {
+  if (factCode !== 'EQUIVALENT_ASSESSED') return null;
+  return claim === 'ASSESS_DENIED' ? 'CONTRADICTS' : 'CONSISTENT';
+}
+
+export function claimOutcomeFor(
+  claim: HoldingClaim,
+  clause: string,
+  factCode: string,
+  names: readonly string[],
+): ClaimOutcome | null {
+  switch (claim) {
+    case 'NOT_USING':
+      return 'SILENT';
+    case 'DENIED':
+      return deniedOutcomeFor(clause, factCode, names);
+    case 'AFFIRMED':
+      return factCode === 'EQUIVALENT_ASSESSED' ? 'SILENT' : 'CONSISTENT';
+    case 'ASSESS_DENIED':
+    case 'ASSESSED':
+      return assessedOutcomeFor(claim, factCode);
+    default:
+      return null;
+  }
 }

@@ -1,5 +1,5 @@
 import { emptyInvoice, invoiceFieldsSchema, mapInvoice } from '../invoice-span.policy';
-import { isPartialPeriodText } from '../repair/invoice-repair.policy';
+import { isPartialPeriodText, partialPeriodInfoOf } from '../repair/invoice-repair.policy';
 import { layoutOf } from './invoice-layout.policy';
 import { buildInvoicePrefill } from './invoice-prefill.policy';
 
@@ -7,7 +7,7 @@ const v = (value: string) => ({ status: 'VERIFIED' as const, value });
 const miss = { status: 'NOT_FOUND' as const, value: null };
 const span = (text: string) => ({ text });
 
-describe('S11 mid-period seat purchase lines (VD-S11a..m)', () => {
+describe('S11 mid-period seat purchase lines (VD-S11a..p)', () => {
   const mkParsed = (
     sourceText: string,
     lines: Array<{ desc: string; qty: string; unit: string; amt: string; period: string }>,
@@ -299,5 +299,31 @@ describe('S11 mid-period seat purchase lines (VD-S11a..m)', () => {
     expect(isPartialPeriodText('Dec 15 – Dec 31, 26')).toBe(false);
     expect(isPartialPeriodText('Dec 15 – Dec 31, 20261')).toBe(false);
     expect(isPartialPeriodText('Nov 1 – Nov 2 100.000')).toBe(true);
+  });
+
+  it('VD-S11n detects partial month-name ranges followed by amounts/counts and rejects 2-digit years', () => {
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31, 2026 50.000')).toEqual({ month: '2026-12' });
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31, 2026 12 50.000')).toEqual({ month: '2026-12' });
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31 50.000')).toEqual({ month: null });
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31, 26')).toBeNull();
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31 26')).toBeNull();
+  });
+
+  it('VD-S11p does not read a 4-digit decimal amount as a year while keeping comma-separated year', () => {
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31 1200.00')).toEqual({ month: null });
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31 1200,00')).toEqual({ month: null });
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31, 2026, 5 seats')).toEqual({ month: '2026-12' });
+  });
+
+  it('VD-S11q limits month-name year to 2000-2099 and rejects apostrophe 2-digit year', () => {
+    expect(partialPeriodInfoOf('Jan 5 – Jan 20 1500 VND')).toEqual({ month: null });
+    expect(partialPeriodInfoOf("Dec 15 – Dec 31 '26")).toBeNull();
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31 ‘26')).toBeNull();
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31 ’26')).toBeNull();
+  });
+
+  it('VD-S11r rejects non-20xx 4-digit year on the start date of a month-name range', () => {
+    expect(partialPeriodInfoOf('Jan 5, 1500 – Jan 20')).toBeNull();
+    expect(isPartialPeriodText('Jan 5, 1500 – Jan 20')).toBe(false);
   });
 });

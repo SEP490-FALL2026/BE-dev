@@ -3,10 +3,18 @@ import {
   type AnalysisContextV2,
   type AnalysisParsedV2,
 } from '../ai-service/ai-contract-v2.types';
-import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
+import { escapeRegExp, fold, isUnaccented, normalizeApostrophes, stripMarks } from '../invocation/text-fold.policy';
 
 import { CO_DUNG_DAU, negatesDesireOrUse, stripNegationExceptions } from './analysis-negation.policy';
-import { denialSubjectOf, deniesEveryTool, holdingClaimInfoOf, holdingClaimOf } from './analysis-holding.policy';
+import {
+  claimOutcomeFor,
+  denialSubjectOf,
+  deniedOutcomeFor,
+  deniesEveryTool,
+  excludesHeldTool,
+  holdingClaimInfoOf,
+  holdingClaimOf,
+} from './analysis-holding.policy';
 import { allowsHeldConsistency, isQuestionOnlyQuote, splitSentenceSpans } from './analysis-tool-assertion.policy';
 import {
   heldPlanOf,
@@ -107,8 +115,6 @@ function stripTrailingLackAfterAnd(clause: string, names: readonly string[]): st
   return clause;
 }
 
-const normalizeApostrophes = (text: string): string => text.replace(/[‘’]/gu, "'");
-
 function clauseHasNegation(rawClause: string, unaccentedSource: boolean, names: readonly string[]): boolean {
   const folded = normalizeApostrophes(fold(rawClause, true));
   const cleaned = stripTrailingLackAfterAnd(stripNegationExceptions(folded), names);
@@ -135,37 +141,18 @@ function fallbackRelationForClause(
   return deniedOutcomeFor(clause, factCode, names);
 }
 
-function deniedOutcomeFor(clause: string, factCode: string, names: readonly string[]): RelationOutcome {
-  if (factCode === 'EQUIVALENT_ASSESSED') return 'SILENT';
-  const subject = denialSubjectOf(clause, names);
-  if (factCode === 'DEPT_HAS_EQUIVALENT') return subject === 'DEPARTMENT' ? 'CONTRADICTS' : 'SILENT';
-  return subject === 'OTHERS' ? 'SILENT' : 'CONTRADICTS';
-}
-
-function rawClaimOutcome(
-  claim: ReturnType<typeof holdingClaimInfoOf>['claim'],
-  clause: string,
-  factCode: string,
-  names: readonly string[],
-): RelationOutcome | null {
-  if (claim === 'NOT_USING') return 'SILENT';
-  if (claim === 'DENIED') return deniedOutcomeFor(clause, factCode, names);
-  if (claim === 'AFFIRMED') return factCode === 'EQUIVALENT_ASSESSED' ? 'SILENT' : 'CONSISTENT';
-  if (claim === 'ASSESS_DENIED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONTRADICTS';
-  if (claim === 'ASSESSED' && factCode === 'EQUIVALENT_ASSESSED') return 'CONSISTENT';
-  return null;
-}
-
 function relationForClaim(
   clause: string,
+  reason: string,
   factCode: string,
   modelRelation: 'CONSISTENT' | 'CONTRADICTS',
   unaccentedSource: boolean,
   names: readonly string[],
 ): RelationOutcome {
+  if (modelRelation === 'CONTRADICTS' && excludesHeldTool(clause, names, reason)) return 'SILENT';
   const info = holdingClaimInfoOf(clause, names);
   if (info.otherSubject) return 'SILENT';
-  const outcome = rawClaimOutcome(info.claim, clause, factCode, names);
+  const outcome = claimOutcomeFor(info.claim, clause, factCode, names);
   if (outcome === null) return fallbackRelationForClause(clause, factCode, modelRelation, unaccentedSource, names);
   return outcome === modelRelation ? outcome : 'SILENT';
 }
@@ -190,13 +177,12 @@ function resolveNamedRelation(
 ): RelationOutcome {
   const normSource = normalizeApostrophes(source);
   const normQuote = normalizeApostrophes(quote);
-  const foldedSource = fold(normSource, true);
-  const unaccentedSource = stripMarks(foldedSource) === foldedSource;
+  const unaccentedSource = isUnaccented(normSource);
   let result: RelationOutcome | null = null;
   for (const at of quoteOccurrences(normSource, normQuote)) {
     const clause = clauseForOccurrence(normSource, at, at + normQuote.length, names);
     if (clause === null) return 'SILENT';
-    const next = relationForClaim(clause, factCode, modelRelation, unaccentedSource, names);
+    const next = relationForClaim(clause, normSource, factCode, modelRelation, unaccentedSource, names);
     if (result !== null && result !== next) return 'SILENT';
     result = next;
   }

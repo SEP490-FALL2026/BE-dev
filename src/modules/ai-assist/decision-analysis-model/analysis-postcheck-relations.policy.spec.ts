@@ -257,4 +257,38 @@ describe('analysis postcheck relations', () => {
       });
     });
   });
+
+  describe('SPEC S5 supplement (VD-S5m, VD-S5n)', () => {
+    const checkCanva = (reason: string, quote = reason) =>
+      postCheck(
+        {
+          ...wire,
+          requests: [{ ...wire.requests[0], softwareName: 'PlanBoard', planName: 'Pro', reason }],
+          facts: [{ id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'Canva' }],
+        },
+        { ...fixture, relations: { R001_F01: { relation: 'CONTRADICTS', quote } } },
+      )?.relations.R001_F01;
+
+    it.each<[string, 'CONTRADICTS' | 'SILENT']>([
+      ['Ngoài Canva chưa được cấp thì em còn thiếu Figma', 'CONTRADICTS'],
+      ['Em không có Canva ngoài bản Canva miễn phí', 'CONTRADICTS'],
+      ['I do not have Canva except the free Canva plan', 'CONTRADICTS'],
+      ['Em không có công cụ nào ngoài Canva', 'SILENT'],
+      ['Ngoài Canva em không có gì', 'SILENT'],
+      ['Ngoài Canva chưa có công cụ nào', 'SILENT'],
+    ])('VD-S5m keeps CONTRADICTS when held tool is already denied and SILENT on true exclusion: %s', (reason, rel) => {
+      expect(checkCanva(reason)).toEqual({ relation: rel, quote: rel === 'SILENT' ? null : reason });
+    });
+
+    it.each([
+      'Em không có Canva Pro ngoài bản Canva miễn phí',
+      'Em không có ghế Canva nào ngoài bản Canva miễn phí',
+      'Canva em không có ngoài bản Canva dùng thử',
+      'Ngoài Canva chưa được IT cấp thì em còn thiếu Figma',
+      'Ngoài Canva đang thiếu thì em cũng chưa có Figma',
+      'Em không còn Canva để dùng trừ bản Canva miễn phí',
+    ])('VD-S5n keeps CONTRADICTS when clause lacks a general tool denial: %s', (reason) => {
+      expect(checkCanva(reason)).toEqual({ relation: 'CONTRADICTS', quote: reason });
+    });
+  });
 });
