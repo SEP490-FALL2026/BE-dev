@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import request from 'supertest';
 import { EmployeeImportRetentionService } from '../../../src/modules/data-import/employee-import/retention/employee-import-retention.service';
 import { EmployeeImportHttpHarness } from '../../support/employee-import-http-harness';
 
@@ -26,11 +27,23 @@ describe('employee import row retention (integration, real PostgreSQL; N1)', () 
     const cancelledAt = input.status === 'CANCELLED' ? input.closedAt! : null;
     const result = input.status === 'COMPLETED' ? JSON.stringify({ created: input.rowCount }) : null;
     const confirmKey = input.status === 'COMPLETED' ? randomUUID() : null;
+    const summary = JSON.stringify({
+      newUnplaced: 0,
+      totalRows: input.rowCount,
+      valid: input.rowCount,
+      errors: 0,
+      existingSame: 0,
+      existingDifferent: 0,
+      newPeopleByDepartment: [],
+      departmentsWithoutHead: [],
+      reviewQueue: { total: 0, items: [] },
+      duplicateOf: null,
+    });
     await h.ctx.sql.query(
       `INSERT INTO employee_imports (id, organization_id, uploaded_by, file_name, content_hash, status, preview_version,
         ignored_columns, summary, result, confirm_key, expires_at, confirmed_at, cancelled_at)
        VALUES ($1, $2, $3, 'people.csv', $4, $5::"EmployeeImportStatus", 1, '{}'::text[],
-        '{"totalRows":2,"newRows":2}'::jsonb, $6::jsonb, $7, $8::timestamptz, $9::timestamptz, $10::timestamptz)`,
+        $11::jsonb, $6::jsonb, $7, $8::timestamptz, $9::timestamptz, $10::timestamptz)`,
       [
         id,
         h.seed.organizationId,
@@ -42,6 +55,7 @@ describe('employee import row retention (integration, real PostgreSQL; N1)', () 
         input.expiresAt,
         confirmedAt,
         cancelledAt,
+        summary,
       ],
     );
     for (let line = 2; line < 2 + input.rowCount; line += 1) {
@@ -114,12 +128,60 @@ describe('employee import row retention (integration, real PostgreSQL; N1)', () 
       [[confirmedId, cancelledId, expiredPreviewId, activePreviewId]],
     );
     expect(headers.rows).toHaveLength(4);
-    for (const header of headers.rows) expect(header.summary).toEqual({ totalRows: 2, newRows: 2 });
+    for (const header of headers.rows) expect(header.summary).toMatchObject({ totalRows: 2, valid: 2 });
 
     expect((await audits()).rows).toEqual([{ actor_kind: 'SYSTEM', after: { rows: 6, before: '2026-11-02' } }]);
 
     // Rerun does nothing and writes no second audit.
     await expect(retention.purge(new Date('2026-12-02T12:00:00+07:00'))).resolves.toEqual({ rows: 0 });
     expect((await audits()).rowCount).toBe(1);
+  });
+
+  it('VD-N1q: returns 409 IMPORT.EXPIRED on preview-refreshes after rows are purged without changing summary, version, or expiresAt', async () => {
+    const expiredAt = '2026-11-01T10:00:00+07:00';
+    const previewId = await seedImport({
+      status: 'PREVIEW',
+      expiresAt: expiredAt,
+      rowCount: 3,
+    });
+
+    await expect(retention.purge(new Date('2026-12-03T10:00:00+07:00'))).resolves.toEqual({ rows: 3 });
+    expect(await rowCountOf(previewId)).toBe(0);
+
+    const res = await request(h.server())
+      .post(`/api/v1/employee-imports/${previewId}/preview-refreshes`)
+      .set(h.asSuper())
+      .expect(409);
+    expect(h.errorOf(res).code).toBe('IMPORT.EXPIRED');
+
+    const { rows } = await h.ctx.sql.query<{
+      summary: { totalRows: number };
+      preview_version: number;
+      expires_at: Date;
+    }>(`SELECT summary, preview_version, expires_at FROM employee_imports WHERE id = $1`, [previewId]);
+    expect(rows[0].summary.totalRows).toBe(3);
+    expect(rows[0].preview_version).toBe(1);
+    expect(rows[0].expires_at.toISOString()).toBe(new Date(expiredAt).toISOString());
+  });
+
+  it('VD-N1x (timezone): cuts off closed employee imports by organization Asia/Ho_Chi_Minh date, not UTC', async () => {
+    // 00:30 ngày 02/11 giờ VN = 17:30 ngày 01/11 UTC; 23:30 ngày 01/11 giờ VN = 16:30 ngày 01/11 UTC.
+    const nov2VnId = await seedImport({
+      status: 'COMPLETED',
+      closedAt: '2026-11-02T00:30:00+07:00',
+      expiresAt: '2026-11-03T00:30:00+07:00',
+      rowCount: 2,
+    });
+    const nov1VnId = await seedImport({
+      status: 'COMPLETED',
+      closedAt: '2026-11-01T23:30:00+07:00',
+      expiresAt: '2026-11-02T23:30:00+07:00',
+      rowCount: 2,
+    });
+
+    // 01:00 ngày 02/12 giờ VN (= 18:00 ngày 01/12 UTC): mốc 02/11 giờ VN xóa lượt 01/11 23:30 VN và giữ lượt 02/11 00:30 VN.
+    await expect(retention.purge(new Date('2026-12-02T01:00:00+07:00'))).resolves.toEqual({ rows: 2 });
+    expect(await rowCountOf(nov2VnId)).toBe(2);
+    expect(await rowCountOf(nov1VnId)).toBe(0);
   });
 });

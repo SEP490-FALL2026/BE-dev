@@ -217,8 +217,9 @@ export class EmployeeImportsController {
   })
   @ApiErrorResponses(...COMMON_ERRORS, NOT_FOUND, INVALID_ID, {
     status: HttpStatus.CONFLICT,
-    description: 'The import is no longer a preview (IMPORT.CANCELLED, IMPORT.NOT_PREVIEW).',
-    examples: [IMPORT_ERROR_EXAMPLES.CANCELLED, IMPORT_ERROR_EXAMPLES.NOT_PREVIEW],
+    description:
+      'The import is no longer a preview or its rows have been purged (IMPORT.CANCELLED, IMPORT.EXPIRED, IMPORT.NOT_PREVIEW).',
+    examples: [IMPORT_ERROR_EXAMPLES.CANCELLED, IMPORT_ERROR_EXAMPLES.EXPIRED, IMPORT_ERROR_EXAMPLES.NOT_PREVIEW],
   })
   async refresh(@CurrentPrincipal() actor: AuthenticatedPrincipal, @Param() params: ImportIdParamDto) {
     try {

@@ -86300,7 +86300,7 @@
             }
           },
           "409": {
-            "description": "The import is no longer a preview (IMPORT.CANCELLED, IMPORT.NOT_PREVIEW).",
+            "description": "The import is no longer a preview or its rows have been purged (IMPORT.CANCELLED, IMPORT.EXPIRED, IMPORT.NOT_PREVIEW).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -86312,6 +86312,17 @@
                       "error": {
                         "code": "IMPORT.CANCELLED",
                         "message": "The import cannot be used: CANCELLED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "IMPORT.EXPIRED": {
+                    "summary": "The import cannot be used: EXPIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "IMPORT.EXPIRED",
+                        "message": "The import cannot be used: EXPIRED.",
                         "requestId": "req_example"
                       }
                     }

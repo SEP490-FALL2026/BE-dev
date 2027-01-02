@@ -105,6 +105,8 @@ describe('EmployeeImportPreviewService: view, rows, refresh, cancel and latest i
         'org.departmentsWithoutHead(d-ops)',
         'BEGIN',
         'repo.lock(tx)',
+        // Kiểm lại dòng dưới khóa để từ chối bản xem trước đã bị dọn dòng (SPEC N1).
+        'repo.rows(tx)',
         'repo.replacePreview(tx)',
         'COMMIT',
         'repo.find()',
@@ -146,6 +148,35 @@ describe('EmployeeImportPreviewService: view, rows, refresh, cancel and latest i
 
       await expect(h.preview.refresh(ACTOR, id)).rejects.toMatchObject({ problem: 'CANCELLED' });
       expect(h.calls.slice(-3)).toEqual(['BEGIN', 'repo.lock(tx)', 'ROLLBACK']);
+    });
+
+    it('refuses with EXPIRED before judging when preview rows were already purged (VD-N1q)', async () => {
+      const h = harness();
+      const { id } = await upload(h, FILE);
+      h.storedRows.set(id, []);
+      h.reset();
+
+      const error = await h.preview.refresh(ACTOR, id).catch((thrown: unknown) => thrown);
+
+      expect(error).toBeInstanceOf(ImportStateError);
+      expect(error).toMatchObject({ problem: 'EXPIRED' });
+      expect(h.calls).toEqual(['org.getOrganization', 'repo.find()', 'repo.rows()']);
+    });
+
+    it('refuses with EXPIRED under lock when rows are purged between the read and lock, and writes nothing (MUT-N1g)', async () => {
+      const h = harness();
+      const { id } = await upload(h, FILE);
+      h.reset();
+      h.onLock(() => {
+        h.storedRows.set(id, []);
+      });
+
+      const error = await h.preview.refresh(ACTOR, id).catch((thrown: unknown) => thrown);
+
+      expect(error).toBeInstanceOf(ImportStateError);
+      expect(error).toMatchObject({ problem: 'EXPIRED' });
+      expect(h.calls.slice(-4)).toEqual(['BEGIN', 'repo.lock(tx)', 'repo.rows(tx)', 'ROLLBACK']);
+      expect((h.imports.get(id) as ImportRecord).previewVersion).toBe(1);
     });
 
     it('is not found when there is no such import', async () => {
