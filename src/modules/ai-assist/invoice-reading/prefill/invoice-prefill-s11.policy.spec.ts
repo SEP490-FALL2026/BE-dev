@@ -321,4 +321,9 @@ describe('S11 mid-period seat purchase lines (VD-S11a..p)', () => {
     expect(partialPeriodInfoOf('Dec 15 – Dec 31 ‘26')).toBeNull();
     expect(partialPeriodInfoOf('Dec 15 – Dec 31 ’26')).toBeNull();
   });
+
+  it('VD-S11r rejects non-20xx 4-digit year on the start date of a month-name range', () => {
+    expect(partialPeriodInfoOf('Jan 5, 1500 – Jan 20')).toBeNull();
+    expect(isPartialPeriodText('Jan 5, 1500 – Jan 20')).toBe(false);
+  });
 });
