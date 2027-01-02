@@ -185,28 +185,15 @@ Each provider runs its own loop, timer or consumer. BullMQ has two queue names, 
   stopping the others. The same closing is asked for at the moment a fact that closes the case is written (the last revocation of the person
   completed, (1b) recorded on the route), so the hourly pass only settles what those did not reach. It revokes nothing and opens no task. Run one by
   hand with `MailboxLockSettlement.settle(now)` and `DepartureClosureService.sweep(now)`.
-  The API also runs `TransferGraceSweeper` once an hour (the first pass five minutes after start, unreferenced timer): the grace of the old rights of a
-  person who moved (`QĐ-110p`, `QĐ-110r`, SPEC MF3-C.1). It (1) tells the start of the grace (`TRANSFER_GRACE_STARTED`) of a transfer that took effect
-  before the grace existed (the migration of m-17 gave it one and nobody was told; it has no `snapshot_before`, and the picture of the rights is kept
-  in the same transaction, so it is told once), (2) reminds the person who moved (`TRANSFER_GRACE_ENDING`, event key `TRANSFER_GRACE_ENDING:{transfer}`)
-  from `grace_reminder_on` to the last day of the grace, once for the transfer (`reminded_at` is claimed first; a person who holds nothing to lose is
-  not told), and (3) the day after `grace_ends_on` asks `LicensingApi.openRevocation` for a revocation with the source `TRANSFER`, the system as the
-  actor (`SystemActor`, the task is made by the system), `referenceKind DEPARTMENT_TRANSFER` and the transfer as the reference, for every personal
-  right the person held from the day the transfer took effect or before that is still in force and has a revocation (K3 has none), in the queue of
-  the IT Admin in charge of the new department; it writes the audit event `DEPARTMENT_TRANSFER.REVOCATION_OPENED` (actor `SYSTEM`) and tells the person
-  and that IT Admin (`TRANSFER_RIGHTS_REVOKING`) once. Asking again changes nothing (the gate adds no second task and no second reason, and a seat that
-  has a live task of another source is given the reason besides). Each transfer has a transaction of its own that locks the employee, then the transfer
-  `FOR UPDATE`, reads it again and acts, so two instances, a pass run again or a command at the same time never both act; one that fails is logged and
-  tried again at the next pass without stopping the others. Run one by hand with `TransferTellingService.announceUnannounced(now)`,
-  `TransferTellingService.remind(now)` and `TransferRevocationService.sweep(now)`. At the end of its transaction for a transfer whose grace is over, the pass
-  asks `TransferClosureService.closeIfDue`: when no right of the old department is left to take back (every task completed, the person held nothing, or
-  the rights ended another way) the system closes the transfer (`closed_at`, `closed_by_system`, no account, `snapshot_after`, the audit event
-  `DEPARTMENT_TRANSFER.CLOSED`, actor `SYSTEM`), so a person whose transfer had nothing to revoke can be moved again (`QĐ-110r`). The same closing is asked
-  the moment a task of revocation of the person is completed (a listener of `RevocationListeners`), and a departure recorded while the grace lasts
-  closes the transfer as superseded (`DEPARTMENT_TRANSFER.SUPERSEDED`, `superseded_by_case_id`) so the sweep opens nothing for it. When that departure is
-  cancelled the transfer opens again, whole (`DEPARTMENT_TRANSFER.REOPENED`: no closing, no `snapshot_after`, no `superseded_by_case_id`), unless the person was moved
-  again since; nothing is taken back at the cancellation, the sweep does it when the grace is over. A transfer is not closed while a grant of a right the person
-  asked for again (R-49) still waits, because a grant that fails gives its old right back.
+  The API also runs `TransferEffectSweeper` once an hour (the first pass five minutes after start, unreferenced timer): once a department transfer has taken
+  effect (`D14-5`, `D14-14`, `D14-16`, `D14-17`), `TransferRevocationService.sweep()` asks `LicensingApi.openRevocation` with source `TRANSFER`, the system
+  as the actor (`SystemActor`), `referenceKind DEPARTMENT_TRANSFER` and the transfer as the reference, for every personal right the person held on or before
+  the effective date that is still in force and has a revocation (skipping grants still in flight and K3), in the queue of the IT Admin in charge of the new
+  department, and does not reopen tasks already `CLOSED_FAILED`. Each transfer runs in its own transaction that locks the employee, then the transfer
+  `FOR UPDATE`, reads it again and acts, so two instances, a pass run again or a command at the same time never both act; one that fails is logged and tried
+  again at the next pass without stopping the others. At the end of its transaction, when no old-department right remains to take back, it calls
+  `TransferClosureService.closeIfDue` to close the transfer (`closed_at`, `closed_by_system`, `snapshot_after`, audit `DEPARTMENT_TRANSFER.CLOSED`, actor
+  `SYSTEM`), and the same closing runs when a revocation task completes (`TransferClosureListener`). Run one by hand with `TransferRevocationService.sweep()`.
   The API also runs `SaasIssueSweeper` once an hour (the first pass five minutes after start, unreferenced timer): it closes each resolved
   report of an error in a SaaS right whose last day to reopen (`saas_issues.reopen_until`, fixed when it was resolved from
   `SAAS_ISSUE_REOPEN_WORKING_DAYS`) has passed (state `CLOSED`, a `SYSTEM` entry and the audit event `SAAS_ISSUE.CLOSED`, under the row lock),
