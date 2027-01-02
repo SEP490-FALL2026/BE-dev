@@ -150,30 +150,34 @@ export function coverFraction(from: BusinessDate, toInclusive: BusinessDate): { 
   return total;
 }
 
+const BILLING_GRID_STEP_MONTHS: Readonly<Partial<Record<BillingCycleKind, number>>> = {
+  MONTHLY: 1,
+  QUARTERLY: 3,
+  ANNUAL: 12,
+};
+
 /**
  * First renewal or billing payment boundary `R` strictly after `fromDate`:
- * - `ANNUAL`: `renewalDate ?? (endDate + 1)`
- * - `MONTHLY` / `QUARTERLY`: first grid date strictly after `fromDate` anchored at `renewalDate ?? endDate`.
+ * - `ANNUAL`: `renewalDate ?? (endDate + 1)`, or 12-month grid from `startDate` when both are absent.
+ * - `MONTHLY` / `QUARTERLY`: first grid date strictly after `fromDate` anchored at `renewalDate ?? endDate ?? startDate`.
  */
 export function nextBillingBoundary(input: {
   billingCycle: BillingCycleKind | null;
   renewalDate: BusinessDate | null;
   endDate: BusinessDate | null;
+  startDate: BusinessDate | null;
   fromDate: BusinessDate;
 }): BusinessDate | null {
-  if (input.billingCycle === 'ANNUAL') {
-    return input.renewalDate ?? (input.endDate !== null ? addDays(input.endDate, 1) : null);
+  if (input.billingCycle === 'ANNUAL' && (input.renewalDate !== null || input.endDate !== null)) {
+    return input.renewalDate ?? addDays(input.endDate as BusinessDate, 1);
   }
-  if (input.billingCycle === 'MONTHLY' || input.billingCycle === 'QUARTERLY') {
-    const anchor = input.renewalDate ?? input.endDate;
-    if (anchor === null) return null;
-    const stepMonths = input.billingCycle === 'MONTHLY' ? 1 : 3;
-    const offset = firstGridOffsetFrom(anchor, stepMonths, addDays(input.fromDate, 1));
+  const stepMonths = input.billingCycle !== null ? BILLING_GRID_STEP_MONTHS[input.billingCycle] : undefined;
+  if (stepMonths === undefined) return null;
+  const anchor = input.renewalDate ?? input.endDate ?? input.startDate;
+  if (anchor === null) return null;
+  const offset = firstGridOffsetFrom(anchor, stepMonths, addDays(input.fromDate, 1));
 
-    return addMonths(anchor, offset * stepMonths);
-  }
-
-  return null;
+  return addMonths(anchor, offset * stepMonths);
 }
 
 /**

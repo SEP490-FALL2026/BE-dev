@@ -16,16 +16,16 @@ export class EmployeeForbiddenError extends Error {
 export class EmployeeSelfChangeForbiddenError extends Error {
   constructor() {
     super(
-      'You cannot change your own employee record. The Super Admin record is changed with: pnpm ops:record-super-admin-event profile-correct.',
+      'Cannot change your own record. For profile fields, run: pnpm ops:record-super-admin-event profile-correct; other changes use the off-app procedure.',
     );
     this.name = 'EmployeeSelfChangeForbiddenError';
   }
 }
 
-/** Nothing to change: the request names none of the official fields (`US-02-02` AC-19). */
+/** Nothing to change: the request names no official field or keeps the existing value (`US-02-02` AC-19). */
 export class EmployeeUpdateEmptyError extends Error {
   constructor() {
-    super('Name at least one official field to change.');
+    super('There are no changes to apply.');
     this.name = 'EmployeeUpdateEmptyError';
   }
 }

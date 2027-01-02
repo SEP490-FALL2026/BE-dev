@@ -143,10 +143,17 @@ describe('opening the revocation of a seat, the one gate of every source (integr
       const assignmentId = await h.seat({ subscriptionId: k2 }, code());
       const first = await h.open(assignmentId, 'MANAGER_NOT_NEEDED', { decision: { decidedRole: 'MANAGER' } });
       const before = await tasks();
+      expect(first.dueOn).toBe((await h.timingOf(first.taskId)).due_on);
 
       const second = await h.open(assignmentId, 'TIME_LIMITED_EXPIRY', { decision: { decidedRole: 'SYSTEM' } });
 
-      expect(second).toEqual({ taskId: first.taskId, created: false, reasonAdded: true, status: 'QUEUED' });
+      expect(second).toEqual({
+        taskId: first.taskId,
+        created: false,
+        reasonAdded: true,
+        status: 'QUEUED',
+        dueOn: first.dueOn,
+      });
       expect(await tasks()).toBe(before);
       expect(await h.reasonsOf(first.taskId)).toMatchObject([
         { source: 'MANAGER_NOT_NEEDED', decided_role: 'MANAGER' },
@@ -163,7 +170,13 @@ describe('opening the revocation of a seat, the one gate of every source (integr
 
       const again = await h.open(assignmentId, 'TIME_LIMITED_EXPIRY', { decision: { decidedRole: 'SYSTEM' } });
 
-      expect(again).toEqual({ taskId: first.taskId, created: false, reasonAdded: false, status: 'QUEUED' });
+      expect(again).toEqual({
+        taskId: first.taskId,
+        created: false,
+        reasonAdded: false,
+        status: 'QUEUED',
+        dueOn: first.dueOn,
+      });
       expect(await h.reasonsOf(first.taskId)).toHaveLength(2);
       expect(await h.auditEvents('ProvisioningTask', first.taskId)).toHaveLength(2);
     });

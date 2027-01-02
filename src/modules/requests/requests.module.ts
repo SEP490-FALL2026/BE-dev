@@ -202,6 +202,7 @@ import { PurchaseInvoiceSigningMailService } from './purchase-invoice/signing/pu
 import { PurchaseInvoiceSigningRepo } from './purchase-invoice/signing/purchase-invoice-signing.repo';
 import { PurchaseInvoiceSigningService } from './purchase-invoice/signing/purchase-invoice-signing.service';
 import { PurchaseInvoiceSigningVerifyService } from './purchase-invoice/signing/purchase-invoice-verify-signing.service';
+import { PurchaseInvoiceTaxSplitService } from './purchase-invoice/tax-split/purchase-invoice-tax-split.service';
 import { PurchaseInvoiceConfirmOverdueJob } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.job';
 import { PurchaseInvoiceConfirmOverdueService } from './purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.service';
 import { InvoicePeriodSourceService } from './purchase-invoice/period-coverage/invoice-period-source.service';
@@ -255,6 +256,7 @@ const HTTP_FACING_SERVICES = [
   PurchaseInvoiceSigningRepo,
   PurchaseInvoiceSigningService,
   PurchaseInvoiceSigningVerifyService,
+  PurchaseInvoiceTaxSplitService,
   PurchaseInvoiceConfirmOverdueService,
   PurchaseInvoiceConfirmOverdueJob,
   PurchaseInvoiceMissingPeriodsQueryService,

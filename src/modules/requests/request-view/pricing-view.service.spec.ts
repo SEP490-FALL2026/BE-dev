@@ -122,4 +122,29 @@ describe('PricingViewService.costEstimate', () => {
     });
     expect(estimateTax).not.toHaveBeenCalled();
   });
+
+  it('VD-S9k forwards startDate from poolStock.getVendorChargeContext to vendorChargeUntilRenewalOf', async () => {
+    const viewSvc = new PricingViewService(
+      { estimateTax, findCurrency: jest.fn(() => Promise.resolve({ minorUnit: 0 })) } as never,
+      {
+        getVendorChargeContext: jest.fn().mockResolvedValue({
+          today: '2026-12-20',
+          free: 0,
+          commitmentTermMonths: 12,
+          billingCycle: 'MONTHLY',
+          startDate: '2026-11-05',
+          renewalDate: null,
+          endDate: null,
+          monthlyUnitPriceMinor: 310_000n,
+          minimumSeats: null,
+          seatsToday: 5,
+        }),
+      } as never,
+    );
+    await expect(viewSvc.vendorChargeUntilRenewalOf('plan-1')).resolves.toEqual({
+      until: '2027-01-05',
+      amount: { amount: '160000', currency: 'VND' },
+      mode: 'MONTHLY',
+    });
+  });
 });

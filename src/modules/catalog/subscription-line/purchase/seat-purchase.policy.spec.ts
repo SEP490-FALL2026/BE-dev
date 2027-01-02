@@ -250,6 +250,7 @@ describe('seat-purchase.policy (W3-18)', () => {
           billingCycle,
           renewalDate,
           endDate,
+          startDate: '2026-07-01',
           purchasedOn,
         }),
       ).toBe(expected);
@@ -362,6 +363,7 @@ describe('seat-purchase.policy (W3-18)', () => {
             billingCycle: 'ANNUAL' as const,
             renewalDate: '2027-07-01',
             endDate: '2027-06-30',
+            startDate: '2026-07-01',
             purchasedOn: '2026-11-21',
           },
         ],
@@ -376,6 +378,7 @@ describe('seat-purchase.policy (W3-18)', () => {
             billingCycle: 'ANNUAL' as const,
             renewalDate: '2027-07-01',
             endDate: '2027-06-30',
+            startDate: '2026-07-01',
             purchasedOn: '2026-11-21',
           },
           {
@@ -384,6 +387,7 @@ describe('seat-purchase.policy (W3-18)', () => {
             billingCycle: 'ANNUAL' as const,
             renewalDate: '2027-07-01',
             endDate: '2027-06-30',
+            startDate: '2026-07-01',
             purchasedOn: '2026-11-21',
           },
         ],

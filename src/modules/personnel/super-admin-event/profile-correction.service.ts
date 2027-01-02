@@ -1,8 +1,10 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OrganizationApi } from '../../organization/public/organization.api';
+import { OrganizationHistoryApi } from '../../organization/public/organization-history.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { personnelAuditEvent } from '../personnel-audit-event.mapper';
 import type { PersonnelActor } from '../public/personnel.types';
@@ -25,6 +27,7 @@ export class ProfileCorrectionService {
   constructor(
     private readonly organization: OrganizationApi,
     private readonly organizationReads: OrganizationReadApi,
+    private readonly organizationHistory: OrganizationHistoryApi,
     private readonly audit: AuditApi,
     private readonly notifications: NotificationsApi,
   ) {}
@@ -46,7 +49,12 @@ export class ProfileCorrectionService {
     if (!current) throw new SuperAdminEventRefusedError('SUBJECT_NOT_FOUND');
     const today = await this.organizationReads.businessToday(new Date(), tx);
 
-    const plan = planProfileCorrection(current, input, today);
+    const placements = input.hireDate !== undefined ? await this.organizationHistory.placementsOf(employeeId, tx) : [];
+    const firstPlacedOn = placements.reduce<BusinessDate | null>(
+      (earliest, placement) => (earliest === null || placement.validFrom < earliest ? placement.validFrom : earliest),
+      null,
+    );
+    const plan = planProfileCorrection(current, input, today, firstPlacedOn);
     const reasons = [...plan.reasons];
     if (
       plan.workEmailToCheck !== null &&

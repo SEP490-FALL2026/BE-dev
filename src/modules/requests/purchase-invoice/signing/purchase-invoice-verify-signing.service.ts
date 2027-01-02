@@ -108,6 +108,7 @@ export class PurchaseInvoiceSigningVerifyService {
     row: PurchaseInvoiceRow,
     challenge: VerifiedSigningChallenge,
     now: Date,
+    notificationRecipients: readonly string[],
   ): Promise<{ decisionRecordId: string; statement: string }> {
     const statement = signingStatementOf(challenge.statementVersion);
     if (!statement) {
@@ -132,7 +133,7 @@ export class PurchaseInvoiceSigningVerifyService {
       verifiedVia: 'EMAIL_OTP',
       verifiedEmail: challenge.sentTo,
     });
-    await this.enqueueReceiptEmails(tx, row, signer, challenge, statement, now);
+    await this.enqueueReceiptEmails(tx, row, signer, challenge, statement, now, notificationRecipients);
     return { decisionRecordId: decisionRecord.id, statement };
   }
 
@@ -175,16 +176,19 @@ export class PurchaseInvoiceSigningVerifyService {
     challenge: VerifiedSigningChallenge,
     statement: string,
     decidedAt: Date,
+    notificationRecipients: readonly string[],
   ): Promise<void> {
-    const submitterEmail = await this.identity.findLoginEmailOfEmployee(tx, row.submittedByEmployeeId);
+    const itRecipientIds = await this.receiptItAdminIdsOf(tx, row.submittedByEmployeeId, notificationRecipients);
     const vendorName = await this.catalog.getVendorName(row.vendorId, tx);
     const exchange = await this.signing.findExchangeRecord(row.id, tx);
     const org = await this.organizationReads.getOrganization(tx);
     const recipients = new Map<string, string>();
     recipients.set(challenge.sentTo.trim().toLowerCase(), challenge.sentTo);
-    if (submitterEmail) {
-      const key = submitterEmail.trim().toLowerCase();
-      if (!recipients.has(key)) recipients.set(key, submitterEmail);
+    for (const employeeId of itRecipientIds) {
+      const email = await this.identity.findLoginEmailOfEmployee(tx, employeeId);
+      if (!email) continue;
+      const key = email.trim().toLowerCase();
+      if (!recipients.has(key)) recipients.set(key, email);
     }
     const payload = {
       purchaseInvoiceId: row.id,
@@ -211,6 +215,17 @@ export class PurchaseInvoiceSigningVerifyService {
         payload,
       });
     }
+  }
+
+  private async receiptItAdminIdsOf(
+    tx: DbTx,
+    submittedByEmployeeId: string,
+    notificationRecipients: readonly string[],
+  ): Promise<string[]> {
+    const candidates = [...new Set([submittedByEmployeeId, ...notificationRecipients])];
+    const usable = await this.identity.findUsableItAdminEmployeeIds(candidates, tx);
+    if (usable.has(submittedByEmployeeId)) return [submittedByEmployeeId];
+    return notificationRecipients.filter((id) => id !== submittedByEmployeeId && usable.has(id));
   }
 }
 

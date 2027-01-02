@@ -79,7 +79,9 @@ export class BudgetAdjustmentJudgeService {
     const delta = await this.budgets.sharedPoolDeltaOfYear(cycle.organizationId, cycle.year, tx);
     const reserve = effectiveReserveOf(cycle.sharedPoolReserveMinor, delta) ?? 0n;
     const spentMinor = (await this.poolFacts.yearFigures(cycle.year, 12, undefined, tx)).unallocatedMinor;
-    const runningMonthEstimateMinor = await this.runningMonth.ofYear(cycle.year, today, tx);
+    const runningMonthEstimateMinor =
+      (await this.runningMonth.ofYear(cycle.year, today, tx)) +
+      (await this.poolFacts.runningMonthBooked(cycle.year, today, tx));
     const remaining = reserve - spentMinor - runningMonthEstimateMinor;
     return { remainingMinor: remaining > 0n ? remaining : 0n, spentMinor, runningMonthEstimateMinor };
   }

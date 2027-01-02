@@ -211,3 +211,56 @@ describe('GET /api/v1/employees/{id} (e2e, no database)', () => {
     expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
   });
 });
+
+describe('POST /api/v1/employees/{id}/hire-date-corrections (e2e, no database, SPEC S12)', () => {
+  const ID = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11';
+  const VALID_BODY = { hireDate: '2026-12-15', reason: 'Dieu chinh theo hop dong lao dong HD-01/2026' };
+
+  const post = (path: string, body: unknown, caller = SUPER_ADMIN) =>
+    request(app.getHttpServer())
+      .post(path)
+      .set('Authorization', bearer(caller))
+      .send(body as object);
+
+  it('requires a Bearer token', async () => {
+    const response = await request(app.getHttpServer())
+      .post(`/api/v1/employees/${ID}/hire-date-corrections`)
+      .send(VALID_BODY)
+      .expect(401);
+
+    expect(bodyOf(response).error.code).toBe('AUTHENTICATION_REQUIRED');
+  });
+
+  it.each([
+    ['VD-S12e IT Admin', ['IT_ADMIN'], []],
+    ['the finance officer', ['FINANCE'], []],
+    ['an employee', ['EMPLOYEE'], []],
+    ['a department head', [], ['MANAGER']],
+  ])('VD-S12e refuses %s with 403 AUTHORIZATION.FORBIDDEN', async (_name, direct, derived) => {
+    const response = await post(
+      `/api/v1/employees/${ID}/hire-date-corrections`,
+      VALID_BODY,
+      principal([...direct, ...derived]),
+    ).expect(403);
+
+    expect(bodyOf(response).error.code).toBe('AUTHORIZATION.FORBIDDEN');
+  });
+
+  it.each([
+    ['missing reason', { hireDate: '2026-12-15' }],
+    ['blank reason', { hireDate: '2026-12-15', reason: '    \t  ' }],
+    ['reason over 500 characters', { hireDate: '2026-12-15', reason: 'a'.repeat(501) }],
+    ['invalid hireDate', { hireDate: '2026-02-30', reason: 'Valid reason' }],
+    ['unknown extra field', { ...VALID_BODY, fullName: 'Other' }],
+  ])('VD-S12c turns away %s with 422 VALIDATION_ERROR', async (_name, body) => {
+    const response = await post(`/api/v1/employees/${ID}/hire-date-corrections`, body).expect(422);
+
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('turns away an id that is not a UUID with 422 VALIDATION_ERROR', async () => {
+    const response = await post('/api/v1/employees/not-an-id/hire-date-corrections', VALID_BODY).expect(422);
+
+    expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
+  });
+});

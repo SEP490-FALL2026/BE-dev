@@ -22,9 +22,13 @@ function buildSut() {
   const licensing = {
     liveSuccessorOf: jest.fn().mockResolvedValue('asg-live'),
     listRightChainsOf: jest.fn().mockResolvedValue([{ assignmentId: 'asg-live', grantRequestId: 'req-old' }]),
-    openRevocation: jest
-      .fn()
-      .mockResolvedValue({ taskId: 'rev-task-1', created: true, reasonAdded: false, status: 'QUEUED' }),
+    openRevocation: jest.fn().mockResolvedValue({
+      taskId: 'rev-task-1',
+      created: true,
+      reasonAdded: false,
+      status: 'QUEUED',
+      dueOn: '2026-12-07',
+    }),
     findAssignmentsByIds: jest.fn().mockResolvedValue([{ id: 'asg-live', planId: 'plan-plus' }]),
   };
   const identity = {
@@ -105,6 +109,7 @@ describe('PlanSwitchRevocationService.afterGrantCompleted (T5b)', () => {
       created: false,
       reasonAdded: true,
       status: 'QUEUED',
+      dueOn: '2026-12-07',
     });
 
     const result = await f.service.afterGrantCompleted(tx, REQ, '2026-12-03', NOW);
@@ -254,6 +259,94 @@ describe('PlanSwitchRevocationService.afterGrantCompleted (T5b)', () => {
           addedToExisting: null,
           reason: null,
         }) as unknown,
+      }),
+    );
+  });
+
+  it('VD-S13a notifies holder with opened.dueOn when an existing revocation task has an earlier due date', async () => {
+    const f = buildSut();
+    // grantedOn = 2026-12-31 (Thursday) -> +2 working days = 2027-01-04 (Monday), later than existing 2026-12-31
+    f.licensing.openRevocation.mockResolvedValue({
+      taskId: 'rev-existing',
+      created: false,
+      reasonAdded: true,
+      status: 'QUEUED',
+      dueOn: '2026-12-31',
+    });
+
+    await f.service.afterGrantCompleted(tx, REQ, '2026-12-31', new Date('2026-12-31T10:00:00Z'));
+
+    expect(f.notifications.notifyInApp).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        recipientEmployeeId: 'emp-1',
+        code: 'PLAN_SWITCH_OLD_PLAN_REVOKING',
+        params: { taskId: 'rev-existing', planId: 'plan-plus', newPlanId: 'plan-team', dueOn: '2026-12-31' },
+      }),
+    );
+  });
+
+  it('VD-S13b notifies holder with the 2-working-day due date when the old seat has no prior revocation task', async () => {
+    const f = buildSut();
+    // 2026-12-03 (Thursday) -> +2 working days = 2026-12-07 (Monday)
+    f.licensing.openRevocation.mockResolvedValue({
+      taskId: 'rev-new',
+      created: true,
+      reasonAdded: false,
+      status: 'QUEUED',
+      dueOn: '2026-12-07',
+    });
+
+    await f.service.afterGrantCompleted(tx, REQ, '2026-12-03', NOW);
+
+    expect(f.notifications.notifyInApp).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        recipientEmployeeId: 'emp-1',
+        code: 'PLAN_SWITCH_OLD_PLAN_REVOKING',
+        params: { taskId: 'rev-new', planId: 'plan-plus', newPlanId: 'plan-team', dueOn: '2026-12-07' },
+      }),
+    );
+  });
+
+  it('VD-S13b falls back to the computed 2-working-day due date when opened.dueOn is null', async () => {
+    const f = buildSut();
+    f.licensing.openRevocation.mockResolvedValue({
+      taskId: 'rev-null-due',
+      created: true,
+      reasonAdded: false,
+      status: 'QUEUED',
+      dueOn: null,
+    });
+
+    await f.service.afterGrantCompleted(tx, REQ, '2026-12-03', NOW);
+
+    expect(f.notifications.notifyInApp).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        code: 'PLAN_SWITCH_OLD_PLAN_REVOKING',
+        params: { taskId: 'rev-null-due', planId: 'plan-plus', newPlanId: 'plan-team', dueOn: '2026-12-07' },
+      }),
+    );
+  });
+
+  it('VD-S13c notifies holder with the plan-switch due date when opened.dueOn picks the earlier plan-switch deadline', async () => {
+    const f = buildSut();
+    f.licensing.openRevocation.mockResolvedValue({
+      taskId: 'rev-later',
+      created: false,
+      reasonAdded: true,
+      status: 'QUEUED',
+      dueOn: '2026-12-07',
+    });
+
+    await f.service.afterGrantCompleted(tx, REQ, '2026-12-03', NOW);
+
+    expect(f.notifications.notifyInApp).toHaveBeenCalledWith(
+      tx,
+      expect.objectContaining({
+        code: 'PLAN_SWITCH_OLD_PLAN_REVOKING',
+        params: { taskId: 'rev-later', planId: 'plan-plus', newPlanId: 'plan-team', dueOn: '2026-12-07' },
       }),
     );
   });

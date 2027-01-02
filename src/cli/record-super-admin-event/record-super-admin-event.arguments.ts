@@ -45,7 +45,7 @@ Modes (the options of a mode are the fields of the body of the write it stands f
   abrupt-departure-record  --last-working-day <YYYY-MM-DD> [--successor-employee-id <uuid> | --successor-none]
                            [--cancel-transfer-reason <text>] [--from-notice <BM-09 id>]
   profile-correct          at least one of --full-name <text> | --work-email <email> | --clear-work-email |
-                           --employment-type STAFF|CONTRACTOR|FREELANCER|INTERN | --hire-date <YYYY-MM-DD> (one that has not come yet) |
+                           --employment-type STAFF|CONTRACTOR|FREELANCER|INTERN | --hire-date <YYYY-MM-DD> (future: today or later; past: on or before today, first placement, and contract end) |
                            --job-title <text> | --clear-job-title
                            Corrects the official fields of the record of the Super Admin, on the basis below; the department, the status,
                            the account, its roles and the login email are never changed here. What is typed is personal data: it is

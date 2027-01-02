@@ -67,6 +67,18 @@ const PUBLIC_ROOT_POLICY_FILES: ReadonlyMap<string, PolicyContract> = new Map([
     },
   ],
   [
+    'organization/public/hire-date-correction.policy.ts',
+    {
+      reason:
+        'the dedicated past hire-date correction route and the controlled Super Admin profile correction procedure share the four date rules for correcting a hire date that has already passed',
+      entry: 'hireDateCorrectionProblem',
+      consumers: [
+        'organization/employee/hire-date-correction/hire-date-correction.service.ts',
+        'personnel/super-admin-event/profile-correction.policy.ts',
+      ],
+    },
+  ],
+  [
     'budgets/public/budget-year-lock-key.policy.ts',
     {
       reason:

@@ -41,6 +41,7 @@ const STATUS: Record<PurchaseInvoiceRefusal, HttpStatus> = {
   EXCHANGE_RATE_AFTER_ISSUE: HttpStatus.UNPROCESSABLE_ENTITY,
   EXCHANGE_RATE_NOT_IN_TABLE: HttpStatus.UNPROCESSABLE_ENTITY,
   UNIT_PRICE_REQUIRED: HttpStatus.UNPROCESSABLE_ENTITY,
+  TAX_TOTAL_CHANGED: HttpStatus.UNPROCESSABLE_ENTITY,
 };
 
 function detailsOfRefusal(error: PurchaseInvoiceRefusedError): Record<string, unknown> {
@@ -61,6 +62,7 @@ function detailsOfRefusal(error: PurchaseInvoiceRefusedError): Record<string, un
     ...(extra?.invoiceCurrency !== undefined ? { invoiceCurrency: extra.invoiceCurrency } : {}),
     ...(extra?.rateDate !== undefined ? { rateDate: extra.rateDate } : {}),
     ...(extra?.tableRate !== undefined ? { tableRate: extra.tableRate } : {}),
+    ...(extra?.expectedTotal !== undefined ? { expectedTotal: extra.expectedTotal } : {}),
   };
 }
 
@@ -154,4 +156,9 @@ export const PURCHASE_INVOICE_ERROR_EXAMPLES = {
   MONEY_OUT_OF_RANGE: example(new MoneyOutOfRangeError('netAmount')),
   CURRENCY_NOT_SUPPORTED: example(new CurrencyNotSupportedError('ZZZ', 'unitPriceOriginal')),
   UNIT_PRICE_REQUIRED: example(new PurchaseInvoiceRefusedError('UNIT_PRICE_REQUIRED')),
+  TAX_TOTAL_CHANGED: example(
+    new PurchaseInvoiceRefusedError('TAX_TOTAL_CHANGED', undefined, {
+      expectedTotal: { amount: '1000000', currency: 'VND' },
+    }),
+  ),
 } as const;

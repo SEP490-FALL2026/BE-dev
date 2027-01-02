@@ -259,7 +259,94 @@ describe('purchase invoice reconciliation over PostgreSQL', () => {
       200,
     );
     expect(h.dataOf(await get(currentModelId).expect(200))).toMatchObject({
-      reconciliation: { basis: 'CURRENT', fileSource: 'MODEL' },
+      reconciliation: { basis: 'CURRENT', fileSource: 'MODEL', fileWarnings: [] },
     });
+  });
+
+  it('VD-S2e reads legacy snapshot without fileWarnings as empty array, and VD-S2f signs credit-note invoice keeping warning in snapshot', async () => {
+    const legacyId = await insertInvoice(null);
+    const legacyRows = [
+      'quantity',
+      'unitPriceOriginal',
+      'net',
+      'deductibleTax',
+      'nonDeductibleTax',
+      'issuedOn',
+      'serviceMonth',
+    ].map((field) => ({
+      field,
+      entered: '1',
+      approved: null,
+      file: null,
+      mismatch: false,
+      fileMismatch: false,
+    }));
+    await h.ctx.sql.query(
+      `UPDATE purchase_invoices
+       SET state = 'CONFIRMED', decided_by_employee_id = $2, decided_at = now(), invoice_id = $3,
+           reconciliation_snapshot = $4::jsonb, reconciliation_snapshot_at = now()
+       WHERE id = $1`,
+      [legacyId, h.finance.employeeId, randomUUID(), JSON.stringify({ rows: legacyRows, flags: [] })],
+    );
+    expect(h.dataOf(await get(legacyId).expect(200))).toMatchObject({
+      reconciliation: { basis: 'AT_CONFIRMATION', fileWarnings: [] },
+    });
+
+    const unit = await h.departmentWithHead('S2F-DEPT');
+    await h.setItAdminInCharge(unit.department, { employeeId: h.it1.employeeId, account: h.it1 });
+    await h.budgetFor(unit, { total: 100_000_000 });
+    const requestId = await h.waitingForApprover(unit, planId, { amount: COMMITTED });
+    await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+
+    const creditId = await insertInvoice(requestId);
+    const docId = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO document_attachments (id, organization_id, purpose, status, file_name, content_type, size_bytes,
+                                         object_key, final_object_key, uploaded_by_app_user_id, purchase_invoice_id, attached_at)
+       VALUES ($1, $2, 'PURCHASE_DOCUMENT', 'READY', 'credit.pdf', 'application/pdf', 1024, $3, $4, $5, $6, now())`,
+      [docId, h.seed.organizationId, 'upload/' + docId, 'kept/' + docId, h.it1.appUserId, creditId],
+    );
+    await h.ctx.sql.query('INSERT INTO purchase_invoice_documents VALUES ($1, $2, 1)', [creditId, docId]);
+    const readingFields = { ...emptyInvoice(), creditPaper: true };
+    readingFields.fields.netAmount = { status: 'VERIFIED', value: '3840000' };
+    await h.ctx.sql.query(
+      `INSERT INTO purchase_invoice_readings (id, organization_id, document_id, requested_by_app_user_id,
+                                              kind, provider_mode, status, fields, created_at, finished_at)
+       VALUES ($1, $2, $3, $4, 'REQUEST', 'MODEL', 'COMPLETED', $5, now(), now())`,
+      [randomUUID(), h.seed.organizationId, docId, h.it1.appUserId, readingFields],
+    );
+    await putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, 'AI_ENABLED', 'ON').expect(200);
+    await putOperatingParameter(
+      h.server(),
+      { Authorization: 'Bearer ' + h.admin },
+      'AI_FINANCE_RECONCILIATION_ENABLED',
+      'ON',
+    ).expect(200);
+    await putOperatingParameter(h.server(), { Authorization: 'Bearer ' + h.admin }, 'AI_PROVIDER_MODE', 'MODEL').expect(
+      200,
+    );
+
+    const issued = await issueSigningChallenge(h, creditId, h.finance);
+    await request(h.server())
+      .post(`/api/v1/purchase-invoices/${creditId}/confirmation`)
+      .set(h.as(h.finance))
+      .send({
+        challengeId: issued.challengeId,
+        code: issued.code,
+        statementVersion: issued.statement.version,
+        statementAccepted: true,
+      })
+      .expect(201);
+
+    const afterSign = h.dataOf<{
+      reconciliation: {
+        basis: string;
+        fileWarnings: string[];
+        rows: Array<{ field: string; fileMismatch: boolean }>;
+      };
+    }>(await get(creditId).expect(200));
+    expect(afterSign.reconciliation.basis).toBe('AT_CONFIRMATION');
+    expect(afterSign.reconciliation.fileWarnings).toEqual(['CREDIT_NOTE']);
+    expect(afterSign.reconciliation.rows.find((r) => r.field === 'net')?.fileMismatch).toBe(true);
   });
 });

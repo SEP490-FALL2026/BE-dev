@@ -235,5 +235,169 @@ describe('purchase invoice responsibility over PostgreSQL (integration; QĐ-118d
       await api('get', `/${first.id}`, it2).expect(404);
       expect(codeOf(await resend(first.id, 'RESP-4', it2))).toBe('PURCHASE_INVOICE.NOT_FOUND');
     });
+
+    it('VD-S16a, VD-S16b, VD-S16d notify department IT Admin when submitter left, keep usable submitter, and allow new invoice with same number', async () => {
+      const { unit, requestId } = await approved();
+      const itHa = await createActivatedAccount(h.ctx, h.seed, {
+        code: 'NV-S16HA',
+        email: 'it-ha-s16@acme.vn',
+        role: 'IT_ADMIN',
+        admin: h.admin,
+      });
+      await h.setItAdminInCharge(unit.department, { employeeId: itHa.employeeId, account: itHa });
+
+      // VD-S16b: while Ha is still active, returning notifies only Ha.
+      const invActive = wire(await submit(requestId, { vendorInvoiceNumber: 'S16-ACTIVE' }, itHa));
+      await giveBack(invActive.id);
+      expect(await notices(invActive.id, itHa.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(1);
+      expect(await notices(invActive.id, it2.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(0);
+
+      // Ha submits two invoices, then leaves and it2 takes charge of the department.
+      const invToReturn = wire(await submit(requestId, { vendorInvoiceNumber: 'S16-RET' }, itHa));
+      const invToSign = wire(await submit(requestId, { vendorInvoiceNumber: 'S16-SIGN' }, itHa));
+      await h.setItAdminInCharge(unit.department, { employeeId: it2.employeeId, account: it2 });
+      await h.ctx.sql.query(`UPDATE employees SET status = 'TERMINATED' WHERE id = $1`, [itHa.employeeId]);
+
+      // VD-S16a: returning notifies Minh (it2), not Ha.
+      await giveBack(invToReturn.id);
+      expect(await notices(invToReturn.id, it2.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(1);
+      expect(await notices(invToReturn.id, itHa.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(0);
+
+      // VD-S16a + VD-S16k: signing notifies Minh (it2) and enqueues receipt email to Finance + Minh, not Ha.
+      await h.ctx.sql.query(`DELETE FROM email_outbox WHERE template = 'PURCHASE_INVOICE_SIGNED_RECEIPT'`);
+      expect((await signPurchaseInvoice(h, invToSign.id, h.finance)).status).toBe(201);
+      expect(await notices(invToSign.id, it2.employeeId, 'PURCHASE_INVOICE_CONFIRMED')).toBe(1);
+      expect(await notices(invToSign.id, itHa.employeeId, 'PURCHASE_INVOICE_CONFIRMED')).toBe(0);
+      const outbox = await h.ctx.sql.query<{ recipient: string }>(
+        `SELECT recipient FROM email_outbox
+          WHERE template = 'PURCHASE_INVOICE_SIGNED_RECEIPT'
+          ORDER BY recipient ASC`,
+      );
+      expect(outbox.rows.map((r) => r.recipient)).toEqual([h.finance.email, it2.email].sort());
+
+      // VD-S16d: Minh submits a brand new invoice for the same request reusing the returned invoice number.
+      const replacement = await submit(requestId, { vendorInvoiceNumber: 'S16-RET' }, it2);
+      expect(replacement.status).toBe(201);
+    });
+
+    it('VD-S16i lets department IT Admin read a REQUEST license-lot invoice in detail and list while other-department IT gets 404', async () => {
+      const plan4 = await h.plan('K4');
+      counter += 1;
+      const unit = await h.departmentWithHead(`P-S16I${counter}`);
+      const itHa = await createActivatedAccount(h.ctx, h.seed, {
+        code: 'NV-S16I-HA',
+        email: 'it-s16i-ha@acme.vn',
+        role: 'IT_ADMIN',
+        admin: h.admin,
+      });
+      const itOther = await createActivatedAccount(h.ctx, h.seed, {
+        code: 'NV-S16I-OTH',
+        email: 'it-s16i-oth@acme.vn',
+        role: 'IT_ADMIN',
+        admin: h.admin,
+      });
+      const itSub = await createActivatedAccount(h.ctx, h.seed, {
+        code: 'NV-S16I-SUB',
+        email: 'it-s16i-sub@acme.vn',
+        role: 'IT_ADMIN',
+        admin: h.admin,
+      });
+      counter += 1;
+      const otherUnit = await h.departmentWithHead(`P-S16I-OTH${counter}`);
+      await h.setItAdminInCharge(otherUnit.department, { employeeId: itOther.employeeId, account: itOther });
+      await h.budgetFor(otherUnit, { total: 100 * M });
+      const otherRequestId = await h.waitingForApprover(otherUnit, plan4, { amount: 10 * M });
+      await h.decideSpend(otherRequestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+
+      await h.setItAdminInCharge(unit.department, { employeeId: itHa.employeeId, account: itHa });
+      await h.budgetFor(unit, { total: 100 * M });
+      const requestId = await h.waitingForApprover(unit, plan4, { amount: 10 * M });
+      await h.decideSpend(requestId, { decision: 'APPROVE' }, h.boss.account).expect(200);
+
+      const lotId = randomUUID();
+      await h.ctx.sql.query(
+        `INSERT INTO license_lots (id, organization_id, plan_id, purchased_on, license_count, unit_price_minor, purpose,
+           request_id, responsible_it_admin_employee_id, updated_at)
+         VALUES ($1, $2, $3, '2026-11-01', 2, 1000000, 'REQUEST', $4, $5, now())`,
+        [lotId, h.seed.organizationId, plan4, requestId, itHa.employeeId],
+      );
+      const lotInv = wire(
+        await api('post', '/license-lot', itHa)
+          .send({
+            ...form({ licenseLotId: lotId, quantity: 2, vendorInvoiceNumber: 'S16I-LOT' }),
+            documentIds: [await document(itHa)],
+          })
+          .expect(201),
+      );
+
+      await h.setItAdminInCharge(unit.department, { employeeId: it2.employeeId, account: it2 });
+      await h.ctx.sql.query(`UPDATE employees SET status = 'TERMINATED' WHERE id = $1`, [itHa.employeeId]);
+      await giveBack(lotInv.id);
+
+      expect(await notices(lotInv.id, it2.employeeId, 'PURCHASE_INVOICE_RETURNED')).toBe(1);
+      expect(await readable(lotInv.id, it2, 200)).toBe(true);
+      expect(await readable(lotInv.id, itOther, 404)).toBe(false);
+      // Substitute IT Admin of the request's department can also read the REQUEST lot invoice.
+      const subAppointed = (
+        await request(h.server())
+          .post(`/api/v1/departments/${unit.department.id}/it-substitutes`)
+          .set('Authorization', `Bearer ${h.admin}`)
+          .send({ substituteEmployeeId: itSub.employeeId, reason: 'Cover department during leave' })
+          .expect(201)
+      ).body as { data: { substitute: { id: string } } };
+      try {
+        expect(await readable(lotInv.id, itSub, 200)).toBe(true);
+      } finally {
+        await request(h.server())
+          .post(`/api/v1/department-it-substitutes/${subAppointed.data.substitute.id}/end`)
+          .set('Authorization', `Bearer ${h.admin}`)
+          .expect(201);
+      }
+      // requireToResubmit is unchanged: only original submitter may resubmit; replacement submits a new invoice instead.
+      expect(codeOf(await resend(lotInv.id, 'S16I-LOT', it2))).toBe('PURCHASE_INVOICE.NOT_FOUND');
+    });
+
+    it('VD-S16l sends receipt email only to Finance when both submitter and subscription responsible IT Admin are unusable', async () => {
+      const owned = await h.subscription(10, 'K2');
+      await h.ctx.sql.query(
+        `UPDATE subscriptions SET original_unit_price_minor = 1500, original_currency = 'USD' WHERE id = $1`,
+        [owned],
+      );
+      const goneSubmitter = await createActivatedAccount(h.ctx, h.seed, {
+        code: 'NV-S16L-SUB',
+        email: 'it-s16l-sub@acme.vn',
+        role: 'IT_ADMIN',
+        admin: h.admin,
+      });
+      const goneResponsible = await createActivatedAccount(h.ctx, h.seed, {
+        code: 'NV-S16L-RES',
+        email: 'it-s16l-res@acme.vn',
+        role: 'IT_ADMIN',
+        admin: h.admin,
+      });
+      await changeResponsible('subscriptions', owned, goneSubmitter);
+      const inv = wire(
+        await api('post', '/subscription', goneSubmitter)
+          .send({
+            ...form({ subscriptionId: owned, quantity: 10, vendorInvoiceNumber: 'S16L-GONE' }),
+            documentIds: [await document(goneSubmitter)],
+          })
+          .expect(201),
+      );
+      await changeResponsible('subscriptions', owned, goneResponsible);
+      await h.ctx.sql.query(`UPDATE employees SET status = 'TERMINATED' WHERE id IN ($1, $2)`, [
+        goneSubmitter.employeeId,
+        goneResponsible.employeeId,
+      ]);
+
+      await h.ctx.sql.query(`DELETE FROM email_outbox WHERE template = 'PURCHASE_INVOICE_SIGNED_RECEIPT'`);
+      expect((await signPurchaseInvoice(h, inv.id, h.finance)).status).toBe(201);
+      const outbox = await h.ctx.sql.query<{ recipient: string }>(
+        `SELECT recipient FROM email_outbox
+          WHERE template = 'PURCHASE_INVOICE_SIGNED_RECEIPT'
+          ORDER BY recipient ASC`,
+      );
+      expect(outbox.rows.map((r) => r.recipient)).toEqual([h.finance.email]);
+    });
   });
 });

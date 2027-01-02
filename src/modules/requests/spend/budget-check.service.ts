@@ -305,9 +305,9 @@ export class BudgetCheckService {
   }
 
   /**
-   * Whether this check judges the cap of the reserve (Owner 03/12, Q-9 = B and Q-10 = B): only the first check of a request, a submission of
-   * one that never passed a submission; a check made again never does. When it does, the earlier items of its ticket count too. Called
-   * after the lock of the Cost Center and the year, so two requests sent at once are judged one after the other.
+   * Whether this check judges the cap of the reserve (Owner 03/12, Q-9 = B and Q-10 = B; SPEC S6, `D31-29`): only the first check of a
+   * request, a submission of one that never passed a submission; a check made again never does. When it does, all other live items of its
+   * ticket count too. Called after the lock of the Cost Center and the year, so two requests sent at once are judged one after the other.
    */
   private async reserveCapOf(
     tx: DbTx,
@@ -316,20 +316,23 @@ export class BudgetCheckService {
     costCenterId: string | null,
     year: number,
     today: BusinessDate,
-  ): Promise<{ applyReserveCap: boolean; earlierTicketCostMinor?: bigint }> {
+  ): Promise<{ applyReserveCap: boolean; otherTicketCostMinor?: bigint; exemptedTicketCostMinor?: bigint }> {
     const applyReserveCap = trigger === 'SUBMISSION' && !(await this.checks.hasPassedSubmission(tx, request.id));
     if (!applyReserveCap || !request.ticket || costCenterId === null) return { applyReserveCap };
 
+    const others = await this.checks.otherTicketItemsCost(tx, {
+      requestId: request.id,
+      ticketId: request.ticket.id,
+      position: request.ticket.position,
+      costCenterId,
+      year,
+      currentYear: fiscalYearOf(today),
+    });
+
     return {
       applyReserveCap,
-      earlierTicketCostMinor: await this.checks.earlierTicketCost(tx, {
-        requestId: request.id,
-        ticketId: request.ticket.id,
-        position: request.ticket.position,
-        costCenterId,
-        year,
-        currentYear: fiscalYearOf(today),
-      }),
+      otherTicketCostMinor: others.totalMinor,
+      exemptedTicketCostMinor: others.exemptedMinor,
     };
   }
 

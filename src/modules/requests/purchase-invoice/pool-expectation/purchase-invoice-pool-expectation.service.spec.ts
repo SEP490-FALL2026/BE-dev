@@ -41,17 +41,12 @@ describe('PurchaseInvoicePoolService.topUpSource (a period with lines is priced 
   const standard = line({});
   const premium = line({ planId: 'premium', monthlyUnitPriceMinor: 800_000n });
 
-  it('prices the top-up of a Premium request at the Premium line, not at the column of the period', async () => {
+  it('prices the top-up of Premium and Standard requests at their respective lines', async () => {
     const { service } = serviceWith([standard, premium]);
-
-    const source = await service.topUpSource(period, 'premium', ['2027-03-10']);
-
-    expect(source).toMatchObject({ kind: 'REQUEST_TOP_UP', monthlyPriceMinor: 800_000n });
-  });
-
-  it('prices the top-up of a Standard request at the Standard line', async () => {
-    const { service } = serviceWith([standard, premium]);
-
+    expect(await service.topUpSource(period, 'premium', ['2027-03-10'])).toMatchObject({
+      kind: 'REQUEST_TOP_UP',
+      monthlyPriceMinor: 800_000n,
+    });
     expect(await service.topUpSource(period, 'standard', ['2027-03-10'])).toMatchObject({
       monthlyPriceMinor: 500_000n,
     });
@@ -64,31 +59,18 @@ describe('PurchaseInvoicePoolService.topUpSource (a period with lines is priced 
       'premium',
       ['2027-03-10'],
     );
-
-    // Bought 10/03, the month runs to 31/03: 22 of 31 days of the monthly price (rounded half away).
     expect(expectedPoolAmountOf(before)).toBe(567_742n);
     expect(expectedPoolAmountOf(after)).toBe(638_710n);
   });
 
-  it('falls back to the column of the period only when the period has no line', async () => {
-    const { service } = serviceWith([]);
-
-    expect(await service.topUpSource(period, 'standard', null)).toMatchObject({ monthlyPriceMinor: 1_000_000n });
-  });
-
-  it('has no price for a plan with no line on a period that has lines, so the expectation stays absent', async () => {
-    const { service } = serviceWith([standard]);
-
-    const source = await service.topUpSource(period, 'premium', ['2027-03-10']);
-
-    expect(source).toMatchObject({ monthlyPriceMinor: null });
-    expect(expectedPoolAmountOf(source)).toBeNull();
-  });
-
-  it('keeps an absent period as no price', async () => {
-    const { service } = serviceWith([standard]);
-
-    expect(await service.topUpSource(undefined, 'standard', null)).toMatchObject({
+  it('falls back to period column only with no lines, keeps missing plan/period absent', async () => {
+    expect(await serviceWith([]).service.topUpSource(period, 'standard', null)).toMatchObject({
+      monthlyPriceMinor: 1_000_000n,
+    });
+    const missingPlan = await serviceWith([standard]).service.topUpSource(period, 'premium', ['2027-03-10']);
+    expect(missingPlan).toMatchObject({ monthlyPriceMinor: null });
+    expect(expectedPoolAmountOf(missingPlan)).toBeNull();
+    expect(await serviceWith([standard]).service.topUpSource(undefined, 'standard', null)).toMatchObject({
       billingCycle: null,
       monthlyPriceMinor: null,
     });
@@ -100,26 +82,14 @@ describe('PurchaseInvoicePoolService.seatPricingOf (the ceiling of an invoice of
   const standard = line({});
   const premium = line({ planId: 'premium', monthlyUnitPriceMinor: 800_000n });
 
-  it('prices a seat of the Premium plan at the Premium line and keeps the cycle and renewal day of the period', async () => {
-    const { service } = serviceWith([standard, premium]);
-
-    expect(await service.seatPricingOf(priced, 'premium')).toEqual({
+  it('prices by the serving line, returns null when absent on a lined period, and falls back only with no lines', async () => {
+    expect(await serviceWith([standard, premium]).service.seatPricingOf(priced, 'premium')).toEqual({
       monthlyMinor: 800_000n,
       cycleMonths: 1,
       renewalDate: '2027-07-01',
     });
-  });
-
-  it('knows no price for a plan that has no line on a period that has lines', async () => {
-    const { service } = serviceWith([standard]);
-
-    expect((await service.seatPricingOf(priced, 'premium')).monthlyMinor).toBeNull();
-  });
-
-  it('uses the column of the period only when it has no line', async () => {
-    const { service } = serviceWith([]);
-
-    expect((await service.seatPricingOf(priced, 'standard')).monthlyMinor).toBe(1_000_000n);
+    expect((await serviceWith([standard]).service.seatPricingOf(priced, 'premium')).monthlyMinor).toBeNull();
+    expect((await serviceWith([]).service.seatPricingOf(priced, 'standard')).monthlyMinor).toBe(1_000_000n);
   });
 });
 
@@ -144,7 +114,11 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
     monthlyUnitPriceMinor: 100_000n,
     ledgerOpenedOn: '2026-01-01',
   };
-  const setup = (seatsOn: (day: BusinessDate) => number | null, lines = [ledgerLine]) => {
+  const setup = (
+    seatsOn: (day: BusinessDate) => number | null,
+    lines = [ledgerLine],
+    extraLedger: Record<string, unknown> = {},
+  ) => {
     const seatsOnDays = jest.fn((ids: readonly string[], from: BusinessDate) =>
       Promise.resolve(new Map(ids.map((id) => [id, new Map([[from, seatsOn(from)]])]))),
     );
@@ -154,33 +128,42 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
         linesOfSubscription: jest.fn().mockResolvedValue(lines),
         seatsOnDays,
         replacedNotYetReducedOn: jest.fn().mockResolvedValue(new Map()),
+        pricesOfMonth: jest.fn().mockResolvedValue(new Map()),
+        ...extraLedger,
       } as never,
       undefined as never,
       { getOrganization: jest.fn().mockResolvedValue({ timeZone: 'Asia/Ho_Chi_Minh' }) } as never,
       undefined as never,
     );
-
     return { service, seatsOnDays };
   };
+
+  const billingInput = (
+    over: Partial<{
+      period: SubscriptionPurchaseFacts;
+      serviceMonth: BusinessDate;
+      seatPurchaseId: string | null;
+      subscriptionLineIds: readonly string[];
+    }> = {},
+  ) => ({
+    subscriptionId: 'sub-1',
+    period: pricedPeriod,
+    serviceMonth: '2026-11-01',
+    seatPurchaseId: null,
+    subscriptionLineIds: [],
+    ...over,
+  });
 
   afterEach(() => jest.useRealTimers());
 
   it.each([
     ['2026-11-20T05:00:00Z', '2026-11-15', 12, 1_200_000n],
-    // D29-11: billing day uses the cycle payment date even if still in the future.
     ['2026-11-10T05:00:00Z', '2026-11-15', 12, 1_200_000n],
     ['2026-11-14T17:30:00Z', '2026-11-15', 12, 1_200_000n],
   ] as const)('reads the cycle payment day in organization time at %s', async (now, day, seats, expectedMinor) => {
     jest.useFakeTimers().setSystemTime(new Date(now));
     const { service, seatsOnDays } = setup((on) => (on < '2026-11-05' ? 10 : 12));
-    const input = {
-      subscriptionId: 'sub-1',
-      period: pricedPeriod,
-      serviceMonth: '2026-11-01',
-      seatPurchaseId: null,
-      subscriptionLineIds: [],
-    };
-
+    const input = billingInput();
     const source = await service.subscriptionSource(input);
     const { ceilingParts } = await service.readSubscriptionBilling(input);
     expect(source).toMatchObject({ lines: [{ seats, monthlyPriceMinor: 100_000n }] });
@@ -194,16 +177,7 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
   it('counts a recorded change effective by the cycle payment day even before payment day arrives (D29-11)', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-11-10T05:00:00Z'));
     const { service } = setup((on) => (on < '2026-11-12' ? 10 : 12));
-
-    const source = await service.subscriptionSource({
-      subscriptionId: 'sub-1',
-      period: pricedPeriod,
-      serviceMonth: '2026-11-01',
-      seatPurchaseId: null,
-      subscriptionLineIds: [],
-    });
-
-    expect(expectedPoolAmountOf(source)).toBe(1_200_000n);
+    expect(expectedPoolAmountOf(await service.subscriptionSource(billingInput()))).toBe(1_200_000n);
   });
 
   it('keeps selected lines, excludes REMOVED lines, and uses 0 seats when an open ledger has no entry', async () => {
@@ -212,15 +186,7 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
       () => null,
       [ledgerLine, { ...ledgerLine, id: 'other' }, { ...ledgerLine, id: 'removed', closedReason: 'REMOVED' }],
     );
-
-    const source = await service.subscriptionSource({
-      subscriptionId: 'sub-1',
-      period: pricedPeriod,
-      serviceMonth: '2026-11-01',
-      seatPurchaseId: null,
-      subscriptionLineIds: ['line-1', 'removed'],
-    });
-
+    const source = await service.subscriptionSource(billingInput({ subscriptionLineIds: ['line-1', 'removed'] }));
     expect(source).toMatchObject({ lines: [{ seats: 0, monthlyPriceMinor: 100_000n }] });
     expect(expectedPoolAmountOf(source)).toBe(0n);
     expect(seatsOnDays).toHaveBeenCalledWith(['line-1'], '2026-11-15', '2026-11-15', undefined);
@@ -234,24 +200,19 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
         { ...ledgerLine, id: 'l2', monthlyUnitPriceMinor: 800_000n, ledgerOpenedOn: '2026-12-01' },
       ],
     );
-    const input = {
-      subscriptionId: 'sub-1',
-      period: pricedPeriod,
-      serviceMonth: '2026-11-01',
-      seatPurchaseId: null,
-      subscriptionLineIds: [],
-    };
-    expect(await service.readSubscriptionBilling(input)).toEqual({
-      billing: { expectedQuantity: null, unitPriceOptional: true, comparesOriginalPrice: false },
-      source: { kind: 'SUBSCRIPTION', billingCycle: 'MONTHLY', purchasedQuantity: null, monthlyPriceMinor: null },
-      ceilingParts: [],
-    });
-    expect(await service.subscriptionSource(input)).toEqual({
+    const input = billingInput();
+    const expectedSource = {
       kind: 'SUBSCRIPTION',
       billingCycle: 'MONTHLY',
       purchasedQuantity: null,
       monthlyPriceMinor: null,
+    };
+    expect(await service.readSubscriptionBilling(input)).toEqual({
+      billing: { expectedQuantity: null, unitPriceOptional: true, comparesOriginalPrice: false },
+      source: expectedSource,
+      ceilingParts: [],
     });
+    expect(await service.subscriptionSource(input)).toEqual(expectedSource);
   });
 
   it.each(['2026-12-07', '2026-12-15', '2026-12-28'])(
@@ -260,24 +221,20 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
       jest.useFakeTimers().setSystemTime(new Date(`${today}T05:00:00Z`));
       for (const [name, purchased, monthly, offset, expected, netMinor, nonDeductibleTaxMinor, variance] of [
         ['Zoom', 6, 400_000n, 5, 2_400_000n, 2_400_000n, 240_000n, 240_000n],
-        // W9-INV-12: 30.00 USD at 26,350 VND/USD; W9-INV-13 deliberately invoices 11 seats rather than 10.
         ['GitHub', 8, 100_000n, 20, 800_000n, 790_500n, 0n, -9_500n],
         ['Google Workspace', 10, 360_000n, 20, 3_600_000n, 3_960_000n, 0n, 360_000n],
       ] as const) {
         const seededLine = { ...ledgerLine, monthlyUnitPriceMinor: monthly };
-        // The seed opens the ledger on 01/01 with its initial quantity and no subsequent changes.
         const { service, seatsOnDays } = setup(
           (on) => (on >= seededLine.ledgerOpenedOn ? purchased : null),
           [seededLine],
         );
-        const source = await service.subscriptionSource({
-          subscriptionId: 'sub-1',
-          period: { ...pricedPeriod, purchasedQuantity: purchased, renewalDate: addDays(today, offset) },
-          serviceMonth: '2026-12-01',
-          seatPurchaseId: null,
-          subscriptionLineIds: [],
-        });
-
+        const source = await service.subscriptionSource(
+          billingInput({
+            period: { ...pricedPeriod, purchasedQuantity: purchased, renewalDate: addDays(today, offset) },
+            serviceMonth: '2026-12-01',
+          }),
+        );
         expect({ name, expected: expectedPoolAmountOf(source) }).toEqual({ name, expected });
         const amounts = { netMinor, nonDeductibleTaxMinor, thresholdPercent: 5, varianceMonth: '2026-12-01' };
         const result = evaluatePoolInvoiceExpectation({ source, ...amounts });
@@ -290,12 +247,85 @@ describe('PurchaseInvoicePoolService billing-day seats (SPEC S4.2)', () => {
             lines: [{ seats: formerSeats ?? purchased, monthlyPriceMinor: monthly }],
           },
         });
-
         expect(result).toEqual(formerResult);
         expect(result.poolFigures).toMatchObject({ expectedMinor: expected, varianceMinor: variance });
       }
     },
   );
+
+  it('VD-S9c prices a seat purchase and period lines by service/purchasedOn month and clears comparesOriginalPrice when repriced', async () => {
+    const line120 = { ...ledgerLine, monthlyUnitPriceMinor: 120_000n };
+    const sp = {
+      id: 'sp-1',
+      subscriptionLineId: 'line-1',
+      replacesLineId: null,
+      quantity: 2,
+      purchasedOn: '2026-11-15',
+    };
+    const { service } = setup(() => 10, [line120], {
+      findSeatPurchase: jest.fn().mockResolvedValue(sp),
+      linesOfIds: jest.fn().mockResolvedValue([line120]),
+      ofSubscriptionMonthNoInvoice: jest.fn((_sub: string, from: BusinessDate) =>
+        Promise.resolve(from === '2026-11-01' ? [{ purchase: sp, monthlyUnitPriceMinor: 120_000n }] : []),
+      ),
+      pricesOfMonth: jest.fn((_ids: readonly string[], month: BusinessDate) =>
+        Promise.resolve(new Map([['line-1', month.startsWith('2026-11') ? 100_000n : 120_000n]])),
+      ),
+    });
+    const payDay1 = { ...pricedPeriod, renewalDate: '2026-12-01', endDate: null, invoicedLater: true };
+    const spRes = await service.readSubscriptionBilling(
+      billingInput({ period: payDay1, serviceMonth: '2026-12-01', seatPurchaseId: 'sp-1' }),
+    );
+    expect(expectedPoolAmountOf(spRes.source!)).toBe(106_667n);
+    expect(spRes.billing.comparesOriginalPrice).toBe(false);
+
+    const novRes = await service.readSubscriptionBilling(billingInput({ period: payDay1, serviceMonth: '2026-11-01' }));
+    expect(expectedPoolAmountOf(novRes.source!)).toBe(1_000_000n);
+    expect(novRes.billing.comparesOriginalPrice).toBe(false);
+
+    const decFold = await service.readSubscriptionBilling(
+      billingInput({ period: payDay1, serviceMonth: '2026-12-01' }),
+    );
+    expect(expectedPoolAmountOf(decFold.source!)).toBe(1_306_667n);
+    expect(decFold.billing.comparesOriginalPrice).toBe(true);
+  });
+
+  it('VD-S9d keeps current price and comparesOriginalPrice when a line has no price history', async () => {
+    const res = await setup(() => 10, [ledgerLine]).service.readSubscriptionBilling(billingInput());
+    expect(expectedPoolAmountOf(res.source!)).toBe(1_000_000n);
+    expect(res.billing.comparesOriginalPrice).toBe(true);
+  });
+
+  it('VD-S9f and VD-S9i use startDate grid when renewalDate and endDate are null (320,000 seat purchase; 2,490,000 folded)', async () => {
+    const figmaLine = { ...ledgerLine, monthlyUnitPriceMinor: 310_000n, ledgerOpenedOn: '2026-11-05' };
+    const figmaPeriod = {
+      ...pricedPeriod,
+      startDate: '2026-11-05',
+      renewalDate: null,
+      endDate: null,
+      invoicedLater: true,
+    } as SubscriptionPurchaseFacts;
+    const sp = {
+      id: 'sp-f',
+      subscriptionLineId: 'line-1',
+      replacesLineId: null,
+      quantity: 2,
+      purchasedOn: '2026-12-20',
+    };
+    const { service } = setup(() => 7, [figmaLine], {
+      findSeatPurchase: jest.fn().mockResolvedValue(sp),
+      linesOfIds: jest.fn().mockResolvedValue([figmaLine]),
+      ofSubscriptionMonthNoInvoice: jest.fn().mockResolvedValue([{ purchase: sp, monthlyUnitPriceMinor: 310_000n }]),
+    });
+    const seatRes = await service.readSubscriptionBilling(
+      billingInput({ period: figmaPeriod, serviceMonth: '2026-12-01', seatPurchaseId: 'sp-f' }),
+    );
+    expect(expectedPoolAmountOf(seatRes.source!)).toBe(320_000n);
+    const periodRes = await service.readSubscriptionBilling(
+      billingInput({ period: figmaPeriod, serviceMonth: '2027-01-01' }),
+    );
+    expect(expectedPoolAmountOf(periodRes.source!)).toBe(2_490_000n);
+  });
 });
 
 describe('PurchaseInvoicePoolService.buildLicenseLotLinkFacts (who submits the invoice of a lot, QĐ-118d, Owner 28/11/2026)', () => {
@@ -311,16 +341,14 @@ describe('PurchaseInvoicePoolService.buildLicenseLotLinkFacts (who submits the i
     unitPriceMinor: 1_000_000n,
     ...over,
   });
-  const build = (lot: Record<string, unknown>, actorEmployeeId: string, scope: readonly string[] = []) => {
-    const service = new PurchaseInvoicePoolService(
+  const build = (lot: Record<string, unknown>, actorEmployeeId: string, scope: readonly string[] = []) =>
+    new PurchaseInvoicePoolService(
       undefined as never,
       undefined as never,
       undefined as never,
       undefined as never,
       { findLot: jest.fn().mockResolvedValue(lot) } as never,
-    );
-
-    return service.buildLicenseLotLinkFacts({
+    ).buildLicenseLotLinkFacts({
       licenseLotId: 'lot-1',
       serviceMonth: '2026-11-01',
       scope,
@@ -333,22 +361,18 @@ describe('PurchaseInvoicePoolService.buildLicenseLotLinkFacts (who submits the i
         getPlanOriginalPrice: jest.fn().mockResolvedValue(null),
       } as never,
     });
-  };
 
   it.each(['STOCK', 'OPENING', 'REPLACEMENT'])(
-    'refuses an IT Admin who does not answer for a %s lot with NOT_RESPONSIBLE',
+    'refuses an IT Admin who does not answer for a %s lot',
     async (purpose) => {
       await expect(build(lotOf({ purpose }), 'it-2')).rejects.toMatchObject({ reason: 'NOT_RESPONSIBLE' });
     },
   );
 
-  it('refuses everyone when a lot of another purpose names no IT Admin', async () => {
+  it('refuses everyone when a lot of another purpose names no IT Admin, and lets the responsible IT Admin submit', async () => {
     await expect(build(lotOf({ responsibleItAdminEmployeeId: null }), 'it-1')).rejects.toMatchObject({
       reason: 'NOT_RESPONSIBLE',
     });
-  });
-
-  it('lets the IT Admin who answers for the lot submit it', async () => {
     await expect(build(lotOf({}), 'it-1')).resolves.toMatchObject({ link: { kind: 'LICENSE_LOT' } });
   });
 

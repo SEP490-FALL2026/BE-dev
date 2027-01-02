@@ -8,7 +8,7 @@ import { BudgetCheckService } from '../spend/budget-check.service';
 export interface ExpectedOutcome {
   outcome: BudgetOutcome;
   blockedReasons: BlockReason[];
-  /** Over the reserve when that is why it is blocked, otherwise over the base; null when it is not over. */
+  /** Over the reserve when that is why it is blocked, otherwise over the base, or the reserve draw when blocked only by the cap; null when none applies. */
   overByMinor: bigint | null;
   currency: string;
 }
@@ -38,7 +38,7 @@ export class SpendQueueOutcomeService {
         found.set(id, {
           outcome: result.outcome,
           blockedReasons: result.blockReasons,
-          overByMinor: result.overByMinor ?? result.overBaseByMinor,
+          overByMinor: result.overByMinor ?? result.overBaseByMinor ?? result.reserveDrawMinor,
           currency: computed.currency,
         });
       }

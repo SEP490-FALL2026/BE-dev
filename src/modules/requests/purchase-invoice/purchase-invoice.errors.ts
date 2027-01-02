@@ -34,7 +34,8 @@ export type PurchaseInvoiceRefusal =
   | 'EXCHANGE_CURRENCY_MISMATCH'
   | 'EXCHANGE_RATE_AFTER_ISSUE'
   | 'EXCHANGE_RATE_NOT_IN_TABLE'
-  | 'UNIT_PRICE_REQUIRED';
+  | 'UNIT_PRICE_REQUIRED'
+  | 'TAX_TOTAL_CHANGED';
 
 export interface PurchaseInvoiceRefusalExtra {
   readonly seatPurchaseIds?: readonly string[];
@@ -51,6 +52,7 @@ export interface PurchaseInvoiceRefusalExtra {
   readonly invoiceCurrency?: string;
   readonly rateDate?: string;
   readonly tableRate?: string | null;
+  readonly expectedTotal?: { readonly amount: string; readonly currency: string };
 }
 
 export class PurchaseInvoiceRefusedError extends Error {

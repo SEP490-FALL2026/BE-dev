@@ -40,3 +40,17 @@ export const purchaseInvoiceSigningChallengeSchema = z.strictObject({
 export class PurchaseInvoiceSigningChallengeResponseDto extends createZodDto(
   successEnvelopeSchema(purchaseInvoiceSigningChallengeSchema),
 ) {}
+
+const taxAmountInput = z.strictObject({ amount: z.string().max(40) });
+
+/** Reclassifies deductible and non-deductible tax on a submitted invoice while keeping total tax unchanged. */
+export const purchaseInvoiceTaxSplitSchema = z.strictObject({
+  deductibleTax: taxAmountInput.meta({
+    description: 'Reclassified deductible tax in VND (non-negative). Total tax must remain unchanged.',
+  }),
+  nonDeductibleTax: taxAmountInput.meta({
+    description: 'Reclassified non-deductible tax in VND (non-negative). Total tax must remain unchanged.',
+  }),
+});
+
+export class PurchaseInvoiceTaxSplitBodyDto extends createZodDto(purchaseInvoiceTaxSplitSchema) {}

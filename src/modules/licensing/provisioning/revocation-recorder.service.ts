@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { AuditApi } from '../../audit/public/audit.api';
@@ -55,7 +56,7 @@ export class RevocationRecorder {
       plan: { planId: string; applicationId: string };
       now: Date;
     },
-  ): Promise<void> {
+  ): Promise<BusinessDate | null> {
     const { task, input } = opened;
     const reason = await this.reasons.insert(tx, {
       taskId: task.id,
@@ -82,7 +83,12 @@ export class RevocationRecorder {
     await this.tellSelfExecuted(tx, actor, opened.selfExecuted, opened.organizationId, task);
     const standing = await this.reasons.listOf([task.id], tx);
     // A task that was completed is final: its timing is read from the reasons only while it can still be worked.
-    if (task.status !== 'COMPLETED') await this.tasks.markTiming(tx, task.id, effectiveTiming(standing));
+    let dueOn = task.dueOn;
+    if (task.status !== 'COMPLETED') {
+      const timing = effectiveTiming(standing);
+      await this.tasks.markTiming(tx, task.id, timing);
+      dueOn = timing.dueOn;
+    }
     const noticeDay = input.notice?.holder ? holderNoticeDay(task.status, standing) : null;
     await this.tellHolder(tx, opened, noticeDay, reason.referenceId);
     await this.revocation.emit(tx, {
@@ -93,6 +99,7 @@ export class RevocationRecorder {
       actor: isSystemActor(actor) ? null : actor,
       now: opened.now,
     });
+    return dueOn;
   }
 
   /** An IT Admin who asks for their own seat to go is told to the Super Admin (`SoD-5`); the system is nobody's own seat. */

@@ -1,4 +1,8 @@
-import type { DbTx, TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import {
+  TransientDatabaseError,
+  type DbTx,
+  type TransactionRunner,
+} from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
@@ -38,6 +42,7 @@ function makeService() {
     status: 'PENDING',
     created: true,
     reasonAdded: true,
+    dueOn: null,
   });
   const revocations = { open } as unknown as RevocationService;
   const requireActingItAdmin = jest.fn().mockResolvedValue({ bySubstitute: false });
@@ -46,13 +51,12 @@ function makeService() {
     businessToday: jest.fn().mockResolvedValue('2026-11-24'),
   } as unknown as OrganizationReadApi;
   const catalog = {} as unknown as CatalogApi;
-  const runner = {
-    run: jest.fn((fn: (tx: DbTx) => Promise<unknown>) => fn(TX)),
-  } as unknown as TransactionRunner;
+  const run = jest.fn((fn: (tx: DbTx) => Promise<unknown>) => fn(TX));
+  const runner = { run } as never as TransactionRunner;
 
   const service = new ExpiryQueueService(repo, renewals, revocations, frame, organizationReads, catalog, runner);
 
-  return { service, factsOf, open, requireActingItAdmin, pendingRenewalsOf };
+  return { service, factsOf, open, requireActingItAdmin, pendingRenewalsOf, run };
 }
 
 describe('ExpiryQueueService.startRevocation', () => {
@@ -113,5 +117,80 @@ describe('ExpiryQueueService.startRevocation', () => {
       .mockRejectedValueOnce(new ProvisioningNotInChargeError());
 
     await expect(service.startRevocation(ACTOR, 'assign-1')).rejects.toBeInstanceOf(ProvisioningNotInChargeError);
+  });
+
+  it('VD-S15c retries once on 40P01 deadlock and returns the opened task', async () => {
+    const { service, factsOf, open, pendingRenewalsOf, requireActingItAdmin, run } = makeService();
+    factsOf.mockResolvedValue(EXPIRED_FACTS);
+    open
+      .mockRejectedValueOnce(new TransientDatabaseError('40P01', new Error('deadlock detected')))
+      .mockResolvedValueOnce({
+        taskId: 'task-1',
+        status: 'PENDING',
+        created: true,
+        reasonAdded: true,
+        dueOn: null,
+      });
+
+    const result = await service.startRevocation(ACTOR, 'assign-1');
+
+    expect(result).toEqual({
+      assignmentId: 'assign-1',
+      taskId: 'task-1',
+      taskStatus: 'PENDING',
+      created: true,
+      reasonAdded: true,
+    });
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenCalledTimes(2);
+    expect(pendingRenewalsOf).toHaveBeenCalledTimes(2);
+    expect(factsOf).toHaveBeenCalledTimes(3);
+    expect(requireActingItAdmin).toHaveBeenCalledTimes(3);
+  });
+
+  it('VD-S15c maps a second 40P01 deadlock to 503 without trying a third time', async () => {
+    const { service, factsOf, open, run } = makeService();
+    factsOf.mockResolvedValue(EXPIRED_FACTS);
+    const second = new TransientDatabaseError('40P01', new Error('second deadlock'));
+    open
+      .mockRejectedValueOnce(new TransientDatabaseError('40P01', new Error('first deadlock')))
+      .mockRejectedValueOnce(second);
+
+    let caught: unknown;
+    try {
+      await service.startRevocation(ACTOR, 'assign-1');
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(caught).toBe(second);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(open).toHaveBeenCalledTimes(2);
+    const mapped = toExpiryApiException(caught) as { getStatus: () => number };
+    expect(mapped.getStatus()).toBe(503);
+  });
+
+  it('VD-S15d re-checks pending renewal before attempt 2 and refuses with 409 ASSIGNMENT_EXPIRY.RENEWAL_PENDING after one tx', async () => {
+    const { service, factsOf, open, pendingRenewalsOf, run } = makeService();
+    factsOf.mockResolvedValue(EXPIRED_FACTS);
+    pendingRenewalsOf
+      .mockResolvedValueOnce(new Map())
+      .mockResolvedValueOnce(new Map([['assign-1', { requestId: 'req-1', state: 'AWAITING_APPROVAL' }]]));
+    open.mockRejectedValueOnce(new TransientDatabaseError('40P01', new Error('deadlock detected')));
+
+    let caught: unknown;
+    try {
+      await service.startRevocation(ACTOR, 'assign-1');
+    } catch (error) {
+      caught = error;
+    }
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(open).toHaveBeenCalledTimes(1);
+    expect(pendingRenewalsOf).toHaveBeenCalledTimes(2);
+    expect(factsOf).toHaveBeenCalledTimes(2);
+    const mapped = toExpiryApiException(caught) as { getStatus: () => number; getResponse: () => { code: string } };
+    expect(mapped.getStatus()).toBe(409);
+    expect(mapped.getResponse().code).toBe('ASSIGNMENT_EXPIRY.RENEWAL_PENDING');
   });
 });

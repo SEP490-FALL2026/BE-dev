@@ -152,6 +152,7 @@ export class RevocationAftermath {
       billingCycle: 'MONTHLY',
       renewalDate: context.period.renewalDate,
       endDate: context.period.endDate,
+      startDate: null,
       fromDate: today,
     });
     if (nextPaymentDate === null || nextPaymentDate < context.line.ledgerOpenedOn) return;

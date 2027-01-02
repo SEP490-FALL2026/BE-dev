@@ -27,6 +27,7 @@ export const SUCCESS_MESSAGES_PURCHASE_INVOICE: Readonly<Record<string, string>>
   purchaseInvoicePreviewForSubscription: 'PURCHASE_INVOICE.PREVIEWED',
   purchaseInvoiceResubmit: 'PURCHASE_INVOICE.RESUBMITTED',
   purchaseInvoiceReturn: 'PURCHASE_INVOICE.RETURNED',
+  purchaseInvoiceTaxReclassify: 'PURCHASE_INVOICE.TAX_RECLASSIFIED',
   purchaseInvoiceSubmitForLicenseLot: 'PURCHASE_INVOICE.SUBMITTED',
   purchaseInvoiceSubmitForRequest: 'PURCHASE_INVOICE.SUBMITTED',
   purchaseInvoiceSubmitForSeatPurchase: 'PURCHASE_INVOICE.SUBMITTED',

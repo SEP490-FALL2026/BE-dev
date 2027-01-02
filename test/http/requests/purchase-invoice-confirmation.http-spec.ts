@@ -5,6 +5,7 @@ import { BudgetsApi } from '../../../src/modules/budgets/public/budgets.api';
 import { CatalogApi } from '../../../src/modules/catalog/public/catalog.api';
 import { FinanceApi } from '../../../src/modules/finance/public/finance.api';
 import { IdentityAccessApi } from '../../../src/modules/identity-access/public/identity-access.api';
+import { OperatingParametersApi } from '../../../src/modules/operating-parameters/public/operating-parameters.api';
 import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
 import { InvoiceDiscrepancyClosureService } from '../../../src/modules/requests/invoice-discrepancy/invoice-discrepancy-closure.service';
 import {
@@ -13,6 +14,8 @@ import {
 } from '../../../src/modules/requests/invoice-discrepancy/invoice-discrepancy.repo';
 import { InvoiceDiscrepancyQueryService } from '../../../src/modules/requests/invoice-discrepancy-queue/invoice-discrepancy-query.service';
 import { PurchaseInvoiceConfirmationService } from '../../../src/modules/requests/purchase-invoice/confirmation/purchase-invoice-confirmation.service';
+import { PurchaseInvoiceRefusedError } from '../../../src/modules/requests/purchase-invoice/purchase-invoice.errors';
+import { PurchaseInvoiceTaxSplitService } from '../../../src/modules/requests/purchase-invoice/tax-split/purchase-invoice-tax-split.service';
 import { PurchaseInvoiceQueryService } from '../../../src/modules/requests/purchase-invoice/purchase-invoice-query.service';
 import {
   PurchaseInvoiceRepo,
@@ -148,6 +151,7 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
   let app: INestApplication<App>;
   const confirm = jest.fn();
   const giveBack = jest.fn();
+  const reclassify = jest.fn();
   const closeCase = jest.fn();
   const readableInvoice = jest.fn();
   const documentsOf = jest.fn();
@@ -159,11 +163,16 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
   const readableCase = jest.fn();
   const findCurrency = jest.fn();
   const getItAdminScope = jest.fn();
+  const getOrganization = jest.fn();
+  const businessToday = jest.fn();
+  const getNonWorkingDates = jest.fn();
+  const getOperatingParam = jest.fn();
 
   beforeAll(async () => {
     app = await createHttpContractApp({
       overrides: [
         { token: PurchaseInvoiceConfirmationService, useValue: { confirm, giveBack } },
+        { token: PurchaseInvoiceTaxSplitService, useValue: { reclassify } },
         { token: InvoiceDiscrepancyClosureService, useValue: { close: closeCase } },
         {
           token: PurchaseInvoiceRepo,
@@ -177,12 +186,18 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
           token: OrganizationReadApi,
           useValue: {
             getItAdminScope,
+            getOrganization,
+            businessToday,
             getEmployee: jest.fn().mockResolvedValue({
               id: FINANCE_ID,
               fullName: 'Tran Thi Hoa',
               employeeCode: 'NV-FIN1',
             }),
           },
+        },
+        {
+          token: OperatingParametersApi,
+          useValue: { getValue: getOperatingParam, getNonWorkingDates },
         },
         { token: IdentityAccessApi, useValue: { findUsableItAdminEmployeeIds: jest.fn().mockResolvedValue([]) } },
       ],
@@ -201,7 +216,14 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
     findExchangeRecord.mockResolvedValue(null);
     findCurrency.mockImplementation((code: string) => Promise.resolve({ code, minorUnit: code === 'VND' ? 0 : 2 }));
     getItAdminScope.mockResolvedValue([]);
+    getOrganization.mockResolvedValue({ id: ORG_ID, timeZone: 'Asia/Ho_Chi_Minh' });
+    businessToday.mockResolvedValue('2026-11-25');
+    getNonWorkingDates.mockResolvedValue(new Set());
+    getOperatingParam.mockResolvedValue('5');
     confirm.mockResolvedValue(makePurchaseRow());
+    reclassify.mockResolvedValue(
+      makePurchaseRow({ state: 'SUBMITTED', deductibleTaxMinor: 1_000_000n, nonDeductibleTaxMinor: 0n }),
+    );
     purchaseInvoiceInfo.mockResolvedValue({
       subscriptionId: SUB_ID,
       poolFigures: {
@@ -410,5 +432,42 @@ describe('purchase invoice confirmation & pool variance (http contract, no datab
 
     expect(typeof PurchaseInvoiceQueryService).toBe('function');
     expect(typeof InvoiceDiscrepancyQueryService).toBe('function');
+  });
+
+  it('VD-S1d PATCH /purchase-invoices/:id/tax-split requires FINANCE role, rejects IT_ADMIN with 403, and maps TAX_TOTAL_CHANGED to 422', async () => {
+    await request(app.getHttpServer())
+      .patch(`/api/v1/purchase-invoices/${PI_ID}/tax-split`)
+      .send({ deductibleTax: { amount: '1000000' }, nonDeductibleTax: { amount: '0' } })
+      .expect(401);
+
+    const forbidden = await request(app.getHttpServer())
+      .patch(`/api/v1/purchase-invoices/${PI_ID}/tax-split`)
+      .set('Authorization', bearer(principal(['IT_ADMIN'], { employeeId: IT_ADMIN_ID })))
+      .send({ deductibleTax: { amount: '1000000' }, nonDeductibleTax: { amount: '0' } })
+      .expect(403);
+    expect((forbidden.body as PurchaseInvoiceDetailBody).error.code).toBe('AUTHORIZATION.FORBIDDEN');
+    expect(reclassify).not.toHaveBeenCalled();
+
+    const ok = await request(app.getHttpServer())
+      .patch(`/api/v1/purchase-invoices/${PI_ID}/tax-split`)
+      .set('Authorization', bearer(principal(['FINANCE'], { employeeId: FINANCE_ID })))
+      .send({ deductibleTax: { amount: '1000000' }, nonDeductibleTax: { amount: '0' } })
+      .expect(200);
+    expect((ok.body as { message: string }).message).toBe('PURCHASE_INVOICE.TAX_RECLASSIFIED');
+
+    reclassify.mockRejectedValueOnce(
+      new PurchaseInvoiceRefusedError('TAX_TOTAL_CHANGED', undefined, {
+        expectedTotal: { amount: '1000000', currency: 'VND' },
+      }),
+    );
+    const mismatch = await request(app.getHttpServer())
+      .patch(`/api/v1/purchase-invoices/${PI_ID}/tax-split`)
+      .set('Authorization', bearer(principal(['FINANCE'], { employeeId: FINANCE_ID })))
+      .send({ deductibleTax: { amount: '600000' }, nonDeductibleTax: { amount: '500000' } })
+      .expect(422);
+    expect((mismatch.body as { error: { code: string; details: { expectedTotal: MoneyWire } } }).error).toMatchObject({
+      code: 'PURCHASE_INVOICE.TAX_TOTAL_CHANGED',
+      details: { expectedTotal: { amount: '1000000', currency: 'VND' } },
+    });
   });
 });

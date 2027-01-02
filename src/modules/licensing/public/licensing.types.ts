@@ -454,6 +454,7 @@ export interface OpenedRevocation {
   created: boolean;
   reasonAdded: boolean;
   status: ProvisioningTaskStatus;
+  dueOn: BusinessDate | null;
 }
 
 /**

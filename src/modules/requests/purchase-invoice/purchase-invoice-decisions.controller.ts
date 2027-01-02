@@ -1,4 +1,4 @@
-import { Body, Controller, HttpStatus, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, HttpStatus, Param, Patch, Post, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
@@ -19,6 +19,7 @@ import {
   PurchaseInvoiceConfirmBodyDto,
   PurchaseInvoiceReturnBodyDto,
   PurchaseInvoiceSigningChallengeResponseDto,
+  PurchaseInvoiceTaxSplitBodyDto,
 } from './purchase-invoice-decision.dto';
 import { PurchaseInvoiceIdParamDto, PurchaseInvoiceResponseDto } from './purchase-invoice.dto';
 import { PurchaseInvoiceRefusedError } from './purchase-invoice.errors';
@@ -28,6 +29,7 @@ import {
 } from './purchase-invoice.http-errors';
 import { PurchaseInvoiceQueryService } from './purchase-invoice-query.service';
 import { PurchaseInvoiceSigningService } from './signing/purchase-invoice-signing.service';
+import { PurchaseInvoiceTaxSplitService } from './tax-split/purchase-invoice-tax-split.service';
 
 const AUTH_ERRORS = [UNAUTHENTICATED_RESPONSE, GUARDED_SERVICE_UNAVAILABLE_RESPONSE] as const;
 const FINANCE_ONLY = {
@@ -51,6 +53,7 @@ export class PurchaseInvoiceDecisionsController {
   constructor(
     private readonly decisions: PurchaseInvoiceConfirmationService,
     private readonly signing: PurchaseInvoiceSigningService,
+    private readonly taxSplit: PurchaseInvoiceTaxSplitService,
     private readonly queries: PurchaseInvoiceQueryService,
     private readonly reconciliation: PurchaseInvoiceReconciliationSnapshotHook,
   ) {}
@@ -158,6 +161,52 @@ export class PurchaseInvoiceDecisionsController {
   ) {
     try {
       return await this.queries.detailOf(await this.decisions.confirm(actor, params.id, body, this.reconciliation));
+    } catch (error) {
+      throw toPurchaseInvoiceApiException(error);
+    }
+  }
+
+  @Patch(':id/tax-split')
+  @RequireRoles('FINANCE')
+  @ApiOperation({
+    operationId: 'purchaseInvoiceTaxReclassify',
+    summary: 'Reclassify deductible and non-deductible tax on a submitted invoice',
+  })
+  @ApiSuccessResponse(PurchaseInvoiceResponseDto, {
+    status: HttpStatus.OK,
+    message: 'PURCHASE_INVOICE.TAX_RECLASSIFIED',
+    description:
+      'Finance reclassifies deductible and non-deductible tax in VND on a submitted invoice while keeping total tax unchanged. If both amounts match the stored split, returns 200 without writing an audit event.',
+  })
+  @ApiErrorResponses(
+    ...AUTH_ERRORS,
+    FINANCE_ONLY,
+    NOT_FOUND,
+    {
+      status: HttpStatus.CONFLICT,
+      description:
+        'The invoice was decided already (PURCHASE_INVOICE.NOT_SUBMITTED) or the caller submitted it (PURCHASE_INVOICE.SAME_PERSON).',
+      examples: [EXAMPLES.NOT_SUBMITTED, EXAMPLES.SAME_PERSON],
+    },
+    {
+      status: HttpStatus.UNPROCESSABLE_ENTITY,
+      description:
+        'Validation failed, money is invalid or negative, or the sum of deductibleTax and nonDeductibleTax differs from the stored total tax (PURCHASE_INVOICE.TAX_TOTAL_CHANGED).',
+      examples: [
+        VALIDATION_EXAMPLE,
+        EXAMPLES.TAX_TOTAL_CHANGED,
+        EXAMPLES.MONEY_SCALE_EXCEEDED,
+        EXAMPLES.MONEY_OUT_OF_RANGE,
+      ],
+    },
+  )
+  async reclassifyTax(
+    @CurrentPrincipal() actor: AuthenticatedPrincipal,
+    @Param() params: PurchaseInvoiceIdParamDto,
+    @Body() body: PurchaseInvoiceTaxSplitBodyDto,
+  ) {
+    try {
+      return await this.queries.detailOf(await this.taxSplit.reclassify(actor, params.id, body));
     } catch (error) {
       throw toPurchaseInvoiceApiException(error);
     }

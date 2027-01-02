@@ -19,6 +19,7 @@ import {
   fieldsOf,
   INVOICE_READING_HOURLY_LIMIT,
   INVOICE_READING_RATE_WINDOW_MS,
+  isEmptyReading,
   isTransientInvoiceReadingError,
   repairsOf,
   sameTarget,
@@ -73,7 +74,7 @@ export class InvoiceReadingService {
   private async enqueue(input: NewInvoiceReading) {
     const existing = await this.transactions.run(async (tx) => {
       await this.readings.lockDocument(tx, input.documentId);
-      return this.reuse(input, tx);
+      return this.reuse(input, tx, await this.readings.findLive(input, tx));
     });
     if (existing) return existing;
     const quota = await this.rateLimiter.consume({
@@ -87,8 +88,13 @@ export class InvoiceReadingService {
     }
     return this.transactions.run(async (tx) => {
       await this.readings.lockDocument(tx, input.documentId);
-      const concurrent = await this.reuse(input, tx);
+      const live = await this.readings.findLive(input, tx);
+      const concurrent = await this.reuse(input, tx, live);
       if (concurrent) return concurrent;
+      if (live && isEmptyReading(live)) {
+        const retired = await this.readings.retireEmpty(tx, live.id);
+        if (!retired) throw new Error('The purchase invoice reading was not persisted.');
+      }
       const row = await this.readings.insertPending(input, tx);
       if (!row) throw new Error('The purchase invoice reading was not persisted.');
       return row;
@@ -101,15 +107,27 @@ export class InvoiceReadingService {
     return { kind: 'REQUEST', requestId: input.requestId };
   }
 
-  private async reuse(input: NewInvoiceReading, tx: Parameters<InvoiceReadingRepo['lockDocument']>[0]) {
-    const row = await this.readings.findLive(input, tx);
+  private async reuse(
+    input: NewInvoiceReading,
+    tx: Parameters<InvoiceReadingRepo['lockDocument']>[0],
+    row: InvoiceReadingRecord | null,
+  ) {
+    if (!row || isEmptyReading(row)) return null;
     const nextTarget = this.targetFromInput(input);
-    if (!row || row.status === 'NOT_READABLE' || sameTarget(targetOf(row), nextTarget)) {
-      return row;
-    }
+    if (row.status === 'NOT_READABLE' || sameTarget(targetOf(row), nextTarget)) return row;
     const targetFields = targetFieldsOf(nextTarget);
     const target = Object.keys(targetFields).length > 0 ? targetFields : null;
     if (row.status !== 'COMPLETED') return this.readings.retarget(tx, row.id, input.kind, target);
+    return this.retargetCompleted(row, input.kind, nextTarget, targetFields, tx);
+  }
+
+  private async retargetCompleted(
+    row: InvoiceReadingRecord,
+    kind: NewInvoiceReading['kind'],
+    nextTarget: InvoiceReadingTarget,
+    targetFields: Record<string, string>,
+    tx: Parameters<InvoiceReadingRepo['lockDocument']>[0],
+  ) {
     const fields = fieldsOf(row);
     if (!fields) return row;
     const subscriptionId = nextTarget.kind === 'SUBSCRIPTION' ? nextTarget.subscriptionId : undefined;
@@ -118,7 +136,7 @@ export class InvoiceReadingService {
     const signConflict = signConflictOf(row);
     const creditPaper = creditPaperOf(row);
     const repairs = repairsOf(row);
-    return this.readings.retarget(tx, row.id, input.kind, {
+    return this.readings.retarget(tx, row.id, kind, {
       ...fields,
       ...(textSource ? { textSource } : {}),
       ...(signConflict ? { signConflict: true } : {}),

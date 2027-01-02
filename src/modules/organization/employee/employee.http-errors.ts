@@ -80,6 +80,10 @@ export const EMPLOYEE_ERROR_EXAMPLES = {
   EMPLOYEE_ROW_INVALID: example(new EmployeeRowInvalidError([{ field: 'employeeCode', code: 'EMPLOYEE_CODE_TAKEN' }])),
   /** The same code when an official field is corrected: the reasons name the fields that route changes. */
   EMPLOYEE_UPDATE_ROW_INVALID: example(new EmployeeRowInvalidError([{ field: 'workEmail', code: 'WORK_EMAIL_TAKEN' }])),
+  /** The same code when a past hire date correction fails one of its four date rules. */
+  EMPLOYEE_HIRE_DATE_ROW_INVALID: example(
+    new EmployeeRowInvalidError([{ field: 'hireDate', code: 'HIRE_DATE_AFTER_PLACEMENT' }]),
+  ),
   EMPLOYEE_UPDATE_EMPTY: example(new EmployeeUpdateEmptyError()),
   EMPLOYEE_SELF_CHANGE_FORBIDDEN: example(new EmployeeSelfChangeForbiddenError()),
 } as const;

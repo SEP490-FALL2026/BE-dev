@@ -7,7 +7,7 @@ import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import { fold, stripMarks } from '../invocation/text-fold.policy';
-import { classifyInvoiceLine } from './prefill/invoice-prefill.service';
+import { classifyInvoiceLines } from './prefill/invoice-prefill.service';
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import {
@@ -463,7 +463,7 @@ export class InvoiceReadingRunService {
     const exactNames = new Map(plans.map((plan) => [plan.planId, fold(plan.planName, true).trim()]));
     const foldedNames = new Map(plans.map((plan) => [plan.planId, stripMarks(fold(plan.planName, true)).trim()]));
     const ctx = this.classificationContextOf(fields);
-    const kinds = fields.lines.map((line) => classifyInvoiceLine(line, ctx));
+    const kinds = classifyInvoiceLines(fields.lines, ctx);
     const planAssignedCount = new Map<string, number>();
 
     fields.lines.forEach((line, idx) => {

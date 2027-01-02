@@ -1,6 +1,6 @@
 import { Prisma } from '../../../generated/prisma/client';
 import type { PurchaseInvoiceReconciliationSource } from '../../requests/public/requests-purchase-invoice-read.api';
-import { RECONCILIATION_FIELDS } from '../../requests/public/requests-invoice-reconciliation.types';
+import { RECONCILIATION_FIELDS, type FileWarning } from '../../requests/public/requests-invoice-reconciliation.types';
 
 type ReconciliationField = (typeof RECONCILIATION_FIELDS)[number];
 type ReconciliationValue = PurchaseInvoiceReconciliationSource[ReconciliationField];
@@ -16,8 +16,44 @@ export interface ReconciliationRow {
 
 type FieldReading = { status: string; value: string | null };
 type FileFields = Partial<
-  Record<'quantity' | 'unitPriceOriginal' | 'currency' | 'netAmount' | 'issuedOn' | 'servicePeriodMonth', FieldReading>
+  Record<
+    | 'quantity'
+    | 'unitPriceOriginal'
+    | 'currency'
+    | 'netAmount'
+    | 'subtotal'
+    | 'total'
+    | 'issuedOn'
+    | 'servicePeriodMonth',
+    FieldReading
+  >
 >;
+
+function isNegativeAmount(reading: FieldReading | undefined): boolean {
+  if (!reading?.value) return false;
+  try {
+    return new Prisma.Decimal(reading.value).lt(0);
+  } catch {
+    return false;
+  }
+}
+
+export function fileWarningsOf(
+  fields: FileFields | null,
+  marks: { creditPaper: boolean; signConflict: boolean },
+): FileWarning[] {
+  const warnings: FileWarning[] = [];
+  if (
+    marks.creditPaper ||
+    isNegativeAmount(fields?.netAmount) ||
+    isNegativeAmount(fields?.subtotal) ||
+    isNegativeAmount(fields?.total)
+  ) {
+    warnings.push('CREDIT_NOTE');
+  }
+  if (marks.signConflict) warnings.push('SIGN_UNCERTAIN');
+  return warnings;
+}
 
 function verified(reading: FieldReading | undefined): string | null {
   return reading?.status === 'VERIFIED' ? reading.value : null;
@@ -51,6 +87,7 @@ function differs(field: ReconciliationField, entered: ReconciliationValue, file:
 export function reconciliationOf(
   source: PurchaseInvoiceReconciliationSource,
   fileReading: FileFields | null,
+  warnings: readonly FileWarning[],
 ): ReconciliationRow[] {
   const approved = {
     quantity: source.expectedQuantity,
@@ -76,7 +113,7 @@ export function reconciliationOf(
       approved: approved[field],
       file,
       mismatch: mismatches[field] ?? false,
-      fileMismatch: differs(field, source[field], file),
+      fileMismatch: (field === 'net' && warnings.length > 0) || differs(field, source[field], file),
     };
   });
 }

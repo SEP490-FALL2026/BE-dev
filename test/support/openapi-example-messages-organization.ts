@@ -9,6 +9,7 @@ export const SUCCESS_MESSAGES_ORGANIZATION: Readonly<Record<string, string>> = {
   departmentItSubstituteEnd: 'DEPARTMENT_IT_SUBSTITUTE.ENDED',
   departmentItSubstituteList: 'DEPARTMENT_IT_SUBSTITUTE.LISTED',
   employeeFirstPlacementCorrect: 'EMPLOYEE.FIRST_PLACEMENT_CORRECTED',
+  employeeHireDateCorrect: 'EMPLOYEE.HIRE_DATE_CORRECTED',
   departmentUpdate: 'DEPARTMENT.UPDATED',
   unplacedWorkDesignationAppoint: 'UNPLACED_WORK_DESIGNATION.APPOINTED',
   unplacedWorkDesignationEnd: 'UNPLACED_WORK_DESIGNATION.ENDED',

@@ -34,7 +34,7 @@ describe('reconciliationOf', () => {
     ['issuedOn', '2026-11-29', null, false],
     ['serviceMonth', '2026-11', null, false],
   ])('returns the two rule columns for %s', (field, entered, approved, mismatch) => {
-    expect(reconciliationOf(source, null).find((row) => row.field === field)).toEqual({
+    expect(reconciliationOf(source, null, []).find((row) => row.field === field)).toEqual({
       field,
       entered,
       approved,
@@ -45,7 +45,7 @@ describe('reconciliationOf', () => {
   });
 
   it('uses the upstream K2 threshold result even with no commitment', () => {
-    expect(reconciliationOf({ ...source, committed: null, netMismatch: true }, null)).toContainEqual({
+    expect(reconciliationOf({ ...source, committed: null, netMismatch: true }, null, [])).toContainEqual({
       field: 'net',
       entered: { amount: '750000', currency: 'VND' },
       approved: null,
@@ -60,7 +60,7 @@ describe('reconciliationOf', () => {
       unitPriceOriginal: { status: 'VERIFIED', value: '500000' },
       currency: { status: 'VERIFIED', value: 'VND' },
     } as const;
-    const rows = reconciliationOf({ ...source, unitPriceOriginal: null, unitPriceMismatch: false }, column);
+    const rows = reconciliationOf({ ...source, unitPriceOriginal: null, unitPriceMismatch: false }, column, []);
     expect(rows.find((row) => row.field === 'unitPriceOriginal')).toEqual({
       field: 'unitPriceOriginal',
       entered: null,
@@ -80,7 +80,7 @@ describe('reconciliationOf', () => {
       issuedOn: { status: 'NEEDS_CHECK', value: '2026-11-28' },
       servicePeriodMonth: { status: 'VERIFIED', value: '2026-11' },
     } as const;
-    const rows = reconciliationOf(source, column);
+    const rows = reconciliationOf(source, column, []);
     expect(rows.find((row) => row.field === 'quantity')).toMatchObject({ file: 2, fileMismatch: true });
     expect(rows.find((row) => row.field === 'unitPriceOriginal')).toMatchObject({
       file: { amount: '10.0', currency: 'USD' },
@@ -124,10 +124,12 @@ describe('reconciliationOf', () => {
       '2026-12-15',
     );
     expect(reading.fields.unitPriceOriginal).toEqual({ status: 'NEEDS_CHECK', value: '80', reason: 'AMBIGUOUS' });
-    expect(reconciliationOf(source, reading.fields).find((row) => row.field === 'unitPriceOriginal')).toMatchObject({
-      file: null,
-      fileMismatch: false,
-    });
+    expect(reconciliationOf(source, reading.fields, []).find((row) => row.field === 'unitPriceOriginal')).toMatchObject(
+      {
+        file: null,
+        fileMismatch: false,
+      },
+    );
   });
 
   it('uses the lowest attached position with a completed reading, only when both switches are on', async () => {
@@ -186,7 +188,7 @@ describe('reconciliationOf', () => {
       .mockResolvedValueOnce({ ...source, documents })
       .mockResolvedValueOnce({
         snapshot: {
-          rows: reconciliationOf(source, null),
+          rows: reconciliationOf(source, null, []),
           flags: [],
           fileSource: null,
         },
@@ -234,9 +236,159 @@ describe('reconciliationOf', () => {
       '2026-12-18',
     );
     expect(mapped.fields.quantity).toEqual({ status: 'NEEDS_CHECK', value: '1', reason: 'AMBIGUOUS' });
-    expect(reconciliationOf(source, mapped.fields).find((row) => row.field === 'quantity')).toMatchObject({
+    expect(reconciliationOf(source, mapped.fields, []).find((row) => row.field === 'quantity')).toMatchObject({
       file: null,
       fileMismatch: false,
+    });
+  });
+
+  it('VD-S2a flags CREDIT_NOTE and marks net fileMismatch when creditPaper is set even if amounts match', async () => {
+    const reading = { ...emptyInvoice(), creditPaper: true };
+    reading.fields.netAmount = { status: 'VERIFIED', value: '1500000' };
+    const service = new InvoiceReconciliationService(
+      {
+        reconciliationSource: jest.fn().mockResolvedValue({
+          ...source,
+          net: { amount: '1500000', currency: 'VND' },
+          documents: [{ documentId: 'doc-s2a', position: 1 }],
+        }),
+      } as unknown as RequestsPurchaseInvoiceReadApi,
+      {
+        completedByDocumentIds: jest
+          .fn()
+          .mockResolvedValue([{ documentId: 'doc-s2a', providerMode: 'MODEL', fields: reading }]),
+      } as unknown as InvoiceReadingRepo,
+      { getValue: jest.fn().mockResolvedValue('ON') } as unknown as OperatingParametersApi,
+      { current: jest.fn().mockResolvedValue('MODEL') } as unknown as ProviderModeService,
+    );
+    const result = (await service.get('inv-s2a')).reconciliation as {
+      fileWarnings?: string[];
+      fileSource: string | null;
+      rows: Array<{ field: string; file: unknown; fileMismatch: boolean }>;
+    };
+    expect(result.fileWarnings).toEqual(['CREDIT_NOTE']);
+    expect(result.fileSource).toBe('MODEL');
+    expect(result.rows.find((r) => r.field === 'net')).toMatchObject({
+      file: { amount: '1500000', currency: 'VND' },
+      fileMismatch: true,
+    });
+  });
+
+  it('VD-S2b flags CREDIT_NOTE and keeps negative VERIFIED net value on file column', async () => {
+    const reading = emptyInvoice();
+    reading.fields.netAmount = { status: 'VERIFIED', value: '-1500000' };
+    const service = new InvoiceReconciliationService(
+      {
+        reconciliationSource: jest.fn().mockResolvedValue({
+          ...source,
+          net: { amount: '1500000', currency: 'VND' },
+          documents: [{ documentId: 'doc-s2b', position: 1 }],
+        }),
+      } as unknown as RequestsPurchaseInvoiceReadApi,
+      {
+        completedByDocumentIds: jest
+          .fn()
+          .mockResolvedValue([{ documentId: 'doc-s2b', providerMode: 'MODEL', fields: reading }]),
+      } as unknown as InvoiceReadingRepo,
+      { getValue: jest.fn().mockResolvedValue('ON') } as unknown as OperatingParametersApi,
+      { current: jest.fn().mockResolvedValue('MODEL') } as unknown as ProviderModeService,
+    );
+    const result = (await service.get('inv-s2b')).reconciliation as {
+      fileWarnings?: string[];
+      rows: Array<{ field: string; file: unknown; fileMismatch: boolean }>;
+    };
+    expect(result.fileWarnings).toEqual(['CREDIT_NOTE']);
+    expect(result.rows.find((r) => r.field === 'net')).toMatchObject({
+      file: { amount: '-1500000', currency: 'VND' },
+      fileMismatch: true,
+    });
+  });
+
+  it('VD-S2c flags SIGN_UNCERTAIN, sets net fileMismatch and non-null fileSource even when all file values are null', async () => {
+    const reading = { ...emptyInvoice(), signConflict: true };
+    const service = new InvoiceReconciliationService(
+      {
+        reconciliationSource: jest.fn().mockResolvedValue({
+          ...source,
+          documents: [{ documentId: 'doc-s2c', position: 1 }],
+        }),
+      } as unknown as RequestsPurchaseInvoiceReadApi,
+      {
+        completedByDocumentIds: jest
+          .fn()
+          .mockResolvedValue([{ documentId: 'doc-s2c', providerMode: 'MODEL', fields: reading }]),
+      } as unknown as InvoiceReadingRepo,
+      { getValue: jest.fn().mockResolvedValue('ON') } as unknown as OperatingParametersApi,
+      { current: jest.fn().mockResolvedValue('MODEL') } as unknown as ProviderModeService,
+    );
+    const result = (await service.get('inv-s2c')).reconciliation as {
+      fileWarnings?: string[];
+      fileSource: string | null;
+      rows: Array<{ field: string; file: unknown; fileMismatch: boolean }>;
+    };
+    expect(result.fileWarnings).toEqual(['SIGN_UNCERTAIN']);
+    expect(result.fileSource).toBe('MODEL');
+    expect(result.rows.find((r) => r.field === 'net')).toMatchObject({
+      file: null,
+      fileMismatch: true,
+    });
+  });
+
+  it('VD-S2d returns empty fileWarnings and no net fileMismatch for a normal matching invoice', async () => {
+    const reading = emptyInvoice();
+    reading.fields.netAmount = { status: 'VERIFIED', value: '750000' };
+    const service = new InvoiceReconciliationService(
+      {
+        reconciliationSource: jest.fn().mockResolvedValue({
+          ...source,
+          documents: [{ documentId: 'doc-s2d', position: 1 }],
+        }),
+      } as unknown as RequestsPurchaseInvoiceReadApi,
+      {
+        completedByDocumentIds: jest
+          .fn()
+          .mockResolvedValue([{ documentId: 'doc-s2d', providerMode: 'MODEL', fields: reading }]),
+      } as unknown as InvoiceReadingRepo,
+      { getValue: jest.fn().mockResolvedValue('ON') } as unknown as OperatingParametersApi,
+      { current: jest.fn().mockResolvedValue('MODEL') } as unknown as ProviderModeService,
+    );
+    const result = (await service.get('inv-s2d')).reconciliation as {
+      fileWarnings?: string[];
+      rows: Array<{ field: string; fileMismatch: boolean }>;
+    };
+    expect(result.fileWarnings).toEqual([]);
+    expect(result.rows.find((r) => r.field === 'net')?.fileMismatch).toBe(false);
+  });
+
+  it('VD-S2g flags CREDIT_NOTE when total is negative with NEEDS_CHECK and netAmount is empty', async () => {
+    const reading = emptyInvoice();
+    reading.fields.total = { status: 'NEEDS_CHECK', value: '-1500000' };
+    const service = new InvoiceReconciliationService(
+      {
+        reconciliationSource: jest.fn().mockResolvedValue({
+          ...source,
+          net: { amount: '1500000', currency: 'VND' },
+          documents: [{ documentId: 'doc-s2g', position: 1 }],
+        }),
+      } as unknown as RequestsPurchaseInvoiceReadApi,
+      {
+        completedByDocumentIds: jest
+          .fn()
+          .mockResolvedValue([{ documentId: 'doc-s2g', providerMode: 'MODEL', fields: reading }]),
+      } as unknown as InvoiceReadingRepo,
+      { getValue: jest.fn().mockResolvedValue('ON') } as unknown as OperatingParametersApi,
+      { current: jest.fn().mockResolvedValue('MODEL') } as unknown as ProviderModeService,
+    );
+    const result = (await service.get('inv-s2g')).reconciliation as {
+      fileWarnings?: string[];
+      fileSource: string | null;
+      rows: Array<{ field: string; file: unknown; fileMismatch: boolean }>;
+    };
+    expect(result.fileWarnings).toEqual(['CREDIT_NOTE']);
+    expect(result.fileSource).toBe('MODEL');
+    expect(result.rows.find((r) => r.field === 'net')).toMatchObject({
+      file: null,
+      fileMismatch: true,
     });
   });
 });

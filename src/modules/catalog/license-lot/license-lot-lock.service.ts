@@ -61,6 +61,11 @@ export class LicenseLotLockService {
     return this.lots.idsResponsibleFor(employeeId, tx);
   }
 
+  /** All lots bought specifically for a request (`purpose = 'REQUEST'`), for request-department scoping (`D01-12`). */
+  requestPurposeLotRefs(tx?: DbTx): Promise<Array<{ id: string; requestId: string }>> {
+    return this.lots.requestPurposeLotRefs(tx);
+  }
+
   /** The lot with its plan, without a lock; null when it does not exist. */
   async find(lotId: string, tx?: DbTx): Promise<LicenseLotView | null> {
     const lot = await this.lots.find(lotId, tx);
