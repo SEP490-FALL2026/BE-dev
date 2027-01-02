@@ -179,6 +179,27 @@ describe('EmployeeImportPreviewService: view, rows, refresh, cancel and latest i
       expect((h.imports.get(id) as ImportRecord).previewVersion).toBe(1);
     });
 
+    it('refuses with EXPIRED before judging and under lock when only a subset of preview rows is missing (VD-N1aa)', async () => {
+      const h = harness();
+      const { id } = await upload(h, FILE);
+      const original = h.storedRows.get(id) ?? [];
+      h.storedRows.set(id, original.slice(1));
+      h.reset();
+
+      await expect(h.preview.refresh(ACTOR, id)).rejects.toMatchObject({ problem: 'EXPIRED' });
+      expect(h.calls).toEqual(['org.getOrganization', 'repo.find()', 'repo.rows()']);
+
+      // Restore rows for pre-lock read, then drop 1 row under lock.
+      h.storedRows.set(id, original);
+      h.reset();
+      h.onLock(() => {
+        h.storedRows.set(id, original.slice(1));
+      });
+      await expect(h.preview.refresh(ACTOR, id)).rejects.toMatchObject({ problem: 'EXPIRED' });
+      expect(h.calls.slice(-4)).toEqual(['BEGIN', 'repo.lock(tx)', 'repo.rows(tx)', 'ROLLBACK']);
+      expect((h.imports.get(id) as ImportRecord).previewVersion).toBe(1);
+    });
+
     it('is not found when there is no such import', async () => {
       const h = harness();
 

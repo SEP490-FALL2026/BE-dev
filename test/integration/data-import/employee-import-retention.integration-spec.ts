@@ -164,6 +164,28 @@ describe('employee import row retention (integration, real PostgreSQL; N1)', () 
     expect(rows[0].expires_at.toISOString()).toBe(new Date(expiredAt).toISOString());
   });
 
+  it('VD-N1aa: returns 409 IMPORT.EXPIRED on preview-refreshes when only a subset of preview rows was deleted (2 of 3 remain)', async () => {
+    const expiresAt = '2026-12-10T10:00:00+07:00';
+    const previewId = await seedImport({ status: 'PREVIEW', expiresAt, rowCount: 3 });
+    await h.ctx.sql.query(`DELETE FROM employee_import_rows WHERE import_id = $1 AND line_number = 2`, [previewId]);
+    expect(await rowCountOf(previewId)).toBe(2);
+
+    const res = await request(h.server())
+      .post(`/api/v1/employee-imports/${previewId}/preview-refreshes`)
+      .set(h.asSuper())
+      .expect(409);
+    expect(h.errorOf(res).code).toBe('IMPORT.EXPIRED');
+
+    const { rows } = await h.ctx.sql.query<{
+      summary: { totalRows: number };
+      preview_version: number;
+      expires_at: Date;
+    }>(`SELECT summary, preview_version, expires_at FROM employee_imports WHERE id = $1`, [previewId]);
+    expect(rows[0].summary.totalRows).toBe(3);
+    expect(rows[0].preview_version).toBe(1);
+    expect(rows[0].expires_at.toISOString()).toBe(new Date(expiresAt).toISOString());
+  });
+
   it('VD-N1x (timezone): cuts off closed employee imports by organization Asia/Ho_Chi_Minh date, not UTC', async () => {
     // 00:30 ngày 02/11 giờ VN = 17:30 ngày 01/11 UTC; 23:30 ngày 01/11 giờ VN = 16:30 ngày 01/11 UTC.
     const nov2VnId = await seedImport({

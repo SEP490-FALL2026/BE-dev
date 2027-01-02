@@ -141,7 +141,7 @@ export class EmployeeImportPreviewService {
       throw new ImportStateError(stored.status === 'CANCELLED' ? 'CANCELLED' : 'NOT_PREVIEW');
 
     const storedRows = await this.repo.rows(undefined, id);
-    if (storedRows.length === 0 && stored.summary.totalRows > 0) throw new ImportStateError('EXPIRED');
+    if (storedRows.length < stored.summary.totalRows) throw new ImportStateError('EXPIRED');
 
     const evaluated = await this.rowValidation.judge(
       storedRows.map((row) => ({ lineNumber: row.lineNumber, cells: row.cells })),
@@ -155,8 +155,7 @@ export class EmployeeImportPreviewService {
       if (!current) throw new ImportNotFoundError();
       if (current.status !== 'PREVIEW')
         throw new ImportStateError(current.status === 'CANCELLED' ? 'CANCELLED' : 'NOT_PREVIEW');
-      if ((await this.repo.rows(tx, id)).length === 0 && current.summary.totalRows > 0)
-        throw new ImportStateError('EXPIRED');
+      if ((await this.repo.rows(tx, id)).length < current.summary.totalRows) throw new ImportStateError('EXPIRED');
       await this.repo.replacePreview(tx, id, {
         rows: evaluated,
         summary,
