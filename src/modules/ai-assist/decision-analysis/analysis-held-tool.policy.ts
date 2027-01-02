@@ -1,5 +1,6 @@
 import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
 import type { AnalysisFact, AnalysisFacts } from './analysis-facts.types';
+import { ACCENTED_EXCEPTION_WORD, isUnaccented } from './analysis-revocation.policy';
 import { modelToolLabel, normalizedToolName, toolNamesOf } from './analysis-tool-names.policy';
 import type { FactReading } from './decision-analysis.types';
 
@@ -62,38 +63,61 @@ interface Denial {
   readonly owner: string | null;
 }
 
-function hasOwnerException(owner: string): boolean {
-  for (const match of owner.matchAll(EXCEPTION_WORDS_GLOBAL)) {
-    const before = owner.slice(0, match.index);
-    const after = owner.slice(match.index + match[0].length);
-    if (/[\p{L}\p{N}]/u.test(before) && /[\p{L}\p{N}]/u.test(after)) return true;
+function excludesHeldTool(ownerMarked: string, held: AnalysisFact, plain: boolean): boolean {
+  const clean = ownerMarked.normalize('NFKC').replace(/\p{Mn}/gu, '');
+  const norm = stripMarks(clean);
+  const aligned = clean.length === norm.length;
+  for (const match of norm.matchAll(EXCEPTION_WORDS_GLOBAL)) {
+    const rawSlice = aligned ? clean.slice(match.index, match.index + match[0].length) : '';
+    if (!plain && !ACCENTED_EXCEPTION_WORD.test(rawSlice)) continue;
+    const before = norm.slice(0, match.index);
+    const after = norm.slice(match.index + match[0].length);
+    if (/[\p{L}\p{N}]/u.test(before) && ownsTool(after.trim(), held)) return true;
   }
   return false;
 }
 
-function ownerOf(following: string): string | null | undefined {
-  const owner = ownerPhrase.exec(following)?.groups?.owner ?? null;
-  if (owner !== null && hasOwnerException(owner)) return undefined;
-  return owner === null && !clauseEnd.test(following) ? undefined : owner;
+function ownerOf(followingMarked: string, following: string): string | null | undefined {
+  const match = ownerPhrase.exec(following);
+  const owner = match?.groups?.owner ?? null;
+  if (!match || owner === null) return clauseEnd.test(following) ? null : undefined;
+  if (followingMarked.length !== following.length) return owner;
+  const ownerStart = match[0].length - owner.length;
+  return followingMarked.slice(ownerStart, match[0].length);
 }
 
-function denialOf(clause: string, match: RegExpMatchArray): Denial | null {
+function startsWithExceptionOrQualifier(followingMarked: string, following: string, plain: boolean): boolean {
+  if (/^,?\s*(?:khac|except|other than|phu hop|dap ung|de|to)\b/u.test(following)) return true;
+  const ngoaiMatch = /^,?\s*ngoai\b/u.exec(following);
+  if (!ngoaiMatch) return false;
+  if (plain) return true;
+  const start = ngoaiMatch[0].length - 'ngoai'.length;
+  return (
+    followingMarked.length === following.length &&
+    /^(?:ngoài|ngoại\s+trừ)(?![\p{L}\p{N}])/u.test(followingMarked.slice(start))
+  );
+}
+
+function denialOf(clause: string, match: RegExpMatchArray, plain: boolean): Denial | null {
   const subject = normalized(clause.slice(0, match.index));
   if (subject !== '' && !/^(?:em|toi|minh|i(?: have)?)$/u.test(subject)) return null;
-  const following = normalized(clause.slice((match.index ?? 0) + match[0].length));
-  if (/^,?\s*(?:khac|ngoai|except|other than|phu hop|dap ung|de|to)\b/u.test(following)) return null;
+  const followingMarked = fold(clause.slice((match.index ?? 0) + match[0].length), true)
+    .replace(/\p{Mn}/gu, '')
+    .trim();
+  const following = stripMarks(followingMarked);
+  if (startsWithExceptionOrQualifier(followingMarked, following, plain)) return null;
   if (unfinishedScope.test(following)) return null;
-  const owner = ownerOf(following);
+  const owner = ownerOf(followingMarked, following);
   return owner === undefined ? null : { match, owner };
 }
 
-function applicantDenials(reason: string): Denial[] {
+function applicantDenials(reason: string, plain: boolean): Denial[] {
   const denials: Denial[] = [];
   for (const [clause] of reason.matchAll(/[^.!?;\n]+[.!?;]?/gu)) {
     if (clause.endsWith('?')) continue;
     for (const pattern of [vietnamesePossession, englishDenial]) {
       for (const match of clause.matchAll(pattern)) {
-        const denial = denialOf(clause, match);
+        const denial = denialOf(clause, match, plain);
         if (denial) denials.push(denial);
       }
     }
@@ -105,9 +129,12 @@ export function heldToolReadingOf(source: AnalysisFacts): (FactReading & { quote
   const holdings = source.facts.filter((fact) => fact.code === 'SAME_GROUP_HELD');
   if (holdings.length === 0) return null;
 
-  for (const { match, owner } of applicantDenials(source.businessReason.normalize('NFC'))) {
+  const reason = source.businessReason.normalize('NFC');
+  const plain = isUnaccented(reason);
+  for (const { match, owner } of applicantDenials(reason, plain)) {
     const fires = (held: AnalysisFact) =>
-      appliesToHolding(match.groups?.scope ?? '', held) && (owner === null || ownsTool(owner, held));
+      appliesToHolding(match.groups?.scope ?? '', held) &&
+      (owner === null || (ownsTool(owner, held) && !excludesHeldTool(owner, held, plain)));
     if (holdings.some(fires)) {
       return { factCode: 'SAME_GROUP_HELD', relation: 'CONTRADICTS', quote: match[0] };
     }

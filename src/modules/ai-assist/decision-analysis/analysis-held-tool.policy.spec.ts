@@ -54,4 +54,20 @@ describe('analysis-held-tool SPEC S5 (VD-S5a, VD-S5b, VD-S5d, VD-S5f)', () => {
   it('VD-S5f keeps self-detection null on direct short denial without generic tool noun', () => {
     expect(heldToolReadingOf(sourceOf('Em không có Canva', 'Canva'))).toBeNull();
   });
+
+  it.each([
+    'Em không có công cụ nào của Canva ngoài giờ làm',
+    'Em không có công cụ nào của phòng đối ngoại Canva.',
+    'Em không có phần mềm nào của phòng dự trù Canva.',
+  ])('VD-S5k keeps self-detection CONTRADICTS when after-exception has no held tool or wrong marks: %s', (reason) => {
+    expect(heldToolReadingOf(sourceOf(reason, 'Canva'))).toMatchObject({
+      factCode: 'SAME_GROUP_HELD',
+      relation: 'CONTRADICTS',
+    });
+  });
+
+  it('VD-S5k still ignores self-detection when exception explicitly names held tool after brand', () => {
+    const reason = 'Em không có công cụ nào của Canva ngoài Canva Free.';
+    expect(heldToolReadingOf(sourceOf(reason, 'Canva'))).toBeNull();
+  });
 });
