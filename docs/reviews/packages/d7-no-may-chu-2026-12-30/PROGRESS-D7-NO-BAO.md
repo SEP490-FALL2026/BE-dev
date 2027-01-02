@@ -151,3 +151,43 @@ Bốn suite tích hợp PostgreSQL xanh **54/54**. Năm suite unit liên quan xa
 | Bỏ khóa kỳ khi gắn tay            | `VD-N12d` | Dòng 476–477, `SELECT … FROM contracts … FOR UPDATE NOWAIT`. PostgreSQL báo `could not obtain lock on row in relation "contracts"`. |
 | Ghi đè giá dòng khi kích hoạt     | `VD-N18a` | Dòng 177, `expect((await lineOf(id)).monthly_price).toBe('130000')`. Nhận `100000`.                                                 |
 | Ghi đè giá dòng khi sửa bản nháp  | `VD-N18b` | Dòng 198, cùng assertion. Nhận `100000`.                                                                                            |
+
+## Lượt sửa ba theo SPEC 0.11
+
+`origin/dev` tại `167b668ad` đã là tổ tiên của `fix/d7-no-gia-han`. `git merge --no-ff origin/dev` trả `Already up to date`. Lượt hai đã xanh [CI #53231063596](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/53231063596) và [nightly #53239088719](https://github.com/SEP490-FALL2026/BE-dev/actions/runs/53239088719) trên `b6428dec2`.
+
+Trên mã trước sửa, `VD-N11m/n/p` mất 4 USD, `VD-N11q` giữ 4 USD dù giá VND đổi và `VD-N19a` mất số tối thiểu 5. `VD-N19b` đã xanh vì tạo dòng và sửa tối thiểu tường minh là hành vi cần tiếp tục giữ. Các ca mới dùng suite có sẵn.
+
+| GAP           | Mục và tệp                                          | Kết luận                                                                                                                                                                                                                                    |
+| ------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GAP-9, GAP-10 | SPEC, `subscription-lines.controller.ts`            | Điều phối đã duyệt phạm vi và điều kiện cập nhật `updatedAt` ghi ở lượt hai.                                                                                                                                                                |
+| GAP-11        | N11, `subscription.policy.ts`                       | Dữ liệu cũ chu kỳ `OTHER` vẫn nằm ngoài việc kiểm riêng. Áp dụng phép so chung giá kỳ và giá tháng theo SPEC 0.11, không có nhánh riêng.                                                                                                    |
+| GAP-12        | N11, `subscription.policy.ts`                       | Lượt hai thiếu GAP cho giá tháng trống. Có thể coi trống là khác ngay, hoặc phân biệt chưa có giá với đã có giá kỳ. `D02-11` đã chốt giữ khi chưa có cả hai giá. Nếu đã có giá kỳ, quy giá tháng theo chu kỳ được điền rồi mới so.          |
+| GAP-13        | N18, `subscription-period-lines.service.spec.ts`    | Hai ca unit theo việc 3, `fills a zero-priced line from the subscription price during a draft update` và `fills a zero-priced line from the subscription price during draft activation`, kiểm việc điền giá chung 100.000 đ cho dòng giá 0. |
+| GAP-14        | Tài liệu API, `subscription-renewals.controller.ts` | Review gọi route `subscriptionRenewalRecord`. Mã hiện tại dùng `subscriptionRenewalPropose` trên `POST /api/v1/subscription-renewals`. Cập nhật mô tả ở đúng route đang chạy.                                                               |
+
+### Đột biến và kỳ vọng
+
+Đã in `git diff --stat` trước khi chạy. Tám đột biến ở checkout kiểm thử đều đỏ đúng assertion.
+
+| Đột biến                                          | Ca đỏ       | Dòng assertion và kết quả                                                                                   |
+| ------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------- |
+| Coi lần điền giá VND đầu tiên là đổi giá          | `VD-N11m/n` | Dòng 164 và 172, `expect(await originalPrice(id)).toEqual(...)`. Nhận hai cột `null`, chờ 400 cent USD.     |
+| Thiếu giá tháng cũ thì coi là khác                | `VD-N11p`   | Dòng 181, `expect(await originalPrice(id)).toEqual(...)`. Nhận hai cột `null`, chờ 400 cent USD.            |
+| Luôn giữ giá gốc khi chưa có chu kỳ               | `VD-N11q`   | Dòng 189, `expect(await originalPrice(id)).toEqual(...)`. Nhận 400 cent USD, chờ hai cột `null`.            |
+| Luôn sao số ghế tối thiểu chung vào dòng hiện có  | `VD-N19a`   | Dòng 202, `expect((await lineOf(id)).minimum_seats).toBe(5)`. Nhận `null`.                                  |
+| Không áp dụng số ghế tối thiểu gửi tường minh     | `VD-N19b`   | Dòng 212, `expect((await lineOf(id)).minimum_seats).toBe(7)`. Nhận `5`.                                     |
+| Dòng mới bỏ qua số ghế tối thiểu đã lưu           | `VD-N19b`   | Dòng 209, `expect((await lineOf(id)).minimum_seats).toBe(5)`. Nhận `null`.                                  |
+| Không điền giá chung cho dòng giá 0 khi sửa nháp  | Unit        | Dòng 206, `expect(lines.update).toHaveBeenCalledWith(...)`. Thiếu lần ghi `monthlyUnitPriceMinor: 100000n`. |
+| Không điền giá chung cho dòng giá 0 khi kích hoạt | Unit        | Dòng 234, `expect(lines.update).toHaveBeenCalledWith(...)`. Thiếu lần ghi `monthlyUnitPriceMinor: 100000n`. |
+
+Kỳ vọng nghiệp vụ cũ giữ nguyên. `VD-N12d` dùng cửa sổ đợi khóa 10 giây. Tài liệu OpenAPI sinh bằng hàm xuất của repo chạy qua Jest trên Windows, theo cách đã kiểm chứng ở lượt hai. Diff OpenAPI chỉ thay mô tả.
+
+| Việc                                                                                        | Commit      | Kiểm chứng                                   |
+| ------------------------------------------------------------------------------------------- | ----------- | -------------------------------------------- |
+| Điền giá VND lần đầu, quy giá tháng khi điền chu kỳ đầu tiên                                | `6d5db8ef5` | `VD-N11m/n/p/q`, hồi quy `VD-N11c/d/g/h/i/k` |
+| Giữ tối thiểu dòng nháp khi không gửi, áp dụng giá trị gửi và kế thừa số chung khi tạo dòng | `6d5db8ef5` | `VD-N19a/b`                                  |
+| Bổ sung hai ca dòng giá 0, tăng thời hạn chờ khóa                                           | `6d5db8ef5` | Hai unit ở GAP-13 và `VD-N12d`               |
+| Mô tả API, FE handoff, README Catalog                                                       | `ba23d80d5` | OpenAPI sinh lại, diff chỉ có ba mô tả       |
+
+Kiểm thử cục bộ xanh 22/22 ca tích hợp PostgreSQL và 37/37 ca unit liên quan. Hai ca unit về giá 0 và ca tạo dòng `VD-N19b` đã xanh trước sửa; đột biến xác nhận chúng bắt được hồi quy. Dữ liệu demo bản gộp các nhánh khác do điều phối kiểm riêng.
