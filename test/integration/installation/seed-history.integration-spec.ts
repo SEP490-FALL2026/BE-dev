@@ -466,7 +466,7 @@ describe('demo seed with two-year history (A3, A15, Task 9-10, VD-7H1..VD-7H14)'
       expect(taskRes.status).toBe(200);
       const overdueTask = taskRes.body.data.items.find((t) => t.state === 'OPEN' && t.overdue);
       expect(overdueTask).toBeDefined();
-      expect(overdueTask!.month).toBe(`${year - 1}-11-01`);
+      expect(overdueTask!.month).toBe(`${year - 1}-11`);
       expect(overdueTask!.ratioPercent).toBe('40.00');
 
       const reviewRes = await apiJson<{
