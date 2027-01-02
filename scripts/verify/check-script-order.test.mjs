@@ -613,6 +613,7 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
     quality: 28,
     'http-contract': 11,
     integration: 35,
+    'integration-inband': 15,
     'integration-release-clock': 6,
     flows: 9,
   };
@@ -620,10 +621,11 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
     const ciTimeout = parseTimeout(ciJobs.get(jobName));
     assert.ok(ciTimeout !== null && ciTimeout >= floor, `ci.yml ${jobName}: timeout-minutes (${ciTimeout}) < ${floor}`);
     if (nightlyJobs.has(jobName)) {
+      const nightlyFloor = jobName === 'integration-inband' ? 18 : floor;
       const nightlyTimeout = parseTimeout(nightlyJobs.get(jobName));
       assert.ok(
-        nightlyTimeout !== null && nightlyTimeout >= floor,
-        `nightly.yml ${jobName}: timeout-minutes (${nightlyTimeout}) < ${floor}`,
+        nightlyTimeout !== null && nightlyTimeout >= nightlyFloor,
+        `nightly.yml ${jobName}: timeout-minutes (${nightlyTimeout}) < ${nightlyFloor}`,
       );
     }
   }

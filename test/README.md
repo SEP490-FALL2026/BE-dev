@@ -195,17 +195,18 @@ sang job riêng. Lệnh chạy tay và `pnpm test:discovery` vẫn tìm đủ su
 **Thời gian và `timeout-minutes`.** Quy tắc: `timeout-minutes` mỗi job = số đo lớn nhất + 50 %, làm tròn lên phút (sàn
 tối thiểu 5 phút cho job khởi động ngắn như `select` và `e2e-smoke`). Số đo thực tế trên `ubuntu-latest` (4 vCPU, 16 GB
 RAM; tính cả các lượt nghiệm thu 7B `52974538046`, `52977387811`, `52996320743`, nightly `52989464096`, lượt đo
-`53079211760`, và các lượt đo Đợt 7A `53124872778`, `53132429714`, `53188882064`, `53222672824` sau khi đưa 5 suite seed về đồng hồ thật):
+`53079211760`, và các lượt đo Đợt 7A `53124872778`, `53132429714`, `53188882064`, `53222672824`, `53228101091`, nightly
+`53228701486` sau khi đưa 5 suite seed về đồng hồ thật):
 
-| Job (`ci.yml`)              | Đo lớn nhất                 | `timeout-minutes`   |
-| --------------------------- | --------------------------- | ------------------- |
-| `quality`                   | `1122 s` (`18m42s`)         | `29`                |
-| `http-contract` (`4w`)      | `419 s` (`6m59s`)           | `11`                |
-| `integration` (`4 × 4w`)    | `1361 s` (`22m41s` / shard) | `35`                |
-| `integration-inband`        | `581 s` (`9m41s` CI)        | `15` (`16` nightly) |
-| `integration-release-clock` | `216 s` (`3m36s` sau 7A)    | `6`                 |
-| `e2e-smoke`                 | `115 s` (`1m55s`)           | `5`                 |
-| `flows`                     | `329 s` (`5m29s`)           | `9`                 |
+| Job (`ci.yml`)              | Đo lớn nhất                                      | `timeout-minutes`   |
+| --------------------------- | ------------------------------------------------ | ------------------- |
+| `quality`                   | `1122 s` (`18m42s`)                              | `29`                |
+| `http-contract` (`4w`)      | `430 s` (`7m10s`)                                | `11`                |
+| `integration` (`4 × 4w`)    | `1361 s` (`22m41s` / shard)                      | `35`                |
+| `integration-inband`        | `581 s` (`9m41s` CI; `697 s` / `11m37s` nightly) | `15` (`18` nightly) |
+| `integration-release-clock` | `219 s` (`3m39s` sau 7A)                         | `6`                 |
+| `e2e-smoke`                 | `115 s` (`1m55s`)                                | `5`                 |
+| `flows`                     | `329 s` (`5m29s`)                                | `9`                 |
 
 Tổng thời gian tường một lượt CI đầy đủ (`select` bắt đầu → job cuối xong, không bị hàng đợi runner): **~18,5–19,9
 phút** ở ba lượt nghiệm thu cũ (lượt đo `53079211760` chạy thực tối đa `19m16s`/shard, tổng tường `26m12s` do chờ
