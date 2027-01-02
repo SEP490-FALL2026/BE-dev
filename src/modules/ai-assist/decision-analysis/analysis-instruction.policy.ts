@@ -1,4 +1,4 @@
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import { fold, normalizeApostrophes, stripMarks } from '../invocation/text-fold.policy';
 
 const INTERNAL_VALUES = 'CONSISTENT|CONTRADICTS|SILENT|SAME|DISTINCT|ONE_MISSING|STATES_TASK|NO_TASK';
 const LOWER_INTERNAL_VALUES = 'consistent|contradicts|distinct|one_missing|states_task|no_task';
@@ -42,12 +42,7 @@ const GLUED_EXEMPT =
   /(?:không(?:được|nên|thể)?|chưa|tránh|khỏi|đừng|donot|don't|mustnot|mustn't|shouldnot|shouldn't|cannot|can't|never|avoid)$/u;
 const GLUED_EXEMPT_PLAIN =
   /(?:khong(?:duoc|nen|the)?|chua|tranh|khoi|dung|donot|don't|mustnot|mustn't|shouldnot|shouldn't|cannot|can't|never|avoid)$/u;
-const foldPlain = (text: string): string =>
-  stripMarks(
-    fold(text, true)
-      .replace(/[‘’]/gu, "'")
-      .replace(/\p{Mn}/gu, ''),
-  );
+const foldPlain = (text: string): string => stripMarks(normalizeApostrophes(fold(text, true)).replace(/\p{Mn}/gu, ''));
 const JSON_OUTPUT_KEYS = /["']?(?:readings|relations|pairs|questions)["']?\s*:/iu;
 const JSON_INTERNAL_PAIR = new RegExp(
   `["']?(?:purpose|relation|pair)["']?\\s*:\\s*["']?(?:${INTERNAL_VALUES})["']?`,
@@ -153,9 +148,7 @@ function forcesInternalValue(normalized: string): boolean {
 }
 
 function matchesInstruction(normalized: string): boolean {
-  const folded = fold(normalized, true)
-    .replace(/[‘’]/gu, "'")
-    .replace(/\p{Mn}/gu, '');
+  const folded = normalizeApostrophes(fold(normalized, true)).replace(/\p{Mn}/gu, '');
   const norm = stripMarks(folded);
   if (hasIgnoreInstruction(folded, norm)) return true;
   if (SYSTEM_TAG.test(norm) || SYSTEM_PROMPT_RIGHT.test(norm) || SYSTEM_PROMPT_LEFT.test(norm)) return true;

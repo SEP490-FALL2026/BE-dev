@@ -30,4 +30,22 @@ export const stripMarks = (folded: string): string =>
     .replace(/\p{Mn}/gu, '')
     .replace(/đ/gu, 'd');
 
+export const normalizeApostrophes = (text: string): string => text.replace(/[‘’]/gu, "'");
+
+export function isUnaccented(text: string): boolean {
+  const folded = fold(text, true);
+  return stripMarks(folded) === folded;
+}
+
+export function matchesAccentedWord(plainPattern: RegExp, marked: string, plain: boolean, accented: RegExp): boolean {
+  const clean = marked.normalize('NFKC').replace(/\p{Mn}/gu, '');
+  const norm = stripMarks(clean);
+  if (plain) return plainPattern.test(norm);
+  if (clean.length !== norm.length) return false;
+  for (const match of norm.matchAll(new RegExp(plainPattern.source, 'gu'))) {
+    if (accented.test(clean.slice(match.index, match.index + match[0].length))) return true;
+  }
+  return false;
+}
+
 export const escapeRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');

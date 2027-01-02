@@ -1,11 +1,11 @@
-import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
+import { escapeRegExp, fold, isUnaccented, stripMarks } from '../invocation/text-fold.policy';
 import type { AnalysisFact, AnalysisFacts } from './analysis-facts.types';
-import { ACCENTED_EXCEPTION_WORD, isUnaccented } from './analysis-revocation.policy';
 import { modelToolLabel, normalizedToolName, toolNamesOf } from './analysis-tool-names.policy';
 import type { FactReading } from './decision-analysis.types';
 
 export const EXCEPTION_WORDS =
   /(?<![\p{L}\p{N}])(?:ngoai tru|ngoai|tru|except|other than|besides|apart from)(?![\p{L}\p{N}])/u;
+export const ACCENTED_EXCEPTION_WORD = /^(?:ngoại trừ|ngoài|trừ|except|other than|besides|apart from)(?![\p{L}\p{N}])/u;
 const EXCEPTION_WORDS_GLOBAL = new RegExp(EXCEPTION_WORDS.source, 'gu');
 
 const vietnameseTool = String.raw`(?:c[oô]ng\s+c[uụ]|ph[aầ]n\s+m[eề]m|[uứ]ng\s+d[uụ]ng)`;
@@ -63,7 +63,7 @@ interface Denial {
   readonly owner: string | null;
 }
 
-function excludesHeldTool(ownerMarked: string, held: AnalysisFact, plain: boolean): boolean {
+function ownerExcludesHeldTool(ownerMarked: string, held: AnalysisFact, plain: boolean): boolean {
   const clean = ownerMarked.normalize('NFKC').replace(/\p{Mn}/gu, '');
   const norm = stripMarks(clean);
   const aligned = clean.length === norm.length;
@@ -134,7 +134,7 @@ export function heldToolReadingOf(source: AnalysisFacts): (FactReading & { quote
   for (const { match, owner } of applicantDenials(reason, plain)) {
     const fires = (held: AnalysisFact) =>
       appliesToHolding(match.groups?.scope ?? '', held) &&
-      (owner === null || (ownsTool(owner, held) && !excludesHeldTool(owner, held, plain)));
+      (owner === null || (ownsTool(owner, held) && !ownerExcludesHeldTool(owner, held, plain)));
     if (holdings.some(fires)) {
       return { factCode: 'SAME_GROUP_HELD', relation: 'CONTRADICTS', quote: match[0] };
     }

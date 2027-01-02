@@ -3,7 +3,7 @@ import {
   type AnalysisContextV2,
   type AnalysisParsedV2,
 } from '../ai-service/ai-contract-v2.types';
-import { escapeRegExp, fold, stripMarks } from '../invocation/text-fold.policy';
+import { escapeRegExp, fold, isUnaccented, normalizeApostrophes, stripMarks } from '../invocation/text-fold.policy';
 
 import { CO_DUNG_DAU, negatesDesireOrUse, stripNegationExceptions } from './analysis-negation.policy';
 import {
@@ -115,8 +115,6 @@ function stripTrailingLackAfterAnd(clause: string, names: readonly string[]): st
   return clause;
 }
 
-const normalizeApostrophes = (text: string): string => text.replace(/[‘’]/gu, "'");
-
 function clauseHasNegation(rawClause: string, unaccentedSource: boolean, names: readonly string[]): boolean {
   const folded = normalizeApostrophes(fold(rawClause, true));
   const cleaned = stripTrailingLackAfterAnd(stripNegationExceptions(folded), names);
@@ -187,8 +185,7 @@ function resolveNamedRelation(
 ): RelationOutcome {
   const normSource = normalizeApostrophes(source);
   const normQuote = normalizeApostrophes(quote);
-  const foldedSource = fold(normSource, true);
-  const unaccentedSource = stripMarks(foldedSource) === foldedSource;
+  const unaccentedSource = isUnaccented(normSource);
   let result: RelationOutcome | null = null;
   for (const at of quoteOccurrences(normSource, normQuote)) {
     const clause = clauseForOccurrence(normSource, at, at + normQuote.length, names);

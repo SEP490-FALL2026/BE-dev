@@ -1,14 +1,17 @@
-import { EXCEPTION_WORDS } from '../decision-analysis/analysis-held-tool.policy';
+import { ACCENTED_EXCEPTION_WORD, EXCEPTION_WORDS } from '../decision-analysis/analysis-held-tool.policy';
 import {
-  ACCENTED_EXCEPTION_WORD,
   classifyRevokedClause,
   hasRevocationVerb,
-  isUnaccented,
-  matchesAccentedWord,
   REVOCATION_TOOL_TOKEN,
 } from '../decision-analysis/analysis-revocation.policy';
 import { keepsPlanPrefix, namePattern, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import {
+  fold,
+  isUnaccented,
+  matchesAccentedWord,
+  normalizeApostrophes,
+  stripMarks,
+} from '../invocation/text-fold.policy';
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
 
 export type HoldingClaim =
@@ -133,8 +136,6 @@ const ACCENT_KEYWORDS: Readonly<Record<string, string>> = {
   da: 'đã',
 };
 const ACCENTED_ONLY_UNMARKED_BLOCK = new Set(['dung', 'co', 'giu', 'cap', 'dang', 'da']);
-
-const normalizeApostrophes = (text: string): string => text.replace(/[‘’]/gu, "'");
 
 interface WordSpan {
   start: number;

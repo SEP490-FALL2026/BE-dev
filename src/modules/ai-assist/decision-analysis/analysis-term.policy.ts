@@ -1,3 +1,4 @@
+import { isUnaccented } from '../invocation/text-fold.policy';
 import type { AnalysisFacts } from './analysis-facts.types';
 
 export type TermRelation = { relation: 'SILENT' | 'CONSISTENT' | 'CONTRADICTS'; quote: string | null };
@@ -62,7 +63,6 @@ const frequencyOf = (count: string, times: string) => {
 };
 const frequencyAccented = frequencyOf('[0-9]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười', 'lần');
 const frequencyPlain = frequencyOf('[0-9]+|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi', 'lan');
-const hasMarks = (text: string) => /[\u0300-\u036f]|đ/iu.test(text.normalize('NFD'));
 const mask = (value: string) => ' '.repeat(value.length);
 
 function monthsOf(match: RegExpMatchArray): number | null {
@@ -84,7 +84,7 @@ export function termRelationOf(reason: string, termMonths: number | null): TermR
   const durations = new Map<number, string>();
   const masked = reason
     .replace(vietnameseDate, mask)
-    .replace(hasMarks(reason) ? frequencyAccented : frequencyPlain, mask);
+    .replace(isUnaccented(reason) ? frequencyPlain : frequencyAccented, mask);
   for (const match of masked.matchAll(duration)) {
     const months = monthsOf(match);
     if (months === null) return silent;

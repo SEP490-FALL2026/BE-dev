@@ -1,10 +1,15 @@
-import { fold, stripMarks } from '../invocation/text-fold.policy';
+import {
+  fold,
+  isUnaccented,
+  matchesAccentedWord,
+  normalizeApostrophes,
+  stripMarks,
+} from '../invocation/text-fold.policy';
 
 export type RevocationClaim = 'REVOKED' | 'REVOKED_DEPT' | 'REVOKED_NOT_YET' | 'REVOKED_OTHER';
 export type RevocationBaseKind = 'DENIED' | 'AFFIRMED' | 'OTHER';
 
 export const REVOCATION_TOOL_TOKEN = '__tool__';
-export const ACCENTED_EXCEPTION_WORD = /^(?:ngoại trừ|ngoài|trừ|except|other than|besides|apart from)(?![\p{L}\p{N}])/u;
 
 const WB_L = String.raw`(?<![\p{L}\p{N}_])`;
 const WB_R = String.raw`(?![\p{L}\p{N}_])`;
@@ -59,29 +64,6 @@ const REVOKED_DEPT_2 = new RegExp(
 );
 const REVOKED_CLAUSE_SPLIT = new RegExp(`${WB_L}(?:nen|vi\\s+vay|do\\s+do|roi|con|so|then|va|and)${WB_R}`, 'u');
 const ONLY_TOOL_NOUN = /^(?:ghe|quyen|tai\s+khoan|goi|seat|license|access|account)?$/u;
-
-const normalizeApostrophes = (text: string): string => text.replace(/[‘’]/gu, "'");
-
-export function isUnaccented(text: string): boolean {
-  const folded = fold(text, true);
-  return stripMarks(folded) === folded;
-}
-
-export function matchesAccentedWord(
-  plainPattern: RegExp,
-  marked: string,
-  plain: boolean,
-  accentedPrefix: RegExp,
-): boolean {
-  const clean = marked.normalize('NFKC').replace(/\p{Mn}/gu, '');
-  const norm = stripMarks(clean);
-  if (plain) return plainPattern.test(norm);
-  const aligned = clean.length === norm.length;
-  for (const match of norm.matchAll(new RegExp(plainPattern.source, 'gu'))) {
-    if (aligned && accentedPrefix.test(clean.slice(match.index, match.index + match[0].length))) return true;
-  }
-  return false;
-}
 
 export function hasRevocationVerb(withTool: string): boolean {
   return withTool.includes(REVOCATION_TOOL_TOKEN) && REVOKED_VERB_RE.test(stripMarks(withTool));
