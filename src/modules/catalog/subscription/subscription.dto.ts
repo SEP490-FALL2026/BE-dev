@@ -88,7 +88,7 @@ export const updateSubscriptionBodySchema = z.strictObject({
   monthlyUnitPrice: monthlyUnitPrice.optional(),
   originalPrice: originalPrice.nullable().optional().meta({
     description:
-      'The original price per billing cycle. Send null to clear it. If omitted, a change to the VND price or an existing billing cycle clears it. Setting the first billing cycle on a draft keeps it if the monthly VND price stays the same.',
+      'The original price per billing cycle. Send null to clear it. Entering the first VND price keeps the stored original price. If you change a recorded VND price or an existing billing cycle, resend originalPrice even if its amount is unchanged, or it is cleared. When setting the first billing cycle on a draft, check the quote if selecting annual billing, since the quote is for one payment cycle.',
   }),
   billingCycle: declarableBillingCycle.optional(),
   commitmentTermMonths: commitmentTermMonths.optional(),

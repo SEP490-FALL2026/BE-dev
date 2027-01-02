@@ -29473,7 +29473,7 @@
         "tags": ["subscriptions"]
       },
       "patch": {
-        "description": "Changing the VND price or an existing billing cycle clears the original foreign price unless originalPrice is sent. When setting a draft’s first billing cycle, omitting originalPrice keeps it if the monthly VND price stays the same.",
+        "description": "Entering the first VND price keeps the original foreign price. Changing a recorded VND price or an existing billing cycle clears it unless originalPrice is sent, even when the foreign amount is unchanged. Setting a draft’s first billing cycle keeps the quote when the monthly VND price matches. Review the quote when first selecting annual billing, since it represents one payment cycle.",
         "operationId": "subscriptionUpdate",
         "parameters": [
           { "name": "id", "required": true, "in": "path", "schema": { "format": "uuid", "type": "string" } }
@@ -53910,7 +53910,7 @@
         },
         "responses": {
           "201": {
-            "description": "The responsible IT Admin records the outcome of renewing, reducing or increasing a subscription at its adjustment point. Read the seat targets first and give the new period when the vendor confirmed one. The decision and outcome commit together, and the new period continues the old one with its eligible seats.",
+            "description": "The responsible IT Admin records the outcome of renewing, reducing or increasing a subscription at its adjustment point. Read the seat targets first and give the new period when the vendor confirmed one. The decision and outcome commit together, and the new period continues the old one with its eligible seats. The original foreign price carries over when the billing cycle is unchanged and the old period has at least one line, with every line retaining seats and its monthly price. The new period links to the previous contract if it is active on the new period’s start date.",
             "content": {
               "application/json": {
                 "schema": {
@@ -141227,7 +141227,7 @@
             },
             "required": ["amount", "currency"],
             "additionalProperties": false,
-            "description": "The original price per billing cycle. Send null to clear it. If omitted, a change to the VND price or an existing billing cycle clears it. Setting the first billing cycle on a draft keeps it if the monthly VND price stays the same.",
+            "description": "The original price per billing cycle. Send null to clear it. Entering the first VND price keeps the stored original price. If you change a recorded VND price or an existing billing cycle, resend originalPrice even if its amount is unchanged, or it is cleared. When setting the first billing cycle on a draft, check the quote if selecting annual billing, since the quote is for one payment cycle.",
             "nullable": true
           },
           "billingCycle": { "type": "string", "enum": ["MONTHLY", "ANNUAL"] },

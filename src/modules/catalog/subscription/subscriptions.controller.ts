@@ -241,7 +241,7 @@ export class SubscriptionsController {
     operationId: 'subscriptionUpdate',
     summary: 'Update a subscription',
     description:
-      'Changing the VND price or an existing billing cycle clears the original foreign price unless originalPrice is sent. When setting a draft’s first billing cycle, omitting originalPrice keeps it if the monthly VND price stays the same.',
+      'Entering the first VND price keeps the original foreign price. Changing a recorded VND price or an existing billing cycle clears it unless originalPrice is sent, even when the foreign amount is unchanged. Setting a draft’s first billing cycle keeps the quote when the monthly VND price matches. Review the quote when first selecting annual billing, since it represents one payment cycle.',
   })
   @ApiSuccessResponse(SubscriptionResponseDto, {
     message: 'SUBSCRIPTION.UPDATED',
