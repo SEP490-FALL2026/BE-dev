@@ -303,4 +303,77 @@ describe('analysis postcheck relations', () => {
       expect(checkCanva(reason, quote)).toEqual({ relation: rel, quote: rel === 'SILENT' ? null : quote });
     });
   });
+
+  describe('SPEC 0.10 S10 rewrite (VD-S10x..z and other-tool CONSISTENT)', () => {
+    const check = (
+      reason: string,
+      relation: 'CONSISTENT' | 'CONTRADICTS',
+      quote = reason,
+      code: AnalysisContextV2['facts'][number]['code'] = 'SAME_GROUP_HELD',
+    ) =>
+      postCheck(
+        {
+          ...wire,
+          requests: [{ ...wire.requests[0], softwareName: 'PlanBoard', planName: 'Pro', reason }],
+          facts: [{ id: 'F01', code, requestRef: 'R001', label: 'Canva' }],
+        },
+        { ...fixture, relations: { R001_F01: { relation, quote } } },
+      )?.relations.R001_F01;
+
+    it.each([
+      'Anh Nam chuyển phòng nên ghế Canva đã bị thu hồi',
+      'Ghế Canva bị thu hồi của bạn An đang trống, em xin dùng',
+      'Ghế Canva được thu hồi về kho đang còn trống nên em xin dùng',
+      'Chị Hoa nghỉ thai sản và ghế Canva đã bị thu hồi',
+      'Em chưa từng dùng Canva sau khi ghế của bạn An bị thu hồi',
+    ])('VD-S10x keeps dev SILENT when revocation lacks explicit applicant owner: %s', (reason) => {
+      expect(check(reason, 'CONTRADICTS')).toEqual({ relation: 'SILENT', quote: null });
+    });
+
+    it.each<[string, string]>([
+      [
+        'Em không đăng nhập được Canva vì ghế bị thu hồi, em đã xin cấp lại nhưng chưa được duyệt',
+        'Em không đăng nhập được Canva vì ghế bị thu hồi',
+      ],
+      [
+        'Em không đăng nhập được Canva vì ghế bị thu hồi, em làm phiếu này để được cấp lại',
+        'Em không đăng nhập được Canva vì ghế bị thu hồi',
+      ],
+      [
+        'Em không đăng nhập được Canva vì ghế bị thu hồi. Em đã trả lại laptop cũ cho IT.',
+        'Em không đăng nhập được Canva vì ghế bị thu hồi',
+      ],
+      [
+        'Em không đăng nhập được Canva vì ghế bị thu hồi, tuần sau sẽ được cấp lại',
+        'Em không đăng nhập được Canva vì ghế bị thu hồi',
+      ],
+      [
+        'Em không đăng nhập được Canva vì ghế bị thu hồi, ghế đó đã cấp lại cho bạn An',
+        'Em không đăng nhập được Canva vì ghế bị thu hồi',
+      ],
+      ['Ghế Canva của em đã bị thu hồi, em đã xin cấp lại nhưng chưa được duyệt', 'Ghế Canva của em đã bị thu hồi'],
+      ['My Canva seat was revoked and has not been restored', 'My Canva seat was revoked and has not been restored'],
+    ])(
+      'VD-S10y keeps CONTRADICTS when restoration is requested, future, or for another target: %s',
+      (reason, quote) => {
+        expect(check(reason, 'CONTRADICTS', quote)).toEqual({ relation: 'CONTRADICTS', quote });
+      },
+    );
+
+    it.each<[string, AnalysisContextV2['facts'][number]['code'], 'CONSISTENT' | 'CONTRADICTS']>([
+      ['Em sợ trễ hạn vì không mở được Canva do ghế bị thu hồi', 'SAME_GROUP_HELD', 'CONTRADICTS'],
+      ['Em sợ không kịp vì ghế Canva của em đã bị thu hồi', 'SAME_GROUP_HELD', 'CONTRADICTS'],
+      ['Vi mot so ly do em khong mo duoc Canva do ghe bi thu hoi', 'SAME_GROUP_HELD', 'CONTRADICTS'],
+      ['I changed teams so cannot open Canva as the seat was revoked', 'SAME_GROUP_HELD', 'CONTRADICTS'],
+      ['Em chưa dùng thử Canva vì ghế bị thu hồi', 'EQUIVALENT_ASSESSED', 'CONTRADICTS'],
+      ['Em đã dùng thử Canva trước khi ghế Canva của em bị thu hồi', 'EQUIVALENT_ASSESSED', 'CONSISTENT'],
+    ])('VD-S10z keeps prior behavior for unrelated fear/so and EQUIVALENT_ASSESSED: %s', (reason, code, rel) => {
+      expect(check(reason, rel, reason, code)).toEqual({ relation: rel, quote: reason });
+    });
+
+    it('keeps AI CONSISTENT when another tool was revoked and held tool is needed (item 6)', () => {
+      const reason = 'Ghế Figma bị thu hồi nên em cần Canva';
+      expect(check(reason, 'CONSISTENT')).toEqual({ relation: 'CONSISTENT', quote: reason });
+    });
+  });
 });

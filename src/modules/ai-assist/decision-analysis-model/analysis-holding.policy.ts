@@ -1,8 +1,8 @@
 import { ACCENTED_EXCEPTION_WORD, EXCEPTION_WORDS } from '../decision-analysis/analysis-held-tool.policy';
 import {
-  classifyRevokedClause,
-  hasRevocationVerb,
   REVOCATION_TOOL_TOKEN,
+  revocationOf,
+  type RevocationStatus,
 } from '../decision-analysis/analysis-revocation.policy';
 import { keepsPlanPrefix, namePattern, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
 import {
@@ -14,17 +14,7 @@ import {
 } from '../invocation/text-fold.policy';
 import { CO_DUNG_DAU, stripNegationExceptions } from './analysis-negation.policy';
 
-export type HoldingClaim =
-  | 'REVOKED'
-  | 'REVOKED_DEPT'
-  | 'REVOKED_NOT_YET'
-  | 'REVOKED_OTHER'
-  | 'DENIED'
-  | 'NOT_USING'
-  | 'AFFIRMED'
-  | 'ASSESS_DENIED'
-  | 'ASSESSED'
-  | 'NONE';
+export type HoldingClaim = 'DENIED' | 'NOT_USING' | 'AFFIRMED' | 'ASSESS_DENIED' | 'ASSESSED' | 'NONE';
 export type DenialSubject = 'DEPARTMENT' | 'OTHERS' | 'APPLICANT';
 export interface HoldingClaimInfo {
   claim: HoldingClaim;
@@ -368,17 +358,7 @@ export function excludesHeldTool(clause: string, names: readonly string[], reaso
   return !STILL_DENIED_RE.test(stripMarks(reasonWithTool));
 }
 
-function revokedClaimOf(clause: string, names: readonly string[], reason: string): HoldingClaimInfo | null {
-  const withTool = replaceToolNames(normalizeApostrophes(fold(clause, true)), names);
-  if (!hasRevocationVerb(withTool)) return null;
-  const base = nonRevokedClaimInfoOf(clause, names);
-  const baseKind = base.claim === 'DENIED' || base.claim === 'AFFIRMED' ? base.claim : 'OTHER';
-  const classified = classifyRevokedClause(withTool, reason, baseKind);
-  if (classified === null) return null;
-  return classified === 'USE_BASE' ? base : { claim: classified, otherSubject: false };
-}
-
-function nonRevokedClaimInfoOf(clause: string, names: readonly string[]): HoldingClaimInfo {
+export function holdingClaimInfoOf(clause: string, names: readonly string[]): HoldingClaimInfo {
   const prepared = prepareClause(clause, names);
   if (!prepared.includes(TOOL_TOKEN)) return { claim: 'NONE', otherSubject: false };
   const assessDenied = ASSESS_DENIED_RE.exec(prepared);
@@ -404,12 +384,14 @@ function nonRevokedClaimInfoOf(clause: string, names: readonly string[]): Holdin
   return { claim: 'NONE', otherSubject: false };
 }
 
-export function holdingClaimInfoOf(clause: string, names: readonly string[], sentence = clause): HoldingClaimInfo {
-  return revokedClaimOf(clause, names, sentence) ?? nonRevokedClaimInfoOf(clause, names);
+export function revocationClaimOf(clause: string, names: readonly string[], reason: string): RevocationStatus {
+  const withTool = replaceToolNames(normalizeApostrophes(fold(clause, true)), names);
+  const reasonWithTool = replaceToolNames(normalizeApostrophes(fold(reason, true)), names);
+  return revocationOf(clause, withTool, reason, reasonWithTool);
 }
 
-export function holdingClaimOf(clause: string, names: readonly string[], sentence = clause): HoldingClaim {
-  return holdingClaimInfoOf(clause, names, sentence).claim;
+export function holdingClaimOf(clause: string, names: readonly string[]): HoldingClaim {
+  return holdingClaimInfoOf(clause, names).claim;
 }
 
 function prefixBeforeDenial(prepared: string): string {
@@ -466,12 +448,7 @@ export function claimOutcomeFor(
 ): ClaimOutcome | null {
   switch (claim) {
     case 'NOT_USING':
-    case 'REVOKED_OTHER':
       return 'SILENT';
-    case 'REVOKED':
-      return factCode === 'SAME_GROUP_HELD' ? 'CONTRADICTS' : 'SILENT';
-    case 'REVOKED_DEPT':
-      return factCode === 'DEPT_HAS_EQUIVALENT' ? 'CONTRADICTS' : 'SILENT';
     case 'DENIED':
       return deniedOutcomeFor(clause, factCode, names);
     case 'AFFIRMED':

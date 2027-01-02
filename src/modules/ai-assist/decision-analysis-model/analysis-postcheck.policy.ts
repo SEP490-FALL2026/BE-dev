@@ -14,7 +14,9 @@ import {
   excludesHeldTool,
   holdingClaimInfoOf,
   holdingClaimOf,
+  revocationClaimOf,
 } from './analysis-holding.policy';
+import { revokedOutcomeFor } from '../decision-analysis/analysis-revocation.policy';
 import { allowsHeldConsistency, isQuestionOnlyQuote, splitSentenceSpans } from './analysis-tool-assertion.policy';
 import {
   heldPlanOf,
@@ -150,15 +152,16 @@ function relationForClaim(
   names: readonly string[],
 ): RelationOutcome {
   if (modelRelation === 'CONTRADICTS' && excludesHeldTool(clause, names, reason)) return 'SILENT';
-  const info = holdingClaimInfoOf(clause, names, reason);
+  const info = holdingClaimInfoOf(clause, names);
   if (info.otherSubject) return 'SILENT';
-  if (info.claim === 'REVOKED_OTHER' && modelRelation === 'CONTRADICTS') {
-    return fallbackRelationForClause(clause, factCode, modelRelation, unaccentedSource, names);
-  }
-  if (info.claim === 'REVOKED_NOT_YET') {
-    return modelRelation === 'CONTRADICTS'
-      ? 'SILENT'
-      : fallbackRelationForClause(clause, factCode, modelRelation, unaccentedSource, names);
+  if (info.claim !== 'DENIED' && factCode !== 'EQUIVALENT_ASSESSED') {
+    const stated = revokedOutcomeFor(
+      revocationClaimOf(clause, names, reason),
+      factCode,
+      modelRelation,
+      info.claim === 'NONE',
+    );
+    if (stated !== null) return stated;
   }
   const outcome = claimOutcomeFor(info.claim, clause, factCode, names);
   if (outcome === null) return fallbackRelationForClause(clause, factCode, modelRelation, unaccentedSource, names);
