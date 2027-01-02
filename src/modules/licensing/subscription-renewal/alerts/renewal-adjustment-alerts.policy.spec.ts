@@ -144,6 +144,16 @@ describe('after the renewal day (row 4)', () => {
 });
 
 describe('the cheap first look (R2-12)', () => {
+  it('VD-N10 keeps the adjustment reminder and announces kept seats only for automatic renewal', () => {
+    expect(due(monthly, monthly.deadline, { purchased: 10, target: 8, autoRenew: false })).toEqual([
+      'ADJUSTMENT_POINT',
+    ]);
+    expect(due(monthly, monthly.deadline, { purchased: 10, target: 8, autoRenew: true })).toEqual([
+      'ADJUSTMENT_POINT',
+      'KEPT',
+    ]);
+  });
+
   it('names the notices a day may bring without the counts of the seats, so they are counted for those only', () => {
     expect(candidateNotices(annual, '2026-10-31', false, true, false)).toEqual([]);
     expect(candidateNotices(annual, '2026-11-24', false, true, false)).toEqual(['ADJUSTMENT_POINT', 'RED_ALERT']);

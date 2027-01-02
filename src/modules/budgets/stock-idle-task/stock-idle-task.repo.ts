@@ -74,6 +74,26 @@ export class StockIdleTaskRepo {
     return rows[0]?.id ?? null;
   }
 
+  /** The open tasks of the organization, in id order. */
+  async openTasks(organizationId: string): Promise<StockIdleTaskRecord[]> {
+    const rows = await this.prisma.stockIdleTask.findMany({
+      where: { organizationId, state: 'OPEN' },
+      orderBy: { id: 'asc' },
+    });
+
+    return rows.map(toRecord);
+  }
+
+  /** Changes the assignee only while the task is still open and assigned to the person read by the pass. */
+  async reassign(tx: DbTx, id: string, fromEmployeeId: string, toEmployeeId: string): Promise<boolean> {
+    const changed = await tx.stockIdleTask.updateMany({
+      where: { id, state: 'OPEN', assigneeEmployeeId: fromEmployeeId },
+      data: { assigneeEmployeeId: toEmployeeId },
+    });
+
+    return changed.count > 0;
+  }
+
   /** The open tasks of the organization whose due day is before `today`. */
   async openPastDue(organizationId: string, today: BusinessDate): Promise<StockIdleTaskRecord[]> {
     const rows = await this.prisma.stockIdleTask.findMany({

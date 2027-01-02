@@ -34,6 +34,7 @@ import {
   isStaleEdit,
   missingDataOf,
   nextStateOf,
+  originalPriceAfterChange,
   noticeInputOf,
   resolveSubscriptionPrices,
   sameUnitPrice,
@@ -55,8 +56,8 @@ import type { UpdateSubscriptionInput } from './subscription.service';
 
 /**
  * A change of a subscription (`US-04-03`): a new unit price is entered in dong and recorded with today as its day and the snapshot of the
- * same currency (`QĐ-111an`); the original price a vendor quoted is only kept; the other fields are stored as they are; the owner department is not a field of a change. A write is one transaction under the locks of
- * the subscription and its plan (see the standard lock order in `docs/rules/database-business.md`: subscription before plan).
+ * same currency (`QĐ-111an`). The price and billing cycle determine whether the foreign quote is kept or cleared.
+ * Each write holds the subscription and plan locks in the order in `docs/rules/database-business.md`.
  */
 @Injectable()
 export class SubscriptionChangeService {
@@ -73,8 +74,8 @@ export class SubscriptionChangeService {
 
   /**
    * Changes a subscription: a new unit price is entered in dong and recorded with today as its day; the original price a vendor
-   * quoted is kept as given (`null` takes it away); the other fields are stored as they are; the owner department is not a field
-   * of a change. Throws SubscriptionNotFoundError, SubscriptionUpdateEmptyError, SubscriptionStaleError (`expectedUpdatedAt` is not the row's), the shape errors, SubscriptionPriceNotVndError
+   * quoted is kept, replaced or cleared according to the new price and billing cycle (`null` explicitly clears it).
+   * Throws SubscriptionNotFoundError, SubscriptionUpdateEmptyError, SubscriptionStaleError (`expectedUpdatedAt` is not the row's), the shape errors, SubscriptionPriceNotVndError
    * (a unit price that is not in dong), and the money errors. A subscription has no owning department, so a change asks no Cost Center (`QĐ-113g`).
    */
   async update(
@@ -139,10 +140,11 @@ export class SubscriptionChangeService {
       ...next,
     });
 
+    const cycleChanged = next.billingCycle !== current.billingCycle;
     const resolvedPrice = resolveSubscriptionPrices({
       kind: current.kind,
       billingCycle: next.billingCycle,
-      cycleChanged: input.billingCycle !== undefined && input.billingCycle !== current.billingCycle,
+      cycleChanged,
       sentMonthly,
       sentUnit,
       currentMonthlyMinor: current.monthlyUnitPriceMinor,
@@ -158,7 +160,7 @@ export class SubscriptionChangeService {
       ...next,
       ...priced,
       monthlyUnitPriceMinor: resolvedPrice.monthlyUnitPriceMinor,
-      originalPrice: originalPrice === undefined ? current.originalPrice : originalPrice,
+      originalPrice: originalPriceAfterChange(current, originalPrice, next.billingCycle, resolvedPrice, samePrice),
       status: this.statusAfter(plan, current, { ...next, ...priced }),
     };
     await this.guard.judgePool(tx, { plan, current, state, input, organizationId });
@@ -166,7 +168,7 @@ export class SubscriptionChangeService {
     if (sameState(state, stateOf(current))) return current;
 
     const updated = await this.saveState(tx, id, state, movingLines);
-    await this.syncLinesAfterChange(tx, actor, organizationId, current, updated, movingLines);
+    await this.syncLinesAfterChange(tx, actor, organizationId, current, updated, movingLines, input.vendorMinimumSeats);
     await this.auditChange(tx, actor, { current, updated, organizationId });
 
     return updated;
@@ -221,27 +223,25 @@ export class SubscriptionChangeService {
     current: SubscriptionRecord,
     updated: SubscriptionRecord,
     movingLines: readonly { id: string }[],
+    minimumSeatsForExistingLine: number | null | undefined,
   ): Promise<void> {
     if (movingLines.length > 0)
       await this.periodLines.endSeatsOfMovedLines(
         tx,
         movingLines.map((line) => line.id),
       );
-    if (updated.planProvisioningType !== 'K2' || updated.kind !== 'TERM') return;
-    if (current.status === 'DRAFT' && updated.status === 'ACTIVE') {
-      await this.periodLines.activatePeriod(tx, updated, actor.employeeId);
-      return;
-    }
-    if (current.status === 'DRAFT' && updated.status === 'DRAFT') {
-      await this.periodLines.syncDraftUpdate(tx, {
-        organizationId,
-        workspaceId: updated.workspace?.id ?? null,
-        subscriptionId: updated.id,
-        planId: updated.planId,
-        monthlyUnitPriceMinor: updated.monthlyUnitPriceMinor,
-        minimumSeats: updated.vendorMinimumSeats,
-      });
-    }
+    if (updated.planProvisioningType !== 'K2' || updated.kind !== 'TERM' || current.status !== 'DRAFT') return;
+
+    await this.periodLines.syncDraftUpdate(tx, {
+      organizationId,
+      workspaceId: updated.workspace?.id ?? null,
+      subscriptionId: updated.id,
+      planId: updated.planId,
+      monthlyUnitPriceMinor: updated.monthlyUnitPriceMinor,
+      minimumSeats: updated.vendorMinimumSeats,
+      minimumSeatsForExistingLine,
+    });
+    if (updated.status === 'ACTIVE') await this.periodLines.activatePeriod(tx, updated, actor.employeeId);
   }
 
   /**

@@ -272,8 +272,8 @@ describe('SubscriptionLineService (W3-15)', () => {
       const lockPeriod = jest.fn().mockResolvedValue(makePeriod({ id: 'sub-new' }));
       const retrySut = makeSut({ lines: { find, lock: jest.fn().mockResolvedValue(newLine), lockPeriod } });
       await retrySut.service.updateLine(actor, 'line-1', updBody);
-      expect(lockPeriod).toHaveBeenNthCalledWith(1, expect.anything(), 'sub-old', 'SHARE');
-      expect(lockPeriod).toHaveBeenNthCalledWith(2, expect.anything(), 'sub-new', 'SHARE');
+      expect(lockPeriod).toHaveBeenNthCalledWith(1, expect.anything(), 'sub-old', 'NO KEY UPDATE');
+      expect(lockPeriod).toHaveBeenNthCalledWith(2, expect.anything(), 'sub-new', 'NO KEY UPDATE');
       expect(retrySut.update).toHaveBeenCalledTimes(1);
 
       const always = {
