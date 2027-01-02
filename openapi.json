@@ -180158,7 +180158,11 @@
               "kpi3": {
                 "type": "object",
                 "properties": {
-                  "percent": { "type": "number", "minimum": 0, "maximum": 100 },
+                  "percent": {
+                    "type": "number",
+                    "minimum": 0,
+                    "description": "Active-seat ratio in percent rounded to one decimal; 0 when usage data exists with 0 active seats, and may exceed 100 when active seats from the latest weekly scan exceed next-period purchased seats."
+                  },
                   "activeSeats": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                   "purchasedSeats": {
                     "type": "integer",
@@ -180170,7 +180174,7 @@
                 },
                 "required": ["percent", "activeSeats", "purchasedSeats", "assessedOn"],
                 "additionalProperties": false,
-                "description": "Latest weekly active-seat ratio across PER_SEAT plans with usage data (not filtered by year); null when no plan has usage data (never 0).",
+                "description": "Latest weekly active-seat ratio across PER_SEAT plans with usage data (not filtered by year); null when no plan has usage data, 0 when usage data exists with no active seats, and percent may exceed 100.",
                 "nullable": true
               },
               "byApplication": {
@@ -180270,7 +180274,11 @@
                     "kpi3": {
                       "type": "object",
                       "properties": {
-                        "percent": { "type": "number", "minimum": 0, "maximum": 100 },
+                        "percent": {
+                          "type": "number",
+                          "minimum": 0,
+                          "description": "Active-seat ratio in percent rounded to one decimal; 0 when usage data exists with 0 active seats, and may exceed 100 when active seats from the latest weekly scan exceed next-period purchased seats."
+                        },
                         "activeSeats": { "type": "integer", "minimum": 0, "maximum": 9007199254740991 },
                         "purchasedSeats": {
                           "type": "integer",
@@ -180286,7 +180294,7 @@
                       },
                       "required": ["percent", "activeSeats", "purchasedSeats", "assessedOn"],
                       "additionalProperties": false,
-                      "description": "Latest weekly active-seat ratio across PER_SEAT plans with usage data (not filtered by year); null when no plan has usage data (never 0).",
+                      "description": "Latest weekly active-seat ratio across PER_SEAT plans with usage data (not filtered by year); null when no plan has usage data, 0 when usage data exists with no active seats, and percent may exceed 100.",
                       "nullable": true
                     }
                   },

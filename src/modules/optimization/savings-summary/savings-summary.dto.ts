@@ -76,7 +76,10 @@ const realisedSchema = z
 
 const kpi3Schema = z
   .strictObject({
-    percent: z.number().min(0).max(100),
+    percent: z.number().min(0).meta({
+      description:
+        'Active-seat ratio in percent rounded to one decimal; 0 when usage data exists with 0 active seats, and may exceed 100 when active seats from the latest weekly scan exceed next-period purchased seats.',
+    }),
     activeSeats: z.number().int().nonnegative(),
     purchasedSeats: z.number().int().positive(),
     assessedOn: responseBusinessDate,
@@ -84,7 +87,7 @@ const kpi3Schema = z
   .nullable()
   .meta({
     description:
-      'Latest weekly active-seat ratio across PER_SEAT plans with usage data (not filtered by year); null when no plan has usage data (never 0).',
+      'Latest weekly active-seat ratio across PER_SEAT plans with usage data (not filtered by year); null when no plan has usage data, 0 when usage data exists with no active seats, and percent may exceed 100.',
   });
 
 const applicationSavingsSchema = z.strictObject({

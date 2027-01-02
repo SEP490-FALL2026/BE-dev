@@ -78,4 +78,36 @@ describe('savings summary route (e2e, no database, R1)', () => {
     }
     expect(read).not.toHaveBeenCalled();
   });
+
+  it('VD-R1l (HTTP serializer): accepts kpi3.percent above 100 (e.g. 10/6 = 166.7%) at both top-level and byApplication', async () => {
+    const over100 = {
+      ...EMPTY_SUMMARY,
+      kpi3: { percent: 166.7, activeSeats: 10, purchasedSeats: 6, assessedOn: '2026-12-06' },
+      byApplication: [
+        {
+          applicationId: '00000000-0000-4000-8000-0000000000a1',
+          applicationName: 'Figma',
+          potential: EMPTY_SUMMARY.potential,
+          avoided: EMPTY_SUMMARY.avoided,
+          realised: EMPTY_SUMMARY.realised,
+          reclaimedSeats: 0,
+          cancelledPersonalPlans: 0,
+          kpi3: { percent: 166.7, activeSeats: 10, purchasedSeats: 6, assessedOn: '2026-12-06' },
+        },
+      ],
+    };
+    read.mockResolvedValue(over100);
+
+    const res = await request(app.getHttpServer())
+      .get(`${PATH}?year=2026`)
+      .set('Authorization', bearer(principal(['FINANCE'])))
+      .expect(200);
+    expect(res.body).toMatchObject({
+      success: true,
+      data: {
+        kpi3: { percent: 166.7 },
+        byApplication: [{ kpi3: { percent: 166.7 } }],
+      },
+    });
+  });
 });
