@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { employeeRef, requestSchema, requestStateSchema } from '../access-request/access-request.dto';
@@ -25,7 +26,7 @@ export const historyIdParamSchema = z.strictObject({ id: z.uuid() });
 export const departmentHistoryQuerySchema = z
   .strictObject({
     ...requestListQueryShape,
-    employeeId: z.uuid().optional().meta({
+    employeeId: personId().optional().meta({
       description: 'Only the requests this person sent or is one of the people for, within the department.',
     }),
   })
@@ -36,7 +37,7 @@ export const oversightHistoryQuerySchema = z
   .strictObject({
     ...requestListQueryShape,
     departmentId: z.uuid().optional().meta({ description: 'Only the requests sent from this department.' }),
-    employeeId: z.uuid().optional().meta({
+    employeeId: personId().optional().meta({
       description: 'Only the requests this person sent or is one of the people for.',
     }),
     flag: z.string().max(40).refine(isFlagList, 'A comma-separated list of ONE_STEP, RESERVE_USED.').optional().meta({

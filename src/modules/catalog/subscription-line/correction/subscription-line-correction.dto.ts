@@ -1,6 +1,7 @@
 import { evidenceDocumentIdsField } from '../../../../infrastructure/http/dto/evidence-files.dto';
 import { z } from 'zod';
 import { businessDate, responseBusinessDate } from '../../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../../infrastructure/http/dto/zod-dto';
 
@@ -8,7 +9,7 @@ export const seatCorrectionLineParamSchema = z.strictObject({ id: z.uuid() });
 
 const correctionBasisSchema = z.strictObject({
   requestId: z.uuid(),
-  beneficiaryEmployeeId: z.uuid(),
+  beneficiaryEmployeeId: personId(),
 });
 
 export const seatCorrectionBodySchema = z.strictObject({

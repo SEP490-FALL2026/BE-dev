@@ -305,6 +305,18 @@ export const CORE_AUDIT_ACTIONS: readonly AuditActionEntry[] = [
     resourceTypes: ['Organization'],
   },
   {
+    action: 'VENDOR_USAGE.PURGED',
+    label: 'Xóa dữ liệu sử dụng do hãng báo hết hạn lưu trữ',
+    module: 'usage',
+    resourceTypes: ['Organization'],
+  },
+  {
+    action: 'EMPLOYEE_IMPORT_ROWS.PURGED',
+    label: 'Xóa dòng chi tiết tệp nhập nhân viên đã đóng quá hạn lưu trữ',
+    module: 'data-import',
+    resourceTypes: ['Organization'],
+  },
+  {
     action: 'COLLECTOR_DATA.CORRECTED',
     label: 'Xóa dữ liệu collector sai do IT Admin hiệu chỉnh',
     module: 'usage',

@@ -55,6 +55,7 @@ export class PersonalDataService {
           requests: data.requests.length,
           devices: data.devices.length,
           usageDays: data.usageDays.length,
+          vendorUsage: data.vendorUsage.length,
         },
         correlationId: actor.sessionId,
       });

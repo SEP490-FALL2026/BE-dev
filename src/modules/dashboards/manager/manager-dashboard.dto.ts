@@ -19,9 +19,7 @@ const managerDashboardSchema = z.strictObject({
     ghostSeats: section(
       'The recommendations about the seats of the department that wait for the head to decide, or were returned to them.',
     ),
-    spending: section(
-      'The actual cost and the commitments held of the department; the figures are not delivered yet and are never shown as zero.',
-    ),
+    spending: section('The spending and commitments of the department, read at its source (budgetMine).'),
     spendQueue: section('The requests ready to be submitted for spending approval, with those returned and why.'),
     budgetProposals: section('The budget proposals of the department.'),
     approvedBudgetLines: section('The approved budget of the department: one figure for the year, read at its source.'),

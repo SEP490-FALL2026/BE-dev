@@ -1,9 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
+import { addDays, type BusinessDate } from '../../../core/business-date';
 import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types';
 import { UsageEvidenceApi } from '../../usage/public/usage-evidence.api';
+import type { EvidenceMatchMethod } from '../../usage/public/usage-evidence.types';
+import { usageCutoff } from '../../usage/public/usage-retention.policy';
 import { GhostSeatSeatStateRepo } from '../ghost-seat/ghost-seat-seat-state.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
 import { GhostSeatService } from '../ghost-seat/ghost-seat.service';
@@ -19,6 +21,7 @@ import {
   daysAfter,
   lowerThresholdOf,
   personEvidenceOf,
+  weakerOf,
   type PersonEvidence,
   type UsageAssessment,
 } from './usage-assessment.policy';
@@ -63,6 +66,7 @@ interface SeatCase {
   gate: GateSkip | null;
   usableOn: string | null;
   leaves: readonly LeaveSpan[];
+  mappedMethod: EvidenceMatchMethod | null;
 }
 
 /** What the days of a seat that passed every gate came to. */
@@ -115,6 +119,8 @@ export class UsageRulesSeatService {
         { applicationId: app.applicationId, employeeIds: [seat.employeeId], asOf: run.today },
         tx,
       );
+      const mappedMethod =
+        (await this.usage.activeMappingMethods(app.applicationId, [seat.employeeId], tx)).get(seat.employeeId) ?? null;
       const sources = sourcesForWorkspace(evidence.sources, seat, evidence.servingWorkspaceIds, run.today);
       const freshApp: UsageApplicationContext = {
         ...app,
@@ -122,7 +128,7 @@ export class UsageRulesSeatService {
         verdict: verdictOfSources(sources),
       };
 
-      return this.judge({ tx, run, app: freshApp, seat, gate, usableOn, leaves });
+      return this.judge({ tx, run, app: freshApp, seat, gate, usableOn, leaves, mappedMethod });
     });
     if (outcome.skip) {
       run.tally.skip({
@@ -137,9 +143,13 @@ export class UsageRulesSeatService {
   private async judge(c: SeatCase): Promise<SeatOutcome> {
     const early = await this.leftOutEarly(c);
     if (early) return early;
-    const person = c.usableOn
+    const rawPerson = c.usableOn
       ? chainEvidenceOf(c.app.evidence.sources, c.seat.employeeId, c.usableOn)
       : personEvidenceOf(c.app.evidence.sources, c.seat.employeeId);
+    const person: PersonEvidence = {
+      ...rawPerson,
+      weakestMethod: weakerOf(rawPerson.weakestMethod, c.mappedMethod),
+    };
     const days = c.usableOn ? person.activeDates : [];
     const existing = await this.settleExisting(c, days);
     if (c.gate) return this.record(c, c.gate, c.gate.status, null);
@@ -246,18 +256,24 @@ export class UsageRulesSeatService {
   ): Finding | { skip: GateSkip } {
     const usableOn = c.usableOn!;
     if (verdict.kind !== 'USABLE') throw new Error('the verdict of the sources was not usable');
+    const cutoff = usageCutoff(c.run.today);
     const leaveSpans = c.leaves.map((leave) => ({ from: leave.startedOn, until: leave.endedOn }));
+    const activeWindows = verdict.sources.flatMap((source) => source.windows.filter((window) => window.to >= cutoff));
     const ranges = coveredRanges({
-      windows: verdict.sources.flatMap((source) => source.windows),
+      windows: activeWindows,
       usableOn,
       today: c.run.today,
       leaves: leaveSpans,
     });
     const coverage = coverageGateOf(daysAfter(ranges, null), c.app.thresholds.review);
     if (coverage) return { skip: coverage };
+    const heldSinceBeforeCutoff = c.app.evidence.sources.some((source) =>
+      source.windows.some((window) => window.coveredBeforeCutoffTo != null && window.coveredBeforeCutoffTo >= usableOn),
+    );
     const assessment = assessUsage({
       activeDates: days,
       appeared: person.appeared,
+      heldSinceBeforeCutoff,
       ranges,
       thresholds: c.app.thresholds,
     });
@@ -265,7 +281,7 @@ export class UsageRulesSeatService {
     const group = assessment.status === 'NEVER_ACTIVE' ? 'G3' : 'G4';
     const considered = daysAfter(
       coveredRanges({
-        windows: [{ from: consideredFrom(usableOn, verdict.sources), to: c.run.today }],
+        windows: [{ from: consideredFrom(usableOn, [{ windows: activeWindows }]), to: c.run.today }],
         usableOn,
         today: c.run.today,
         leaves: leaveSpans,
@@ -277,7 +293,10 @@ export class UsageRulesSeatService {
         person,
         usedSources: verdict.sources,
         unmatchedLastActivity: c.app.evidence.unmatchedIdentities.map((identity) => identity.lastActivityDate),
-        lastActiveDate: assessment.lastActiveDate,
+        lastActiveDate:
+          heldSinceBeforeCutoff && (assessment.lastActiveDate === null || assessment.lastActiveDate < cutoff)
+            ? addDays(cutoff, -1)
+            : assessment.lastActiveDate,
         coverageDays: assessment.coverageDays,
         daysConsidered: considered,
         daysOverLowerThreshold:

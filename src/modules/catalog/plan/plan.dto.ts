@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { businessDate } from '../../../infrastructure/http/dto/business-date.dto';
@@ -74,9 +75,9 @@ export const updatePlanBodySchema = z.strictObject({
 });
 
 export const workspaceProfileBodySchema = z.strictObject({
-  primaryOwnerEmployeeId: z.uuid(),
+  primaryOwnerEmployeeId: personId(),
   members: z
-    .array(z.strictObject({ employeeId: z.uuid(), role: workspaceRole }))
+    .array(z.strictObject({ employeeId: personId(), role: workspaceRole }))
     .min(1)
     .max(20),
   ownerLimit: z.number().int().min(1).max(1000).nullable().optional(),
@@ -86,7 +87,7 @@ export const workspaceProfileBodySchema = z.strictObject({
     .strictObject({
       identity: text,
       occupiesSeat: z.boolean(),
-      holderEmployeeId: z.uuid(),
+      holderEmployeeId: personId(),
       lastReviewedOn: businessDate,
     })
     .nullable()

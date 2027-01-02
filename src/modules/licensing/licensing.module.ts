@@ -83,6 +83,8 @@ import { LicenseKeysController } from './license-key/license-keys.controller';
 import { MySoftwareController } from './my-software/my-software.controller';
 import { MySoftwareRepo } from './my-software/my-software.repo';
 import { MySoftwareService } from './my-software/my-software.service';
+import { VendorSuspensionRepo } from './vendor-suspension/vendor-suspension.repo';
+import { VendorSuspensionService } from './vendor-suspension/vendor-suspension.service';
 import {
   GrantRequestGateHook,
   RenewalFinancialContributions,
@@ -274,6 +276,8 @@ import { LicenseKeyTemplateListener } from './license-key/license-key-template.l
     RenewalHoldHook,
     MachineAccountService,
     AssignmentListService,
+    VendorSuspensionRepo,
+    VendorSuspensionService,
     RoleRightEvidenceReadListener,
     RoleRightGrantService,
     RoleRightQueryService,

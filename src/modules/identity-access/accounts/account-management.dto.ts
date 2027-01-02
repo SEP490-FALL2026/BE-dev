@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -12,7 +13,7 @@ export const appRoleSchema = z.enum(['SUPER_ADMIN', 'IT_ADMIN', 'FINANCE', 'EMPL
 export const requestedRoleSchema = appRoleSchema;
 
 export const createAppUserBodySchema = z.strictObject({
-  employeeId: z.uuid(),
+  employeeId: personId(),
   role: requestedRoleSchema.default('EMPLOYEE'),
 });
 
@@ -23,7 +24,7 @@ export const accountStatusChangeBodySchema = z.strictObject({
   reason: z.string().trim().min(1).max(1000).meta({ example: '<reason-or-authority-reference>' }),
 });
 
-export const appUserIdParamSchema = z.strictObject({ id: z.uuid() });
+export const appUserIdParamSchema = z.strictObject({ id: personId() });
 
 export const listAppUsersQuerySchema = z
   .strictObject({

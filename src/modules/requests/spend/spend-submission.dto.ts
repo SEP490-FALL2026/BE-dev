@@ -1,5 +1,6 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { checklistBodySchema } from '../../policies/public/policy-checklist.types';
 import { REPLY_NOTE_MAX_LENGTH, requestStateSchema } from '../access-request/access-request.dto';
@@ -69,7 +70,7 @@ export const supplementBodySchema = z
   .strictObject({
     /** People of a request for a group the head leaves out; the price is made again for those who remain. */
     dropEmployeeIds: z
-      .array(z.uuid())
+      .array(personId())
       .min(1)
       .max(100)
       .refine((ids) => new Set(ids).size === ids.length, { message: 'A person is named once.' })

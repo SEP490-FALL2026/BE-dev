@@ -42760,7 +42760,7 @@
             }
           },
           "422": {
-            "description": "The request is invalid (VALIDATION_ERROR) or refused: PROVISIONING.PERSONAL_ACCOUNT, ACCOUNT_IDENTIFIER_REQUIRED (a service account without the identifier the IT Admin enters), RESPONSIBLE_INVALID (the person named is not active in the owning department, or the request is not for a service account), REQUEST_PARTY.INELIGIBLE (the person named is the spending approver, who answers for no account of a request), WORKSPACE_CHOICE_REQUIRED (choose a subscription when a K2 plan serves multiple workspaces; details.workspaces lists the choices), SUBSCRIPTION_NOT_ALLOWED (a K5 plan names none), SUBSCRIPTION_PLAN_MISMATCH, SUBSCRIPTION_NOT_GRANTABLE (the subscription named is of the plan but no seat can be taken from it today: its period ended, a next period that runs took it over, or it was recorded as cancelled), SUBSCRIPTION_NEXT_PERIOD_SEATS (a next period a department owns, recorded ahead of its start, continues the subscription and buys no seat for this one, which goes on into it: raise the seats of that period first; nothing was written. A next period of the shared pool buys that seat itself and the IT Admin who answers for it is told), SUBSCRIPTION_QUANTITY_UNKNOWN, PURCHASE_NOT_APPLICABLE (a `purchase` for a plan that is not K2 or K4), PURCHASE_REASON_REQUIRED (the pool is empty but a seat is still being taken back: say why buying cannot wait), SEAT_TARGET.SUBSCRIPTION_DRAFT (details.missing lists what the subscription lacks), LICENSE_ASSIGNMENT.OVERLAP (when a live revocation task on the replaced right cannot be withdrawn automatically — for example it is in progress, failed, completed, or holds a non-transfer reason — details carries conflictingAssignmentId, revocationTaskId and revocationStatus), or IDENTIFIER_IN_USE. The IT Admin gives no end day: a body with `expectedEndDate` is a VALIDATION_ERROR, and the seat ends on the day of the request or, when it names none, when its term ends.",
+            "description": "The request is invalid (VALIDATION_ERROR) or refused: PROVISIONING.PERSONAL_ACCOUNT, ACCOUNT_OF_OTHER_EMPLOYEE (for a K1 personal grant, the company email belongs to another employee, including one who has left), ACCOUNT_IDENTIFIER_REQUIRED (a service account without the identifier the IT Admin enters), RESPONSIBLE_INVALID (the person named is not active in the owning department, or the request is not for a service account), REQUEST_PARTY.INELIGIBLE (the person named is the spending approver, who answers for no account of a request), WORKSPACE_CHOICE_REQUIRED (choose a subscription when a K2 plan serves multiple workspaces; details.workspaces lists the choices), SUBSCRIPTION_NOT_ALLOWED (a K5 plan names none), SUBSCRIPTION_PLAN_MISMATCH, SUBSCRIPTION_NOT_GRANTABLE (the subscription named is of the plan but no seat can be taken from it today: its period ended, a next period that runs took it over, or it was recorded as cancelled), SUBSCRIPTION_NEXT_PERIOD_SEATS (a next period a department owns, recorded ahead of its start, continues the subscription and buys no seat for this one, which goes on into it: raise the seats of that period first; nothing was written. A next period of the shared pool buys that seat itself and the IT Admin who answers for it is told), SUBSCRIPTION_QUANTITY_UNKNOWN, PURCHASE_NOT_APPLICABLE (a `purchase` for a plan that is not K2 or K4), PURCHASE_REASON_REQUIRED (the pool is empty but a seat is still being taken back: say why buying cannot wait), SEAT_TARGET.SUBSCRIPTION_DRAFT (details.missing lists what the subscription lacks), LICENSE_ASSIGNMENT.OVERLAP (when a live revocation task on the replaced right cannot be withdrawn automatically — for example it is in progress, failed, completed, or holds a non-transfer reason — details carries conflictingAssignmentId, revocationTaskId and revocationStatus), or IDENTIFIER_IN_USE. The IT Admin gives no end day: a body with `expectedEndDate` is a VALIDATION_ERROR, and the seat ends on the day of the request or, when it names none, when its term ends.",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -42988,6 +42988,18 @@
                       "error": {
                         "code": "PROVISIONING.PURCHASE_REASON_REQUIRED",
                         "message": "The pool has only seats that are being taken back: a reason for buying is required.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE": {
+                    "summary": "The company account <account-email> belongs to another employee.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE",
+                        "message": "The company account <account-email> belongs to another employee.",
+                        "details": { "email": "<account-email>" },
                         "requestId": "req_example"
                       }
                     }
@@ -48946,18 +48958,18 @@
             }
           },
           "404": {
-            "description": "The purchase does not exist (SUBSCRIPTION.NOT_FOUND).",
+            "description": "The license lot does not exist (LICENSE_LOT.NOT_FOUND).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
                 "examples": {
-                  "SUBSCRIPTION.NOT_FOUND": {
-                    "summary": "The subscription does not exist.",
+                  "LICENSE_LOT.NOT_FOUND": {
+                    "summary": "The license lot does not exist.",
                     "value": {
                       "success": false,
                       "error": {
-                        "code": "SUBSCRIPTION.NOT_FOUND",
-                        "message": "The subscription does not exist.",
+                        "code": "LICENSE_LOT.NOT_FOUND",
+                        "message": "The license lot does not exist.",
                         "requestId": "req_example"
                       }
                     }
@@ -86290,7 +86302,7 @@
             }
           },
           "409": {
-            "description": "The import is no longer a preview (IMPORT.CANCELLED, IMPORT.NOT_PREVIEW).",
+            "description": "The import is no longer a preview or its rows have been purged (IMPORT.CANCELLED, IMPORT.EXPIRED, IMPORT.NOT_PREVIEW).",
             "content": {
               "application/json": {
                 "schema": { "$ref": "#/components/schemas/ErrorEnvelopeDto" },
@@ -86302,6 +86314,17 @@
                       "error": {
                         "code": "IMPORT.CANCELLED",
                         "message": "The import cannot be used: CANCELLED.",
+                        "requestId": "req_example"
+                      }
+                    }
+                  },
+                  "IMPORT.EXPIRED": {
+                    "summary": "The import cannot be used: EXPIRED.",
+                    "value": {
+                      "success": false,
+                      "error": {
+                        "code": "IMPORT.EXPIRED",
+                        "message": "The import cannot be used: EXPIRED.",
                         "requestId": "req_example"
                       }
                     }
@@ -131450,7 +131473,7 @@
         "parameters": [],
         "responses": {
           "200": {
-            "description": "The sections of the overview of the head for the department they head on the business day (asOf), and no other department. The seats the department is granted or manages and the ghost-seat recommendations that wait for the head are counted; the need decisions waiting are counted as needDecisionList counts them; the queue ready for spending submission, the budget proposals and the approved budget name the operation that lists them; the actual cost and commitments say they are not available yet and are never shown as zero. No remaining budget, budget check result, company total or usage measure is answered.",
+            "description": "The sections of the overview of the head for the department they head on the business day (asOf), and no other department. The seats the department is granted or manages and the ghost-seat recommendations that wait for the head are counted; the need decisions waiting are counted as needDecisionList counts them; the spending section, the queue ready for spending submission, the budget proposals and the approved budget name the operation that lists them. No remaining budget, budget check result, company total or usage measure is answered.",
             "content": {
               "application/json": {
                 "schema": {
@@ -132035,11 +132058,12 @@
     },
     "/api/v1/me/personal-data": {
       "get": {
+        "description": "Exports the eight allow-listed sections of the signed-in employee: profile, departments, rights, deviceRights, requests, devices, and both usage sources — desktop collector AI usage (usageDays) and vendor-reported usage within the 6-month retention window (vendorUsage). In vendorUsage, an empty activeDates array means the confirmed vendor report recorded no active dates for the person, not a conclusion of non-use.",
         "operationId": "personalDataExport",
         "parameters": [],
         "responses": {
           "200": {
-            "description": "The caller personal data exported as a downloadable JSON file.",
+            "description": "The caller personal data exported as a downloadable JSON file containing both collector usage (usageDays) and 6-month vendor-reported usage (vendorUsage; empty activeDates means no dates recorded by the vendor, not a non-use verdict).",
             "content": { "application/json": { "schema": { "type": "string", "format": "binary" } } }
           },
           "401": {
@@ -143899,6 +143923,10 @@
                       "additionalProperties": false,
                       "description": "The revocation task that is open for this seat (the task of the provisioning routes), or null when nobody is taking it back: only then is there something to press \"Revoke\" on. Read status as well as claimableNow before offering it: QUEUED and IN_PROGRESS can be taken and completed, FAILED waits for a decision of the IT Admin (try again, hand off or close as failed) and can be neither taken nor completed (409), RETRY_SCHEDULED is tried again by the connector by itself. A key (K4) is revoked through its holder: the row of the person who holds it.",
                       "nullable": true
+                    },
+                    "suspendedByVendor": {
+                      "type": "boolean",
+                      "description": "True when the assignment is held on an active non-auto-renewing TERM subscription past its renewal/end date with no successor period and no recorded renewal outcome."
                     }
                   },
                   "required": [
@@ -143927,7 +143955,8 @@
                     "employee",
                     "plan",
                     "costCenter",
-                    "revocation"
+                    "revocation",
+                    "suspendedByVendor"
                   ],
                   "additionalProperties": false
                 }
@@ -144368,7 +144397,11 @@
                     "effectiveFrom": { "type": "string" },
                     "effectiveFromLabel": { "type": "string", "nullable": true },
                     "terminating": { "type": "boolean" },
-                    "terminatingUntil": { "type": "string", "nullable": true }
+                    "terminatingUntil": { "type": "string", "nullable": true },
+                    "suspendedByVendor": {
+                      "type": "boolean",
+                      "description": "True when the seat is held on an active non-auto-renewing TERM subscription past its renewal/end date with no successor period and no recorded renewal outcome."
+                    }
                   },
                   "required": [
                     "assignmentId",
@@ -144382,7 +144415,8 @@
                     "effectiveFrom",
                     "effectiveFromLabel",
                     "terminating",
-                    "terminatingUntil"
+                    "terminatingUntil",
+                    "suspendedByVendor"
                   ],
                   "additionalProperties": false
                 }
@@ -147796,7 +147830,11 @@
                       "description": "A calendar date as YYYY-MM-DD.",
                       "nullable": true
                     },
-                    "successorAssignmentId": { "type": "string", "format": "uuid", "nullable": true }
+                    "successorAssignmentId": { "type": "string", "format": "uuid", "nullable": true },
+                    "suspendedByVendor": {
+                      "type": "boolean",
+                      "description": "True when the right is held on an active non-auto-renewing TERM subscription past its renewal/end date with no successor period and no recorded renewal outcome."
+                    }
                   },
                   "required": [
                     "assignmentId",
@@ -147810,7 +147848,8 @@
                     "expectedEndDate",
                     "expiringSoon",
                     "validUntil",
-                    "successorAssignmentId"
+                    "successorAssignmentId",
+                    "suspendedByVendor"
                   ],
                   "additionalProperties": false
                 }
@@ -149392,12 +149431,22 @@
                         "PROPOSAL_LINE_CUT",
                         "PROPOSAL_LINE_CHANGED",
                         "FINANCE_ADDED_LINE",
-                        "POOL_RESERVE_CHANGED"
-                      ]
+                        "POOL_RESERVE_CHANGED",
+                        "LINE_NAME_CHANGED"
+                      ],
+                      "description": "LINE_NAME_CHANGED carries software · plan text in expected/actual; every other warning code carries minor currency amounts."
                     },
                     "lineCode": { "type": "string", "nullable": true },
-                    "expected": { "type": "string", "nullable": true },
-                    "actual": { "type": "string", "nullable": true },
+                    "expected": {
+                      "description": "Original system value: software · plan text for LINE_NAME_CHANGED, minor currency amount for all other warning codes.",
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "actual": {
+                      "description": "Submitted workbook value: software · plan text for LINE_NAME_CHANGED, minor currency amount for all other warning codes.",
+                      "type": "string",
+                      "nullable": true
+                    },
                     "reason": { "type": "string", "maxLength": 500, "nullable": true }
                   },
                   "required": ["code", "lineCode", "expected", "actual", "reason"],
@@ -150545,12 +150594,22 @@
                                 "PROPOSAL_LINE_CUT",
                                 "PROPOSAL_LINE_CHANGED",
                                 "FINANCE_ADDED_LINE",
-                                "POOL_RESERVE_CHANGED"
-                              ]
+                                "POOL_RESERVE_CHANGED",
+                                "LINE_NAME_CHANGED"
+                              ],
+                              "description": "LINE_NAME_CHANGED carries software · plan text in expected/actual; every other warning code carries minor currency amounts."
                             },
                             "lineCode": { "type": "string", "nullable": true },
-                            "expected": { "type": "string", "nullable": true },
-                            "actual": { "type": "string", "nullable": true },
+                            "expected": {
+                              "description": "Original system value: software · plan text for LINE_NAME_CHANGED, minor currency amount for all other warning codes.",
+                              "type": "string",
+                              "nullable": true
+                            },
+                            "actual": {
+                              "description": "Submitted workbook value: software · plan text for LINE_NAME_CHANGED, minor currency amount for all other warning codes.",
+                              "type": "string",
+                              "nullable": true
+                            },
                             "reason": { "type": "string", "maxLength": 500, "nullable": true }
                           },
                           "required": ["code", "lineCode", "expected", "actual", "reason"],
@@ -180314,7 +180373,7 @@
                     },
                     "required": ["state", "count", "sourceOperationId", "reason"],
                     "additionalProperties": false,
-                    "description": "The actual cost and the commitments held of the department; the figures are not delivered yet and are never shown as zero."
+                    "description": "The spending and commitments of the department, read at its source (budgetMine)."
                   },
                   "spendQueue": {
                     "type": "object",

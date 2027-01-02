@@ -4,7 +4,7 @@ import { TransactionRunner } from '../../../infrastructure/database/transaction-
 import { AuditApi } from '../../audit/public/audit.api';
 import { DevicesApi } from '../../devices/public/devices.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { collectorCutoff, leaverCutoff } from './collector-retention.policy';
+import { leaverCutoff, usageCutoff } from '../public/usage-retention.policy';
 import {
   COLLECTOR_RETENTION_BATCH,
   CollectorRetentionRepo,
@@ -35,7 +35,7 @@ export class CollectorRetentionService {
     const organization = await this.organizationReads.getOrganization();
     if (!organization) return total;
     const today = businessDateAt(now, organization.timeZone);
-    await this.purgeOlderThanCutoff(total, organization, collectorCutoff(today));
+    await this.purgeOlderThanCutoff(total, organization, usageCutoff(today));
     await this.purgeLeavers(total, organization.id, leaverCutoff(today));
 
     return total;

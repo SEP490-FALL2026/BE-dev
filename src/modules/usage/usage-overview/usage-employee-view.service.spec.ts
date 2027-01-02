@@ -45,9 +45,12 @@ describe('UsageEmployeeViewService detail NO_DATA branch (M28)', () => {
           employeeCode: 'NV-ENG1',
           departmentId: 'dept-1',
         }),
+        isPurgedLeaver: jest.fn().mockResolvedValue(false),
       } as unknown as UsageOverviewScopeService,
       {} as UsageOverviewPeopleService,
-      { businessToday: jest.fn().mockResolvedValue('2026-12-04') } as unknown as OrganizationReadApi,
+      {
+        businessToday: jest.fn().mockResolvedValue('2026-12-04'),
+      } as unknown as OrganizationReadApi,
       {
         getCollectorApplications: jest.fn().mockResolvedValue([{ id: 'app-1', name: 'ChatGPT', logoUrl: null }]),
       } as unknown as CatalogApi,

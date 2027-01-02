@@ -81,8 +81,8 @@ export class LicenseKeysController {
     IT_ONLY,
     {
       status: HttpStatus.NOT_FOUND,
-      description: 'The purchase does not exist (SUBSCRIPTION.NOT_FOUND).',
-      examples: [LICENSE_KEY_ERROR_EXAMPLES.SUBSCRIPTION_NOT_FOUND],
+      description: 'The license lot does not exist (LICENSE_LOT.NOT_FOUND).',
+      examples: [LICENSE_KEY_ERROR_EXAMPLES.LOT_NOT_FOUND],
     },
     {
       status: HttpStatus.CONFLICT,

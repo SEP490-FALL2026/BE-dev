@@ -55,4 +55,43 @@ describe('UsageEvidenceService.evidenceFor (M72)', () => {
     expect(events.otherAccountDates).toEqual([]);
     expect(events.lastAuthOnlyDate).toBe('2026-12-03');
   });
+
+  it('VD-N1t: keeps vendor.employees empty when vendorDays is empty and exposes activeMappingMethods separately', async () => {
+    const repo = {
+      vendorSources: jest.fn().mockResolvedValue([
+        {
+          id: 'src-1',
+          name: 'Events',
+          rowMeaning: 'EVENT_LOG' as const,
+          coverageFrom: '2026-03-15',
+          coverageTo: '2026-09-14',
+          windows: [{ from: '2026-03-15', to: '2026-09-14', workspaceId: null }],
+          strictness: 'STRICT' as const,
+          activityDefinition: 'Uses app',
+          direction: 'POSITIVE_AND_NEGATIVE' as const,
+          capMemberList: true,
+          capLastActivity: true,
+          capEventDetail: true,
+        },
+      ]),
+      vendorDays: jest.fn().mockResolvedValue([]),
+      mappingChanges: jest.fn().mockResolvedValue(new Map()),
+      activeMappingMethods: jest.fn().mockResolvedValue(new Map([['emp-1', 'ALIAS_RULE']])),
+      unmatched: jest.fn().mockResolvedValue([]),
+      collectorCoverage: jest.fn().mockResolvedValue(null),
+    };
+    const service = new UsageEvidenceService(
+      repo as unknown as UsageEvidenceRepo,
+      { registrationHolders: jest.fn().mockResolvedValue([]) } as unknown as DevicesApi,
+      {
+        factsOf: jest.fn().mockResolvedValue(new Map()),
+        emailsOf: jest.fn().mockResolvedValue(new Map()),
+      } as unknown as AccountOwnershipService,
+      { ofApplication: jest.fn().mockResolvedValue([]) } as unknown as ServingWorkspaceService,
+    );
+
+    const evidence = await service.evidenceFor({ applicationId: 'app-1', employeeIds: ['emp-1'], asOf: '2026-09-15' });
+    expect(evidence.sources[0].employees).toEqual([]);
+    await expect(service.activeMappingMethods('app-1', ['emp-1'])).resolves.toEqual(new Map([['emp-1', 'ALIAS_RULE']]));
+  });
 });

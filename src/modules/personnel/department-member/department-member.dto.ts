@@ -1,10 +1,11 @@
 import { z } from 'zod';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { REVOCATION_SOURCES } from '../../licensing/public/licensing.types';
 
-const departmentMemberParamSchema = z.strictObject({ id: z.uuid(), employeeId: z.uuid() });
+const departmentMemberParamSchema = z.strictObject({ id: z.uuid(), employeeId: personId() });
 
 /** The two subresources are pages of 100 at most: the number of rights or requests of one person has no business maximum. */
 const pageQuerySchema = z.strictObject({

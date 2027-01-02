@@ -9,9 +9,26 @@ import {
   vendorAdminRoleLabel,
 } from '../departure-deadline/departure-impact.policy';
 import { heldOnOrBefore } from './transfer-effect.policy';
+import { grantStatusOfSeats } from './transfer-old-rights.service';
 import { rightsToTakeBack } from './transfer-sweep.policy';
 import { grantSummaryOf, previewMoneyBackOf } from '../transfer-money/transfer-money.policy';
 import type { TransferImpact, TransferImpactInput } from './transfer-impact.types';
+
+const toOpenRequestImpact = <
+  T extends { requestId: string; type: unknown; state: unknown; line: boolean; grantStage: unknown },
+>({
+  requestId,
+  type,
+  state,
+  line,
+  grantStage,
+}: T): Pick<T, 'requestId' | 'type' | 'state' | 'line' | 'grantStage'> => ({
+  requestId,
+  type,
+  state,
+  line,
+  grantStage,
+});
 
 /**
  * What a transfer does to a person, read and never written (`P23`, `MIN-7`, `QĐ-110n`, `QĐ-110o`, `QĐ-110p`): the personal rights the
@@ -41,10 +58,12 @@ export class TransferImpactService {
     const cancelledAssignmentIds = new Set(gone.cancelledAssignmentIds);
     const remainingSeats = seats.filter((seat) => !cancelledAssignmentIds.has(seat.assignmentId));
     const picture = heldOnOrBefore(remainingSeats, input.effectiveOn);
-    const toTakeBack = rightsToTakeBack(remainingSeats, {
-      effectiveOn: input.effectiveOn,
-      pictureIds: picture.map((seat) => seat.assignmentId),
-    });
+    const grantStatusOf = await grantStatusOfSeats(tx, this.licensing, remainingSeats);
+    const toTakeBack = rightsToTakeBack(
+      remainingSeats,
+      { effectiveOn: input.effectiveOn, pictureIds: picture.map((seat) => seat.assignmentId) },
+      grantStatusOf,
+    );
     // Step (1) cancelled requests first, then step (2) unused right months on remaining commitments after subtracting (1).
     const alreadyReleasedByRequest = new Map<string, bigint>();
     for (const item of gone.heldToRelease) {
@@ -65,15 +84,8 @@ export class TransferImpactService {
     const answersFor = (await this.responsibilities.countResponsibilitiesOf([input.employeeId], tx)).get(
       input.employeeId,
     );
-    const ofItem = ({ requestId, type, state, line, grantStage }: (typeof gone.wouldCancel)[number]) => ({
-      requestId,
-      type,
-      state,
-      line,
-      grantStage,
-    });
-    const openRequestsToCancel = gone.wouldCancel.map(ofItem);
-    const provisioningInFlight = gone.needsItCheck.map(ofItem);
+    const openRequestsToCancel = gone.wouldCancel.map(toOpenRequestImpact);
+    const provisioningInFlight = gone.needsItCheck.map(toOpenRequestImpact);
 
     return {
       rightsToRevoke: toTakeBack.map(rightToRevokeOf),

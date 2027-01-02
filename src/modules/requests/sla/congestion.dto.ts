@@ -1,5 +1,6 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { SLA_STEP_KINDS } from './step-sla.policy';
 
@@ -9,12 +10,12 @@ const pageQuery = {
 };
 
 export const congestionListQuerySchema = z.strictObject(pageQuery);
-export const congestionStepsQuerySchema = z.strictObject({ holderEmployeeId: z.uuid().optional(), ...pageQuery });
+export const congestionStepsQuerySchema = z.strictObject({ holderEmployeeId: personId().optional(), ...pageQuery });
 export const congestionIncidentListQuerySchema = z.strictObject(pageQuery);
 
 /** The incident the Super Admin records: who it is about (null for the steps nobody holds) and what happened. */
 export const congestionIncidentBodySchema = z.strictObject({
-  holderEmployeeId: z.uuid().nullable(),
+  holderEmployeeId: personId().nullable(),
   description: z.string().trim().min(1).max(1000),
 });
 

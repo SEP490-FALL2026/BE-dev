@@ -1,142 +1,299 @@
 import { FlowWorld } from '../support/flows/flow-world';
+import { k1Checklist } from '../support/k1-checklist';
+
+interface MoneyEntry {
+  currency: string;
+  amountMinor: string;
+}
+
+interface TransferMoneyBack {
+  cancelledRequests: MoneyEntry[];
+  unusedRightMonths: MoneyEntry[];
+  total: MoneyEntry[];
+}
+
+interface TransferPreviewWire {
+  rightsToRevoke: { assignmentId: string; provisioningType: string; revocable: boolean }[];
+  openRequestsToCancel: { requestId: string; line: boolean; state: string }[];
+  moneyBack: TransferMoneyBack;
+}
+
+interface TransferDetailWire {
+  id: string;
+  status: string;
+  phase: string;
+  moneyBack: TransferMoneyBack | null;
+  closure: { closedBySystem: boolean; closedByAppUserId: string | null } | null;
+  oldRights: { assignmentId: string; stillHeld: boolean; taskId: string | null }[];
+}
+
+const vndMinor = (entries: readonly MoneyEntry[]): bigint =>
+  BigInt(entries.find((entry) => entry.currency === 'VND')?.amountMinor ?? '0');
 
 /**
- * MF-3, the decisions of the head after a transfer (test-plan F3-05, the part Wave 1 settled): the person comes to Sales, the head of
- * Sales decides for each tool they hold — still needed or no longer needed, and always why — and nobody else does. The decision that
- * was retired (a new tool, its note, a term) is refused as a malformed body. Real sign-in, the seeded dataset, the clock moved to the day
- * the transfer takes effect, nothing mocked.
- *
- * Written against the dataset v4: the person who comes to Sales was NV-CTR1, a contractor of Engineering with one right, and the head who decides was
- * NV-SALH. `shared-demo-v5` has neither (no contractor, no department `SAL`; its one transfer is NV-DES4 from Design to Finance, tomorrow), so the
- * names below are v4's until the MF-2/MF-3 round rewrites the file on v5.
- *
- * Skipped until the MF-2/MF-3 round rewrites them: they pass on `dev` of 11/11/2026 (with the data above) but assert the review of the new head,
- * which MF3-A of `docs/reviews/packages/mf2-mf3-2026-11-10/SPEC.md` removes (`transferReview*` → 410).
+ * MF-3 điều chuyển trên bộ dữ liệu `shared-demo-v5` (SPEC N4, VD-N4a & VD-N4b):
+ * - Trưởng phòng mới không phải quyết gì (`transferReview*` đã bỏ).
+ * - Tới ngày hiệu lực, hệ thống tự hủy Request mở của phòng cũ, trả tiền về ngân sách phòng cũ khớp bản xem trước,
+ *   và mở thu hồi mọi quyền trả phí của phòng cũ.
+ * - Khi IT hoàn tất mọi tác vụ thu hồi, hồ sơ điều chuyển tự đóng và người chuyển gửi Request mới được ở phòng mới (tiền giữ ở CC phòng mới).
  */
-describe('MF-3 điều chuyển: quyết định công cụ của trưởng phòng mới @MF3 @D1', () => {
+describe('MF-3 điều chuyển: thu hồi tự động, hoàn ngân sách và Request ở phòng mới @MF3 @D1', () => {
   let world: FlowWorld;
-  let reviewId: string;
-  let assignmentId: string;
-  /** The revocation tasks the dataset already holds: the scenarios count the ones they open on top. */
-  let revokesBefore: number;
+  let moverId: string;
+  let transferId: string;
+  let preview: TransferPreviewWire;
+  let releaseIdsBefore: string[];
 
   const call = () => world.calls;
   const groundsNote = 'Quyết định điều chuyển QĐ-ĐC-2026-05 của Phòng Nhân sự';
-  const decide = (code: string, body: Record<string, unknown>) =>
-    call().post(code, `/transfer-reviews/${reviewId}/decisions`, { assignmentId, ...body });
-  const decided = () => world.facts.count('transfer_review_items', "decision <> 'PENDING'");
 
   beforeAll(async () => {
     world = await FlowWorld.open();
-    await world.actors.ensure('NV-SA');
-    revokesBefore = await world.facts.count('provisioning_tasks', "kind = 'REVOKE'");
-    const contractor = await world.facts.employeeId('NV-CTR1');
-    const sales = (await world.facts.one<{ id: string }>(`SELECT id FROM departments WHERE code = 'SAL'`)).id;
+    await world.actors.ensure('NV-SA', 'NV-ENG2', 'NV-ITA1', 'NV-ITA2', 'NV-DESH', 'NV-CEO');
+    moverId = await world.facts.employeeId('NV-ENG2');
+    const des = (await world.facts.one<{ id: string }>(`SELECT id FROM departments WHERE code = 'DES'`)).id;
 
-    // Base data is written on D0 (the clock rule); the person is placed on D0, so the transfer takes effect the next day.
+    // Super Admin không tự ghi điều chuyển cho chính mình.
     const self = await call().post('NV-SA', '/department-transfers', {
       employeeId: await world.facts.employeeId('NV-SA'),
-      toDepartmentId: sales,
+      toDepartmentId: des,
       effectiveOn: call().inDays(1),
       groundsNote,
     });
     expect([self.status, call().codeOf(self)]).toEqual([403, 'PERSONNEL.SELF_CHANGE_FORBIDDEN']);
-    // The dataset holds a transfer of its own (v5: NV-DES4 to Finance, tomorrow): the refused one wrote none for the Super Admin.
     expect(
       await world.facts.count('department_transfers', 'employee_id = $1', [await world.facts.employeeId('NV-SA')]),
     ).toBe(0);
-    const recorded = await call().post('NV-SA', '/department-transfers', {
-      employeeId: contractor,
-      toDepartmentId: sales,
+
+    // Dữ liệu nền ghi ở D0 (luật đồng hồ CR-1): xem trước rồi ghi điều chuyển NV-ENG2 (ENG → DES) hiệu lực ngày mai.
+    const body = {
+      employeeId: moverId,
+      toDepartmentId: des,
       effectiveOn: call().inDays(1),
       groundsNote,
-    });
+    };
+    const previewRes = await call().post('NV-SA', '/department-transfers/preview', body);
+    expect(previewRes.status).toBe(200);
+    preview = call().data<TransferPreviewWire>(previewRes);
+    expect(preview.rightsToRevoke.filter((r) => r.revocable).length).toBeGreaterThanOrEqual(2);
+    expect(preview.openRequestsToCancel.length).toBeGreaterThanOrEqual(1);
+
+    const recorded = await call().post('NV-SA', '/department-transfers', body);
     expect(recorded.status).toBe(201);
+    transferId = call().data<{ id: string }>(recorded).id;
+    releaseIdsBefore = (await world.facts.rows<{ id: string }>(`SELECT id FROM budget_commitment_releases`)).map(
+      (row) => row.id,
+    );
 
     world.clock.jumpDays(1);
     await world.clock.sweep('organizationChange');
-    for (const code of ['NV-SALH', 'NV-ENGH', 'NV-ITA1']) await world.actors.signIn(code);
-    reviewId = (await world.facts.one<{ id: string }>(`SELECT id FROM transfer_reviews`)).id;
-    assignmentId = (await world.facts.one<{ assignment_id: string }>(`SELECT assignment_id FROM transfer_review_items`))
-      .assignment_id;
+    await world.clock.sweep('transferEffect');
+    for (const code of ['NV-SA', 'NV-ENG2', 'NV-ITA1', 'NV-ITA2', 'NV-DESH', 'NV-CEO']) {
+      await world.actors.signIn(code);
+    }
   }, 300000);
 
   afterAll(async () => {
     await world?.close();
   });
 
-  // MF-2/MF-3 round rewrites this — SPEC mf2-mf3-2026-11-10 MF3-A (A11: the four `transferReview*` routes and the review of the new head go; a transfer settles right by right, MF3-E)
-  it.skip('khi điều chuyển có hiệu lực, trưởng phòng mới thấy các công cụ cần quyết; trưởng phòng cũ không thấy hồ sơ #17 #18 @B3', async () => {
-    const asNewHead = await call().get('NV-SALH', `/transfer-reviews/${reviewId}/items`);
-    const asOldHead = await call().get('NV-ENGH', `/transfer-reviews/${reviewId}/items`);
+  it('VD-N4a: tới ngày hiệu lực, Request chờ cấp bị hủy, mọi quyền trả phí có tác vụ thu hồi và tiền trả về khớp bản xem trước #17 #18 @B3', async () => {
+    const detailRes = await call().get('NV-SA', `/department-transfers/${transferId}`);
+    expect(detailRes.status).toBe(200);
+    const detail = call().data<TransferDetailWire>(detailRes);
 
-    expect(asNewHead.status).toBe(200);
-    expect(call().data<{ items: Record<string, unknown>[] }>(asNewHead).items).toEqual([
-      expect.objectContaining({ assignmentId, decision: 'PENDING', reason: null }),
-    ]);
-    expect([asOldHead.status, call().codeOf(asOldHead)]).toEqual([404, 'TRANSFER_REVIEW.NOT_FOUND']);
-  });
+    expect(detail.status).toBe('EFFECTIVE');
+    expect(detail.phase).toBe('REVOKING');
+    expect(detail.moneyBack).toEqual(preview.moneyBack);
+    const totalVnd = vndMinor(preview.moneyBack.total);
+    expect(totalVnd).toBeGreaterThan(0n);
 
-  // MF-2/MF-3 round rewrites this — SPEC mf2-mf3-2026-11-10 MF3-A (A11: the four `transferReview*` routes and the review of the new head go; a transfer settles right by right, MF3-E)
-  it.skip('quyết định đã bỏ hoặc thiếu lý do ⟹ 422 VALIDATION_ERROR và không dòng nào được quyết #17 #18 @B3', async () => {
-    const bodies: Record<string, unknown>[] = [
-      { decision: 'NEEDS_NEW_TOOL', reason: 'Cần công cụ khác' },
-      { decision: 'NEEDS_NEW_TOOL', reason: 'Cần công cụ khác', newToolNote: 'Slack' },
-      { decision: 'NOT_NEEDED', reason: 'Không dùng nữa', newToolNote: 'Slack' },
-      { decision: 'STILL_NEEDED', reason: 'Vẫn dùng', termMonths: 1 },
-      { decision: 'NOT_NEEDED' },
-      { decision: 'NOT_NEEDED', reason: '   ' },
-    ];
-
-    for (const body of bodies) {
-      const response = await decide('NV-SALH', body);
-      expect([response.status, call().codeOf(response)]).toEqual([422, 'VALIDATION_ERROR']);
+    // Mọi Request đơn lẻ trong bản xem trước đã bị hủy.
+    const allCancelledIds = preview.openRequestsToCancel.map((r) => r.requestId);
+    const singleRequests = preview.openRequestsToCancel.filter((r) => !r.line).map((r) => r.requestId);
+    expect(singleRequests.length).toBeGreaterThanOrEqual(1);
+    const states = await world.facts.rows<{ id: string; state: string }>(
+      `SELECT id, state::text FROM access_requests WHERE id = ANY($1::uuid[])`,
+      [singleRequests],
+    );
+    for (const row of states) {
+      expect(row.state).toBe('CANCELLED');
     }
-    expect(await decided()).toBe(0);
-  });
 
-  // MF-2/MF-3 round rewrites this — SPEC mf2-mf3-2026-11-10 MF3-A (A11: the four `transferReview*` routes and the review of the new head go; a transfer settles right by right, MF3-E)
-  it.skip('trưởng phòng cũ, IT Admin và Người duyệt chi không quyết thay: 403 NOT_REVIEWER, không dòng nào được quyết #17 #18 @B3', async () => {
-    await world.actors.ensure('NV-CEO');
+    // Đối chiếu trực tiếp tiền đã giải phóng trong budget_commitment_releases với detail.moneyBack.
+    const cancelledReleased = await world.facts.one<{ amount: string }>(
+      `SELECT coalesce(sum(r.amount_minor), 0)::text AS amount
+         FROM budget_commitment_releases r
+         JOIN budget_commitments bc ON bc.id = r.commitment_id
+        WHERE r.reason = 'REQUEST_CANCELLED'
+          AND bc.request_id = ANY($1::uuid[])
+          AND NOT (r.id = ANY($2::uuid[]))`,
+      [allCancelledIds, releaseIdsBefore],
+    );
+    const unusedReleased = await world.facts.one<{ amount: string }>(
+      `SELECT coalesce(sum(r.amount_minor), 0)::text AS amount
+         FROM budget_commitment_releases r
+        WHERE r.reason = 'TRANSFER_EFFECTIVE'
+          AND r.reason_text LIKE $1`,
+      [`transfer:${transferId}:assignment:%`],
+    );
+    const moneyBack = detail.moneyBack!;
+    expect(BigInt(cancelledReleased.amount)).toBe(vndMinor(moneyBack.cancelledRequests));
+    expect(BigInt(unusedReleased.amount)).toBe(vndMinor(moneyBack.unusedRightMonths));
+    expect(BigInt(cancelledReleased.amount) + BigInt(unusedReleased.amount)).toBe(vndMinor(moneyBack.total));
 
-    for (const code of ['NV-ENGH', 'NV-ITA1', 'NV-CEO']) {
-      const response = await decide(code, { decision: 'NOT_NEEDED', reason: 'Không dùng nữa' });
-      expect([response.status, call().codeOf(response)]).toEqual([403, 'TRANSFER_REVIEW.NOT_REVIEWER']);
+    // SPEC N20: ghế của tác vụ GRANT đang cấp dở (R30) không có trong bản xem trước; preview.rightsToRevoke khớp 1-1 tác vụ REVOKE nguồn TRANSFER.
+    const inFlightGrantRows = await world.facts.rows<{ assignment_id: string }>(
+      `SELECT t.assignment_id
+         FROM provisioning_tasks t
+         JOIN license_assignments a ON a.id = t.assignment_id
+        WHERE t.kind = 'GRANT'
+          AND t.status IN ('QUEUED', 'RETRY_SCHEDULED', 'IN_PROGRESS', 'FAILED')
+          AND a.employee_id = $1`,
+      [moverId],
+    );
+    expect(inFlightGrantRows.length).toBeGreaterThanOrEqual(1);
+    const previewedIds = new Set(preview.rightsToRevoke.map((r) => r.assignmentId));
+    for (const row of inFlightGrantRows) {
+      expect(previewedIds.has(row.assignment_id)).toBe(false);
     }
-    expect(await decided()).toBe(0);
-    expect(await world.facts.count('provisioning_tasks', "kind = 'REVOKE'")).toBe(revokesBefore);
+    const revocableIds = preview.rightsToRevoke.filter((r) => r.revocable).map((r) => r.assignmentId);
+    expect(revocableIds.length).toBeGreaterThanOrEqual(2);
+    const tasks = await world.facts.rows<{ assignment_id: string; status: string }>(
+      `SELECT t.assignment_id, t.status::text
+         FROM provisioning_tasks t
+         JOIN license_assignments a ON a.id = t.assignment_id
+        WHERE t.kind = 'REVOKE'
+          AND a.employee_id = $1
+          AND t.status IN ('QUEUED', 'IN_PROGRESS')
+          AND (
+            t.revocation_source = 'TRANSFER'
+            OR EXISTS (
+              SELECT 1 FROM provisioning_task_reasons r
+               WHERE r.task_id = t.id AND r.source = 'TRANSFER' AND r.reference_id = $2
+            )
+          )`,
+      [moverId, transferId],
+    );
+    expect(new Set(tasks.map((t) => t.assignment_id))).toEqual(new Set(revocableIds));
   });
 
-  // MF-2/MF-3 round rewrites this — SPEC mf2-mf3-2026-11-10 MF3-A (A11: the four `transferReview*` routes and the review of the new head go; a transfer settles right by right, MF3-E)
-  it.skip('trưởng phòng mới quyết kèm lý do; chỉ "vẫn cần" được rút lại một lần thành "không cần", sau đó 409 NOT_OPEN #17 #18 @B3', async () => {
-    const first = await decide('NV-SALH', { decision: 'STILL_NEEDED', reason: 'Nhóm Kinh doanh vẫn dùng Jira' });
+  it('VD-N4b: sau khi IT hoàn tất toàn bộ thu hồi, hồ sơ điều chuyển đóng và NV-ENG2 gửi Request mới ở DES giữ tiền ở CC-DES #17 #18 @B3', async () => {
+    const itCode = 'NV-ITA2';
+    // Tác vụ GRANT đang dở của phòng cũ (R30 trong shared-demo-v5): IT chốt thất bại để không còn quyền chờ cấp giữ hồ sơ mở.
+    const inFlightGrants = await world.facts.rows<{ id: string }>(
+      `SELECT t.id
+         FROM provisioning_tasks t
+         JOIN license_assignments a ON a.id = t.assignment_id
+        WHERE t.kind = 'GRANT'
+          AND t.status = 'IN_PROGRESS'
+          AND a.employee_id = $1`,
+      [moverId],
+    );
+    for (const grant of inFlightGrants) {
+      const failed = await call().post(itCode, `/provisioning-tasks/${grant.id}/report-failure`, {
+        reason: 'Người nhận đã chuyển phòng, dừng cấp quyền phòng cũ',
+      });
+      expect(failed.status).toBe(200);
+      const closed = await call().post(itCode, `/provisioning-tasks/${grant.id}/close-failed`, {
+        reason: 'Đóng tác vụ cấp phòng cũ sau điều chuyển',
+      });
+      expect(closed.status).toBe(200);
+    }
 
-    expect(first.status).toBe(201);
-    expect(call().data<{ review: { status: string }; item: { decision: string } }>(first)).toMatchObject({
-      review: { status: 'COMPLETED' },
-      item: { decision: 'STILL_NEEDED' },
+    const openTasks = await world.facts.rows<{
+      id: string;
+      status: string;
+      provisioning_type: string;
+    }>(
+      `SELECT t.id, t.status::text, p.provisioning_type::text
+         FROM provisioning_tasks t
+         JOIN license_assignments a ON a.id = t.assignment_id
+         JOIN plans p ON p.id = a.plan_id
+        WHERE t.kind = 'REVOKE'
+          AND t.status IN ('QUEUED', 'IN_PROGRESS')
+          AND a.employee_id = $1
+        ORDER BY t.created_at, t.id`,
+      [moverId],
+    );
+    expect(openTasks.length).toBeGreaterThanOrEqual(2);
+
+    for (const task of openTasks) {
+      if (task.status === 'QUEUED') {
+        const claimed = await call().post(itCode, `/provisioning-tasks/${task.id}/claim`);
+        expect(claimed.status).toBe(200);
+      }
+      const evidenceId = await world.evidence(itCode, 'PROVISIONING_EVIDENCE');
+      let completed;
+      if (task.provisioning_type === 'K1') {
+        completed = await call().post(itCode, `/provisioning-tasks/${task.id}/personal-revocation`, {
+          evidenceDocumentIds: [evidenceId],
+          paidThroughOn: call().today(),
+          accessState: 'CUT',
+          accessCutOn: call().today(),
+          k1Checklist: k1Checklist('STILL_EMPLOYED', 'Đã tắt gia hạn K1 sau điều chuyển', {
+            startAt: world.clock.now().getTime() + 1000,
+          }),
+        });
+      } else if (task.provisioning_type === 'K2') {
+        completed = await call().post(itCode, `/provisioning-tasks/${task.id}/seat-revocation`, {
+          evidenceDocumentIds: [evidenceId],
+          outcome: 'ACCOUNT_REMOVED',
+        });
+      } else if (task.provisioning_type === 'K4') {
+        completed = await call().post(itCode, `/provisioning-tasks/${task.id}/key-revocation`, {
+          evidenceDocumentIds: [evidenceId],
+          keyDisposition: 'RETURN_TO_STORE',
+        });
+      } else {
+        completed = await call().post(itCode, `/provisioning-tasks/${task.id}/internal-revocation`, {
+          evidenceDocumentIds: [evidenceId],
+        });
+      }
+      expect(completed.status).toBe(200);
+    }
+
+    await world.clock.sweep('transferEffect');
+    const closedDetail = call().data<TransferDetailWire>(
+      await call().get('NV-SA', `/department-transfers/${transferId}`),
+    );
+    expect(closedDetail.phase).toBe('CLOSED');
+    expect(closedDetail.closure).toMatchObject({ closedBySystem: true, closedByAppUserId: null });
+
+    // NV-ENG2 gửi Request mới ở DES: nhận 201 và khi duyệt chi, tiền giữ ở Cost Center CC-DES.
+    const canva = await call().planId('Canva Business');
+    const created = await call().post('NV-ENG2', '/access-requests', {
+      planId: canva,
+      businessReason: 'Cần công cụ thiết kế tại phòng DES sau điều chuyển',
+      termMonths: 1,
     });
-    expect(
-      await world.facts.one<{ decision: string; reason: string }>(
-        `SELECT decision::text, reason FROM transfer_review_items`,
-      ),
-    ).toEqual({ decision: 'STILL_NEEDED', reason: 'Nhóm Kinh doanh vẫn dùng Jira' });
+    expect(created.status).toBe(201);
+    const requestData = call().data<{ request: { id: string; department: { code: string } } }>(created);
+    expect(requestData.request.department.code).toBe('DES');
 
-    // The same decision again changes nothing.
-    const again = await decide('NV-SALH', { decision: 'STILL_NEEDED', reason: 'Vẫn dùng' });
-    expect([again.status, call().codeOf(again)]).toEqual([409, 'TRANSFER_REVIEW.NOT_OPEN']);
-    expect(await world.facts.count('provisioning_tasks', "kind = 'REVOKE'")).toBe(revokesBefore);
+    const reqId = requestData.request.id;
+    expect((await call().approveNeed('NV-DESH', reqId)).status).toBe(200);
+    const batched = await call().submitBatch('NV-DESH', [reqId]);
+    expect(batched.status).toBe(201);
+    const batchResult = call().data<{ results: { outcome: string }[] }>(batched).results[0];
+    if (batchResult.outcome === 'AWAITING_RESERVE_CONFIRMATION') {
+      const confirmed = await call().post('NV-DESH', `/access-requests/${reqId}/reserve-confirmation`, {
+        reason: 'Bổ sung công cụ cho thành viên mới chuyển về DES',
+      });
+      expect(confirmed.status).toBe(200);
+    }
+    const spent = await call().post('NV-CEO', `/access-requests/${reqId}/spend-approval`, { decision: 'APPROVE' });
+    expect(spent.status).toBe(200);
 
-    // The one decision that can be taken back is still needed: once, to no longer needed, which opens the revocation.
-    const taken = await decide('NV-SALH', { decision: 'NOT_NEEDED', reason: 'Đổi ý, nhóm đã chuyển công cụ' });
-    expect(taken.status).toBe(201);
-    expect(await world.facts.count('provisioning_tasks', "kind = 'REVOKE'")).toBe(revokesBefore + 1);
-
-    const last = await decide('NV-SALH', { decision: 'STILL_NEEDED', reason: 'Lại cần' });
-    expect([last.status, call().codeOf(last)]).toEqual([409, 'TRANSFER_REVIEW.NOT_OPEN']);
-    expect(
-      (await world.facts.one<{ decision: string }>(`SELECT decision::text FROM transfer_review_items`)).decision,
-    ).toBe('NOT_NEEDED');
-    expect(await world.facts.count('provisioning_tasks', "kind = 'REVOKE'")).toBe(revokesBefore + 1);
+    const commitment = await world.facts.one<{ code: string; state: string; amount_minor: string }>(
+      `SELECT cc.code, bc.state::text, bc.amount_minor::text
+         FROM budget_commitments bc
+         JOIN cost_centers cc ON cc.id = bc.cost_center_id
+        WHERE bc.request_id = $1`,
+      [reqId],
+    );
+    expect(commitment.code).toBe('CC-DES');
+    expect(commitment.state).toBe('HELD');
+    expect(BigInt(commitment.amount_minor)).toBeGreaterThan(0n);
   });
 });

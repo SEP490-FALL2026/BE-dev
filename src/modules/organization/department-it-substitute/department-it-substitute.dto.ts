@@ -1,9 +1,10 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
 export const appointDepartmentItSubstituteBodySchema = z.strictObject({
-  substituteEmployeeId: z.uuid(),
+  substituteEmployeeId: personId(),
   reason: z.string().normalize('NFC').trim().min(1).max(500),
 });
 

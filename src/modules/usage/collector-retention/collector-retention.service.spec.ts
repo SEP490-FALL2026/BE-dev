@@ -2,7 +2,7 @@ import type { DbTx, TransactionRunner } from '../../../infrastructure/database/t
 import type { AuditApi } from '../../audit/public/audit.api';
 import type { DevicesApi } from '../../devices/public/devices.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import { leaverCutoff } from './collector-retention.policy';
+import { leaverCutoff } from '../public/usage-retention.policy';
 import { CollectorRetentionService } from './collector-retention.service';
 
 describe('collector retention service', () => {

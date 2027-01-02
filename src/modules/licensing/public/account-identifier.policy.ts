@@ -30,10 +30,13 @@ export function normalizeAccountIdentifier(raw: string): string {
   return raw.normalize('NFKC').trim().toLowerCase();
 }
 
+/** The characters a name has none of: whitespace, control, format/invisible, and variation-selector characters. */
+const INVALID_CHAR = /(?:[\s\p{Cc}\p{Cf}\u034f\u115f\u1160\u2800\u3164\uffa0]|[\ufe00-\ufe0f])/u;
+const SPACE_OR_INVISIBLE = new RegExp(INVALID_CHAR.source, 'gu');
+
 /** True when the identifier holds a space, a control character or an invisible one: a name has none. */
 export function hasInvalidCharacters(identifier: string): boolean {
-  // eslint-disable-next-line no-control-regex
-  return /[\s\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029\ufeff]/u.test(identifier);
+  return INVALID_CHAR.test(identifier);
 }
 
 const SECRET_SHAPES: readonly RegExp[] = [
@@ -45,10 +48,6 @@ const SECRET_SHAPES: readonly RegExp[] = [
   /^AKIA[0-9A-Z]{16}$/,
   /^AIza[0-9A-Za-z_-]{30,}$/,
 ];
-
-/** The characters a name has none of: space, control, and the invisible ones that can hide inside a token. */
-// eslint-disable-next-line no-control-regex
-const SPACE_OR_INVISIBLE = /[\s\u0000-\u001f\u007f\u200b-\u200f\u2028\u2029\ufeff]/gu;
 
 /**
  * True when the identifier has the shape of a token or a key a vendor issues: it is a secret, not an account name. It is

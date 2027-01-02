@@ -8,6 +8,7 @@ import { ageDaysOf, isStale, vendorFreshnessOf } from '../public/evidence-freshn
 import type {
   ApplicationUsageEvidence,
   EmployeeEvidence,
+  EvidenceMatchMethod,
   EvidenceRequest,
   EvidenceSource,
   RowMeaning,
@@ -71,7 +72,7 @@ export class UsageEvidenceService {
     const { applicationId, asOf } = request;
     const employeeIds = [...new Set(request.employeeIds)];
     // One statement at a time: the client of a transaction runs one query at a time.
-    const sources = await this.repo.vendorSources(applicationId, tx);
+    const sources = await this.repo.vendorSources(applicationId, asOf, tx);
     const days = await this.repo.vendorDays(applicationId, employeeIds, asOf, tx);
     const changes = await this.repo.mappingChanges(applicationId, employeeIds, tx);
     const unmatched = await this.repo.unmatched(applicationId, tx);
@@ -96,6 +97,15 @@ export class UsageEvidenceService {
   /** How many findings of activity with no seat are open: the figure of the IT Admin dashboard (Q-84). */
   openFindingCount(tx?: DbTx): Promise<number> {
     return this.repo.countOpenFindings(tx);
+  }
+
+  /** Weakest active mapping method (`ended_at IS NULL`) per employee for `applicationId` (`VD-N1t`). */
+  activeMappingMethods(
+    applicationId: string,
+    employeeIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<Map<string, EvidenceMatchMethod>> {
+    return this.repo.activeMappingMethods(applicationId, employeeIds, tx);
   }
 
   private vendor(
@@ -204,7 +214,7 @@ export class UsageEvidenceService {
       sourceId: null,
       name: 'collector',
       coverage,
-      windows: [{ ...coverage, workspaceId: null }],
+      windows: [{ ...coverage, workspaceId: null, coveredBeforeCutoffTo: null }],
       ageDays,
       stale: isStale('COLLECTOR', ageDays),
       strictness: null,

@@ -11,7 +11,7 @@ import type { EmploymentType, PersonalPlacement } from '../../organization/publi
 import { RequestsApi } from '../../requests/public/requests.api';
 import type { PersonalRequest } from '../../requests/public/requests.types';
 import { UsageEvidenceApi } from '../../usage/public/usage-evidence.api';
-import type { PersonalUsageDay } from '../../usage/public/usage-evidence.types';
+import type { PersonalUsageDay, PersonalVendorUsage } from '../../usage/public/usage-evidence.types';
 import { PersonalDataUnavailableError } from './personal-data.errors';
 
 export interface PersonalDataPayload {
@@ -44,9 +44,10 @@ export interface PersonalDataPayload {
     validUntil: BusinessDate | null;
   }>;
   usageDays: PersonalUsageDay[];
+  vendorUsage: PersonalVendorUsage[];
 }
 
-/** Gathers the seven allow-listed personal-data sections across source module facades. */
+/** Gathers the eight allow-listed personal-data sections across source module facades. */
 @Injectable()
 export class PersonalDataFactsService {
   constructor(
@@ -64,16 +65,20 @@ export class PersonalDataFactsService {
     appUserId: string,
     employeeId: string,
   ): Promise<{ organizationId: string; employeeCode: string; data: PersonalDataPayload }> {
-    const employee = await this.organizationReads.getEmployee(employeeId);
+    const [employee, today] = await Promise.all([
+      this.organizationReads.getEmployee(employeeId),
+      this.organizationReads.businessToday(),
+    ]);
     if (!employee) throw new PersonalDataUnavailableError('Employee record was not found for personal data export.');
 
-    const [profile, departments, rights, requests, deviceRows, usageDays] = await Promise.all([
+    const [profile, departments, rights, requests, deviceRows, usageDays, vendorUsage] = await Promise.all([
       this.profiles.selfServiceProfileOf(appUserId),
       this.organizationHistory.placementsOf(employeeId),
       this.licensingUsage.rightsOf(employeeId),
       this.requests.requestsConcerning(employeeId),
       this.devices.registrationsOf(employeeId),
       this.usage.collectedDaysOf(employeeId),
+      this.usage.vendorUsageOf(employeeId, today),
     ]);
 
     const heldDevices = deviceRows.filter((row) => row.validUntil === null);
@@ -115,6 +120,7 @@ export class PersonalDataFactsService {
           validUntil: row.validUntil,
         })),
         usageDays: maskColleagueEmails(usageDays),
+        vendorUsage,
       },
     };
   }

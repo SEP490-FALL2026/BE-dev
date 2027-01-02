@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -18,7 +19,7 @@ const assignmentSource = z.enum([
 export const listAssignmentsQuerySchema = z.strictObject({
   subscriptionId: z.uuid().optional(),
   planId: z.uuid().optional(),
-  employeeId: z.uuid().optional(),
+  employeeId: personId().optional(),
   source: assignmentSource.optional(),
   kind: z.enum(['PERSONAL', 'SERVICE']).optional(),
   activeOnly: queryFlag.optional().meta({
@@ -80,6 +81,10 @@ const assignmentSummarySchema = assignmentSchema.extend({
       description:
         'The revocation task that is open for this seat (the task of the provisioning routes), or null when nobody is taking it back: only then is there something to press "Revoke" on. Read status as well as claimableNow before offering it: QUEUED and IN_PROGRESS can be taken and completed, FAILED waits for a decision of the IT Admin (try again, hand off or close as failed) and can be neither taken nor completed (409), RETRY_SCHEDULED is tried again by the connector by itself. A key (K4) is revoked through its holder: the row of the person who holds it.',
     }),
+  suspendedByVendor: z.boolean().meta({
+    description:
+      'True when the assignment is held on an active non-auto-renewing TERM subscription past its renewal/end date with no successor period and no recorded renewal outcome.',
+  }),
 });
 const pagination = z.strictObject({
   page: z.number().int().positive(),

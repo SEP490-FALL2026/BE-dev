@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
@@ -41,7 +42,7 @@ export const updateLicenseLotBodySchema = z
   });
 
 export const changeLicenseLotResponsibleBodySchema = z.strictObject({
-  employeeId: z.uuid(),
+  employeeId: personId(),
   reason: text(500),
 });
 

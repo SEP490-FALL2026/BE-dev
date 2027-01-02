@@ -24,7 +24,7 @@ export const ROUTE_ERROR_CODES_DATA_IMPORT: Readonly<
   },
   employeeImportPreviewRefresh: {
     '404': ['IMPORT.NOT_FOUND'],
-    '409': ['IMPORT.CANCELLED', 'IMPORT.NOT_PREVIEW'],
+    '409': ['IMPORT.CANCELLED', 'IMPORT.EXPIRED', 'IMPORT.NOT_PREVIEW'],
   },
   employeeImportRowList: {
     '404': ['IMPORT.NOT_FOUND'],

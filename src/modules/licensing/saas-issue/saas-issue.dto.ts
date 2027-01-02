@@ -1,5 +1,6 @@
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { evidenceDocumentIdsField } from '../../../infrastructure/http/dto/evidence-files.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { z } from 'zod';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import {
@@ -67,7 +68,7 @@ const listQuerySchema = z.strictObject({
   scope: z.enum(['mine', 'assigned', 'all']).optional(),
   state: state.optional(),
   overdue: flag.optional(),
-  reporterEmployeeId: z.uuid().optional(),
+  reporterEmployeeId: personId().optional(),
   departmentId: z.uuid().optional().meta({
     description:
       'Only the reports of the people placed in this department today. Only an IT Admin asks for it, and a department outside the ones they work answers an empty page.',

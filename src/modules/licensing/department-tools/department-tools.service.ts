@@ -9,6 +9,8 @@ import type { AssignmentKind, AssignmentSource } from '../public/licensing.types
 import { RevocationViewService } from '../provisioning/revocation-view.service';
 import { effectiveFromLabel } from '../assignment/assignment.policy';
 import { AssignmentDepartmentRepo } from '../assignment/assignment-department.repo';
+import { isAssignmentHeldOn } from '../vendor-suspension/vendor-suspension.policy';
+import { VendorSuspensionService } from '../vendor-suspension/vendor-suspension.service';
 
 export interface ToolInUse {
   assignmentId: string;
@@ -24,6 +26,7 @@ export interface ToolInUse {
   /** The seat is on its way out: it is held until the end of a paid period (a K1 seat whose renewal was cancelled, `US-07-05` AC-19). */
   terminating: boolean;
   terminatingUntil: BusinessDate | null;
+  suspendedByVendor: boolean;
 }
 
 export interface ToolsSummaryLine {
@@ -51,6 +54,7 @@ export class DepartmentToolsService {
     private readonly organizationReads: OrganizationReadApi,
     private readonly catalog: CatalogApi,
     private readonly revocations: RevocationViewService,
+    private readonly vendorSuspension: VendorSuspensionService,
   ) {}
 
   /** Throws ToolsDepartmentNotFoundError and ToolsDepartmentOutOfScopeError. `summary` counts every seat, `items` is one page. */
@@ -91,6 +95,10 @@ export class DepartmentToolsService {
         access.accessUntil,
       ]),
     );
+    const heldSubIds = assignments.flatMap((a) =>
+      a.subscriptionId !== null && isAssignmentHeldOn(a, today) ? [a.subscriptionId] : [],
+    );
+    const suspended = await this.vendorSuspension.suspendedAmong(heldSubIds, today);
 
     const items = assignments.flatMap((assignment): ToolInUse[] => {
       const plan = plans.get(assignment.planId);
@@ -111,6 +119,10 @@ export class DepartmentToolsService {
           effectiveFromLabel: effectiveFromLabel(assignment.effectiveFromBasis, assignment.effectiveFrom),
           terminating: terminating.has(assignment.id),
           terminatingUntil: terminating.get(assignment.id) ?? null,
+          suspendedByVendor:
+            assignment.subscriptionId !== null &&
+            isAssignmentHeldOn(assignment, today) &&
+            suspended.has(assignment.subscriptionId),
         },
       ];
     });

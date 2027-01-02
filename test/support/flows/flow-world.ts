@@ -6,6 +6,11 @@ import { RequestStatusProjection } from '../../../src/modules/requests/status/re
 import { ExpiryReminderService } from '../../../src/modules/licensing/expiry/expiry-reminder.service';
 import { businessDateAt } from '../../../src/core/business-date';
 import { OrganizationChangeService } from '../../../src/modules/organization/change-announcement/organization-change.service';
+import { DepartureClosureService } from '../../../src/modules/personnel/departure-closure/departure-closure.service';
+import { DepartureLeftSweepService } from '../../../src/modules/personnel/departure-closure/departure-left-sweep.service';
+import { MailboxLockSettlement } from '../../../src/modules/personnel/departure-closure/mailbox-lock-settlement.service';
+import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import { SubscriptionRenewalSweepService } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal-sweep.service';
 import { RequestStatusProjectorApi } from '../../../src/modules/requests/public/request-status-projector.api';
 import { StepSlaSweepApi } from '../../../src/modules/requests/public/step-sla-sweep.api';
@@ -136,6 +141,13 @@ export class FlowWorld {
     this.clock.register('organizationChange', (now) =>
       get(OrganizationChangeService).announceDue(businessDateAt(now, 'Asia/Ho_Chi_Minh')),
     );
+    this.clock.register('transferEffect', (now) => get(TransferRevocationService).sweep(now));
+    this.clock.register('blockAnnouncement', (now) => get(BlockAnnouncementService).announce(now));
+    this.clock.register('departureClosure', async (now) => {
+      await get(DepartureLeftSweepService).sweep(now);
+      await get(MailboxLockSettlement).settle(now);
+      await get(DepartureClosureService).sweep(now);
+    });
     // MF-5: the daily rules of G1/G2 and the follow-up of the queue of the heads (routing, pause, overdue, exemptions).
     this.clock.register('ghostSeatRules', async (now) => {
       await get(InternalRulesService).run(now);

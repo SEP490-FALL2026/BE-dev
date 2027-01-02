@@ -76,6 +76,12 @@ describe('the baseline of the budget (R-I03)', () => {
       // But year 2025 would not suggest it
       expect(shouldSuggestRenewal(2025, today, endedYesterday, false)).toBe(false);
     });
+
+    it('VD-N15a: suggests renewal when successor is not ACTIVE (hasSuccessor=false) and stops once ACTIVE (hasSuccessor=true)', () => {
+      const endsYearEnd = { startDate: '2026-01-01', endDate: '2026-12-31', renewalDate: null };
+      expect(shouldSuggestRenewal(2027, today, { ...endsYearEnd, hasSuccessor: false }, false)).toBe(true);
+      expect(shouldSuggestRenewal(2027, today, { ...endsYearEnd, hasSuccessor: true }, false)).toBe(false);
+    });
   });
 });
 

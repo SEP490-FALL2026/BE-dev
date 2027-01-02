@@ -18,12 +18,22 @@ describe('normalizeAccountIdentifier (QĐ-43c: the same account whatever its cas
 });
 
 describe('hasInvalidCharacters', () => {
-  it.each(['ci bot', 'ci\tbot', 'ci\nbot', 'ci\u0000bot', 'ci\u200bbot'])(
-    'refuses %j, which holds a space or a control character',
-    (value) => {
-      expect(hasInvalidCharacters(value)).toBe(true);
-    },
-  );
+  it.each([
+    'ci bot',
+    'ci\tbot',
+    'ci\nbot',
+    'ci\u0000bot',
+    'ci\u200bbot',
+    'ci\u00adbot',
+    'ci\u2060bot',
+    'ci\u034fbot',
+    'ci\ufe0fbot',
+    'ci\u202cbot',
+    'ci\u180ebot',
+    'ci\u3164bot',
+  ])('refuses %j, which holds a space, control, or invisible character (VD-N2f)', (value) => {
+    expect(hasInvalidCharacters(value)).toBe(true);
+  });
 
   it.each(['ci-bot', 'release_bot', 'e2@congty.vn', 'a.b+c@congty.vn'])('accepts %j', (value) => {
     expect(hasInvalidCharacters(value)).toBe(false);
@@ -48,12 +58,19 @@ describe('looksLikeSecret (AC-9: a token is not an account name and must never b
     expect(looksLikeSecret(value)).toBe(true);
   });
 
-  it.each([' ghp_abc123', 'ghp_abc​123', 'ghp_﻿abc', 'ｇｈｐ_abc123', 'gh p_abc', 'glpat-‍abc', 'xoxb -123'])(
-    'flags %j once its spaces, invisible characters and compatibility forms are taken out (SEC-03)',
-    (value) => {
-      expect(looksLikeSecret(value)).toBe(true);
-    },
-  );
+  it.each([
+    ' ghp_abc123',
+    'ghp_abc\u200b123',
+    'ghp_\ufeffabc',
+    'ghp_\u00adabc',
+    'ghp_\u2060abc',
+    'ｇｈｐ_abc123',
+    'gh p_abc',
+    'glpat-\u200dabc',
+    'xoxb -123',
+  ])('flags %j once its spaces, invisible characters and compatibility forms are taken out (SEC-03)', (value) => {
+    expect(looksLikeSecret(value)).toBe(true);
+  });
 
   it.each(['ci-bot', 'release-bot', 'sk-bot', 'akia@congty.vn', 'ghpage@congty.vn', 'design@congty.vn', 'xoxo-team'])(
     'does not flag %j',

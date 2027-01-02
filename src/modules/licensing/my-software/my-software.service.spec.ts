@@ -1,7 +1,8 @@
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import type { CatalogApi } from '../../catalog/public/catalog.api';
 import type { OrganizationReadApi } from '../../organization/public/organization-read.api';
-import type { MyRightRow, MySoftwareRepo } from './my-software.repo';
+import type { VendorSuspensionService } from '../vendor-suspension/vendor-suspension.service';
+import { MyRightRow, MySoftwareRepo } from './my-software.repo';
 import { MySoftwareService } from './my-software.service';
 
 const TODAY = '2026-10-23';
@@ -12,6 +13,7 @@ const actor = { employeeId: 'e1', roles: ['EMPLOYEE'] } as unknown as Authentica
 const row = (assignmentId: string, planId: string, facts: Partial<MyRightRow> = {}): MyRightRow => ({
   assignmentId,
   planId,
+  subscriptionId: null,
   effectiveFrom: '2026-01-05',
   effectiveFromBasis: 'ACTUAL',
   grantedOn: '2026-01-05',
@@ -26,7 +28,7 @@ const row = (assignmentId: string, planId: string, facts: Partial<MyRightRow> = 
   ...facts,
 });
 
-function serviceWith(rows: MyRightRow[]) {
+function serviceWith(rows: MyRightRow[], suspendedIds: readonly string[] = []) {
   const page = jest.fn().mockResolvedValue({ items: rows, total: rows.length });
   const plans = jest.fn().mockResolvedValue([
     {
@@ -46,13 +48,15 @@ function serviceWith(rows: MyRightRow[]) {
       revocationNote: null,
     },
   ]);
+  const suspendedAmong = jest.fn().mockResolvedValue(new Set(suspendedIds));
   const service = new MySoftwareService(
     { page } as unknown as MySoftwareRepo,
     { businessToday: jest.fn().mockResolvedValue(TODAY) } as unknown as OrganizationReadApi,
     { getPlanRevocationInfo: plans } as unknown as CatalogApi,
+    { suspendedAmong } as unknown as VendorSuspensionService,
   );
 
-  return { service, page, plans };
+  return { service, page, plans, suspendedAmong };
 }
 
 describe('MySoftwareService', () => {
@@ -89,6 +93,7 @@ describe('MySoftwareService', () => {
       expiringSoon: false,
       validUntil: null,
       successorAssignmentId: null,
+      suspendedByVendor: false,
     });
     expect(notion).toMatchObject({
       status: 'ACTIVE',

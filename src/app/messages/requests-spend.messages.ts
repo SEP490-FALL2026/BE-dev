@@ -227,6 +227,10 @@ export const REQUESTS_SPEND_ERROR_MESSAGES: Readonly<Record<string, UserMessageE
     vi: 'Chọn thao tác hoàn tất phù hợp với loại tác vụ cấp hoặc thu hồi quyền.',
     en: 'This route does not complete this type of provisioning task.',
   },
+  'PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE': {
+    vi: 'Email công ty {email} thuộc về một nhân viên khác nên không thể dùng để cấp quyền này.',
+    en: 'The company email {email} belongs to another employee and cannot be used for this grant.',
+  },
   'PROVISIONING.WORKSPACE_CHOICE_REQUIRED': {
     vi: 'Gói này có ở nhiều workspace. Hãy chọn thuê bao của workspace cần cấp.',
     en: 'This plan serves multiple workspaces. Choose a subscription for the workspace to grant in.',

@@ -182,4 +182,112 @@ describe('the baseline of a period with two plans: a row for each plan, the idle
       estimatedAnnualCost: { amount: '70800000' },
     });
   });
+
+  it('VD-N15a & VD-N15b: DRAFT renewal successor still projects 12 months in next-year baseline, while ACTIVE successor replaces without double-counting', async () => {
+    const prevSubId = await h.subscription(10, 'K2');
+    const prevYear = h.year;
+    const nextYear = h.next;
+    await h.ctx.sql.query(
+      `UPDATE subscriptions
+          SET start_date = $2::date, end_date = $3::date, monthly_unit_price_minor = 500000,
+              unit_price_minor = 6000000, price_reporting_minor = 6000000
+        WHERE id = $1`,
+      [prevSubId, `${prevYear}-01-01`, `${prevYear}-12-31`],
+    );
+    await h.ctx.sql.query(
+      `UPDATE subscription_lines SET monthly_unit_price_minor = 500000 WHERE subscription_id = $1`,
+      [prevSubId],
+    );
+
+    const draftSubId = (
+      await h.ctx.sql.query<{ id: string }>(
+        `INSERT INTO subscriptions (
+           id, organization_id, plan_id, workspace_id, kind, status, purchased_quantity,
+           billing_cycle, commitment_term_months, start_date, end_date, renewed_from_id,
+           responsible_it_admin_employee_id, updated_at
+         )
+         SELECT gen_random_uuid(), organization_id, plan_id, workspace_id, 'TERM', 'DRAFT', 10,
+                'OTHER', 12, $2::date, $3::date, id, responsible_it_admin_employee_id, now()
+           FROM subscriptions WHERE id = $1
+         RETURNING id`,
+        [prevSubId, `${nextYear}-01-01`, `${nextYear}-12-31`],
+      )
+    ).rows[0].id;
+
+    const nextBaseline = async () =>
+      h.dataOf<BaselineWire>(
+        await request(h.server()).get(`/api/v1/budget-cycles/${nextYear}/baseline`).set(h.as(h.finance)).expect(200),
+      );
+
+    // VD-N15a: successor is DRAFT -> previous period still projects 12 months (10 * 500,000 * 12 = 60,000,000).
+    const withDraft = await nextBaseline();
+    const prevRowWithDraft = withDraft.sharedPoolUnallocated?.software.find((row) => row.subscriptionId === prevSubId);
+    expect(prevRowWithDraft).toMatchObject({
+      subscriptionId: prevSubId,
+      seatsPurchased: 10,
+      seatsAssigned: 0,
+      seatsIdle: 10,
+      estimatedAnnualCost: { amount: '60000000' },
+    });
+    expect(withDraft.sharedPoolUnallocated?.software.find((row) => row.subscriptionId === draftSubId)).toBeUndefined();
+
+    // VD-N15b: activate successor -> only successor is projected, previous period is not double-counted.
+    await h.ctx.sql.query(
+      `UPDATE subscriptions
+          SET status = 'ACTIVE', billing_cycle = 'ANNUAL',
+              unit_price_minor = 6000000, unit_price_currency = 'VND',
+              monthly_unit_price_minor = 500000,
+              price_recorded_on = current_date, price_rate = 1, price_rate_date = current_date,
+              price_rate_source = 'SAME_CURRENCY',
+              price_reporting_minor = 6000000, price_reporting_currency = 'VND',
+              updated_at = now()
+        WHERE id = $1`,
+      [draftSubId],
+    );
+    await h.ctx.sql.query(
+      `UPDATE subscription_lines
+          SET closed_on = $2::date, closed_reason = 'RENEWED', updated_at = now()
+        WHERE subscription_id = $1 AND closed_reason IS NULL`,
+      [prevSubId, `${prevYear}-12-31`],
+    );
+    const nextLineId = (
+      await h.ctx.sql.query<{ id: string }>(
+        `INSERT INTO subscription_lines (
+           id, organization_id, subscription_id, workspace_id, plan_id,
+           monthly_unit_price_minor, renewed_from_line_id, ledger_opened_on, updated_at
+         )
+         SELECT gen_random_uuid(), l.organization_id, $2, l.workspace_id, l.plan_id,
+                500000, l.id, $3::date, now()
+           FROM subscription_lines l WHERE l.subscription_id = $1
+         RETURNING id`,
+        [prevSubId, draftSubId, `${nextYear}-01-01`],
+      )
+    ).rows[0].id;
+    await h.ctx.sql.query(
+      `INSERT INTO seat_changes (id, organization_id, subscription_line_id, effective_on, delta, reason, source, basis)
+       SELECT gen_random_uuid(), organization_id, id, $2::date, 10, 'INITIAL', 'ADJUSTMENT', 'NONE'
+         FROM subscription_lines WHERE id = $1`,
+      [nextLineId, `${nextYear}-01-01`],
+    );
+
+    const withActive = await nextBaseline();
+    const prevRowWithActive = withActive.sharedPoolUnallocated?.software.find(
+      (row) => row.subscriptionId === prevSubId,
+    );
+    expect(prevRowWithActive?.estimatedAnnualCost?.amount).toBe('0');
+    const nextRowWithActive = withActive.sharedPoolUnallocated?.software.find(
+      (row) => row.subscriptionId === draftSubId,
+    );
+    expect(nextRowWithActive).toMatchObject({
+      subscriptionId: draftSubId,
+      seatsPurchased: 10,
+      seatsAssigned: 0,
+      seatsIdle: 10,
+      estimatedAnnualCost: { amount: '60000000' },
+    });
+    expect(withActive.sharedPoolUnallocated?.estimatedAnnualCost.amount).toBe(
+      withDraft.sharedPoolUnallocated?.estimatedAnnualCost.amount,
+    );
+    expect(withActive.sharedPoolUnallocated?.seatsIdle).toBe(withDraft.sharedPoolUnallocated?.seatsIdle);
+  });
 });

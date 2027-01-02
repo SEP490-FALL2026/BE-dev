@@ -4,7 +4,11 @@ import { App } from 'supertest/types';
 import { TransientDatabaseError } from '../../../src/infrastructure/database/transaction-runner';
 import { EmployeeDashboardService } from '../../../src/modules/dashboards/employee/employee-dashboard.service';
 import { ItAdminDashboardService } from '../../../src/modules/dashboards/it-admin/it-admin-dashboard.service';
+import { LicensingDashboardApi } from '../../../src/modules/licensing/public/licensing-dashboard.api';
 import { ManagerDashboardService } from '../../../src/modules/dashboards/manager/manager-dashboard.service';
+import { OptimizationApi } from '../../../src/modules/optimization/public/optimization.api';
+import { OrganizationReadApi } from '../../../src/modules/organization/public/organization-read.api';
+import { RequestsDashboardApi } from '../../../src/modules/requests/public/requests-dashboard.api';
 import { DashboardRefusedError } from '../../../src/modules/dashboards/section/dashboard-section.errors';
 import { SpendingApproverDashboardService } from '../../../src/modules/dashboards/spending-approver/spending-approver-dashboard.service';
 import { SuperAdminDashboardService } from '../../../src/modules/dashboards/super-admin/super-admin-dashboard.service';
@@ -72,7 +76,7 @@ const ROUTES: Route[] = [
         needApprovals: COUNTED,
         departmentSoftware: COUNTED,
         ghostSeats: MISSING,
-        spending: MISSING,
+        spending: { state: 'AT_SOURCE', count: null, sourceOperationId: 'budgetMine', reason: null },
         spendQueue: AT_SOURCE,
         budgetProposals: AT_SOURCE,
         approvedBudgetLines: AT_SOURCE,
@@ -273,5 +277,46 @@ describe('role overview routes (e2e, no database)', () => {
       await request(app.getHttpServer()).get(`/api/v1/dashboards${path}`).set('Authorization', caller).expect(200);
     }
     await request(app.getHttpServer()).get('/api/v1/dashboards/super-admin').set('Authorization', caller).expect(403);
+  });
+});
+
+describe('VD-N6: managerDashboard.sections.spending is AT_SOURCE budgetMine (e2e, no database)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    const deptId = '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d11';
+    const service = new ManagerDashboardService(
+      {
+        businessToday: () => Promise.resolve('2026-10-23'),
+        getHeadedDepartment: () => Promise.resolve({ departmentId: deptId }),
+        getDepartmentBrief: () => Promise.resolve({ id: deptId, code: 'ENG', name: 'Engineering' }),
+        getOrganization: () => Promise.resolve({ id: '3f0c7d54-9e1b-4f6a-8d2c-5b7a1e9c0d99' }),
+      } as unknown as OrganizationReadApi,
+      { departmentFacts: () => Promise.resolve({ seatsInUse: 4 }) } as unknown as LicensingDashboardApi,
+      { needDecisionsHeldBy: () => Promise.resolve(1) } as unknown as RequestsDashboardApi,
+      { departmentCounts: () => Promise.resolve({ queued: 2 }) } as unknown as OptimizationApi,
+    );
+    app = await createHttpContractApp({
+      overrides: [{ token: ManagerDashboardService, useValue: service }],
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('VD-N6: head of ENG reads manager overview and gets spending AT_SOURCE budgetMine', async () => {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboards/manager')
+      .set('Authorization', bearer(principal(['MANAGER'])))
+      .expect(200);
+
+    const data = (response.body as { data: { sections: { spending: unknown } } }).data;
+    expect(data.sections.spending).toEqual({
+      state: 'AT_SOURCE',
+      count: null,
+      sourceOperationId: 'budgetMine',
+      reason: null,
+    });
   });
 });

@@ -97,4 +97,14 @@ export class OrganizationChangeService {
   employeesLeftBy(day: BusinessDate, tx?: DbTx): Promise<string[]> {
     return this.announcements.employeesLeftBy(day, tx);
   }
+
+  /** `TERMINATED` employees whose `EMPLOYEE_LEFT` announcement has `effective_on <= day`, with their last working day. */
+  leaversBy(day: BusinessDate, tx?: DbTx): Promise<{ employeeId: string; leftOn: BusinessDate }[]> {
+    return this.announcements.leaversBy(day, tx);
+  }
+
+  /** True when `employeeId` is `TERMINATED` and has an `EMPLOYEE_LEFT` announcement with `effective_on <= day`. */
+  isLeaverBy(employeeId: string, day: BusinessDate, tx?: DbTx): Promise<boolean> {
+    return this.announcements.isLeaverBy(employeeId, day, tx);
+  }
 }

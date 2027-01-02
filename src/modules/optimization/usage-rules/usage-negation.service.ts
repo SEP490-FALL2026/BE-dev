@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import type { BusinessDate } from '../../../core/business-date';
+import { businessDateAt, type BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { LicensingUsageApi } from '../../licensing/public/licensing-usage.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { UsageEvidenceApi } from '../../usage/public/usage-evidence.api';
+import { usageCutoff } from '../../usage/public/usage-retention.policy';
 import type { CollectorUsagePair } from '../../usage/public/usage.extension-points';
 import { GhostSeatDecisionRepo } from '../ghost-seat/ghost-seat-decision.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
@@ -54,8 +55,11 @@ export class UsageNegationService {
       record.state === 'RECLAIM_DECIDED'
         ? ((await this.decisions.latestReclaimOf(record.id, tx))?.decidedOn ?? null)
         : null;
+    const lastActiveDate = record.usage?.lastActiveDate ?? null;
+    const nullLastActiveCutoff =
+      record.group === 'G4' && lastActiveDate === null ? await this.nullLastActiveCutoffOf(tx, record) : null;
     const reaction = reactionToActivity(
-      { state: record.state, lastActiveDate: record.usage?.lastActiveDate ?? null },
+      { group: record.group, state: record.state, lastActiveDate, nullLastActiveCutoff },
       activeDates,
       decidedOn,
     );
@@ -71,6 +75,15 @@ export class UsageNegationService {
     }
 
     return 'NONE';
+  }
+
+  private async nullLastActiveCutoffOf(tx: DbTx, record: GhostSeatRecord): Promise<BusinessDate> {
+    const organization = await this.organizationReads.getOrganization(tx);
+    const createdOn = organization
+      ? businessDateAt(record.createdAt, organization.timeZone)
+      : await this.organizationReads.businessToday(record.createdAt, tx);
+
+    return usageCutoff(createdOn);
   }
 
   /** The report of an application was just confirmed: reads its usage again for the people with a recommendation and applies the reaction. Returns how many closed. */

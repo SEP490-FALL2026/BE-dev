@@ -103,12 +103,14 @@ export function assessUsage(input: {
   /** The days of `VALUE`/`PASSIVE` activity of the chain, from every source (a stale one's positive days count). */
   activeDates: readonly BusinessDate[];
   appeared: boolean;
+  /** True when the seat was usable before the 6-month cutoff and any source read for the seat had confirmed coverage before the cutoff from `usableOn` onwards (`D31-19`, `D02-17`). */
+  heldSinceBeforeCutoff?: boolean;
   ranges: ReadonlyArray<[number, number]>;
   thresholds: Thresholds;
 }): UsageAssessment {
   const coverageDays = daysAfter(input.ranges, null);
   const lastActiveDate = input.activeDates.length > 0 ? [...input.activeDates].sort().at(-1)! : null;
-  if (!lastActiveDate && !input.appeared) {
+  if (!lastActiveDate && !input.appeared && !input.heldSinceBeforeCutoff) {
     return { status: 'NEVER_ACTIVE', lastActiveDate: null, inactiveDays: null, coverageDays, tier: 'ACTION' };
   }
   const inactiveDays = daysAfter(input.ranges, lastActiveDate);
@@ -171,7 +173,7 @@ const emptyEvidence = (): PersonEvidence => ({
 const laterOf = (a: BusinessDate | null, b: BusinessDate | null): BusinessDate | null =>
   a && b ? (a > b ? a : b) : (a ?? b);
 
-const weakerOf = (a: EvidenceMatchMethod | null, b: EvidenceMatchMethod | null): EvidenceMatchMethod | null =>
+export const weakerOf = (a: EvidenceMatchMethod | null, b: EvidenceMatchMethod | null): EvidenceMatchMethod | null =>
   a && b ? (METHOD_STRENGTH[b] < METHOD_STRENGTH[a] ? b : a) : (a ?? b);
 
 export function personEvidenceOf(sources: readonly EvidenceSource[], employeeId: string): PersonEvidence {
@@ -253,14 +255,25 @@ export const daysOfChain = (activeDates: readonly BusinessDate[], usableOn: Busi
 
 /**
  * What a day of activity does to a recommendation nobody has decided on or whose reclaim was decided (`US-10-04` AC-5, `Q-92`): a day after the last day it
- * rests on (any day for a `G3`) denies it; a decided reclaim is kept and flagged with the first such day.
+ * rests on (any day for a `G3`, or on/after `nullLastActiveCutoff` for a `G4` whose old `lastActiveDate` was purged) denies it; a decided reclaim is kept
+ * and flagged with the first such day.
  */
 export function reactionToActivity(
-  record: { state: string; lastActiveDate: BusinessDate | null },
+  record: {
+    group?: string;
+    state: string;
+    lastActiveDate: BusinessDate | null;
+    nullLastActiveCutoff?: BusinessDate | null;
+  },
   activeDates: readonly BusinessDate[],
   decidedOn: BusinessDate | null,
 ): { kind: 'NONE' } | { kind: 'NEGATE' } | { kind: 'FLAG'; firstDay: BusinessDate } {
-  const later = activeDates.filter((day) => record.lastActiveDate === null || day > record.lastActiveDate);
+  const later = activeDates.filter((day) => {
+    if (record.lastActiveDate !== null) return day > record.lastActiveDate;
+    if (record.group === 'G4' && record.nullLastActiveCutoff) return day >= record.nullLastActiveCutoff;
+
+    return true;
+  });
   if (record.state === 'RECLAIM_DECIDED') {
     const afterDecision = later.filter((day) => decidedOn === null || day > decidedOn);
 

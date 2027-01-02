@@ -343,11 +343,12 @@ describe('my software rights (integration, real PostgreSQL)', () => {
 
       return dataStatements(run.statements);
     };
-    const small = await statements(e3);
+    const small = await statements(e2);
     const large = await statements(e1);
 
     expect(large.length).toBe(small.length);
     const tables = new Set(large.flatMap(tablesOf));
-    for (const table of ['license_keys', 'cost_centers', 'subscriptions']) expect(tables.has(table)).toBe(false);
+    // SPEC N7: `meSoftwareRightList` reads `subscriptions` (via `VendorSuspensionService`) to derive `suspendedByVendor`.
+    for (const table of ['license_keys', 'cost_centers']) expect(tables.has(table)).toBe(false);
   });
 });

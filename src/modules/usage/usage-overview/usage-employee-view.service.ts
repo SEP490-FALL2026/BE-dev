@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import type { BusinessDate } from '../../../core/business-date';
+import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import type { PersonalVendorUsage } from '../public/usage-evidence.types';
+import { usageCutoff } from '../public/usage-retention.policy';
 import { UsageEmployeeRepo, type CollectorDayFacts, type SourceCoverage } from './usage-employee.repo';
 import {
   MAX_DETAIL_SOURCES,
@@ -29,6 +33,8 @@ interface ViewQuery {
 /** What is read to answer for one person: who they are, the range, the days counted (none while every day asked for is still to come). */
 interface Reading {
   employee: ScopedEmployee;
+  today: BusinessDate;
+  purged: boolean;
   range: UsageRange;
   period: UsagePeriod | null;
 }
@@ -65,6 +71,7 @@ export class UsageEmployeeViewService {
     if (!reading.period) return { employee, range, items: [], total: 0 };
     const people = [personOf(reading.employee)];
     const entitled = await this.ties.entitledOf(people, reading.range);
+    if (reading.purged) return this.purgedSoftware(employee, range, entitled, query);
     const { rows, total } = await this.series.page({
       ...this.filterOf(reading, reading.period, people),
       holders: await this.ties.holdersAmong(people, reading.range),
@@ -103,20 +110,8 @@ export class UsageEmployeeViewService {
       application: refName(applicationId, names),
       range: countedOf(reading),
     };
-    if (!reading.period) {
-      return {
-        ...base,
-        hasSeat: false,
-        status: 'NO_DATA',
-        activeDays: 0,
-        coveredDays: 0,
-        updatedAt: null,
-        lastActiveWindow: null,
-        activeWindows: [],
-        vendorSources: [],
-        sourcesTruncated: false,
-        collector: null,
-      };
+    if (!reading.period || reading.purged) {
+      return this.emptyDetailFor(reading, base, applicationId);
     }
     const people = [personOf(reading.employee)];
     const entitled = await this.ties.entitledOf(people, reading.range, applicationId);
@@ -153,8 +148,47 @@ export class UsageEmployeeViewService {
     if (!resolved.ok) throw new UsageOverviewRefusedError('RANGE_INVALID', resolved.problem);
     const employee = await this.scope.employeeInScope(actor, employeeId, today);
     if (!employee) throw new UsageOverviewRefusedError('EMPLOYEE_NOT_FOUND');
+    const purged = await this.scope.isPurgedLeaver(employee.employeeId, today);
 
-    return { employee, range: resolved.range, period: wholeRangeOf(resolved.range) };
+    return { employee, today, purged, range: resolved.range, period: wholeRangeOf(resolved.range) };
+  }
+
+  private async emptyDetailFor(
+    reading: Reading,
+    base: { employee: EmployeeRef; application: ApplicationRef; range: CountedRange },
+    applicationId: string,
+  ): Promise<SoftwareDetail> {
+    const hasSeat = reading.period
+      ? (await this.ties.entitledOf([personOf(reading.employee)], reading.range, applicationId)).length > 0
+      : false;
+
+    return emptyDetail(base, hasSeat);
+  }
+
+  private async purgedSoftware(
+    employee: EmployeeRef,
+    range: CountedRange,
+    entitled: ReadonlyArray<{ applicationId: string }>,
+    query: { page: number; pageSize: number },
+  ): Promise<SoftwareList> {
+    const appIds = [...new Set(entitled.map((pair) => pair.applicationId))].sort();
+    const slice = appIds.slice((query.page - 1) * query.pageSize, query.page * query.pageSize);
+    const names = await this.namesOf(slice.map((applicationId) => ({ applicationId })));
+
+    return {
+      employee,
+      range,
+      items: slice.map((applicationId) => ({
+        application: refName(applicationId, names),
+        hasSeat: true,
+        status: 'NO_DATA',
+        activeDays: 0,
+        coveredDays: 0,
+        updatedAt: null,
+        lastActiveWindow: null,
+      })),
+      total: appIds.length,
+    };
   }
 
   private filterOf(
@@ -162,7 +196,13 @@ export class UsageEmployeeViewService {
     period: UsagePeriod,
     people: SeriesFilter['people'],
   ): Omit<SeriesFilter, 'holders' | 'entitled' | 'skip' | 'take'> {
-    return { range: reading.range, periods: [period], grouping: 'APPLICATION', people };
+    return {
+      range: reading.range,
+      retentionCutoff: usageCutoff(reading.today),
+      periods: [period],
+      grouping: 'APPLICATION',
+      people,
+    };
   }
 
   /** The applications of the rows, by id, with their name and logo, in one read. */
@@ -181,7 +221,12 @@ export class UsageEmployeeViewService {
     reading: Reading,
     period: UsagePeriod,
   ): Promise<{ vendorSources: VendorSourceDetail[]; sourcesTruncated: boolean }> {
-    const read = await this.employees.sourceCoverage(applicationId, reading.range, MAX_DETAIL_SOURCES + 1);
+    const read = await this.employees.sourceCoverage(
+      applicationId,
+      reading.range,
+      MAX_DETAIL_SOURCES + 1,
+      usageCutoff(reading.today),
+    );
     const shown = read.slice(0, MAX_DETAIL_SOURCES);
     const active = await this.employees.vendorActiveDates(applicationId, reading.employee.employeeId, reading.range);
 
@@ -206,6 +251,27 @@ export class UsageEmployeeViewService {
 
     return days.length === 0 ? null : collectorDetailOf(days, period);
   }
+
+  /** Vendor-reported usage of `employeeId` within the 6-month retention window for personal-data export (N17). */
+  async personalVendorUsage(employeeId: string, today: BusinessDate, tx?: DbTx): Promise<PersonalVendorUsage[]> {
+    const timeZone = (await this.organizationReads.getOrganization(tx))?.timeZone ?? 'Asia/Ho_Chi_Minh';
+    const rows = await this.employees.personalVendorUsage(employeeId, usageCutoff(today), timeZone, tx);
+    if (rows.length === 0) return [];
+    const apps = await this.catalog.getCollectorApplications(
+      rows.map((row) => row.applicationId),
+      tx,
+    );
+    const nameById = new Map(apps.map((app) => [app.id, app.name]));
+
+    return rows
+      .map((row) => ({
+        applicationName: nameById.get(row.applicationId) ?? row.applicationId,
+        reportedUntil: row.reportedUntil,
+        activeDates: row.activeDates,
+        activeWindows: row.activeWindows,
+      }))
+      .sort((a, b) => a.applicationName.localeCompare(b.applicationName));
+  }
 }
 
 const personOf = (employee: ScopedEmployee) => ({
@@ -221,6 +287,25 @@ const countedOf = (reading: Reading): CountedRange => ({
   to: reading.range.to,
   days: reading.period?.days ?? 0,
 });
+
+function emptyDetail(
+  base: { employee: EmployeeRef; application: ApplicationRef; range: CountedRange },
+  hasSeat: boolean,
+): SoftwareDetail {
+  return {
+    ...base,
+    hasSeat,
+    status: 'NO_DATA',
+    activeDays: 0,
+    coveredDays: 0,
+    updatedAt: null,
+    lastActiveWindow: null,
+    activeWindows: [],
+    vendorSources: [],
+    sourcesTruncated: false,
+    collector: null,
+  };
+}
 
 export function lastWindowOf(windows: readonly ActiveWindow[], lastActiveDate: string | null): ActiveWindow | null {
   let latest: ActiveWindow | null = null;

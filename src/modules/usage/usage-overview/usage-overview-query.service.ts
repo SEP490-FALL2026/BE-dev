@@ -3,6 +3,7 @@ import { pageOf, type Page } from '../../../core/application/pagination';
 import type { AuthenticatedPrincipal } from '../../../infrastructure/security/tokens/access-token-verifier.port';
 import { CatalogApi } from '../../catalog/public/catalog.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
+import { usageCutoff } from '../public/usage-retention.policy';
 import { UsageOverviewRefusedError } from './usage-overview.errors';
 import { dataStatusOf, periodsOf, resolveRange } from './usage-overview.policy';
 import { UsageOverviewRepo, type SeriesRow } from './usage-overview.repo';
@@ -36,14 +37,17 @@ export class UsageOverviewQueryService {
     if (periods.length === 0) return nothing;
     const people = await this.scope.peopleOf(actor, query, today);
     if (people.length === 0) return nothing;
+    const purged = query.employeeId !== undefined && (await this.scope.isPurgedLeaver(query.employeeId, today));
 
     const { rows, total } = await this.repo.page({
       range,
+      retentionCutoff: usageCutoff(today),
       periods,
       grouping: query.groupBy,
       people,
-      holders: await this.ties.holdersAmong(people, range, query.applicationId),
+      holders: purged ? [] : await this.ties.holdersAmong(people, range, query.applicationId),
       entitled: await this.ties.entitledOf(people, range, query.applicationId),
+      purged,
       applicationId: query.applicationId,
       sourceKind: query.sourceKind,
       sourceId: query.sourceId,

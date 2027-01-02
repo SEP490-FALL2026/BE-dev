@@ -2,6 +2,7 @@ import { addDays } from '../../../src/core/business-date';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
 import type { SystemActor } from '../../../src/modules/licensing/public/licensing.types';
 import { TransferImpactService } from '../../../src/modules/personnel/transfer-effect/transfer-impact.service';
+import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import { RequestsApi } from '../../../src/modules/requests/public/requests.api';
 import { OffboardingHarness } from '../../support/offboarding-harness';
 import type { Person } from '../../support/request-harness';
@@ -125,9 +126,9 @@ describe('the impact of a transfer, read and never written (integration, real Po
 
     const found = await impact(u, u.mover, effectiveOn);
 
-    // The seat the person holds, and the seat of the grant being carried out for them: both are theirs to lose when the grace ends.
-    expect(found.rightsToRevoke).toHaveLength(2);
-    expect(found.rightsToRevoke.map((right) => right.assignmentId)).toContain(seat);
+    // SPEC N20: only the granted seat is listed to revoke; the IN_PROGRESS grant is excluded until granted.
+    expect(found.rightsToRevoke).toHaveLength(1);
+    expect(found.rightsToRevoke.map((right) => right.assignmentId)).toEqual([seat]);
     expect(found.rightsToRevoke.every((right) => right.revocable && !right.revocationUnderWay)).toBe(true);
     expect(found.openRequestsToCancel.map((item) => item.requestId).sort()).toEqual([waiting, approved].sort());
     expect(found.provisioningInFlight.map((item) => item.requestId)).toEqual([running]);
@@ -233,12 +234,14 @@ describe('the impact of a transfer, read and never written (integration, real Po
   });
 
   it('leaves out the requests sent from another department than the one the person leaves', async () => {
-    const { u, waiting, approved } = await busyMover();
+    const { u, seat, waiting, approved } = await busyMover();
     const elsewhere = await example();
 
     const found = await impact(elsewhere, u.mover, mondayFrom(10));
 
-    expect(found.rightsToRevoke).toHaveLength(2);
+    // SPEC N20: only the granted seat is listed to revoke; the IN_PROGRESS grant is excluded.
+    expect(found.rightsToRevoke).toHaveLength(1);
+    expect(found.rightsToRevoke.map((right) => right.assignmentId)).toEqual([seat]);
     expect(found.openRequestsToCancel.map((item) => item.requestId)).not.toContain(waiting);
     expect(found.openRequestsToCancel.map((item) => item.requestId)).not.toContain(approved);
     expect(found.openRequestsToCancel).toEqual([]);
@@ -255,5 +258,41 @@ describe('the impact of a transfer, read and never written (integration, real Po
       provisioningInFlight: [],
       commitmentToRelease: [],
     });
+  });
+
+  it('VD-N20a: preview excludes an IN_PROGRESS grant seat and matches the revocations opened when the transfer takes effect', async () => {
+    const u = await example();
+    const moverCode = `TI-E${n}`;
+    const dest = await example();
+    const grantedSeat = await h.seatOf(u.mover, { subscriptionId: seatSubscription }, moverCode);
+    const inFlightReq = await approvedFor(u, u.mover, 2);
+    const inFlightTaskId = await granted(inFlightReq, 2);
+    await h.claim(inFlightTaskId).expect(200);
+    const { rows: inFlightRows } = await h.ctx.sql.query<{ assignment_id: string }>(
+      `SELECT assignment_id FROM provisioning_tasks WHERE id = $1`,
+      [inFlightTaskId],
+    );
+    const inFlightAssignmentId = inFlightRows[0].assignment_id;
+
+    const preview = await impact(u, u.mover, h.today());
+    expect(preview.rightsToRevoke.map((right) => right.assignmentId)).toEqual([grantedSeat]);
+    expect(preview.rightsToRevoke.map((right) => right.assignmentId)).not.toContain(inFlightAssignmentId);
+    expect(preview.provisioningInFlight.map((item) => item.requestId)).toEqual([inFlightReq]);
+
+    const transfer = await h.moveToday(u.mover, dest.department);
+    await h.ctx.app.get(TransferRevocationService, { strict: false }).sweep(new Date());
+
+    const { rows: revokeRows } = await h.ctx.sql.query<{ assignment_id: string }>(
+      `SELECT t.assignment_id
+         FROM provisioning_tasks t
+         JOIN provisioning_task_reasons r ON r.task_id = t.id
+        WHERE r.reference_id = $1 AND r.source = 'TRANSFER'
+        ORDER BY t.assignment_id`,
+      [transfer.id],
+    );
+    const openedRevocations = revokeRows.map((row) => row.assignment_id);
+    expect(openedRevocations).toEqual([grantedSeat]);
+    expect(openedRevocations).not.toContain(inFlightAssignmentId);
+    expect(preview.rightsToRevoke.map((right) => right.assignmentId)).toEqual(openedRevocations);
   });
 });

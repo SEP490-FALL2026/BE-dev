@@ -201,4 +201,36 @@ describe('send a budget version with BM-12', () => {
       .expect(200);
     expect(await snapshot(version.id)).toMatchObject({ state: 'SENT', form_attachment_id: id });
   });
+
+  it('VD-N16a: sends BM-12 with two LINE_NAME_CHANGED warnings when two codes are swapped without blocking', async () => {
+    const { version } = await setup(57_000_000);
+    const form = await buildVersionForm(h, version.id, {
+      fit: false,
+      cells: {
+        A11: 'BM10-7',
+        A12: 'BM10-6',
+        I11: 12_000_000,
+        I12: 36_000_000,
+      },
+    });
+    expect((await send(version.id, form)).status).toBe(200);
+    const stored = await snapshot(version.id);
+    expect(stored.state).toBe('SENT');
+    expect(stored.form_warnings?.items).toEqual([
+      {
+        code: 'LINE_NAME_CHANGED',
+        lineCode: 'BM10-6',
+        expected: 'Figma · Pro',
+        actual: 'Jira · Standard',
+        reason: null,
+      },
+      {
+        code: 'LINE_NAME_CHANGED',
+        lineCode: 'BM10-7',
+        expected: 'Jira · Standard',
+        actual: 'Figma · Pro',
+        reason: null,
+      },
+    ]);
+  });
 });

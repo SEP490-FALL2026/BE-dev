@@ -7,7 +7,7 @@ import type { AuthenticatedPrincipal } from '../../../infrastructure/security/to
 import { IdentityAccessApi } from '../../identity-access/public/identity-access.api';
 import { AssignmentNotOpenError } from '../../licensing/public/licensing.errors';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import type { ProvisioningTaskStatus, SystemActor } from '../../licensing/public/licensing.types';
+import type { SystemActor } from '../../licensing/public/licensing.types';
 import { OrganizationApi } from '../../organization/public/organization.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { TransferClosureService } from './transfer-closure.service';
@@ -15,6 +15,7 @@ import { TransferEffectRepo } from './transfer-effect.repo';
 import { transferRightDueOn } from './transfer-effect.policy';
 import type { HeldTransfer, SweptRef } from './transfer-effect.types';
 import { TransferRevocationRefusedError } from './transfer-revocation.errors';
+import { grantStatusOfSeats } from './transfer-old-rights.service';
 import { pictureIdsOf, revocationDue, rightsToTakeBack, sweptOf } from './transfer-sweep.policy';
 import { TransferTellingService } from './transfer-telling.service';
 
@@ -156,12 +157,7 @@ export class TransferRevocationService {
     options: { noReopenAfterFailure: boolean; actor: AuthenticatedPrincipal | SystemActor; bySubstitute?: boolean },
   ): Promise<Omit<TransfersRevoked, 'closed'>> {
     const seats = await this.licensing.listPersonalSeatsOf(held.employeeId, today, tx);
-    const grantStatusOf = new Map<string, ProvisioningTaskStatus | null>();
-    for (const seat of seats) {
-      if (seat.grantedOn === null) {
-        grantStatusOf.set(seat.assignmentId, await this.licensing.grantTaskStatusOfAssignment(tx, seat.assignmentId));
-      }
-    }
+    const grantStatusOf = await grantStatusOfSeats(tx, this.licensing, seats);
     const done = { created: 0, reasonAdded: 0 };
     const chains = await this.licensing.renewalCarryChainsOf(tx, pictureIdsOf(held) ?? [], held.employeeId);
     for (const right of rightsToTakeBack(

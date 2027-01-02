@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { itAdminLoadSchema } from '../department-it-substitute/department-it-substitute.dto';
@@ -21,14 +22,14 @@ export const createDepartmentBodySchema = z.strictObject({
   }),
   name: z.string().normalize('NFC').trim().max(DEPARTMENT_NAME_MAX_LENGTH),
   function: z.string().normalize('NFC').trim().max(DEPARTMENT_FUNCTION_MAX_LENGTH).nullish(),
-  itAdminEmployeeId: z.uuid().nullish(),
+  itAdminEmployeeId: personId().nullish(),
 });
 
 /** A department has no parent and its Cost Center cannot change: neither is a field (US-03-06 AC-3, AC-4). Same limits as creating. */
 export const updateDepartmentBodySchema = z.strictObject({
   name: z.string().normalize('NFC').trim().max(DEPARTMENT_NAME_MAX_LENGTH).optional(),
   function: z.string().normalize('NFC').trim().max(DEPARTMENT_FUNCTION_MAX_LENGTH).nullable().optional(),
-  itAdminEmployeeId: z.uuid().nullable().optional(),
+  itAdminEmployeeId: personId().nullable().optional(),
 });
 
 /**
@@ -53,13 +54,13 @@ export const listMembersQuerySchema = z.strictObject({
 export const departmentIdParamSchema = z.strictObject({ id: z.uuid() });
 
 export const assignHeadBodySchema = z.strictObject({
-  employeeId: z.uuid(),
+  employeeId: personId(),
   effectiveFrom: businessDate,
 });
 export const vacateHeadBodySchema = z.strictObject({ effectiveFrom: businessDate });
 /** The person who is to follow the head, from a day after today (`QĐ-87`). */
 export const designateSuccessorBodySchema = z.strictObject({
-  employeeId: z.uuid(),
+  employeeId: personId(),
   effectiveFrom: businessDate,
 });
 export const clearSuccessorBodySchema = emptyBodySchema;

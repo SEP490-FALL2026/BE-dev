@@ -67,6 +67,7 @@ export interface AssignmentSummaryView extends AssignmentView {
   plan: { planId: string; planName: string; applicationName: string; logoUrl: string | null };
   costCenter: { id: string; code: string; name: string } | null;
   revocation: AssignmentRevocation | null;
+  suspendedByVendor: boolean;
 }
 
 /** Who holds the seat a request is granted and under which account, with what a service account says besides (`US-05-21`). */

@@ -204,14 +204,14 @@ export const BUDGET_TEXTS = {
   },
   BUDGET_NEXT_YEAR_MISSING: {
     vi: {
-      title: 'Chưa có ngân sách năm {year}',
+      title: 'Ngân sách năm {year} chưa được ban hành',
       message:
-        'Chưa có ngân sách năm {year} được phê duyệt[ của {costCenterId:name}][ cho {costCenterCount} Cost Center]. Các yêu cầu chi sẽ phải chờ đến khi có ngân sách.',
+        'Chưa có ngân sách năm {year} được ban hành[ của {costCenterId:name}][ cho {costCenterCount} Cost Center]. Các Request trả phí của năm {year} phải chờ tới khi ngân sách được ban hành.',
     },
     en: {
-      title: 'No approved budget for {year}',
+      title: 'Budget for {year} has not been issued',
       message:
-        'No approved budget for {year}[ for {costCenterId:name}][ across {costCenterCount} Cost Center(s)]. Spending requests will wait until a budget is approved.',
+        'No budget for {year} has been issued[ for {costCenterId:name}][ across {costCenterCount} Cost Center(s)]. Paid requests for {year} must wait until a budget is issued.',
     },
   },
   BUDGET_REVIEW_DUE: {

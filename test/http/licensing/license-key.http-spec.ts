@@ -1,6 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types';
+import { LicenseKeyLotNotFoundError } from '../../../src/modules/licensing/license-key/license-key.errors';
+import { LicenseKeyService } from '../../../src/modules/licensing/license-key/license-key.service';
 import { bodyOf } from '../../support/api-body';
 import { bearer, createHttpContractApp, principal } from '../../support/http-contract-app';
 
@@ -112,5 +116,57 @@ describe('license key vault routes (e2e, no database)', () => {
       expect(bodyOf(response).error.code).toBe('VALIDATION_ERROR');
       expect(JSON.stringify(response.body)).not.toContain(KEY);
     }
+  });
+});
+
+describe('VD-N9: licenseKeyImport 404 LICENSE_LOT.NOT_FOUND matches openapi.json (e2e, no database)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    app = await createHttpContractApp({
+      overrides: [
+        {
+          token: LicenseKeyService,
+          useValue: { import: jest.fn().mockRejectedValue(new LicenseKeyLotNotFoundError()) },
+        },
+      ],
+    });
+  });
+
+  afterAll(async () => {
+    await app?.close();
+  });
+
+  it('VD-N9: returns 404 LICENSE_LOT.NOT_FOUND for an unknown lot and matches openapi.json', async () => {
+    const response = await request(app.getHttpServer())
+      .post(`${KEYS}/imports`)
+      .set('Authorization', bearer(principal(['IT_ADMIN'])))
+      .send({ subscriptionId: ID, keys: [KEY] })
+      .expect(404);
+
+    expect(bodyOf(response).error.code).toBe('LICENSE_LOT.NOT_FOUND');
+
+    const openapi = JSON.parse(readFileSync(join(__dirname, '..', '..', '..', 'openapi.json'), 'utf8')) as {
+      paths: Record<
+        string,
+        {
+          post?: {
+            responses?: Record<
+              string,
+              {
+                content?: {
+                  'application/json'?: { examples?: Record<string, { value?: { error?: { code?: string } } }> };
+                };
+              }
+            >;
+          };
+        }
+      >;
+    };
+    const examples =
+      openapi.paths['/api/v1/license-keys/imports']?.post?.responses?.['404']?.content?.['application/json']
+        ?.examples ?? {};
+    const codes = Object.values(examples).map((ex) => ex.value?.error?.code);
+    expect(codes).toEqual(['LICENSE_LOT.NOT_FOUND']);
   });
 });

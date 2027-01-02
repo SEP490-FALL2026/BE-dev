@@ -177,3 +177,39 @@ Khi nhận `PROVISIONING.COMPLETION_ROUTE_MISMATCH`, đọc `details.expected` �
 
 - **Route đọc:** `GET /api/v1/purchase-invoices` và `GET /api/v1/purchase-invoices/{id}` (giữ nguyên hợp đồng).
 - **Đổi ở BE (`D01-12`):** IT Admin đang phụ trách phòng của Request xem được hóa đơn của lô khóa mua cho Request đó (cả trong danh sách và ở chi tiết), cùng phạm vi phòng như hóa đơn Request. IT phòng khác vẫn nhận `404` và không thấy trong danh sách. Quyền nộp lại (`POST /api/v1/purchase-invoices/{id}/resubmission`) không đổi (chỉ chính người nộp); IT thay nộp hóa đơn mới cùng số cho lô đó.
+
+### 6. Nhãn ngày dùng cuối trống cho khuyến nghị `G4` sau dọn dữ liệu 6 tháng (`N1`)
+
+- **Màn áp dụng:** Hàng đợi tối ưu ghế (`G4` / `activityStatus = "INACTIVE"`).
+- **Đổi ở BE:** Số liệu sử dụng nhà cung cấp được xóa sau 6 tháng lịch (`usage_activity_days` và `usage_import_rows`). Ghế giữ trước mốc 6 tháng có báo cáo phủ trước mốc nhưng ngày dùng cuối đã bị xóa vẫn là `G4` (`activityStatus = "INACTIVE"`) với `lastActiveDate = null`.
+- **Việc FE phải làm:** Khi `activityStatus = "INACTIVE"` mà `lastActiveDate` là `null`, hiển thị _"không dùng trong 6 tháng gần nhất"_ — **không** hiển thị _"chưa từng dùng"_ (chữ đó chỉ dành cho `G3` / `NEVER_ACTIVE`).
+
+### 7. Cảnh báo `LINE_NAME_CHANGED` khi kiểm tệp `BM-12` (`N16`)
+
+- **Màn áp dụng:** Xem trước kiểm tệp `BM-12` và chi tiết phiên bản ngân sách (`formCheck.warnings`).
+- **Đổi ở BE:** Bổ sung mã cảnh báo không chặn `LINE_NAME_CHANGED` khi tên phần mềm hoặc tên gói ở dòng mang mã hệ thống (`CS-`, `CP-`, `BM10-`) khác tên gốc của mã đó. Riêng mã `LINE_NAME_CHANGED`, hai trường `expected` và `actual` là **chữ** (`tên phần mềm · gói` hoặc `tên phần mềm`), còn mọi mã cảnh báo khác giữ nguyên là số tiền (minor units).
+- **Việc FE phải làm:** Khi `warning.code === "LINE_NAME_CHANGED"`, hiển thị `expected` và `actual` như văn bản (không định dạng tiền tệ).
+
+### 8. Nhãn tạm ngưng do nhà cung cấp (`suspendedByVendor`) (`N7`)
+
+- **Route áp dụng:** `GET /api/v1/me/software-rights` (`meSoftwareRightList`), `GET /api/v1/license-assignments` (`licenseAssignmentList`), `GET /api/v1/departments/{id}/tools-in-use` (`departmentToolsInUse`).
+- **Đổi ở BE:** Bổ sung trường boolean suy ra khi đọc `suspendedByVendor` trên từng dòng quyền. Giá trị là `true` khi quyền đang giữ trên một thuê bao `ACTIVE` loại `TERM`, `autoRenew = false`, ngày nghiệp vụ hiện tại **sau** ngày gia hạn (`renewalDate`, không có thì `endDate`), chưa có kỳ kế và chưa có kết quả gia hạn (`OUTCOME_RECORDED`). Trạng thái `status` của quyền giữ nguyên. Khi IT ghi gia hạn trễ hoặc hủy, trường tự trở về `false`. Quyền không gắn thuê bao luôn là `false`.
+- **Việc FE phải làm:** Hiển thị nhãn phụ _"Tạm ngưng do nhà cung cấp"_ (hoặc cảnh báo tương đương) khi `suspendedByVendor === true`, không đổi trạng thái chính của quyền.
+
+### 9. Từ chối cấp `K1` bằng email công ty của nhân viên khác (`N2`)
+
+- **Route áp dụng:** `POST /api/v1/provisioning-tasks` (`provisioningTaskGrant`, cấp gói `K1`).
+- **Đổi ở BE (`QĐ-114x`):** Sau khi chuẩn hóa chuỗi tài khoản (`normalizeAccountIdentifier`, có NFKC) và chuẩn hóa email, nếu email công ty trùng với email công ty của **nhân viên khác** (kể cả người đã nghỉ), BE trả `422 PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE` (kèm `details.email`) và không ghi gì. Email alias trong miền công ty không thuộc ai vẫn được chấp nhận; chuỗi có ký tự ẩn không hợp lệ trả `422 PROVISIONING.PERSONAL_ACCOUNT`. Không áp dụng cho `K2`, `K4`, tài khoản dịch vụ và đổi gói tại chỗ.
+- **Việc FE phải làm:** Khi gặp `422 PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE`, báo rõ email công ty (`details.email`) đang thuộc nhân viên khác để IT Admin nhập đúng email của người được cấp.
+
+### 10. Ô chi tiêu trên tổng quan Trưởng phòng (`N6`)
+
+- **Route áp dụng:** `GET /api/v1/dashboards/manager` (`managerDashboardGet`).
+- **Đổi ở BE:** Mục `sections.spending` đổi từ `NOT_AVAILABLE` sang `availability = "AT_SOURCE"` với `sourceOperationId = "budgetMine"` (cùng nguồn với `approvedBudgetLines`).
+- **Việc FE phải làm:** Đọc và hiển thị ô _Chi tiêu_ của Trưởng phòng từ nguồn `budgetMine` thay vì hiện trạng thái không có dữ liệu.
+
+### 11. Số liệu sử dụng từ hãng trong tệp _Dữ liệu của tôi_ (`N17`)
+
+- **Route áp dụng:** `GET /api/v1/me/personal-data` (`personalDataExport`).
+- **Đổi ở BE (`QĐ-155p`, `D31-17`, `D02-15`):** Tệp JSON xuất ra bổ sung mảng `vendorUsage` trong cửa sổ 6 tháng lịch gần nhất; mỗi ứng dụng có báo cáo đã xác nhận phủ tới mốc 6 tháng trở lại đây là một phần tử `{ applicationName, reportedUntil, activeDates, activeWindows }`. Email từng thuộc nhân viên khác chỉ lấy ngày dùng sau ngày ánh xạ gần nhất của người đó kết thúc (`activeWindows` cắt `from` từ ngày kế sau). Khối `after` của nhật ký `PERSONAL_DATA.EXPORTED` thêm số đếm `vendorUsage`. Không kèm kết luận hay mức đề nghị thu hồi, tên tệp nhập hay tên người nhập.
+- **Việc FE phải làm:** Cập nhật phần mô tả nội dung tệp tải về ở màn _Hồ sơ của tôi_ (nếu có) gồm đủ hai nguồn dữ liệu sử dụng (`usageDays` từ collector và `vendorUsage` do hãng báo trong 6 tháng); lưu ý mảng `activeDates` rỗng nghĩa là báo cáo của hãng không ghi nhận ngày nào, **không** phải kết luận không sử dụng.

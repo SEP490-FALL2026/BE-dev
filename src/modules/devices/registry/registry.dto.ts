@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { businessDateSchema, responseBusinessDate } from '../../../infrastructure/http/dto/business-date.dto';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 import { ASSET_DEVICE_TYPES } from '../asset-code/asset-code.policy';
@@ -21,7 +22,7 @@ export const deviceCreateBodySchema = z.strictObject({
     .max(BUNDLED_PLANS_MAX)
     .refine((ids) => new Set(ids).size === ids.length, 'bundledPlanIds must be unique')
     .optional(),
-  holderEmployeeId: z.uuid().optional(),
+  holderEmployeeId: personId().optional(),
   handedOverOn: businessDateSchema(
     'handedOverOn must be a date',
     'The day the machine was handed over as YYYY-MM-DD; it must exist, and it is not after today nor before the holder was hired. Today when omitted.',
@@ -39,7 +40,7 @@ export const deviceListQuerySchema = z.strictObject({
   search: text(100)
     .meta({ description: 'Matches the asset code and the hostname, ignoring case and accents.' })
     .optional(),
-  holderEmployeeId: z.uuid().optional(),
+  holderEmployeeId: personId().optional(),
   state: z.enum(COLLECTION_STATES).optional(),
   custody: z.enum(['IN_STOCK', 'ASSIGNED', 'AWAITING_RETURN', 'RETIRED']).optional(),
   condition: z.enum(DEVICE_CONDITIONS).optional(),

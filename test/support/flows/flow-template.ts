@@ -19,8 +19,10 @@ import { SubscriptionRenewalSweeper } from '../../../src/modules/licensing/subsc
 import { DecisionFollowUpSweeper } from '../../../src/modules/optimization/decision/decision-follow-up.job';
 import { InternalRulesSweeper } from '../../../src/modules/optimization/internal-rules/internal-rules.job';
 import { OrganizationChangeSweeper } from '../../../src/modules/organization/change-announcement/organization-change.job';
+import { DepartureClosureSweeper } from '../../../src/modules/personnel/departure-closure/departure-closure.job';
 import { LeaveReturnSweeper } from '../../../src/modules/personnel/leave/leave-return.job';
 import { NoticeOverdueSweeper } from '../../../src/modules/personnel/notice/notice-overdue.job';
+import { TransferEffectSweeper } from '../../../src/modules/personnel/transfer-effect/transfer-effect.job';
 import { DemoAccountsApi } from '../../../src/modules/installation/public/demo-accounts.api';
 import { LocalDemoStockIdleTaskApi } from '../../../src/modules/budgets/public/local-demo-stock-idle-task.api';
 import { LocalDemoInvoiceTaskApi } from '../../../src/modules/requests/public/local-demo-invoice-task.api';
@@ -69,6 +71,8 @@ export const SWEEPER_OVERRIDES: { token: unknown; useValue: unknown }[] = [
   OrganizationChangeSweeper,
   LeaveReturnSweeper,
   NoticeOverdueSweeper,
+  TransferEffectSweeper,
+  DepartureClosureSweeper,
   InternalRulesSweeper,
   DecisionFollowUpSweeper,
 ].map((token) => ({ token, useValue: {} }));

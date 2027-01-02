@@ -13,8 +13,10 @@ import { RevocationOverdueSweeper } from '../../src/modules/personnel/departure-
 import { TransferEffectSweeper } from '../../src/modules/personnel/transfer-effect/transfer-effect.job';
 import { InvoiceTaskJob } from '../../src/modules/requests/invoice-task/invoice-task.job';
 import { PurchaseInvoiceConfirmOverdueJob } from '../../src/modules/requests/purchase-invoice/confirm-due/purchase-invoice-confirm-overdue.job';
+import { EmployeeImportRetentionSweeper } from '../../src/modules/data-import/employee-import/retention/employee-import-retention.job';
 import { CollectorRetentionSweeper } from '../../src/modules/usage/collector-retention/collector-retention.job';
 import { VendorAccountEvidenceSweeper } from '../../src/modules/usage/vendor-account-review/vendor-account-evidence-retention.job';
+import { VendorUsageRetentionSweeper } from '../../src/modules/usage/vendor-usage-retention/vendor-usage-retention.job';
 import { SWEEPER_OVERRIDES } from './flows/flow-template';
 
 /** Keep scheduled business passes out of the seed snapshots, including jobs added after the flow template. */
@@ -38,5 +40,7 @@ export const seedSweeperOverrides = [
     PurchaseInvoiceConfirmOverdueJob,
     CollectorRetentionSweeper,
     VendorAccountEvidenceSweeper,
+    VendorUsageRetentionSweeper,
+    EmployeeImportRetentionSweeper,
   ].map((token) => ({ token, useValue: {} })),
 ];

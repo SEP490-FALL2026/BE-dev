@@ -6,6 +6,7 @@ import type { Grouping, SourceKind, UsagePeriod, UsageRange } from './usage-over
 
 export interface SeriesFilter {
   range: UsageRange;
+  retentionCutoff: BusinessDate;
   periods: readonly UsagePeriod[];
   grouping: Grouping;
   /** The people read, each with the department they are read under. */
@@ -19,6 +20,8 @@ export interface SeriesFilter {
   }>;
   /** The software each department's people hold a seat of in the range: where there may be nothing to read yet. */
   entitled: ReadonlyArray<{ departmentId: string; applicationId: string }>;
+  /** True when filtering to a single purged leaver: suppress all vendor/collector coverage and activity (`N1`). */
+  purged?: boolean | undefined;
   applicationId?: string | undefined;
   sourceKind?: SourceKind | undefined;
   sourceId?: string | undefined;
@@ -91,7 +94,8 @@ function groupsOf(grouping: Grouping, vendorOn: Prisma.Sql, sourceCondition: Pri
  * not); a day is covered when a report of a source or a collector observation says what happened on it.
  */
 function factsOf(filter: SeriesFilter, flags: { vendorOn: Prisma.Sql; collectorOn: Prisma.Sql }): Prisma.Sql {
-  const { range } = filter;
+  const { range, retentionCutoff } = filter;
+  const vendorFrom = retentionCutoff > range.from ? retentionCutoff : range.from;
   const sourceCondition = (column: string): Prisma.Sql =>
     filter.sourceId ? Prisma.sql`AND ${Prisma.raw(column)} = ${filter.sourceId}::uuid` : Prisma.empty;
   const applicationCondition = (column: string): Prisma.Sql =>
@@ -121,12 +125,15 @@ function factsOf(filter: SeriesFilter, flags: { vendorOn: Prisma.Sql; collectorO
       UNION SELECT department_id, application_id FROM c_obs WHERE responses > 0),
     v_cov AS (
       SELECT p.department_id, s.application_id, s.id AS source_id, NULL::text AS tool,
-             greatest(i.coverage_from, ${range.from}::date) + g.n AS day, i.confirmed_at AS updated_at
+             greatest(i.coverage_from, ${vendorFrom}::date) + g.n AS day, i.confirmed_at AS updated_at
         FROM pairs p
         JOIN usage_sources s ON s.application_id = p.application_id
         JOIN usage_imports i ON i.source_id = s.id AND i.status = 'COMPLETED'
-        CROSS JOIN LATERAL generate_series(0, least(i.coverage_to, ${range.effectiveTo}::date) - greatest(i.coverage_from, ${range.from}::date)) AS g(n)
-       WHERE ${flags.vendorOn} ${sourceCondition('s.id')}),
+         AND i.coverage_to >= ${retentionCutoff}::date
+         AND i.coverage_from <= ${range.effectiveTo}::date
+         AND i.coverage_to >= ${vendorFrom}::date
+        CROSS JOIN LATERAL generate_series(0, least(i.coverage_to, ${range.effectiveTo}::date) - greatest(i.coverage_from, ${vendorFrom}::date)) AS g(n)
+       WHERE ${flags.vendorOn} AND ${vendorFrom}::date <= ${range.effectiveTo}::date ${sourceCondition('s.id')}),
     c_cov AS (
       SELECT o.department_id, o.application_id, o.source_id, o.tool, o.day, o.updated_at
         FROM c_obs o JOIN pairs p ON p.department_id = o.department_id AND p.application_id = o.application_id),
@@ -147,8 +154,8 @@ const SAME_GROUP = (left: string, right: string): Prisma.Sql =>
 
 /** The statement of one page of the series: the days are counted in the database, in one statement, whatever the number of days or groups. */
 function seriesSql(filter: SeriesFilter): Prisma.Sql {
-  const vendorOn = Prisma.raw(filter.sourceKind === 'COLLECTOR' ? 'false' : 'true');
-  const collectorOn = Prisma.raw(filter.sourceKind === 'VENDOR' || filter.sourceId ? 'false' : 'true');
+  const vendorOn = Prisma.raw(filter.purged || filter.sourceKind === 'COLLECTOR' ? 'false' : 'true');
+  const collectorOn = Prisma.raw(filter.purged || filter.sourceKind === 'VENDOR' || filter.sourceId ? 'false' : 'true');
   const sourceCondition = filter.sourceId ? Prisma.sql`AND s.id = ${filter.sourceId}::uuid` : Prisma.empty;
   const columns = GROUP_COLUMNS[filter.grouping];
 

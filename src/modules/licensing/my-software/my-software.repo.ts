@@ -12,6 +12,7 @@ import { rightStatusOf, type MySoftwareView, type RightFacts } from './my-softwa
 export interface MyRightRow extends RightFacts {
   assignmentId: string;
   planId: string;
+  subscriptionId: string | null;
   effectiveFromBasis: AssignmentDateBasis;
   grantedOn: BusinessDate | null;
   switchSourceAssignmentId: string | null;
@@ -58,6 +59,7 @@ export class MySoftwareRepo {
           select: {
             id: true,
             planId: true,
+            subscriptionId: true,
             validFrom: true,
             validFromBasis: true,
             grantedOn: true,
@@ -105,6 +107,7 @@ export class MySoftwareRepo {
       select: {
         id: true,
         planId: true,
+        subscriptionId: true,
         validFrom: true,
         validFromBasis: true,
         grantedOn: true,
@@ -146,6 +149,7 @@ export class MySoftwareRepo {
 function toRow(row: {
   id: string;
   planId: string;
+  subscriptionId: string | null;
   validFrom: Date;
   validFromBasis: AssignmentDateBasis;
   grantedOn: Date | null;
@@ -161,6 +165,7 @@ function toRow(row: {
   return {
     assignmentId: row.id,
     planId: row.planId,
+    subscriptionId: row.subscriptionId,
     effectiveFrom: fromDateColumn(row.validFrom),
     effectiveFromBasis: row.validFromBasis,
     grantedOn: row.grantedOn ? fromDateColumn(row.grantedOn) : null,

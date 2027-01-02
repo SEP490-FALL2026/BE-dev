@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { personId } from '../../../infrastructure/http/dto/person-id.dto';
 import { successEnvelopeSchema } from '../../../infrastructure/http/dto/success-envelope.dto';
 import { createZodDto } from '../../../infrastructure/http/dto/zod-dto';
 
-export const responsibilityTransferBodySchema = z.strictObject({ toItAdminEmployeeId: z.uuid() });
+export const responsibilityTransferBodySchema = z.strictObject({ toItAdminEmployeeId: personId() });
 export const responsibilityTransferParamSchema = z.strictObject({ id: z.uuid() });
 
 export class ResponsibilityTransferBodyDto extends createZodDto(responsibilityTransferBodySchema) {}
