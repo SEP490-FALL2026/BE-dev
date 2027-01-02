@@ -92,22 +92,17 @@ const EXCLUDES_TOOL_RE = new RegExp(
 );
 const EXCLUDED_TOOL_GLOBAL = new RegExp(EXCLUDES_TOOL_RE.source, 'gu');
 // Chỉ gỡ mâu thuẫn khi phần còn lại của mệnh đề là phủ nhận chung, không phải phủ nhận một công cụ cụ thể.
-// Sau tên công cụ bị loại trừ phải hết ý, sang chủ ngữ mới hoặc phủ nhận chung; có chữ khác thì giữ kết quả cũ.
+const GENERAL_LACK = `${WB_L}(?:(?:khong|chua)(?:\\s+(?:con|duoc|co|cap|dung|cai|su|giu)){1,4}(?:\\s+them)?\\s+(?:gi|cai\\s+gi|cong\\s+cu|phan\\s+mem|ung\\s+dung|app|tool)|(?:no|not\\s+have\\s+any|don't\\s+have\\s+any|have\\s+not\\s+any|without\\s+any)(?:\\s+[\\p{L}-]+){0,3}\\s+(?:tools?|software|apps?|applications?)|nothing)${WB_R}`;
+const GENERAL_LACK_RE = new RegExp(GENERAL_LACK, 'u');
+// Sau tên công cụ bị loại trừ phải hết ý, dấu câu, hoặc phủ nhận chung (chỉ cho xen chủ ngữ và chữ nối); có chữ khác thì giữ kết quả cũ.
 const AFTER_EXCLUDED_TAIL = '(?:\\s+(?:pro|ra|thoi|nay|ca))*\\s*';
-const AFTER_EXCLUDED_SUBJECT =
-  '(?:thi\\s+)?(?:(?:hien|hien tai|hien nay)\\s+)?(?:em|toi|minh|phong|nhom|team|ben|chung|i|we)(?![\\p{L}\\p{N}_])';
-const AFTER_EXCLUDED_LACK =
-  '(?:thi\\s+)?(?:khong|chua|chang)\\s+(?:(?:co|con|duoc cap|dung)\\s+)?(?:gi|cong cu|phan mem|ung dung|app|tool)(?![\\p{L}\\p{N}_])';
 const PLAIN_AFTER_EXCLUDED_RE = new RegExp(
-  `^${AFTER_EXCLUDED_TAIL}(?:$|[,;.!]|${AFTER_EXCLUDED_SUBJECT}|${AFTER_EXCLUDED_LACK})`,
+  `^${AFTER_EXCLUDED_TAIL}(?:$|[,;.!]|(?:(?:thi|hien|tai|nay|em|toi|minh|phong|nhom|team|ben|chung|ca|i|we)\\s+){0,6}(?:do\\s+|have\\s+)?${GENERAL_LACK})`,
   'u',
 );
-const REVOKED_WORD_RE = /(?<![\p{L}])(?:thu hoi|revoked)(?![\p{L}])/u;
-const GENERAL_LACK_RE = new RegExp(
-  `${WB_L}(?:(?:khong|chua)(?:\\s+(?:con|duoc|co|cap|dung|cai|su|giu)){1,4}(?:\\s+them)?\\s+(?:gi|cai\\s+gi|cong\\s+cu|phan\\s+mem|ung\\s+dung|app|tool)|(?:no|not\\s+have\\s+any|don't\\s+have\\s+any|have\\s+not\\s+any|without\\s+any)(?:\\s+[\\p{L}-]+){0,3}\\s+(?:tools?|software|apps?|applications?)|nothing)${WB_R}`,
-  'u',
-);
-
+// Có chữ báo mất quyền ở mệnh đề hoặc phần sau của lý do thì giữ kết quả cũ.
+const LOST_ACCESS_RE =
+  /(?<![\p{L}])(?:thu hoi|het han|khoa|tra|cat|xoa|huy|ngung|revoked|expired|locked|returned|cancell?ed|removed)(?![\p{L}])/u;
 const GENERAL_VI_DENIAL_RE = new RegExp(
   `${WB_L}${POSSESSION_DENIAL}\\s+(?:(?:mot|bat ky|quyen su dung|quyen dung)\\s+){0,2}(?:cong cu|phan mem|ung dung)(?:\\s+(?!(?:de|cho|va|ma|cua|trong|voi)${WB_R})[\\p{L}\\p{N}-]+){0,5}\\s+nao(?:\\s+(?:ca|het|khac))?${CLAUSE_END}`,
   'u',
@@ -362,11 +357,15 @@ export function excludesHeldTool(clause: string, names: readonly string[], reaso
     return false;
   }
   const plain = stripMarks(withTool);
-  if (REVOKED_WORD_RE.test(plain)) return false;
   const afterExcludedOk = [...plain.matchAll(EXCLUDED_TOOL_GLOBAL)].every((m) =>
     PLAIN_AFTER_EXCLUDED_RE.test(plain.slice(m.index + m[0].length)),
   );
   if (!afterExcludedOk) return false;
+  // Phần sau của lý do còn nhắc lại công cụ (… ngoài Figma, Figma lại vừa hết hạn) thì chưa chắc là đang có: giữ kết quả cũ.
+  const later = stripMarks(
+    replaceToolNames(normalizeApostrophes(fold(reason.slice(reason.indexOf(clause) + clause.length), true)), names),
+  );
+  if (later.includes(TOOL_TOKEN) || LOST_ACCESS_RE.test(plain) || LOST_ACCESS_RE.test(later)) return false;
   const rest = plain.replace(EXCLUDED_TOOL_GLOBAL, ' , ');
   return (
     GENERAL_LACK_RE.test(rest) &&

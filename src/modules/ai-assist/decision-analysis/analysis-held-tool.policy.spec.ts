@@ -70,4 +70,12 @@ describe('analysis-held-tool SPEC S5 (VD-S5a, VD-S5b, VD-S5d, VD-S5f)', () => {
     const reason = 'Em không có công cụ nào của Canva ngoài Canva Free.';
     expect(heldToolReadingOf(sourceOf(reason, 'Canva'))).toBeNull();
   });
+
+  it('VD-S5v keeps self-detection CONTRADICTS when accented text has ngoại giao instead of ngoài', () => {
+    const reason = 'Em không có công cụ nào, ngoại giao là việc chính của em';
+    expect(heldToolReadingOf(sourceOf(reason, 'Canva'))).toMatchObject({
+      factCode: 'SAME_GROUP_HELD',
+      relation: 'CONTRADICTS',
+    });
+  });
 });
