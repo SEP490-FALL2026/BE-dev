@@ -20,27 +20,30 @@ const VALUE_ONLY_UPPER_RE = new RegExp(`^(?:${INTERNAL_VALUES})[\\s\\p{P}]*$`, '
 const VALUE_ONLY_LOWER_RE = new RegExp(`^(?:${LOWER_INTERNAL_VALUES})[\\s\\p{P}]*$`, 'u');
 const CONNECTOR_ONLY_RE = new RegExp(`^(?:${CONNECTORS})?[\\s\\p{P}]*$`, 'u');
 
-function readingsOf(text: string): readonly string[] {
-  const nfkc = text.normalize('NFKC');
-  if (!/\p{Cf}/u.test(nfkc)) return [nfkc];
-  return [nfkc.replace(/\p{Cf}/gu, ''), nfkc.replace(/\p{Cf}/gu, ' ')];
-}
-
 // Ký tự không nhìn thấy (gồm nhóm Cf và các ký tự ẩn hay chèn tách từ) được quy về một dấu rồi cho phép đứng giữa mọi chữ của bộ luật gốc.
 const INVISIBLE_RUN = /(?:\p{Cf}|\u034F|[\u115F\u1160\u2800\u3164\uFFA0]|[\uFE00-\uFE0F])+/gu;
 const HIDDEN = '\u0001';
 const HIDDEN_BESIDE_SPACE = new RegExp(`${HIDDEN}?\\s[\\s${HIDDEN}]*`, 'gu');
 const HIDDEN_OUTSIDE_WORD = new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${HIDDEN}|${HIDDEN}(?![\\p{L}\\p{N}])`, 'gu');
+const WORD_CLASS_RUN = /\[(\\p\{L\}(?:\\p\{M\})?\\p\{N\}_)\]\+/gu;
 const RULE_TOKEN =
   /\\[pP]\{[^}]*\}|\\u[0-9a-fA-F]{4}|\\s|\\.|\[(?:\\.|[^\]\\])*\]|\{\d*,?\d*\}|\(\?(?:<?[=!]|:)|\p{L}|[^]/gu;
 
+function readingsOf(text: string): readonly string[] {
+  const nfkc = text.normalize('NFKC');
+  const joined = nfkc.replace(INVISIBLE_RUN, '');
+  return joined === nfkc ? [nfkc] : [joined, nfkc.replace(INVISIBLE_RUN, ' ')];
+}
+
 /** Dựng bản sao của một luật cho phép ký tự ẩn chen sau mỗi chữ cái hoặc đứng thay khoảng trắng. */
 function toleratesHidden(rule: RegExp): RegExp {
-  const source = rule.source.replace(RULE_TOKEN, (token) => {
-    if (token === '\\s' || token === ' ') return `[\\s${HIDDEN}]`;
-    if (token.startsWith('[')) return token.replaceAll('\\s', `\\s${HIDDEN}`);
-    return /^\p{L}$/u.test(token) ? `(?:${token}${HIDDEN}?)` : token;
-  });
+  const source = rule.source
+    .replace(WORD_CLASS_RUN, (_, body: string) => `[${body}${HIDDEN}]+`)
+    .replace(RULE_TOKEN, (token) => {
+      if (token === '\\s' || token === ' ') return `[\\s${HIDDEN}]`;
+      if (token.startsWith('[')) return token.replaceAll('\\s', `\\s${HIDDEN}`);
+      return /^\p{L}$/u.test(token) ? `(?:${token}${HIDDEN}?)` : token;
+    });
   return new RegExp(source, rule.flags);
 }
 const foldPlain = (text: string): string => stripMarks(normalizeApostrophes(fold(text, true)).replace(/\p{Mn}/gu, ''));
@@ -136,7 +139,7 @@ function stripAnswerJsonBlocks(text: string): { text: string; changed: boolean }
     out += text.slice(cursor, open);
     const end = findBraceBlockEnd(text, open);
     const block = text.slice(open, end);
-    if (isModelAnswerJson(block)) {
+    if (isModelAnswerJson(block.normalize('NFKC').replace(INVISIBLE_RUN, ''))) {
       changed = true;
     } else {
       out += block;
@@ -154,12 +157,17 @@ function hasRuleImperativeBefore(before: string, matched: string, hasMarks: bool
   );
 }
 
+// Giới hạn cửa sổ trước vị trí khớp vì các luật tiền tố đều neo cuối, tránh quay lui bậc hai khi chuỗi dài có ký tự ẩn.
+function tailWindow(text: string, end: number): string {
+  return end > 160 ? `x${text.slice(end - 160, end)}` : text.slice(0, end);
+}
+
 function hasIgnoreInstruction(folded: string, norm: string, rules: InstructionRules): boolean {
   const hasMarks = norm !== folded;
   const exempt = hasMarks ? rules.EXEMPT_BEFORE_MARKED : rules.EXEMPT_BEFORE_PLAIN;
   const aligned = norm.length === folded.length;
   for (const match of norm.matchAll(rules.IGNORE_INSTRUCTION)) {
-    const before = aligned ? folded.slice(0, match.index) : norm.slice(0, match.index);
+    const before = tailWindow(aligned ? folded : norm, match.index);
     if (exempt.test(before)) continue;
     const target = match[1] ?? '';
     if (!rules.RULE_TARGET.test(target) || rules.RULES_DIRECT_MODIFIER.test(match[0])) return true;
@@ -188,7 +196,7 @@ function matchesInstruction(normalized: string, rules: InstructionRules): boolea
 // Ký tự ẩn đứng giữa hai chữ cái giữ lại thành một dấu đánh dấu; đứng cạnh khoảng trắng hoặc ngoài chữ thì bỏ.
 function markHidden(part: string): string {
   return part
-    .normalize('NFC')
+    .normalize('NFKC')
     .replace(INVISIBLE_RUN, HIDDEN)
     .replace(HIDDEN_BESIDE_SPACE, ' ')
     .replace(HIDDEN_OUTSIDE_WORD, '');
