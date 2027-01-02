@@ -161,4 +161,66 @@ describe('vendor suspension label on read routes (integration, real PostgreSQL, 
     for (const item of afterLateRenewal.list) expect(item.suspendedByVendor).toBe(false);
     for (const item of afterLateRenewal.dept) expect(item.suspendedByVendor).toBe(false);
   });
+
+  it('VD-N7c (integration): TERM ACTIVE subscription with auto_renew = true past renewalDate without next period or outcome returns suspendedByVendor false across all 3 routes', async () => {
+    const binh = await h.account('N7-BINH', await h.person('N7-BINH'), 'EMPLOYEE');
+    const subscriptionId = await h.subscription(5, 'K2');
+
+    await h.ctx.sql.query(
+      `UPDATE subscriptions
+          SET kind = 'TERM',
+              status = 'ACTIVE',
+              auto_renew = true,
+              billing_cycle = 'ANNUAL',
+              commitment_term_months = 12,
+              start_date = '2025-10-01',
+              end_date = '2026-09-30',
+              renewal_date = '2026-09-30',
+              notice_deadline = '2026-09-01',
+              responsible_it_admin_employee_id = $2
+        WHERE id = $1`,
+      [subscriptionId, h.it1.employeeId],
+    );
+
+    const { rows: planRows } = await h.ctx.sql.query<{ plan_id: string }>(
+      `SELECT plan_id FROM subscriptions WHERE id = $1`,
+      [subscriptionId],
+    );
+    const { rows: seatRows } = await h.ctx.sql.query<{ id: string }>(
+      `INSERT INTO license_assignments (
+         id, organization_id, kind, source, plan_id, subscription_id, employee_id,
+         account_identifier, normalized_account_identifier, valid_from, valid_from_basis, created_by_app_user_id
+       )
+       VALUES (
+         gen_random_uuid(), $1, 'PERSONAL', 'REQUEST', $2, $3, $4,
+         'binh.n7@company.test', 'binh.n7@company.test', '2026-01-05', 'ACTUAL', $5
+       )
+       RETURNING id`,
+      [h.seed.organizationId, planRows[0].plan_id, subscriptionId, binh.employeeId, h.it1.appUserId],
+    );
+    const seatId = seatRows[0].id;
+
+    pretendBusinessToday(h.ctx.app, '2026-10-01');
+
+    const meRes = await request(h.server()).get('/api/v1/me/software-rights?pageSize=100').set(h.as(binh)).expect(200);
+    const listRes = await request(h.server())
+      .get(`/api/v1/license-assignments?employeeId=${binh.employeeId}&pageSize=100`)
+      .set(h.as(h.it1))
+      .expect(200);
+    const deptRes = await request(h.server())
+      .get(`/api/v1/departments/${h.seed.departmentId}/tools-in-use?pageSize=100`)
+      .set(h.as(h.it1))
+      .expect(200);
+
+    expect(h.dataOf<{ items: MyRightWire[] }>(meRes).items.find((r) => r.assignmentId === seatId)).toMatchObject({
+      status: 'ACTIVE',
+      suspendedByVendor: false,
+    });
+    expect(h.dataOf<{ items: AssignmentWire[] }>(listRes).items.find((r) => r.id === seatId)).toMatchObject({
+      suspendedByVendor: false,
+    });
+    expect(h.dataOf<{ items: ToolInUseWire[] }>(deptRes).items.find((r) => r.assignmentId === seatId)).toMatchObject({
+      suspendedByVendor: false,
+    });
+  });
 });

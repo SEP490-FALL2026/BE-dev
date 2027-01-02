@@ -8,6 +8,7 @@ import { RequestPartyEligibilityApi } from '../../../identity-access/public/requ
 import { EmployeeNotFoundError } from '../../../organization/public/organization.errors';
 import { OrganizationReadApi } from '../../../organization/public/organization-read.api';
 import { beneficiaryGrantRefusal } from '../../assignment/assignment.policy';
+import { hasInvalidCharacters, normalizeAccountIdentifier } from '../../public/account-identifier.policy';
 import {
   ProvisioningAccountOfOtherEmployeeError,
   ProvisioningBeneficiaryDepartedError,
@@ -182,9 +183,11 @@ export class ProvisioningHolderService {
     accountIdentifier: string,
   ): Promise<void> {
     if (input.provisioningType !== 'K1' || input.inheritedAccountIdentifier !== undefined) return;
+    const canonical = normalizeAccountIdentifier(accountIdentifier);
+    if (hasInvalidCharacters(canonical)) throw new ProvisioningPersonalAccountError();
     let normalized: string;
     try {
-      normalized = normalizeEmail(accountIdentifier);
+      normalized = normalizeEmail(canonical);
     } catch (error) {
       if (error instanceof InvalidEmailError) throw new ProvisioningPersonalAccountError();
       throw error;

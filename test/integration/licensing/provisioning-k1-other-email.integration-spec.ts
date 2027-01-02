@@ -87,4 +87,23 @@ describe('K1 personal grant rejects another employee work email (integration, re
 
     await h.grant({ requestId, subscriptionId, accountIdentifier: 'n2-binh@acme.vn' }).expect(201);
   });
+
+  it('VD-N2e: refuses fullwidth NFKC homoglyph as another employee email and invisible U+200B as personal account without writing anything', async () => {
+    const subscriptionId = await h.subscription(5, 'K1');
+    const requestId = h.gate.grantable(anId, await h.planOf(subscriptionId), deptId);
+
+    const fullwidth = await h
+      .grant({ requestId, subscriptionId, accountIdentifier: 'n2-\uFF42inh@acme.vn' })
+      .expect(422);
+    expect(h.codeOf(fullwidth)).toBe('PROVISIONING.ACCOUNT_OF_OTHER_EMPLOYEE');
+    expect(await taskCount(requestId)).toBe(0);
+    expect(await assignmentCount(subscriptionId)).toBe(0);
+
+    const invisible = await h
+      .grant({ requestId, subscriptionId, accountIdentifier: 'n2-binh\u200B@acme.vn' })
+      .expect(422);
+    expect(h.codeOf(invisible)).toBe('PROVISIONING.PERSONAL_ACCOUNT');
+    expect(await taskCount(requestId)).toBe(0);
+    expect(await assignmentCount(subscriptionId)).toBe(0);
+  });
 });
