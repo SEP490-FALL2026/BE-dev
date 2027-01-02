@@ -265,4 +265,119 @@ describe('summarizeSavings (SPEC R1)', () => {
       expect(forbidden.has(val)).toBe(false);
     }
   });
+
+  it('MUT-R1b guards: earliestOn takes min date >= asOf, propagates unpriced/reclaimedSeats per app, sorts ascending, caps at 200, filters 0-denominator KPI-3', () => {
+    const result = summarizeSavings(
+      baseInput({
+        asOf: '2026-09-01',
+        recommendations: [
+          {
+            group: 'G4',
+            tier: 'ACTION',
+            applicationId: APP_B,
+            planId: PLAN_B,
+            evidence: usageEvidence('G4', PLAN_B, {
+              monthlyAmountMinor: '100000',
+              amountAtPointMinor: '100000',
+              currency: 'VND',
+              realisableOn: '2026-11-15',
+              realisableAt: 'RENEWAL',
+            }),
+          },
+          {
+            group: 'G4',
+            tier: 'ACTION',
+            applicationId: APP_B,
+            planId: PLAN_B,
+            evidence: usageEvidence('G4', PLAN_B, {
+              monthlyAmountMinor: '100000',
+              amountAtPointMinor: '100000',
+              currency: 'VND',
+              realisableOn: '2026-09-20',
+              realisableAt: 'RENEWAL',
+            }),
+          },
+          {
+            group: 'G3',
+            tier: 'REVIEW',
+            applicationId: APP_A,
+            planId: PLAN_A,
+            evidence: usageEvidence('G3', PLAN_A, {
+              monthlyAmountMinor: '100000',
+              amountAtPointMinor: '100000',
+              currency: 'VND',
+              realisableOn: '2026-09-01',
+              realisableAt: 'NEXT_BILLING',
+            }),
+          },
+        ],
+        licensing: {
+          ...emptyLicensing(),
+          unpriced: {
+            avoided: [{ planId: PLAN_A, count: 2 }],
+            realised: [{ planId: PLAN_B, count: 3 }],
+          },
+          reclaimedSeats: [
+            { planId: PLAN_B, count: 4 },
+            { planId: PLAN_A, count: 1 },
+          ],
+          cancelledPersonalPlans: [{ planId: PLAN_B, count: 2 }],
+        },
+        usageRates: [
+          { planId: PLAN_A, activeSeats: 0, purchasedSeats: 10, assessedOn: '2026-08-30' },
+          { planId: PLAN_B, activeSeats: 5, purchasedSeats: 0, assessedOn: '2026-09-01' },
+        ],
+      }),
+    );
+
+    // earliestOn includes today (2026-09-01) and takes min (2026-09-20 over 2026-11-15 for APP_B)
+    expect(result.potential.earliestOn).toBe('2026-09-01');
+    // Ascending sort by applicationName: Canva before Figma
+    expect(result.byApplication.map((a) => a.applicationName)).toEqual(['Canva', 'Figma']);
+    const [canva, figma] = result.byApplication;
+    expect(canva.potential.earliestOn).toBe('2026-09-01');
+    expect(figma.potential.earliestOn).toBe('2026-09-20');
+
+    // unpriced.avoided, unpriced.realised, reclaimedSeats, cancelledPersonalPlans on both top-level and byApplication
+    expect(result.avoided.unpricedCount).toBe(2);
+    expect(canva.avoided.unpricedCount).toBe(2);
+    expect(result.realised.unpricedCount).toBe(3);
+    expect(figma.realised.unpricedCount).toBe(3);
+    expect(result.reclaimedSeats).toBe(5);
+    expect(canva.reclaimedSeats).toBe(1);
+    expect(figma.reclaimedSeats).toBe(4);
+    expect(result.cancelledPersonalPlans).toBe(2);
+    expect(figma.cancelledPersonalPlans).toBe(2);
+
+    // Zero-denominator PLAN_B is skipped; 0/10 on PLAN_A yields 0% (not null) and assessedOn stays 2026-08-30
+    expect(result.kpi3).toEqual({ percent: 0, activeSeats: 0, purchasedSeats: 10, assessedOn: '2026-08-30' });
+    expect(canva.kpi3).toEqual({ percent: 0, activeSeats: 0, purchasedSeats: 10, assessedOn: '2026-08-30' });
+    expect(figma.kpi3).toBeNull();
+  });
+
+  it('caps byApplication at 200 (not smaller) while preserving top-level totals', () => {
+    const planToApp = new Map<string, ApplicationRef>();
+    const appNames = new Map<string, string>();
+    const reclaimedSeats: Array<{ planId: string; count: number }> = [];
+    for (let i = 1; i <= 205; i += 1) {
+      const appId = `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+      const planId = `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`;
+      const name = `App-${String(i).padStart(3, '0')}`;
+      planToApp.set(planId, { applicationId: appId, applicationName: name });
+      appNames.set(appId, name);
+      reclaimedSeats.push({ planId, count: 1 });
+    }
+    const result = summarizeSavings(
+      baseInput({
+        licensing: { ...emptyLicensing(), reclaimedSeats },
+        planToApp,
+        appNames,
+      }),
+    );
+
+    expect(result.reclaimedSeats).toBe(205);
+    expect(result.byApplication).toHaveLength(200);
+    expect(result.byApplication[0].applicationName).toBe('App-001');
+    expect(result.byApplication[199].applicationName).toBe('App-200');
+  });
 });
