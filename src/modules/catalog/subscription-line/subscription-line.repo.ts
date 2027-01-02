@@ -63,8 +63,15 @@ interface PeriodLockSqlRow {
   start_date: Date | null;
   end_date: Date | null;
   responsible_it_admin_employee_id: string | null;
+  original_unit_price_minor: bigint | null;
+  original_currency: string | null;
   updated_at: Date;
 }
+
+const PERIOD_LOCK = {
+  UPDATE: Prisma.sql`FOR UPDATE`,
+  'NO KEY UPDATE': Prisma.sql`FOR NO KEY UPDATE`,
+};
 
 const toPeriodLockRecord = (row: PeriodLockSqlRow) => ({
   id: row.id,
@@ -75,6 +82,10 @@ const toPeriodLockRecord = (row: PeriodLockSqlRow) => ({
   startDate: row.start_date ? fromDateColumn(row.start_date) : null,
   endDate: row.end_date ? fromDateColumn(row.end_date) : null,
   responsibleItAdminEmployeeId: row.responsible_it_admin_employee_id,
+  originalPrice:
+    row.original_unit_price_minor !== null && row.original_currency !== null
+      ? { amountMinor: row.original_unit_price_minor, currency: row.original_currency }
+      : null,
   updatedAt: row.updated_at,
 });
 
@@ -419,20 +430,21 @@ export class SubscriptionLineRepo {
     return row ? row.workspaceId : undefined;
   }
 
-  async lockPeriod(tx: DbTx, subscriptionId: string, mode: 'UPDATE' | 'SHARE' = 'UPDATE') {
-    const query =
-      mode === 'SHARE'
-        ? tx.$queryRaw<PeriodLockSqlRow[]>`
-            SELECT id, organization_id, workspace_id, kind::text, status::text, start_date, end_date,
-                   responsible_it_admin_employee_id, updated_at
-              FROM subscriptions WHERE id = ${subscriptionId}::uuid FOR SHARE`
-        : tx.$queryRaw<PeriodLockSqlRow[]>`
-            SELECT id, organization_id, workspace_id, kind::text, status::text, start_date, end_date,
-                   responsible_it_admin_employee_id, updated_at
-              FROM subscriptions WHERE id = ${subscriptionId}::uuid FOR UPDATE`;
-    const rows = await query;
+  async lockPeriod(tx: DbTx, subscriptionId: string, mode: keyof typeof PERIOD_LOCK = 'UPDATE') {
+    const rows = await tx.$queryRaw<PeriodLockSqlRow[]>`
+      SELECT id, organization_id, workspace_id, kind::text, status::text, start_date, end_date,
+             responsible_it_admin_employee_id, original_unit_price_minor, original_currency, updated_at
+        FROM subscriptions WHERE id = ${subscriptionId}::uuid ${PERIOD_LOCK[mode]}`;
 
     return rows[0] ? toPeriodLockRecord(rows[0]) : null;
+  }
+
+  /** Clears the period's foreign unit price under the caller's existing period lock. */
+  async clearOriginalPrice(tx: DbTx, subscriptionId: string): Promise<void> {
+    await tx.$executeRaw`
+      UPDATE subscriptions
+         SET original_unit_price_minor = NULL, original_currency = NULL, updated_at = now()
+       WHERE id = ${subscriptionId}::uuid`;
   }
 
   async close(tx: DbTx, id: string, closedOn: BusinessDate, reason: SubscriptionLineClosedReason): Promise<boolean> {

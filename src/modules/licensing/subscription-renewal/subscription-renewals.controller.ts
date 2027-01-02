@@ -199,7 +199,7 @@ export class SubscriptionRenewalsController {
     status: HttpStatus.CREATED,
     message: 'SUBSCRIPTION_RENEWAL.OUTCOME_RECORDED',
     description:
-      'The responsible IT Admin records the outcome of renewing, reducing or increasing a subscription at its adjustment point. Read the seat targets first and give the new period when the vendor confirmed one. The decision and outcome commit together, and the new period continues the old one with its eligible seats.',
+      'The responsible IT Admin records the outcome of renewing, reducing or increasing a subscription at its adjustment point. Read the seat targets first and give the new period when the vendor confirmed one. The decision and outcome commit together, and the new period continues the old one with its eligible seats. The original foreign price carries over when the billing cycle is unchanged and the old period has at least one line, with every line retaining seats and its monthly price. The new period links to the previous contract if it is active on the new period’s start date.',
   })
   @ApiErrorResponses(
     ...AUTH_ERRORS,

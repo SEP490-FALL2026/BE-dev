@@ -90,13 +90,21 @@ export class ContractSubscriptionRepo {
       : null;
   }
 
-  /** The contract a subscription rests on, or null. */
-  async currentContractOf(subscriptionId: string): Promise<string | null> {
-    const row = await this.prisma.contractSubscription.findUnique({
-      where: { subscriptionId },
-      select: { contractId: true },
-    });
+  /** Locks an existing subscription before its contract, in the same direction as a renewal. */
+  async lockSubscriptionForLink(tx: DbTx, subscriptionId: string): Promise<void> {
+    await tx.$queryRaw`SELECT id FROM subscriptions WHERE id = ${subscriptionId}::uuid FOR KEY SHARE`;
+  }
 
+  linkOf(subscriptionId: string, tx?: DbTx) {
+    return (tx ?? this.prisma).contractSubscription.findUnique({
+      where: { subscriptionId },
+      select: { contractId: true, linkedByAppUserId: true },
+    });
+  }
+
+  /** The contract a subscription rests on, or null. */
+  async currentContractOf(subscriptionId: string, tx?: DbTx): Promise<string | null> {
+    const row = await this.linkOf(subscriptionId, tx);
     return row?.contractId ?? null;
   }
 

@@ -38,7 +38,7 @@ const monthlyUnitPrice = money.meta({
 });
 const originalPrice = money.meta({
   description:
-    'The price the vendor quoted in another currency, kept beside the price in dong so an invoice can be matched against it: a decimal string in major units of its currency. It is only kept, never converted.',
+    'The price per billing cycle the vendor quoted in another currency, stored as a decimal string in major units for invoice matching. No currency conversion is applied.',
 });
 
 export const SUBSCRIPTION_LINES_MAX = 20;
@@ -87,7 +87,8 @@ export const updateSubscriptionBodySchema = z.strictObject({
   unitPrice: unitPrice.optional(),
   monthlyUnitPrice: monthlyUnitPrice.optional(),
   originalPrice: originalPrice.nullable().optional().meta({
-    description: 'The original price the vendor quoted; null takes the recorded one away.',
+    description:
+      'The original price per billing cycle. Send null to clear it. Entering the first VND price keeps the stored original price. If you change a recorded VND price or an existing billing cycle, resend originalPrice even if its amount is unchanged, or it is cleared. When setting the first billing cycle on a draft, check the quote if selecting annual billing, since the quote is for one payment cycle.',
   }),
   billingCycle: declarableBillingCycle.optional(),
   commitmentTermMonths: commitmentTermMonths.optional(),
@@ -182,7 +183,9 @@ const subscriptionBaseFields = {
   purchasedQuantity: z.number().int().nullable(),
   unitPrice: z.strictObject({ amount: z.string(), currency: z.string() }).nullable(),
   monthlyUnitPrice: z.strictObject({ amount: z.string(), currency: z.string() }).nullable(),
-  originalPrice: z.strictObject({ amount: z.string(), currency: z.string() }).nullable(),
+  originalPrice: z.strictObject({ amount: z.string(), currency: z.string() }).nullable().meta({
+    description: 'The quoted price per billing cycle in the original currency, or null when absent or cleared.',
+  }),
   billingCycle: billingCycle.nullable(),
   commitmentTermMonths: commitmentTermMonths.nullable(),
   startDate: z.string().nullable(),

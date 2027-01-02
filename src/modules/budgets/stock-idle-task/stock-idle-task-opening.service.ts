@@ -6,7 +6,7 @@ import { AuditApi } from '../../audit/public/audit.api';
 import { NotificationsApi } from '../../notifications/public/notifications.api';
 import { OperatingParametersApi } from '../../operating-parameters/public/operating-parameters.api';
 import { overdueReminderDue, STOCK_IDLE_TASK_WORKING_DAYS } from './stock-idle-task.policy';
-import { StockIdleTaskRepo } from './stock-idle-task.repo';
+import { StockIdleTaskRepo, type StockIdleTaskRecord } from './stock-idle-task.repo';
 import type { StockIdleCandidate } from './stock-idle-task.types';
 
 /** The calendar read to count five working days: weekends and holidays never push a due day further than this. */
@@ -51,14 +51,7 @@ export class StockIdleTaskOpeningService {
       if (id === null) continue;
       opened += 1;
       const { subjectKind, subjectId, assigneeEmployeeId, ratioPercent } = candidate;
-      await this.notifications.notifyInApp(tx, {
-        organizationId,
-        recipientEmployeeId: assigneeEmployeeId,
-        code: 'STOCK_IDLE_TASK_OPENED',
-        subject: { type: 'STOCK_IDLE_TASK', id },
-        params: { taskId: id, subjectKind, subjectId, month: month.slice(0, 7), dueOn, ratioPercent },
-        eventKey: `stockIdleTaskOpened:${id}`,
-      });
+      await this.notifyOpened(tx, { ...candidate, id, organizationId, month, dueOn }, `stockIdleTaskOpened:${id}`);
       await this.audit.record(tx, {
         organizationId,
         actorKind: 'SYSTEM',
@@ -76,10 +69,59 @@ export class StockIdleTaskOpeningService {
     return opened;
   }
 
+  openTasks(organizationId: string): Promise<StockIdleTaskRecord[]> {
+    return this.repo.openTasks(organizationId);
+  }
+
+  /** Reassigns an open task, with the audit event and notice in the same transaction. */
+  async reassign(tx: DbTx, task: StockIdleTaskRecord, toEmployeeId: string): Promise<boolean> {
+    if (!(await this.repo.reassign(tx, task.id, task.assigneeEmployeeId, toEmployeeId))) return false;
+    await this.audit.record(tx, {
+      organizationId: task.organizationId,
+      actorKind: 'SYSTEM',
+      actorAppUserId: null,
+      actorRoles: [],
+      action: 'STOCK_IDLE_TASK.REASSIGNED',
+      resourceType: 'STOCK_IDLE_TASK',
+      resourceId: task.id,
+      before: { assigneeEmployeeId: task.assigneeEmployeeId },
+      after: { assigneeEmployeeId: toEmployeeId },
+      correlationId: `stock-idle-task:${task.id}`,
+    });
+    await this.notifyOpened(
+      tx,
+      { ...task, assigneeEmployeeId: toEmployeeId },
+      `stockIdleTaskOpened:${task.id}:${toEmployeeId}`,
+    );
+
+    return true;
+  }
+
+  private notifyOpened(
+    tx: DbTx,
+    task: Pick<StockIdleTaskRecord, 'id' | 'organizationId' | 'month' | 'dueOn'> & StockIdleCandidate,
+    eventKey: string,
+  ) {
+    const { id, organizationId, subjectKind, subjectId, month, dueOn, ratioPercent, assigneeEmployeeId } = task;
+
+    return this.notifications.notifyInApp(tx, {
+      organizationId,
+      recipientEmployeeId: assigneeEmployeeId,
+      code: 'STOCK_IDLE_TASK_OPENED',
+      subject: { type: 'STOCK_IDLE_TASK', id },
+      params: { taskId: id, subjectKind, subjectId, month: month.slice(0, 7), dueOn, ratioPercent },
+      eventKey,
+    });
+  }
+
   /** Reminds the assignee of each open task whose reminder day `today` is; how many notices were written. */
-  async remindOverdue(organizationId: string, today: BusinessDate): Promise<number> {
-    const due = (await this.repo.openPastDue(organizationId, today)).filter((task) =>
-      overdueReminderDue(today, task.dueOn),
+  async remindOverdue(
+    organizationId: string,
+    today: BusinessDate,
+    failedReassignments: ReadonlySet<string> = new Set(),
+  ): Promise<number> {
+    const due = (await this.repo.openPastDue(organizationId, today)).filter(
+      (task) => !failedReassignments.has(task.id) && overdueReminderDue(today, task.dueOn),
     );
     if (due.length === 0) return 0;
 

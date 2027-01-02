@@ -193,6 +193,47 @@ describe('SubscriptionPeriodLinesService (P18 renewal close & continuation lines
     expect(seatLedger.openLines).not.toHaveBeenCalled();
   });
 
+  it('fills a zero-priced line from the subscription price during a draft update', async () => {
+    const unpriced = line({ monthlyUnitPriceMinor: 0n });
+    lines.ofSubscriptions.mockResolvedValueOnce(new Map([[unpriced.subscriptionId, [unpriced]]]));
+
+    await service.syncDraftUpdate(tx, {
+      subscriptionId: unpriced.subscriptionId,
+      planId: unpriced.planId,
+      monthlyUnitPriceMinor: 100_000n,
+    });
+
+    expect(lines.update).toHaveBeenCalledWith(
+      tx,
+      unpriced.id,
+      expect.objectContaining({ monthlyUnitPriceMinor: 100_000n }),
+    );
+  });
+
+  it('fills a zero-priced line from the subscription price during draft activation', async () => {
+    const unpriced = line({ monthlyUnitPriceMinor: 0n, ledgerOpenedOn: null });
+    lines.ofSubscriptions.mockResolvedValueOnce(new Map([[unpriced.subscriptionId, [unpriced]]]));
+    lines.update.mockResolvedValueOnce({ ...unpriced, monthlyUnitPriceMinor: 100_000n });
+
+    await service.activatePeriod(
+      tx,
+      {
+        id: unpriced.subscriptionId,
+        planId: unpriced.planId,
+        planProvisioningType: 'K2',
+        kind: 'TERM',
+        workspace: { id: unpriced.workspaceId, name: 'Workspace' },
+        startDate: '2027-01-01',
+        purchasedQuantity: 8,
+        monthlyUnitPriceMinor: 100_000n,
+        vendorMinimumSeats: null,
+      },
+      'emp-1',
+    );
+
+    expect(lines.update).toHaveBeenCalledWith(tx, unpriced.id, { monthlyUnitPriceMinor: 100_000n });
+  });
+
   it('F-3: createForPeriod on ACTIVE 10 / 2 opens seat_changes INITIAL with 10 and 2 for each line', async () => {
     lines.insert
       .mockResolvedValueOnce(line({ id: 'line-std', planId: 'plan-std' }))

@@ -13,11 +13,13 @@ import type {
   BillingCycle,
   MissingItem,
   NoticeSource,
+  OriginalPriceRecord,
   PlanKeyBinding,
   PlanPricingModel,
   ProvisioningType,
   SeatCounting,
   SubscriptionKind,
+  SubscriptionRecord,
   SubscriptionWarning,
 } from './subscription.types';
 
@@ -238,6 +240,50 @@ export function sameUnitPrice(
     given === null ||
     (recorded !== null && recorded.amountMinor === given.amountMinor && recorded.currency === given.currency)
   );
+}
+
+/** A foreign quote is for one payment cycle and only carries when all the old lines keep their monthly prices. */
+export function carriedOriginalPrice(
+  previous: SubscriptionRecord,
+  nextBillingCycle: BillingCycle,
+  pairs: readonly { oldMonthlyMinor: bigint; newMonthlyMinor: bigint }[],
+  sameLineCount: boolean,
+): OriginalPriceRecord | null {
+  if (previous.billingCycle !== nextBillingCycle || !sameLineCount || pairs.length === 0) return null;
+
+  return pairs.every(({ oldMonthlyMinor, newMonthlyMinor }) => oldMonthlyMinor === newMonthlyMinor)
+    ? previous.originalPrice
+    : null;
+}
+
+function monthlyPriceAtFirstCycle(
+  current: Pick<SubscriptionRecord, 'unitPrice' | 'monthlyUnitPriceMinor'>,
+  nextCycle: BillingCycle,
+): bigint | null {
+  return current.monthlyUnitPriceMinor ?? derivedMonthlyUnitPriceMinor(current.unitPrice, nextCycle);
+}
+
+/** Decides whether to keep the stored foreign quote when completing a draft or editing recorded prices. */
+export function originalPriceAfterChange(
+  current: Pick<
+    SubscriptionRecord,
+    'originalPrice' | 'billingCycle' | 'status' | 'unitPrice' | 'monthlyUnitPriceMinor'
+  >,
+  given: OriginalPriceRecord | null | undefined,
+  nextCycle: BillingCycle | null,
+  next: { monthlyUnitPriceMinor: bigint | null },
+  samePrice: boolean,
+): OriginalPriceRecord | null {
+  if (given !== undefined) return given;
+  if (current.billingCycle !== null && current.billingCycle !== nextCycle) return null;
+  if (current.unitPrice === null && current.monthlyUnitPriceMinor === null) return current.originalPrice;
+
+  const settingFirstCycle = current.status === 'DRAFT' && current.billingCycle === null && nextCycle !== null;
+  if (settingFirstCycle) {
+    return monthlyPriceAtFirstCycle(current, nextCycle) === next.monthlyUnitPriceMinor ? current.originalPrice : null;
+  }
+
+  return samePrice && current.monthlyUnitPriceMinor === next.monthlyUnitPriceMinor ? current.originalPrice : null;
 }
 
 /** What keeps a state a draft (`missingData`), read from the fields of a subscription: a price that is not in dong is no price. */

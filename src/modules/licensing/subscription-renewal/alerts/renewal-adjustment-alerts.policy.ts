@@ -41,7 +41,7 @@ export function candidateNotices(
   if (today < adjustment.point || today > adjustment.end) return [];
   const kinds: DueNoticeKind[] = ['ADJUSTMENT_POINT'];
   if (isRedAlertDay(adjustment, today)) kinds.push('RED_ALERT');
-  if (adjustment.commitment === 'MONTHLY' && today === adjustment.deadline) kinds.push('KEPT');
+  if (adjustment.commitment === 'MONTHLY' && autoRenew && today === adjustment.deadline) kinds.push('KEPT');
 
   return kinds;
 }

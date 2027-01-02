@@ -115,9 +115,9 @@ Các bước:
 - `StockIdleTaskRepo.openTasks(organizationId: string): Promise<StockIdleTaskRecord[]>`, xếp theo `id`; `reassign(tx: DbTx, id: string, fromEmployeeId: string, toEmployeeId: string): Promise<boolean>` với `WHERE id = … AND state = 'OPEN' AND assignee_employee_id = <người cũ>`, trả `false` khi không dòng nào khớp.
 - `StockIdleTaskOpeningService.reassign(tx, task, toEmployeeId): Promise<boolean>`: đổi người, ghi nhật ký `STOCK_IDLE_TASK.REASSIGNED` (`SYSTEM`, có người trước và sau), gửi lại `STOCK_IDLE_TASK_OPENED` cho người mới với `eventKey` `stockIdleTaskOpened:<id>:<người mới>`. Không thêm loại thông báo.
 
-- [ ] **Bước 1.** `VD-N8a` → `c`, đỏ.
-- [ ] **Bước 2.** Tách phần chọn người của `candidatesOf` thành một hàm dùng chung cho lúc mở việc và lúc soát lại. `warnIdleRatioForMonth` gọi phần soát **trước** `remindOverdue`, và trước cả nhánh trả về sớm khi không có việc mới. Người đang phụ trách lấy theo danh sách id, một lượt đọc cho thuê bao (`SubscriptionPeriodApi.getPeriods`), một lượt cho lô (`LicenseLotApi.findLotsByIds`). Thuê bao hoặc lô không còn: để nguyên. `openTasks` gọi qua `StockIdleTaskOpeningService.openTasks`, không tiêm repo vào `SharedPoolLineAlertService`: thêm hai API trên là đã đủ 8 phụ thuộc.
-- [ ] **Bước 3.** Mỗi việc một giao dịch, chỉ khóa dòng việc, nên không thêm tầng khóa. Một việc lỗi thì ghi log và làm tiếp việc sau. MUT-N8. Commit.
+- [x] **Bước 1.** `VD-N8a` → `c`, đỏ.
+- [x] **Bước 2.** Tách phần chọn người của `candidatesOf` thành một hàm dùng chung cho lúc mở việc và lúc soát lại. `warnIdleRatioForMonth` gọi phần soát **trước** `remindOverdue`, và trước cả nhánh trả về sớm khi không có việc mới. Người đang phụ trách lấy theo danh sách id, một lượt đọc cho thuê bao (`SubscriptionPeriodApi.getPeriods`), một lượt cho lô (`LicenseLotApi.findLotsByIds`). Thuê bao hoặc lô không còn: để nguyên. `openTasks` gọi qua `StockIdleTaskOpeningService.openTasks`, không tiêm repo vào `SharedPoolLineAlertService`: thêm hai API trên là đã đủ 8 phụ thuộc.
+- [x] **Bước 3.** Mỗi việc một giao dịch, chỉ khóa dòng việc, nên không thêm tầng khóa. Một việc lỗi thì ghi log và làm tiếp việc sau. MUT-N8. Commit.
 
 ### Task 8: kỳ gia hạn giữ giá gốc và hợp đồng (N11, N12)
 
@@ -131,16 +131,16 @@ Các bước:
 
 Các bước:
 
-- [ ] **Bước 1.** Test `VD-N11a` → `e`, `VD-N12a` → `c`. Đỏ. `VD-N11a` phải đi tới lúc nộp hóa đơn và thấy phiếu lệch, không chỉ kiểm cột.
-- [ ] **Bước 2.** `recordNext`: thay `originalPrice: null` bằng `carriedOriginalPrice`. `subscription-change`: `originalPrice === undefined && !samePrice` ⟹ `null`. `updateLineIn`: thêm chế độ `'NO KEY UPDATE'` cho `lockPeriod`, dùng **ngay từ đầu**, không nâng khóa giữa chừng; giá tháng khác giá cũ và kỳ đang có giá gốc ⟹ gọi `clearOriginalPrice` (câu đọc của `lockPeriod` thêm `original_unit_price_minor`, `original_currency`), nhật ký `SUBSCRIPTION_LINE.UPDATED` thêm `originalPrice` trước và sau. CHECK `subscriptions_original_price_whole` đòi các cột cùng trống hoặc cùng có. Đổi kỳ vọng `'SHARE'` ở `subscription-line.service.spec.ts:275`, lý do `SPEC N11`.
-- [ ] **Bước 3.** `carryTo` gọi trong `SubscriptionPeriodApi.recordNextPeriod`, ngay sau `periods.recordNext(...)`, cùng giao dịch: `SubscriptionPeriodService` đã đủ 8 phụ thuộc, và gọi sớm hơn thì khóa hợp đồng đứng trước tầng 7a. Các bước: (1) đọc `contract_id` của kỳ cũ, không có thì dừng; (2) khóa hợp đồng `FOR UPDATE`; (3) **đọc lại** liên kết của kỳ cũ dưới khóa, không còn hoặc đổi hợp đồng ⟹ không gắn; (4) xét `contractStatusOf(contract, startDate)`; (5) chèn liên kết, ghi nhật ký. Sửa `link` khóa thuê bao `FOR KEY SHARE` trước khi khóa hợp đồng; không thấy thuê bao thì **chưa** ném lỗi, để thứ tự lỗi như nay (hợp đồng không có trước, thuê bao không có sau); `unlink` không đổi. Thêm tầng 7c vào bảng khóa của `database-business.md`.
-- [ ] **Bước 4.** MUT-N11, MUT-N12. Commit.
+- [x] **Bước 1.** Test `VD-N11a` → `e`, `VD-N12a` → `c`. Đỏ. `VD-N11a` phải đi tới lúc nộp hóa đơn và thấy phiếu lệch, không chỉ kiểm cột.
+- [x] **Bước 2.** `recordNext`: thay `originalPrice: null` bằng `carriedOriginalPrice`. `subscription-change`: `originalPrice === undefined && !samePrice` ⟹ `null`. `updateLineIn`: thêm chế độ `'NO KEY UPDATE'` cho `lockPeriod`, dùng **ngay từ đầu**, không nâng khóa giữa chừng; giá tháng khác giá cũ và kỳ đang có giá gốc ⟹ gọi `clearOriginalPrice` (câu đọc của `lockPeriod` thêm `original_unit_price_minor`, `original_currency`), nhật ký `SUBSCRIPTION_LINE.UPDATED` thêm `originalPrice` trước và sau. CHECK `subscriptions_original_price_whole` đòi các cột cùng trống hoặc cùng có. Đổi kỳ vọng `'SHARE'` ở `subscription-line.service.spec.ts:275`, lý do `SPEC N11`.
+- [x] **Bước 3.** `carryTo` gọi trong `SubscriptionPeriodApi.recordNextPeriod`, ngay sau `periods.recordNext(...)`, cùng giao dịch: `SubscriptionPeriodService` đã đủ 8 phụ thuộc, và gọi sớm hơn thì khóa hợp đồng đứng trước tầng 7a. Các bước: (1) đọc `contract_id` của kỳ cũ, không có thì dừng; (2) khóa hợp đồng `FOR UPDATE`; (3) **đọc lại** liên kết của kỳ cũ dưới khóa, không còn hoặc đổi hợp đồng ⟹ không gắn; (4) xét `contractStatusOf(contract, startDate)`; (5) chèn liên kết, ghi nhật ký. Sửa `link` khóa thuê bao `FOR KEY SHARE` trước khi khóa hợp đồng; không thấy thuê bao thì **chưa** ném lỗi, để thứ tự lỗi như nay (hợp đồng không có trước, thuê bao không có sau); `unlink` không đổi. Thêm tầng 7c vào bảng khóa của `database-business.md`.
+- [x] **Bước 4.** MUT-N11, MUT-N12. Commit.
 
 ### Task 9: câu giữ nguyên ghế (N10)
 
 **Tệp:** `renewal-adjustment-alerts.policy.ts`.
 
-- [ ] **Bước 1.** `VD-N10` đỏ ở vế `false`; thêm `autoRenew` vào điều kiện của `KEPT` trong `candidateNotices`. Commit.
+- [x] **Bước 1.** `VD-N10` đỏ ở vế `false`; thêm `autoRenew` vào điều kiện của `KEPT` trong `candidateNotices`. Commit.
 
 ### Task 10: báo cáo tiết kiệm (R1)
 

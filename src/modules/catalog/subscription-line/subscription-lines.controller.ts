@@ -109,6 +109,8 @@ export class SubscriptionLinesController {
   @ApiOperation({
     operationId: 'subscriptionLineUpdate',
     summary: 'Update monthly unit price or minimum seats on a live subscription line',
+    description:
+      'If the subscription has an original foreign price, changing the line’s monthly VND price clears it and advances the subscription’s updatedAt. Read the subscription again before using its updatedAt for another write. To set a new original foreign price, send it through subscriptionUpdate after changing the line price.',
   })
   @ApiSuccessResponse(SubscriptionLineResponseDto, {
     message: 'SUBSCRIPTION_LINE.UPDATED',

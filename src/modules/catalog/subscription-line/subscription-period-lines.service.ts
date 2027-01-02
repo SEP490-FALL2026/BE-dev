@@ -245,6 +245,7 @@ export class SubscriptionPeriodLinesService {
       planId: string;
       monthlyUnitPriceMinor: bigint | null;
       minimumSeats?: number | null;
+      minimumSeatsForExistingLine?: number | null;
     },
   ): Promise<void> {
     const existing = await this.linesOf(input.subscriptionId, tx);
@@ -263,12 +264,11 @@ export class SubscriptionPeriodLinesService {
 
       return;
     }
-    if (existing.length !== 1 || existing[0].planId !== input.planId) return;
-    const patch = {
-      ...(priced ? { monthlyUnitPriceMinor: input.monthlyUnitPriceMinor! } : {}),
-      ...(input.minimumSeats !== undefined ? { minimumSeats: input.minimumSeats } : {}),
-    };
-    if (Object.keys(patch).length > 0) await this.lines.update(tx, existing[0].id, patch);
+    const [line] = existing;
+    if (existing.length !== 1 || line.planId !== input.planId) return;
+    const monthlyUnitPriceMinor = priced && line.monthlyUnitPriceMinor <= 0n ? input.monthlyUnitPriceMinor! : undefined;
+    const patch = { monthlyUnitPriceMinor, minimumSeats: input.minimumSeatsForExistingLine };
+    if (Object.values(patch).some((value) => value !== undefined)) await this.lines.update(tx, line.id, patch);
   }
 
   async activatePeriod(
@@ -340,7 +340,7 @@ export class SubscriptionPeriodLinesService {
 
     const updatedLines: SubscriptionLineRecord[] = [];
     for (const line of current) {
-      const needsPrice = current.length === 1 || line.monthlyUnitPriceMinor === 0n;
+      const needsPrice = line.monthlyUnitPriceMinor <= 0n;
       updatedLines.push(
         needsPrice
           ? await this.lines.update(tx, line.id, { monthlyUnitPriceMinor: period.monthlyUnitPriceMinor })
