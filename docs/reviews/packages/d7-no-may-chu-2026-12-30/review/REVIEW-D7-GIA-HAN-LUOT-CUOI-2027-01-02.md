@@ -1,6 +1,6 @@
 # Review lượt cuối gói gia hạn (7C, Bảo), 02/01/2027, đêm
 
-**Kết luận: ĐẠT, gộp được.** Bốn việc của tin sửa đều đúng. Không còn việc bắt buộc.
+**Kết luận: ĐẠT, đã gộp `0d0111763`.** Bốn việc của tin sửa đều đúng. Không còn việc bắt buộc.
 
 | #   | Bước                            | Trạng thái | Bằng chứng                                                                                                                                  |
 | --- | ------------------------------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -19,7 +19,7 @@
 | 13  | Tra chéo                        | [x]        | `suite-seconds.json`: 810 khóa, không mất khóa nào của hai bên. Gộp thử với `dev`: không xung đột                                           |
 | 14  | Báo cáo reviewer phụ            | [-]        | Lượt này không dùng                                                                                                                         |
 | 15  | Trung thực                      | [x]        | Mục 3                                                                                                                                       |
-| 16  | Sau merge                       | [-]        | Chưa gộp                                                                                                                                    |
+| 16  | Sau merge                       | [x]        | PR #363, `dev` `0d0111763` giống hệt cây đã review (`git diff` rỗng); CI của `dev` `53285922534` 11/11. Không có migration                  |
 
 ## 1. Số ghế tối thiểu gửi cùng lúc đưa nháp vào dùng
 
