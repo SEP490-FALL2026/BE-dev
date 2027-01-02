@@ -391,7 +391,7 @@ export function holdingClaimInfoOf(clause: string, names: readonly string[]): Ho
 export function revocationClaimOf(clause: string, names: readonly string[], reason: string): RevocationStatus {
   const withTool = replaceToolNames(normalizeApostrophes(fold(clause, true)), names);
   const reasonWithTool = replaceToolNames(normalizeApostrophes(fold(reason, true)), names);
-  return revocationOf(clause, withTool, reason, reasonWithTool);
+  return revocationOf(withTool, reason, reasonWithTool);
 }
 
 export function holdingClaimOf(clause: string, names: readonly string[]): HoldingClaim {

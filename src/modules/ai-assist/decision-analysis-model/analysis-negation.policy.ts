@@ -1,4 +1,4 @@
-import { fold } from '../invocation/text-fold.policy';
+import { fold, normalizeApostrophes } from '../invocation/text-fold.policy';
 
 export const NEGATION_EXCEPTION =
   /(?<![\p{L}\p{M}\p{N}_])(?:không gian|không chỉ|không những|chưa kể|tối thiểu|khong gian|khong chi|khong nhung|chua ke|toi thieu|no\.\s*\d+)(?![\p{L}\p{M}\p{N}_])/gu;
@@ -29,6 +29,6 @@ export function stripNegationExceptions(text: string): string {
  * Kiểm tra mệnh đề chỉ phủ định ý muốn hoặc việc dùng (W2), không bác bỏ việc đang giữ.
  */
 export function negatesDesireOrUse(rawClause: string, unaccentedSource: boolean): boolean {
-  const cleaned = stripNegationExceptions(fold(rawClause, true).replace(/[‘’]/gu, "'"));
+  const cleaned = stripNegationExceptions(normalizeApostrophes(fold(rawClause, true)));
   return (unaccentedSource ? DESIRE_USE_UNMARKED : DESIRE_USE_MARKED).test(cleaned);
 }

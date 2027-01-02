@@ -151,7 +151,13 @@ function relationForClaim(
   unaccentedSource: boolean,
   names: readonly string[],
 ): RelationOutcome {
-  if (modelRelation === 'CONTRADICTS' && excludesHeldTool(clause, names, reason)) return 'SILENT';
+  if (
+    modelRelation === 'CONTRADICTS' &&
+    excludesHeldTool(clause, names, reason) &&
+    revocationClaimOf(clause, names, reason) === null
+  ) {
+    return 'SILENT';
+  }
   const info = holdingClaimInfoOf(clause, names);
   if (info.otherSubject) return 'SILENT';
   if (info.claim !== 'DENIED' && factCode !== 'EQUIVALENT_ASSESSED') {

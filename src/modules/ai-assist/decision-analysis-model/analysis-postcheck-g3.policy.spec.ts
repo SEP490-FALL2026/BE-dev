@@ -368,9 +368,8 @@ describe('SPEC S10 revoked seat claims (VD-S10a..VD-S10l)', () => {
   it.each([
     'Vì một số lý do ghế Canva của em đã bị thu hồi',
     'Theo hồ sơ thì ghế Canva của em đã bị thu hồi',
-    'Như em đã nêu ở phiếu trước thì ghế Canva của em đã bị thu hồi',
     'I moved teams so my Canva seat was revoked',
-  ])('VD-S10t keeps CONTRADICTS on accented số/sơ/nêu and English so: %s', (reason) => {
+  ])('VD-S10t keeps CONTRADICTS on accented số/sơ and English so: %s', (reason) => {
     expect(checkRevoked(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
   });
 

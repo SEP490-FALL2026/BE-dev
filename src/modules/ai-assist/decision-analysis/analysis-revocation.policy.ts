@@ -10,6 +10,8 @@ export type RevocationStatus = 'OWN' | 'DEPT' | 'NOT_LOST' | 'OTHER' | 'UNCLEAR'
 
 export const REVOCATION_TOOL_TOKEN = '__tool__';
 
+const joinWords = (words: readonly string[]): string => words.join('|');
+
 const WB_L = String.raw`(?<![\p{L}\p{N}_])`;
 const WB_R = String.raw`(?![\p{L}\p{N}_])`;
 const TOOL = REVOCATION_TOOL_TOKEN;
@@ -62,22 +64,150 @@ const RESTORED_BLOCKER_RE = new RegExp(
   'u',
 );
 
-function isRestoredAfter(clause: string, withTool: string, reason: string, reasonWithTool?: string): boolean {
-  const marked = reasonWithTool ?? normalizeApostrophes(fold(reason, true));
-  const own = reasonWithTool ? withTool.trim() : normalizeApostrophes(fold(clause, true)).trim();
-  const from = Math.max(0, marked.indexOf(own));
-  const plain = isUnaccented(reason);
-  const norm = stripMarks(marked);
+const PAST_TIME_WORDS = ['hom\\s+qua', 'hom\\s+kia', '(?:tuan|thang|nam|dot)\\s+truoc', 'nam\\s+ngoai', 'sang\\s+nay'];
+const PAST_AFTER_RE = new RegExp(
+  `^\\s*(?:nham\\s+|mat\\s+|het\\s+|hoan\\s+toan\\s+)?(?:roi|(?:tu\\s+|hoi\\s+|vao\\s+|hom\\s+)?(?:${joinWords(PAST_TIME_WORDS)})|last\\s+\\p{L}+|yesterday)${WB_R}`,
+  'u',
+);
+const PAST_BEFORE_RE = new RegExp(`${WB_L}(?:${joinWords(PAST_TIME_WORDS)})(?:\\s+thi)?\\s*$`, 'u');
+const EN_PAST_RE = /(?<![\p{L}])(?:was|were|got|has\s+been|have\s+been|had\s+been)(?![\p{L}])/u;
+
+const UNSURE_WORDS = [
+  '(?:tuan|thang|quy|nam|dot)\\s+(?:sau|toi)',
+  'ngay\\s+mai',
+  '(?:cuoi|het)\\s+(?:tuan|thang|quy|nam)',
+  'du\\s+kien',
+  'ke\\s+hoach',
+  'nguy\\s+co',
+  'kha\\s+nang',
+  '(?:truoc|phong|moi|lo)\\s+khi',
+  'khi\\s+nao',
+  'luc\\s+nao',
+  'tranh',
+  'gia\\s+su',
+  'truong\\s+hop',
+  'neu',
+  `lo\\s+(?:${TOOL}|ghe)`,
+  'tuong',
+  'nghe\\s+noi',
+  'nghe\\s+dau',
+  '(?:em|toi|minh|xin)\\s+hoi',
+  'khong\\s+biet',
+  'muon\\s+biet',
+  'before',
+  'once',
+  'if',
+  'unless',
+  'in\\s+case',
+  'when',
+  'whether',
+  'next',
+  'tomorrow',
+  'soon',
+  'thought',
+  'heard',
+  'ask',
+];
+const UNSURE_RE = new RegExp(`${WB_L}(?:${joinWords(UNSURE_WORDS)})${WB_R}|\\?`, 'u');
+
+const PARTIAL_AFTER = ['quyen', 'bot', 'mot\\s+phan', '\\d+', 'vai', 'may'];
+const PARTIAL_ANYWHERE = ['mot\\s+phan', 'bot', 'quyen\\s+(?:admin|quan\\s+tri|xuat|chinh\\s+sua|sua|tai)'];
+const PARTIAL_RE = new RegExp(
+  `^\\s*(?:${joinWords(PARTIAL_AFTER)})${WB_R}|${WB_L}(?:${joinWords(PARTIAL_ANYWHERE)})${WB_R}`,
+  'u',
+);
+
+const STILL_ASKING_LEADS = [
+  'xin',
+  'de\\s+nghi',
+  'can',
+  'muon',
+  'mong',
+  'chua',
+  'khong',
+  'cho',
+  'doi',
+  'nho',
+  'hy\\s+vong',
+  'hi\\s+vong',
+  'phai',
+  'de',
+  'quy\\s+sau\\s+moi',
+  'not',
+  'never',
+  'please',
+  'to',
+  'until',
+  "hasn't",
+  "wasn't",
+];
+const STILL_ASKING_RE = new RegExp(
+  `${WB_L}(?:${joinWords(STILL_ASKING_LEADS)})(?:\\s+(?:IT|it|som|se|duoc|phai|nao|em|moi|yet|been|be|get)){0,4}\\s+(?:cap|tra|mo|dung|su\\s+dung|vao|restored|reinstated)(?:\\s+lai)?(?:\\s+(?:duoc|nua|cho\\s+em|som))*${WB_R}`,
+  'gu',
+);
+
+const TURN_WORDS = [
+  'lai',
+  'nhung',
+  'van',
+  'gio',
+  'nay',
+  'sau\\s+do',
+  'hom\\s+sau',
+  'roi\\s+(?:it|admin|duoc)',
+  '(?<!chua\\s)duoc\\s+duyet',
+  'ghe\\s+(?:moi|khac)',
+  'khoi\\s+phuc',
+  'kich\\s+hoat',
+  'but',
+  'again',
+  'back',
+  'still',
+  'now',
+  'then',
+  'restored',
+  'reinstated',
+  're-?\\p{L}+ed',
+];
+const TURN_RE = new RegExp(`${WB_L}(?:${joinWords(TURN_WORDS)})${WB_R}`, 'u');
+const REPORTED_RE = new RegExp(`${WB_L}(?:bao|noi|ke|nhan|than|says?|said|told)${WB_R}`, 'u');
+const DEPT_IN_MATCH_RE = /(?<![\p{L}])(?:phong|nhom|team|bo\s+phan)(?![\p{L}])/u;
+const SELF_LACK_RE = /(?<![\p{L}])(?:em|toi|minh)\s+(?:k|ko|khong|chua)(?![\p{L}])/u;
+const MINH_RE = /(?<![\p{L}])minh(?![\p{L}])/u;
+
+const OTHER_HOLDER_RE = new RegExp(
+  `(?:${WB_L}${TOOL}(?:'s)?(?:\\s+cua\\s+(?!${SELF_OWNER}${WB_R})\\p{L}+(?:\\s+\\p{L}+){0,2})?(?:\\s+(?:seat|license|access|account))?(?:\\s+(?:da|vua|moi|was|were|got|has|have|been)){0,3}\\s+(?:(?:bi|duoc)\\s+thu\\s+hoi|revoked)|${WB_L}(?:bi|duoc)\\s+thu\\s+hoi(?:\\s+${SEAT_NOUN})?\\s+${TOOL})${WB_R}`,
+  'u',
+);
+
+const OWNED_GROUPS = [
+  ['DEPT', DEPT_PATTERNS],
+  ['OWN', OWN_PATTERNS],
+] as const;
+
+const REVOCATION_VERB_GLOBAL_RE = new RegExp(REVOCATION_VERB_RE.source, 'gu');
+
+function hasBlockerBefore(norm: string, index: number): boolean {
+  const window = index > 160 ? `x${norm.slice(index - 160, index)}` : norm.slice(0, index);
+  return RESTORED_BLOCKER_RE.test(window);
+}
+
+function isRestoredAfter(withTool: string, reasonWithTool: string, plain: boolean): boolean {
+  const norm = stripMarks(reasonWithTool);
+  const from = Math.max(0, norm.indexOf(stripMarks(withTool).trim()));
+  const verb = REVOCATION_VERB_RE.exec(norm.slice(from));
+  if (!verb) return false;
+  const verbEnd = from + verb.index + verb[0].length;
   for (const match of norm.matchAll(RESTORED_RE)) {
-    if (match.index < from || !REVOCATION_VERB_RE.test(norm.slice(from, match.index))) continue;
+    if (match.index < verbEnd) continue;
     if (
       !plain &&
-      marked.length === norm.length &&
-      /dừng/u.test(marked.slice(match.index, match.index + match[0].length))
+      reasonWithTool.length === norm.length &&
+      /dừng/u.test(reasonWithTool.slice(match.index, match.index + match[0].length))
     ) {
       continue;
     }
-    if (!RESTORED_BLOCKER_RE.test(norm.slice(0, match.index))) return true;
+    if (!hasBlockerBefore(norm, match.index)) return true;
   }
   return false;
 }
@@ -110,49 +240,126 @@ function isOtherToolRevocation(norm: string): boolean {
 }
 
 function isMaybeUnreal(
-  clause: string,
   withTool: string,
+  cleanWithTool: string,
   norm: string,
-  reason: string,
-  reasonWithTool?: string,
+  reasonWithTool: string,
+  plain: boolean,
 ): boolean {
-  const plain = isUnaccented(reason);
   return (
     UNREAL_REVOCATION_RE.test(norm) ||
-    matchesAccentedWord(CONDITION_RE, withTool, plain, ACCENTED_CONDITION_RE) ||
-    matchesAccentedWord(FEAR_RE, withTool.slice(0, Math.max(0, withTool.lastIndexOf(TOOL))), plain, ACCENTED_FEAR_RE) ||
-    isRestoredAfter(clause, withTool, reason, reasonWithTool)
+    matchesAccentedWord(CONDITION_RE, cleanWithTool, plain, ACCENTED_CONDITION_RE) ||
+    matchesAccentedWord(
+      FEAR_RE,
+      cleanWithTool.slice(0, Math.max(0, cleanWithTool.lastIndexOf(TOOL))),
+      plain,
+      ACCENTED_FEAR_RE,
+    ) ||
+    isRestoredAfter(withTool, reasonWithTool, plain)
   );
 }
 
-/** Chỉ `OWN`, `DEPT`, `NOT_LOST` là câu nói rõ ghế của ai; mọi trường hợp khác để nơi gọi giữ kết quả mặc định. */
-export function revocationOf(
-  clause: string,
+// Đếm số động từ thu hồi trước mệnh đề hiện tại để cắt phần đuôi trên `reason` gốc (giữ nguyên dấu nối như `re-enabled`).
+function tailAfter(withTool: string, reason: string, reasonWithTool: string): string {
+  const wholeWithTool = stripMarks(reasonWithTool);
+  const from = Math.max(0, wholeWithTool.indexOf(stripMarks(withTool).trim()));
+  const skip = [...wholeWithTool.slice(0, from).matchAll(REVOCATION_VERB_GLOBAL_RE)].length;
+  const wholeRaw = stripMarks(normalizeApostrophes(fold(reason, true)));
+  let seen = 0;
+  for (const match of wholeRaw.matchAll(REVOCATION_VERB_GLOBAL_RE)) {
+    if (seen === skip) return wholeRaw.slice(match.index + match[0].length);
+    seen += 1;
+  }
+  return wholeRaw;
+}
+
+function hasTurnAfter(withTool: string, reason: string, reasonWithTool: string): boolean {
+  return TURN_RE.test(tailAfter(withTool, reason, reasonWithTool).replace(STILL_ASKING_RE, ' '));
+}
+
+function hasPastMarker(text: string, mod: string, before: string, after: string): boolean {
+  if (text.includes('revoked')) return EN_PAST_RE.test(mod);
+  return PAST_MODIFIER_RE.test(mod) || PAST_AFTER_RE.test(after) || PAST_BEFORE_RE.test(before);
+}
+
+function hasLossBlocker(norm: string, text: string, fullMatch: string, before: string, after: string): boolean {
+  if (UNSURE_RE.test(norm) || PARTIAL_RE.test(after) || PARTIAL_RE.test(text)) return true;
+  if (DEPT_IN_MATCH_RE.test(text) && SELF_LACK_RE.test(after)) return true;
+  return MINH_RE.test(fullMatch) && REPORTED_RE.test(before);
+}
+
+/** Ghế đã mất thật: có chữ chỉ quá khứ, không có chữ chỉ tương lai hay giả định, và phần sau của lý do không có từ đảo chiều. */
+function isCertainLoss(
+  match: RegExpExecArray,
+  norm: string,
   withTool: string,
   reason: string,
-  reasonWithTool?: string,
-): RevocationStatus {
+  reasonWithTool: string,
+): boolean {
+  const leadLength = match.groups?.lead?.length ?? 0;
+  const start = match.index + leadLength;
+  const text = match[0].slice(leadLength);
+  const before = norm.slice(0, start);
+  const after = norm.slice(start + text.length);
+  if (!hasPastMarker(text, match.groups?.mod ?? '', before, after)) return false;
+  if (hasLossBlocker(norm, text, match[0], before, after)) return false;
+  return !hasTurnAfter(withTool, reason, reasonWithTool);
+}
+
+function matchOwnedRevocation(norm: string): { kind: 'DEPT' | 'OWN'; match: RegExpExecArray } | null {
+  for (const [kind, patterns] of OWNED_GROUPS) {
+    for (const pattern of patterns) {
+      const match = pattern.exec(norm);
+      if (match) return { kind, match };
+    }
+  }
+  return null;
+}
+
+function classifyOwned(
+  kind: 'DEPT' | 'OWN',
+  match: RegExpExecArray,
+  cleanWithTool: string,
+  norm: string,
+  withTool: string,
+  reason: string,
+  reasonWithTool: string,
+  plain: boolean,
+): 'OWN' | 'DEPT' | 'NOT_LOST' | 'UNCLEAR' {
+  if (isUnrealRevocation(match, cleanWithTool, plain)) return 'NOT_LOST';
+  if (isRestoredAfter(withTool, reasonWithTool, plain)) return 'UNCLEAR';
+  return isCertainLoss(match, norm, withTool, reason, reasonWithTool) ? kind : 'UNCLEAR';
+}
+
+function classifyOther(
+  cleanWithTool: string,
+  norm: string,
+  withTool: string,
+  reason: string,
+  reasonWithTool: string,
+  plain: boolean,
+): 'OTHER' | 'UNCLEAR' {
+  if (!OTHER_HOLDER_RE.test(norm) || isOtherToolRevocation(norm) || UNSURE_RE.test(norm)) return 'UNCLEAR';
+  if (
+    isMaybeUnreal(withTool, cleanWithTool, norm, reasonWithTool, plain) ||
+    hasTurnAfter(withTool, reason, reasonWithTool)
+  ) {
+    return 'UNCLEAR';
+  }
+  return 'OTHER';
+}
+
+/** Chỉ `OWN`, `DEPT`, `NOT_LOST` là câu nói rõ ghế của ai; mọi trường hợp khác để nơi gọi giữ kết quả mặc định. */
+export function revocationOf(withTool: string, reason: string, reasonWithTool: string): RevocationStatus {
   const cleanWithTool = withTool.normalize('NFKC').replace(/\p{Mn}/gu, '');
   const norm = stripMarks(cleanWithTool);
   if (!norm.includes(TOOL) || !REVOCATION_VERB_RE.test(norm)) return null;
   const plain = isUnaccented(reason);
-  for (const [kind, patterns] of [
-    ['DEPT', DEPT_PATTERNS],
-    ['OWN', OWN_PATTERNS],
-  ] as const) {
-    for (const pattern of patterns) {
-      const match = pattern.exec(norm);
-      if (match) {
-        return isUnrealRevocation(match, cleanWithTool, plain) ||
-          isRestoredAfter(clause, withTool, reason, reasonWithTool)
-          ? 'NOT_LOST'
-          : kind;
-      }
-    }
+  const owned = matchOwnedRevocation(norm);
+  if (owned) {
+    return classifyOwned(owned.kind, owned.match, cleanWithTool, norm, withTool, reason, reasonWithTool, plain);
   }
-  return isMaybeUnreal(clause, cleanWithTool, norm, reason, reasonWithTool) || isOtherToolRevocation(norm)
-    ? 'UNCLEAR'
-    : 'OTHER';
+  return classifyOther(cleanWithTool, norm, withTool, reason, reasonWithTool, plain);
 }
 
 /** Chỉ đổi kết quả khi câu nói rõ ghế của ai đã mất; trả `null` để giữ hành vi mặc định. */
@@ -161,7 +368,7 @@ export function revokedOutcomeFor(
   factCode: string,
   modelRelation: 'CONSISTENT' | 'CONTRADICTS',
   unclaimed: boolean,
-): 'CONSISTENT' | 'CONTRADICTS' | 'SILENT' | null {
+): 'CONTRADICTS' | 'SILENT' | null {
   if (revocation === null || revocation === 'UNCLEAR' || (revocation === 'OTHER' && !unclaimed)) return null;
   if (modelRelation === 'CONSISTENT') return revocation === 'NOT_LOST' ? null : 'SILENT';
   if (revocation === 'OTHER') return null;

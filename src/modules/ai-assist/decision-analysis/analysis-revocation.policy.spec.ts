@@ -20,26 +20,31 @@ describe('analysis-revocation policy (SPEC 0.10 S10)', () => {
     ['Ghế Figma bị thu hồi nên em cần Canva', 'UNCLEAR'],
     ['Em đang dùng Canva cho công việc', null],
   ] as const)('revocationOf classifies "%s" as %s', (clause, expected) => {
-    expect(revocationOf(clause, withCanva(clause), clause)).toBe(expected);
+    const withTool = withCanva(clause);
+    expect(revocationOf(withTool, clause, withTool)).toBe(expected);
   });
 
   it.each([
-    ['Ghế Canva của em đã bị thu hồi, nay đã được IT cấp lại', 'NOT_LOST'],
-    ['Ghế Canva của em đã bị thu hồi, giờ dùng lại được rồi', 'NOT_LOST'],
-    ['Ghế Canva của em đã bị thu hồi, nay đã có lại', 'NOT_LOST'],
-    ['Ghế Canva của em đã bị thu hồi, em đã xin cấp lại nhưng chưa được duyệt', 'OWN'],
-    ['Ghế Canva của em đã bị thu hồi. Em đã trả lại laptop cũ cho IT.', 'OWN'],
-    ['Ghế Canva của em đã bị thu hồi, ghế đó đã cấp lại cho bạn An', 'OWN'],
-    ['Ghế Canva của em đã bị thu hồi, dự án đã dừng lại được 2 tuần', 'OWN'],
+    ['Ghế Canva của em đã bị thu hồi, nay đã được IT cấp lại', 'UNCLEAR'],
+    ['Ghế Canva của em đã bị thu hồi, giờ dùng lại được rồi', 'UNCLEAR'],
+    ['Ghế Canva của em đã bị thu hồi, nay đã có lại', 'UNCLEAR'],
+    ['Ghế Canva của em đã bị thu hồi, em đã xin cấp lại nhưng chưa được duyệt', 'UNCLEAR'],
+    ['Ghế Canva của em đã bị thu hồi. Em đã trả lại laptop cũ cho IT.', 'UNCLEAR'],
+    ['Ghế Canva của em đã bị thu hồi, ghế đó đã cấp lại cho bạn An', 'UNCLEAR'],
+    ['Ghế Canva của em đã bị thu hồi, dự án đã dừng lại được 2 tuần', 'UNCLEAR'],
+    ['My Canva access was revoked in November and re-enabled in December.', 'UNCLEAR'],
     ['My Canva seat was revoked and has not been restored', 'OWN'],
-  ] as const)('revocationOf distinguishes real restoration from waiting or other objects: %s', (reason, expected) => {
+    ['Ghế Canva của em đã bị thu hồi, em mua đèn giá rẻ led', 'OWN'],
+    [`Ghế Canva của em đã bị thu hồi, https://x.co/${'a'.repeat(170)},chưa được cấp lại`, 'OWN'],
+  ] as const)('revocationOf keeps UNCLEAR on restoration or turn words per SPEC 0.11 S10: %s', (reason, expected) => {
     const clause = reason.split(/[,.]/u)[0];
-    expect(revocationOf(clause, withCanva(clause), reason)).toBe(expected);
+    expect(revocationOf(withCanva(clause), reason, withCanva(reason))).toBe(expected);
   });
 
   it('keeps model CONSISTENT (returns null) when another tool was revoked (item 6 mutation)', () => {
     const clause = 'Ghế Figma bị thu hồi nên em cần Canva';
-    const status = revocationOf(clause, withCanva(clause), clause);
+    const withTool = withCanva(clause);
+    const status = revocationOf(withTool, clause, withTool);
     expect(status).toBe('UNCLEAR');
     expect(revokedOutcomeFor(status, 'SAME_GROUP_HELD', 'CONSISTENT', true)).toBeNull();
   });

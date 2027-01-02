@@ -351,7 +351,6 @@ describe('analysis postcheck relations', () => {
         'Em không đăng nhập được Canva vì ghế bị thu hồi, ghế đó đã cấp lại cho bạn An',
         'Em không đăng nhập được Canva vì ghế bị thu hồi',
       ],
-      ['Ghế Canva của em đã bị thu hồi, em đã xin cấp lại nhưng chưa được duyệt', 'Ghế Canva của em đã bị thu hồi'],
       ['My Canva seat was revoked and has not been restored', 'My Canva seat was revoked and has not been restored'],
     ])(
       'VD-S10y keeps CONTRADICTS when restoration is requested, future, or for another target: %s',
