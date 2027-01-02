@@ -157,6 +157,9 @@ describe('vendor suspension label on read routes (integration, real PostgreSQL, 
     expect(renewed.status).toBe(201);
 
     const afterLateRenewal = await readAllThree();
+    expect(afterLateRenewal.me.length).toBeGreaterThan(0);
+    expect(afterLateRenewal.list.length).toBeGreaterThan(0);
+    expect(afterLateRenewal.dept.length).toBeGreaterThan(0);
     for (const item of afterLateRenewal.me) expect(item.suspendedByVendor).toBe(false);
     for (const item of afterLateRenewal.list) expect(item.suspendedByVendor).toBe(false);
     for (const item of afterLateRenewal.dept) expect(item.suspendedByVendor).toBe(false);

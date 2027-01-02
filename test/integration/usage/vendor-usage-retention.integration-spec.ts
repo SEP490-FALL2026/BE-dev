@@ -614,4 +614,115 @@ describe('vendor usage retention & coverage cutoff (integration, real PostgreSQL
     expect(await countImportRows(pExpiredRecent.id)).toBe(1);
     expect(await countDays(applicationId, 'a12-sup@acme.vn')).toBe(0);
   });
+
+  it('VD-N1z (D02-23): preserves work-email usage and import rows of an active employee (or <30d leaver) even when mistakenly mapped to a purged leaver', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-10-30');
+    const { applicationId, subscriptionId } = await h.usageApp();
+    await h.seatsOn(subscriptionId!, [
+      { code: 'N1Z-LAN', grantedOn: '2026-01-10' },
+      { code: 'N1Z-KHOA', grantedOn: '2026-01-10' },
+      { code: 'N1Z-KHOA2', grantedOn: '2026-01-10' },
+    ]);
+    const lanId = await h.person('N1Z-LAN');
+    const khoa2Id = await h.person('N1Z-KHOA2');
+    const source = await h.source(applicationId, EVENT_SOURCE);
+
+    const { import: imp } = await h.confirmed(
+      source.id,
+      h.report(
+        ['email', 'day', 'event'],
+        [
+          ['n1z-khoa@acme.vn', '2026-08-20', 'open'],
+          ['n1z-khoa2@acme.vn', '2026-08-20', 'open'],
+          ['n1z-lan@acme.vn', '2026-08-21', 'open'],
+        ],
+      ),
+      { coverageFrom: '2026-08-01', coverageTo: '2026-08-31' },
+    );
+
+    // Replace Khoa's & Khoa2's mappings with mistaken ended mappings pointing to Lan (not remapped).
+    await h.ctx.sql.query(
+      `DELETE FROM usage_identity_mappings
+        WHERE application_id = $1 AND normalized_identifier IN ('n1z-khoa@acme.vn', 'n1z-khoa2@acme.vn')`,
+      [applicationId],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO usage_identity_mappings (id, organization_id, application_id, identifier_type, normalized_identifier,
+        raw_identifier, employee_id, method, confidence, confirmed_by_app_user_id, ended_at, ended_by_app_user_id, end_reason)
+       VALUES
+         (gen_random_uuid(), $1, $2, 'EMAIL', 'n1z-khoa@acme.vn', 'n1z-khoa@acme.vn', $3, 'MANUAL', 'HIGH', $4, '2026-09-10T10:00:00+07:00', $4, 'Mistake'),
+         (gen_random_uuid(), $1, $2, 'EMAIL', 'n1z-khoa2@acme.vn', 'n1z-khoa2@acme.vn', $3, 'MANUAL', 'HIGH', $4, '2026-09-10T10:00:00+07:00', $4, 'Mistake')`,
+      [h.seed.organizationId, applicationId, lanId, h.it1.appUserId],
+    );
+
+    await markLeft(lanId, '2026-09-30');
+    // Case 2: Khoa2 left 20/10 (<30d on 30/10), so not in leaver purge list yet.
+    await markLeft(khoa2Id, '2026-10-20');
+
+    await retention.purge(new Date('2026-10-30T10:00:00+07:00'));
+
+    expect(await countDays(applicationId, 'n1z-khoa@acme.vn')).toBe(1);
+    expect(await countDays(applicationId, 'n1z-khoa2@acme.vn')).toBe(1);
+    expect(await countDays(applicationId, 'n1z-lan@acme.vn')).toBe(0);
+    const { rows: keptRows } = await h.ctx.sql.query<{ identifier_normalized: string }>(
+      `SELECT identifier_normalized FROM usage_import_rows WHERE import_id = $1 ORDER BY identifier_normalized`,
+      [imp.id],
+    );
+    expect(keptRows.map((r) => r.identifier_normalized)).toEqual(['n1z-khoa2@acme.vn', 'n1z-khoa@acme.vn']);
+  });
+
+  it('VD-N1ac: keeps rows of an active unexpired PREVIEW import belonging to a purged leaver', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-10-30');
+    const { applicationId, subscriptionId } = await h.usageApp();
+    await h.seatsOn(subscriptionId!, [{ code: 'N1AC-LAN', grantedOn: '2026-01-10' }]);
+    const lanId = await h.person('N1AC-LAN');
+    const source = await h.source(applicationId, EVENT_SOURCE);
+    await h.confirmed(source.id, h.report(['email', 'day', 'event'], [['n1ac-lan@acme.vn', '2026-08-10', 'open']]), {
+      coverageFrom: '2026-08-01',
+      coverageTo: '2026-08-31',
+    });
+    const preview = await h.previewReport(
+      source.id,
+      h.report(['email', 'day', 'event'], [['n1ac-lan@acme.vn', '2026-09-15', 'open']]),
+      { coverageFrom: '2026-09-01', coverageTo: '2026-09-25' },
+    );
+    await h.ctx.sql.query(`UPDATE usage_imports SET expires_at = '2026-11-05T10:00:00+07:00' WHERE id = $1`, [
+      preview.id,
+    ]);
+    await markLeft(lanId, '2026-09-30');
+
+    await retention.purge(new Date('2026-10-30T10:00:00+07:00'));
+
+    expect(await countImportRows(preview.id)).toBe(1);
+  });
+
+  it('VD-N1ad: picks the latest ended mapping (active Minh ended 05/10 over departed Lan ended 01/08) and keeps day 20/09', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-10-30');
+    const { applicationId, subscriptionId } = await h.usageApp();
+    await h.seatsOn(subscriptionId!, [
+      { code: 'N1AD-LAN', grantedOn: '2026-01-10' },
+      { code: 'N1AD-MINH', grantedOn: '2026-01-10' },
+    ]);
+    const lanId = await h.person('N1AD-LAN');
+    const minhId = await h.person('N1AD-MINH');
+    const source = await h.source(applicationId, EVENT_SOURCE);
+
+    await h.ctx.sql.query(
+      `INSERT INTO usage_identity_mappings (id, organization_id, application_id, identifier_type, normalized_identifier,
+        raw_identifier, employee_id, method, confidence, confirmed_by_app_user_id, created_at, ended_at, ended_by_app_user_id, end_reason)
+       VALUES
+         (gen_random_uuid(), $1, $2, 'EMAIL', 'design-n1ad@co.vn', 'design-n1ad@co.vn', $3, 'MANUAL', 'HIGH', $5, '2026-01-10T10:00:00+07:00', '2026-08-01T10:00:00+07:00', $5, 'Reassigned'),
+         (gen_random_uuid(), $1, $2, 'EMAIL', 'design-n1ad@co.vn', 'design-n1ad@co.vn', $4, 'MANUAL', 'HIGH', $5, '2026-08-02T10:00:00+07:00', '2026-10-05T10:00:00+07:00', $5, 'Ended')`,
+      [h.seed.organizationId, applicationId, lanId, minhId, h.it1.appUserId],
+    );
+    await h.confirmed(source.id, h.report(['email', 'day', 'event'], [['design-n1ad@co.vn', '2026-09-20', 'open']]), {
+      coverageFrom: '2026-09-01',
+      coverageTo: '2026-09-30',
+    });
+    await markLeft(lanId, '2026-09-30');
+
+    await retention.purge(new Date('2026-10-30T10:00:00+07:00'));
+
+    expect(await countDays(applicationId, 'design-n1ad@co.vn')).toBe(1);
+  });
 });

@@ -510,4 +510,133 @@ describe('G3 / G4 after vendor usage retention purge (integration, real PostgreS
       activity_status: 'NEVER_ACTIVE',
     });
   });
+
+  it('VD-N1y: pre-cutoff AUTH_ONLY login or DISMISSED unmatched identity keeps HIGH confidence before and after purge for the same person', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-09-15');
+    // Case 1: activity 10/02 + AUTH_ONLY login 20/02 (between last active and cutoff 15/03).
+    const app1 = await h.usageApp();
+    await h.seatsOn(app1.subscriptionId!, [{ code: 'N1Y-AUTH', grantedOn: '2026-01-10' }]);
+    const emp1 = await h.person('N1Y-AUTH');
+    const src1 = await h.source(app1.applicationId, { ...EVENT_SOURCE, evidenceDirection: 'POSITIVE_AND_NEGATIVE' });
+    const { import: imp1 } = await h.confirmed(
+      src1.id,
+      h.report(['email', 'day', 'event'], [['n1y-auth@acme.vn', '2026-02-10', 'open']]),
+      { coverageFrom: '2026-01-10', coverageTo: '2026-09-14' },
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO usage_activity_days (id, organization_id, source_id, import_id, application_id, identifier_type,
+        normalized_identifier, activity_date, event_class, basis)
+       VALUES (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', 'n1y-auth@acme.vn', '2026-02-20'::date, 'AUTH_ONLY', 'ACTIVE_DATE')`,
+      [h.seed.organizationId, src1.id, imp1.id, app1.applicationId],
+    );
+
+    // Case 2: activity 10/02 + DISMISSED unmatched identity with last activity 20/02.
+    const app2 = await h.usageApp();
+    await h.seatsOn(app2.subscriptionId!, [{ code: 'N1Y-UNM', grantedOn: '2026-01-10' }]);
+    const emp2 = await h.person('N1Y-UNM');
+    const src2 = await h.source(app2.applicationId, { ...EVENT_SOURCE, evidenceDirection: 'POSITIVE_AND_NEGATIVE' });
+    await h.confirmed(
+      src2.id,
+      h.report(
+        ['email', 'day', 'event'],
+        [
+          ['n1y-unm@acme.vn', '2026-02-10', 'open'],
+          ['stranger-n1y@external.test', '2026-02-20', 'open'],
+        ],
+      ),
+      { coverageFrom: '2026-01-10', coverageTo: '2026-09-14' },
+    );
+    await h.ctx.sql.query(
+      `UPDATE usage_unmatched_identities
+          SET status = 'DISMISSED', handled_at = now(), handled_by_app_user_id = $2, note = 'external'
+        WHERE application_id = $1 AND normalized_identifier = 'stranger-n1y@external.test'`,
+      [app2.applicationId, h.it1.appUserId],
+    );
+
+    await runNowAt('2026-09-15');
+    const before1 = await recOf(emp1, app1.applicationId);
+    const before2 = await recOf(emp2, app2.applicationId);
+    expect(before1).toMatchObject({ group: 'G4', tier: 'ACTION', confidence: 'HIGH' });
+    expect(before2).toMatchObject({ group: 'G4', tier: 'ACTION', confidence: 'HIGH' });
+
+    await closeRec(before1.id, '2026-09-15T10:10:00+07:00');
+    await closeRec(before2.id, '2026-09-15T10:10:00+07:00');
+    await retention.purge(new Date('2026-09-15T10:20:00+07:00'));
+
+    await runNowAt('2026-09-15');
+    expect(await recOf(emp1, app1.applicationId)).toMatchObject({
+      group: 'G4',
+      tier: 'ACTION',
+      confidence: 'HIGH',
+      last_active_date: null,
+    });
+    expect(await recOf(emp2, app2.applicationId)).toMatchObject({
+      group: 'G4',
+      tier: 'ACTION',
+      confidence: 'HIGH',
+      last_active_date: null,
+    });
+  });
+
+  it('VD-N1ab: seat granted after cutoff (01/05) with never-used report covering 10/01..14/09 stays G3 NEVER_ACTIVE after purge', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-09-15');
+    const app = await h.usageApp();
+    await h.seatsOn(app.subscriptionId!, [
+      { code: 'N1AB-NEW', grantedOn: '2026-05-01' },
+      { code: 'N1AB-PEER', grantedOn: '2026-01-10' },
+    ]);
+    const emp = await h.person('N1AB-NEW');
+    const src = await h.source(app.applicationId, { ...EVENT_SOURCE, evidenceDirection: 'POSITIVE_AND_NEGATIVE' });
+    await h.confirmed(src.id, h.report(['email', 'day', 'event'], [['n1ab-peer@acme.vn', '2026-09-10', 'open']]), {
+      coverageFrom: '2026-01-10',
+      coverageTo: '2026-09-14',
+    });
+
+    await retention.purge(new Date('2026-09-15T10:00:00+07:00'));
+    await runNowAt('2026-09-15');
+
+    expect(await recOf(emp, app.applicationId)).toMatchObject({
+      group: 'G3',
+      activity_status: 'NEVER_ACTIVE',
+    });
+  });
+
+  it('VD-N1ae: G4 with null lastActiveDate created 01/09 negates when March report imported on 15/10 has activity on 10/03 (after createdOn cutoff 01/03)', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-09-01');
+    const app = await h.usageApp();
+    await h.seatsOn(app.subscriptionId!, [
+      { code: 'N1AE-LAN', grantedOn: '2026-01-10' },
+      { code: 'N1AE-OTHER', grantedOn: '2026-01-10' },
+    ]);
+    const lan = await h.person('N1AE-LAN');
+    const src = await h.source(app.applicationId, { ...EVENT_SOURCE, evidenceDirection: 'POSITIVE_AND_NEGATIVE' });
+    // Leave March uncovered so the March report imported later is not superseded.
+    await h.confirmed(src.id, h.report(['email', 'day', 'event'], [['n1ae-lan@acme.vn', '2026-02-10', 'open']]), {
+      coverageFrom: '2026-01-10',
+      coverageTo: '2026-02-28',
+    });
+    await h.confirmed(src.id, h.report(['email', 'day', 'event'], [['n1ae-other@acme.vn', '2026-08-20', 'open']]), {
+      coverageFrom: '2026-04-01',
+      coverageTo: '2026-08-31',
+    });
+
+    await retention.purge(new Date('2026-09-01T09:00:00+07:00'));
+    await runNowAt('2026-09-01');
+    const rec = await recOf(lan, app.applicationId);
+    expect(rec).toMatchObject({ group: 'G4', state: 'OPEN', last_active_date: null });
+    await h.ctx.sql.query(
+      `UPDATE ghost_seat_recommendations SET created_at = '2026-09-01T10:00:00+07:00' WHERE id = $1`,
+      [rec.id],
+    );
+
+    // On 15/10, cutoff from today would be 15/04, while cutoff from createdOn (01/09) is 01/03 -> 10/03 must negate.
+    pretendBusinessToday(h.ctx.app, '2026-10-15');
+    await h.confirmed(src.id, h.report(['email', 'day', 'event'], [['n1ae-lan@acme.vn', '2026-03-10', 'open']]), {
+      coverageFrom: '2026-03-01',
+      coverageTo: '2026-03-31',
+    });
+    await runNowAt('2026-10-15');
+
+    expect(await recOf(lan, app.applicationId)).toMatchObject({ state: 'CLOSED', close_reason: 'NEGATED' });
+  });
 });

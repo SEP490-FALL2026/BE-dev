@@ -676,4 +676,69 @@ describe('personal data export (integration, real PostgreSQL, J1)', () => {
     const lanJson = JSON.parse(lanRes.text) as PersonalDataPayload;
     expect(lanJson.vendorUsage).toEqual([]);
   });
+
+  it('VD-N17e: excludes superseded activity days and ignores unconfirmed PREVIEW imports for reportedUntil', async () => {
+    pretendBusinessToday(h.ctx.app, '2026-11-01');
+    const dept = await h.departmentWithHead('P-N17E');
+    const lan = await h.employeeIn(dept.department, 'NV-LAN-N17E');
+    const appName = h.unique('Figma N17E');
+    const appId = await declareApplication(h.ctx, h.it1.accessToken, {
+      name: appName,
+      kind: 'SAAS',
+      vendorName: h.unique('Vendor N17E'),
+      dataSensitivity: 'LOW',
+      communication: { personToPersonMessaging: false, callsOrMeetings: false, mailbox: false },
+    });
+    const sourceId = randomUUID();
+    const imp1 = randomUUID();
+    const imp2 = randomUUID();
+    const impPreview = randomUUID();
+    await h.ctx.sql.query(
+      `INSERT INTO usage_sources (id, organization_id, application_id, name, identifier_type, report_shape, template, time_zone,
+         activity_definition, definition_strictness, evidence_direction, cap_member_list, cap_last_activity, cap_event_detail, created_by_app_user_id)
+       VALUES ($1, $2, $3, 'Vendor export', 'EMAIL', 'EVENT', '{}'::jsonb, 'Asia/Ho_Chi_Minh', 'Active', 'STRICT', 'POSITIVE_AND_NEGATIVE', true, true, true, $4)`,
+      [sourceId, h.seed.organizationId, appId, h.it1.appUserId],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO usage_imports (id, organization_id, source_id, format, status, coverage_from, coverage_to, coverage_basis,
+         content_hash, summary, result, confirm_key, notice_mode, notice_at, expires_at, uploaded_by_app_user_id, confirmed_by_app_user_id, confirmed_at)
+       VALUES
+         ($1, $2, $3, 'CSV', 'COMPLETED', '2026-10-01'::date, '2026-10-15'::date, 'DECLARED', $7, '{}'::jsonb, '{}'::jsonb, $10, 'SYSTEM_SENT', now(), now() + interval '1 day', $6, $6, now()),
+         ($4, $2, $3, 'CSV', 'COMPLETED', '2026-10-01'::date, '2026-10-31'::date, 'DECLARED', $8, '{}'::jsonb, '{}'::jsonb, $11, 'SYSTEM_SENT', now(), now() + interval '1 day', $6, $6, now()),
+         ($5, $2, $3, 'CSV', 'PREVIEW',   '2026-11-01'::date, '2026-11-15'::date, 'DECLARED', $9, '{}'::jsonb, NULL, NULL, NULL, NULL, now() + interval '1 day', $6, NULL, NULL)`,
+      [
+        imp1,
+        h.seed.organizationId,
+        sourceId,
+        imp2,
+        impPreview,
+        h.it1.appUserId,
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+        randomUUID(),
+      ],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO usage_identity_mappings (id, organization_id, application_id, identifier_type, normalized_identifier, raw_identifier,
+         employee_id, method, confidence, confirmed_by_app_user_id)
+       VALUES (gen_random_uuid(), $1, $2, 'EMAIL', 'lan-n17e@co.vn', 'lan-n17e@co.vn', $3, 'EXACT_EMAIL', 'HIGH', $4)`,
+      [h.seed.organizationId, appId, lan.employeeId, h.it1.appUserId],
+    );
+    await h.ctx.sql.query(
+      `INSERT INTO usage_activity_days (id, organization_id, source_id, import_id, application_id, identifier_type, normalized_identifier,
+         activity_date, event_class, basis, superseded_by_import_id)
+       VALUES
+         (gen_random_uuid(), $1, $2, $3, $4, 'EMAIL', 'lan-n17e@co.vn', '2026-10-05'::date, 'VALUE', 'ACTIVE_DATE', $5),
+         (gen_random_uuid(), $1, $2, $5, $4, 'EMAIL', 'lan-n17e@co.vn', '2026-10-12'::date, 'VALUE', 'ACTIVE_DATE', NULL)`,
+      [h.seed.organizationId, sourceId, imp1, appId, imp2],
+    );
+
+    const res = await request(h.server()).get('/api/v1/me/personal-data').set(h.as(lan.account)).expect(200);
+    const json = JSON.parse(res.text) as PersonalDataPayload;
+    expect(json.vendorUsage).toEqual([
+      { applicationName: appName, reportedUntil: '2026-10-31', activeDates: ['2026-10-12'], activeWindows: [] },
+    ]);
+  });
 });
