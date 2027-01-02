@@ -5,6 +5,7 @@ import { SharedPoolLineAlertService } from '../../../src/modules/budgets/shared-
 import { StockIdleTaskOpeningService } from '../../../src/modules/budgets/stock-idle-task/stock-idle-task-opening.service';
 import { StockIdleTaskRepo } from '../../../src/modules/budgets/stock-idle-task/stock-idle-task.repo';
 import { SubscriptionPeriodApi } from '../../../src/modules/catalog/public/subscription-period.api';
+import type { NextPeriodInput } from '../../../src/modules/catalog/public/subscription-period.types';
 import type { ApiAccount } from '../../support/api-accounts';
 import { declareSubscription, insertOpeningLot } from '../../support/builders/catalog.builder';
 import { OffboardingHarness } from '../../support/offboarding-harness';
@@ -58,7 +59,7 @@ describe('hourly reassignment of stock idle tasks (integration, real PostgreSQL)
     return rows[0].id;
   }
 
-  async function monthlyChain() {
+  async function monthlyChain(billingCycle: NextPeriodInput['billingCycle'] = 'MONTHLY') {
     const planId = await h.plan('K2');
     const previous = await declareSubscription(h.ctx, h.it1.accessToken, {
       startDate: december,
@@ -67,10 +68,14 @@ describe('hourly reassignment of stock idle tasks (integration, real PostgreSQL)
       billingCycle: 'MONTHLY',
       lines: [{ planId, quantity: 8, monthlyUnitPrice: { amount: '100000', currency: 'VND' } }],
     });
-    return { previous, current: await continuePeriod(previous, january) };
+    return { previous, current: await continuePeriod(previous, january, billingCycle) };
   }
 
-  async function continuePeriod(previousSubscriptionId: string, startDate: string) {
+  async function continuePeriod(
+    previousSubscriptionId: string,
+    startDate: string,
+    billingCycle: NextPeriodInput['billingCycle'] = 'MONTHLY',
+  ) {
     const periods = h.ctx.app.get(SubscriptionPeriodApi, { strict: false });
     const [line] = await periods.linesOfSubscription(previousSubscriptionId);
     const period = await h.ctx.app.get(TransactionRunner).run((tx) =>
@@ -78,7 +83,7 @@ describe('hourly reassignment of stock idle tasks (integration, real PostgreSQL)
         previousSubscriptionId,
         startDate,
         endDate: addDays(monthBoundsOf(startDate).nextStart, -1),
-        billingCycle: 'MONTHLY',
+        billingCycle,
         carrySeats: [],
         lines: [{ previousLineId: line.id, quantity: 8 }],
         autoRenew: false,
@@ -262,6 +267,36 @@ describe('hourly reassignment of stock idle tasks (integration, real PostgreSQL)
     await pass(january);
 
     expect(await task(taskId)).toMatchObject({ assignee_employee_id: c.employeeId, subject_id: previous });
+  });
+
+  it('VD-N8g keeps the active owner when a started successor is still a draft', async () => {
+    const department = await h.departmentWithUnit('P-N8-DRAFT');
+    const c = await h.worker(department, 'N8-DRAFT-C', ['IT_ADMIN']);
+    const { previous, current } = await monthlyChain('OTHER');
+    const periods = h.ctx.app.get(SubscriptionPeriodApi, { strict: false });
+    expect(await periods.getPeriods([current])).toMatchObject([{ status: 'DRAFT', startDate: january }]);
+    const taskId = await openTask('SUBSCRIPTION', previous, h.it1, december);
+    await changeResponsible(previous, c.account);
+
+    await pass(january);
+
+    expect((await task(taskId)).assignee_employee_id).toBe(c.employeeId);
+  });
+
+  it('VD-N8h reaches February from both December and January', async () => {
+    const department = await h.departmentWithUnit('P-N8-CHAIN');
+    const c = await h.worker(department, 'N8-CHAIN-C', ['IT_ADMIN']);
+    const { previous, current } = await monthlyChain();
+    const february = `${h.year}-02-01`;
+    const latest = await continuePeriod(current, february);
+    const decemberTask = await openTask('SUBSCRIPTION', previous, h.it1, december);
+    const januaryTask = await openTask('SUBSCRIPTION', current, h.it1, january);
+    await changeResponsible(latest, c.account);
+
+    await pass(february);
+
+    expect((await task(decemberTask)).assignee_employee_id).toBe(c.employeeId);
+    expect((await task(januaryTask)).assignee_employee_id).toBe(c.employeeId);
   });
 
   it('MUT-N8-CAS refuses a stale assignee without recording an audit event or sending a notice', async () => {

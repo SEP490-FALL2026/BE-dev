@@ -82,7 +82,7 @@ export class SharedPoolLineAlertService {
     return candidates;
   }
 
-  /** Follow renewals that have started, reading all successors at each depth together. */
+  /** Follow active renewals that have started, reading all successors at each depth together. */
   private async currentPeriodOwners(subscriptionIds: readonly string[], today: BusinessDate) {
     if (subscriptionIds.length === 0) return new Map<string, string | null>();
     const periods = await this.periods.getPeriods([...new Set(subscriptionIds)]);
@@ -98,7 +98,8 @@ export class SharedPoolLineAlertService {
       const started = new Map<string, (typeof periods)[number]>();
       for (const [subjectId, previous] of frontier) {
         const successor = previous.renewedById === null ? undefined : successors.get(previous.renewedById);
-        if (!successor || successor.startDate === null || successor.startDate > today) continue;
+        if (!successor || successor.status !== 'ACTIVE' || successor.startDate === null || successor.startDate > today)
+          continue;
         if (previous.startDate !== null && successor.startDate <= previous.startDate) continue;
 
         owners.set(subjectId, successor.responsibleItAdminEmployeeId);
