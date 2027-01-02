@@ -310,7 +310,7 @@ describe('demo seed with two-year history (A3, A15, Task 9-10, VD-7H1..VD-7H14)'
         const primaryPlan = subscriptionPrimaryPlan(sub);
         const app = fixtureWithHistory.applications.find((a) => a.plans.some((p) => p.key === primaryPlan));
         expect(app).toBeDefined();
-        const startMonth = subscriptionStartDate({ fixture: fixtureWithHistory, today }, sub).slice(0, 7);
+        const startMonth = subscriptionStartDate({ today }, sub).slice(0, 7);
         for (let m = startMonth; m <= '2026-12'; m = nextMonthOf(m)) {
           const key = `${app!.name}:${m}`;
           if (!excludedPairs.has(key)) expectedPairs.add(key);
