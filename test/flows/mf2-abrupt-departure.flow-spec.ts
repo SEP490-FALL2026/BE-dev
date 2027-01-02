@@ -1,6 +1,7 @@
 import { addWorkingDays } from '../../src/core/working-days';
 import { FLOW_DEMO_PASSWORD } from '../support/flows/flow-template';
 import { FlowWorld } from '../support/flows/flow-world';
+import { k1Checklist } from '../support/k1-checklist';
 
 interface OffboardingDetailWire {
   id: string;
@@ -9,8 +10,57 @@ interface OffboardingDetailWire {
   lastWorkingDay: string;
   accessBlocked: boolean;
   accessBlockedFrom: string | null;
+  closed: boolean;
+  mailboxLock: { recordedAt: string; recordedByAppUserId: string | null; recordedBySystem: boolean } | null;
   closure: { closedBySystem: boolean } | null;
   blockers: Record<string, number>;
+}
+
+type OpenRevokeTask = {
+  id: string;
+  status: string;
+  provisioning_type: string;
+};
+
+async function completeRevocation(
+  world: FlowWorld,
+  itCode: string,
+  task: OpenRevokeTask,
+  withMailboxLock: boolean,
+): Promise<void> {
+  const calls = world.calls;
+  if (task.status === 'QUEUED') {
+    expect((await calls.post(itCode, `/provisioning-tasks/${task.id}/claim`)).status).toBe(200);
+  }
+  const evidenceId = await world.evidence(itCode, 'PROVISIONING_EVIDENCE');
+  let completed;
+  if (task.provisioning_type === 'K1') {
+    completed = await calls.post(itCode, `/provisioning-tasks/${task.id}/personal-revocation`, {
+      evidenceDocumentIds: [evidenceId],
+      paidThroughOn: calls.today(),
+      accessState: 'CUT',
+      accessCutOn: calls.today(),
+      k1Checklist: k1Checklist('DEPARTURE', 'Đã tắt gia hạn K1 và xử lý hộp thư khi nghỉ đột ngột', {
+        withLock: withMailboxLock,
+        startAt: world.clock.now().getTime() + 1000,
+      }),
+    });
+  } else if (task.provisioning_type === 'K2') {
+    completed = await calls.post(itCode, `/provisioning-tasks/${task.id}/seat-revocation`, {
+      evidenceDocumentIds: [evidenceId],
+      outcome: 'ACCOUNT_REMOVED',
+    });
+  } else if (task.provisioning_type === 'K4') {
+    completed = await calls.post(itCode, `/provisioning-tasks/${task.id}/key-revocation`, {
+      evidenceDocumentIds: [evidenceId],
+      keyDisposition: 'RETURN_TO_STORE',
+    });
+  } else {
+    completed = await calls.post(itCode, `/provisioning-tasks/${task.id}/internal-revocation`, {
+      evidenceDocumentIds: [evidenceId],
+    });
+  }
+  expect(completed.status).toBe(200);
 }
 
 /**
@@ -89,6 +139,9 @@ describe('MF-2 nghỉ đột ngột (BLOCK_NOW) @MF2 @D1', () => {
       (await world.facts.one<{ status: string }>(`SELECT status::text FROM employees WHERE id = $1`, [lanId])).status,
     ).toBe('TERMINATED');
 
+    // Chạy lượt công bố chặn (như BlockMomentSweeper) để đóng Request mở và ghi block_announced_at trước khi đóng hồ sơ.
+    await world.clock.sweep('blockAnnouncement');
+
     // Mở thu hồi trước khi ghi khóa tài khoản bị từ chối.
     const beforeLock = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/revocations`, {});
     expect([beforeLock.status, call().codeOf(beforeLock)]).toEqual([409, 'OFFBOARDING_CASE.ACCOUNT_LOCK_NOT_RECORDED']);
@@ -114,15 +167,66 @@ describe('MF-2 nghỉ đột ngột (BLOCK_NOW) @MF2 @D1', () => {
     const openAgain = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/revocations`, {});
     expect([openAgain.status, call().codeOf(openAgain)]).toEqual([409, 'OFFBOARDING_CASE.NOTHING_TO_REVOKE']);
 
-    // Hồ sơ BLOCK_NOW đã ở trạng thái LEFT ngay khi ghi; kiểm tra route đóng tay cũ đã bỏ (404) và lượt đóng tự động không đóng được khi còn tác vụ thu hồi.
+    // Hồ sơ BLOCK_NOW đã ở trạng thái LEFT ngay khi ghi; kiểm tra route đóng tay cũ đã bỏ (404).
     const oldClosureRoute = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/closure`);
     expect(oldClosureRoute.status).toBe(404);
 
-    await world.clock.sweep('departureClosure');
-    const detail = call().data<OffboardingDetailWire>(await call().get('NV-SA', `/offboarding-cases/${caseId}`));
+    // Hoàn tất mọi tác vụ K1 (nếu có) và mọi tác vụ khác TRỪ đúng 1 tác vụ K2 cuối, ghi khóa hộp thư (1b),
+    // rồi chạy departureClosure: hồ sơ vẫn phải mở vì còn đúng 1 quyền K2 (PERSONAL_RIGHTS_OPEN === 1).
+    const openTasks = await world.facts.rows<OpenRevokeTask>(
+      `SELECT t.id, t.status::text, p.provisioning_type::text
+         FROM provisioning_tasks t
+         JOIN license_assignments a ON a.id = t.assignment_id
+         JOIN plans p ON p.id = a.plan_id
+        WHERE t.kind = 'REVOKE'
+          AND t.status IN ('QUEUED', 'IN_PROGRESS')
+          AND a.employee_id = $1
+        ORDER BY t.created_at, t.id`,
+      [lanId],
+    );
+    expect(openTasks).toHaveLength(heldBefore);
+    const k1Tasks = openTasks.filter((task) => task.provisioning_type === 'K1');
+    const k2Tasks = openTasks.filter((task) => task.provisioning_type === 'K2');
+    const otherTasks = openTasks.filter((task) => task.provisioning_type !== 'K1' && task.provisioning_type !== 'K2');
+    expect(k2Tasks.length).toBeGreaterThanOrEqual(1);
+    const lastK2Task = k2Tasks[k2Tasks.length - 1];
+
+    for (const [index, task] of k1Tasks.entries()) {
+      await completeRevocation(world, 'NV-ITA2', task, index === k1Tasks.length - 1);
+    }
+    for (const task of [...otherTasks, ...k2Tasks.slice(0, -1)]) {
+      await completeRevocation(world, 'NV-ITA2', task, false);
+    }
+
+    let detail = call().data<OffboardingDetailWire>(await call().get('NV-SA', `/offboarding-cases/${caseId}`));
+    if (detail.mailboxLock === null) {
+      const mailboxLock = await call().post('NV-ITA2', `/offboarding-cases/${caseId}/mailbox-lock`, {
+        evidenceDocumentIds: [await world.evidence('NV-ITA2', 'MAILBOX_LOCK_EVIDENCE')],
+        note: 'Đã khóa hộp thư vĩnh viễn sau khi khóa tài khoản',
+      });
+      expect(mailboxLock.status).toBe(200);
+      detail = call().data<OffboardingDetailWire>(await call().get('NV-SA', `/offboarding-cases/${caseId}`));
+    }
+    expect(detail.mailboxLock).not.toBeNull();
     expect(detail.state).toBe('LEFT');
+    expect(detail.closed).toBe(false);
     expect(detail.closure).toBeNull();
-    expect(detail.blockers.PERSONAL_RIGHTS_OPEN).toBe(heldBefore);
+    expect(detail.blockers.PERSONAL_RIGHTS_OPEN).toBe(1);
+
+    await world.clock.sweep('departureClosure');
+    const afterSweep = call().data<OffboardingDetailWire>(await call().get('NV-SA', `/offboarding-cases/${caseId}`));
+    expect(afterSweep.state).toBe('LEFT');
+    expect(afterSweep.closed).toBe(false);
+    expect(afterSweep.closure).toBeNull();
+    expect(afterSweep.blockers.PERSONAL_RIGHTS_OPEN).toBe(1);
+
+    // Hoàn tất tác vụ K2 cuối cùng: hồ sơ tự đóng bởi hệ thống (state giữ LEFT, closed = true, closure.closedBySystem = true).
+    await completeRevocation(world, 'NV-ITA2', lastK2Task, false);
+    const closedDetail = call().data<OffboardingDetailWire>(await call().get('NV-SA', `/offboarding-cases/${caseId}`));
+    expect(closedDetail.state).toBe('LEFT');
+    expect(closedDetail.closed).toBe(true);
+    expect(closedDetail.closure).toMatchObject({ closedBySystem: true });
+    expect(closedDetail.blockers).toEqual({});
   });
 
   it('VD-N4d: người không còn quyền nào nghỉ đột ngột: khóa rồi mở thu hồi ⟹ 409 NOTHING_TO_REVOKE, không tạo tác vụ mới #24 @B0', async () => {

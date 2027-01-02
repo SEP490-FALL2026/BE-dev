@@ -27,6 +27,9 @@ interface TransferDetailWire {
   oldRights: { assignmentId: string; stillHeld: boolean; taskId: string | null }[];
 }
 
+const vndMinor = (entries: readonly MoneyEntry[]): bigint =>
+  BigInt(entries.find((entry) => entry.currency === 'VND')?.amountMinor ?? '0');
+
 /**
  * MF-3 điều chuyển trên bộ dữ liệu `shared-demo-v5` (SPEC N4, VD-N4a & VD-N4b):
  * - Trưởng phòng mới không phải quyết gì (`transferReview*` đã bỏ).
@@ -39,6 +42,7 @@ describe('MF-3 điều chuyển: thu hồi tự động, hoàn ngân sách và R
   let moverId: string;
   let transferId: string;
   let preview: TransferPreviewWire;
+  let releaseIdsBefore: string[];
 
   const call = () => world.calls;
   const groundsNote = 'Quyết định điều chuyển QĐ-ĐC-2026-05 của Phòng Nhân sự';
@@ -77,6 +81,9 @@ describe('MF-3 điều chuyển: thu hồi tự động, hoàn ngân sách và R
     const recorded = await call().post('NV-SA', '/department-transfers', body);
     expect(recorded.status).toBe(201);
     transferId = call().data<{ id: string }>(recorded).id;
+    releaseIdsBefore = (await world.facts.rows<{ id: string }>(`SELECT id FROM budget_commitment_releases`)).map(
+      (row) => row.id,
+    );
 
     world.clock.jumpDays(1);
     await world.clock.sweep('organizationChange');
@@ -98,8 +105,11 @@ describe('MF-3 điều chuyển: thu hồi tự động, hoàn ngân sách và R
     expect(detail.status).toBe('EFFECTIVE');
     expect(detail.phase).toBe('REVOKING');
     expect(detail.moneyBack).toEqual(preview.moneyBack);
+    const totalVnd = vndMinor(preview.moneyBack.total);
+    expect(totalVnd).toBeGreaterThan(0n);
 
     // Mọi Request đơn lẻ trong bản xem trước đã bị hủy.
+    const allCancelledIds = preview.openRequestsToCancel.map((r) => r.requestId);
     const singleRequests = preview.openRequestsToCancel.filter((r) => !r.line).map((r) => r.requestId);
     expect(singleRequests.length).toBeGreaterThanOrEqual(1);
     const states = await world.facts.rows<{ id: string; state: string }>(
@@ -110,7 +120,29 @@ describe('MF-3 điều chuyển: thu hồi tự động, hoàn ngân sách và R
       expect(row.state).toBe('CANCELLED');
     }
 
-    // Mọi quyền trả phí đang giữ (trừ tác vụ GRANT đang chạy dở R30 thuộc provisioningInFlight) đều đã có tác vụ thu hồi lý do TRANSFER.
+    // Đối chiếu trực tiếp tiền đã giải phóng trong budget_commitment_releases với detail.moneyBack.
+    const cancelledReleased = await world.facts.one<{ amount: string }>(
+      `SELECT coalesce(sum(r.amount_minor), 0)::text AS amount
+         FROM budget_commitment_releases r
+         JOIN budget_commitments bc ON bc.id = r.commitment_id
+        WHERE r.reason = 'REQUEST_CANCELLED'
+          AND bc.request_id = ANY($1::uuid[])
+          AND NOT (r.id = ANY($2::uuid[]))`,
+      [allCancelledIds, releaseIdsBefore],
+    );
+    const unusedReleased = await world.facts.one<{ amount: string }>(
+      `SELECT coalesce(sum(r.amount_minor), 0)::text AS amount
+         FROM budget_commitment_releases r
+        WHERE r.reason = 'TRANSFER_EFFECTIVE'
+          AND r.reason_text LIKE $1`,
+      [`transfer:${transferId}:assignment:%`],
+    );
+    const moneyBack = detail.moneyBack!;
+    expect(BigInt(cancelledReleased.amount)).toBe(vndMinor(moneyBack.cancelledRequests));
+    expect(BigInt(unusedReleased.amount)).toBe(vndMinor(moneyBack.unusedRightMonths));
+    expect(BigInt(cancelledReleased.amount) + BigInt(unusedReleased.amount)).toBe(vndMinor(moneyBack.total));
+
+    // SPEC N20: ghế của tác vụ GRANT đang cấp dở (R30) không có trong bản xem trước; preview.rightsToRevoke khớp 1-1 tác vụ REVOKE nguồn TRANSFER.
     const inFlightGrantRows = await world.facts.rows<{ assignment_id: string }>(
       `SELECT t.assignment_id
          FROM provisioning_tasks t
@@ -120,16 +152,19 @@ describe('MF-3 điều chuyển: thu hồi tự động, hoàn ngân sách và R
           AND a.employee_id = $1`,
       [moverId],
     );
-    const inFlightIds = new Set(inFlightGrantRows.map((r) => r.assignment_id));
-    const revocableIds = preview.rightsToRevoke
-      .filter((r) => r.revocable && !inFlightIds.has(r.assignmentId))
-      .map((r) => r.assignmentId);
+    expect(inFlightGrantRows.length).toBeGreaterThanOrEqual(1);
+    const previewedIds = new Set(preview.rightsToRevoke.map((r) => r.assignmentId));
+    for (const row of inFlightGrantRows) {
+      expect(previewedIds.has(row.assignment_id)).toBe(false);
+    }
+    const revocableIds = preview.rightsToRevoke.filter((r) => r.revocable).map((r) => r.assignmentId);
     expect(revocableIds.length).toBeGreaterThanOrEqual(2);
     const tasks = await world.facts.rows<{ assignment_id: string; status: string }>(
       `SELECT t.assignment_id, t.status::text
          FROM provisioning_tasks t
+         JOIN license_assignments a ON a.id = t.assignment_id
         WHERE t.kind = 'REVOKE'
-          AND t.assignment_id = ANY($1::uuid[])
+          AND a.employee_id = $1
           AND t.status IN ('QUEUED', 'IN_PROGRESS')
           AND (
             t.revocation_source = 'TRANSFER'
@@ -138,7 +173,7 @@ describe('MF-3 điều chuyển: thu hồi tự động, hoàn ngân sách và R
                WHERE r.task_id = t.id AND r.source = 'TRANSFER' AND r.reference_id = $2
             )
           )`,
-      [revocableIds, transferId],
+      [moverId, transferId],
     );
     expect(new Set(tasks.map((t) => t.assignment_id))).toEqual(new Set(revocableIds));
   });
@@ -250,13 +285,15 @@ describe('MF-3 điều chuyển: thu hồi tự động, hoàn ngân sách và R
     const spent = await call().post('NV-CEO', `/access-requests/${reqId}/spend-approval`, { decision: 'APPROVE' });
     expect(spent.status).toBe(200);
 
-    const commitment = await world.facts.one<{ code: string }>(
-      `SELECT cc.code
+    const commitment = await world.facts.one<{ code: string; state: string; amount_minor: string }>(
+      `SELECT cc.code, bc.state::text, bc.amount_minor::text
          FROM budget_commitments bc
          JOIN cost_centers cc ON cc.id = bc.cost_center_id
         WHERE bc.request_id = $1`,
       [reqId],
     );
     expect(commitment.code).toBe('CC-DES');
+    expect(commitment.state).toBe('HELD');
+    expect(BigInt(commitment.amount_minor)).toBeGreaterThan(0n);
   });
 });

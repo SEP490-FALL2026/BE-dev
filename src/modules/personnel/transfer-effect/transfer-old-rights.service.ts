@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BusinessDate } from '../../../core/business-date';
 import type { DbTx } from '../../../infrastructure/database/transaction-runner';
 import { LicensingApi } from '../../licensing/public/licensing.api';
-import type { PersonalSeat } from '../../licensing/public/licensing.types';
+import type { PersonalSeat, ProvisioningTaskStatus } from '../../licensing/public/licensing.types';
 import { heldOnOrBefore } from './transfer-effect.policy';
 import { OLD_RIGHTS_MAX, type OldRightWire } from './transfer-effect.dto';
 import { snapshotRightOf, type SnapshotRight, type TransferSnapshotBefore } from './transfer-snapshot.json';
@@ -17,6 +17,25 @@ export interface OldRightsInput {
   /** The picture of the rights the day it took effect; null for a transfer that took effect before the grace existed. */
   snapshot: TransferSnapshotBefore | null;
   today: BusinessDate;
+}
+
+/**
+ * Latest `GRANT` task status for seats whose `grantedOn` is still null, read sequentially on `tx`.
+ * Shared across preview (`TransferImpactService`), revocation (`TransferRevocationService`), and closure (`TransferClosureService`).
+ */
+export async function grantStatusOfSeats(
+  tx: DbTx,
+  licensing: LicensingApi,
+  seats: readonly Pick<PersonalSeat, 'assignmentId' | 'grantedOn'>[],
+): Promise<Map<string, ProvisioningTaskStatus | null>> {
+  const statusOf = new Map<string, ProvisioningTaskStatus | null>();
+  for (const seat of seats) {
+    if (seat.grantedOn === null) {
+      statusOf.set(seat.assignmentId, await licensing.grantTaskStatusOfAssignment(tx, seat.assignmentId));
+    }
+  }
+
+  return statusOf;
 }
 
 function snapshotState(

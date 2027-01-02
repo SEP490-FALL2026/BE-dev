@@ -9,6 +9,7 @@ import { OrganizationChangeService } from '../../../src/modules/organization/cha
 import { DepartureClosureService } from '../../../src/modules/personnel/departure-closure/departure-closure.service';
 import { DepartureLeftSweepService } from '../../../src/modules/personnel/departure-closure/departure-left-sweep.service';
 import { MailboxLockSettlement } from '../../../src/modules/personnel/departure-closure/mailbox-lock-settlement.service';
+import { BlockAnnouncementService } from '../../../src/modules/personnel/departure-deadline/block-announcement.service';
 import { TransferRevocationService } from '../../../src/modules/personnel/transfer-effect/transfer-revocation.service';
 import { SubscriptionRenewalSweepService } from '../../../src/modules/licensing/subscription-renewal/subscription-renewal-sweep.service';
 import { RequestStatusProjectorApi } from '../../../src/modules/requests/public/request-status-projector.api';
@@ -141,6 +142,7 @@ export class FlowWorld {
       get(OrganizationChangeService).announceDue(businessDateAt(now, 'Asia/Ho_Chi_Minh')),
     );
     this.clock.register('transferEffect', (now) => get(TransferRevocationService).sweep(now));
+    this.clock.register('blockAnnouncement', (now) => get(BlockAnnouncementService).announce(now));
     this.clock.register('departureClosure', async (now) => {
       await get(DepartureLeftSweepService).sweep(now);
       await get(MailboxLockSettlement).settle(now);
