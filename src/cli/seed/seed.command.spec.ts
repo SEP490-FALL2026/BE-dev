@@ -36,7 +36,7 @@ it('uses the extended seed graph and passes its two owning writers to runSeed', 
         '--secrets-stdin',
       ]),
     ).toBe(3);
-    expect(run).toHaveBeenCalledWith(expect.objectContaining({ allowlistSeed, collectorSeed }));
+    expect(run).toHaveBeenCalledWith(expect.objectContaining({ allowlistSeed, collectorSeed, history: true }));
   } finally {
     jest.restoreAllMocks();
   }

@@ -161,4 +161,29 @@ describe('pdf-builders (Vietnamese VAT invoice + Unicode text layer)', () => {
     expect(binhMinhText).toContain('Số 5, Phố Demo Bình Minh, Long Biên, Hà Nội');
     expect(sellerNameMatches(UNRELATED_DEMO_SELLER.name, 'Atlassian')).toBe(false);
   }, 30_000);
+
+  it.each([
+    ['32.05', '3.21', '35.26'],
+    ['10.05', '1.01', '11.06'],
+  ] as const)(
+    'computes foreign-currency VAT and grand total in integer cents so grand = net + rounded VAT (%s USD) (0c)',
+    async (netAmount, expectedVat, expectedGrand) => {
+      const pdf = await invoicePdf({
+        vendorInvoiceNumber: `USD-${netAmount}`,
+        vendorName: 'GitHub',
+        productName: 'GitHub — Team',
+        issuedOn: '2027-01-08',
+        servicePeriodMonth: '2027-01',
+        quantity: 1,
+        currency: 'USD',
+        unitPrice: netAmount,
+        netAmount,
+      });
+
+      const text = extractPdfText(pdf.bytes);
+      expect(text).toContain(`Cộng tiền hàng: ${netAmount} USD`);
+      expect(text).toContain(`Thuế GTGT (10%): ${expectedVat} USD`);
+      expect(text).toContain(`Tổng cộng tiền thanh toán: ${expectedGrand} USD`);
+    },
+  );
 });

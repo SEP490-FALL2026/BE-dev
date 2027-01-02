@@ -65,6 +65,28 @@ export interface DemoAccountsPort {
   readConfirmationCode?(challengeId: string): Promise<string>;
   /** Records idempotent `MANUAL` exchange rates for demo days before today via `FinanceApi.recordRates` (SPEC §12). */
   recordExchangeRates?(rows: readonly { currency: string; rateDate: string; rate: string }[]): Promise<number>;
+  /** Appends historical seat ledger steps for one subscription line (SPEC A3, Task 8). */
+  recordSeatHistory?(input: {
+    subscriptionLineId: string;
+    steps: readonly { effectiveOn: BusinessDate; delta: number }[];
+    recordedByEmployeeId: string;
+  }): Promise<number>;
+  /** Records a closed past fiscal year's budget cycle and expired reference versions (SPEC A3, Task 8). */
+  recordClosedBudgetYear?(input: {
+    year: number;
+    ceilingMinor: bigint;
+    poolReserveMinor: bigint;
+    versions: readonly { costCenterId: string; baseMinor: bigint; reserveMinor: bigint }[];
+    people: {
+      preparer: { employeeId: string; hiredOn: BusinessDate };
+      approver: { employeeId: string; hiredOn: BusinessDate };
+    };
+  }): Promise<'RECORDED' | 'PRESENT'>;
+  /** Issues a quiet subject-scoped signing code for historical invoices without emailing or consuming API quota. */
+  issueQuietSigningCode?(
+    invoiceId: string,
+    signer: { employeeId: string; appUserId: string; sentTo: string },
+  ): Promise<{ challengeId: string; code: string; statementVersion: string }>;
 }
 
 /** The ids the steps find or create, by the fixture's keys and codes. */

@@ -293,7 +293,7 @@ test('CI and nightly never hide failures, run the exact command per job, and sco
       [
         ['pnpm build'],
         [
-          'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts',
+          'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts test/integration/installation/seed-history.integration-spec.ts',
         ],
       ],
     ],
@@ -571,6 +571,7 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
 
   const seedDatesJob = nightlyJobs.get('seed-dates');
   assert.ok(seedDatesJob, 'nightly.yml: seed-dates job must exist');
+  assert.doesNotMatch(seedDatesJob, /^\s+needs:/m, 'nightly.yml seed-dates: must not declare needs');
   assert.equal(parseTimeout(seedDatesJob), 40, 'nightly.yml seed-dates: timeout-minutes must be 40');
   assert.doesNotMatch(seedDatesJob, /TEST_SKIP_RELEASE_CLOCK/, 'nightly.yml seed-dates: must not skip release clock');
   assert.match(
@@ -584,7 +585,7 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
   );
   const sdRunIdx = seedDatesSteps.findIndex((s) =>
     s.runLines.includes(
-      'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts',
+      'pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts test/integration/installation/seed-history.integration-spec.ts',
     ),
   );
   const sdRestoreIdx = seedDatesSteps.findIndex(
@@ -611,18 +612,20 @@ test('CI event-by-job matrix, triggers, select outputs/SKIP_DEPLOY_DEV, step ifs
   const minTimeouts = {
     quality: 28,
     'http-contract': 11,
-    integration: 28,
-    'integration-release-clock': 31,
+    integration: 35,
+    'integration-inband': 15,
+    'integration-release-clock': 6,
     flows: 9,
   };
   for (const [jobName, floor] of Object.entries(minTimeouts)) {
     const ciTimeout = parseTimeout(ciJobs.get(jobName));
     assert.ok(ciTimeout !== null && ciTimeout >= floor, `ci.yml ${jobName}: timeout-minutes (${ciTimeout}) < ${floor}`);
     if (nightlyJobs.has(jobName)) {
+      const nightlyFloor = jobName === 'integration-inband' ? 18 : floor;
       const nightlyTimeout = parseTimeout(nightlyJobs.get(jobName));
       assert.ok(
-        nightlyTimeout !== null && nightlyTimeout >= floor,
-        `nightly.yml ${jobName}: timeout-minutes (${nightlyTimeout}) < ${floor}`,
+        nightlyTimeout !== null && nightlyTimeout >= nightlyFloor,
+        `nightly.yml ${jobName}: timeout-minutes (${nightlyTimeout}) < ${nightlyFloor}`,
       );
     }
   }

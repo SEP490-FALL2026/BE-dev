@@ -33,7 +33,7 @@ jobs:
         shard: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     # Matches ci.yml's 4-shard, 4-worker duration-balanced integration layout (max measured + 50% headroom).
-    timeout-minutes: 30
+    timeout-minutes: 35
     services:
       postgres: &postgres
         image: postgres:17-alpine
@@ -91,7 +91,7 @@ jobs:
     env:
       TEST_SKIP_RELEASE_CLOCK: '1'
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 18
     services:
       postgres: *postgres
       redis: *redis
@@ -143,7 +143,7 @@ jobs:
   integration-release-clock:
     if: ${{ !inputs.seed_dates_only }}
     runs-on: ubuntu-latest
-    timeout-minutes: 31
+    timeout-minutes: 6
     services:
       postgres: *postgres
       redis: *redis
@@ -291,7 +291,7 @@ jobs:
           TEST_DATABASE_ADMIN_URL: postgresql://ci_integration:ci-integration-only@127.0.0.1:5432/postgres
           TEST_REDIS_URL: redis://127.0.0.1:6379
           TEST_CLI_RUNTIME: dist
-        run: pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts
+        run: pnpm test:integration --maxWorkers=2 --runTestsByPath test/integration/installation/seed.integration-spec.ts test/integration/installation/seed-rerun.integration-spec.ts test/integration/installation/seed-history.integration-spec.ts
 
       - name: Restore the runner clock
         if: always()

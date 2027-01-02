@@ -74,18 +74,34 @@ describe('demo-data-map parser and comparator (A5, VD-7A5b)', () => {
     expect(stateMismatches[0]).toContain('state');
   });
 
-  it('VD-7A5: parses the K4 stock row and flags claiming ASSIGNED keys under m365-office-stock (A3)', () => {
+  it('VD-7A5: parses the K4 stock row and flags wrong lot names, missing stock row, or fewer than 2 entries (A3, 0d)', () => {
     const map = readFileSync(MAP_PATH, 'utf8');
     const declared = parseDemoMapLotKeys(map);
     const actual = [
-      { plan: 'Office Home & Business 2024', status: 'IN_STORE', count: 8 },
-      { plan: 'Visio Standard 2024', status: 'ASSIGNED', count: 2 },
+      { lot: 'm365-office-stock', status: 'IN_STORE', count: 8 },
+      { lot: 'Visio (R56, R57)', status: 'ASSIGNED', count: 2 },
     ];
     expect(demoMapLotKeyMismatches(declared, actual)).toEqual([]);
 
-    const wrongRow =
+    const wrongOfficeRow =
       '| MF-1 / Kho | Kho dùng chung | `NV-ITA1` | Lô `m365-office-stock` | `ASSIGNED` (2), `IN_STORE` (≥ 8) | Ghi chú |';
-    const broken = demoMapLotKeyMismatches(parseDemoMapLotKeys(wrongRow), actual);
-    expect(broken.some((msg) => msg.includes('Office Home & Business 2024 ASSIGNED'))).toBe(true);
+    const brokenOffice = demoMapLotKeyMismatches(parseDemoMapLotKeys(wrongOfficeRow), actual);
+    expect(brokenOffice.some((msg) => msg.includes('m365-office-stock ASSIGNED'))).toBe(true);
+
+    const wrongVisioLotRow =
+      '| MF-1 / Kho | Kho dùng chung | `NV-ITA1` | Lô `m365-office-stock` | `m365-office-stock`: `IN_STORE` (8); `m365-visio-stock`: `ASSIGNED` (2) | Ghi chú |';
+    const brokenVisioLot = demoMapLotKeyMismatches(parseDemoMapLotKeys(wrongVisioLotRow), actual);
+    expect(brokenVisioLot.some((msg) => msg.includes('m365-visio-stock ASSIGNED'))).toBe(true);
+
+    const missingStockRow = '| MF-1 | H-001 | `NV-ENGH` | `[W8-R06]` | `PENDING` | Ghi chú |';
+    const brokenMissing = demoMapLotKeyMismatches(parseDemoMapLotKeys(missingStockRow), actual);
+    expect(brokenMissing.some((msg) => msg.includes('expected >= 2'))).toBe(true);
+
+    const underTwoRow =
+      '| MF-1 / Kho | Kho dùng chung | `NV-ITA1` | Lô `m365-office-stock` | `m365-office-stock`: `IN_STORE` (8) | Ghi chú |';
+    const brokenUnderTwo = demoMapLotKeyMismatches(parseDemoMapLotKeys(underTwoRow), [
+      { lot: 'm365-office-stock', status: 'IN_STORE', count: 8 },
+    ]);
+    expect(brokenUnderTwo.some((msg) => msg.includes('expected >= 2'))).toBe(true);
   });
 });
