@@ -95,9 +95,10 @@ const EXCLUDES_TOOL_RE = new RegExp(
   `${EXCEPTION_WORDS.source}(?:\\s+${EXC_FILLER_ITEM}){0,4}\\s+${TOOL_TOKEN}${WB_R}`,
   'u',
 );
-// Công cụ đang xét đã bị phủ nhận ngay trong mệnh đề thì từ loại trừ không gỡ được (VD-S5m).
-const STILL_DENIED_RE = new RegExp(
-  `${WB_L}${POSSESSION_DENIAL}${FILLER}\\s+${TOOL_TOKEN}\\s*,?\\s+${EXCEPTION_WORDS.source}|${EXCEPTION_WORDS.source}(?:\\s+${EXC_FILLER_ITEM}){0,4}\\s+${TOOL_TOKEN}\\s+(?:chua|khong)\\s+(?:duoc\\s+cap|co)\\s*(?:thi${WB_R}|,|$)`,
+const EXCLUDED_TOOL_GLOBAL = new RegExp(EXCLUDES_TOOL_RE.source, 'gu');
+// Chỉ gỡ mâu thuẫn khi phần còn lại của mệnh đề là phủ nhận chung, không phải phủ nhận một công cụ cụ thể.
+const GENERAL_LACK_RE = new RegExp(
+  `${WB_L}(?:(?:khong|chua)(?:\\s+(?:con|duoc|co|cap|dung|cai|su|giu)){1,4}(?:\\s+them)?\\s+(?:gi|cai\\s+gi|cong\\s+cu|phan\\s+mem|ung\\s+dung|app|tool)|(?:no|not\\s+have\\s+any|don't\\s+have\\s+any|have\\s+not\\s+any|without\\s+any)(?:\\s+[\\p{L}-]+){0,3}\\s+(?:tools?|software|apps?|applications?)|nothing)${WB_R}`,
   'u',
 );
 
@@ -354,8 +355,11 @@ export function excludesHeldTool(clause: string, names: readonly string[], reaso
   ) {
     return false;
   }
-  const reasonWithTool = replaceToolNames(normalizeApostrophes(fold(reason, true)), names);
-  return !STILL_DENIED_RE.test(stripMarks(reasonWithTool));
+  const rest = stripMarks(withTool).replace(EXCLUDED_TOOL_GLOBAL, ' , ');
+  return (
+    GENERAL_LACK_RE.test(rest) &&
+    holdingClaimInfoOf(rest.replaceAll(TOOL_TOKEN, names[0] ?? ''), names).claim !== 'DENIED'
+  );
 }
 
 export function holdingClaimInfoOf(clause: string, names: readonly string[]): HoldingClaimInfo {

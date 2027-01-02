@@ -375,5 +375,16 @@ describe('analysis postcheck relations', () => {
       const reason = 'Ghế Figma bị thu hồi nên em cần Canva';
       expect(check(reason, 'CONSISTENT')).toEqual({ relation: 'CONSISTENT', quote: reason });
     });
+
+    it.each([
+      'Em không có Canva Pro ngoài bản Canva miễn phí',
+      'Em không có ghế Canva nào ngoài bản Canva miễn phí',
+      'Canva em không có ngoài bản Canva dùng thử',
+      'Ngoài Canva chưa được IT cấp thì em còn thiếu Figma',
+      'Ngoài Canva đang thiếu thì em cũng chưa có Figma',
+      'Em không còn Canva để dùng trừ bản Canva miễn phí',
+    ])('VD-S5n keeps CONTRADICTS when clause lacks a general tool denial: %s', (reason) => {
+      expect(check(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
+    });
   });
 });

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AnalysisContextV2 } from '../ai-service/ai-contract-v2.types';
-import { holdingClaimOf, isDirectPrefix } from './analysis-holding.policy';
+import { excludesHeldTool, holdingClaimOf, isDirectPrefix } from './analysis-holding.policy';
 import { postCheck } from './analysis-postcheck.policy';
 
 interface VdRelationCase {
@@ -215,5 +215,13 @@ describe('analysis G4-FIX R1d statedTask (VD-R15a..R15e, VD-R23)', () => {
 
   it('MUT-W4-7 classifies "không còn quyền" directly as DENIED via holdingClaimOf', () => {
     expect(holdingClaimOf('Em không còn quyền Figma.', ['Figma'])).toBe('DENIED');
+  });
+
+  it('excludesHeldTool inspects only the clause and rejects dual denial after stripping exclusion (SPEC 0.10 S5)', () => {
+    const reason = 'Phòng khác không có Canva trừ phòng mẫu. Em không có công cụ nào ngoài Canva.';
+    expect(excludesHeldTool('Em không có công cụ nào ngoài Canva', ['Canva'], reason)).toBe(true);
+    expect(excludesHeldTool('Em không có Canva và không có công cụ nào ngoài bản Canva miễn phí', ['Canva'])).toBe(
+      false,
+    );
   });
 });
