@@ -95,7 +95,7 @@ const PARTIAL_SLASH_RANGE_RE =
 const PARTIAL_DOT_RANGE_RE =
   /(?<![\d/.-])(\d{1,2})\.(\d{1,2})\.(\d{4})\s*(?:[-–—]|\.\.|to|đến(?:\s+ngày)?)\s*(\d{1,2})\.(\d{1,2})\.(\d{4})(?![/.-]?\d)/iu;
 const PARTIAL_MON_RANGE_RE =
-  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:(?:,\s*|\s+)(\d{4}))?\s*(?:[-–—]|\.\.|to)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:(?:,\s*|\s+)(\d{4})(?!\d)|(?!,\s*\d)(?!\s*\d{2}(?!\d|[.,]\d))(?!\d))/iu;
+  /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:(?:,\s*|\s+)(\d{4}))?\s*(?:[-–—]|\.\.|to)\s*(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:(?:,\s*|\s+)(\d{4})(?!\d|[.,]\d)|(?!,\s*\d)(?!\s*\d{2}(?!\d|[.,]\d))(?!\d))/iu;
 
 interface PartialRangeSpan {
   days: number;

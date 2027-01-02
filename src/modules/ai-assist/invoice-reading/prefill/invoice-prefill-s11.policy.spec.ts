@@ -7,7 +7,7 @@ const v = (value: string) => ({ status: 'VERIFIED' as const, value });
 const miss = { status: 'NOT_FOUND' as const, value: null };
 const span = (text: string) => ({ text });
 
-describe('S11 mid-period seat purchase lines (VD-S11a..n)', () => {
+describe('S11 mid-period seat purchase lines (VD-S11a..p)', () => {
   const mkParsed = (
     sourceText: string,
     lines: Array<{ desc: string; qty: string; unit: string; amt: string; period: string }>,
@@ -307,5 +307,11 @@ describe('S11 mid-period seat purchase lines (VD-S11a..n)', () => {
     expect(partialPeriodInfoOf('Dec 15 – Dec 31 50.000')).toEqual({ month: null });
     expect(partialPeriodInfoOf('Dec 15 – Dec 31, 26')).toBeNull();
     expect(partialPeriodInfoOf('Dec 15 – Dec 31 26')).toBeNull();
+  });
+
+  it('VD-S11p does not read a 4-digit decimal amount as a year while keeping comma-separated year', () => {
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31 1200.00')).toEqual({ month: null });
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31 1200,00')).toEqual({ month: null });
+    expect(partialPeriodInfoOf('Dec 15 – Dec 31, 2026, 5 seats')).toEqual({ month: '2026-12' });
   });
 });
