@@ -226,19 +226,14 @@ describe('analysis G4-FIX R1d statedTask (VD-R15a..R15e, VD-R23)', () => {
   });
 });
 
-describe('SPEC 0.11 S5/S10 narrow revocation and precedence (VD-S5p, VD-S10aa..ae)', () => {
-  const checkCanva = (
-    reason: string,
-    relation: 'CONSISTENT' | 'CONTRADICTS',
-    quote = reason,
-    code: 'SAME_GROUP_HELD' | 'DEPT_HAS_EQUIVALENT' = 'SAME_GROUP_HELD',
-  ) =>
+describe('SPEC 0.12 S5 allowlist and no-S10 checks (VD-S5p..s)', () => {
+  const checkCanva = (reason: string, relation: 'CONSISTENT' | 'CONTRADICTS', quote = reason) =>
     postCheck(
       {
         requests: [
           { ref: 'R001', softwareName: 'PlanBoard', planName: 'Pro', termLabel: null, reason, replyNote: null },
         ],
-        facts: [{ id: 'F01', code, requestRef: 'R001', label: 'Canva' }],
+        facts: [{ id: 'F01', code: 'SAME_GROUP_HELD', requestRef: 'R001', label: 'Canva' }],
         relationTasks: [{ key: 'R001_F01', requestRef: 'R001', factId: 'F01' }],
         pairTasks: [],
         questionSlots: [],
@@ -259,69 +254,33 @@ describe('SPEC 0.11 S5/S10 narrow revocation and precedence (VD-S5p, VD-S10aa..a
   });
 
   it.each([
-    'Tuần sau ghế Canva của em bị thu hồi',
-    'Ngày mai Canva của em bị thu hồi',
-    'Cuối tháng này ghế Canva của em bị thu hồi',
-    'Trước khi ghế Canva của em bị thu hồi em muốn chuyển hết file',
-    'Before my Canva seat is revoked I want to migrate everything',
-    'Ghế Canva của em bị thu hồi vào tháng 5',
-    'My Canva seat is revoked',
-  ])('VD-S10aa keeps dev behavior when seat is not yet lost or lacks past marker: %s', (reason) => {
-    expect(checkCanva(reason, 'CONTRADICTS')).toEqual({ relation: 'SILENT', quote: null });
-    expect(checkCanva(reason, 'CONSISTENT')).toEqual({ relation: 'CONSISTENT', quote: reason });
+    'Ngoài Canva đã hết hạn thì em không có công cụ gì',
+    'Em không còn công cụ nào ngoài Canva đã trả lại tháng trước',
+    'Ngoài Canva đã bị khóa em không có phần mềm nào',
+    'I have no tools apart from Canva which expired in June',
+    'em khong co cong cu gi ngoai Canva da bi cat tu thang 9',
+  ])('VD-S5q keeps CONTRADICTS when extra words after excluded tool are not allowlisted: %s', (reason) => {
+    expect(checkCanva(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
   });
 
   it.each([
-    ['Ghế Canva của em bị thu hồi nhầm nhưng IT đã kích hoạt lại', 'Ghế Canva của em bị thu hồi nhầm'],
-    ['Hồi tháng 11 Canva của em bị thu hồi, sau đó IT đã cấp ghế mới cho em', 'Hồi tháng 11 Canva của em bị thu hồi'],
-    [
-      'Hệ thống báo ghế Canva của em bị thu hồi nhưng em vẫn đăng nhập bình thường',
-      'Hệ thống báo ghế Canva của em bị thu hồi',
-    ],
-    ['My Canva seat was revoked by mistake but I got it back', 'My Canva seat was revoked by mistake'],
-  ] as const)('VD-S10ab keeps dev behavior when seat was turned around or restored: %s', (reason, quote) => {
-    expect(checkCanva(reason, 'CONTRADICTS', quote)).toEqual({ relation: 'SILENT', quote: null });
-    expect(checkCanva(reason, 'CONSISTENT', quote)).toEqual({ relation: 'CONSISTENT', quote });
+    'Em không có công cụ nào, ngoai Canva',
+    'Em không có công cụ nào, tru Canva',
+    'Em không có công cụ nào, ngoài Canva đang dùng cho khách 한국',
+  ])('VD-S5r silences general denial when sentence contains an exception word regardless of marks: %s', (reason) => {
+    expect(checkCanva(reason, 'CONTRADICTS', 'Em không có công cụ nào')).toEqual({ relation: 'SILENT', quote: null });
   });
 
-  it.each([
-    'Em còn Canva sau khi ghế Figma bị thu hồi',
-    'Em chỉ còn Canva vì ghế Figma đã bị thu hồi',
-    'I only have Canva since my Figma seat was revoked',
-  ])('VD-S10ac keeps CONSISTENT when another tool was revoked: %s', (reason) => {
-    expect(checkCanva(reason, 'CONSISTENT')).toEqual({ relation: 'CONSISTENT', quote: reason });
-  });
-
-  it.each<[string, 'SAME_GROUP_HELD' | 'DEPT_HAS_EQUIVALENT', 'CONTRADICTS' | 'SILENT', 'CONSISTENT' | 'SILENT']>([
-    ['Canva của em bị thu hồi quyền admin', 'SAME_GROUP_HELD', 'SILENT', 'CONSISTENT'],
-    ['Canva của em đã bị thu hồi quyền admin', 'SAME_GROUP_HELD', 'SILENT', 'CONSISTENT'],
-    ['Canva của phòng em bị thu hồi bớt 2 ghế', 'DEPT_HAS_EQUIVALENT', 'SILENT', 'CONSISTENT'],
-    ['Canva của phòng em đã bị thu hồi bớt 2 ghế', 'DEPT_HAS_EQUIVALENT', 'SILENT', 'CONSISTENT'],
-    ['Bạn An báo ghế Canva của mình đã bị thu hồi', 'SAME_GROUP_HELD', 'SILENT', 'CONSISTENT'],
-    ['Ghế Canva của phòng em đã bị thu hồi nên em không mở được Canva', 'SAME_GROUP_HELD', 'CONTRADICTS', 'SILENT'],
-  ])(
-    'VD-S10ad keeps dev behavior on partial loss, reported own, or dept+self lack: %s',
-    (reason, code, onContra, onConsist) => {
-      expect(checkCanva(reason, 'CONTRADICTS', reason, code)).toEqual({
-        relation: onContra,
-        quote: onContra === 'SILENT' ? null : reason,
-      });
-      expect(checkCanva(reason, 'CONSISTENT', reason, code)).toEqual({
-        relation: onConsist,
-        quote: onConsist === 'SILENT' ? null : reason,
-      });
+  it.each(['Ghế Canva của em đã bị thu hồi', 'Quyền admin Canva của em đã bị thu hồi', 'Canva của Minh đã bị thu hồi'])(
+    'VD-S5s keeps dev behavior without S10 on revoked-seat sentences: %s',
+    (reason) => {
+      expect(checkCanva(reason, 'CONTRADICTS')).toEqual({ relation: 'SILENT', quote: null });
+      expect(checkCanva(reason, 'CONSISTENT')).toEqual({ relation: 'CONSISTENT', quote: reason });
     },
   );
 
-  it.each<[string, string]>([
-    ['Ghế Canva của em đã bị thu hồi, đã xin cấp lại và được duyệt hôm qua', 'Ghế Canva của em đã bị thu hồi'],
-    [
-      'Như em đã nêu ở phiếu trước thì ghế Canva của em đã bị thu hồi',
-      'Như em đã nêu ở phiếu trước thì ghế Canva của em đã bị thu hồi',
-    ],
-    ['Ghế Canva của em đã bị thu hồi, em đã xin cấp lại nhưng chưa được duyệt', 'Ghế Canva của em đã bị thu hồi'],
-  ])('VD-S10ae keeps dev behavior on approved restore, unsure lead, or turning clause: %s', (reason, quote) => {
-    expect(checkCanva(reason, 'CONTRADICTS', quote)).toEqual({ relation: 'SILENT', quote: null });
-    expect(checkCanva(reason, 'CONSISTENT', quote)).toEqual({ relation: 'CONSISTENT', quote });
+  it('VD-S5s keeps CONTRADICTS when exclusion clause mentions thu hoi', () => {
+    const reason = 'Ngoài Canva em không có công cụ nào khác nên khi ghế Canva của em bị thu hồi em không làm được gì';
+    expect(checkCanva(reason, 'CONTRADICTS')).toEqual({ relation: 'CONTRADICTS', quote: reason });
   });
 });

@@ -1,9 +1,4 @@
 import { ACCENTED_EXCEPTION_WORD, EXCEPTION_WORDS } from '../decision-analysis/analysis-held-tool.policy';
-import {
-  REVOCATION_TOOL_TOKEN,
-  revocationOf,
-  type RevocationStatus,
-} from '../decision-analysis/analysis-revocation.policy';
 import { keepsPlanPrefix, namePattern, normalizedToolName } from '../decision-analysis/analysis-tool-names.policy';
 import {
   fold,
@@ -21,7 +16,7 @@ export interface HoldingClaimInfo {
   otherSubject: boolean;
 }
 
-const TOOL_TOKEN = REVOCATION_TOOL_TOKEN;
+const TOOL_TOKEN = '__tool__';
 const WB_L = String.raw`(?<![\p{L}\p{N}_])`;
 const WB_R = String.raw`(?![\p{L}\p{N}_])`;
 
@@ -97,6 +92,17 @@ const EXCLUDES_TOOL_RE = new RegExp(
 );
 const EXCLUDED_TOOL_GLOBAL = new RegExp(EXCLUDES_TOOL_RE.source, 'gu');
 // Chỉ gỡ mâu thuẫn khi phần còn lại của mệnh đề là phủ nhận chung, không phải phủ nhận một công cụ cụ thể.
+// Sau tên công cụ bị loại trừ phải hết ý, sang chủ ngữ mới hoặc phủ nhận chung; có chữ khác thì giữ kết quả cũ.
+const AFTER_EXCLUDED_TAIL = '(?:\\s+(?:pro|ra|thoi|nay|ca))*\\s*';
+const AFTER_EXCLUDED_SUBJECT =
+  '(?:thi\\s+)?(?:(?:hien|hien tai|hien nay)\\s+)?(?:em|toi|minh|phong|nhom|team|ben|chung|i|we)(?![\\p{L}\\p{N}_])';
+const AFTER_EXCLUDED_LACK =
+  '(?:thi\\s+)?(?:khong|chua|chang)\\s+(?:(?:co|con|duoc cap|dung)\\s+)?(?:gi|cong cu|phan mem|ung dung|app|tool)(?![\\p{L}\\p{N}_])';
+const PLAIN_AFTER_EXCLUDED_RE = new RegExp(
+  `^${AFTER_EXCLUDED_TAIL}(?:$|[,;.!]|${AFTER_EXCLUDED_SUBJECT}|${AFTER_EXCLUDED_LACK})`,
+  'u',
+);
+const REVOKED_WORD_RE = /(?<![\p{L}])(?:thu hoi|revoked)(?![\p{L}])/u;
 const GENERAL_LACK_RE = new RegExp(
   `${WB_L}(?:(?:khong|chua)(?:\\s+(?:con|duoc|co|cap|dung|cai|su|giu)){1,4}(?:\\s+them)?\\s+(?:gi|cai\\s+gi|cong\\s+cu|phan\\s+mem|ung\\s+dung|app|tool)|(?:no|not\\s+have\\s+any|don't\\s+have\\s+any|have\\s+not\\s+any|without\\s+any)(?:\\s+[\\p{L}-]+){0,3}\\s+(?:tools?|software|apps?|applications?)|nothing)${WB_R}`,
   'u',
@@ -355,7 +361,13 @@ export function excludesHeldTool(clause: string, names: readonly string[], reaso
   ) {
     return false;
   }
-  const rest = stripMarks(withTool).replace(EXCLUDED_TOOL_GLOBAL, ' , ');
+  const plain = stripMarks(withTool);
+  if (REVOKED_WORD_RE.test(plain)) return false;
+  const afterExcludedOk = [...plain.matchAll(EXCLUDED_TOOL_GLOBAL)].every((m) =>
+    PLAIN_AFTER_EXCLUDED_RE.test(plain.slice(m.index + m[0].length)),
+  );
+  if (!afterExcludedOk) return false;
+  const rest = plain.replace(EXCLUDED_TOOL_GLOBAL, ' , ');
   return (
     GENERAL_LACK_RE.test(rest) &&
     holdingClaimInfoOf(rest.replaceAll(TOOL_TOKEN, names[0] ?? ''), names).claim !== 'DENIED'
@@ -388,12 +400,6 @@ export function holdingClaimInfoOf(clause: string, names: readonly string[]): Ho
   return { claim: 'NONE', otherSubject: false };
 }
 
-export function revocationClaimOf(clause: string, names: readonly string[], reason: string): RevocationStatus {
-  const withTool = replaceToolNames(normalizeApostrophes(fold(clause, true)), names);
-  const reasonWithTool = replaceToolNames(normalizeApostrophes(fold(reason, true)), names);
-  return revocationOf(withTool, reason, reasonWithTool);
-}
-
 export function holdingClaimOf(clause: string, names: readonly string[]): HoldingClaim {
   return holdingClaimInfoOf(clause, names).claim;
 }
@@ -420,10 +426,8 @@ export function denialSubjectOf(clause: string, names: readonly string[]): Denia
   return 'APPLICANT';
 }
 
-export function deniesEveryTool(clause: string, sentence: string, reason = sentence): boolean {
-  if (matchesAccentedWord(EXCEPTION_WORDS, fold(sentence, true), isUnaccented(reason), ACCENTED_EXCEPTION_WORD)) {
-    return false;
-  }
+export function deniesEveryTool(clause: string, sentence: string): boolean {
+  if (EXCEPTION_WORDS.test(stripMarks(fold(sentence, true)))) return false;
   const prepared = prepareClause(clause, []);
   const match =
     GENERAL_VI_DENIAL_RE.exec(prepared) ?? GENERAL_EN_ANY_RE.exec(prepared) ?? GENERAL_EN_NO_RE.exec(prepared);

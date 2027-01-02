@@ -14,9 +14,7 @@ import {
   excludesHeldTool,
   holdingClaimInfoOf,
   holdingClaimOf,
-  revocationClaimOf,
 } from './analysis-holding.policy';
-import { revokedOutcomeFor } from '../decision-analysis/analysis-revocation.policy';
 import { allowsHeldConsistency, isQuestionOnlyQuote, splitSentenceSpans } from './analysis-tool-assertion.policy';
 import {
   heldPlanOf,
@@ -151,24 +149,9 @@ function relationForClaim(
   unaccentedSource: boolean,
   names: readonly string[],
 ): RelationOutcome {
-  if (
-    modelRelation === 'CONTRADICTS' &&
-    excludesHeldTool(clause, names, reason) &&
-    revocationClaimOf(clause, names, reason) === null
-  ) {
-    return 'SILENT';
-  }
+  if (modelRelation === 'CONTRADICTS' && excludesHeldTool(clause, names, reason)) return 'SILENT';
   const info = holdingClaimInfoOf(clause, names);
   if (info.otherSubject) return 'SILENT';
-  if (info.claim !== 'DENIED' && factCode !== 'EQUIVALENT_ASSESSED') {
-    const stated = revokedOutcomeFor(
-      revocationClaimOf(clause, names, reason),
-      factCode,
-      modelRelation,
-      info.claim === 'NONE',
-    );
-    if (stated !== null) return stated;
-  }
   const outcome = claimOutcomeFor(info.claim, clause, factCode, names);
   if (outcome === null) return fallbackRelationForClause(clause, factCode, modelRelation, unaccentedSource, names);
   return outcome === modelRelation ? outcome : 'SILENT';
@@ -236,7 +219,7 @@ function generalDenialForOccurrence(source: string, at: number, end: number, fac
   const lineEnd = rawLineEnd < 0 ? source.length : rawLineEnd;
   const spans = splitClauseSpans(source.slice(lineStart, lineEnd));
   const overlapping = spans.filter((s) => s.start < end - lineStart && s.end > at - lineStart);
-  const matching = overlapping.filter((s) => deniesEveryTool(s.text, sentence, source));
+  const matching = overlapping.filter((s) => deniesEveryTool(s.text, sentence));
   if (matching.length === 0) return 'SILENT';
   const allowed = matching.some((s) => {
     const subject = denialSubjectOf(s.text, []);
