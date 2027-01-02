@@ -173,7 +173,7 @@ const emptyEvidence = (): PersonEvidence => ({
 const laterOf = (a: BusinessDate | null, b: BusinessDate | null): BusinessDate | null =>
   a && b ? (a > b ? a : b) : (a ?? b);
 
-const weakerOf = (a: EvidenceMatchMethod | null, b: EvidenceMatchMethod | null): EvidenceMatchMethod | null =>
+export const weakerOf = (a: EvidenceMatchMethod | null, b: EvidenceMatchMethod | null): EvidenceMatchMethod | null =>
   a && b ? (METHOD_STRENGTH[b] < METHOD_STRENGTH[a] ? b : a) : (a ?? b);
 
 export function personEvidenceOf(sources: readonly EvidenceSource[], employeeId: string): PersonEvidence {

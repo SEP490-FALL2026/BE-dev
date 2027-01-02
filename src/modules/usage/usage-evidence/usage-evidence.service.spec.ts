@@ -31,7 +31,6 @@ describe('UsageEvidenceService.evidenceFor (M72)', () => {
         { sourceId: 'src-events', employeeId: 'emp-1', date: '2026-12-03', eventClass: 'AUTH_ONLY', method: 'EXACT' },
       ]),
       mappingChanges: jest.fn().mockResolvedValue(new Map()),
-      activeMappingMethods: jest.fn().mockResolvedValue(new Map()),
       unmatched: jest.fn().mockResolvedValue([]),
       collectorCoverage: jest.fn().mockResolvedValue(null),
     };
@@ -57,7 +56,7 @@ describe('UsageEvidenceService.evidenceFor (M72)', () => {
     expect(events.lastAuthOnlyDate).toBe('2026-12-03');
   });
 
-  it('VD-N1t: preserves weakestMethod from activeMappingMethods when vendorDays is empty without marking appeared', async () => {
+  it('VD-N1t: keeps vendor.employees empty when vendorDays is empty and exposes activeMappingMethods separately', async () => {
     const repo = {
       vendorSources: jest.fn().mockResolvedValue([
         {
@@ -92,13 +91,7 @@ describe('UsageEvidenceService.evidenceFor (M72)', () => {
     );
 
     const evidence = await service.evidenceFor({ applicationId: 'app-1', employeeIds: ['emp-1'], asOf: '2026-09-15' });
-    const employee = evidence.sources[0].employees.find((item) => item.employeeId === 'emp-1');
-
-    expect(employee).toMatchObject({
-      employeeId: 'emp-1',
-      appeared: false,
-      activeDates: [],
-      weakestMethod: 'ALIAS_RULE',
-    });
+    expect(evidence.sources[0].employees).toEqual([]);
+    await expect(service.activeMappingMethods('app-1', ['emp-1'])).resolves.toEqual(new Map([['emp-1', 'ALIAS_RULE']]));
   });
 });

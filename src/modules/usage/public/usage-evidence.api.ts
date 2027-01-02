@@ -6,6 +6,7 @@ import { UsageEvidenceService } from '../usage-evidence/usage-evidence.service';
 import { UsageEmployeeViewService } from '../usage-overview/usage-employee-view.service';
 import type {
   ApplicationUsageEvidence,
+  EvidenceMatchMethod,
   EvidenceRequest,
   PersonalUsageDay,
   PersonalVendorUsage,
@@ -32,6 +33,15 @@ export class UsageEvidenceApi {
    */
   evidenceFor(request: EvidenceRequest, tx?: DbTx): Promise<ApplicationUsageEvidence> {
     return this.evidence.evidenceFor(request, tx);
+  }
+
+  /** Weakest active mapping method (`ended_at IS NULL`) per employee for `applicationId` (`VD-N1t`). */
+  activeMappingMethods(
+    applicationId: string,
+    employeeIds: readonly string[],
+    tx?: DbTx,
+  ): Promise<Map<string, EvidenceMatchMethod>> {
+    return this.evidence.activeMappingMethods(applicationId, employeeIds, tx);
   }
 
   /** How many findings of activity with no seat to cover the day are open (`FR-4.8`): the count the IT Admin dashboard shows. */

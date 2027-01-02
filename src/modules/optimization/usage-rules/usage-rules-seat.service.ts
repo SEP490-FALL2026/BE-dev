@@ -4,6 +4,7 @@ import { TransactionRunner, type DbTx } from '../../../infrastructure/database/t
 import { SubscriptionPeriodApi } from '../../catalog/public/subscription-period.api';
 import type { RuleSeat } from '../../licensing/public/licensing-ghost-seat.types';
 import { UsageEvidenceApi } from '../../usage/public/usage-evidence.api';
+import type { EvidenceMatchMethod } from '../../usage/public/usage-evidence.types';
 import { usageCutoff } from '../../usage/public/usage-retention.policy';
 import { GhostSeatSeatStateRepo } from '../ghost-seat/ghost-seat-seat-state.repo';
 import { GhostSeatRepo } from '../ghost-seat/ghost-seat.repo';
@@ -20,6 +21,7 @@ import {
   daysAfter,
   lowerThresholdOf,
   personEvidenceOf,
+  weakerOf,
   type PersonEvidence,
   type UsageAssessment,
 } from './usage-assessment.policy';
@@ -64,6 +66,7 @@ interface SeatCase {
   gate: GateSkip | null;
   usableOn: string | null;
   leaves: readonly LeaveSpan[];
+  mappedMethod: EvidenceMatchMethod | null;
 }
 
 /** What the days of a seat that passed every gate came to. */
@@ -116,6 +119,8 @@ export class UsageRulesSeatService {
         { applicationId: app.applicationId, employeeIds: [seat.employeeId], asOf: run.today },
         tx,
       );
+      const mappedMethod =
+        (await this.usage.activeMappingMethods(app.applicationId, [seat.employeeId], tx)).get(seat.employeeId) ?? null;
       const sources = sourcesForWorkspace(evidence.sources, seat, evidence.servingWorkspaceIds, run.today);
       const freshApp: UsageApplicationContext = {
         ...app,
@@ -123,7 +128,7 @@ export class UsageRulesSeatService {
         verdict: verdictOfSources(sources),
       };
 
-      return this.judge({ tx, run, app: freshApp, seat, gate, usableOn, leaves });
+      return this.judge({ tx, run, app: freshApp, seat, gate, usableOn, leaves, mappedMethod });
     });
     if (outcome.skip) {
       run.tally.skip({
@@ -138,9 +143,13 @@ export class UsageRulesSeatService {
   private async judge(c: SeatCase): Promise<SeatOutcome> {
     const early = await this.leftOutEarly(c);
     if (early) return early;
-    const person = c.usableOn
+    const rawPerson = c.usableOn
       ? chainEvidenceOf(c.app.evidence.sources, c.seat.employeeId, c.usableOn)
       : personEvidenceOf(c.app.evidence.sources, c.seat.employeeId);
+    const person: PersonEvidence = {
+      ...rawPerson,
+      weakestMethod: weakerOf(rawPerson.weakestMethod, c.mappedMethod),
+    };
     const days = c.usableOn ? person.activeDates : [];
     const existing = await this.settleExisting(c, days);
     if (c.gate) return this.record(c, c.gate, c.gate.status, null);

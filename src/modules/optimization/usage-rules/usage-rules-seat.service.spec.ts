@@ -80,7 +80,7 @@ describe('leaderboard evidence for personal rights', () => {
       {} as never,
       {} as never,
       { lockUsageEvidence } as never,
-      { evidenceFor } as never,
+      { evidenceFor, activeMappingMethods: jest.fn().mockResolvedValue(new Map()) } as never,
     );
     for (const provisioningType of ['K1', 'K2'] as const) {
       await expect(service.assess(run, app, { ...seat, provisioningType } as RuleSeat)).rejects.toBe(stop);
@@ -198,7 +198,7 @@ describe('leaderboard evidence for personal rights', () => {
       {} as never,
       {} as never,
       { lockUsageEvidence } as never,
-      { evidenceFor } as never,
+      { evidenceFor, activeMappingMethods: jest.fn().mockResolvedValue(new Map()) } as never,
     );
 
     await service.assess(run, app, seat);
@@ -326,7 +326,7 @@ describe('leaderboard evidence for personal rights', () => {
         earliestReducibleOn: jest.fn().mockResolvedValue('2026-12-31'),
       } as never,
       { lockUsageEvidence } as never,
-      { evidenceFor } as never,
+      { evidenceFor, activeMappingMethods: jest.fn().mockResolvedValue(new Map()) } as never,
     );
 
     await service.assess(run, app, seat);

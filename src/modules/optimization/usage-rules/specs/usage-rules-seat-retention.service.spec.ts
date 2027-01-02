@@ -128,6 +128,7 @@ describe('UsageRulesSeatService retention windows and source switching (N1)', ()
             },
           ],
         }),
+        activeMappingMethods: jest.fn().mockResolvedValue(new Map()),
       } as never,
     );
 

@@ -47,7 +47,10 @@ describe('closeLeftOut (M61)', () => {
         {} as never,
         {} as never,
         { lockUsageEvidence: jest.fn().mockResolvedValue(undefined) } as never,
-        { evidenceFor: jest.fn().mockResolvedValue(app.evidence) } as never,
+        {
+          evidenceFor: jest.fn().mockResolvedValue(app.evidence),
+          activeMappingMethods: jest.fn().mockResolvedValue(new Map()),
+        } as never,
       );
       const run = {
         organizationId: 'organization',
