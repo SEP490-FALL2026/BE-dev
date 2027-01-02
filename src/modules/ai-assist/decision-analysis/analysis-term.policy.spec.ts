@@ -71,4 +71,26 @@ describe('deterministic term relation', () => {
   ] as const)('VD-N14b keeps real duration alongside frequency or look-alike words: %s', (reason, months, quote) => {
     expect(termRelationOf(reason, months)).toEqual({ relation: 'CONTRADICTS', quote });
   });
+
+  it.each([
+    ['Dự án Ba Lan 3 tháng', 12, '3 tháng'],
+    ['Em làm dự án cho khách Ba Lan 6 tuần', 12, '6 tuần'],
+    ['Em cần 3 tháng sau Lan nghỉ', 12, '3 tháng'],
+    ['Em thay chị Năm Lan 3 tháng', 12, '3 tháng'],
+    ['Dự án 3 tháng sau lần họp đầu', 12, '3 tháng'],
+    ['mot thang 2 lan, lam trong 3 thang', 12, '3 thang'],
+  ] as const)(
+    'VD-N14c distinguishes Vietnamese diacritics so proper nouns and look-alikes stay durations: %s',
+    (reason, months, quote) => {
+      expect(termRelationOf(reason, months)).toEqual({ relation: 'CONTRADICTS', quote });
+    },
+  );
+
+  it.each([
+    ['sau tuan mot lan', 12],
+    ['năm lần một tháng', 12],
+    ['Xin cấp 3 tháng một lần duy nhất', 12],
+  ] as const)('VD-N14d ignores unaccented and accented frequency forms: %s', (reason, months) => {
+    expect(termRelationOf(reason, months)).toEqual({ relation: 'SILENT', quote: null });
+  });
 });

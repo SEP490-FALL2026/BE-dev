@@ -52,13 +52,17 @@ const vietnameseDate = new RegExp(
   String.raw`(?<![\p{L}\p{N}])(?<!\d[.,])(?:(?:(?:ngày|ngay)\s+)?${calendarDay}\s+${vietnameseMonth}(?:\s+(?:${vietnameseYear}))?|${vietnameseMonth}\s+(?:${vietnameseYear}))(?![\p{L}\p{N}]|[.,]\d)`,
   'giu',
 );
-const frequencyCount = '[0-9]+|mười|muoi|một|mot|bốn|bon|năm|nam|sáu|sau|bảy|bay|tám|tam|chín|chin|hai|ba';
-const frequencyBefore = `(?:once|twice|times|every|each|per|mỗi|lần|(?:${frequencyCount})\\s+lan)`;
-const frequencyAfter = `(?:\\s+(?:${frequencyCount})\\s+(?:lần|lan)|\\s*\\/\\s*(?:lần|lan))`;
-const frequency = new RegExp(
-  `(?<![\\p{L}\\p{N}])(?:${frequencyBefore}\\s+${durationCore}|${durationCore}${frequencyAfter})(?![\\p{L}\\p{N}])`,
-  'giu',
-);
+const frequencyOf = (count: string, times: string) => {
+  const before = `(?:once|twice|times|every|each|per|mỗi|${times === 'lan' ? `(?:${count})\\s+lan` : 'lần'})`;
+  const after = `(?:\\s+(?:${count})\\s+${times}|\\s*\\/\\s*${times})`;
+  return new RegExp(
+    `(?<![\\p{L}\\p{N}])(?:${before}\\s+${durationCore}|${durationCore}${after})(?![\\p{L}\\p{N}])`,
+    'giu',
+  );
+};
+const frequencyAccented = frequencyOf('[0-9]+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười', 'lần');
+const frequencyPlain = frequencyOf('[0-9]+|mot|hai|ba|bon|nam|sau|bay|tam|chin|muoi', 'lan');
+const hasMarks = (text: string) => /[\u0300-\u036f]|đ/iu.test(text.normalize('NFD'));
 const mask = (value: string) => ' '.repeat(value.length);
 
 function monthsOf(match: RegExpMatchArray): number | null {
@@ -78,7 +82,9 @@ function quoteOf(prefix: string, duration: string, months: number, requested: nu
 export function termRelationOf(reason: string, termMonths: number | null): TermRelation {
   if (termMonths === null) return silent;
   const durations = new Map<number, string>();
-  const masked = reason.replace(vietnameseDate, mask).replace(frequency, mask);
+  const masked = reason
+    .replace(vietnameseDate, mask)
+    .replace(hasMarks(reason) ? frequencyAccented : frequencyPlain, mask);
   for (const match of masked.matchAll(duration)) {
     const months = monthsOf(match);
     if (months === null) return silent;
