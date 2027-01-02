@@ -125,6 +125,19 @@ function nextTotalQuantityOf(nextPeriod: RecordOutcomeNextPeriodInput | undefine
   return nextPeriod.purchasedQuantity ?? null;
 }
 
+function isMonthlyCommitment(period: RenewalPeriodFacts): boolean {
+  if (period.adjustment) return period.adjustment.commitment === 'MONTHLY';
+  return (
+    period.commitmentTermMonths === 1 || (period.commitmentTermMonths === null && period.billingCycle === 'MONTHLY')
+  );
+}
+
+function cancelledCloseDate(period: RenewalPeriodFacts, today: BusinessDate): BusinessDate {
+  const paidEnd = period.adjustment ? addDays(period.adjustment.end, -1) : today;
+  if (!isMonthlyCommitment(period)) return period.endDate ?? paidEnd;
+  return period.endDate && period.endDate < paidEnd ? period.endDate : paidEnd;
+}
+
 /**
  * The outcome the IT Admin records once the decision was carried out with the vendor outside the system (`US-11-05` AC-9 → AC-14,
  * `US-11-03`): as decided, or what really happened (the vendor refused, did something else, has not confirmed) with a follow-up
@@ -185,8 +198,7 @@ export class RenewalOutcomeService {
     today: BusinessDate,
   ): Promise<void> {
     if (decision.choice !== 'CANCEL' || outcome !== 'AS_DECIDED') return;
-    const closedOn = period.endDate ?? (period.adjustment ? addDays(period.adjustment.end, -1) : today);
-    await this.periods.closeExpiredLines(tx, period.subscriptionId, closedOn);
+    await this.periods.closeExpiredLines(tx, period.subscriptionId, cancelledCloseDate(period, today));
   }
 
   /** The outcome fits the decision, and a cancellation as decided finds no seat still held (`MF-4`). */

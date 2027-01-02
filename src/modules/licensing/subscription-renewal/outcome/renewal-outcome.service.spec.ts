@@ -192,6 +192,99 @@ describe('RenewalOutcomeService', () => {
     expect(closeExpiredLines).toHaveBeenCalledWith(tx, 'sub-1', '2027-06-30');
   });
 
+  it('VD-R1m (D02-16): CANCEL AS_DECIDED closes monthly lines at end of paid month instead of distant endDate, takes earlier endDate, and keeps endDate for annual', async () => {
+    const runCancel = async (period: Record<string, unknown>, today = '2027-01-25') => {
+      const tx = {};
+      const recordOutcome = jest.fn().mockResolvedValue({
+        id: 'ren-1',
+        organizationId: 'org-1',
+        subscriptionId: 'sub-1',
+        decision: { choice: 'CANCEL' },
+        outcome: {
+          kind: 'AS_DECIDED',
+          note: null,
+          recordedByEmployeeId: 'e-it',
+          recordedAt: new Date(`${today}T00:00:00Z`),
+          vendorFollowUpOpen: false,
+          nextSubscriptionId: null,
+          realisedSavings: null,
+        },
+        lateFlaggedAt: null,
+      });
+      const closeExpiredLines = jest.fn<Promise<void>, [unknown, string, string]>().mockResolvedValue(undefined);
+      const service = new RenewalOutcomeService(
+        { recordOutcome, lineTargetsOfRenewal: jest.fn().mockResolvedValue([]) } as unknown as SubscriptionRenewalRepo,
+        { notEndedBy: jest.fn().mockResolvedValue([]) } as unknown as SubscriptionRenewalSeatRepo,
+        { carry: jest.fn() } as unknown as AssignmentService,
+        { closeExpiredLines } as unknown as SubscriptionPeriodApi,
+        new RenewalOutcomeTrail({ record: jest.fn().mockResolvedValue(undefined) } as unknown as AuditApi, {} as never),
+      );
+      await service.recordIn(
+        tx as never,
+        actor,
+        {
+          record: { id: 'ren-1', subscriptionId: 'sub-1', state: 'DECIDED', decision: { choice: 'CANCEL' } } as never,
+          decision: { choice: 'CANCEL', quantity: null } as never,
+          period: { subscriptionId: 'sub-1', purchasedQuantity: 8, ...period } as never,
+        },
+        { outcome: 'AS_DECIDED' },
+        { today, now: new Date(`${today}T00:00:00Z`) },
+      );
+      return closeExpiredLines.mock.calls[0]?.[2];
+    };
+
+    // Monthly plan paid through 2027-01-31 (next payment 2027-02-01) with distant contract endDate 2027-12-30 -> closes 2027-01-31
+    expect(
+      await runCancel({
+        billingCycle: 'MONTHLY',
+        commitmentTermMonths: 1,
+        endDate: '2027-12-30',
+        adjustment: {
+          kind: 'PAYMENT_DATE',
+          point: '2027-01-25',
+          deadline: '2027-02-01',
+          end: '2027-02-01',
+          redAlertOn: null,
+          commitment: 'MONTHLY',
+        },
+      }),
+    ).toBe('2027-01-31');
+
+    // Monthly plan whose endDate (2027-01-20) is earlier than paid month end (2027-01-31) -> closes at earlier endDate
+    expect(
+      await runCancel({
+        billingCycle: 'MONTHLY',
+        commitmentTermMonths: 1,
+        endDate: '2027-01-20',
+        adjustment: {
+          kind: 'PAYMENT_DATE',
+          point: '2027-01-13',
+          deadline: '2027-02-01',
+          end: '2027-02-01',
+          redAlertOn: null,
+          commitment: 'MONTHLY',
+        },
+      }),
+    ).toBe('2027-01-20');
+
+    // Annual plan with same distant endDate -> unchanged, closes at endDate 2027-12-30
+    expect(
+      await runCancel({
+        billingCycle: 'ANNUAL',
+        commitmentTermMonths: 12,
+        endDate: '2027-12-30',
+        adjustment: {
+          kind: 'END_DATE',
+          point: '2027-11-30',
+          deadline: '2027-12-30',
+          end: '2027-12-30',
+          redAlertOn: '2027-12-16',
+          commitment: 'ANNUAL',
+        },
+      }),
+    ).toBe('2027-12-30');
+  });
+
   it('names the plan whose application is retired in the details of PERIOD_REFUSED, so the route answers which plan blocks the renewal', async () => {
     const recordNextPeriod = jest
       .fn()
