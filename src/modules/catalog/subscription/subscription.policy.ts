@@ -258,14 +258,19 @@ export function carriedOriginalPrice(
 
 /** An omitted foreign price survives an edit only while both the unit price and its payment cycle stay the same. */
 export function originalPriceAfterChange(
-  previous: OriginalPriceRecord | null,
+  current: Pick<SubscriptionRecord, 'originalPrice' | 'billingCycle' | 'status' | 'monthlyUnitPriceMinor'>,
   given: OriginalPriceRecord | null | undefined,
+  nextCycle: BillingCycle | null,
+  next: { monthlyUnitPriceMinor: bigint | null },
   samePrice: boolean,
-  cycleChanged: boolean,
 ): OriginalPriceRecord | null {
   if (given !== undefined) return given;
+  const settingFirstCycle = current.status === 'DRAFT' && current.billingCycle === null && nextCycle !== null;
+  if (settingFirstCycle) {
+    return current.monthlyUnitPriceMinor === next.monthlyUnitPriceMinor ? current.originalPrice : null;
+  }
 
-  return samePrice && !cycleChanged ? previous : null;
+  return samePrice && current.billingCycle === nextCycle ? current.originalPrice : null;
 }
 
 /** What keeps a state a draft (`missingData`), read from the fields of a subscription: a price that is not in dong is no price. */

@@ -153,6 +153,27 @@ function makeSut(stored: SubscriptionRecord = makeRecord()) {
 }
 
 describe('SubscriptionChangeService', () => {
+  it('VD-N11k clears the foreign price when setting the first cycle also changes the monthly price', async () => {
+    const { service, subscriptions, pricing } = makeSut(
+      makeRecord({
+        status: 'DRAFT',
+        billingCycle: null,
+        startDate: null,
+        unitPrice: null,
+        priceSnapshot: null,
+        monthlyUnitPriceMinor: 100_000n,
+        originalPrice: { amountMinor: 400n, currency: 'USD' },
+      }),
+    );
+    const vnd = { amountMinor: 130_000n, currency: 'VND' };
+    pricing.read.mockResolvedValue(vnd);
+    pricing.priceToday.mockResolvedValue({ unitPrice: { ...vnd, recordedOn: '2026-11-10' }, priceSnapshot: null });
+
+    await service.update(actor, 'sub-1', { billingCycle: 'MONTHLY', unitPrice: { amount: '130000', currency: 'VND' } });
+
+    expect(subscriptions.update.mock.calls[0][2].originalPrice).toBeNull();
+  });
+
   it('refuses an update without terms with SubscriptionUpdateEmptyError', async () => {
     const { service, runner } = makeSut();
 

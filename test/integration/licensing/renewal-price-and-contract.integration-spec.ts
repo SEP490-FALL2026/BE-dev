@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { Client } from 'pg';
 import request from 'supertest';
 import { addDays, monthBoundsOf } from '../../../src/core/business-date';
 import { TransactionRunner } from '../../../src/infrastructure/database/transaction-runner';
@@ -9,7 +10,7 @@ import { declareSubscription } from '../../support/builders/catalog.builder';
 import { insertLegacySubscription } from '../../support/builders/legacy-subscription.builder';
 import { Barrier } from '../../support/concurrency-harness';
 import { insertPendingEvidence } from '../../support/evidence-file';
-import { waitForLockWaiters } from '../../support/lock-wait';
+import { waitForLockShape, waitForLockWaiters } from '../../support/lock-wait';
 import { signPurchaseInvoice } from '../../support/purchase-invoice-signing';
 import { RenewalHarness } from '../../support/renewal-harness';
 
@@ -65,8 +66,8 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
 
   const lineOf = async (subscriptionId: string) =>
     (
-      await h.ctx.sql.query<{ id: string; updated_at: Date }>(
-        'SELECT id, updated_at FROM subscription_lines WHERE subscription_id = $1',
+      await h.ctx.sql.query<{ id: string; updated_at: Date; monthly_price: string }>(
+        'SELECT id, updated_at, monthly_unit_price_minor::text AS monthly_price FROM subscription_lines WHERE subscription_id = $1',
         [subscriptionId],
       )
     ).rows[0];
@@ -101,7 +102,7 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
       )
     ).rows[0];
 
-  async function submitAndSign(subscriptionId: string, amount: string, netAmount = '800000') {
+  async function submitAndSign(subscriptionId: string, amount: string, netAmount = '800000', currency = 'USD') {
     const documentId = await insertPendingEvidence(h.ctx.sql, {
       organizationId: h.seed.organizationId,
       appUserId: h.it1.appUserId,
@@ -116,7 +117,7 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
         issuedOn: nextStart,
         servicePeriodMonth: nextStart.slice(0, 7),
         quantity: 8,
-        unitPriceOriginal: { amount, currency: 'USD' },
+        unitPriceOriginal: { amount, currency },
         netAmount: { amount: netAmount },
         paymentSource: 'COMPANY_CARD',
         documentIds: [documentId],
@@ -132,6 +133,70 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
       )
     ).rows.flatMap((row) => row.mismatches);
   }
+
+  async function draft(billingCycle?: 'MONTHLY') {
+    const planId = await h.plan('K2');
+    const id = await declareSubscription(h.ctx, h.it1.accessToken, {
+      billingCycle,
+      commitmentTermMonths: 1,
+      autoRenew: false,
+      originalPrice: { amount: '4', currency: 'USD' },
+      lines: [{ planId, quantity: 8, monthlyUnitPrice: { amount: '100000', currency: 'VND' } }],
+    });
+
+    return { id, planId };
+  }
+
+  const patchSubscription = (id: string, change: object) =>
+    request(h.server()).patch(`/api/v1/subscriptions/${id}`).set(h.as(h.it1)).send(change).expect(200);
+
+  async function repriceDraftLine(id: string) {
+    const line = await lineOf(id);
+    await request(h.server())
+      .patch(`/api/v1/subscription-lines/${line.id}`)
+      .set(h.as(h.it1))
+      .send({ expectedUpdatedAt: line.updated_at, monthlyUnitPrice: { amount: '130000', currency: 'VND' } })
+      .expect(200);
+  }
+
+  it('VD-N11i keeps 4 USD when completing the first billing cycle at the same monthly price', async () => {
+    const { id } = await draft();
+    const activation = await patchSubscription(id, { billingCycle: 'MONTHLY', startDate: nextStart });
+
+    expect(h.dataOf<{ status: string }>(activation).status).toBe('ACTIVE');
+    expect(await originalPrice(id)).toEqual({ minor: '400', currency: 'USD' });
+    expect(await submitAndSign(id, '4.20')).toEqual(['UNIT_PRICE']);
+  });
+
+  it('VD-N18a uses the edited draft line price after activation for requests and invoices', async () => {
+    const { id, planId } = await draft('MONTHLY');
+    await repriceDraftLine(id);
+    const activation = await patchSubscription(id, { startDate: nextStart });
+
+    expect(h.dataOf<{ status: string }>(activation).status).toBe('ACTIVE');
+    expect((await lineOf(id)).monthly_price).toBe('130000');
+    const {
+      members: [member],
+    } = await h.unit();
+    const sent = await request(h.server())
+      .post('/api/v1/access-requests')
+      .set(h.as(member.account))
+      .send({ planId, termMonths: 1, businessReason: 'Software for work' })
+      .expect(201);
+    expect(h.dataOf<{ request: { pricing: unknown } }>(sent).request.pricing).toMatchObject({
+      unitPrice: { amount: '130000', currency: 'VND' },
+    });
+    expect(await submitAndSign(id, '130000', '1040000', 'VND')).toEqual([]);
+  });
+
+  it('VD-N18b keeps the edited line price when changing auto renewal on a draft', async () => {
+    const { id } = await draft('MONTHLY');
+    await repriceDraftLine(id);
+    const change = await patchSubscription(id, { autoRenew: true });
+
+    expect(h.dataOf<{ status: string }>(change).status).toBe('DRAFT');
+    expect((await lineOf(id)).monthly_price).toBe('130000');
+  });
 
   it('VD-N11a keeps the 4 USD price on the automatically recorded period and opens a UNIT_PRICE discrepancy at 4.2 USD', async () => {
     const previous = await occupiedAutoTerm();
@@ -383,5 +448,41 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
       await Promise.allSettled([unlinking, recording]);
       held.mockRestore();
     }
+  });
+
+  it('VD-N12d leaves the contract available while a manual link waits for the period lock', async () => {
+    const subscriptionId = await term();
+    const contractId = await contractOf(subscriptionId);
+    const holder = new Client({ connectionString: h.ctx.database.url });
+    await holder.connect();
+    let linking: Promise<request.Response> | undefined;
+    try {
+      await holder.query('BEGIN');
+      const {
+        rows: [{ pid }],
+      } = await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      await holder.query('SELECT id FROM subscriptions WHERE id = $1 FOR UPDATE', [subscriptionId]);
+      linking = link(contractId, subscriptionId).then((response) => response);
+      void linking.catch(() => undefined);
+      await waitForLockShape(
+        h.ctx.sql,
+        [],
+        null,
+        (wait) => wait.blockedBy.includes(pid),
+        Date.now() + 4000,
+        'manual contract link',
+      );
+
+      await expect(
+        h.ctx.sql.query('SELECT id FROM contracts WHERE id = $1 FOR UPDATE NOWAIT', [contractId]),
+      ).resolves.toMatchObject({ rowCount: 1 });
+    } finally {
+      await holder.end();
+      await Promise.allSettled([linking]);
+    }
+    await linking;
+    expect(await linksOf(subscriptionId)).toEqual([
+      { contract_id: contractId, linked_by_app_user_id: h.it1.appUserId },
+    ]);
   });
 });

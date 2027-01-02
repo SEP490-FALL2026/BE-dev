@@ -70,7 +70,6 @@ interface PeriodLockSqlRow {
 
 const PERIOD_LOCK = {
   UPDATE: Prisma.sql`FOR UPDATE`,
-  SHARE: Prisma.sql`FOR SHARE`,
   'NO KEY UPDATE': Prisma.sql`FOR NO KEY UPDATE`,
 };
 

@@ -160,7 +160,7 @@ export class SubscriptionChangeService {
       ...next,
       ...priced,
       monthlyUnitPriceMinor: resolvedPrice.monthlyUnitPriceMinor,
-      originalPrice: originalPriceAfterChange(current.originalPrice, originalPrice, samePrice, cycleChanged),
+      originalPrice: originalPriceAfterChange(current, originalPrice, next.billingCycle, resolvedPrice, samePrice),
       status: this.statusAfter(plan, current, { ...next, ...priced }),
     };
     await this.guard.judgePool(tx, { plan, current, state, input, organizationId });
