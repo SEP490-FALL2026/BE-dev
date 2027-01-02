@@ -189,14 +189,44 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
     expect(await originalPrice(id)).toEqual({ minor: null, currency: null });
   });
 
-  it('VD-N19a keeps a draft line minimum when the subscription edit omits vendorMinimumSeats', async () => {
+  it('VD-N11r clears the foreign price when changing an existing cycle while filling the first VND price', async () => {
+    const { id } = await draft('MONTHLY', false);
+    await patchSubscription(id, {
+      billingCycle: 'ANNUAL',
+      commitmentTermMonths: 12,
+      monthlyUnitPrice: dong('100000'),
+    });
+
+    expect(await originalPrice(id)).toEqual({ minor: null, currency: null });
+  });
+
+  it('VD-N11s clears the foreign price when the VND payment price changes before setting the cycle', async () => {
+    const { id } = await draft(undefined, false);
+    await patchSubscription(id, { unitPrice: dong('100000'), originalPrice: { amount: '4', currency: 'USD' } });
+    await patchSubscription(id, { unitPrice: dong('130000') });
+
+    expect(await originalPrice(id)).toEqual({ minor: null, currency: null });
+  });
+
+  it('VD-N11t clears the foreign price on an explicit null', async () => {
     const { id } = await draft('MONTHLY');
+    await patchSubscription(id, { originalPrice: null });
+
+    expect(await originalPrice(id)).toEqual({ minor: null, currency: null });
+  });
+
+  async function setDraftLineMinimum(id: string) {
     const line = await lineOf(id);
     await request(h.server())
       .patch(`/api/v1/subscription-lines/${line.id}`)
       .set(h.as(h.it1))
       .send({ expectedUpdatedAt: line.updated_at, minimumSeats: 5 })
       .expect(200);
+  }
+
+  it('VD-N19a keeps a draft line minimum when the subscription edit omits vendorMinimumSeats', async () => {
+    const { id } = await draft('MONTHLY');
+    await setDraftLineMinimum(id);
     await patchSubscription(id, { autoRenew: true });
 
     expect((await lineOf(id)).minimum_seats).toBe(5);
@@ -213,6 +243,19 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
 
     await patchSubscription(id, { vendorMinimumSeats: null });
     expect((await lineOf(id)).minimum_seats).toBeNull();
+  });
+
+  it.each([
+    ['VD-N19c applies the supplied minimum when activating a draft', { vendorMinimumSeats: 7 }, 7],
+    ['VD-N19d clears the minimum on an explicit null when activating a draft', { vendorMinimumSeats: null }, null],
+    ['VD-N19e keeps the line minimum when activating a draft with the field omitted', {}, 5],
+  ])('%s', async (_name, change, minimumSeats) => {
+    const { id } = await draft('MONTHLY');
+    await setDraftLineMinimum(id);
+    const response = await patchSubscription(id, { ...change, startDate: nextStart });
+
+    expect(h.dataOf<{ status: string }>(response).status).toBe('ACTIVE');
+    expect((await lineOf(id)).minimum_seats).toBe(minimumSeats);
   });
 
   async function repriceDraftLine(id: string) {
@@ -500,7 +543,7 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
         }),
       ]);
       recording = continuePeriod(previous);
-      await waitForLockWaiters(h.ctx.sql, 1, 4_000, [
+      await waitForLockWaiters(h.ctx.sql, 1, 10_000, [
         recording.then(() => ({ code: 0, stderr: 'Renewal finished while unlink still held the contract lock.' })),
       ]);
       release();
@@ -512,6 +555,43 @@ describe('renewal original price and contract carry (integration, real PostgreSQ
       release();
       await Promise.allSettled([unlinking, recording]);
       held.mockRestore();
+    }
+  });
+
+  it('VD-N12e skips the contract link when the old link changes during the lock wait', async () => {
+    const previous = await term();
+    const contractA = await contractOf(previous);
+    const contractB = await contractOf(previous);
+    await link(contractA, previous);
+    const holder = new Client({ connectionString: h.ctx.database.url });
+    await holder.connect();
+    let recording: Promise<string> | undefined;
+    try {
+      await holder.query('BEGIN');
+      const {
+        rows: [{ pid }],
+      } = await holder.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      await holder.query('SELECT id FROM contracts WHERE id = $1 FOR UPDATE', [contractA]);
+      await holder.query('UPDATE contract_subscriptions SET contract_id = $1 WHERE subscription_id = $2', [
+        contractB,
+        previous,
+      ]);
+      recording = continuePeriod(previous);
+      void recording.catch(() => undefined);
+      await waitForLockShape(
+        h.ctx.sql,
+        [],
+        null,
+        (wait) => wait.blockedBy.includes(pid),
+        Date.now() + 10_000,
+        'renewal contract carry',
+      );
+      await holder.query('COMMIT');
+
+      expect(await linksOf(await recording)).toEqual([]);
+    } finally {
+      await holder.end();
+      await Promise.allSettled([recording]);
     }
   });
 

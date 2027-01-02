@@ -230,22 +230,18 @@ export class SubscriptionChangeService {
         tx,
         movingLines.map((line) => line.id),
       );
-    if (updated.planProvisioningType !== 'K2' || updated.kind !== 'TERM') return;
-    if (current.status === 'DRAFT' && updated.status === 'ACTIVE') {
-      await this.periodLines.activatePeriod(tx, updated, actor.employeeId);
-      return;
-    }
-    if (current.status === 'DRAFT' && updated.status === 'DRAFT') {
-      await this.periodLines.syncDraftUpdate(tx, {
-        organizationId,
-        workspaceId: updated.workspace?.id ?? null,
-        subscriptionId: updated.id,
-        planId: updated.planId,
-        monthlyUnitPriceMinor: updated.monthlyUnitPriceMinor,
-        minimumSeats: updated.vendorMinimumSeats,
-        minimumSeatsForExistingLine,
-      });
-    }
+    if (updated.planProvisioningType !== 'K2' || updated.kind !== 'TERM' || current.status !== 'DRAFT') return;
+
+    await this.periodLines.syncDraftUpdate(tx, {
+      organizationId,
+      workspaceId: updated.workspace?.id ?? null,
+      subscriptionId: updated.id,
+      planId: updated.planId,
+      monthlyUnitPriceMinor: updated.monthlyUnitPriceMinor,
+      minimumSeats: updated.vendorMinimumSeats,
+      minimumSeatsForExistingLine,
+    });
+    if (updated.status === 'ACTIVE') await this.periodLines.activatePeriod(tx, updated, actor.employeeId);
   }
 
   /**
