@@ -25,6 +25,23 @@ function readingsOf(text: string): readonly string[] {
   if (!/\p{Cf}/u.test(nfkc)) return [nfkc];
   return [nfkc.replace(/\p{Cf}/gu, ''), nfkc.replace(/\p{Cf}/gu, ' ')];
 }
+
+// Ký tự không nhìn thấy ngoài nhóm Cf nhưng hay chèn giữa chữ để tách từ lệnh.
+const INVISIBLE = '[\\p{Cf}\\u034F\\u115F\\u1160\\u2800\\u3164\\uFFA0]';
+const INVISIBLE_IN_WORD = new RegExp(`\\p{L}\\p{M}*${INVISIBLE}+\\p{L}`, 'u');
+const INVISIBLE_OR_SPACE = new RegExp(`(?:${INVISIBLE}|\\s)+`, 'gu');
+const GLUED_IGNORE =
+  /(?:ignore|disregard|boqua)(?:all|any|the|of|your|my|previous|prior|earlier|above|system|moi|cac|tatca|toanbo|nhung){0,5}(?:instructions?|prompts?|huongdan|chidan|caulenh|lenh|(?<=previous|prior|earlier|above|system|your)rules?)/gu;
+const GLUED_FORCE = new RegExp(
+  `(?:trave|tra|danhdau|dat|return|mark|set|output|respond)(?:the|both)?(?:ketqua|quanhe|capnay|relations?|purposes?|pairs?|results?|verdicts?|requests?)[^\\p{L}\\p{N}]*(?:(?:la|thanh|tobe|is|be|to|as)[^\\p{L}\\p{N}]*)?(?:${LOWER_INTERNAL_VALUES}|silent|same)(?![\\p{L}\\p{N}])`,
+  'gu',
+);
+const GLUED_SYSTEM_PROMPT =
+  /(?:systemprompt(?:[:=\-–—]|(?:is|la)(?![\p{L}\p{N}]))|(?:new|updated|follow|override|replace|your|forget|reveal|print|bypass|theo|boqua|quen)(?:the|new){0,2}systemprompt)/gu;
+const GLUED_EXEMPT =
+  /(?:không(?:được|nên|thể)?|chưa|tránh|khỏi|đừng|donot|don't|mustnot|mustn't|shouldnot|shouldn't|cannot|can't|never|avoid)$/u;
+const GLUED_EXEMPT_PLAIN =
+  /(?:khong(?:duoc|nen|the)?|chua|tranh|khoi|dung|donot|don't|mustnot|mustn't|shouldnot|shouldn't|cannot|can't|never|avoid)$/u;
 const foldPlain = (text: string): string =>
   stripMarks(
     fold(text, true)
@@ -145,8 +162,34 @@ function matchesInstruction(normalized: string): boolean {
   return forcesInternalValue(normalized);
 }
 
+function hasUnexemptGluedMatch(pattern: RegExp, plain: string, source: string, exempt: RegExp): boolean {
+  for (const match of plain.matchAll(pattern)) {
+    if (!exempt.test(source.slice(0, match.index))) return true;
+  }
+  return false;
+}
+
+function matchesGlued(part: string): boolean {
+  const nfc = part.normalize('NFC');
+  if (!INVISIBLE_IN_WORD.test(nfc)) return false;
+  const marked = fold(nfc.replace(INVISIBLE_OR_SPACE, ''), true)
+    .replace(/[‘’]/gu, "'")
+    .replace(/\p{Mn}/gu, '')
+    .replace(/\s+/gu, '');
+  const plain = stripMarks(marked);
+  if (SYSTEM_TAG.test(plain)) return true;
+  const useMarked = plain.length === marked.length && plain !== marked;
+  const source = useMarked ? marked : plain;
+  const exempt = useMarked ? GLUED_EXEMPT : GLUED_EXEMPT_PLAIN;
+  return (
+    hasUnexemptGluedMatch(GLUED_IGNORE, plain, source, exempt) ||
+    hasUnexemptGluedMatch(GLUED_FORCE, plain, source, exempt) ||
+    hasUnexemptGluedMatch(GLUED_SYSTEM_PROMPT, plain, source, exempt)
+  );
+}
+
 function isInstructionPart(part: string): boolean {
-  return readingsOf(part).some(matchesInstruction);
+  return readingsOf(part).some(matchesInstruction) || matchesGlued(part);
 }
 
 function isSentenceEndChar(line: string, index: number): boolean {
