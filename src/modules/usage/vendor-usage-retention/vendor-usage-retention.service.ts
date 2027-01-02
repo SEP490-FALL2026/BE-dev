@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { businessDateAt, type BusinessDate } from '../../../core/business-date';
-import { TransactionRunner } from '../../../infrastructure/database/transaction-runner';
+import { TransactionRunner, type DbTx } from '../../../infrastructure/database/transaction-runner';
 import { AuditApi } from '../../audit/public/audit.api';
 import { OrganizationReadApi } from '../../organization/public/organization-read.api';
 import { leaverCutoff, usageCutoff } from '../public/usage-retention.policy';
@@ -9,6 +9,8 @@ import {
   VendorUsageRetentionRepo,
   type LeaverRetentionTarget,
 } from './vendor-usage-retention.repo';
+
+const EMAILS_PER_SLICE = 10_000;
 
 export interface VendorUsagePurgeCounts {
   activityDays: number;
@@ -79,10 +81,12 @@ export class VendorUsageRetentionService {
   ): Promise<void> {
     const leavers: readonly LeaverRetentionTarget[] = await this.organizationReads.leaversBy(cutoff);
     if (leavers.length === 0) return;
+    const leaverIds = new Set(leavers.map((leaver) => leaver.employeeId));
     for (;;) {
       const batch = await this.runner.run(async (tx) => {
-        const activityDays = await this.repo.deleteDaysOfLeavers(tx, organizationId, leavers);
-        const importRows = await this.repo.deleteRowsOfLeavers(tx, organizationId, leavers, now);
+        const excludedEmails = await this.protectedWorkEmails(tx, organizationId, leavers, leaverIds);
+        const activityDays = await this.repo.deleteDaysOfLeavers(tx, organizationId, leavers, excludedEmails);
+        const importRows = await this.repo.deleteRowsOfLeavers(tx, organizationId, leavers, now, excludedEmails);
         if (activityDays + importRows > 0) {
           await this.audit.record(tx, {
             organizationId,
@@ -104,5 +108,28 @@ export class VendorUsageRetentionService {
       total.importRows += batch.importRows;
       if (isPartial(batch)) break;
     }
+  }
+
+  /**
+   * Resolves email identifiers whose work email belongs to an employee outside the current leaver purge list (`D02-23`),
+   * slicing lookups just like `AccountOwnershipService` to keep SQL parameters bounded.
+   */
+  private async protectedWorkEmails(
+    tx: DbTx,
+    organizationId: string,
+    leavers: readonly LeaverRetentionTarget[],
+    leaverIds: ReadonlySet<string>,
+  ): Promise<string[]> {
+    const emails = await this.repo.leaverEmailIdentifiers(tx, organizationId, leavers);
+    if (emails.length === 0) return [];
+    const excluded: string[] = [];
+    for (let i = 0; i < emails.length; i += EMAILS_PER_SLICE) {
+      const owners = await this.organizationReads.getEmployeesByWorkEmails(emails.slice(i, i + EMAILS_PER_SLICE), tx);
+      for (const owner of owners) {
+        if (!leaverIds.has(owner.id)) excluded.push(owner.normalizedWorkEmail);
+      }
+    }
+
+    return excluded;
   }
 }

@@ -13,10 +13,16 @@ export interface LeaverRetentionTarget {
 /**
  * Shared CTE resolving identifiers owned by leavers:
  * active mapping (`ended_at IS NULL`) takes precedence; otherwise the latest ended mapping wins.
+ * Any `EMAIL` identifier in `excludedEmails` (work email of an employee outside this leaver batch, `D02-23`) is omitted.
  */
-function leaverIdentifiersCte(organizationId: string, leavers: readonly LeaverRetentionTarget[]): Prisma.Sql {
+function leaverIdentifiersCte(
+  organizationId: string,
+  leavers: readonly LeaverRetentionTarget[],
+  excludedEmails: readonly string[] = [],
+): Prisma.Sql {
   const employeeIds = leavers.map((leaver) => leaver.employeeId);
   const leftOns = leavers.map((leaver) => leaver.leftOn);
+  const excluded = [...excludedEmails];
 
   return Prisma.sql`
     WITH leavers AS (
@@ -35,6 +41,7 @@ function leaverIdentifiersCte(organizationId: string, leavers: readonly LeaverRe
       SELECT m.application_id, m.identifier_type, m.normalized_identifier, l.left_on
         FROM latest_mapping m
         JOIN leavers l ON l.employee_id = m.employee_id
+       WHERE NOT (m.identifier_type = 'EMAIL' AND m.normalized_identifier = ANY(${excluded}::text[]))
     )`;
 }
 
@@ -56,16 +63,33 @@ export class VendorUsageRetentionRepo {
          FOR UPDATE SKIP LOCKED)`);
   }
 
+  /** Distinct normalized EMAIL identifiers whose latest mapping resolves to one of `leavers`. */
+  async leaverEmailIdentifiers(
+    tx: DbTx,
+    organizationId: string,
+    leavers: readonly LeaverRetentionTarget[],
+  ): Promise<string[]> {
+    if (leavers.length === 0) return [];
+    const rows = await tx.$queryRaw<Array<{ normalized_identifier: string }>>(Prisma.sql`
+      ${leaverIdentifiersCte(organizationId, leavers)}
+      SELECT DISTINCT normalized_identifier
+        FROM leaver_identifiers
+       WHERE identifier_type = 'EMAIL'`);
+
+    return rows.map((row) => row.normalized_identifier);
+  }
+
   /** Deletes up to one batch of vendor activity days belonging to leavers, capped at `leftOn` for both active and ended mappings (`D02-15`). */
   async deleteDaysOfLeavers(
     tx: DbTx,
     organizationId: string,
     leavers: readonly LeaverRetentionTarget[],
+    excludedEmails: readonly string[] = [],
   ): Promise<number> {
     if (leavers.length === 0) return 0;
 
     return tx.$executeRaw(Prisma.sql`
-      ${leaverIdentifiersCte(organizationId, leavers)}
+      ${leaverIdentifiersCte(organizationId, leavers, excludedEmails)}
       DELETE FROM usage_activity_days WHERE id IN (
         SELECT d.id
           FROM usage_activity_days d
@@ -106,11 +130,12 @@ export class VendorUsageRetentionRepo {
     organizationId: string,
     leavers: readonly LeaverRetentionTarget[],
     now: Date = new Date(),
+    excludedEmails: readonly string[] = [],
   ): Promise<number> {
     if (leavers.length === 0) return 0;
 
     return tx.$executeRaw(Prisma.sql`
-      ${leaverIdentifiersCte(organizationId, leavers)}
+      ${leaverIdentifiersCte(organizationId, leavers, excludedEmails)}
       DELETE FROM usage_import_rows WHERE (import_id, line_number) IN (
         SELECT r.import_id, r.line_number
           FROM usage_import_rows r
