@@ -168,7 +168,7 @@ describe('G3 / G4 after vendor usage retention purge (integration, real PostgreS
           ['n1s-minh@acme.vn', '2026-02-10', 'open'],
         ],
       ),
-      { coverageFrom: '2026-01-10', coverageTo: '2026-08-31' },
+      { coverageFrom: '2026-02-01', coverageTo: '2026-08-31' },
     );
     await retention.purge(new Date('2026-09-01T09:00:00+07:00'));
     await runNowAt('2026-09-01');
