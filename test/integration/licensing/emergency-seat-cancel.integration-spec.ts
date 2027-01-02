@@ -43,12 +43,12 @@ describe('one-step renewal decisions with emergency occupancy', () => {
   const price = { amount: '310000', currency: 'VND' };
   const closure = { dataExported: true, adminsTransferred: true };
 
-  async function expectEnded(seatId: string, reason: 'LINE_CLOSED' | 'NO_NEXT_LINE') {
+  async function expectEnded(seatId: string, reason: 'LINE_CLOSED' | 'NO_NEXT_LINE', validUntil = nextTerm.startDate) {
     const { rows } = await h.ctx.sql.query(
       'SELECT valid_until::text, end_reason FROM workspace_emergency_seats WHERE id = $1',
       [seatId],
     );
-    expect(rows).toEqual([{ valid_until: nextTerm.startDate, end_reason: reason }]);
+    expect(rows).toEqual([{ valid_until: validUntil, end_reason: reason }]);
     const notices = await h.ctx.sql.query(
       'SELECT code FROM in_app_notifications WHERE event_key = $1 AND recipient_employee_id = $2',
       [seatId, h.it1.employeeId],
@@ -408,7 +408,8 @@ describe('one-step renewal decisions with emergency occupancy', () => {
       { seats_needed: locked ? 3 : 0, target: locked ? 3 : 0, recorded_quantity: 0 },
       ...(!header ? [{ seats_needed: 0, target: 0, recorded_quantity: 0 }] : []),
     ]);
-    if (locked) await expectEnded(seatId, 'LINE_CLOSED');
+    // SPEC R1 (D02-16): monthly cancellation closes lines at end of paid month (2027-12-30), so emergency seat ends on 2027-12-31.
+    if (locked) await expectEnded(seatId, 'LINE_CLOSED', '2027-12-31');
   });
 
   it('VD-48(b) refuses dropping only the line whose need is locked', async () => {
