@@ -16,6 +16,7 @@ import {
   PlanWorkspaceMemberDuplicateError,
   PlanWorkspaceTextInvalidError,
 } from './plan.errors';
+import { kpi3Percent } from '../public/kpi3.policy';
 import {
   applicationPlanName,
   assertPlanShape,
@@ -32,7 +33,6 @@ import {
   cleanRevocationNote,
   cleanWorkspaceText,
   kpi3DenominatorOfLines,
-  kpi3Percent,
   seatTrackingOf,
 } from './plan.policy';
 

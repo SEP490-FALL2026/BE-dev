@@ -12,7 +12,7 @@ import type {
   PlanUsageRateSnapshot,
   WorkspaceDuty,
 } from '../public/catalog.types';
-import { kpi3Percent } from './plan.policy';
+import { kpi3Percent } from '../public/kpi3.policy';
 import { PlanRepo } from './plan.repo';
 import { PlanUsageRepo } from './plan-usage.repo';
 import { notYetBlocked } from './vendor-admin/plan-vendor-admin.policy';
