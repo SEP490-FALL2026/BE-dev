@@ -293,7 +293,10 @@ export class UsageRulesSeatService {
         person,
         usedSources: verdict.sources,
         unmatchedLastActivity: c.app.evidence.unmatchedIdentities.map((identity) => identity.lastActivityDate),
-        lastActiveDate: assessment.lastActiveDate ?? (heldSinceBeforeCutoff ? addDays(cutoff, -1) : null),
+        lastActiveDate:
+          heldSinceBeforeCutoff && (assessment.lastActiveDate === null || assessment.lastActiveDate < cutoff)
+            ? addDays(cutoff, -1)
+            : assessment.lastActiveDate,
         coverageDays: assessment.coverageDays,
         daysConsidered: considered,
         daysOverLowerThreshold:

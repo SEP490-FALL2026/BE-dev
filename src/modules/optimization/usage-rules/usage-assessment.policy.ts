@@ -103,7 +103,7 @@ export function assessUsage(input: {
   /** The days of `VALUE`/`PASSIVE` activity of the chain, from every source (a stale one's positive days count). */
   activeDates: readonly BusinessDate[];
   appeared: boolean;
-  /** True when the seat was usable before the 6-month cutoff and a usable source had confirmed coverage before the cutoff from `usableOn` onwards (`D31-19`). */
+  /** True when the seat was usable before the 6-month cutoff and any source read for the seat had confirmed coverage before the cutoff from `usableOn` onwards (`D31-19`, `D02-17`). */
   heldSinceBeforeCutoff?: boolean;
   ranges: ReadonlyArray<[number, number]>;
   thresholds: Thresholds;
