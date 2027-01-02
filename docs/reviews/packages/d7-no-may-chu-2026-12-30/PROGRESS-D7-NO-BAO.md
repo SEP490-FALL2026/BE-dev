@@ -191,3 +191,33 @@ Kỳ vọng nghiệp vụ cũ giữ nguyên. `VD-N12d` dùng cửa sổ đợi k
 | Mô tả API, FE handoff, README Catalog                                                       | `ba23d80d5` | OpenAPI sinh lại, diff chỉ có ba mô tả       |
 
 Kiểm thử cục bộ xanh 22/22 ca tích hợp PostgreSQL và 37/37 ca unit liên quan. Hai ca unit về giá 0 và ca tạo dòng `VD-N19b` đã xanh trước sửa; đột biến xác nhận chúng bắt được hồi quy. Dữ liệu demo bản gộp các nhánh khác do điều phối kiểm riêng.
+
+## Lượt cuối theo SPEC 0.13
+
+Đã gộp `origin/dev` tại `67f46d5ce` vào nhánh ở `df6d4f59b`. Xung đột duy nhất là `suite-seconds.json`. Bản gộp giữ đủ 810 suite từ hai danh sách 808 mục, lấy số đo của `dev` cho mục chung và giữ hai số đo riêng của gói gia hạn. `arch:docs:check` xanh sau khi gộp.
+
+| GAP       | Mục và tệp                              | Kết luận                                                                                                                                                                   |
+| --------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GAP-12–14 | N11, N18 và tài liệu API                | Điều phối duyệt cả ba quyết định của lượt trước.                                                                                                                           |
+| GAP-15    | Merge, `test/config/suite-seconds.json` | Prompt chốt giữ đủ khóa hai bên. Có 786 khóa chung có số đo khác nhau. Ưu tiên số đo mới từ `dev` cho các khóa đó, giữ nguyên số đo riêng của nhánh cho hai suite của gói. |
+
+| Việc                                                                               | Commit      | Kiểm chứng                                                             |
+| ---------------------------------------------------------------------------------- | ----------- | ---------------------------------------------------------------------- |
+| Gộp `dev`, hợp đủ khóa thời gian chia suite                                        | `df6d4f59b` | 810 khóa, `arch:docs:check` xanh                                       |
+| Đồng bộ dòng trước khi kích hoạt bản nháp                                          | `eccd6a0cf` | `VD-N19c/d` đỏ đúng lỗi trên mã cũ, `VD-N19e` xanh; cả ba xanh sau sửa |
+| Bổ sung kiểm giá gốc và liên kết đổi trong lúc đợi khóa, nới `VD-N12c` lên 10 giây | `eccd6a0cf` | `VD-N11r/s/t` và `VD-N12e` xanh trên mã cũ và mã sau sửa               |
+
+Cục bộ xanh 29/29 ca tích hợp và 461/461 ca unit thuộc 52 suite thuê bao. Không sửa kỳ vọng nghiệp vụ cũ. Tệp thời gian giữ đủ khóa hai phía, không thêm suite riêng cho lượt sửa này.
+
+### Đột biến lượt cuối
+
+Đã in `git diff --stat` trước khi chạy. Sáu đột biến làm đỏ đúng các assertion sau và được dỡ khỏi checkout kiểm thử.
+
+| Đột biến                                        | Ca đỏ       | Kết quả                                              |
+| ----------------------------------------------- | ----------- | ---------------------------------------------------- |
+| Bỏ điều kiện xóa giá gốc khi đổi chu kỳ đã có   | `VD-N11r`   | Dòng 200, nhận 400 cent USD, chờ hai cột `null`.     |
+| Bỏ so giá kỳ                                    | `VD-N11s`   | Dòng 208, nhận 400 cent USD, chờ hai cột `null`.     |
+| Không xóa khi gửi `originalPrice: null`         | `VD-N11t`   | Dòng 215, nhận 400 cent USD, chờ hai cột `null`.     |
+| Bỏ so liên kết đọc lại với hợp đồng đã khóa     | `VD-N12e`   | Dòng 591, kỳ mới gắn hợp đồng A, chờ danh sách rỗng. |
+| Bỏ số tối thiểu vừa gửi khi kích hoạt           | `VD-N19c/d` | Dòng 258, cả hai nhận `5`, chờ `7` và `null`.        |
+| Luôn sao tối thiểu chung vào dòng khi kích hoạt | `VD-N19e`   | Dòng 258, nhận `null`, chờ `5`.                      |
